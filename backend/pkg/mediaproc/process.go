@@ -36,7 +36,7 @@ type Result struct {
 	SHA256 string
 }
 
-// Processor eşzamanlı görsel çözme sayısını sınırlar (bellek koruması; PC §9.6: en çok 2).
+// Processor eşzamanlı görsel çözme sayısını sınırlar (bellek koruması; PC §9.6: varsayılan 1, MEDIA_DECODE_CONCURRENCY).
 type Processor struct {
 	sem chan struct{}
 }
@@ -48,6 +48,9 @@ func NewProcessor(maxDecodes int) *Processor {
 	}
 	return &Processor{sem: make(chan struct{}, maxDecodes)}
 }
+
+// Capacity eşzamanlı çözme yuvası sayısını döner.
+func (p *Processor) Capacity() int { return cap(p.sem) }
 
 // Process dosyayı tespit eder, türüne göre boyutunu denetler ve görselleri yeniden kodlar.
 func (p *Processor) Process(ctx context.Context, data []byte) (*Result, error) {

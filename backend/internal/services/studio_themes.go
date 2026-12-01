@@ -1,0 +1,429 @@
+package services
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/MSheker20/Sorla/backend/pkg/contrast"
+	"github.com/google/uuid"
+)
+
+// Bu dosya tema yönetimidir (PC §3.4, §8.7). Sunucu temayı yalnızca doğrular; renk düzeltmez.
+
+// Tema hata kodları.
+var (
+	ErrThemeNameTaken = newErr("theme_name_taken")
+	ErrThemeInUse     = newErr("theme_in_use")
+	// ErrThemeContrastTooLow ThemeContrastError'ın kararlı kodudur.
+	ErrThemeContrastTooLow = newErr("theme_contrast_too_low")
+)
+
+// ThemeInUseError silinmek istenen temayı kullanan yarışma sayısını taşır (409 theme_in_use + usage_count).
+type ThemeInUseError struct{ UsageCount int }
+
+func (e *ThemeInUseError) Error() string { return ErrThemeInUse.Code }
+
+// Unwrap errors.Is(err, ErrThemeInUse) ve Code eşlemesini sağlar.
+func (e *ThemeInUseError) Unwrap() error { return ErrThemeInUse }
+
+// ContrastFailure sağlanamayan bir kontrast eşiğidir (details gövdesi).
+type ContrastFailure struct {
+	Rule  string    `json:"rule"` // S1 | S2 | S3
+	Pair  [2]string `json:"pair"` // ön plan, arka plan renk anahtarları
+	Ratio float64   `json:"ratio"`
+	Min   float64   `json:"min"`
+}
+
+// ThemeContrastError kontrast eşiğini geçemeyen çiftleri taşır (400 theme_contrast_too_low + details).
+type ThemeContrastError struct{ Failures []ContrastFailure }
+
+func (e *ThemeContrastError) Error() string { return ErrThemeContrastTooLow.Code }
+
+// Unwrap errors.Is(err, ErrThemeContrastTooLow) ve Code eşlemesini sağlar.
+func (e *ThemeContrastError) Unwrap() error { return ErrThemeContrastTooLow }
+
+const (
+	// MinThemeContrast sunucuda zorunlu üç eşiğin ortak alt sınırıdır (PC §3.4: S1, S2, S3).
+	MinThemeContrast  = 4.5
+	maxThemeNameRunes = 80
+	// maxThemes liste üst sınırıdır (tema kütüphanesi küçüktür).
+	maxThemes = 500
+
+	fontSystem   = "system"
+	fontSystemUI = "system_ui"
+	fontCustom   = "custom"
+
+	assetFontRegular = "font_regular"
+)
+
+// themeAssetKinds ThemeAsset.kind değerleri ve beklenen medya türleridir (PC §3.4).
+var themeAssetKinds = map[string]string{
+	"logo": "image", "background_image": "image", "font_regular": "font", "font_bold": "font",
+	"sound_join": "audio", "sound_question": "audio", "sound_start": "audio", "sound_tick": "audio",
+	"sound_tick_end": "audio", "sound_lock": "audio", "sound_answer": "audio", "sound_correct": "audio",
+	"sound_wrong": "audio", "sound_board": "audio", "sound_stage": "audio", "sound_final": "audio",
+	"sound_offline": "audio",
+}
+
+// ThemeColors altı renk anahtarıdır (tümü zorunlu; bilinmeyen anahtar JSON çözümünde reddedilir).
+type ThemeColors struct {
+	Background string `json:"background"`
+	Surface    string `json:"surface"`
+	Text       string `json:"text"`
+	Primary    string `json:"primary"`
+	OnPrimary  string `json:"on_primary"`
+	Accent     string `json:"accent"`
+}
+
+// ThemeInput POST /themes gövdesidir.
+type ThemeInput struct {
+	Name       string               `json:"name"`
+	Colors     ThemeColors          `json:"colors"`
+	FontFamily string               `json:"font_family"`
+	Assets     map[string]uuid.UUID `json:"assets"`
+}
+
+// ThemePatch PATCH /themes/:id gövdesidir. Gönderilen alan olduğu gibi değiştirir: `colors` altı
+// anahtarın tamamını, `assets` tam kümeyi içerir ({} tüm varlıkları kaldırır); gönderilmeyen alan değişmez.
+type ThemePatch struct {
+	Name       *string              `json:"name"`
+	Colors     *ThemeColors         `json:"colors"`
+	FontFamily *string              `json:"font_family"`
+	Assets     map[string]uuid.UUID `json:"assets"`
+}
+
+// ThemeAssetRef bir tema varlığının medya kimliği ve URL'sidir.
+type ThemeAssetRef struct {
+	MediaID uuid.UUID `json:"media_id"`
+	URL     string    `json:"url"`
+}
+
+// ThemeView tema, varlıkları ve kullanan yarışma sayısıdır (yalnızca admin yanıtları).
+type ThemeView struct {
+	Theme      models.Theme
+	Assets     map[string]ThemeAssetRef
+	UsageCount int
+}
+
+// normalize renkleri doğrular ve küçük harfe çevirir.
+func (c ThemeColors) normalize() (ThemeColors, error) {
+	fields := []*string{&c.Background, &c.Surface, &c.Text, &c.Primary, &c.OnPrimary, &c.Accent}
+	for _, f := range fields {
+		if _, err := contrast.ParseHex(*f); err != nil {
+			return c, ErrValidation
+		}
+		*f = strings.ToLower(*f)
+	}
+	return c, nil
+}
+
+// CheckContrast PC §3.4'teki üç zorunlu eşiği denetler: S1 text/background, S2 text/surface,
+// S3 on_primary/primary (hepsi ≥ 4.5). Renkler normalize edilmiş olmalıdır.
+func (c ThemeColors) CheckContrast() error {
+	rules := []struct{ rule, fg, bg, fgKey, bgKey string }{
+		{"S1", c.Text, c.Background, "text", "background"},
+		{"S2", c.Text, c.Surface, "text", "surface"},
+		{"S3", c.OnPrimary, c.Primary, "on_primary", "primary"},
+	}
+	var fails []ContrastFailure
+	for _, r := range rules {
+		ratio, err := contrast.Ratio(r.fg, r.bg)
+		if err != nil {
+			return ErrValidation
+		}
+		if ratio < MinThemeContrast {
+			fails = append(fails, ContrastFailure{Rule: r.rule, Pair: [2]string{r.fgKey, r.bgKey},
+				Ratio: contrast.Round2(ratio), Min: MinThemeContrast})
+		}
+	}
+	if len(fails) > 0 {
+		return &ThemeContrastError{Failures: fails}
+	}
+	return nil
+}
+
+func validThemeFont(f string) bool { return f == fontSystem || f == fontSystemUI || f == fontCustom }
+
+func normalizeThemeName(s string) (string, error) {
+	s = strings.TrimSpace(s)
+	if s == "" || !utf8.ValidString(s) || utf8.RuneCountInString(s) > maxThemeNameRunes {
+		return "", ErrValidation
+	}
+	for _, r := range s {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return "", ErrValidation
+		}
+	}
+	return s, nil
+}
+
+// validateThemeAssets anahtarları ve (varlık varlığı + tür eşleşmesini) denetler;
+// `custom` yazı tipi için font_regular zorunludur.
+func validateThemeAssets(r *repository.Repo, font string, assets map[string]uuid.UUID) error {
+	checks := make([]assetCheck, 0, len(assets))
+	for kind, id := range assets {
+		want, ok := themeAssetKinds[kind]
+		if !ok || id == uuid.Nil {
+			return ErrValidation
+		}
+		id := id
+		checks = append(checks, assetCheck{id: &id, kind: want})
+	}
+	if font == fontCustom {
+		if _, ok := assets[assetFontRegular]; !ok {
+			return ErrValidation
+		}
+	}
+	return checkAssets(r, checks...)
+}
+
+func marshalColors(c ThemeColors) (models.JSON, error) {
+	b, err := json.Marshal(c)
+	if err != nil {
+		return nil, fmt.Errorf("marshal theme colors: %w", err)
+	}
+	return models.JSON(b), nil
+}
+
+func themeAssetRows(themeID uuid.UUID, assets map[string]uuid.UUID) []models.ThemeAsset {
+	kinds := make([]string, 0, len(assets))
+	for k := range assets {
+		kinds = append(kinds, k)
+	}
+	sort.Strings(kinds)
+	rows := make([]models.ThemeAsset, 0, len(kinds))
+	for _, k := range kinds {
+		rows = append(rows, models.ThemeAsset{ThemeID: themeID, Kind: k, MediaAssetID: assets[k]})
+	}
+	return rows
+}
+
+// buildThemeViews temaları varlık URL'leri ve kullanım sayısıyla birleştirir.
+func buildThemeViews(r *repository.Repo, themes []models.Theme) ([]ThemeView, error) {
+	ids := make([]uuid.UUID, len(themes))
+	for i, t := range themes {
+		ids[i] = t.ID
+	}
+	rows, err := r.ThemeAssetsFor(ids)
+	if err != nil {
+		return nil, err
+	}
+	mediaIDs := make([]uuid.UUID, len(rows))
+	for i, a := range rows {
+		mediaIDs[i] = a.MediaAssetID
+	}
+	media, err := r.ListMediaAssets(mediaIDs)
+	if err != nil {
+		return nil, err
+	}
+	keys := make(map[uuid.UUID]string, len(media))
+	for _, m := range media {
+		keys[m.ID] = m.StorageKey
+	}
+	usage, err := r.ThemeUsageCounts(ids)
+	if err != nil {
+		return nil, err
+	}
+	byTheme := map[uuid.UUID]map[string]ThemeAssetRef{}
+	for _, a := range rows {
+		if byTheme[a.ThemeID] == nil {
+			byTheme[a.ThemeID] = map[string]ThemeAssetRef{}
+		}
+		byTheme[a.ThemeID][a.Kind] = ThemeAssetRef{MediaID: a.MediaAssetID, URL: MediaURL(keys[a.MediaAssetID])}
+	}
+	out := make([]ThemeView, len(themes))
+	for i, t := range themes {
+		assets := byTheme[t.ID]
+		if assets == nil {
+			assets = map[string]ThemeAssetRef{}
+		}
+		out[i] = ThemeView{Theme: t, Assets: assets, UsageCount: usage[t.ID]}
+	}
+	return out, nil
+}
+
+// ListThemes tüm temaları döner.
+func (s *Studio) ListThemes(ctx context.Context) ([]ThemeView, error) {
+	r := s.store.Repo(ctx)
+	themes, err := r.ListThemes(maxThemes)
+	if err != nil {
+		return nil, err
+	}
+	return buildThemeViews(r, themes)
+}
+
+// GetTheme tek temayı döner.
+func (s *Studio) GetTheme(ctx context.Context, id uuid.UUID) (*ThemeView, error) {
+	r := s.store.Repo(ctx)
+	t, err := r.FindTheme(id)
+	if err != nil {
+		return nil, mapRepoErr(err)
+	}
+	vs, err := buildThemeViews(r, []models.Theme{*t})
+	if err != nil {
+		return nil, err
+	}
+	return &vs[0], nil
+}
+
+// CreateTheme temayı doğrulayıp oluşturur.
+func (s *Studio) CreateTheme(ctx context.Context, in ThemeInput) (*ThemeView, error) {
+	name, err := normalizeThemeName(in.Name)
+	if err != nil {
+		return nil, err
+	}
+	colors, err := in.Colors.normalize()
+	if err != nil {
+		return nil, err
+	}
+	font := in.FontFamily
+	if font == "" {
+		font = fontSystem
+	}
+	if !validThemeFont(font) {
+		return nil, ErrValidation
+	}
+	if err := colors.CheckContrast(); err != nil {
+		return nil, err
+	}
+	raw, err := marshalColors(colors)
+	if err != nil {
+		return nil, err
+	}
+	t := &models.Theme{Name: name, Colors: raw, FontFamily: font}
+	err = s.store.InTx(ctx, func(r *repository.Repo) error {
+		if err := validateThemeAssets(r, font, in.Assets); err != nil {
+			return err
+		}
+		if err := r.CreateTheme(t); err != nil {
+			return mapThemeWriteErr(err)
+		}
+		return mapThemeWriteErr(r.ReplaceThemeAssets(t.ID, themeAssetRows(t.ID, in.Assets)))
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.GetTheme(ctx, t.ID)
+}
+
+// mapThemeWriteErr ad çakışmasını 409 theme_name_taken'a, kaybolan medya FK ihlalini 400'e çevirir.
+func mapThemeWriteErr(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case repository.IsUniqueViolation(err, repository.ThemeNameKey):
+		return ErrThemeNameTaken
+	case repository.IsForeignKeyViolation(err):
+		return ErrValidation
+	}
+	return err
+}
+
+// PatchTheme temayı kısmen günceller. Tema `live` yarışmaya bağlıysa değiştirilebilir (PC §3.4);
+// commit sonrası bağlı canlı yarışmalara `changed` gider.
+func (s *Studio) PatchTheme(ctx context.Context, id uuid.UUID, in ThemePatch) (*ThemeView, error) {
+	var live []uuid.UUID
+	err := s.store.InTx(ctx, func(r *repository.Repo) error {
+		cur, err := r.LockTheme(id, "NO KEY UPDATE")
+		if err != nil {
+			return mapRepoErr(err)
+		}
+		fields := map[string]any{"updated_at": s.clock.Now()}
+		if in.Name != nil {
+			if fields["name"], err = normalizeThemeName(*in.Name); err != nil {
+				return err
+			}
+		}
+		if in.Colors != nil {
+			colors, err := in.Colors.normalize()
+			if err != nil {
+				return err
+			}
+			if err := colors.CheckContrast(); err != nil {
+				return err
+			}
+			if fields["colors"], err = marshalColors(colors); err != nil {
+				return err
+			}
+		}
+		font := cur.FontFamily
+		if in.FontFamily != nil {
+			if !validThemeFont(*in.FontFamily) {
+				return ErrValidation
+			}
+			font = *in.FontFamily
+			fields["font_family"] = font
+		}
+		assets := in.Assets
+		if assets == nil {
+			// Varlıklar değişmiyor; yine de `custom` yazı tipi için font_regular korunmalı.
+			rows, err := r.ListThemeAssets(id)
+			if err != nil {
+				return err
+			}
+			assets = make(map[string]uuid.UUID, len(rows))
+			for _, a := range rows {
+				assets[a.Kind] = a.MediaAssetID
+			}
+		}
+		if font == fontCustom {
+			if _, ok := assets[assetFontRegular]; !ok {
+				return ErrValidation
+			}
+		}
+		if in.Assets != nil {
+			if err := validateThemeAssets(r, font, in.Assets); err != nil {
+				return err
+			}
+		}
+		if err := r.UpdateTheme(id, fields); err != nil {
+			return mapThemeWriteErr(err)
+		}
+		if in.Assets != nil {
+			if err := r.ReplaceThemeAssets(id, themeAssetRows(id, in.Assets)); err != nil {
+				return mapThemeWriteErr(err)
+			}
+		}
+		live, err = r.LiveCompetitionsUsingTheme(id)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if s.notifier != nil {
+		for _, cid := range live {
+			s.notifier.ContentChanged(cid)
+		}
+	}
+	return s.GetTheme(ctx, id)
+}
+
+// DeleteTheme temayı siler; herhangi bir yarışma kullanıyorsa *ThemeInUseError (409 theme_in_use).
+func (s *Studio) DeleteTheme(ctx context.Context, id uuid.UUID) error {
+	return s.store.InTx(ctx, func(r *repository.Repo) error {
+		if _, err := r.LockTheme(id, "UPDATE"); err != nil {
+			return mapRepoErr(err)
+		}
+		counts, err := r.ThemeUsageCounts([]uuid.UUID{id})
+		if err != nil {
+			return err
+		}
+		if n := counts[id]; n > 0 {
+			return &ThemeInUseError{UsageCount: n}
+		}
+		if err := r.DeleteTheme(id); err != nil {
+			if repository.IsForeignKeyViolation(err) {
+				return &ThemeInUseError{UsageCount: 1}
+			}
+			return err
+		}
+		return nil
+	})
+}

@@ -284,3 +284,13 @@ func TestProcessCanceledContext(t *testing.T) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 }
+
+func TestProcessorCapacity(t *testing.T) {
+	t.Parallel()
+	if got := NewProcessor(1).Capacity(); got != 1 {
+		t.Fatalf("Capacity = %d, want 1", got)
+	}
+	if got := NewProcessor(0).Capacity(); got != 1 {
+		t.Fatalf("Capacity(0) = %d, want 1 (alt sınır)", got)
+	}
+}

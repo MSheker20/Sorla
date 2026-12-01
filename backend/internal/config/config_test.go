@@ -28,9 +28,22 @@ func TestLoad(t *testing.T) {
 				assert.Equal(t, "8080", c.Port)
 				assert.Equal(t, EnvDevelopment, c.AppEnv)
 				assert.Equal(t, 250, c.AnswerGraceMS)
+				assert.Equal(t, 1, c.MediaDecodeConcurrency, "güvenli varsayılan: tek eşzamanlı görsel çözme")
 				assert.Equal(t, "text", c.LogFormat)
 				assert.Equal(t, "info", c.LogLevel)
 				assert.Len(t, c.Warnings, 1)
+			},
+		},
+		{
+			name:    "MEDIA_DECODE_CONCURRENCY sınır dışı",
+			env:     map[string]string{"DATABASE_URL": "postgres://x", "MEDIA_DECODE_CONCURRENCY": "0"},
+			wantErr: "MEDIA_DECODE_CONCURRENCY",
+		},
+		{
+			name: "MEDIA_DECODE_CONCURRENCY ayarlanabilir",
+			env:  map[string]string{"DATABASE_URL": "postgres://x", "MEDIA_DECODE_CONCURRENCY": "3"},
+			check: func(t *testing.T, c Config) {
+				assert.Equal(t, 3, c.MediaDecodeConcurrency)
 			},
 		},
 		{

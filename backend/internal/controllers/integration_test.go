@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -718,6 +719,10 @@ func TestJoinDevicesAndRotate(t *testing.T) {
 }
 
 func TestJoinFailureBlock(t *testing.T) {
+	buf := &syncBuffer{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(prev) })
 	w := newWorld(t)
 	for i := 0; i < 20; i++ {
 		errCode(t, w.call(http.MethodPost, "/play/join", "", obj{"code": "ZZZZZZZZ"}), http.StatusNotFound, "invalid_code")
@@ -726,6 +731,11 @@ func TestJoinFailureBlock(t *testing.T) {
 	rec := w.call(http.MethodPost, "/play/join", "", obj{"code": w.teams[0].JoinCode})
 	errCode(t, rec, http.StatusTooManyRequests, "rate_limited")
 	assert.NotEmpty(t, rec.Header().Get("Retry-After"))
+	// Engelleme loglanır ama istemci IP'si (kişisel veri) loga yazılmaz.
+	logs := buf.String()
+	assert.Contains(t, logs, "join code attempts blocked")
+	assert.NotContains(t, logs, "192.0.2.1", "istemci IP'si loglanmamalı")
+	assert.NotContains(t, logs, `"ip"`)
 }
 
 func TestDisplayKeyLifecycle(t *testing.T) {

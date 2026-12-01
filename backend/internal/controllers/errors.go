@@ -34,6 +34,12 @@ func Fail(c *gin.Context, err error) {
 		RespondError(c, http.StatusLocked, "pin_locked")
 		return
 	}
+	var tc *services.ThemeContrastError
+	if errors.As(err, &tc) {
+		// Hangi çiftin hangi oranla başarısız olduğu (istemci "öneri düzelt" gösterir; sunucu düzeltmez).
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "error": "theme_contrast_too_low", "details": tc.Failures})
+		return
+	}
 	status, code, known := middleware.MapError(err)
 	if !known {
 		RespondInternal(c, err)

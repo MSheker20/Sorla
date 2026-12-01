@@ -356,6 +356,10 @@ func ensureDemoPIN(tx *gorm.DB, comp models.Competition, pin string, pinExplicit
 	}).Error; err != nil {
 		return false, fmt.Errorf("host PIN yazma: %w", err)
 	}
+	// PIN yeniden belirlenince IP başına sayaç ve kilitler de sıfırlanır (PC §9.3).
+	if err := tx.Where("competition_id = ?", comp.ID).Delete(&models.HostPINAttempt{}).Error; err != nil {
+		return false, fmt.Errorf("host PIN denemeleri temizleme: %w", err)
+	}
 	return true, nil
 }
 

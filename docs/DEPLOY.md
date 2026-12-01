@@ -109,6 +109,7 @@ sorla.msheker.dev {
 | `HOST_PIN_IP_MAX_FAILURES` | api | Hayır | `5` | (yarışma, istemci IP/64) başına ardışık hatalı PIN → kilit (1–100; PC §9.3) |
 | `HOST_PIN_MAX_FAILURES` | api | Hayır | `50` | Yarışma geneli ardışık hatalı PIN → yeni host girişi kilidi (≥ IP eşiği; saatlik kaba kuvvet üst sınırı = bu × 60 / kilit dakikası; PC §9.3) |
 | `HOST_PIN_LOCK_MINUTES` | api | Hayır | `15` | İki PIN kilidinin süresi (1–1440 dk) |
+| `MEDIA_DECODE_CONCURRENCY` | api | Hayır | `1` | Aynı anda çözülen görsel sayısı (1–8; bellek koruması, PC §9.6) |
 | `WEB_BIND` | compose | Hayır | `127.0.0.1:8080` | Host proxy kullanılırsa web'in bağlandığı adres |
 | `API_TARGET` | web | Evet | `http://api:8080` | nginx şablonunun doldurulduğu upstream |
 | `API_TAG`, `WEB_TAG` | compose | Evet | `<kısa-commit>` | Dağıtılan imaj etiketleri (`latest` kullanılmaz) |

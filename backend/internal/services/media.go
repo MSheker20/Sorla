@@ -42,17 +42,19 @@ const (
 	maxMediaLabelRunes = 80
 	// maxMissingLogged DB'de olup diskte olmayan kayıtlardan en çok kaçının kimliğinin loglanacağı.
 	maxMissingLogged = 20
-	// mediaDecodeSlots aynı anda çözülebilen görsel sayısıdır (PC §9.6).
-	mediaDecodeSlots = 2
+	// DefaultMediaDecodeSlots aynı anda çözülebilen görsel sayısının güvenli varsayılanıdır (PC §9.6):
+	// 16 MP bir görsel çözülmüşken yaklaşık 64 MiB tutar; tek yuva bellek tavanını öngörülebilir kılar.
+	DefaultMediaDecodeSlots = 1
 )
 
 // MediaOptions Media yapılandırmasıdır.
 type MediaOptions struct {
 	Store   *repository.Store
 	Storage *mediaproc.Storage
-	// Processor nil ise en çok 2 eşzamanlı çözmeli işlemci kullanılır.
-	Processor *mediaproc.Processor
-	Clock     Clock
+	// Processor nil ise DecodeSlots (boşsa DefaultMediaDecodeSlots) eşzamanlı çözmeli işlemci kullanılır.
+	Processor   *mediaproc.Processor
+	DecodeSlots int
+	Clock       Clock
 }
 
 // Media medya kütüphanesi servisidir (PC §3.10, §8.6, §9.6).
@@ -66,7 +68,11 @@ type Media struct {
 // NewMedia Media üretir.
 func NewMedia(o MediaOptions) *Media {
 	if o.Processor == nil {
-		o.Processor = mediaproc.NewProcessor(mediaDecodeSlots)
+		slots := o.DecodeSlots
+		if slots < 1 {
+			slots = DefaultMediaDecodeSlots
+		}
+		o.Processor = mediaproc.NewProcessor(slots)
 	}
 	if o.Clock == nil {
 		o.Clock = RealClock{}

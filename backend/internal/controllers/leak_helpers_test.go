@@ -85,8 +85,11 @@ func mediaURLOf(key string) string { return "/uploads/" + key[:2] + "/" + key }
 func (w *world) newMedia(kind, original string) (uuid.UUID, string) {
 	w.t.Helper()
 	mime := "image/png"
-	if kind == "audio" {
+	switch kind {
+	case "audio":
 		mime = "audio/mpeg"
+	case "font":
+		mime = "font/woff2"
 	}
 	m := models.MediaAsset{Kind: kind, Mime: mime, StorageKey: randHex(32), SizeBytes: 1, SHA256: randHex(64), OriginalName: original}
 	w.create(&m)

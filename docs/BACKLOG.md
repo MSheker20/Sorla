@@ -44,3 +44,7 @@ Not: Bu liste henüz yapılmamış işleri ve fikirleri toplar. Karar durumları
 23. **(P3) CSV akışı yavaş istemcide DB bağlantısı tutuyor:** `answers.csv`/`score-events.csv` satır satır akarken sorgu açık kalır; sunucuda `WriteTimeout` yok (SSE yüzünden). Uç başına yazma süresi sınırı (`http.ResponseController.SetWriteDeadline`) ya da önce geçici tampona alma düşünülmeli.
 24. **(P3) `show_question` otomatik seçimde silinmiş soru 404:** Otomatik sıradaki soru seçimi ile soru silme yarışırsa host 404 alabiliyor; silinen soruyu atlayıp sonrakini seçmek gerekir.
 25. **(P3) csvsafe görünmez/tam genişlik baş karakterleri:** U+FF1D (tam genişlik `=`), NBSP ve benzeri görünmez/eşdeğer karakterlerle başlayan hücreler bazı elektronik tablolarda formül sayılabilir mi araştırılmalı; gerekiyorsa `Cell` tetikleyici kümesi Unicode normalizasyonuyla genişletilir.
+
+### Tema (Faz 3b'den ertelenenler, 2026-12-01)
+26. **(P3) Tema silmede toplu ayırma:** Kullanımdaki tema 409 `theme_in_use` verir (karar: sessiz `SET NULL` yok); stüdyoda "kullanan yarışmalar" listesi ve toplu ayırma için `GET /themes/:id/competitions` gibi bir uç gerekebilir (şimdilik yalnız `usage_count`).
+27. **(P3) Tema varlık dosyasının gerçek içerik kontrolü:** `font_regular`/`font_bold` için medya türü `font` olması yeterli sayılır; glif kapsamı (Türkçe kesit) yalnızca stüdyo istemcisinde uyarıdır (DESIGN §3.2).

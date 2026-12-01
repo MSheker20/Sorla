@@ -177,7 +177,9 @@ Genel kurallar:
 - `sound_*` türleri DESIGN.md §7.1'deki 13 ses yuvasıdır (`join`, `question`, `start`, `tick`, `tick-end`, `lock`, `answer`, `correct`, `wrong`, `board`, `stage`, `final`, `offline`); yuva adındaki tire `kind` değerinde alt çizgiye çevrilir (`tick-end` → `sound_tick_end`). Boş yuva hata değildir: display o yuvada DESIGN.md'deki sentezlenmiş varsayılan sesi çalar. Sesler yalnızca display'de çalar (S25, §5.1).
 - `kind` ile medya türü uyumlu olmalı: `logo`/`background_image` → `image`; `font_*` → `font`; `sound_*` → `audio`. Uyumsuzluk 400 `asset_kind_mismatch`.
 - `font_family = custom` ise `font_regular` zorunludur; yoksa tema kaydı 400.
-- Bir tema `live` durumdaki bir yarışmaya bağlıysa değiştirilebilir (canlıda logo düzeltmek gerçek ihtiyaçtır); değişiklik bağlı oturumlara `changed` olayı gönderir. Silinemez (409 `theme_in_use`); bağlı yarışmalar `draft`/`ready`/`finished`/`archived` ise silinebilir ve `theme_id` NULL olur.
+- Bir tema `live` durumdaki bir yarışmaya bağlıysa da değiştirilebilir (canlıda logo düzeltmek gerçek ihtiyaçtır); commit sonrası temayı kullanan her `live` yarışmaya `changed` olayı gider (display/play/host durum yanıtını yeniden çeker). Yarışmanın `theme_id`'si PATCH ile değişince de (yarışma `live` ise) aynı olay gider. **Silme (karar, 2026-12-01):** temayı herhangi bir durumdaki en az bir yarışma kullanıyorsa 409 `theme_in_use` + `usage_count`; önce yarışmalardan ayrılır (`theme_id: null`), sonra silinir (sessiz `SET NULL` ile bir yarışmanın teması kaybolmaz; FK yine `ON DELETE SET NULL` kalır, yalnızca emniyet ağıdır).
+- **Doğrulama sırası:** gövde biçimi (`validation_failed`: eksik/bilinmeyen anahtar, hex biçimi, ad 1–80 rune ve kontrol karakteri yok, bilinmeyen `font_family`/varlık `kind`, olmayan medya) → kontrast (`theme_contrast_too_low`) → medya türü (`asset_kind_mismatch`) → ad çakışması (`theme_name_taken`). `font_family` boşsa `system`. `font_regular`, `font_family = custom` değilken de tutulabilir (yalnız kullanılmaz); `custom` iken `font_regular` kümesinden çıkarılamaz. Ad, kırpılmış haliyle büyük/küçük harf duyarlı benzersizdir.
+- **Kontrast `details` (400 `theme_contrast_too_low`):** gövdede `"details": [{"rule": "S1"|"S2"|"S3", "pair": ["<ön plan anahtarı>", "<arka plan anahtarı>"], "ratio": 4.47, "min": 4.5}]`; yalnızca başarısız çiftler listelenir, `ratio` iki ondalığa **aşağı** yuvarlanır (eşiği olduğundan fazla göstermez). Sunucu yalnızca üç zorunlu eşiği (S1–S3) uygular; DESIGN §4.3'teki K1–K12 stüdyo önerileridir, sunucuda denetlenmez (accent/background ≥ 3 gibi).
 
 ### 3.5 `Stage` (etap)
 
@@ -1007,11 +1009,13 @@ Soruda `played` = herhangi bir oturumda `SessionQuestion`'ı var. Oynanmış sor
 
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
-| GET | `/themes` | admin | → `[theme (+ assets, usage_count)]` | — |
-| POST | `/themes` | admin | `{name, colors, font_family, assets: {<kind>: media_id}}` → theme, 201 | 400 `theme_contrast_too_low`, 400 `asset_kind_mismatch`, 409 `theme_name_taken` |
+| GET | `/themes` | admin | → `[theme]` (ada göre sıralı, sayfalama yok) | — |
+| POST | `/themes` | admin | `{name, colors: {background, surface, text, primary, on_primary, accent}, font_family?, assets?: {<kind>: media_id}}` → theme, 201 | 400 `validation_failed`, 400 `theme_contrast_too_low` (+ `details`), 400 `asset_kind_mismatch`, 409 `theme_name_taken` |
 | GET | `/themes/:id` | admin | → theme | 404 |
-| PUT | `/themes/:id` | admin | tam değiştirme (assets tam harita) → theme; bağlı açık oturumlara `changed` | aynı |
-| DELETE | `/themes/:id` | admin | → `{}` | 409 `theme_in_use` |
+| PATCH | `/themes/:id` | admin | `{name?, colors?, font_family?, assets?}` kısmi: gönderilen alan olduğu gibi değişir (`colors` altı anahtarın tamamı, `assets` tam küme; `{}` hepsini kaldırır), gönderilmeyen alan değişmez → theme; bağlı `live` yarışmalara `changed` | aynı + 404 |
+| DELETE | `/themes/:id` | admin | → `{}` | 409 `theme_in_use` (gövdede `usage_count`), 404 |
+
+Admin `theme` nesnesi: `{id, name, colors, font_family, assets: {<kind>: {media_id, url}}, usage_count (temayı kullanan yarışma sayısı), created_at, updated_at}`. `colors` kayıtta küçük harftir.
 
 Play/display/host istemcileri temayı ayrı uçtan değil, durum yanıtındaki `theme` nesnesinden alır: `{colors, font_family, assets: {<kind>: url}}`. `sound_*` anahtarları yalnızca `DisplayState.theme.assets`'te bulunur (§5.1).
 
@@ -1207,7 +1211,7 @@ Bellek sınırı: kova ve başarısızlık haritalarının her biri en çok 100.
 - Görsel sınırları: uzun kenar ≤ 4096, toplam piksel ≤ 16.000.000, kısa kenar ≥ 16; yeniden kodlanmış çıktı ≤ 20 MiB (WebP → PNG büyümesi), aşan 413 `file_too_large`. Çözücü paniği 400 `corrupt_file`'dır.
 - Dosya adı `crypto/rand` ile üretilen 32 hex + imzadan türetilen uzantı (`jpg`, `png`, `mp3`, `ogg`, `wav`, `m4a`, `woff2`; WebP PNG'ye dönüştüğü için `webp` yazılmaz); kullanıcı dosya adı yolda hiç kullanılmaz (yol gezinmesi imkânsız). Orijinal ad son yol bileşenine indirgenir, kontrol/biçim karakterleri (NUL, CR/LF, yön geçersiz kılma) ve geçersiz UTF-8 atılır, 120 rune'a kısaltılır (boşsa `upload`). Yazma: önce aynı dizinde `.tmp-*` geçici dosya, `fsync`, sonra `rename`; her hata yolunda geçici dosya silinir, kayıt yazılamazsa son dosya da silinir. Anahtar `^[0-9a-f]{32}\.(uzantı)$` dışında reddedilir, alt dizin sembolik bağsa yazılmaz, kök `EvalSymlinks` ile sabitlenir. İzinler: dosya 0640, dizin 0750 (nginx grup üzerinden okur; DEPLOY §6 `user: 65532:101`).
 - Multipart okuma `http.MaxBytesReader` ile 12 MiB + 64 KiB sınırlı; aşan istek gövdesi okunmadan 413.
-- Aynı anda en fazla 2 görsel çözme işlemi (semafor), bellek koruması.
+- Aynı anda çözülen görsel sayısı semaforla sınırlıdır (bellek koruması): varsayılan **1**, `MEDIA_DECODE_CONCURRENCY` ile 1–8 ayarlanır (16 MP görsel çözülmüşken ≈ 64 MiB; yuva sayısı × bu değer bellek tavanıdır).
 - `/uploads` volume'ü nginx tarafından `X-Content-Type-Options: nosniff`, uzantıya göre sabit `Content-Type` ve `Content-Security-Policy: default-src 'none'; sandbox` başlıklarıyla sunulur; `autoindex off`.
 
 ### 9.7 Aynı origin ve CORS

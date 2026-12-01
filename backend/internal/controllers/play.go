@@ -87,7 +87,7 @@ func (p *playController) join(c *gin.Context) {
 	if err != nil {
 		if services.Code(err) == services.ErrInvalidCode.Code {
 			if p.d.Limiter.Failure(failKey, joinFailWindow, joinFailMax, joinBlockDuration) {
-				slog.WarnContext(c.Request.Context(), "join code attempts blocked", "ip", c.ClientIP())
+				slog.WarnContext(c.Request.Context(), "join code attempts blocked")
 			}
 			if p.d.Limiter.Failure("joinfail:global", joinGlobalWindow, joinGlobalWarnAt, 0) {
 				slog.WarnContext(c.Request.Context(), "join code failures above threshold", "per_minute", joinGlobalWarnAt)

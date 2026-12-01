@@ -38,6 +38,8 @@ type Config struct {
 	HostPINMaxFailures int
 	// HostPINLockFor iki kilidin de süresidir.
 	HostPINLockFor time.Duration
+	// MediaDecodeConcurrency aynı anda çözülen görsel sayısıdır (bellek koruması; PC §9.6). Varsayılan 1.
+	MediaDecodeConcurrency int
 	// Warnings başlangıçta loglanması gereken kurtarılabilir uyarılardır.
 	Warnings []string
 }
@@ -135,6 +137,7 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg.HostPINIPMaxFailures = intIn("HOST_PIN_IP_MAX_FAILURES", "5", 1, 100)
 	cfg.HostPINMaxFailures = intIn("HOST_PIN_MAX_FAILURES", "50", 1, 10000)
 	cfg.HostPINLockFor = time.Duration(intIn("HOST_PIN_LOCK_MINUTES", "15", 1, 24*60)) * time.Minute
+	cfg.MediaDecodeConcurrency = intIn("MEDIA_DECODE_CONCURRENCY", "1", 1, 8)
 	if cfg.HostPINIPMaxFailures > 0 && cfg.HostPINMaxFailures > 0 && cfg.HostPINMaxFailures < cfg.HostPINIPMaxFailures {
 		errs = append(errs, fmt.Errorf("HOST_PIN_MAX_FAILURES (%d) HOST_PIN_IP_MAX_FAILURES'tan (%d) küçük olamaz",
 			cfg.HostPINMaxFailures, cfg.HostPINIPMaxFailures))

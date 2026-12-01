@@ -240,9 +240,17 @@ func TestSeedDemoPINExplicitUpdate(t *testing.T) {
 	_, err := seedDemo(db, demoOptions{Teams: 2, Questions: 1, PIN: "817364"}, false, logger)
 	require.NoError(t, err)
 
+	var comp models.Competition
+	require.NoError(t, db.First(&comp).Error)
+	require.NoError(t, db.Create(&models.HostPINAttempt{CompetitionID: comp.ID, ClientKey: "203.0.113.7", FailedCount: 3}).Error)
+
 	s, err := seedDemo(db, demoOptions{Teams: 2, Questions: 1, PIN: "482916"}, true, logger)
 	require.NoError(t, err)
 	require.True(t, s.PINSet)
+
+	var attempts int64
+	require.NoError(t, db.Model(&models.HostPINAttempt{}).Count(&attempts).Error)
+	require.Zero(t, attempts, "PIN sıfırlanınca host_pin_attempts temizlenmeli")
 
 	var c models.Competition
 	require.NoError(t, db.First(&c).Error)

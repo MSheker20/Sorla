@@ -168,7 +168,7 @@ func run() error {
 		access := services.NewAccess(store, nil).WithPINPolicy(services.PINPolicy{IPMaxFailures: cfg.HostPINIPMaxFailures,
 			MaxFailures: cfg.HostPINMaxFailures, LockFor: cfg.HostPINLockFor})
 		studio := services.NewStudio(services.StudioOptions{Store: store, Access: access, Notifier: notifier})
-		media := newMedia(store, cfg.IsProduction())
+		media := newMedia(store, cfg.IsProduction(), cfg.MediaDecodeConcurrency)
 		deps = &controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio, Media: media,
 			ServeUploads: media != nil && !cfg.IsProduction(), Limiter: middleware.NewLimiter(nil),
 			HostConnected: notifier.HostConnected}
@@ -222,7 +222,7 @@ func run() error {
 
 // newMedia UPLOAD_DIR kökünde medya servisini kurar (varsayılan: üretimde /uploads, geliştirmede
 // ./uploads). Kök oluşturulamazsa medya uçları kapalı kalır (404) ve hata loglanır; API yine açılır.
-func newMedia(store *repository.Store, production bool) *services.Media {
+func newMedia(store *repository.Store, production bool, decodeSlots int) *services.Media {
 	dir := os.Getenv("UPLOAD_DIR")
 	if dir == "" {
 		dir = "./uploads"
@@ -235,7 +235,7 @@ func newMedia(store *repository.Store, production bool) *services.Media {
 		slog.Error("upload storage unavailable; media endpoints disabled", "err", err)
 		return nil
 	}
-	return services.NewMedia(services.MediaOptions{Store: store, Storage: st})
+	return services.NewMedia(services.MediaOptions{Store: store, Storage: st, DecodeSlots: decodeSlots})
 }
 
 // ephemeralSecret 32 baytlık rastgele geliştirme sırrı üretir.
