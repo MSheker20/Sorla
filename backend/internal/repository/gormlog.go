@@ -91,7 +91,7 @@ func (g *GormLogger) Trace(ctx context.Context, begin time.Time, fc func() (stri
 		_, rows := fc()
 		lvl := slog.LevelError
 		if errors.Is(err, context.Canceled) {
-			lvl = slog.LevelWarn // istemci koptu: altyapı hatası değil
+			lvl = slog.LevelDebug // istemci koptu (SSE/iptal): altyapı hatası değil, üretimde sessiz
 		}
 		g.log.Log(ctx, lvl, "db query failed", "err", err, "elapsed_ms", elapsed.Milliseconds(),
 			"rows", rows, "caller", utils.FileWithLineNum())

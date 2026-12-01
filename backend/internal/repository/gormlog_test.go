@@ -54,7 +54,7 @@ func TestGormLoggerTrace(t *testing.T) {
 		{"wrapped record not found ignored", errors.Join(errors.New("x"), gorm.ErrRecordNotFound), 0, ""},
 		{"ok fast", nil, 0, ""},
 		{"real error logged", errors.New("connection refused"), 0, `"level":"ERROR","msg":"db query failed"`},
-		{"canceled is warn", context.Canceled, 0, `"level":"WARN","msg":"db query failed"`},
+		{"canceled is debug", context.Canceled, 0, `"level":"DEBUG","msg":"db query failed"`},
 		{"slow query warned", nil, time.Second, `"level":"WARN","msg":"db query slow"`},
 	}
 	for _, tc := range cases {
