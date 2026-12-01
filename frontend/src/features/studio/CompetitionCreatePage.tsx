@@ -35,6 +35,7 @@ export default function CompetitionCreatePage(): JSX.Element {
             default_locale: body.default_locale ?? values.defaultLocale,
             answer_mode: values.answerMode,
             players_enabled: body.players_enabled,
+            ...(body.theme_id !== undefined ? { theme_id: body.theme_id } : {}),
           })
           await queryClient.invalidateQueries({ queryKey: studioKeys.competitions() })
           void navigate(`/studio/competitions/${created.id}`)

@@ -490,6 +490,8 @@ export interface Competition {
 }
 
 export interface CompetitionInput {
+  /** `null` yerleşik temaya döner; yalnız değişince gönderilir. */
+  theme_id?: Uuid | null
   title: LocalizedText
   description?: LocalizedText
   content_locales: Locale[]
@@ -686,4 +688,66 @@ export interface StageResult {
 
 export interface CompetitionResults {
   stages: StageResult[]
+}
+
+// ---- Medya ve tema (PC §8.6, §8.7) ----
+
+export type MediaKind = 'image' | 'audio' | 'font'
+
+export interface MediaAsset {
+  id: Uuid
+  kind: MediaKind
+  mime: string
+  /** `/uploads/<ön ek>/<anahtar>`; kullanmadan önce `safeAssetUrl`'dan geçirilir. */
+  url: string
+  size_bytes: number
+  width?: number
+  height?: number
+  sha256: string
+  original_name: string
+  label: string | null
+  usage_count: number
+  created_at: Timestamp
+}
+
+export interface MediaPage {
+  items: MediaAsset[]
+  next_cursor: string | null
+}
+
+/** Yönetici ucundaki tema: varlıklar `{media_id, url}`; durum yanıtındaki `Theme`'den farklıdır. */
+export interface StudioTheme {
+  id: Uuid
+  name: string
+  colors: Record<string, string>
+  font_family: string
+  assets: Record<string, { media_id: Uuid; url: string }>
+  usage_count: number
+  created_at: Timestamp
+  updated_at: Timestamp
+}
+
+export interface ThemeColorsInput {
+  background: string
+  surface: string
+  text: string
+  primary: string
+  on_primary: string
+  accent: string
+}
+
+/** POST ve PATCH aynı tam gövdeyi kullanır (`colors` altı anahtar, `assets` tam küme). */
+export interface ThemeInput {
+  name: string
+  colors: ThemeColorsInput
+  font_family: string
+  assets: Record<string, Uuid>
+}
+
+/** 400 `theme_contrast_too_low` `details` öğesi. */
+export interface ContrastFailure {
+  rule: string
+  pair: [string, string]
+  ratio: number
+  min: number
 }

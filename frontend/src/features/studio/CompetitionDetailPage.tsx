@@ -98,7 +98,7 @@ export default function CompetitionDetailPage(): JSX.Element {
           submitLabel={t('detail.save')}
           successText={t('detail.saved')}
           onSubmit={async (values) => {
-            const res = await patchCompetition(c.id, toPayload(values, { lockStructure: live }))
+            const res = await patchCompetition(c.id, toPayload(values, { lockStructure: live, initialThemeId: c.theme_id ?? '' }))
             queryClient.setQueryData(studioKeys.competition(c.id), res)
             await Promise.all([
               queryClient.invalidateQueries({ queryKey: studioKeys.readiness(c.id) }),

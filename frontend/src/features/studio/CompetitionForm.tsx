@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { useId, useRef, useState, type JSX, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -5,6 +6,7 @@ import { isApiError } from '@/api/client'
 import type { Locale } from '@/api/types'
 
 import { errorText, studioText } from './errorText'
+import { listThemes, studioKeys } from './studioApi'
 import { useToast } from './toastContext'
 import { UnsavedGuard } from './UnsavedChanges'
 import { useDirty } from './useUnsavedChanges'
@@ -44,6 +46,7 @@ export function CompetitionForm({ initial, submitLabel, lockStructure, onSubmit,
   const { dirty, reset } = useDirty(values)
   const [pending, setPending] = useState(false)
   const submitting = useRef(false)
+  const themes = useQuery({ queryKey: studioKeys.themes(), queryFn: listThemes, retry: false })
 
   const dyn = (key: string, opts?: Record<string, unknown>): string => studioText(i18n, key, opts)
   const def = effectiveDefault(values)
@@ -217,6 +220,35 @@ export function CompetitionForm({ initial, submitLabel, lockStructure, onSubmit,
         </select>
         <p id={`${uid}-mode-help`} className={helpCls}>
           {dyn(`answer_mode_help.${values.answerMode}`)}
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <label htmlFor={`${uid}-theme`} className={labelCls}>
+          {t('form.theme')}
+        </label>
+        <select
+          id={`${uid}-theme`}
+          className={`${inputCls} max-w-xs`}
+          value={values.themeId}
+          aria-describedby={`${uid}-theme-help`}
+          onChange={(e) => {
+            update({ themeId: e.target.value })
+          }}
+        >
+          <option value="">{t('form.theme_default')}</option>
+          {(themes.data ?? []).map((th) => (
+            <option key={th.id} value={th.id}>
+              {th.name}
+            </option>
+          ))}
+          {/* Liste yüklenemese de mevcut seçim görünür kalır. */}
+          {values.themeId !== '' && !(themes.data ?? []).some((th) => th.id === values.themeId) && (
+            <option value={values.themeId}>{t('form.theme_unknown')}</option>
+          )}
+        </select>
+        <p id={`${uid}-theme-help`} className={themes.isError ? errorCls : helpCls}>
+          {themes.isError ? t('form.theme_load_failed') : t('form.theme_help')}
         </p>
       </div>
 

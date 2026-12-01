@@ -29,6 +29,7 @@ import { UnsavedGuard } from './UnsavedChanges'
 import { useDirty } from './useUnsavedChanges'
 import { errorText, studioText } from './errorText'
 import { LocalizedFields } from './LocalizedFields'
+import { MediaPicker } from './MediaParts'
 import { createQuestion, invalidateContent, studioKeys, updateQuestion } from './studioApi'
 import { ANSWER_MODES } from './studioLogic'
 import { btnPrimary, btnSecondary, errorCls, helpCls, inputCls, labelCls } from './ui'
@@ -42,7 +43,7 @@ interface QuestionEditorProps {
   onCancel: () => void
 }
 
-/** Soru editörü: içerik dilleri başına metin/pasaj/şık, tek doğru şık, süre/puan, açıklama, cevap modu. Medya bu parçada yoktur. */
+/** Soru editörü: içerik dilleri başına metin/pasaj/şık, tek doğru şık, süre/puan, açıklama, cevap modu, soru görseli/sesi ve şık sesi (ses yalnız display'de çalar; burada yalnız stüdyo önizlemesi). */
 export function QuestionEditor({ competition, stage, question, onDone, onCancel }: QuestionEditorProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const uid = useId()
@@ -137,6 +138,29 @@ export function QuestionEditor({ competition, stage, question, onDone, onCancel 
         rows={5}
       />
 
+      <fieldset className="flex flex-col gap-3">
+        <legend className={labelCls}>{t('question.media')}</legend>
+        <p className={helpCls}>{t('question.media_help')}</p>
+        <div className="grid gap-3 md:grid-cols-2">
+          <MediaPicker
+            kind="image"
+            label={t('question.image')}
+            value={values.imageAssetId}
+            onChange={(id) => {
+              patch({ imageAssetId: id })
+            }}
+          />
+          <MediaPicker
+            kind="audio"
+            label={t('question.audio')}
+            value={values.audioAssetId}
+            onChange={(id) => {
+              patch({ audioAssetId: id })
+            }}
+          />
+        </div>
+      </fieldset>
+
       <fieldset className="flex flex-col gap-4" aria-describedby={`${uid}-opts-help`}>
         <legend className={labelCls}>{t('question.options')}</legend>
         <p id={`${uid}-opts-help`} className={helpCls}>
@@ -194,6 +218,14 @@ export function QuestionEditor({ competition, stage, question, onDone, onCancel 
                 errorPrefix={`option.${o.key}`}
                 errors={errors}
                 required
+              />
+              <MediaPicker
+                kind="audio"
+                label={t('question.option_audio', { letter })}
+                value={o.audioAssetId}
+                onChange={(id) => {
+                  patch({ options: values.options.map((x) => (x.key === o.key ? { ...x, audioAssetId: id } : x)) })
+                }}
               />
             </div>
           )

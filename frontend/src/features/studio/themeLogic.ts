@@ -1,0 +1,134 @@
+import type { ContrastFailure, MediaKind, StudioTheme, Theme, ThemeInput } from '@/api/types'
+import { isHexColor, parseThemeColors } from '@/lib/theme'
+
+import { COLOR_KEYS, type ColorKey, type RawColors } from './contrastLogic'
+import { runeCount } from './studioLogic'
+
+export const MAX_THEME_NAME = 80
+export const FONT_FAMILIES = ['system', 'system_ui', 'custom'] as const
+export type FontFamily = (typeof FONT_FAMILIES)[number]
+
+/** Tema varlık yuvaları (PC §3.4, DESIGN §7.1). `kind` sunucudaki `ThemeAsset.kind` ile birebir. */
+export const IMAGE_SLOTS = ['logo', 'background_image'] as const
+export const FONT_SLOTS = ['font_regular', 'font_bold'] as const
+export const SOUND_SLOTS = [
+  'sound_join',
+  'sound_question',
+  'sound_start',
+  'sound_tick',
+  'sound_tick_end',
+  'sound_lock',
+  'sound_answer',
+  'sound_correct',
+  'sound_wrong',
+  'sound_board',
+  'sound_stage',
+  'sound_final',
+  'sound_offline',
+] as const
+
+export function slotKind(slot: string): MediaKind {
+  if ((IMAGE_SLOTS as readonly string[]).includes(slot)) return 'image'
+  if ((FONT_SLOTS as readonly string[]).includes(slot)) return 'font'
+  return 'audio'
+}
+
+export interface AssetSelection {
+  id: string
+  /** Önizleme için bilinen URL (yoksa boş; önizlemede kullanılmaz). */
+  url: string
+}
+
+export interface ThemeFormValues {
+  name: string
+  colors: RawColors
+  fontFamily: FontFamily
+  assets: Record<string, AssetSelection>
+}
+
+/** Yeni tema için başlangıç: yerleşik "Kâğıt" paletine yakın, S1–S3'ü geçen güvenli değerler. */
+export const DEFAULT_COLORS: RawColors = {
+  background: '#fbf7ee',
+  surface: '#f1ebdc',
+  text: '#1f1a14',
+  primary: '#b8431a',
+  on_primary: '#fbf7ee',
+  accent: '#b8431a',
+}
+
+export function emptyThemeValues(): ThemeFormValues {
+  return { name: '', colors: { ...DEFAULT_COLORS }, fontFamily: 'system', assets: {} }
+}
+
+export function themeValues(t: StudioTheme): ThemeFormValues {
+  const colors = { ...DEFAULT_COLORS }
+  for (const key of COLOR_KEYS) {
+    const v = t.colors[key]
+    if (typeof v === 'string') colors[key] = v
+  }
+  const assets: Record<string, AssetSelection> = {}
+  for (const [kind, ref] of Object.entries(t.assets)) assets[kind] = { id: ref.media_id, url: ref.url }
+  const font = FONT_FAMILIES.find((f) => f === t.font_family) ?? 'system'
+  return { name: t.name, colors, fontFamily: font, assets }
+}
+
+export type ThemeErrorCode = 'required' | 'too_long' | 'invalid_hex' | 'font_required'
+/** Alan yolu → kod: `name`, `color.<anahtar>`, `font_regular`. */
+export type ThemeErrors = Record<string, ThemeErrorCode>
+
+export function validateTheme(v: ThemeFormValues): ThemeErrors {
+  const errors: ThemeErrors = {}
+  const name = v.name.trim()
+  if (name === '') errors.name = 'required'
+  else if (runeCount(name) > MAX_THEME_NAME) errors.name = 'too_long'
+  for (const key of COLOR_KEYS) if (!isHexColor(v.colors[key])) errors[`color.${key}`] = 'invalid_hex'
+  if (v.fontFamily === 'custom' && v.assets.font_regular === undefined) errors.font_regular = 'font_required'
+  return errors
+}
+
+/** Gövde: renkler küçük harfe çevrilir; özel yazı tipi dışında font varlıkları atılır (sunucu `custom` ister). */
+export function themePayload(v: ThemeFormValues): ThemeInput {
+  const colors = parseThemeColors(v.colors)
+  if (colors === null) throw new Error('theme colors invalid') // validateTheme geçmeden çağrılmaz
+  const assets: Record<string, string> = {}
+  for (const [kind, sel] of Object.entries(v.assets)) {
+    if (v.fontFamily !== 'custom' && (FONT_SLOTS as readonly string[]).includes(kind)) continue
+    assets[kind] = sel.id
+  }
+  return { name: v.name.trim(), colors, font_family: v.fontFamily, assets }
+}
+
+/** Canlı önizleme için `lib/theme` tipine çevirir; geçersiz renkte `colors` null (önizleme yerleşik görünümde kalır). */
+export function previewTheme(v: ThemeFormValues): Theme {
+  const assets: Record<string, string> = {}
+  for (const [kind, sel] of Object.entries(v.assets)) if (sel.url !== '') assets[kind] = sel.url
+  return { colors: parseThemeColors(v.colors), font_family: v.fontFamily, assets }
+}
+
+export function isColorKey(k: string): k is ColorKey {
+  return (COLOR_KEYS as string[]).includes(k)
+}
+
+/** `ApiError.details.details` biçimini doğrular; bozuk gövde boş liste döner. */
+export function parseContrastFailures(details: Readonly<Record<string, unknown>> | null | undefined): ContrastFailure[] {
+  const raw = details?.details
+  if (!Array.isArray(raw)) return []
+  const out: ContrastFailure[] = []
+  for (const item of raw as unknown[]) {
+    if (typeof item !== 'object' || item === null) continue
+    const f = item as Record<string, unknown>
+    const pair = f.pair
+    if (
+      typeof f.rule === 'string' &&
+      Array.isArray(pair) &&
+      pair.length === 2 &&
+      typeof pair[0] === 'string' &&
+      typeof pair[1] === 'string' &&
+      typeof f.ratio === 'number' &&
+      typeof f.min === 'number'
+    ) {
+      out.push({ rule: f.rule, pair: [pair[0], pair[1]], ratio: f.ratio, min: f.min })
+    }
+  }
+  return out
+}

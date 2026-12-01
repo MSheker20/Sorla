@@ -88,5 +88,12 @@
   "duplicate_column": "Aynı sütun birden fazla kez var.",
   "missing_column": "Zorunlu sütun eksik.",
   "empty_file": "Dosyada veri yok.",
-  "too_long": "Metin izin verilen uzunluğu aşıyor."
+  "too_long": "Metin izin verilen uzunluğu aşıyor.",
+  "theme_contrast_too_low": "Tema renkleri yeterli kontrastı sağlamıyor.",
+  "theme_in_use": "Bu tema kullanımda olduğu için silinemez.",
+  "theme_name_taken": "Bu tema adı zaten kullanılıyor.",
+  "media_in_use": "Bu dosya kullanımda olduğu için silinemez.",
+  "storage_full": "Depolama alanı dolu.",
+  "image_too_large_dimensions": "Görsel boyutları izin verilen sınırı aşıyor ya da çok küçük.",
+  "corrupt_file": "Dosya bozuk ya da okunamıyor."
 }

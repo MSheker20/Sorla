@@ -152,22 +152,22 @@ flowchart LR
 **Kapsam:** Yeniden kullanılabilir tema (logo, renk, yazı tipi, ses/medya), medya kütüphanesi ve etaplar/sorular arası geçiş ekranları. Dosya yükleme güvenliği burada kurulur.
 
 **Yapılacaklar**
-- [ ] Tema modeli: yeniden kullanılabilir `Theme` (+ `ThemeAsset`), yarışma `theme_id` ile seçer; altı hex anahtar (`background, surface, text, primary, on_primary, accent`); sunucu doğrulaması, kontrast sağlanmazsa 400 `theme_contrast_too_low` (sunucuda otomatik düzeltme yok; DESIGN.md'deki "öneri düzelt" yalnızca stüdyo istemcisinde düğmedir)
-- [ ] CSS değişkenleri çalışma zamanında `index.css` tokenlarının üzerine yazar (durum yanıtındaki `theme` nesnesinden); bileşenlerde sabit renk yok
-- [ ] Yazı tipi: PC'deki yerleşik yazı tipi anahtarları (kendi barındırılan, harici CDN yok) + yüklenen yazı tipi dosyası seçeneği (yalnızca `woff2`, ≤ 2 MiB)
-- [ ] Yükleme (`pkg/mediaproc`, tek uç `POST /api/v1/media`): görsel (JPEG/PNG/WebP, ≤ 5 MiB; yeniden kodlama, metadata atılır), ses (MP3/OGG/WAV/M4A, ≤ 10 MiB; yalnızca bayt imzası + boyut, süre/LUFS denetimi yok), yazı tipi; **SVG logo reddedilir (415)**; rastgele dosya adı, yol gezinmesi engeli, `/uploads` volume'ü; gövde sınırı yalnızca bu rotada 12 MiB (nginx ile uyumlu), diğer gövdeler 64 KiB
-- [ ] Medya sunumu: medya `web` (nginx) tarafından `/uploads/<2 hex>/<rastgele ad>` altında sunulur (`nosniff`, sabit `Content-Type`, CSP `sandbox`, `immutable`, `autoindex off`; Range desteği nginx'te); kimliksiz erişilir, güvenlik tahmin edilemez adlardan gelir; medya preload yoktur (gelecek soru URL'si sızar, bilinen sınırlama)
-- [ ] Medya kütüphanesi: liste/etiket/silme (`media_in_use` 409 + `usage_count`), başlangıçta çalışan yetim dosya temizliği (diskte kaydı olmayan dosyalar)
-- [ ] Geçiş ekranları: etap girişi/logo ekranı ve yarışma finali istemci türetmesidir (yeni sunucu durumu yok; `scoreboard`/`stage_results` ve `finished` görünümleri); etap sonu skor tablosu, elenen/geçen gruplar, soru arası (display'de; host kontrollü); hareket azaltma tercihine saygı
+- [x] Tema modeli: yeniden kullanılabilir `Theme` (+ `ThemeAsset`), yarışma `theme_id` ile seçer; altı hex anahtar (`background, surface, text, primary, on_primary, accent`); sunucu doğrulaması, kontrast sağlanmazsa 400 `theme_contrast_too_low` (sunucuda otomatik düzeltme yok; DESIGN.md'deki "öneri düzelt" yalnızca stüdyo istemcisinde düğmedir)
+- [x] CSS değişkenleri çalışma zamanında `index.css` tokenlarının üzerine yazar (durum yanıtındaki `theme` nesnesinden); bileşenlerde sabit renk yok
+- [x] Yazı tipi: PC'deki yerleşik yazı tipi anahtarları (kendi barındırılan, harici CDN yok) + yüklenen yazı tipi dosyası seçeneği (yalnızca `woff2`, ≤ 2 MiB)
+- [x] Yükleme (`pkg/mediaproc`, tek uç `POST /api/v1/media`): görsel (JPEG/PNG/WebP, ≤ 5 MiB; yeniden kodlama, metadata atılır), ses (MP3/OGG/WAV/M4A, ≤ 10 MiB; yalnızca bayt imzası + boyut, süre/LUFS denetimi yok), yazı tipi; **SVG logo reddedilir (415)**; rastgele dosya adı, yol gezinmesi engeli, `/uploads` volume'ü; gövde sınırı yalnızca bu rotada 12 MiB (nginx ile uyumlu), diğer gövdeler 64 KiB
+- [x] Medya sunumu: medya `web` (nginx) tarafından `/uploads/<2 hex>/<rastgele ad>` altında sunulur (`nosniff`, sabit `Content-Type`, CSP `sandbox`, `immutable`, `autoindex off`; Range desteği nginx'te); kimliksiz erişilir, güvenlik tahmin edilemez adlardan gelir; medya preload yoktur (gelecek soru URL'si sızar, bilinen sınırlama)
+- [x] Medya kütüphanesi: liste/etiket/silme (`media_in_use` 409 + `usage_count`), başlangıçta çalışan yetim dosya temizliği (diskte kaydı olmayan dosyalar)
+- [x] Geçiş ekranları: etap girişi/logo ekranı ve yarışma finali istemci türetmesidir (yeni sunucu durumu yok; `scoreboard`/`stage_results` ve `finished` görünümleri); etap sonu skor tablosu, elenen/geçen gruplar, soru arası (display'de; host kontrollü); hareket azaltma tercihine saygı
 - [ ] Ses çalma yalnızca display istemcisinde: tarayıcı otomatik çalma kısıtı için display açılışında tam ekran **'Başlat' katmanı** (host "sesi aç" adımı yok); play ve host ses indirmez/çalmaz, durum yanıtlarında ses URL'si yoktur (K4)
-- [ ] Testler: yükleme güvenliği (yanlış uzantı/içerik, yol gezinmesi `../`, aşırı büyük, çift uzantı, SVG yüklemenin 415 ile reddi), tema anahtar/hex doğrulaması, kontrast hesabı birim testi (400), medya silme/yetim temizliği
+- [x] Testler: yükleme güvenliği (yanlış uzantı/içerik, yol gezinmesi `../`, aşırı büyük, çift uzantı, SVG yüklemenin 415 ile reddi), tema anahtar/hex doğrulaması, kontrast hesabı birim testi (400), medya silme/yetim temizliği
 
 **Kabul kriterleri**
-- [ ] Yönetici bir tema oluşturur (logo, altı renk, yazı tipi) ve yarışmaya atar; display/host/play yeniden derleme olmadan temayı uygular; aynı tema birden çok yarışmada kullanılabilir
-- [ ] `.php`/`.html` gibi uzantı veya sahte içerik ve SVG yükleme reddedilir; `../` içeren ad yazma dizininden çıkamaz (test)
+- [x] Yönetici bir tema oluşturur (logo, altı renk, yazı tipi) ve yarışmaya atar; display/host/play yeniden derleme olmadan temayı uygular; aynı tema birden çok yarışmada kullanılabilir
+- [x] `.php`/`.html` gibi uzantı veya sahte içerik ve SVG yükleme reddedilir; `../` içeren ad yazma dizininden çıkamaz (test)
 - [ ] Soruya ve şıklara ses eklenir; display'de 'Başlat' katmanından sonra çalar; play ve host ses indirmez
 - [ ] Geçiş ekranları host kontrolüyle ilerler; hareket azaltma açıkken animasyon yok
-- [ ] Düşük kontrastlı tema kaydı sunucuda 400 `theme_contrast_too_low` verir; stüdyo arayüzü önceden uyarır
+- [x] Düşük kontrastlı tema kaydı sunucuda 400 `theme_contrast_too_low` verir; stüdyo arayüzü önceden uyarır
 
 **Bağımlılık:** Faz 2 (stüdyo ve yarışma modeli). Dosya yükleme güvenliği için `security-review` skill'i zorunlu. **Tahmini risk:** orta-yüksek (yükleme yüzeyi, ses otomatik çalma, tema kontrastı).
 

@@ -241,8 +241,8 @@ export function validateQuestion(v: QuestionFormValues, locales: readonly Locale
 }
 
 /**
- * PUT tam değiştirmedir: medya kimlikleri (bu parçada düzenlenmez) ve şık kimlikleri korunarak geri
- * gönderilir; aksi halde kayıt sessizce medyasını ve şık geçmişini kaybederdi.
+ * PUT tam değiştirmedir: medya kimlikleri (editörde seçilen ya da değişmeden kalan) ve şık kimlikleri
+ * her zaman geri gönderilir; aksi halde kayıt sessizce medyasını ve şık geçmişini kaybederdi.
  */
 export function questionPayload(v: QuestionFormValues, locales: readonly Locale[]): QuestionInput {
   return {

@@ -7,7 +7,7 @@ import { vi } from 'vitest'
 
 import { ApiError, type RequestOptions } from '@/api/client'
 import * as client from '@/api/client'
-import type { Competition, CompetitionListItem, CompetitionStatus, Question, Stage, StageTeam, Team } from '@/api/types'
+import type { Competition, CompetitionListItem, CompetitionStatus, MediaAsset, Question, Stage, StageTeam, StudioTheme, Team } from '@/api/types'
 import { createI18n, LANGUAGE_STORAGE_KEY } from '@/i18n'
 
 import { studioRoute } from './studioRoutes'
@@ -157,5 +157,37 @@ export function accessDefaults(): Record<string, Handler> {
     [`GET /competitions/${COMP_ID}/sessions`]: () => [],
     [`GET /competitions/${COMP_ID}/display-keys`]: () => [],
     [`GET /competitions/${COMP_ID}/host-sessions`]: () => [],
+  }
+}
+
+export function makeMedia(id: string, kind: MediaAsset['kind'], label: string | null, over: Partial<MediaAsset> = {}): MediaAsset {
+  const ext = kind === 'image' ? 'png' : kind === 'audio' ? 'mp3' : 'woff2'
+  return {
+    id,
+    kind,
+    mime: 'x/y',
+    url: `/uploads/ab/${'a'.repeat(32)}.${ext}`,
+    size_bytes: 2048,
+    sha256: 'x',
+    original_name: `orijinal.${ext}`,
+    label,
+    usage_count: 0,
+    created_at: '2026-11-30T10:00:00Z',
+    ...(kind === 'image' ? { width: 800, height: 600 } : {}),
+    ...over,
+  }
+}
+
+export function makeTheme(id: string, name: string, over: Partial<StudioTheme> = {}): StudioTheme {
+  return {
+    id,
+    name,
+    colors: { background: '#fbf7ee', surface: '#f1ebdc', text: '#1f1a14', primary: '#b8431a', on_primary: '#fbf7ee', accent: '#b8431a' },
+    font_family: 'system',
+    assets: {},
+    usage_count: 0,
+    created_at: '2026-11-30T10:00:00Z',
+    updated_at: '2026-11-30T10:00:00Z',
+    ...over,
   }
 }

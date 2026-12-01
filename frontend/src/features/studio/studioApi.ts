@@ -16,6 +16,9 @@ import type {
   DisplayKeyInfo,
   HostSessionInfo,
   ImportReport,
+  MediaAsset,
+  MediaKind,
+  MediaPage,
   Question,
   QuestionInput,
   ReadinessReport,
@@ -25,10 +28,12 @@ import type {
   StagePatchInput,
   StageTeam,
   StageTeamWithdrawn,
+  StudioTheme,
   Team,
   TeamDevice,
   TeamInput,
   TeamPatchInput,
+  ThemeInput,
 } from '@/api/types'
 
 /** Stüdyo sorgu anahtarları (CODING_RULES 7.3). */
@@ -50,6 +55,9 @@ export const studioKeys = {
   displayKeys: (competitionId: string) => ['studio', 'display-keys', competitionId] as const,
   hostSessions: (competitionId: string) => ['studio', 'host-sessions', competitionId] as const,
   devices: (teamId: string) => ['studio', 'devices', teamId] as const,
+  media: () => ['studio', 'media'] as const,
+  mediaList: (kind: MediaKind | '') => ['studio', 'media', 'list', kind] as const,
+  themes: () => ['studio', 'themes'] as const,
 }
 
 // ---- Kimlik (PC §8.2) ----
@@ -382,4 +390,49 @@ export function listTeamDevices(teamId: string): Promise<TeamDevice[]> {
 
 export function revokeTeamDevice(teamId: string, deviceId: string): Promise<Record<string, never>> {
   return apiRequest<Record<string, never>>(`/teams/${enc(teamId)}/devices/${enc(deviceId)}`, { method: 'DELETE', auth: 'admin' })
+}
+
+// ---- Medya kütüphanesi (PC §8.6) ----
+
+export const MEDIA_PAGE_SIZE = 24
+
+export function listMedia(opts: { kind?: MediaKind | ''; cursor?: string | null; limit?: number }): Promise<MediaPage> {
+  const query: Record<string, string | number | undefined> = { limit: opts.limit ?? MEDIA_PAGE_SIZE }
+  if (opts.kind !== undefined && opts.kind !== '') query.kind = opts.kind
+  if (opts.cursor !== undefined && opts.cursor !== null) query.cursor = opts.cursor
+  return apiRequest<MediaPage>('/media', { auth: 'admin', query })
+}
+
+/** Dosya yalnız bu çağrıda gönderilir; tür sunucuda bayt imzasından belirlenir. */
+export function uploadMedia(file: File, label: string): Promise<MediaAsset> {
+  const form = new FormData()
+  form.append('file', file, file.name)
+  if (label.trim() !== '') form.append('label', label.trim())
+  return apiUpload<MediaAsset>('/media', form, { auth: 'admin' })
+}
+
+export function patchMediaLabel(id: string, label: string): Promise<MediaAsset> {
+  return apiRequest<MediaAsset>(`/media/${enc(id)}`, { method: 'PATCH', auth: 'admin', body: { label: label.trim() === '' ? null : label.trim() } })
+}
+
+export function deleteMedia(id: string): Promise<Record<string, never>> {
+  return apiRequest<Record<string, never>>(`/media/${enc(id)}`, { method: 'DELETE', auth: 'admin' })
+}
+
+// ---- Tema (PC §8.7) ----
+
+export function listThemes(): Promise<StudioTheme[]> {
+  return apiRequest<StudioTheme[]>('/themes', { auth: 'admin' })
+}
+
+export function createTheme(input: ThemeInput): Promise<StudioTheme> {
+  return apiRequest<StudioTheme>('/themes', { method: 'POST', auth: 'admin', body: input })
+}
+
+export function patchTheme(id: string, input: ThemeInput): Promise<StudioTheme> {
+  return apiRequest<StudioTheme>(`/themes/${enc(id)}`, { method: 'PATCH', auth: 'admin', body: input })
+}
+
+export function deleteTheme(id: string): Promise<Record<string, never>> {
+  return apiRequest<Record<string, never>>(`/themes/${enc(id)}`, { method: 'DELETE', auth: 'admin' })
 }

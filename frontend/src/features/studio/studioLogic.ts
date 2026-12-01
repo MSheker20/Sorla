@@ -29,11 +29,13 @@ export interface CompetitionFormValues {
   defaultLocale: Locale
   answerMode: AnswerMode
   playersEnabled: boolean
+  /** Boş = yerleşik tema. */
+  themeId: string
 }
 
 export function emptyFormValues(uiLocale: string): CompetitionFormValues {
   const loc = uiLocale === 'en' ? 'en' : 'tr'
-  return { title: {}, description: {}, contentLocales: [loc], defaultLocale: loc, answerMode: 'players', playersEnabled: true }
+  return { title: {}, description: {}, contentLocales: [loc], defaultLocale: loc, answerMode: 'players', playersEnabled: true, themeId: '' }
 }
 
 export function valuesFromCompetition(c: Competition): CompetitionFormValues {
@@ -44,6 +46,7 @@ export function valuesFromCompetition(c: Competition): CompetitionFormValues {
     defaultLocale: c.default_locale,
     answerMode: c.answer_mode,
     playersEnabled: c.players_enabled,
+    themeId: c.theme_id ?? '',
   }
 }
 
@@ -82,20 +85,25 @@ export function validateForm(values: CompetitionFormValues): FieldErrors {
   return errors
 }
 
-/** İstek gövdesi: seçili olmayan dillerin metinleri atılır (sunucu `unsupported_locale` verir). */
-export function toPayload(values: CompetitionFormValues, opts: { lockStructure: boolean }): {
+export interface CompetitionPayload {
   title: LocalizedText
   description: LocalizedText
   content_locales?: Locale[]
   default_locale?: Locale
   answer_mode?: AnswerMode
   players_enabled: boolean
-} {
-  const body = {
+  theme_id?: string | null
+}
+
+/** İstek gövdesi: seçili olmayan dillerin metinleri atılır (sunucu `unsupported_locale` verir). */
+export function toPayload(values: CompetitionFormValues, opts: { lockStructure: boolean; initialThemeId?: string }): CompetitionPayload {
+  const body: CompetitionPayload = {
     title: pick(values.title, values.contentLocales),
     description: pick(values.description, values.contentLocales),
     players_enabled: values.playersEnabled,
   }
+  // Tema yalnız değişince gönderilir; yerleşik temaya dönüş açıkça null'dır.
+  if (values.themeId !== (opts.initialThemeId ?? '')) body.theme_id = values.themeId === '' ? null : values.themeId
   if (opts.lockStructure) return body
   return {
     ...body,

@@ -6,6 +6,15 @@
 
 ---
 
+## 2026-12-01 — Faz 3: tema, medya ve geçiş ekranları
+
+**Yapılanlar:** güvenli medya yükleme + kütüphane + nginx sunumu (3a, opus); tema modeli/API, WCAG kontrast (S1–S3 ≥ 4.5; `theme_contrast_too_low` + `details`), `theme_in_use`, canlı yarışmaya bildirim (3b); opus güvenlik incelemesi (kritik/yüksek yok; düzeltilenler: `%2e%2e` ile kodlanmış gezinme, soru/şık ses URL süzme, tema silme yarışı 500, doğrulama sırası); display geçiş ekranları (3e); stüdyo Medya/Temalar ekranları, tema seçimi, soru/şık sesi ekleme (3c+3d).
+**Canlı doğrulama (docker yığını, nginx):** PNG yükleme → nginx 200 (`nosniff`, CSP sandbox, immutable); `../`, `%2e%2e`, `.php`, dizin → 404; SVG ve HTML-as-PNG → 415; düşük kontrast tema → 400 + üç kural; iyi tema atanınca display durumunda renkler+logo, tarayıcıda display koyu yeşil temayı ve logoyu gösterdi; stüdyo tema listesi/düzenleyici (kontrast raporu + canlı önizleme) çalışıyor.
+**Doğrulanmadı:** ses dosyasının display'de gerçekten çalınması (soru/şık/tema sesi, yalnız birim testleri); özel yazı tipi (woff2) canlı; geçiş ekranlarının host kontrolüyle canlı akışı (yalnız RTL); play ekranında tema canlı.
+**Açık (BACKLOG):** beraberlikte podyum yerleşimi sıkışık (hepsi 0 puan, üç grup tek basamakta dar); `HostState`'te `is_last` yok (host finali ayırt edemez); yükleme ilerleme çubuğu (XHR); `GET /media/:id` yok (soru editöründe seçili medya önizlemesi sayfalamaya bağlı); DESIGN K7/K8/K10–K12 kontrast önerileri yok; tema silme toplu ayırma.
+
+---
+
 ## 2026-12-01 — Opus güvenlik incelemesi ve düzeltmeleri (Faz 2 backend)
 
 **İnceleme (opus, salt okuma):** kritik/yüksek bulgu yok; 18 bulgu (5 orta, çoğu düşük). Temiz: JWT, rol ayrımı, kullanıcı numaralandırma, purge, soru kilidi, cihaz/rotate-code IDOR, clone, import sınırları, doğru cevap sızıntısı.

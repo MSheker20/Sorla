@@ -48,3 +48,6 @@ Not: Bu liste henüz yapılmamış işleri ve fikirleri toplar. Karar durumları
 ### Tema (Faz 3b'den ertelenenler, 2026-12-01)
 26. **(P3) Tema silmede toplu ayırma:** Kullanımdaki tema 409 `theme_in_use` verir (karar: sessiz `SET NULL` yok); stüdyoda "kullanan yarışmalar" listesi ve toplu ayırma için `GET /themes/:id/competitions` gibi bir uç gerekebilir (şimdilik yalnız `usage_count`).
 27. **(P3) Tema varlık dosyasının gerçek içerik kontrolü:** `font_regular`/`font_bold` için medya türü `font` olması yeterli sayılır; glif kapsamı (Türkçe kesit) yalnızca stüdyo istemcisinde uyarıdır (DESIGN §3.2).
+
+- **P3 (Faz 3 sonrası):** beraberlikte display podyumu: eşit puanlı gruplar tek geniş basamakta gösterilmeli (şu an üç grup dar, ad satırı sıkışık); `HostState` içine `is_last` (host final ekranını ayırt etsin); medya yükleme ilerleme çubuğu (XHR); `GET /media/:id` (editörde seçili medya önizlemesi); DESIGN K7/K8/K10–K12 kontrast önerileri.
+

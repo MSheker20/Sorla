@@ -88,5 +88,12 @@
   "duplicate_column": "The same column appears more than once.",
   "missing_column": "A required column is missing.",
   "empty_file": "The file has no data.",
-  "too_long": "The text exceeds the allowed length."
+  "too_long": "The text exceeds the allowed length.",
+  "theme_contrast_too_low": "The theme colors do not have enough contrast.",
+  "theme_in_use": "This theme is in use and cannot be deleted.",
+  "theme_name_taken": "This theme name is already taken.",
+  "media_in_use": "This file is in use and cannot be deleted.",
+  "storage_full": "Storage is full.",
+  "image_too_large_dimensions": "The image dimensions are outside the allowed range.",
+  "corrupt_file": "The file is corrupt or cannot be read."
 }
