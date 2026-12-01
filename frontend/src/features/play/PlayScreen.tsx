@@ -47,6 +47,8 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
   const status = session?.status ?? null
   const total = findOwnRow(state)?.total
   const logoUrl = themeLogoUrl(state.theme)
+  // Play'de is_last yok; son etap = etap sırası etap sayısına eşit.
+  const isFinalStage = state.stage !== undefined && state.stage.ordinal === state.stage.stage_count
 
   let body: JSX.Element
   if (session === null || status === null) {
@@ -84,7 +86,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
   } else if (status === 'finished') {
     body = (
       <>
-        <Message title={t('stage.finished_title')} />
+        <Message title={isFinalStage ? t('stage.competition_finished') : t('stage.finished_title')} />
         <RankCard state={state} />
         <StandingsList state={state} />
       </>

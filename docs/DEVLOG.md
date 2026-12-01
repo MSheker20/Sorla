@@ -6,6 +6,16 @@
 
 ---
 
+## 2026-12-01 — Faz 3 kapanış doğrulaması (canlı yığın)
+
+**Senaryo:** demo yarışmanın prova kopyası (admin API: clone) → soru 1–2'ye WAV ses (medya yükleme), tema atama, host PIN, ready → host olarak oturum; 3 grup oyuncu girişi, cevaplar, tüm geçişler host eylemleriyle (show_question → start_timer → close → reveal → show_scoreboard → end_stage → finalize).
+**Doğrulandı:** display durum yanıtı soru ve şık `audio_url` taşıyor; play ve host yanıtlarında ses adresi YOK (K4); display 'Başlat'tan sonra WAV'ı `audio` kaynağı olarak çekti (44 KB, nginx); soru, "puan durumu / sıradaki soru", "etap sonucu" ve "final" (eşit birinciler yan yana 1. basamakta) ekranları temayla görüldü; play ekranı tema renkleri ve logoyla görüldü.
+**Bulunan ve düzeltilen:** play, final etabında da "Etap sonucu" yazıyordu → son etapta "Yarışma tamamlandı" (`stage.ordinal === stage_count`; testli).
+**Doğrulanmadı:** sesin hoparlörden duyulması (yalnız ağ isteği/yükleme görüldü); hareket azaltma tarayıcıda (yalnız birim testi); özel yazı tipi (woff2) canlı.
+**BACKLOG'a:** host bağlı değilken çıkan "sunucu bağlantısı bekleniyor" çipi, soru arası ekranının "Sıradaki: Soru N / M" satırının üstüne biniyor (host bağlıyken çıkmaz).
+
+---
+
 ## 2026-12-01 — Faz 3: tema, medya ve geçiş ekranları
 
 **Yapılanlar:** güvenli medya yükleme + kütüphane + nginx sunumu (3a, opus); tema modeli/API, WCAG kontrast (S1–S3 ≥ 4.5; `theme_contrast_too_low` + `details`), `theme_in_use`, canlı yarışmaya bildirim (3b); opus güvenlik incelemesi (kritik/yüksek yok; düzeltilenler: `%2e%2e` ile kodlanmış gezinme, soru/şık ses URL süzme, tema silme yarışı 500, doğrulama sırası); display geçiş ekranları (3e); stüdyo Medya/Temalar ekranları, tema seçimi, soru/şık sesi ekleme (3c+3d).

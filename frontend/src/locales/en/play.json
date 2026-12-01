@@ -61,7 +61,8 @@
     "results_title": "Stage over. Waiting for the result",
     "not_final": "Standings are not final yet.",
     "finished_title": "Stage result",
-    "name": "Stage: {{name}}"
+    "name": "Stage: {{name}}",
+    "competition_finished": "Competition complete"
   },
   "aborted": {
     "title": "Session ended"

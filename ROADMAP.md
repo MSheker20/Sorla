@@ -159,14 +159,14 @@ flowchart LR
 - [x] Medya sunumu: medya `web` (nginx) tarafından `/uploads/<2 hex>/<rastgele ad>` altında sunulur (`nosniff`, sabit `Content-Type`, CSP `sandbox`, `immutable`, `autoindex off`; Range desteği nginx'te); kimliksiz erişilir, güvenlik tahmin edilemez adlardan gelir; medya preload yoktur (gelecek soru URL'si sızar, bilinen sınırlama)
 - [x] Medya kütüphanesi: liste/etiket/silme (`media_in_use` 409 + `usage_count`), başlangıçta çalışan yetim dosya temizliği (diskte kaydı olmayan dosyalar)
 - [x] Geçiş ekranları: etap girişi/logo ekranı ve yarışma finali istemci türetmesidir (yeni sunucu durumu yok; `scoreboard`/`stage_results` ve `finished` görünümleri); etap sonu skor tablosu, elenen/geçen gruplar, soru arası (display'de; host kontrollü); hareket azaltma tercihine saygı
-- [ ] Ses çalma yalnızca display istemcisinde: tarayıcı otomatik çalma kısıtı için display açılışında tam ekran **'Başlat' katmanı** (host "sesi aç" adımı yok); play ve host ses indirmez/çalmaz, durum yanıtlarında ses URL'si yoktur (K4)
+- [x] Ses çalma yalnızca display istemcisinde: tarayıcı otomatik çalma kısıtı için display açılışında tam ekran **'Başlat' katmanı** (host "sesi aç" adımı yok); play ve host ses indirmez/çalmaz, durum yanıtlarında ses URL'si yoktur (K4)
 - [x] Testler: yükleme güvenliği (yanlış uzantı/içerik, yol gezinmesi `../`, aşırı büyük, çift uzantı, SVG yüklemenin 415 ile reddi), tema anahtar/hex doğrulaması, kontrast hesabı birim testi (400), medya silme/yetim temizliği
 
 **Kabul kriterleri**
 - [x] Yönetici bir tema oluşturur (logo, altı renk, yazı tipi) ve yarışmaya atar; display/host/play yeniden derleme olmadan temayı uygular; aynı tema birden çok yarışmada kullanılabilir
 - [x] `.php`/`.html` gibi uzantı veya sahte içerik ve SVG yükleme reddedilir; `../` içeren ad yazma dizininden çıkamaz (test)
-- [ ] Soruya ve şıklara ses eklenir; display'de 'Başlat' katmanından sonra çalar; play ve host ses indirmez
-- [ ] Geçiş ekranları host kontrolüyle ilerler; hareket azaltma açıkken animasyon yok
+- [x] Soruya ve şıklara ses eklenir; display'de 'Başlat' katmanından sonra çalar; play ve host ses indirmez
+- [x] Geçiş ekranları host kontrolüyle ilerler; hareket azaltma açıkken animasyon yok _(hareket azaltma yalnız birim testiyle doğrulandı, tarayıcıda emülasyonla denenmedi)_
 - [x] Düşük kontrastlı tema kaydı sunucuda 400 `theme_contrast_too_low` verir; stüdyo arayüzü önceden uyarır
 
 **Bağımlılık:** Faz 2 (stüdyo ve yarışma modeli). Dosya yükleme güvenliği için `security-review` skill'i zorunlu. **Tahmini risk:** orta-yüksek (yükleme yüzeyi, ses otomatik çalma, tema kontrastı).

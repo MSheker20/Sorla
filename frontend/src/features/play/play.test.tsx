@@ -265,6 +265,13 @@ describe('durum ekranları', () => {
     expect(screen.getByText('Stage result')).toBeInTheDocument()
   })
 
+  it('finished: son etapta "yarışma tamamlandı" yazar', () => {
+    const base = makeState({ status: 'finished', question: undefined })
+    renderScreen({ ...base, stage: { name: { text: 'Final', locale: 'tr' }, ordinal: 2, stage_count: 2 } })
+    expect(screen.getByText('Competition complete')).toBeInTheDocument()
+    expect(screen.queryByText('Stage result')).not.toBeInTheDocument()
+  })
+
   it('aborted: puan gösterilmez', () => {
     renderScreen(makeState({ status: 'aborted', question: undefined }))
     expect(screen.getByText('Session ended')).toBeInTheDocument()

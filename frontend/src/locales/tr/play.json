@@ -61,7 +61,8 @@
     "results_title": "Etap bitti. Sonuç bekleniyor",
     "not_final": "Sıralama henüz kesinleşmedi.",
     "finished_title": "Etap sonucu",
-    "name": "Etap: {{name}}"
+    "name": "Etap: {{name}}",
+    "competition_finished": "Yarışma tamamlandı"
   },
   "aborted": {
     "title": "Oturum sonlandırıldı"
