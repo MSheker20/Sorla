@@ -6,6 +6,23 @@
 
 ---
 
+## 2026-12-01 — Faz 4: erişilebilirlik (axe + klavye e2e)
+
+**Yapılanlar:** `@axe-core/playwright` eklendi; `e2e/a11y.spec.ts` WCAG 2.2 AA etiketleriyle ciddi/kritik ihlal arar: açılış, host girişi, play, display, stüdyo girişi (EN ve TR tarayıcı dili), canlı host/display/play durumları (etap seçimi, lobi, soru hazır, süre, cevap gönderildi) ve 9 stüdyo sayfası. `e2e/a11y-keyboard.spec.ts`: host akışı (PIN girişi → oturum → soru → süre → kilit → cevabı aç [Space basılı] → puan tablosu → etap bitir → kesinleştir) yalnızca Tab/Enter/Space ile tamamlanıyor.
+**Bulunan ve düzeltilen:** (1) host soru önizlemesinde `aria-label` taşıyan `<span>` (`aria-prohibited-attr`) → `role="img"`; (2) `--c-ok` ve `--c-warn` açık temada `paper-2` üzerinde 4,5'in altındaydı (ok 4,41; warn 4,46) → 0,46 / 0,48 (5,25 / 5,28).
+**Test düzeni:** seed idempotent olduğundan (başlığa göre bulur), durumu değiştiren a11y testleri `freshSeed()` ile kendi yarışmasını açar (mevcut demo test-db'de yeniden adlandırılıp yeniden seed edilir); `full-flow` ortak yarışmada kalır. Test yöneticisi (yerel yer tutucu) `env.ts`'de.
+**Doğrulanmadı:** cevap açıldı / puan tablosu / final durumlarında axe taraması; ekran okuyucuyla elle deneme; `aria-live` duyurularının aşırı konuşkanlığı; display 4:3 okunabilirliği.
+**Sonuç:** e2e 7/7, Vitest 418/418, lint ve tsc temiz.
+
+---
+
+## 2026-12-01 — Faz 4 başladı: play paket bütçesi
+
+**Yapılanlar:** durum tespiti (graphify + kod): TR/EN anahtar eşitliği testi, dil tespiti/kalıcı seçim, rota bazlı kod bölme, `Intl` biçimleri zaten vardı. `studio` çeviri ad alanı (en büyüğü) ana pakete girmiyor; `/studio` rotası `loadStudioNamespace()` ile yüklüyor. Ana JS paketi 156,8 → 141,7 KB gzip (hedef < 150). 418 test yeşil.
+**Kalan (Faz 4):** içerik dili/`set_locale`/`?lang=`, çoğul kuralları, a11y denetimi + axe e2e, klavye akışı, display okunabilirliği/tam ekran, SSE yeniden bağlanma sağlamlaştırma, 20 grup yük testi (p95), Lighthouse bütçesi, CI anahtar denetimi.
+
+---
+
 ## 2026-12-01 — Faz 3 kapanış doğrulaması (canlı yığın)
 
 **Senaryo:** demo yarışmanın prova kopyası (admin API: clone) → soru 1–2'ye WAV ses (medya yükleme), tema atama, host PIN, ready → host olarak oturum; 3 grup oyuncu girişi, cevaplar, tüm geçişler host eylemleriyle (show_question → start_timer → close → reveal → show_scoreboard → end_stage → finalize).

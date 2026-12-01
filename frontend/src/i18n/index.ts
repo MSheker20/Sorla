@@ -7,13 +7,12 @@ import enDisplay from '@/locales/en/display.json'
 import enErrors from '@/locales/en/errors.json'
 import enHost from '@/locales/en/host.json'
 import enPlay from '@/locales/en/play.json'
-import enStudio from '@/locales/en/studio.json'
+import type enStudio from '@/locales/en/studio.json'
 import trCommon from '@/locales/tr/common.json'
 import trDisplay from '@/locales/tr/display.json'
 import trErrors from '@/locales/tr/errors.json'
 import trHost from '@/locales/tr/host.json'
 import trPlay from '@/locales/tr/play.json'
-import trStudio from '@/locales/tr/studio.json'
 
 export const SUPPORTED_LANGUAGES = ['tr', 'en'] as const
 export type Language = (typeof SUPPORTED_LANGUAGES)[number]
@@ -22,15 +21,18 @@ export const FALLBACK_LANGUAGE: Language = 'en'
 export const LANGUAGE_STORAGE_KEY = 'sorla.lang'
 export const NAMESPACES = ['common', 'errors', 'display', 'host', 'play', 'studio'] as const
 
+/** Ana pakete giren ad alanları; `studio` rota ile tembel yüklenir (`loadStudioNamespace`). */
 export const resources = {
-  tr: { common: trCommon, errors: trErrors, display: trDisplay, host: trHost, play: trPlay, studio: trStudio },
-  en: { common: enCommon, errors: enErrors, display: enDisplay, host: enHost, play: enPlay, studio: enStudio },
+  tr: { common: trCommon, errors: trErrors, display: trDisplay, host: trHost, play: trPlay },
+  en: { common: enCommon, errors: enErrors, display: enDisplay, host: enHost, play: enPlay },
 } as const
+
+export const EAGER_NAMESPACES = ['common', 'errors', 'display', 'host', 'play'] as const
 
 declare module 'i18next' {
   interface CustomTypeOptions {
     defaultNS: 'common'
-    resources: (typeof resources)['en']
+    resources: (typeof resources)['en'] & { studio: typeof enStudio }
   }
 }
 
@@ -62,7 +64,7 @@ export function createI18n(): I18n {
   })
   void instance.init({
     resources,
-    ns: NAMESPACES,
+    ns: EAGER_NAMESPACES,
     defaultNS: 'common',
     supportedLngs: SUPPORTED_LANGUAGES,
     nonExplicitSupportedLngs: true,
@@ -88,6 +90,15 @@ export async function setLanguage(instance: I18n, lng: Language): Promise<void> 
     // Gizli pencere vb.: seçim yalnız bu oturumda geçerli kalır.
   }
   await instance.changeLanguage(lng)
+}
+
+/** Stüdyo ad alanını (iki dil) yükler; tekrar çağrılması zararsızdır. */
+export async function loadStudioNamespace(instance: I18n = i18n): Promise<void> {
+  if (instance.hasResourceBundle('en', 'studio')) return
+  const { studioResources } = await import('./studio')
+  for (const lng of SUPPORTED_LANGUAGES) {
+    instance.addResourceBundle(lng, 'studio', studioResources[lng], true, true)
+  }
 }
 
 const i18n = createI18n()

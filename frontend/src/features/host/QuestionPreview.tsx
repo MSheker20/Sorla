@@ -41,6 +41,7 @@ export function QuestionPreview({ question, locales, optionCounts }: QuestionPre
               <span className="font-mono font-bold">{opt.label}</span>
               {veiled ? (
                 <span
+                  role="img"
                   aria-label={t('question.veiled')}
                   className="min-h-[1.5rem] flex-1 rounded-1 bg-[repeating-linear-gradient(45deg,var(--c-line)_0_4px,transparent_4px_8px)]"
                 />

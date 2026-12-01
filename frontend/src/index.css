@@ -117,9 +117,9 @@
     --c-ink: light-dark(oklch(0.2 0.012 70), oklch(0.94 0.015 85));
     --c-ink-muted: light-dark(oklch(0.45 0.02 75), oklch(0.76 0.02 80));
     --c-line: light-dark(oklch(0.78 0.02 85), oklch(0.38 0.015 70));
-    --c-ok: light-dark(oklch(0.5 0.13 155), oklch(0.8 0.15 155));
+    --c-ok: light-dark(oklch(0.46 0.13 155), oklch(0.8 0.15 155));
     --c-bad: light-dark(oklch(0.44 0.17 25), oklch(0.68 0.17 25));
-    --c-warn: light-dark(oklch(0.52 0.12 80), oklch(0.8 0.15 85));
+    --c-warn: light-dark(oklch(0.48 0.12 80), oklch(0.8 0.15 85));
     --c-focus: light-dark(oklch(0.5 0.15 250), oklch(0.78 0.12 240));
 
     /* Marka (DESIGN §3.1.2; tema anahtarları primary, on_primary, accent) */

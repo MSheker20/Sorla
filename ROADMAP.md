@@ -195,13 +195,13 @@ flowchart LR
 - [ ] Display için büyük ekran okunabilirliği (uzaktan okuma yazı boyutları, 16:9 ve 4:3), tam ekran modu
 - [ ] Performans: SSE yeniden bağlanma (bağlanınca tam durum çekme; `Last-Event-ID` okunmaz; 45 sn sessizlikte yeniden kurma, üstel geri çekilme), 20 grup × yüksek olay hızında hub yükü, play ekranı düşük bant genişliğinde (JS bütçesi, rota bazlı kod bölme, gzip yalnızca statik dosyalara)
 - [ ] Yük testi: 20 grup + 1 display + 1 host aynı anda; cevap gönderim gecikmesi ölçümü (p95)
-- [ ] Testler: eksik çeviri anahtarı testi, axe-core taraması (Playwright), klavye akış testi, Lighthouse bütçesi
+- [ ] Testler: ~~eksik çeviri anahtarı testi~~ ✔, ~~axe-core taraması (Playwright)~~ ✔, ~~klavye akış testi~~ ✔, Lighthouse bütçesi (bekliyor)
 
 **Kabul kriterleri**
 - [ ] TR/EN anahtar sayıları eşit; eksik anahtarda test başarısız olur
 - [ ] Tarayıcı dili Türkçe/İngilizce olan cihazlar doğru dilde açılır; diğer dillerde varsayılan dil
-- [ ] axe taramasında ciddi/kritik ihlal yok (display, host, play, stüdyo)
-- [ ] Host akışı yalnızca klavyeyle tamamlanabilir
+- [x] axe taramasında ciddi/kritik ihlal yok (display, host, play, stüdyo) — kapsanan durumlar DEVLOG'da
+- [x] Host akışı yalnızca klavyeyle tamamlanabilir
 - [ ] 20 grup eşzamanlı cevap gönderiminde p95 < 300 ms (yerel Docker, ölçüm DEVLOG'da), SSE kopup bağlanınca durum doğru toparlanır
 - [ ] Play ana JS paketi sıkıştırılmış < 150 KB (hedef; sapma DEVLOG'da gerekçelendirilir)
 

@@ -55,6 +55,7 @@ Oturuma başlamadan önce oku:
   - **opus:** mimari, durum makinesi, eşzamanlılık, güvenlik, şartname yazımı, zor hata ayıklama.
   - **sonnet:** standart uygulama, ekranlar, testler, dokümantasyon, kod inceleme.
   - **haiku:** mekanik ve küçük işler (dosya taşıma, boilerplate, liste/çeviri doldurma, DEVLOG girdisi).
+- **Kural:** karmaşık işler (mimari, durum makinesi, eşzamanlılık/yük testi, güvenlik incelemesi, zor hata ayıklama, çok dosyalı tasarım kararları) **her zaman `model: "opus"` ile alt ajana verilir** veya opus ile yürütülür; bu işler sonnet/haiku'ya düşürülmez. Emin değilsen opus seç.
 - Yalnızca Claude kullanılır. `antigravity` ve genel `ecc` eklentileri bu projede kapalıdır (`.claude/settings.json`); gerekli skill/agent/komutlar `.claude/` altında projeye özeldir.
 - MCP: `.mcp.json` içinde `context7` (güncel kütüphane dokümanı). Tarayıcıda doğrulama için uygulamanın yerleşik tarayıcısı kullanılır.
 

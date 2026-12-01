@@ -1,6 +1,9 @@
+import { execFileSync } from 'node:child_process'
+
 import type { APIRequestContext, Browser, BrowserContext, Page } from '@playwright/test'
 
 import { BASE_URL } from './env.ts'
+import { seedCompetition, type SeedInfo } from './seed-competition.ts'
 
 export const API = `${BASE_URL}/api/v1`
 
@@ -11,6 +14,18 @@ export function seed(): { competitionId: string; pin: string; codes: string[] } 
   const codes = process.env.E2E_CODES
   if (!competitionId || !pin || !codes) throw new Error('e2e seed değerleri yok (global-setup çalışmadı)')
   return { competitionId, pin, codes: JSON.parse(codes) as string[] }
+}
+
+/** Durumu değiştiren testler için kendi yarışması (full-flow'daki ortak yarışmaya dokunmaz). */
+export function freshSeed(): SeedInfo {
+  // seed idempotenttir (başlığa göre bulur); mevcut demoyu yeniden adlandırınca yenisini üretir.
+  // Yalnız e2e test-db'sine dokunur (sorla-test-db, tmpfs).
+  const used = `e2e-used-${crypto.randomUUID()}`
+  execFileSync('docker', [
+    'exec', 'sorla-test-db', 'psql', '-U', 'sorla', '-d', 'sorla_test', '-v', 'ON_ERROR_STOP=1',
+    '-c', `UPDATE competitions SET title = jsonb_set(title, '{tr}', to_jsonb('${used}'::text)) WHERE title ->> 'tr' = 'Sorla Demo'`,
+  ])
+  return seedCompetition()
 }
 
 /** Her ekran ayrı bağlam: sessionStorage oturumları birbirine karışmaz. */

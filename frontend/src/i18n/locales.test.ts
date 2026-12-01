@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import { NAMESPACES, resources } from '@/i18n'
+import { studioResources } from '@/i18n/studio'
+
+const all = {
+  tr: { ...resources.tr, studio: studioResources.tr },
+  en: { ...resources.en, studio: studioResources.en },
+}
 
 function flattenKeys(value: unknown, prefix = ''): string[] {
   if (typeof value !== 'object' || value === null) return [prefix]
@@ -12,8 +18,8 @@ function flattenKeys(value: unknown, prefix = ''): string[] {
 const SNAKE_CASE_SEGMENT = /^[a-z0-9]+(_[a-z0-9]+)*$/
 
 describe.each(NAMESPACES)('çeviri dosyası %s', (ns) => {
-  const trKeys = flattenKeys(resources.tr[ns]).sort()
-  const enKeys = flattenKeys(resources.en[ns]).sort()
+  const trKeys = flattenKeys(all.tr[ns]).sort()
+  const enKeys = flattenKeys(all.en[ns]).sort()
 
   it('TR ve EN anahtar kümeleri aynıdır', () => {
     expect(trKeys).toEqual(enKeys)
@@ -25,7 +31,7 @@ describe.each(NAMESPACES)('çeviri dosyası %s', (ns) => {
         expect(segment).toMatch(SNAKE_CASE_SEGMENT)
       }
     }
-    const values = [resources.tr[ns], resources.en[ns]].flatMap((tree) =>
+    const values = [all.tr[ns], all.en[ns]].flatMap((tree) =>
       flattenKeys(tree).map((key) =>
         key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], tree),
       ),

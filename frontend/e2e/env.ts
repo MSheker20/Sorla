@@ -12,3 +12,7 @@ export const API_ENV = {
   JWT_SECRET: TEST_JWT_SECRET,
   PORT: API_PORT,
 }
+
+// Yalnızca bu test veritabanındaki yerel yönetici (stüdyo taramaları için); gerçek bir hesap değildir.
+export const E2E_ADMIN_EMAIL = 'e2e-admin@example.test'
+export const E2E_ADMIN_PASSWORD = 'e2e-local-admin-pass-0123'
