@@ -6,6 +6,15 @@
 
 ---
 
+## 2026-12-01 — Faz 4: düşük bulguların kapanışı
+
+**Backend (opus):** `sseVerifyTimeout` paket değişkeni kalktı (`sseHandler.verifyTimeout`, varsayılan 2 sn); verify sonucu dört durumlu (ok/revoked/failed/aborted). **Art arda 3 başarısız belirteç denetiminde akış `revoked` yazmadan düz kapanır** (istemci yeniden bağlanıp doğrular); DB kesintisinde uyarı logu süreç genelinde ilk hata + dakikada bir özet. GormLogger: `DeadlineExceeded` Debug (çift log yok); `*pgconn.PgError` için yalnız `pg_code/constraint/table` loglanır (Message/Detail yok). Hub: `MaxStreams` kontrolü belirteç başına elemeden sonra (sınıra dayanıkken aynı anahtarla yeniden bağlanma kabul edilir). `realtime` artık yalnız `models`'e bağımlı (`SessionFinder` arayüzü; main'de bağlanır).
+**Frontend (sonnet):** eşik duyurusu soru başına bir kez (`trackTimerAnnouncement`, 11→10→11→10 tek duyuru; >1 sn uzatmada yeniden); display/play `timeUpFor`/`timeUpSaid` yeniden açılışta temizlenir; `LiveAnnouncer` `lang`/ReactNode (içerik dili parçası `lang`'lı span); `QuestionPanel` footer anahtarla dallanır; TR duyurularda "artı/eksi"; `FitToHeight` `data-clipped` + iç içerik gözlemi; `useFullscreen` IME/defaultPrevented.
+**Doğrulama:** gofmt/vet, `go test -race -p 1 ./...` (ajan, tamamı ok), realtime+repository+SSE controllers (ana oturum), tsc, lint, Vitest 519, e2e 9/9.
+**Doğrulanmadı:** gerçek DB kesintisinde log hacmi; düz kapanış sonrası istemci yeniden bağlanması e2e'de; gerçek ekran okuyucu. **Not:** `REARM_MARGIN=1` sezgisel (≤1 sn uzatma yeniden duyurulmaz). K=3 kuralı ve log seyreltme PROJECT_CONTEXT'e yazılmadı.
+
+---
+
 ## 2026-12-01 — Faz 4 inceleme düzeltmeleri
 
 İki paralel inceleme (Go: opus, React/TS: sonnet) sonrası **yüksek + orta** bulgular düzeltildi:

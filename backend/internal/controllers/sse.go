@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/middleware"
@@ -15,11 +16,17 @@ import (
 	"github.com/google/uuid"
 )
 
-// sseVerifyTimeout ping tikindeki belirteç denetiminin süre sınırıdır. DB takılırsa denetim bu süre
-// sonunda bırakılır; akış (ping ve olay teslimi) en fazla bu kadar bekler. Testler kısaltır.
-var sseVerifyTimeout = 2 * time.Second
-
 const (
+	// defaultSSEVerifyTimeout ping tikindeki belirteç denetiminin süre sınırıdır. DB takılırsa denetim
+	// bu süre sonunda bırakılır; akış (ping ve olay teslimi) en fazla bu kadar bekler.
+	defaultSSEVerifyTimeout = 2 * time.Second
+	// defaultSSEMaxVerifyFails art arda bu kadar geçici denetim hatasından sonra akış `revoked`
+	// yazılmadan kapatılır: istemci yeniden bağlanır ve belirteç bağlanırken yeniden doğrulanır.
+	defaultSSEMaxVerifyFails = 3
+	// sseVerifyLogEvery DB kesintisinde denetim hatası uyarısının en sık yazılma aralığıdır
+	// (2000 akış × her ping yerine handler başına ilk hata + aralık başına bir özet).
+	sseVerifyLogEvery = time.Minute
+
 	sseWriteTimeout   = 10 * time.Second
 	sseRetryAfterSecs = 5
 	revokedData       = `{"reason":"revoked"}`
@@ -43,7 +50,7 @@ type sseStream struct {
 // RegisterSSE PC §7.2 SSE uçlarını kaydeder ve rota kimlik tablosunu döner.
 func RegisterSSE(api *gin.RouterGroup, d Deps, hub *realtime.Hub) []RouteInfo {
 	reg := &registrar{}
-	h := &sseHandler{d: d, hub: hub}
+	h := newSSEHandler(d, hub)
 
 	host := api.Group("/host", middleware.RequireHost(d.Access))
 	reg.add(host, http.MethodGet, "/game/events", AuthHost, h.serve(func(c *gin.Context, token string) sseStream {
@@ -87,6 +94,18 @@ func RegisterSSE(api *gin.RouterGroup, d Deps, hub *realtime.Hub) []RouteInfo {
 type sseHandler struct {
 	d   Deps
 	hub *realtime.Hub
+	// verifyTimeout ping tikindeki belirteç denetiminin süre sınırı; testler kısaltır.
+	verifyTimeout time.Duration
+	// maxVerifyFails akışı düz kapatan art arda geçici denetim hatası sayısı.
+	maxVerifyFails int
+	// verifyLog tüm akışların paylaştığı seyreltilmiş uyarı yazıcısı.
+	verifyLog *throttledWarn
+}
+
+func newSSEHandler(d Deps, hub *realtime.Hub) *sseHandler {
+	return &sseHandler{d: d, hub: hub, verifyTimeout: defaultSSEVerifyTimeout,
+		maxVerifyFails: defaultSSEMaxVerifyFails,
+		verifyLog:      &throttledWarn{every: sseVerifyLogEvery, now: time.Now, warn: slog.Warn}}
 }
 
 // serve ortak akış döngüsü. Gövde yalnızca `changed {"v":n}`, `revoked {"reason":"revoked"}` ve
@@ -136,6 +155,7 @@ func (h *sseHandler) stream(c *gin.Context, sub *realtime.Subscriber, v int64, s
 	defer ping.Stop()
 	life := time.NewTimer(cfg.Lifetime)
 	defer life.Stop()
+	fails := 0 // art arda geçici denetim hatası
 	for {
 		select {
 		case <-ctx.Done():
@@ -156,9 +176,25 @@ func (h *sseHandler) stream(c *gin.Context, sub *realtime.Subscriber, v int64, s
 				}
 			}
 		case <-ping.C:
-			if tokenRevoked(ctx, st) {
+			res, err := h.recheck(ctx, st)
+			switch res {
+			case verifyRevoked:
 				w.revoked()
 				return
+			case verifyAborted:
+				return // istemci koptu
+			case verifyFailed:
+				fails++
+				closing := fails >= h.maxVerifyFails
+				h.verifyLog.log("sse token recheck failed", "role", int(st.req.Role),
+					"competition_id", st.req.CompetitionID, "consecutive", fails, "closing", closing, "err", err)
+				if closing {
+					// Düz kapanış (revoked YOK): geçici hata iptal değildir; istemci yeniden bağlanır ve
+					// belirteç bağlanırken doğrulanır. Takılı DB'de akış süresiz doğrulanmadan yaşamaz.
+					return
+				}
+			default:
+				fails = 0
 			}
 			if !w.write(": ping\n\n") {
 				return
@@ -167,24 +203,55 @@ func (h *sseHandler) stream(c *gin.Context, sub *realtime.Subscriber, v int64, s
 	}
 }
 
-// tokenRevoked belirteci süre sınırlı bir bağlamla yeniden denetler. Yalnızca kesin yetki reddi
-// (services.ErrUnauthorized) true döner; zaman aşımı ve geçici DB hatası akışı kapatmaz, denetim
-// bir sonraki ping tikinde yeniden denenir (PC §7.3 iptal güvenlik ağı).
-func tokenRevoked(ctx context.Context, st sseStream) bool {
-	vctx, cancel := context.WithTimeout(ctx, sseVerifyTimeout)
+// verifyResult ping tikindeki belirteç denetiminin sonucudur.
+type verifyResult int
+
+const (
+	verifyOK      verifyResult = iota
+	verifyRevoked              // kesin yetki reddi: `revoked` + kapanış
+	verifyFailed               // zaman aşımı ya da geçici DB hatası: akış sürer, art arda K kez olursa düz kapanır
+	verifyAborted              // istemci koptu: sayılmaz, loglanmaz
+)
+
+// recheck belirteci süre sınırlı bir bağlamla yeniden denetler. Yalnızca kesin yetki reddi
+// (services.ErrUnauthorized) verifyRevoked döner; zaman aşımı ve geçici DB hatası verifyFailed'dir ve
+// denetim bir sonraki ping tikinde yeniden denenir (PC §7.3 iptal güvenlik ağı). Loglama çağırandadır.
+func (h *sseHandler) recheck(ctx context.Context, st sseStream) (verifyResult, error) {
+	vctx, cancel := context.WithTimeout(ctx, h.verifyTimeout)
 	defer cancel()
 	err := st.verify(vctx)
-	if err == nil {
-		return false
+	switch {
+	case err == nil:
+		return verifyOK, nil
+	case errors.Is(err, services.ErrUnauthorized):
+		return verifyRevoked, err
+	case ctx.Err() != nil:
+		return verifyAborted, err
+	default:
+		return verifyFailed, err
 	}
-	if errors.Is(err, services.ErrUnauthorized) {
-		return true
+}
+
+// throttledWarn aynı uyarıyı seyreltir: ilk çağrı hemen yazılır, sonrakiler `every` dolana kadar
+// bastırılıp sayılır; aralık dolunca gelen ilk çağrı bastırılan sayıyla (`suppressed`) yazılır.
+// Mutex yerine atomik değerler kullanılır (CODING_RULES §3.4: mutex yalnızca hub ve zamanlayıcıda).
+type throttledWarn struct {
+	every time.Duration
+	now   func() time.Time
+	warn  func(msg string, args ...any)
+
+	last       atomic.Int64 // son yazımın UnixNano'su; 0 = hiç yazılmadı
+	suppressed atomic.Int64
+}
+
+func (l *throttledWarn) log(msg string, args ...any) {
+	now := l.now().UnixNano()
+	last := l.last.Load()
+	if (last != 0 && now-last < int64(l.every)) || !l.last.CompareAndSwap(last, now) {
+		l.suppressed.Add(1)
+		return
 	}
-	if ctx.Err() == nil { // istemci kopmadıysa: altyapı sorunu, akış sürer
-		slog.Warn("sse token recheck failed; retrying next ping", "role", int(st.req.Role),
-			"competition_id", st.req.CompetitionID, "err", err)
-	}
-	return false
+	l.warn(msg, append(args, "suppressed", l.suppressed.Swap(0))...)
 }
 
 // currentRev PC §7.3: açık oturumun rev'i, yoksa 0.

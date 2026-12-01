@@ -140,4 +140,67 @@ describe('display duyuruları (aria-live)', () => {
     })
     expect(a.node()).toBe(node)
   })
+
+  it('yeniden çekimle saniye 11→10→11→10 zıplasa da 10 sn eşiği bir kez söylenir', () => {
+    const a = setup(state({ status: 'answering', question: q, remaining_ms: 12_000, time_limit_ms: 30_000 }))
+    act(() => {
+      vi.advanceTimersByTime(2_000)
+    })
+    expect(a.say()).toBe('Kalan süre 10 saniye')
+    const node = a.node()
+    a.update(state({ status: 'answering', question: q, remaining_ms: 11_000, time_limit_ms: 30_000 }))
+    act(() => {
+      vi.advanceTimersByTime(1_000)
+    })
+    expect(a.node()).toBe(node)
+  })
+
+  it('süre uzatıldıktan sonra eşikler yeniden duyurulur', () => {
+    const a = setup(state({ status: 'answering', question: q, remaining_ms: 11_000, time_limit_ms: 30_000 }))
+    act(() => {
+      vi.advanceTimersByTime(1_500)
+    })
+    expect(a.say()).toBe('Kalan süre 10 saniye')
+    const node = a.node()
+    a.update(state({ status: 'answering', question: q, remaining_ms: 40_000, time_limit_ms: 30_000 }))
+    for (let s = 0; s < 30; s++) {
+      act(() => {
+        vi.advanceTimersByTime(1_000)
+      })
+    }
+    expect(a.say()).toBe('Kalan süre 10 saniye')
+    expect(a.node()).not.toBe(node)
+  })
+
+  it('süre dolup yeniden açılan soruda elle kilit yine duyurulur', () => {
+    const a = setup(state({ status: 'answering', question: q, remaining_ms: 2_000, time_limit_ms: 30_000 }))
+    act(() => {
+      vi.advanceTimersByTime(2_500)
+    })
+    expect(a.say()).toBe('Süre doldu')
+    a.update(state({ status: 'locked', question: q, remaining_ms: 0 }))
+    expect(a.say()).toBe('Süre doldu')
+    a.update(state({ status: 'answering', question: q, remaining_ms: 20_000, time_limit_ms: 30_000 }))
+    expect(a.say()).toBe('Süre başladı, 20 saniye')
+    // Host bu kez elle kilitledi: süre dolmadı, duyuru bastırılmamalı.
+    a.update(state({ status: 'locked', question: q, remaining_ms: 15_000 }))
+    expect(a.say()).toBe('Cevaplar kilitlendi')
+  })
+
+  it('içerik metni arayüzden farklı dildeyse mesajda lang\'lı parça olur', () => {
+    const en = question({ text: { text: 'What is the capital?', locale: 'en' } })
+    const a = setup(state({ status: 'lobby' }))
+    a.update(state({ status: 'question_shown', question: en }))
+    expect(a.say()).toBe('Soru 7 / 12: What is the capital?')
+    const span = a.region().querySelector('span[lang]')
+    expect(span).toHaveAttribute('lang', 'en')
+    expect(span).toHaveTextContent('What is the capital?')
+  })
+
+  it('içerik arayüzle aynı dildeyse lang\'lı parça eklenmez', () => {
+    const a = setup(state({ status: 'lobby' }))
+    a.update(state({ status: 'question_shown', question: q }))
+    expect(a.say()).toBe('Soru 7 / 12: Başkent neresidir?')
+    expect(a.region().querySelector('[lang]')).toBeNull()
+  })
 })

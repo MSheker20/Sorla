@@ -94,10 +94,53 @@ describe('host duyuruları', () => {
   })
 })
 
+describe('host eşik tekrarı', () => {
+  function answeringAt(ms: number): HostState {
+    const s = makeState('answering')
+    if (s.session) s.session.remaining_ms = ms
+    return s
+  }
+  const tick = (ms: number): void => {
+    act(() => {
+      vi.advanceTimersByTime(ms)
+    })
+  }
+  const node = (c: HTMLElement): Element | null => c.querySelector('.sr-only[aria-live="polite"]')?.firstElementChild ?? null
+
+  it('11→10→11→10 sıçramasında 10 sn eşiği bir kez söylenir', () => {
+    useHostStateMock.mockReturnValue(live(makeState('question_shown')))
+    const { container, rerender } = render(ui())
+    useHostStateMock.mockReturnValue(live(answeringAt(12_000)))
+    rerender(ui())
+    tick(2_000)
+    expect(spoken(container)).toBe('10 seconds left')
+    const first = node(container)
+    useHostStateMock.mockReturnValue(live(answeringAt(11_000), Date.now()))
+    rerender(ui())
+    tick(1_000)
+    expect(node(container)).toBe(first)
+  })
+
+  it('süre uzatılınca eşik yeniden duyurulur', () => {
+    useHostStateMock.mockReturnValue(live(makeState('question_shown')))
+    const { container, rerender } = render(ui())
+    useHostStateMock.mockReturnValue(live(answeringAt(11_000)))
+    rerender(ui())
+    tick(1_000)
+    const first = node(container)
+    expect(spoken(container)).toBe('10 seconds left')
+    useHostStateMock.mockReturnValue(live(answeringAt(30_000), Date.now()))
+    rerender(ui())
+    for (let i = 0; i < 20; i++) tick(1_000)
+    expect(spoken(container)).toBe('10 seconds left')
+    expect(node(container)).not.toBe(first)
+  })
+})
+
 describe('hostAnnouncement', () => {
   it('oturum değişince sessiz', () => {
-    const prev = { sessionId: 'a', status: 'answering', secs: 3, timeUpSaid: false }
-    const next = { sessionId: 'b', status: 'locked', secs: null, timeUpSaid: false }
+    const prev = { sessionId: 'a', status: 'answering', secs: 3, timeUpSaid: false, spoken: [] }
+    const next = { sessionId: 'b', status: 'locked', secs: null, timeUpSaid: false, spoken: [] }
     expect(hostAnnouncement(prev, next).announcement).toBeNull()
   })
 })

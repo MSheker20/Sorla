@@ -140,6 +140,74 @@ describe('play duyuruları', () => {
     expect(spoken(container)).toBe('Standings: your team is 2 of 2, 120 points')
   })
 
+  it('yeniden çekimle saniye 11→10→11→10 zıplasa da 10 sn eşiği bir kez söylenir', () => {
+    const { container, rerender } = render(ui(makeState('answering', {}, 12_000), Date.now()))
+    const tick = (ms: number): void => {
+      act(() => {
+        vi.advanceTimersByTime(ms)
+      })
+    }
+    tick(2_000)
+    expect(spoken(container)).toBe('10 seconds left')
+    const node = container.querySelector('.sr-only[aria-live="polite"]')?.firstElementChild
+    // Yeniden çekim: sunucu 11 sn kaldı diyor (receivedAt değişir), sonra yine 10'a iner.
+    rerender(ui(makeState('answering', {}, 11_000), Date.now()))
+    tick(1_000)
+    expect(spoken(container)).toBe('10 seconds left')
+    expect(container.querySelector('.sr-only[aria-live="polite"]')?.firstElementChild).toBe(node)
+  })
+
+  it('süre uzatılınca eşikler yeniden duyurulur', () => {
+    const { container, rerender } = render(ui(makeState('answering', {}, 11_000), Date.now()))
+    const tick = (ms: number): void => {
+      act(() => {
+        vi.advanceTimersByTime(ms)
+      })
+    }
+    tick(1_000)
+    expect(spoken(container)).toBe('10 seconds left')
+    const node = container.querySelector('.sr-only[aria-live="polite"]')?.firstElementChild
+    rerender(ui(makeState('answering', {}, 30_000), Date.now()))
+    for (let i = 0; i < 20; i++) tick(1_000)
+    expect(spoken(container)).toBe('10 seconds left')
+    expect(container.querySelector('.sr-only[aria-live="polite"]')?.firstElementChild).not.toBe(node)
+  })
+
+  it('süre dolup yeniden açılan soruda elle kilit yine duyurulur', () => {
+    const { container, rerender } = render(ui(makeState('answering', {}, 2_000), Date.now()))
+    act(() => {
+      vi.advanceTimersByTime(2_500)
+    })
+    expect(spoken(container)).toBe('Time is up')
+    rerender(ui(makeState('locked', {}, null), Date.now()))
+    const afterTimeUp = container.querySelector('.sr-only[aria-live="polite"]')?.firstElementChild
+    rerender(ui(makeState('answering', {}, 20_000), Date.now()))
+    rerender(ui(makeState('locked', {}, null), Date.now()))
+    expect(spoken(container)).toBe('Time is up')
+    expect(container.querySelector('.sr-only[aria-live="polite"]')?.firstElementChild).not.toBe(afterTimeUp)
+  })
+
+  it('TR: sonuç duyurularında "+" ve "−" yerine "artı"/"eksi" söylenir', () => {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, 'tr')
+    i18n = createI18n()
+    const { container, rerender } = render(ui(makeState('answering'), Date.now()))
+    rerender(
+      ui(
+        makeState('revealed', { my_delta: 10, my_answer: { option_id: 'o1', accepted_at: 'x', correct: true } }),
+        Date.now(),
+      ),
+    )
+    expect(spoken(container)).toBe('Doğru, artı 10 puan')
+    const second = render(ui(makeState('answering'), Date.now()))
+    second.rerender(
+      ui(
+        makeState('revealed', { my_delta: -5, my_answer: { option_id: 'o2', accepted_at: 'x', correct: false } }),
+        Date.now(),
+      ),
+    )
+    expect(spoken(second.container)).toBe('Cevabınız yanlış, eksi 5 puan')
+  })
+
   it('görsel sayaç sessiz kalır (aria-live=off)', () => {
     const { container } = render(ui(makeState('answering'), Date.now()))
     expect(container.querySelector('[role="timer"]')).toHaveAttribute('aria-live', 'off')

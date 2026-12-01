@@ -44,6 +44,8 @@ export function useFullscreen(): { supported: boolean; active: boolean; toggle: 
     if (!supported) return undefined
     const onKey = (event: KeyboardEvent): void => {
       if (event.key.toLowerCase() !== 'f' || event.repeat) return
+      // IME bileşimi sürerken ya da başka bir işleyici tuşu zaten kullandıysa kısayol çalışmaz.
+      if (event.isComposing || event.defaultPrevented) return
       if (event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return
       toggle()
     }

@@ -5,30 +5,44 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/google/uuid"
 )
 
 const lookupTimeout = 2 * time.Second
 
+// SessionFinder oturum satırını kilitsiz okur. realtime veritabanını bilmez (CODING_RULES §2);
+// uygulamayı kompozisyon kökü (cmd/api) repository'den bağlar.
+type SessionFinder interface {
+	FindSession(ctx context.Context, id uuid.UUID) (*models.GameSession, error)
+}
+
+// SessionFinderFunc düz bir fonksiyonu SessionFinder'a uyarlar.
+type SessionFinderFunc func(ctx context.Context, id uuid.UUID) (*models.GameSession, error)
+
+// FindSession SessionFinder.
+func (f SessionFinderFunc) FindSession(ctx context.Context, id uuid.UUID) (*models.GameSession, error) {
+	return f(ctx, id)
+}
+
 // Notifier services.Notifier'ı uygular: oturum değişikliğini hub'a iletir. Mevcut arayüz yalnızca
 // (sessionID, rev) taşıdığından yarışma kimliği ve version, oturum satırından kilitsiz okunur
 // (tek PK okuması; bildirim transaction dışında çağrılır).
 type Notifier struct {
-	hub   *Hub
-	store *repository.Store
+	hub      *Hub
+	sessions SessionFinder
 }
 
 // NewNotifier hub'a bağlı bir Notifier üretir.
-func NewNotifier(hub *Hub, store *repository.Store) *Notifier {
-	return &Notifier{hub: hub, store: store}
+func NewNotifier(hub *Hub, sessions SessionFinder) *Notifier {
+	return &Notifier{hub: hub, sessions: sessions}
 }
 
 // SessionChanged services.Notifier: `changed` yayınlar (cevap kabulleri birleştirilir, geçişler anında).
 func (n *Notifier) SessionChanged(sessionID uuid.UUID, rev int64) {
 	ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
 	defer cancel()
-	s, err := n.store.Repo(ctx).FindSession(sessionID)
+	s, err := n.sessions.FindSession(ctx, sessionID)
 	if err != nil {
 		// Bildirim gecikir; istemcinin 5 sn güvenlik ağı ve bir sonraki olay durumu tazeler.
 		slog.Warn("sse notify lookup failed", "session_id", sessionID, "err", err)
@@ -65,7 +79,7 @@ func (n *Notifier) HostConnected(sessionID uuid.UUID) bool {
 	if !ok {
 		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
 		defer cancel()
-		s, err := n.store.Repo(ctx).FindSession(sessionID)
+		s, err := n.sessions.FindSession(ctx, sessionID)
 		if err != nil {
 			slog.Warn("sse host_connected lookup failed", "session_id", sessionID, "err", err)
 			return true

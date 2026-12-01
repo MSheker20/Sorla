@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 	"gorm.io/gorm/utils"
@@ -90,14 +91,28 @@ func (g *GormLogger) Trace(ctx context.Context, begin time.Time, fc func() (stri
 		!(g.IgnoreRecordNotFoundError && errors.Is(err, gorm.ErrRecordNotFound)):
 		_, rows := fc()
 		lvl := slog.LevelError
-		if errors.Is(err, context.Canceled) {
-			lvl = slog.LevelDebug // istemci koptu (SSE/iptal): altyapı hatası değil, üretimde sessiz
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			// İstemci koptu (SSE/iptal) ya da çağıranın süre sınırı doldu: çağıran sınırda kendisi loglar
+			// (ör. SSE belirteç denetimi zaman aşımı sse.go'da); burada ikinci kez Error yazılmaz (§3.2).
+			lvl = slog.LevelDebug
 		}
-		g.log.Log(ctx, lvl, "db query failed", "err", err, "elapsed_ms", elapsed.Milliseconds(),
-			"rows", rows, "caller", utils.FileWithLineNum())
+		attrs := append(errAttrs(err), "elapsed_ms", elapsed.Milliseconds(), "rows", rows,
+			"caller", utils.FileWithLineNum())
+		g.log.Log(ctx, lvl, "db query failed", attrs...)
 	case g.SlowThreshold > 0 && elapsed > g.SlowThreshold && g.level >= logger.Warn:
 		_, rows := fc()
 		g.log.WarnContext(ctx, "db query slow", "elapsed_ms", elapsed.Milliseconds(), "rows", rows,
 			"threshold_ms", g.SlowThreshold.Milliseconds(), "caller", utils.FileWithLineNum())
 	}
+}
+
+// errAttrs hata için log alanlarını üretir. Postgres hatasının Message/Detail/Where alanları kullanıcı
+// girdisini taşıyabilir (`invalid input syntax for type uuid: "…"`, `Key (join_code)=(…)`); PgError
+// ise yalnızca SQLSTATE kodu, kısıt ve tablo adı yazılır, sarmalayan metin dahil hata metni yazılmaz.
+func errAttrs(err error) []any {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		return []any{"pg_code", pgErr.Code, "pg_constraint", pgErr.ConstraintName, "pg_table", pgErr.TableName}
+	}
+	return []any{"err", err}
 }

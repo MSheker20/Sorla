@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import type { PlayState } from '@/api/types'
-import { timerAnnouncement } from '@/lib/announce'
+import { trackTimerAnnouncement } from '@/lib/announce'
 import { useCountdown } from '@/hooks/useLiveState'
 
 import { findOwnRow } from './own'
@@ -17,6 +17,8 @@ export interface PlaySnap {
   secs: number | null
   /** Bu soru için "Süre doldu" söylendi mi (kilit durumuyla çift duyuruyu önler). */
   timeUpSaid: boolean
+  /** Bu soru için söylenmiş süre eşikleri (aynı eşik, yeniden çekim zıplamasında tekrar okunmaz). */
+  spoken: readonly number[]
 }
 
 export type AnnounceKey =
@@ -40,12 +42,20 @@ export interface Announcement {
 function snapOf(state: PlayState, secs: number | null, prev: PlaySnap | null): PlaySnap {
   const status = state.session?.status ?? null
   const sqId = status !== null && QUESTION_STATUSES.has(status) ? (state.question?.sq_id ?? null) : null
+  const same = prev !== null && prev.sqId === sqId
+  const reopens = prev !== null && reopened(prev.status, status)
   return {
     sqId,
     status,
     secs: status === 'answering' ? secs : null,
-    timeUpSaid: prev !== null && prev.sqId === sqId ? prev.timeUpSaid : false,
+    timeUpSaid: prev !== null && same && !reopens ? prev.timeUpSaid : false,
+    spoken: prev !== null && same && !reopens ? prev.spoken : [],
   }
+}
+
+/** Süre yeniden başladı mı (kilit/cevap sonrası tekrar açıldı)? Duraklatmadan devam eden süre sayılmaz. */
+function reopened(from: string | null, to: string | null): boolean {
+  return to === 'answering' && from !== 'answering' && from !== 'paused'
 }
 
 function resultAnnouncement(state: PlayState): Announcement {
@@ -82,43 +92,53 @@ export function playAnnouncement(
   prev: PlaySnap | null,
   next: PlaySnap,
   state: PlayState,
-): { announcement: Announcement | null; timeUpSaid: boolean } {
+): { announcement: Announcement | null; timeUpSaid: boolean; spoken: readonly number[] } {
   const timeUpSaid = next.timeUpSaid
+  const spoken = next.spoken
   const status = next.status
   // İlk karede (sayfa yenileme) ve yarışmacı ekranı kapalıyken konuşulmaz; özet yine de izlenir.
   if (status === null || prev === null || state.session?.players_disabled === true) {
-    return { announcement: null, timeUpSaid }
+    return { announcement: null, timeUpSaid, spoken }
   }
 
   if (next.sqId !== null && next.sqId !== prev.sqId) {
-    if (status === 'revealed') return { announcement: resultAnnouncement(state), timeUpSaid }
+    if (status === 'revealed') return { announcement: resultAnnouncement(state), timeUpSaid, spoken }
     const q = state.question
     return {
       announcement:
         q === undefined ? null : { key: 'announce.new_question', options: { ordinal: q.ordinal, total: q.total } },
       timeUpSaid,
+      spoken,
     }
   }
 
   if (prev.status !== status) {
-    if (status === 'answering') return { announcement: { key: 'announce.timer_started' }, timeUpSaid }
+    if (status === 'answering') return { announcement: { key: 'announce.timer_started' }, timeUpSaid, spoken }
     if (status === 'locked') {
-      if (timeUpSaid) return { announcement: null, timeUpSaid }
-      return { announcement: { key: 'announce.time_up' }, timeUpSaid: true }
+      if (timeUpSaid) return { announcement: null, timeUpSaid, spoken }
+      return { announcement: { key: 'announce.time_up' }, timeUpSaid: true, spoken }
     }
-    if (status === 'revealed') return { announcement: resultAnnouncement(state), timeUpSaid }
-    if (STANDINGS_STATUSES.has(status)) return { announcement: standingsAnnouncement(state), timeUpSaid }
-    return { announcement: null, timeUpSaid }
+    if (status === 'revealed') return { announcement: resultAnnouncement(state), timeUpSaid, spoken }
+    if (STANDINGS_STATUSES.has(status)) return { announcement: standingsAnnouncement(state), timeUpSaid, spoken }
+    return { announcement: null, timeUpSaid, spoken }
   }
 
   if (prev.sqId === next.sqId) {
-    const tick = timerAnnouncement(prev.secs, next.secs)
-    if (tick?.kind === 'time_up') return { announcement: { key: 'announce.time_up' }, timeUpSaid: true }
-    if (tick?.kind === 'remaining') {
-      return { announcement: { key: 'announce.remaining', options: { count: tick.seconds } }, timeUpSaid }
+    const tracked = trackTimerAnnouncement(spoken, prev.secs, next.secs)
+    const tick = tracked.announcement
+    if (tick?.kind === 'time_up') {
+      return { announcement: { key: 'announce.time_up' }, timeUpSaid: true, spoken: tracked.spoken }
     }
+    if (tick?.kind === 'remaining') {
+      return {
+        announcement: { key: 'announce.remaining', options: { count: tick.seconds } },
+        timeUpSaid,
+        spoken: tracked.spoken,
+      }
+    }
+    return { announcement: null, timeUpSaid, spoken: tracked.spoken }
   }
-  return { announcement: null, timeUpSaid }
+  return { announcement: null, timeUpSaid, spoken }
 }
 
 export interface PlayAnnouncerState {
@@ -145,9 +165,9 @@ export function usePlayAnnouncement(state: PlayState, receivedAt: number): PlayA
     prev.status !== next.status ||
     prev.secs !== next.secs
   ) {
-    const { announcement, timeUpSaid } = playAnnouncement(prev, next, state)
+    const { announcement, timeUpSaid, spoken } = playAnnouncement(prev, next, state)
     setHeld({
-      snap: { ...next, timeUpSaid },
+      snap: { ...next, timeUpSaid, spoken },
       announcement: announcement ?? held.announcement,
       nonce: announcement === null ? held.nonce : held.nonce + 1,
     })

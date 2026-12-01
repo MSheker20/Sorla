@@ -201,12 +201,12 @@ func (h *Hub) Subscribe(req SubscribeRequest) (*Subscriber, int64, error) {
 	if h.closed {
 		return nil, 0, ErrClosed
 	}
-	if h.total >= h.cfg.MaxStreams {
-		return nil, 0, ErrStreamLimit
-	}
 	// Eleme kanal alımından ÖNCE yapılır: kapanan akış kanalın son abonesiyse dropLocked→gcLocked
 	// kanalı siler; kanal önce alınsaydı yeni abone haritadan düşmüş kanala eklenir ve hiçbir olay
 	// almazdı. Mutex boyunca tutulduğundan eleme ile kanal alımı arasında başka gc olamaz.
+	// Genel sınır elemeden SONRA denetlenir: sınıra dayanmışken aynı belirteçle yeniden bağlanma
+	// en eski akışı eleyerek yer açar. Eleme yalnızca same ≥ MaxPerToken iken olur ve en az bir yer
+	// açtığından, eleme yapılıp ardından ErrStreamLimit dönülmesi (boşuna akış kapatma) mümkün değildir.
 	if req.Key != "" {
 		var same []*Subscriber
 		for _, ch := range h.channels {
@@ -226,6 +226,9 @@ func (h *Hub) Subscribe(req SubscribeRequest) (*Subscriber, int64, error) {
 			h.dropLocked(same[oldest])
 			same = append(same[:oldest], same[oldest+1:]...)
 		}
+	}
+	if h.total >= h.cfg.MaxStreams {
+		return nil, 0, ErrStreamLimit
 	}
 	c := h.channelLocked(req.CompetitionID)
 	h.seq++

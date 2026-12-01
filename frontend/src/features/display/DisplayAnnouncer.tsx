@@ -1,11 +1,12 @@
-import { useState, type JSX } from 'react'
+import { useState, type JSX, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 
 import type { DisplayState } from '@/api/types'
 import { LiveAnnouncer } from '@/components/LiveAnnouncer'
 import { useCountdown } from '@/hooks/useLiveState'
-import { timerAnnouncement } from '@/lib/announce'
+import { currentLanguage } from '@/i18n'
+import { trackTimerAnnouncement } from '@/lib/announce'
 
 import { ceilSeconds, stageOf } from './derive'
 
@@ -19,31 +20,52 @@ interface Memory {
   seconds: number | null
   /** "Süre doldu" söylenen soru: ardından gelen "kilitlendi" tekrar söylenmez. */
   timeUpFor: string | null
-  message: string
+  /** Bu soru/tur için söylenmiş süre eşikleri (yeniden çekim zıplamasında aynı eşik tekrar okunmaz). */
+  spoken: readonly number[]
+  message: ReactNode
   nonce: number
 }
 
-const INITIAL: Memory = { key: null, status: null, seconds: null, timeUpFor: null, message: '', nonce: 0 }
+const INITIAL: Memory = { key: null, status: null, seconds: null, timeUpFor: null, spoken: [], message: '', nonce: 0 }
+
+/** Çeviri metnine yerleştirilen yer tutucu: içerik metni sonradan `lang`'lı öğeyle konur. */
+const CONTENT_MARK = '\uE000'
+
+/** İçerik metni arayüzden farklı dildeyse `lang`'lı öğeyle sarılır (ekran okuyucu doğru sesi seçsin). */
+function withContent(message: string, text: string, contentLang: string, uiLang: string): ReactNode {
+  if (contentLang === '' || contentLang === uiLang) return message.replace(CONTENT_MARK, () => text)
+  const at = message.indexOf(CONTENT_MARK)
+  if (at < 0) return message
+  return (
+    <>
+      {message.slice(0, at)}
+      <span lang={contentLang}>{text}</span>
+      {message.slice(at + CONTENT_MARK.length)}
+    </>
+  )
+}
 
 /** Durum geçişi için duyuru metni; duyurulmayacak geçişte boş. */
 function statusMessage(
   t: TFunction<'display'>,
+  uiLang: string,
   state: DisplayState,
   prev: Memory,
   seconds: number | null,
   sqId: string,
-): string {
+): ReactNode {
   const session = state.session
   const status = session?.status ?? ''
   const question = state.question
   switch (status) {
     case 'question_shown':
       if (question === undefined) return ''
-      return t('announce.question', {
-        ordinal: question.ordinal,
-        total: question.total,
-        text: question.text.text,
-      })
+      return withContent(
+        t('announce.question', { ordinal: question.ordinal, total: question.total, text: CONTENT_MARK }),
+        question.text.text,
+        question.text.locale,
+        uiLang,
+      )
     case 'answering':
       if (seconds === null) return t('announce.started_plain')
       return t(prev.status === 'paused' ? 'announce.resumed' : 'announce.started', { count: seconds })
@@ -77,7 +99,7 @@ function statusMessage(
  * Bölge sürekli DOM'dadır (`LiveAnnouncer`); ilk çizimde (sayfa açılışı) sessizdir.
  */
 export function DisplayAnnouncer({ state, receivedAt }: { state: DisplayState; receivedAt: number }): JSX.Element {
-  const { t } = useTranslation('display')
+  const { t, i18n } = useTranslation('display')
   const session = state.session
   const status = session?.status ?? null
   const sqId = state.question?.sq_id ?? ''
@@ -92,18 +114,23 @@ export function DisplayAnnouncer({ state, receivedAt }: { state: DisplayState; r
   if (memory.key === null) {
     next = { ...memory, key, status, seconds }
   } else if (key !== memory.key) {
-    const message = statusMessage(t, state, memory, seconds, sqId)
+    const message = statusMessage(t, currentLanguage(i18n), state, memory, seconds, sqId)
+    // Süre yeniden açıldığında (duraklatmadan devam hariç) önceki tur eşikleri ve "süre doldu" bayrağı geçersizdir.
+    const reopened = status === 'answering' && memory.status !== 'paused'
     next = {
       ...memory,
       key,
       status,
       seconds,
+      timeUpFor: reopened || memory.timeUpFor !== sqId ? null : memory.timeUpFor,
+      spoken: reopened || memory.key.split('|')[1] !== sqId ? [] : memory.spoken,
       message: message === '' ? memory.message : message,
       nonce: message === '' ? memory.nonce : memory.nonce + 1,
     }
   } else if (seconds !== memory.seconds) {
-    const timer = timerAnnouncement(memory.seconds, seconds)
-    next = { ...memory, seconds }
+    const tracked = trackTimerAnnouncement(memory.spoken, memory.seconds, seconds)
+    const timer = tracked.announcement
+    next = { ...memory, seconds, spoken: tracked.spoken }
     if (timer !== null) {
       next.message = timer.kind === 'time_up' ? t('state.time_up') : t('timer.remaining', { count: timer.seconds })
       next.nonce = memory.nonce + 1

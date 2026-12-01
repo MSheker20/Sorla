@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -55,6 +57,8 @@ func TestGormLoggerTrace(t *testing.T) {
 		{"ok fast", nil, 0, ""},
 		{"real error logged", errors.New("connection refused"), 0, `"level":"ERROR","msg":"db query failed"`},
 		{"canceled is debug", context.Canceled, 0, `"level":"DEBUG","msg":"db query failed"`},
+		{"deadline exceeded is debug", context.DeadlineExceeded, 0, `"level":"DEBUG","msg":"db query failed"`},
+		{"wrapped deadline exceeded is debug", fmt.Errorf("verify: %w", context.DeadlineExceeded), 0, `"level":"DEBUG","msg":"db query failed"`},
 		{"slow query warned", nil, time.Second, `"level":"WARN","msg":"db query slow"`},
 	}
 	for _, tc := range cases {
@@ -69,6 +73,33 @@ func TestGormLoggerTrace(t *testing.T) {
 			assert.Contains(t, out, tc.want)
 			assert.NotContains(t, out, secret, "SQL metni/değerleri loglanmamalı")
 			assert.NotContains(t, out, "SELECT")
+		})
+	}
+}
+
+// Postgres hata mesajı kullanıcı girdisini taşıyabilir (`invalid input syntax for type uuid: "…"`,
+// Detail içinde anahtar değerleri). PgError yalnızca kod, kısıt ve tablo adıyla loglanır.
+func TestGormLoggerPgErrorRedactsMessage(t *testing.T) {
+	const secret = "JOINCODE9"
+	pgErr := &pgconn.PgError{
+		Severity: "ERROR", Code: "22P02",
+		Message:        `invalid input syntax for type uuid: "` + secret + `"`,
+		Detail:         "Key (join_code)=(" + secret + ") already exists.",
+		Where:          "unnamed portal parameter $1 = '" + secret + "'",
+		ConstraintName: "uq_teams_join_code", TableName: "teams", ColumnName: "join_code",
+	}
+	for name, err := range map[string]error{"bare": pgErr, "wrapped": fmt.Errorf("find team: %w", pgErr)} {
+		t.Run(name, func(t *testing.T) {
+			g, buf := captureGormLogger()
+			g.Trace(context.Background(), time.Now(), func() (string, int64) { return "", 0 }, err)
+			out := buf.String()
+			assert.Contains(t, out, `"level":"ERROR","msg":"db query failed"`)
+			assert.Contains(t, out, `"pg_code":"22P02"`)
+			assert.Contains(t, out, `"pg_constraint":"uq_teams_join_code"`)
+			assert.Contains(t, out, `"pg_table":"teams"`)
+			assert.NotContains(t, out, secret, "PgError mesajı/ayrıntısı loglanmamalı")
+			assert.NotContains(t, out, "invalid input syntax")
+			assert.NotContains(t, out, "find team", "PgError varken sarmalayan metin de yazılmaz")
 		})
 	}
 }

@@ -25,6 +25,7 @@ import (
 	"github.com/MSheker20/Sorla/backend/internal/services"
 	"github.com/MSheker20/Sorla/backend/pkg/mediaproc"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -149,7 +150,7 @@ func run() error {
 	defer stop()
 	if gdb != nil && pinger != nil {
 		store := repository.New(gdb)
-		notifier := realtime.NewNotifier(hub, store)
+		notifier := realtime.NewNotifier(hub, sessionFinder(store))
 		rt = &realtimeDeps{hub: hub, notifier: notifier}
 		game = services.NewGame(services.GameOptions{Store: store, AnswerGrace: time.Duration(cfg.AnswerGraceMS) * time.Millisecond,
 			Notifier: notifier})
@@ -245,4 +246,12 @@ func ephemeralSecret() string {
 		panic(fmt.Sprintf("crypto/rand: %v", err)) // işletim sistemi rastgelelik kaynağı yoksa güvenle devam edilemez
 	}
 	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// sessionFinder repository'yi realtime.SessionFinder arayüzüne bağlar (realtime veritabanını
+// bilmez; CODING_RULES §2).
+func sessionFinder(store *repository.Store) realtime.SessionFinder {
+	return realtime.SessionFinderFunc(func(ctx context.Context, id uuid.UUID) (*models.GameSession, error) {
+		return store.Repo(ctx).FindSession(id)
+	})
 }

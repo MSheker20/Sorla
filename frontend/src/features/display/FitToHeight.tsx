@@ -10,6 +10,7 @@ interface FitToHeightProps {
 /**
  * İçerik kullanılabilir yükseklikten uzunsa tek düzgün ölçekle küçültür (taşma ve kırpma yerine).
  * Yalnız çok uzun soru + uzun şık gibi uç birleşimlerde devreye girer; normal içerikte ölçek 1'dir.
+ * Ölçek alt sınırında (`MIN_SCALE`) bile sığmazsa kök öğeye `data-clipped="true"` yazılır.
  * Ölçüm DOM'da yapılır (React durumu yok): her çizimde ve kapsayıcı boyu değişince yeniden hesaplanır.
  * Dikkat: `transform` sahibi olduğundan içindeki `position: fixed` öğeler bunun dışında çizilmelidir.
  */
@@ -23,6 +24,7 @@ export function FitToHeight({ children }: FitToHeightProps): JSX.Element {
     if (o === null || i === null) return
     i.style.transform = ''
     i.style.width = ''
+    o.removeAttribute('data-clipped')
     const available = o.clientHeight
     const needed = i.scrollHeight
     if (available <= 0 || needed <= available) return
@@ -40,7 +42,8 @@ export function FitToHeight({ children }: FitToHeightProps): JSX.Element {
       if (apply(mid) <= available) low = mid
       else high = mid
     }
-    apply(low)
+    // En küçük ölçekte bile sığmıyorsa içerik kırpılır: sessiz kalmasın diye işaretlenir (test/e2e/izleme).
+    if (apply(low) > available) o.setAttribute('data-clipped', 'true')
   }
 
   // Her çizimden sonra (içerik değişmiş olabilir) yeniden sığdır.
@@ -51,6 +54,8 @@ export function FitToHeight({ children }: FitToHeightProps): JSX.Element {
     if (o === null || typeof ResizeObserver === 'undefined') return undefined
     const observer = new ResizeObserver(fit)
     observer.observe(o)
+    // İç içerik de izlenir: görsel/yazı tipi yüklenince yükseklik değişir, dış kutu değişmez.
+    if (inner.current !== null) observer.observe(inner.current)
     return () => {
       observer.disconnect()
     }

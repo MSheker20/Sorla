@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -120,6 +120,27 @@ describe('tam ekran düğmesi', () => {
     await user.keyboard('f')
     expect(request).toHaveBeenCalledTimes(1)
     input.remove()
+  })
+
+  it('IME bileşimi sırasındaki f (isComposing) geçiş yapmaz', () => {
+    enableApi()
+    renderLobby()
+    fireEvent.keyDown(document.body, { key: 'f', isComposing: true })
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it('başka bir işleyici olayı engellediyse (defaultPrevented) f geçiş yapmaz', () => {
+    enableApi()
+    renderLobby()
+    const block = (event: Event): void => {
+      event.preventDefault()
+    }
+    document.addEventListener('keydown', block)
+    fireEvent.keyDown(document.body, { key: 'f' })
+    document.removeEventListener('keydown', block)
+    expect(request).not.toHaveBeenCalled()
+    fireEvent.keyDown(document.body, { key: 'f' })
+    expect(request).toHaveBeenCalledTimes(1)
   })
 
   it('tarayıcı isteği reddederse hata fırlatmaz', async () => {

@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import type { HostState } from '@/api/types'
 import { useCountdown } from '@/hooks/useLiveState'
-import { timerAnnouncement } from '@/lib/announce'
+import { trackTimerAnnouncement } from '@/lib/announce'
 
 /** Duyurulan durumlar (h2 başlığı durum değişince yeniden kurulur; ekran okuyucu söylemez). */
 const ANNOUNCED = new Set(['question_shown', 'answering', 'paused', 'locked', 'revealed', 'scoreboard', 'stage_results'])
@@ -12,6 +12,8 @@ export interface HostSnap {
   status: string | null
   secs: number | null
   timeUpSaid: boolean
+  /** Bu tur için söylenmiş süre eşikleri (yeniden çekim zıplamasında aynı eşik tekrar okunmaz). */
+  spoken: readonly number[]
 }
 
 export type HostAnnouncement =
@@ -23,23 +25,27 @@ export type HostAnnouncement =
 export function hostAnnouncement(
   prev: HostSnap | null,
   next: HostSnap,
-): { announcement: HostAnnouncement | null; timeUpSaid: boolean } {
+): { announcement: HostAnnouncement | null; timeUpSaid: boolean; spoken: readonly number[] } {
   const timeUpSaid = next.timeUpSaid
+  const spoken = next.spoken
   if (prev === null || prev.sessionId !== next.sessionId || next.status === null) {
-    return { announcement: null, timeUpSaid }
+    return { announcement: null, timeUpSaid, spoken }
   }
   if (prev.status !== next.status) {
-    if (!ANNOUNCED.has(next.status)) return { announcement: null, timeUpSaid }
+    if (!ANNOUNCED.has(next.status)) return { announcement: null, timeUpSaid, spoken }
     // Süre bitişi zaten "Süre doldu" diye söylendiyse "Kilitli" duyurusu çift konuşma olur.
     if (next.status === 'locked' && prev.status === 'answering' && timeUpSaid) {
-      return { announcement: null, timeUpSaid }
+      return { announcement: null, timeUpSaid, spoken }
     }
-    return { announcement: { kind: 'state', status: next.status }, timeUpSaid }
+    return { announcement: { kind: 'state', status: next.status }, timeUpSaid, spoken }
   }
-  const tick = timerAnnouncement(prev.secs, next.secs)
-  if (tick?.kind === 'time_up') return { announcement: { kind: 'time_up' }, timeUpSaid: true }
-  if (tick?.kind === 'remaining') return { announcement: { kind: 'remaining', seconds: tick.seconds }, timeUpSaid }
-  return { announcement: null, timeUpSaid }
+  const tracked = trackTimerAnnouncement(spoken, prev.secs, next.secs)
+  const tick = tracked.announcement
+  if (tick?.kind === 'time_up') return { announcement: { kind: 'time_up' }, timeUpSaid: true, spoken: tracked.spoken }
+  if (tick?.kind === 'remaining') {
+    return { announcement: { kind: 'remaining', seconds: tick.seconds }, timeUpSaid, spoken: tracked.spoken }
+  }
+  return { announcement: null, timeUpSaid, spoken: tracked.spoken }
 }
 
 export interface HostAnnouncerState {
@@ -62,15 +68,19 @@ export function useHostAnnouncement(state: HostState | undefined, receivedAt: nu
     status,
     secs: status === 'answering' && ms !== null ? Math.ceil(ms / 1000) : null,
     timeUpSaid: prev !== null && prev.sessionId === sessionId && status !== 'answering' ? prev.timeUpSaid : false,
+    spoken: prev !== null && prev.sessionId === sessionId ? prev.spoken : [],
   }
-  // Yeni "answering" turunda bayrak sıfırlanır (yeniden açılan süre).
-  if (prev !== null && prev.status !== 'answering' && status === 'answering') next.timeUpSaid = false
-  else if (prev !== null && status === 'answering') next.timeUpSaid = prev.timeUpSaid
+  // Yeni "answering" turunda bayrak ve söylenmiş eşikler sıfırlanır (yeniden açılan süre).
+  if (prev !== null && prev.status !== 'answering' && status === 'answering') {
+    next.timeUpSaid = false
+    // Duraklatmadan devam eden süre aynı turdur: eşikler korunur.
+    if (prev.status !== 'paused') next.spoken = []
+  } else if (prev !== null && status === 'answering') next.timeUpSaid = prev.timeUpSaid
 
   if (prev === null || prev.sessionId !== next.sessionId || prev.status !== next.status || prev.secs !== next.secs) {
-    const { announcement, timeUpSaid } = hostAnnouncement(prev, next)
+    const { announcement, timeUpSaid, spoken } = hostAnnouncement(prev, next)
     setHeld({
-      snap: { ...next, timeUpSaid },
+      snap: { ...next, timeUpSaid, spoken },
       announcement: announcement ?? held.announcement,
       nonce: announcement === null ? held.nonce : held.nonce + 1,
     })

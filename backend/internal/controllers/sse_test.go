@@ -16,6 +16,7 @@ import (
 
 	"github.com/MSheker20/Sorla/backend/internal/controllers"
 	"github.com/MSheker20/Sorla/backend/internal/middleware"
+	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/realtime"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
 	"github.com/MSheker20/Sorla/backend/internal/services"
@@ -37,7 +38,10 @@ func newSSEEnv(t *testing.T, cfg realtime.Config) *sseEnv {
 	t.Helper()
 	w := newWorld(t)
 	hub := realtime.NewHub(cfg)
-	n := realtime.NewNotifier(hub, repository.New(testDB))
+	store := repository.New(testDB)
+	n := realtime.NewNotifier(hub, realtime.SessionFinderFunc(func(ctx context.Context, id uuid.UUID) (*models.GameSession, error) {
+		return store.Repo(ctx).FindSession(id)
+	}))
 	game := services.NewGame(services.GameOptions{Store: repository.New(testDB), AnswerGrace: 250 * time.Millisecond, Notifier: n})
 	t.Cleanup(game.Close)
 

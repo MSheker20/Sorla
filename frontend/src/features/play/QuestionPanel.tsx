@@ -12,6 +12,11 @@ import { useAnswerSubmit } from './useAnswerSubmit'
 
 const WARN_MS = 5_000
 
+/** Alt bant durumları (`play:banner.<anahtar>`). */
+type FooterKey = 'sending' | 'other_device' | 'locked' | 'time_up' | 'no_answer'
+/** Ortak duyuru bölgesince söylenenler: burada canlı bölge olmaz. */
+const SILENT_FOOTERS: ReadonlySet<FooterKey> = new Set<FooterKey>(['time_up', 'no_answer'])
+
 function formatClock(ms: number): string {
   const total = Math.ceil(ms / 1000)
   const m = Math.floor(total / 60)
@@ -91,19 +96,19 @@ export function QuestionPanel({
     chip = t('play:chip.host_entering')
   }
 
-  // Alt bant: gönderim/kilit durumu (tek, canlı bölge).
-  let footer: string | null = null
+  // Alt bant: gönderim/kilit durumu (tek, canlı bölge). Anahtar tutulur; çeviri en sonda yapılır.
+  let footer: FooterKey | null = null
   if (revealed) {
-    footer = hasAnswer ? null : t('play:banner.no_answer')
-  } else if (answer.sending) footer = t('play:banner.sending')
-  else if (other_device) footer = t('play:banner.other_device')
-  else if (hasAnswer) footer = t('play:banner.locked')
-  else if (status === 'locked' || (status === 'answering' && !timeLeft)) footer = t('play:banner.time_up')
+    footer = hasAnswer ? null : 'no_answer'
+  } else if (answer.sending) footer = 'sending'
+  else if (other_device) footer = 'other_device'
+  else if (hasAnswer) footer = 'locked'
+  else if (status === 'locked' || (status === 'answering' && !timeLeft)) footer = 'time_up'
 
   // Süre bitti ve "cevap vermedin" ortak duyuru bölgesince söylenir; çift okumayı önlemek için canlı değildir.
-  const silentFooter =
-    footer !== null && (footer === t('play:banner.time_up') || footer === t('play:banner.no_answer')) ? footer : null
-  const liveFooter = silentFooter === null ? footer : null
+  const silent = footer !== null && SILENT_FOOTERS.has(footer)
+  const silentFooter = footer !== null && silent ? t(`play:banner.${footer}`) : null
+  const liveFooter = footer !== null && !silent ? t(`play:banner.${footer}`) : null
 
   const errorText = errorCode === null ? null : translateError(i18n, errorCode)
 

@@ -68,6 +68,19 @@ describe('çoğul biçimleri', () => {
     }
   })
 
+  it('TR: play puan duyurularında "+"/"−" işareti değil "artı"/"eksi" sözcüğü vardır', async () => {
+    const i18n = await setup('tr')
+    const tr = i18n.t.bind(i18n) as (key: string, options: { count: number }) => string
+    for (const count of [1, 5]) {
+      expect(tr('play:announce.result_correct', { count })).toBe(`Doğru, artı ${String(count)} puan`)
+      expect(tr('play:announce.result_wrong_penalty', { count })).toBe(`Cevabınız yanlış, eksi ${String(count)} puan`)
+    }
+    const flat = flatten(all.tr.play, 'play')
+      .filter(([key]) => key.startsWith('play.announce.'))
+      .filter(([, text]) => /[+\u2212]/.test(text))
+    expect(flat).toEqual([])
+  })
+
   it('TR: count 1 ve 5 için rakamdan sonra isim çoğul almaz', async () => {
     const i18n = await setup('tr')
     const tr = i18n.t.bind(i18n) as (key: string, options: { count: number }) => string
