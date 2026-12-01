@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
@@ -55,6 +56,17 @@ func NewStudio(o StudioOptions) *Studio {
 func (s *Studio) ScoringRules() []string { return s.rules.Keys() }
 
 // contentChanged commit sonrası çağrılır; yalnızca canlı yarışmada bildirim gider.
+// touchContent içerik düzenlemesini yarışmaya yansıtır (updated_at; `ready` → `draft`, PC §3.3) ve
+// yarışmanın yeni durumunu status'a yazar; yanıtta `competition.status` olarak döner.
+func touchContent(r *repository.Repo, competitionID uuid.UUID, now time.Time, status *string) error {
+	st, err := r.TouchCompetitionContent(competitionID, now)
+	if err != nil {
+		return err
+	}
+	*status = st
+	return nil
+}
+
 func (s *Studio) contentChanged(competitionID uuid.UUID, status string) {
 	if status == models.CompetitionLive && s.notifier != nil {
 		s.notifier.ContentChanged(competitionID)

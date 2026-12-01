@@ -78,6 +78,9 @@ type actionSpec struct {
 	from   []string
 	target string // durum değiştiren eylemlerde hedef; değiştirmeyenlerde boş
 	run    func(t *txn) error
+	// lockParents: eylem etap/yarışma satırlarını yazar; kilit sırası yarışma → etap → oturum
+	// (PC §4.4) için oturumdan ÖNCE yarışma ve etap kilitlenir.
+	lockParents bool
 }
 
 var nonTerminal = []string{models.StatusLobby, models.StatusQuestionShown, models.StatusAnswering, models.StatusPaused,
@@ -101,8 +104,8 @@ var actionSpecs = map[string]actionSpec{
 	ActionSetPlayersEnabled: {from: []string{models.StatusLobby, models.StatusRevealed, models.StatusScoreboard}, run: runSetPlayersEnabled},
 	ActionEndStage:          {from: []string{models.StatusRevealed, models.StatusScoreboard}, target: models.StatusStageResults, run: runEndStage},
 	ActionReopenStage:       {from: []string{models.StatusStageResults}, target: models.StatusScoreboard, run: runReopenStage},
-	ActionFinalize:          {from: []string{models.StatusStageResults}, target: models.StatusFinished, run: runFinalize},
-	ActionAbort:             {from: nonTerminal, target: models.StatusAborted, run: runAbort},
+	ActionFinalize:          {from: []string{models.StatusStageResults}, target: models.StatusFinished, run: runFinalize, lockParents: true},
+	ActionAbort:             {from: nonTerminal, target: models.StatusAborted, run: runAbort, lockParents: true},
 }
 
 // Actions geçiş tablosundaki eylem adlarını döner.
@@ -127,7 +130,8 @@ func contains(list []string, s string) bool {
 var errScoreReplay = errors.New("score events already written")
 
 // Act bir host (ya da admin: yalnızca abort, S01) eylemini uygular. Sıra (PC §4.4):
-// tembel kontrol → oturum FOR UPDATE → request_id tekrarı → from_version → kaynak durum → eylem.
+// tembel kontrol → [lockParents: yarışma, etap FOR NO KEY UPDATE] → oturum FOR UPDATE →
+// request_id tekrarı → from_version → kaynak durum → eylem.
 func (g *Game) Act(ctx context.Context, req ActionRequest) (*ActionResult, error) {
 	if req.RequestID == uuid.Nil {
 		return nil, ErrInvalidRequestID
@@ -152,6 +156,12 @@ func (g *Game) Act(ctx context.Context, req ActionRequest) (*ActionResult, error
 
 	var res *ActionResult
 	err := g.store.InTx(ctx, func(r *repository.Repo) error {
+		res = nil
+		if spec.lockParents {
+			if err := lockSessionParents(r, req.SessionID); err != nil {
+				return err
+			}
+		}
 		s, err := r.LockSession(req.SessionID)
 		if err != nil {
 			return mapRepoErr(err)
@@ -203,6 +213,23 @@ func (g *Game) Act(ctx context.Context, req ActionRequest) (*ActionResult, error
 		g.notify.SessionChanged(res.Session.ID, res.Session.Rev)
 	}
 	return res, nil
+}
+
+// lockSessionParents oturumun yarışma ve etap satırlarını, oturumdan önce kilitler (PC §4.4 kilit
+// sırası: yarışma → etap → oturum). competition_id/stage_id oturum ömrü boyunca değişmez; bu yüzden
+// kilitsiz okuma yeterlidir.
+func lockSessionParents(r *repository.Repo, sessionID uuid.UUID) error {
+	s, err := r.FindSession(sessionID)
+	if err != nil {
+		return mapRepoErr(err)
+	}
+	if _, err := r.LockCompetition(s.CompetitionID); err != nil {
+		return mapRepoErr(err)
+	}
+	if _, err := r.LockStage(s.StageID); err != nil {
+		return mapRepoErr(err)
+	}
+	return nil
 }
 
 func validReason(s string) bool {

@@ -107,7 +107,7 @@ func (a *adminController) login(c *gin.Context) {
 		return
 	}
 	// IP+e-posta başına: aynı istemcinin tek hesaba art arda denemesi yavaşlatılır.
-	if ok, wait := lim.Allow("login:ipemail:"+c.ClientIP()+":"+email, 10.0/60.0, 10); !ok {
+	if ok, wait := lim.Allow("login:ipemail:"+middleware.ClientKey(c)+":"+email, 10.0/60.0, 10); !ok {
 		middleware.RespondRateLimited(c, wait)
 		return
 	}

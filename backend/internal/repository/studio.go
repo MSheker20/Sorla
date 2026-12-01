@@ -182,13 +182,13 @@ func (r *Repo) ListTeamStageTeams(teamID uuid.UUID) ([]models.StageTeam, error) 
 	return out, nil
 }
 
-// LockStages etap satırlarını kimlik sırasıyla FOR UPDATE kilitler (ölü kilit önlemi).
+// LockStages etap satırlarını kimlik sırasıyla FOR NO KEY UPDATE kilitler (ölü kilit önlemi).
 func (r *Repo) LockStages(ids []uuid.UUID) error {
 	if len(ids) == 0 {
 		return nil
 	}
 	var locked []uuid.UUID
-	err := r.db.Model(&models.Stage{}).Clauses(clause.Locking{Strength: "UPDATE"}).
+	err := r.db.Model(&models.Stage{}).Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).
 		Where("id IN ?", ids).Order("id").Pluck("id", &locked).Error
 	if err != nil {
 		return fmt.Errorf("lock stages: %w", err)

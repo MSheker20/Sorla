@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -17,9 +16,10 @@ import (
 // Bu dosya admin dışa aktarma servisidir (PC §8.12, §10.4). Dışa aktarma admin yüzeyidir: doğru
 // şık ve açıklama görünür; play/display/host DTO'larıyla ilgisi yoktur.
 //
-// CSV kuralları: tüm METİN hücreleri csvsafe.Cell'den geçer (`=`, `+`, `-`, `@`, TAB, CR ile
-// başlayanın başına `'`); gerçek sayı sütunları (total, delta, response_ms…) strconv ile yazılır
-// ve kaçırılmaz (negatif puan sayı kalır). Zamanlar Europe/Istanbul, `YYYY-MM-DD HH:MM:SS`.
+// CSV kuralları: tüm METİN hücreleri csvsafe.Text ile yazılır (her zaman tırnaklı; `=`, `+`, `-`,
+// `@`, TAB, CR ile başlayana ve `,`/`;`/TAB/satır sonu sonrası tetikleyiciyle başlayan alt alana
+// `'`); gerçek sayı sütunları (total, delta, response_ms…) csvsafe.Int ile tırnaksız yazılır ve
+// kaçırılmaz (negatif puan sayı kalır). Zamanlar Europe/Istanbul, `YYYY-MM-DD HH:MM:SS`.
 
 // istanbul sabit dışa aktarma saat dilimidir (S18). tzdata yoksa Türkiye'nin kalıcı UTC+3 ofsetine düşülür.
 var istanbul = func() *time.Location {
@@ -137,9 +137,7 @@ type StageTeamLite struct {
 	Status string
 }
 
-func itoa(n int) string { return strconv.Itoa(n) }
-
-func flushEvery(w *csv.Writer, n int) error {
+func flushEvery(w *csvsafe.Writer, n int) error {
 	if n%csvFlushEvery == 0 {
 		w.Flush()
 	}
@@ -147,9 +145,9 @@ func flushEvery(w *csv.Writer, n int) error {
 }
 
 // WriteResultsCSV results.csv gövdesini (başlık dahil) yazar. Metinler yarışmanın varsayılan dilindedir.
-func WriteResultsCSV(w *csv.Writer, res *CompetitionResults) error {
+func WriteResultsCSV(w *csvsafe.Writer, res *CompetitionResults) error {
 	def := res.Competition.DefaultLocale
-	if err := w.Write([]string{"stage_position", "stage_title", "rank", "team_name", "total", "correct_count", "status"}); err != nil {
+	if err := w.Write(header("stage_position", "stage_title", "rank", "team_name", "total", "correct_count", "status")...); err != nil {
 		return err
 	}
 	n := 0
@@ -157,13 +155,13 @@ func WriteResultsCSV(w *csv.Writer, res *CompetitionResults) error {
 		title, _ := st.Title.Resolve(def, def)
 		for _, r := range st.Ranking {
 			name, _ := r.Name.Resolve(def, def)
-			rank := ""
+			rank := csvsafe.Empty()
 			if r.Rank != nil {
-				rank = itoa(*r.Rank)
+				rank = csvsafe.Int(*r.Rank)
 			}
 			n++
-			if err := w.Write([]string{itoa(int(st.Position) + 1), csvsafe.Cell(title), rank, csvsafe.Cell(name),
-				itoa(r.Total), itoa(r.CorrectCount), csvsafe.Cell(r.Status)}); err != nil {
+			if err := w.Write(csvsafe.Int(int(st.Position)+1), csvsafe.Text(title), rank, csvsafe.Text(name),
+				csvsafe.Int(r.Total), csvsafe.Int(r.CorrectCount), csvsafe.Text(r.Status)); err != nil {
 				return err
 			}
 			if err := flushEvery(w, n); err != nil {
@@ -173,6 +171,17 @@ func WriteResultsCSV(w *csv.Writer, res *CompetitionResults) error {
 	}
 	w.Flush()
 	return w.Error()
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }
+
+// header başlık satırını metin hücreleri olarak döner.
+func header(names ...string) []csvsafe.Field {
+	out := make([]csvsafe.Field, len(names))
+	for i, n := range names {
+		out[i] = csvsafe.Text(n)
+	}
+	return out
 }
 
 // ---- oturum CSV'leri
@@ -205,22 +214,23 @@ func optionLabel(pos *int) string {
 }
 
 // StreamAnswersCSV answers.csv gövdesini (başlık dahil) satır satır yazar.
-func (s *Studio) StreamAnswersCSV(ctx context.Context, se *SessionExport, w *csv.Writer) error {
+func (s *Studio) StreamAnswersCSV(ctx context.Context, se *SessionExport, w *csvsafe.Writer) error {
 	def := se.Competition.DefaultLocale
-	if err := w.Write([]string{"ordinal", "question_text", "team_name", "option_label", "correct", "source", "accepted_at", "response_ms", "voided"}); err != nil {
+	if err := w.Write(header("ordinal", "question_text", "team_name", "option_label", "correct", "source", "accepted_at", "response_ms", "voided")...); err != nil {
 		return err
 	}
 	n := 0
 	err := s.store.Repo(ctx).StreamAnswers(se.Session.ID, func(x repository.AnswerExportRow) error {
 		q, _ := x.QuestionText.Resolve(def, def)
 		t, _ := x.TeamName.Resolve(def, def)
-		ms := ""
+		ms := csvsafe.Empty()
 		if x.ResponseMS != nil {
-			ms = itoa(*x.ResponseMS)
+			ms = csvsafe.Int(*x.ResponseMS)
 		}
 		n++
-		if err := w.Write([]string{itoa(x.Ordinal), csvsafe.Cell(q), csvsafe.Cell(t), optionLabel(x.OptionPos),
-			strconv.FormatBool(x.Correct), csvsafe.Cell(x.Source), fmtTime(x.AcceptedAt), ms, strconv.FormatBool(x.Voided)}); err != nil {
+		if err := w.Write(csvsafe.Int(x.Ordinal), csvsafe.Text(q), csvsafe.Text(t), csvsafe.Text(optionLabel(x.OptionPos)),
+			csvsafe.Text(strconv.FormatBool(x.Correct)), csvsafe.Text(x.Source), csvsafe.Text(fmtTime(x.AcceptedAt)), ms,
+			csvsafe.Text(strconv.FormatBool(x.Voided))); err != nil {
 			return err
 		}
 		return flushEvery(w, n)
@@ -233,27 +243,27 @@ func (s *Studio) StreamAnswersCSV(ctx context.Context, se *SessionExport, w *csv
 }
 
 // StreamScoreEventsCSV score-events.csv gövdesini (başlık dahil) satır satır yazar.
-func (s *Studio) StreamScoreEventsCSV(ctx context.Context, se *SessionExport, w *csv.Writer) error {
+func (s *Studio) StreamScoreEventsCSV(ctx context.Context, se *SessionExport, w *csvsafe.Writer) error {
 	def := se.Competition.DefaultLocale
-	if err := w.Write([]string{"seq", "created_at", "team_name", "kind", "delta", "question_ordinal", "reason", "actor_type", "reverses_seq"}); err != nil {
+	if err := w.Write(header("seq", "created_at", "team_name", "kind", "delta", "question_ordinal", "reason", "actor_type", "reverses_seq")...); err != nil {
 		return err
 	}
 	n := 0
 	err := s.store.Repo(ctx).StreamScoreEvents(se.Session.ID, func(x repository.ScoreEventExportRow) error {
 		t, _ := x.TeamName.Resolve(def, def)
-		ord, reason, rev := "", "", ""
+		ord, reason, rev := csvsafe.Empty(), csvsafe.Text(""), csvsafe.Empty()
 		if x.QuestionOrdinal != nil {
-			ord = itoa(*x.QuestionOrdinal)
+			ord = csvsafe.Int(*x.QuestionOrdinal)
 		}
 		if x.Reason != nil {
-			reason = csvsafe.Cell(*x.Reason)
+			reason = csvsafe.Text(*x.Reason)
 		}
 		if x.ReversesSeq != nil {
-			rev = strconv.FormatInt(*x.ReversesSeq, 10)
+			rev = csvsafe.Int64(*x.ReversesSeq)
 		}
 		n++
-		if err := w.Write([]string{strconv.FormatInt(x.Seq, 10), fmtTime(x.CreatedAt), csvsafe.Cell(t), csvsafe.Cell(x.Kind),
-			itoa(x.Delta), ord, reason, csvsafe.Cell(x.ActorType), rev}); err != nil {
+		if err := w.Write(csvsafe.Int64(x.Seq), csvsafe.Text(fmtTime(x.CreatedAt)), csvsafe.Text(t), csvsafe.Text(x.Kind),
+			csvsafe.Int(x.Delta), ord, reason, csvsafe.Text(x.ActorType), rev); err != nil {
 			return err
 		}
 		return flushEvery(w, n)

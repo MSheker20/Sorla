@@ -75,6 +75,9 @@ services:
       APP_ENV: ${APP_ENV:-development}
       DATABASE_URL: postgres://${POSTGRES_USER:-sorla}:${POSTGRES_PASSWORD:-sorla_dev}@db:5432/${POSTGRES_DB:-sorla}?sslmode=disable
       UPLOAD_DIR: /uploads
+      # UYARI (üretim): nginx arkasında TRUSTED_PROXIES boş kalırsa (APP_ENV=production'da API başlangıçta
+      # uyarır) tüm istemciler vekilin IP'siyle görünür; IP başına hız sınırları ve PIN/katılım kilitleri
+      # herkesi birlikte etkiler. Üretim compose'unda compose ağı alt ağı verilir (DEPLOY.md §5).
     volumes:
       - sorla_uploads:/uploads
     networks: [internal]

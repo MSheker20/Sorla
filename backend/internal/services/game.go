@@ -277,6 +277,7 @@ func (g *Game) CreateSession(ctx context.Context, req CreateSessionRequest) (*mo
 	var out *models.GameSession
 	replayed := false
 	err := g.store.InTx(ctx, func(r *repository.Repo) error {
+		out, replayed = nil, false // InTx yeniden denerse önceki tur taşınmaz
 		comp, err := r.LockCompetition(req.CompetitionID)
 		if err != nil {
 			return mapRepoErr(err)

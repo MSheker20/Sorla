@@ -6,6 +6,15 @@
 
 ---
 
+## 2026-12-01 — Opus güvenlik incelemesi ve düzeltmeleri (Faz 2 backend)
+
+**İnceleme (opus, salt okuma):** kritik/yüksek bulgu yok; 18 bulgu (5 orta, çoğu düşük). Temiz: JWT, rol ayrımı, kullanıcı numaralandırma, purge, soru kilidi, cihaz/rotate-code IDOR, clone, import sınırları, doğru cevap sızıntısı.
+**Düzeltilenler (opus, test önce):** CSV `;` ile formül kaçırma (her metin hücresi tırnaklı, alt-alan başı kaçırma); host PIN kilidi iki katman (yarışma+istemci 5/15 dk, yarışma geneli 50; NAT riski kabul edildi, PC §9.3'te kaba kuvvet hesabı); kilit sırası yarışma→etap→oturum + `FOR NO KEY UPDATE` + 40P01/40001 yeniden deneme (`version_conflict`); limiter LRU + IPv6 /64; withdraw artık yalnız hazırlığı bozarsa `draft`'a düşürür, içerik uçları `competition.status` döner; production'da boş `TRUSTED_PROXIES` uyarısı; withdraw dar DTO + `withdraw_reason`/`withdrawn_by`. Kalanlar BACKLOG 15–25.
+**Doğrulama:** `go test ./... -race` ve e2e temiz.
+**Açık:** frontend `StageTeam` tipi withdraw yanıtıyla uyumsuz (yanıt kullanılmıyor); seed demo sıfırlama `host_pin_attempts` temizlemiyor; play.go'daki "join code attempts blocked" logu IP yazıyor.
+
+---
+
 ## 2026-12-01 — Faz 2f-2: CSV içe aktarma, indirmeler, yönetici hesapları (arayüz)
 
 **Yapılanlar:** soru sayfasında CSV içe aktarma paneli (istemci ön kontrol: .csv, 1 MiB, boş; önizleme hata tablosu, 100 hata notu, commit ve 422 `import_invalid` "hiçbir soru eklenmedi"), şablon indirme, yarışma detayında sonuç tablosu + `results.csv` / `export.json` indirme (fetch → blob → `createObjectURL`; dosya adı `Content-Disposition`'dan, yalnız `[A-Za-z0-9._-]`), `/studio/admins` (liste, ekleme, onaylı silme, kendi satırı kilitli). 353 Vitest testi, e2e geçer; gerçek backend'e karşı yönetici sayfası tarayıcıda görüldü.

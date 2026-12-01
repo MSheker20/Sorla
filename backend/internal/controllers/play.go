@@ -70,7 +70,7 @@ type joinResponse struct {
 
 // join POST /play/join: biçimsiz, bilinmeyen ve döndürülmüş kodlar aynı 404 invalid_code yanıtını verir.
 func (p *playController) join(c *gin.Context) {
-	failKey := "joinfail:ip:" + c.ClientIP()
+	failKey := "joinfail:ip:" + middleware.ClientKey(c)
 	if wait, blocked := p.d.Limiter.Blocked(failKey); blocked {
 		middleware.RespondRateLimited(c, wait)
 		return

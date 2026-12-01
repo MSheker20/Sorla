@@ -3,6 +3,7 @@ package services
 import (
 	"errors"
 
+	"github.com/MSheker20/Sorla/backend/internal/repository"
 	"github.com/google/uuid"
 )
 
@@ -96,7 +97,9 @@ func (e *AlreadyAnsweredError) Error() string { return ErrAlreadyAnswered.Code }
 // Is errors.Is(err, ErrAlreadyAnswered) eşleşmesini sağlar.
 func (e *AlreadyAnsweredError) Is(target error) bool { return target == ErrAlreadyAnswered }
 
-// Code err'in kararlı kodunu döner; iş kuralı hatası değilse boş döner.
+// Code err'in kararlı kodunu döner; iş kuralı hatası değilse boş döner. PostgreSQL ölü kilit
+// (40P01) ve serileştirme (40001) hataları — InTx yeniden denemeleri tükendiyse — burada, tek yerde
+// `version_conflict` koduna eşlenir (409; istemci durumu yenileyip yeniden dener, 500 dönmez).
 func Code(err error) string {
 	var ae *AlreadyAnsweredError
 	if errors.As(err, &ae) {
@@ -105,6 +108,9 @@ func Code(err error) string {
 	var e *Error
 	if errors.As(err, &e) {
 		return e.Code
+	}
+	if repository.IsTxConflict(err) {
+		return ErrVersionConflict.Code
 	}
 	return ""
 }

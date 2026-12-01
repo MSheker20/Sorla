@@ -153,7 +153,8 @@ func run() error {
 		if aerr != nil {
 			return fmt.Errorf("auth: %w", aerr)
 		}
-		access := services.NewAccess(store, nil)
+		access := services.NewAccess(store, nil).WithPINPolicy(services.PINPolicy{IPMaxFailures: cfg.HostPINIPMaxFailures,
+			MaxFailures: cfg.HostPINMaxFailures, LockFor: cfg.HostPINLockFor})
 		studio := services.NewStudio(services.StudioOptions{Store: store, Access: access, Notifier: notifier})
 		deps = &controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio, Limiter: middleware.NewLimiter(nil),
 			HostConnected: notifier.HostConnected}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const (
@@ -31,6 +32,12 @@ type Config struct {
 	LogLevel      string // "debug" | "info" | "warn" | "error"
 	// TrustedProxies gerçek istemci IP'si için güvenilen proxy ağlarıdır (virgülle ayrılmış, isteğe bağlı).
 	TrustedProxies []string
+	// HostPINIPMaxFailures (yarışma, istemci IP'si) başına ardışık hatalı PIN sınırıdır (PC §9.3).
+	HostPINIPMaxFailures int
+	// HostPINMaxFailures yarışma genelinde (tüm IP'ler) ardışık hatalı PIN sınırıdır (PC §9.3).
+	HostPINMaxFailures int
+	// HostPINLockFor iki kilidin de süresidir.
+	HostPINLockFor time.Duration
 	// Warnings başlangıçta loglanması gereken kurtarılabilir uyarılardır.
 	Warnings []string
 }
@@ -108,6 +115,29 @@ func Load(getenv func(string) string) (Config, error) {
 		if p = strings.TrimSpace(p); p != "" {
 			cfg.TrustedProxies = append(cfg.TrustedProxies, p)
 		}
+	}
+	if cfg.AppEnv == EnvProduction && len(cfg.TrustedProxies) == 0 {
+		// Reddedilmez (tek konteynerli kurulumlar da var) ama nginx arkasında boş bırakılırsa tüm
+		// istemciler vekilin IP'siyle görünür: IP başına sınırlar ve kilitler herkesi birlikte vurur.
+		cfg.Warnings = append(cfg.Warnings, "UYARI: TRUSTED_PROXIES production ortamında boş; istemci IP'si vekilin adresi olur, "+
+			"IP başına hız sınırları ve PIN/katılım kilitleri tüm istemcileri birlikte etkiler (DEPLOY §5)")
+	}
+
+	intIn := func(key, def string, lo, hi int) int {
+		v := get(key, def)
+		n, err := strconv.Atoi(v)
+		if err != nil || n < lo || n > hi {
+			errs = append(errs, fmt.Errorf("%s %q geçersiz (%d-%d)", key, v, lo, hi))
+			return 0
+		}
+		return n
+	}
+	cfg.HostPINIPMaxFailures = intIn("HOST_PIN_IP_MAX_FAILURES", "5", 1, 100)
+	cfg.HostPINMaxFailures = intIn("HOST_PIN_MAX_FAILURES", "50", 1, 10000)
+	cfg.HostPINLockFor = time.Duration(intIn("HOST_PIN_LOCK_MINUTES", "15", 1, 24*60)) * time.Minute
+	if cfg.HostPINIPMaxFailures > 0 && cfg.HostPINMaxFailures > 0 && cfg.HostPINMaxFailures < cfg.HostPINIPMaxFailures {
+		errs = append(errs, fmt.Errorf("HOST_PIN_MAX_FAILURES (%d) HOST_PIN_IP_MAX_FAILURES'tan (%d) küçük olamaz",
+			cfg.HostPINMaxFailures, cfg.HostPINIPMaxFailures))
 	}
 
 	if len(errs) > 0 {

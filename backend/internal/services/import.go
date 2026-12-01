@@ -62,7 +62,9 @@ type ImportResult struct {
 	ErrorCount int
 	Errors     []ImportError
 	Imported   []uuid.UUID // yalnızca başarılı commit'te, dosya sırasıyla yeni soru kimlikleri
-	compID     uuid.UUID
+	// CompetitionStatus commit sonrası yarışmanın durumudur (`ready` içerik değişince `draft`'a düşer, PC §3.3).
+	CompetitionStatus string
+	compID            uuid.UUID
 }
 
 // importColumns şablonun sütun sırasıdır (başlıklar küçük harf; dil eki `_tr`, `_en`).
@@ -428,6 +430,7 @@ func (s *Studio) ImportQuestions(ctx context.Context, stageID uuid.UUID, data []
 	if err != nil {
 		return nil, err
 	}
+	res.CompetitionStatus = status
 	if len(res.Imported) > 0 {
 		s.contentChanged(compID, status)
 	}
@@ -439,7 +442,11 @@ func (s *Studio) runImport(r *repository.Repo, stageID uuid.UUID, data []byte, c
 	if err != nil {
 		return nil, "", mapRepoErr(err)
 	}
-	c, err := r.FindCompetition(st.CompetitionID)
+	find := r.FindCompetition
+	if commit {
+		find = r.LockCompetition // kilit sırası: yarışma → etap (PC §4.4)
+	}
+	c, err := find(st.CompetitionID)
 	if err != nil {
 		return nil, "", mapRepoErr(err)
 	}
@@ -477,8 +484,9 @@ func (s *Studio) runImport(r *repository.Repo, stageID uuid.UUID, data []byte, c
 		}
 		res.Imported = append(res.Imported, id)
 	}
-	if err := r.TouchCompetitionContent(c.ID, s.clock.Now()); err != nil {
+	status := c.Status
+	if err := touchContent(r, c.ID, s.clock.Now(), &status); err != nil {
 		return nil, "", err
 	}
-	return res, c.Status, nil
+	return res, status, nil
 }

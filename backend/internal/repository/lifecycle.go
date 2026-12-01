@@ -84,8 +84,13 @@ func createAll[T any](r *Repo, rows []T) error {
 }
 
 // TouchCompetitionContent içerik değişince updated_at'i ilerletir ve `ready` yarışmayı `draft`'a
-// düşürür (PC §3.3: içerik değişince readiness yeniden sağlanmalı).
-func (r *Repo) TouchCompetitionContent(id uuid.UUID, now time.Time) error {
-	return r.db.Exec(`UPDATE competitions SET updated_at = ?, status = CASE WHEN status = 'ready' THEN 'draft' ELSE status END WHERE id = ?`,
-		now, id).Error
+// düşürür (PC §3.3: içerik değişince readiness yeniden sağlanmalı). Yarışmanın yeni durumunu döner.
+func (r *Repo) TouchCompetitionContent(id uuid.UUID, now time.Time) (string, error) {
+	var status string
+	err := r.db.Raw(`UPDATE competitions SET updated_at = ?, status = CASE WHEN status = 'ready' THEN 'draft' ELSE status END WHERE id = ? RETURNING status`,
+		now, id).Scan(&status).Error
+	if err != nil {
+		return "", fmt.Errorf("touch competition content: %w", err)
+	}
+	return status, nil
 }

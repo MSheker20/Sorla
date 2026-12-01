@@ -122,14 +122,14 @@ Genel kurallar:
 | `theme_id` | UUID | NULL; FK → `themes.id` ON DELETE SET NULL; NULL ise varsayılan Sorla teması (DESIGN.md) |
 | `host_pin_hash` | VARCHAR(100) | NULL; bcrypt; NULL iken host girişi 409 `host_pin_not_set` |
 | `host_pin_set_at` | TIMESTAMPTZ | NULL |
-| `host_pin_failed_count` | INTEGER | NOT NULL DEFAULT 0 |
-| `host_pin_locked_until` | TIMESTAMPTZ | NULL |
+| `host_pin_failed_count` | INTEGER | NOT NULL DEFAULT 0; yarışma GENELİ ardışık hatalı PIN sayacı (§9.3) |
+| `host_pin_locked_until` | TIMESTAMPTZ | NULL; yarışma geneli kilit (§9.3) |
 | `created_by` | UUID | FK → `users.id` ON DELETE SET NULL |
 | `created_at`, `updated_at` | | |
 
 **Durumlar:**
 - `draft` → `ready`: `POST /competitions/:id/ready`. Doğrulama: en az 1 etap; her etapta en az 1 soru; her soruda 2–6 şık ve tam 1 doğru şık; ilk etapta en az 2 grup; tüm `LocalizedText` alanlarında `default_locale` dolu; etap ilerleme kuralları tutarlı (§3.5). Başarısızlıkta 422 `competition_not_ready` döner (yanıtta yalnızca bu kod bulunur); sorunların ayrıntılı listesi `GET /competitions/:id/readiness` ile alınır (§8.3).
-- `ready` → `draft`: oyun oturumu yoksa serbest (`POST /competitions/:id/draft`; oturum varsa 409 `competition_has_sessions`). **Otomatik düşüş (karar):** `ready` yarışmada içerik (etap, grup, soru, şık, ilerleme kuralı, etap-grup ataması, grup çekme; yarışma başlığı/içerik dilleri) düzenlenirse yarışma kendiliğinden `draft`'a düşer; readiness yeniden sağlanıp `ready` verilene dek oturum açılamaz (409 `competition_not_ready`). Host PIN, tema, açıklama, `answer_mode`/`players_enabled` ve katılım kodu yenileme düzenlemeleri durumu etkilemez.
+- `ready` → `draft`: oyun oturumu yoksa serbest (`POST /competitions/:id/draft`; oturum varsa 409 `competition_has_sessions`). **Otomatik düşüş (karar):** `ready` yarışmada içerik (etap, grup, soru, şık, ilerleme kuralı, etap-grup ataması, grup çekme; yarışma başlığı/içerik dilleri) düzenlenirse yarışma kendiliğinden `draft`'a düşer; readiness yeniden sağlanıp `ready` verilene dek oturum açılamaz (409 `competition_not_ready`). Host PIN, tema, açıklama, `answer_mode`/`players_enabled` ve katılım kodu yenileme düzenlemeleri durumu etkilemez. **Grup çekme (`withdraw`) istisnası:** yarışmayı yalnızca readiness'ı bozuyorsa (ilk etapta etkin grup 2'nin altına inerse) `draft`'a düşürür; bozmuyorsa durum ve `updated_at` değişmez (canlı akışta host'un çekmesi yarışmayı düşürmez). İçerik düzenleme uçlarının (etap/grup/soru oluşturma-düzenleme-silme-sıralama, etap-grup ataması, withdraw, soru içe aktarma commit) başarı yanıtı yarışmanın düzenleme sonrası durumunu zarfın yanında taşır: `{"success": true, "data": …, "competition": {"status": "draft"}}` (§8.1); istemci düşüşü ayrıca sormadan görür.
 - `ready` → `live`: ilk oyun oturumu açıldığında sistem yapar.
 - `live` → `finished`: son etap kesinleşince sistem yapar, ya da admin `POST /competitions/:id/finish` ile (açık oturum yoksa; varsa 409 `session_open`).
 - `finished` → `archived` (`/archive`) ve geri (`/unarchive`, `archived` → `finished`): admin.
@@ -235,9 +235,12 @@ Gruplar yarışma düzeyindedir; etaplara `StageTeam` ile bağlanır.
 | `entry` | VARCHAR(12) | NOT NULL DEFAULT `manual`; CHECK ∈ (`manual`,`advanced`) — admin mi ekledi, önceki etaptan mı geldi |
 | `final_rank` | SMALLINT | NULL; etap kesinleşince yazılır |
 | `withdrawn_at` | TIMESTAMPTZ | NULL |
+| `withdraw_reason` | VARCHAR(200) | NULL; çekme gerekçesi (kırpılmış, 1–200 karakter); denetim izi |
+| `withdrawn_by` | VARCHAR(8) | NULL; CHECK ∈ (`admin`,`host`); çeken rol; denetim izi |
 | `created_at`, `updated_at` | | |
 
 - UNIQUE(`stage_id`, `team_id`); UNIQUE(`stage_id`, `position`).
+- Withdraw idempotenttir: zaten çekilmiş kayıtta ilk `withdrawn_at`/`withdraw_reason`/`withdrawn_by` korunur. Çekme bir `SessionTransition` yazmaz (host `last_transition` göstergesini etkilemesin); denetim izi bu sütunlardır.
 - Etap başına `active` + `advanced` + `eliminated` satır sayısı ≤ 20 (servis katmanında, etap satırı `FOR UPDATE` ile kilitli kontrol edilir). Aynı kilit altında §3.6'daki renk ve şekil benzersizliği de denetlenir; `finalize` ilerleyen grupları sonraki etaba eklerken çakışma çıkarsa ekleme yapılır ve host/stüdyo uyarı gösterir (kimlik çakışması oyunu durdurmaz, numara yine ayırt eder); otomatik yeniden atama yapılmaz, admin grubu düzenler.
 - Başlangıç puanı bu tabloda tutulmaz; `carry_in` puan olayıdır (§6.5). Tek gerçek kaynak puan olay log'udur.
 
@@ -423,6 +426,8 @@ Oturumda bir sorunun oynanış kaydı. Soru içeriği burada kopyalanmaz; `Quest
 - PIN değişince o yarışmanın tüm host oturumları aynı transaction'da iptal edilir.
 - Host PIN'i `Competition.host_pin_hash` alanındadır (§3.3, §9.3).
 
+**`HostPINAttempt` (`host_pin_attempts`)** — (yarışma, istemci) başına hatalı PIN sayacı (§9.3): `competition_id` (UUID, FK ON DELETE CASCADE) + `client_key` (VARCHAR(64); IPv4 adresi ya da IPv6 /64 öneki) birleşik PK; `failed_count` INTEGER NOT NULL DEFAULT 0; `locked_until` TIMESTAMPTZ NULL; `updated_at`. Başarılı girişte o istemcinin satırı, PIN yeniden belirlenince/kaldırılınca yarışmanın tüm satırları silinir; kilidi bitmiş ve 24 saattir dokunulmamış satırlar hatalı denemelerde budanır.
+
 ### 3.16 `PlayerDevice`
 
 | Alan | Tip | Kural |
@@ -585,6 +590,8 @@ Bir eylem tablodaki kaynak durumlar dışında çağrılırsa 409 `invalid_trans
   - Diğer hâller → 409 `version_conflict`. Host arayüzü güncel durumu çeker ve kullanıcıya "Durum başka bir cihazdan değişti" gösterir; eylemi otomatik yeniden denemez.
 - Parametreli, durum değiştirmeyen eylemler (`add_time`, `void_question`, `rekey`, `set_locale`, `set_players_enabled`) için sürüm eşleşmesi zorunludur (aksi hâlde aynı eylem iki kez uygulanabilir).
 - `request_id` biçimsizse 400 `invalid_request_id`.
+- **Kilit sırası (ölü kilit önlemi):** aynı transaction'da birden çok satır kilitleyen her yol sabit sırayı izler: **yarışma → etap(lar) → oturum**. Yarışma ve etap `SELECT … FOR NO KEY UPDATE` ile kilitlenir (kilitleyiciler birbirini dışlar; alt tablolara satır eklerken FK denetiminin aldığı KEY SHARE ile çakışmaz). Etap/yarışma satırı yazan oturum eylemleri (`finalize`, `abort`) oturumdan ÖNCE yarışmayı ve etabı kilitler; stüdyo içerik düzenlemeleri (soru, etap-grup, withdraw, içe aktarma) etaptan önce yarışmayı kilitler; `create_session` yarışma → etap sırasıyla kilitler. Birden çok etap aynı anda kilitlenecekse kimlik sırasıyla kilitlenir.
+- **Yeniden denenebilir DB hataları:** PostgreSQL ölü kilit (`40P01`) ya da serileştirme hatası (`40001`) alan transaction kısa, artan, rastgele beklemeyle baştan çalıştırılır (toplam en çok 3 deneme; transaction gövdesi yeniden çalıştırılabilir yazılır). Denemeler tükenirse hata tek yerde (`services.Code`) 409 `version_conflict` koduna eşlenir; 500 dönmez. İstemci davranışı yukarıdaki sürüm çatışmasıyla aynıdır (durumu yenile, yeniden dene).
 
 ### 4.5 Sunucu saatine dayalı zamanlayıcı
 
@@ -888,7 +895,7 @@ data: {"reason":"revoked"}
 ### 8.1 Genel
 
 - Taban yol `/api/v1`. Gövdeler JSON (`Content-Type: application/json`), yüklemeler `multipart/form-data`, dışa aktarmalar CSV.
-- Başarı: `{"success": true, "data": …}`. Hata: `{"success": false, "error": "<kod>"}`. `error` alanı **kararlı, snake_case bir koddur**; frontend `errors.<kod>` çeviri anahtarıyla TR/EN metne çevirir. Beklenmeyen hatalar 500 + `internal_error`; ayrıntı yalnızca loga (`RespondInternal`, istek kimliğiyle). Zarf istisnaları: `/health*` (§8.13) ve başarılı CSV yanıtları (§8.12) zarfsızdır.
+- Başarı: `{"success": true, "data": …}`; içerik düzenleme uçlarında zarfın yanında `"competition": {"status": "<durum>"}` da bulunur (§3.3). Hata: `{"success": false, "error": "<kod>"}`. `error` alanı **kararlı, snake_case bir koddur**; frontend `errors.<kod>` çeviri anahtarıyla TR/EN metne çevirir. Beklenmeyen hatalar 500 + `internal_error`; ayrıntı yalnızca loga (`RespondInternal`, istek kimliğiyle). Zarf istisnaları: `/health*` (§8.13) ve başarılı CSV yanıtları (§8.12) zarfsızdır.
 - Doğrulama hataları 400 + `validation_failed` ya da daha özel bir kod (ör. `missing_default_locale`). Alan bazlı ayrıntı dönmez (karar S10); frontend aynı kuralları istemcide doğrular.
 - Her yanıtta `X-Request-ID` başlığı (istemci gönderdiyse ve UUID ise o, değilse yeni).
 - Kimlik başlığı: `Authorization: Bearer <token>`. Token türü önekle ayrılır: admin JWT (önek yok, üç parçalı), `shk_` host, `spk_` player, `sdk_` display. Yanlış türde token gerektiren uca gelen token 401 `wrong_token_type`.
@@ -951,7 +958,7 @@ data: {"reason":"revoked"}
 | DELETE | `/teams/:id/devices/:deviceId` | admin, host | → `{}` (kapsam kuralı yukarıdakiyle aynı) | 404 |
 | GET | `/stages/:id/teams` | admin | → `[stage_team (+ team)]` | — |
 | PUT | `/stages/:id/teams` | admin, host* | `{team_ids: [...]}` (sıra = `position`) → stage_teams. `pending` etapta tam değiştirme (önceki etaptan gelen `entry = advanced` kayıtlar listede kalmalı); açık oturumda yalnızca ekleme (mevcutlar kalır, sırası değişmez, yeniler sona). `withdrawn` kayıtlar dokunulmaz ve listede olamaz | 400 `stage_team_limit` (>20), 400 `validation_failed` (tekrar, başka yarışmanın grubu), 409 `stage_not_editable`, 409 `team_color_taken`, 409 `team_shape_taken` |
-| POST | `/stages/:id/teams/:teamId/withdraw` | admin, host | `{reason}` (kırpılmış 1–200 karakter) → stage_team (`status = withdrawn`); zaten çekilmişse aynı sonuç (idempotent); host yalnızca kendi yarışmasının etabında çalışır | 400 `validation_failed`, 404 (etap/kayıt yok, host için başka yarışma), 409 `stage_finalized` (etap `completed`) |
+| POST | `/stages/:id/teams/:teamId/withdraw` | admin, host | `{reason}` (kırpılmış 1–200 karakter) → dar kayıt `{id, stage_id, team_id, position, status, withdrawn_at, withdraw_reason, withdrawn_by}` (grup ayrıntısı, `join_code`, logo YOK: uç host'a açıktır) + zarfta `competition.status`; gerekçe ve çeken rol kalıcı yazılır (§3.7); zaten çekilmişse ilk kayıt döner (idempotent); host yalnızca kendi yarışmasının etabında çalışır | 400 `validation_failed`, 404 (etap/kayıt yok, host için başka yarışma), 409 `stage_finalized` (etap `completed`) |
 
 \* Host bu ucu yalnızca oturum `lobby`'deyken çağırabilir (§11, takım ekleme). Admin `pending` etapta her zaman; `live` etapta yalnızca oturum `lobby`, `revealed` ya da `scoreboard`'dayken ve yalnızca ekleme yönünde (çıkarma `withdraw` ile).
 
@@ -1111,8 +1118,8 @@ DisplayState, PlayState'in grup-özel alanları olmayan ve §5.1 Display sütunl
 | GET | `/sessions/:id/score-events.csv` | admin | `seq, created_at, team_name, kind, delta, question_ordinal, reason, actor_type, reverses_seq` |
 | GET | `/competitions/:id/export.json` | admin | Yarışmanın tam içeriği (etap, soru, şık, grup — kodlar hariç, tema adı, medya `storage_key`'leri) — yedek/aktarma için; yarışma JSON içe aktarma ilk sürümde yok (S12) |
 
-- CSV metinleri `default_locale` dilindedir. Değeri `=`, `+`, `-`, `@`, sekme ya da CR ile başlayan hücrelerin başına `'` eklenir (CSV formül enjeksiyonu). **Yalnızca METİN hücrelerine** uygulanır (başlıklar, grup/etap/soru adı, gerekçe, `status`, `kind`, `source`…); gerçek sayı sütunları (`rank`, `total`, `correct_count`, `delta`, `response_ms`, `seq`, `ordinal`) sayı olarak yazılır ve kaçırılmaz (negatif puan `-5` kalır). `export.json` ve `/results` JSON'u ham metindir (kaçırma yok). Kaçırma `pkg/csvsafe.Cell`'dedir. `Content-Disposition: attachment; filename="sorla-<kısa-id>-<results|answers|score-events|export>.csv|json"` (kısa kimlik = UUID'nin ilk 8 hanesi; dosya adı yalnızca `[a-z0-9.-]`). Yanıtlar `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`.
-- CSV'ler UTF-8 BOM ile başlar, satır sonu CRLF'tir (CR içeren hücrelerde CR atılır, baştaki `'` yine eklenir); akıtılarak yazılır (cevaplar ve puan olayları DB'den satır satır okunur, belleğe doldurulmaz). `answers.csv`: `option_label` şık konumundan harftir (`A`–`F`), `correct`/`voided` `true|false`, iptal edilmiş cevaplar da yer alır. `results.csv`: `stage_position` 1 tabanlıdır, sıralama `rank` artan; çekilmiş (`withdrawn`) grup en sonda, `rank` boş. Akış başladıktan sonra hata olursa durum kodu değişemez: istek kimliğiyle loglanır ve yanıt orada biter.
+- CSV metinleri `default_locale` dilindedir. CSV formül enjeksiyonu koruması (`pkg/csvsafe`): (1) **Tüm METİN hücreleri her zaman çift tırnak içinde yazılır** (başlıklar, grup/etap/soru adı, gerekçe, `status`, `kind`, `source`, zaman, `true|false`, şık harfi); TR yerel ayarlı Excel `;` ile böler, tırnaksız `ok;=HYPERLINK(…)` iki hücreye ayrılıp ikincisi formül olurdu. (2) Değeri `=`, `+`, `-`, `@`, sekme ya da CR ile başlayan hücrenin başına `'` eklenir. (3) Hücre içinde `,`, `;`, TAB, CR ya da LF'den **hemen sonra** `=`, `+`, `-`, `@` gelirse o alt alanın başına da `'` eklenir (ayırıcıdan sonra boşluk varsa eklenmez; boşlukla başlayan hücre formül başlatmaz). Gerçek sayı sütunları (`stage_position`, `rank`, `total`, `correct_count`, `delta`, `response_ms`, `seq`, `ordinal`, `question_ordinal`, `reverses_seq`) tırnaksız sayı olarak yazılır ve kaçırılmaz (negatif puan `-5` kalır); boş sayı hücresi tırnaksız boştur. `export.json` ve `/results` JSON'u ham metindir (kaçırma yok). `Content-Disposition: attachment; filename="sorla-<kısa-id>-<results|answers|score-events|export>.csv|json"` (kısa kimlik = UUID'nin ilk 8 hanesi; dosya adı yalnızca `[a-z0-9.-]`). Yanıtlar `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`.
+- CSV'ler UTF-8 BOM ile başlar, satır sonu CRLF'tir (metin hücresindeki CR atılır, LF CRLF yazılır; baştaki `'` yine eklenir); akıtılarak yazılır (cevaplar ve puan olayları DB'den satır satır okunur, belleğe doldurulmaz). `answers.csv`: `option_label` şık konumundan harftir (`A`–`F`), `correct`/`voided` `true|false`, iptal edilmiş cevaplar da yer alır. `results.csv`: `stage_position` 1 tabanlıdır, sıralama `rank` artan; çekilmiş (`withdrawn`) grup en sonda, `rank` boş. Akış başladıktan sonra hata olursa durum kodu değişemez: istek kimliğiyle loglanır ve yanıt orada biter.
 - `/results` JSON: `{stages: [{stage_id, position, title (çok dilli), status, ranking: [{team_id, name (çok dilli), total, correct_count, rank (çekilmişte null), status}], tie_resolution}]}`; etabın kesinleşmiş ya da açık en son oturumundan hesaplanır, oturumu yoksa `ranking` boştur. `export.json` zarflıdır: `{version: 1, exported_at, competition, teams: [{ref, name, color, shape, fill, logo_storage_key}], stages: [{position, title, status, answer_mode, scoring_rule, advance_count, carry_points, teams: [{team_ref, position, status, entry}], questions: [{…, options: [{position, text, is_correct, audio_storage_key}]}]}]}`; katılım kodu, host PIN'i, kullanıcı/cihaz kimlikleri ve özgün dosya adları yoktur. Dışa aktarma admin yüzeyidir (doğru şık görünür); play/display/host DTO'larıyla ilgisi yoktur.
 - Bu uçlar CSV olduğu için yanıt zarfı kullanmaz; hata durumunda zarflı JSON döner.
 
@@ -1148,7 +1155,13 @@ DisplayState, PlayState'in grup-özel alanları olmayan ve §5.1 Display sütunl
 
 - 6–8 rakam. Reddedilenler (400 `weak_pin`): tüm rakamları aynı (`000000`), ardışık artan/azalan (`123456`, `98765432`).
 - bcrypt cost 10 ile saklanır. Düz metin hiçbir yerde saklanmaz/loglanmaz; admin PIN'i göremez, yalnızca yeniden belirler.
-- Deneme sınırı yarışma başına: 5 ardışık başarısız deneme → `host_pin_locked_until = now + 15 dk`; kilit süresince doğru PIN de 423. Başarılı giriş sayacı sıfırlar. Kilit, admin PIN'i yeniden belirleyince kalkar.
+- **Deneme sınırı iki katmanlıdır** (yarışma kimliğini her oyuncu bilir; yalnızca yarışma başına küçük bir eşik, tek bir öğrencinin host girişini kilitlemesine — DoS — izin verirdi):
+  - **(yarışma, istemci) başına:** istemci anahtarı IPv4 adresi ya da IPv6 /64 önekidir (`host_pin_attempts`, §3.15). `HOST_PIN_IP_MAX_FAILURES` (varsayılan 5) ardışık hata → o istemci için `HOST_PIN_LOCK_MINUTES` (varsayılan 15) dk 423 `pin_locked` (+ `Retry-After`); kilit süresince o istemciden doğru PIN de 423. O istemcinin başarılı girişi kendi sayacını sıfırlar.
+  - **Yarışma geneli:** tüm istemcilerin toplam ardışık hatası `HOST_PIN_MAX_FAILURES`'e (varsayılan 50; IP eşiğinin en az kendisi) ulaşınca `host_pin_locked_until = now + HOST_PIN_LOCK_MINUTES` ve yarışmaya yeni host girişi (doğru PIN dahil) 423. Herhangi bir başarılı giriş yarışma sayacını sıfırlar.
+  - **Zaten açılmış host oturumları** hiçbir kilitten etkilenmez (kilit yalnızca yeni girişi durdurur). Admin PIN'i yeniden belirleyince ya da kaldırınca iki kilit ve tüm sayaçlar silinir.
+  - Eşiği dolduran deneme de 423 döner. Yarışma satırı `FOR NO KEY UPDATE` ile kilitlendiği için aynı yarışmanın denemeleri serileşir (eşzamanlı deneme sayacı atlatamaz).
+- **Kaba kuvvet maliyeti (6 haneli PIN, ~10⁶ olasılık, zayıf örüntüler hariç; beklenen deneme ≈ 5 × 10⁵):** Tek IP: en çok 5 hata / 15 dk = 20/saat → beklenen süre ≈ 25.000 saat (~2,9 yıl); bir günde bulma olasılığı ≈ %0,05. Çok IP'li saldırgan (botnet): yarışma geneli eşik 50 / 15 dk = en çok 200/saat → beklenen süre ≈ 2.500 saat (~104 gün); bir günde ≈ %0,5, bir haftada ≈ %3,4. (Önceki tek katmanlı tasarım 20/saat idi; yarışma geneli eşik bilinçli olarak 10 kat yüksektir, karşılığında tek IP host'u kilitleyemez ve yarışma geneli kilit için en az 10 farklı IP/64 gerekir.) 7–8 haneli PIN bu süreleri 10–100 kat uzatır; ayrıca IP başına dakikada 10 istek sınırı vardır. Ayar kuralı: saatlik üst sınır = `HOST_PIN_MAX_FAILURES × 60 / HOST_PIN_LOCK_MINUTES`.
+- **Kalan risk (kabul edildi):** Host ile öğrenciler aynı genel IP'yi (okul NAT'ı) paylaşıyorsa bir öğrenci 5 yanlış denemeyle o NAT IP'sinden yeni host girişini 15 dk kilitleyebilir. Azaltımlar: host normalde oyun başlamadan giriş yapar ve açık oturum etkilenmez; admin PIN'i yeniden belirleyerek kilidi anında kaldırır; başka ağdan (mobil veri) giriş etkilenmez.
 - IP başına: `/host/sessions` için dakikada 10 istek.
 - Başarılı girişte 32 bayt rastgele token (`crypto/rand`), istemciye `shk_` + base64url; veritabanında SHA-256 hex.
 - Host token frontend'de `sessionStorage` anahtarı `sorla.session.host`'ta (`{token, competitionId}`) tutulur: sayfa yenilemede oturum korunur, sekme/tarayıcı kapanınca silinir (okul bilgisayarlarında paylaşımlı cihaz riski; karar: sessionStorage). Rol başına tek kayıt vardır.
@@ -1164,7 +1177,9 @@ DisplayState, PlayState'in grup-özel alanları olmayan ve §5.1 Display sütunl
 
 ### 9.5 Hız sınırlama
 
-Bellek içi token bucket (`internal/middleware/ratelimit`), anahtar türleri: IP, token kimliği, e-posta. İstemci IP'si yalnızca güvenilen vekil (compose ağındaki nginx) üzerinden `X-Forwarded-For`'dan alınır (Gin `SetTrustedProxies` ile nginx alt ağı); diğer durumlarda bağlantı adresi.
+Bellek içi token bucket (`internal/middleware/limiter.go`), anahtar türleri: IP, token kimliği, e-posta. İstemci IP'si yalnızca güvenilen vekil (compose ağındaki nginx) üzerinden `X-Forwarded-For`'dan alınır (Gin `SetTrustedProxies` ile nginx alt ağı, `TRUSTED_PROXIES`); diğer durumlarda bağlantı adresi. `APP_ENV=production` iken `TRUSTED_PROXIES` boşsa API reddetmez ama başlangıçta belirgin uyarı loglar (tüm istemciler vekilin IP'siyle görünür, IP başına sınırlar herkesi birlikte vurur; DEPLOY §5). IP anahtarı IPv4'te adresin kendisi, **IPv6'da /64 önekidir** (tek abone bütün bir /64'e sahiptir).
+
+Bellek sınırı: kova ve başarısızlık haritalarının her biri en çok 100.000 anahtar tutar. Dolunca yeni anahtar **reddedilmez** ve kilit devre dışı kalmaz: en az yakın kullanılan anahtar atılır (LRU; başarısızlık haritasında önce engelli olmayan en eski kayıt). Doluluk %90'ı aşınca ya da atma olunca dakikada en çok bir kez `warn` loglanır (yalnızca sayılar; anahtar/IP yazılmaz).
 
 | Uç | Sınır | Aşılınca |
 |---|---|---|
@@ -1212,7 +1227,7 @@ Cross-Origin-Opener-Policy: same-origin
 
 ### 9.9 Gizli bilgiler
 
-`.env`, `JWT_SECRET`, `SEED_ADMIN_PASSWORD`, veritabanı şifresi ve host PIN'leri commit edilmez. Gerekli ortam değişkenleri ve örnek değerler `backend/.env.example`'da (değerler sahte). Bu şartnamenin adlandırdığı değişkenler: `JWT_SECRET` (§8.2), `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` (§3.2), `ANSWER_GRACE_MS` (§4.5), `APP_ENV`, `ALLOW_DB_RESET` (§8.13), `LOG_FORMAT`, `LOG_LEVEL`, `TEST_DATABASE_URL` (ayrıntı CODING_RULES.md). Açık kayıt, kayıt bayrağı, PIN pepper'ı ve yapılandırılabilir JWT ömrü yoktur (JWT 12 saat sabit, PIN yalnızca bcrypt).
+`.env`, `JWT_SECRET`, `SEED_ADMIN_PASSWORD`, veritabanı şifresi ve host PIN'leri commit edilmez. Gerekli ortam değişkenleri ve örnek değerler `backend/.env.example`'da (değerler sahte). Bu şartnamenin adlandırdığı değişkenler: `JWT_SECRET` (§8.2), `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` (§3.2), `ANSWER_GRACE_MS` (§4.5), `APP_ENV`, `ALLOW_DB_RESET` (§8.13), `LOG_FORMAT`, `LOG_LEVEL`, `TEST_DATABASE_URL` (ayrıntı CODING_RULES.md), `TRUSTED_PROXIES` (§9.5), `HOST_PIN_IP_MAX_FAILURES`, `HOST_PIN_MAX_FAILURES`, `HOST_PIN_LOCK_MINUTES` (§9.3). Açık kayıt, kayıt bayrağı, PIN pepper'ı ve yapılandırılabilir JWT ömrü yoktur (JWT 12 saat sabit, PIN yalnızca bcrypt).
 
 ---
 

@@ -232,7 +232,7 @@ func (s *Studio) insertQuestion(r *repository.Repo, stageID uuid.UUID, b *builtQ
 }
 
 // CreateQuestion soruyu şıklarıyla etabın sonuna ekler (canlı etapta da izinlidir, E20).
-func (s *Studio) CreateQuestion(ctx context.Context, stageID uuid.UUID, in QuestionInput) (*QuestionView, error) {
+func (s *Studio) CreateQuestion(ctx context.Context, stageID uuid.UUID, in QuestionInput) (*QuestionView, string, error) {
 	var out *QuestionView
 	var compID uuid.UUID
 	var status string
@@ -241,7 +241,7 @@ func (s *Studio) CreateQuestion(ctx context.Context, stageID uuid.UUID, in Quest
 		if err != nil {
 			return mapRepoErr(err)
 		}
-		c, err := r.FindCompetition(st.CompetitionID)
+		c, err := r.LockCompetition(st.CompetitionID) // kilit sırası: yarışma → etap (PC §4.4)
 		if err != nil {
 			return mapRepoErr(err)
 		}
@@ -261,22 +261,22 @@ func (s *Studio) CreateQuestion(ctx context.Context, stageID uuid.UUID, in Quest
 		if err != nil {
 			return err
 		}
-		if err := r.TouchCompetitionContent(compID, s.clock.Now()); err != nil {
+		if err := touchContent(r, compID, s.clock.Now(), &status); err != nil {
 			return err
 		}
 		out, err = loadQuestionView(r, id)
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	s.contentChanged(compID, status)
-	return out, nil
+	return out, status, nil
 }
 
 // UpdateQuestion soruyu tam değiştirir. Oynanmış soru 409 question_already_played verir. Şıklarda
 // kimliği olan mevcut şık korunur, kimliksiz eklenir, listede olmayan silinir.
-func (s *Studio) UpdateQuestion(ctx context.Context, id uuid.UUID, in QuestionInput) (*QuestionView, error) {
+func (s *Studio) UpdateQuestion(ctx context.Context, id uuid.UUID, in QuestionInput) (*QuestionView, string, error) {
 	var out *QuestionView
 	var compID uuid.UUID
 	var status string
@@ -289,7 +289,7 @@ func (s *Studio) UpdateQuestion(ctx context.Context, id uuid.UUID, in QuestionIn
 		if err != nil {
 			return mapRepoErr(err)
 		}
-		c, err := r.FindCompetition(st.CompetitionID)
+		c, err := r.LockCompetition(st.CompetitionID) // kilit sırası: yarışma → etap (PC §4.4)
 		if err != nil {
 			return mapRepoErr(err)
 		}
@@ -337,21 +337,21 @@ func (s *Studio) UpdateQuestion(ctx context.Context, id uuid.UUID, in QuestionIn
 		if err := r.ReplaceOptions(id, rows); err != nil {
 			return err
 		}
-		if err := r.TouchCompetitionContent(compID, now); err != nil {
+		if err := touchContent(r, compID, now, &status); err != nil {
 			return err
 		}
 		out, err = loadQuestionView(r, id)
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	s.contentChanged(compID, status)
-	return out, nil
+	return out, status, nil
 }
 
 // DeleteQuestion soruyu siler; oynanmışsa 409 question_already_played. Konumlar sıkıştırılır.
-func (s *Studio) DeleteQuestion(ctx context.Context, id uuid.UUID) error {
+func (s *Studio) DeleteQuestion(ctx context.Context, id uuid.UUID) (string, error) {
 	var compID uuid.UUID
 	var status string
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
@@ -363,7 +363,7 @@ func (s *Studio) DeleteQuestion(ctx context.Context, id uuid.UUID) error {
 		if err != nil {
 			return mapRepoErr(err)
 		}
-		c, err := r.FindCompetition(st.CompetitionID)
+		c, err := r.LockCompetition(st.CompetitionID) // kilit sırası: yarışma → etap (PC §4.4)
 		if err != nil {
 			return mapRepoErr(err)
 		}
@@ -395,17 +395,17 @@ func (s *Studio) DeleteQuestion(ctx context.Context, id uuid.UUID) error {
 		if err := r.SetQuestionPositions(q0.StageID, ids); err != nil {
 			return err
 		}
-		return r.TouchCompetitionContent(compID, s.clock.Now())
+		return touchContent(r, compID, s.clock.Now(), &status)
 	})
 	if err != nil {
-		return err
+		return "", err
 	}
 	s.contentChanged(compID, status)
-	return nil
+	return status, nil
 }
 
 // ReorderQuestions soruları verilen tam listeye göre sıralar; eksik/fazla/tekrarlı kimlik 400 order_mismatch.
-func (s *Studio) ReorderQuestions(ctx context.Context, stageID uuid.UUID, ids []uuid.UUID) ([]QuestionView, error) {
+func (s *Studio) ReorderQuestions(ctx context.Context, stageID uuid.UUID, ids []uuid.UUID) ([]QuestionView, string, error) {
 	var out []QuestionView
 	var compID uuid.UUID
 	var status string
@@ -414,7 +414,7 @@ func (s *Studio) ReorderQuestions(ctx context.Context, stageID uuid.UUID, ids []
 		if err != nil {
 			return mapRepoErr(err)
 		}
-		c, err := r.FindCompetition(st.CompetitionID)
+		c, err := r.LockCompetition(st.CompetitionID) // kilit sırası: yarışma → etap (PC §4.4)
 		if err != nil {
 			return mapRepoErr(err)
 		}
@@ -436,22 +436,22 @@ func (s *Studio) ReorderQuestions(ctx context.Context, stageID uuid.UUID, ids []
 		if err := r.SetQuestionPositions(stageID, ids); err != nil {
 			return err
 		}
-		if err := r.TouchCompetitionContent(compID, s.clock.Now()); err != nil {
+		if err := touchContent(r, compID, s.clock.Now(), &status); err != nil {
 			return err
 		}
 		out, err = listQuestionViews(r, stageID)
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	s.contentChanged(compID, status)
-	return out, nil
+	return out, status, nil
 }
 
 // DuplicateQuestion soruyu (yeni kimliklerle) hedef etabın (boşsa aynı etabın) sonuna kopyalar.
 // Hedef etap aynı yarışmada olmalıdır; aksi hâlde 400 validation_failed.
-func (s *Studio) DuplicateQuestion(ctx context.Context, id uuid.UUID, target *uuid.UUID) (*QuestionView, error) {
+func (s *Studio) DuplicateQuestion(ctx context.Context, id uuid.UUID, target *uuid.UUID) (*QuestionView, string, error) {
 	var out *QuestionView
 	var compID uuid.UUID
 	var status string
@@ -464,7 +464,7 @@ func (s *Studio) DuplicateQuestion(ctx context.Context, id uuid.UUID, target *uu
 		if err != nil {
 			return mapRepoErr(err)
 		}
-		c, err := r.FindCompetition(srcStage.CompetitionID)
+		c, err := r.LockCompetition(srcStage.CompetitionID) // kilit sırası: yarışma → etap (PC §4.4)
 		if err != nil {
 			return mapRepoErr(err)
 		}
@@ -516,15 +516,15 @@ func (s *Studio) DuplicateQuestion(ctx context.Context, id uuid.UUID, target *uu
 		if err := r.ReplaceOptions(cp.ID, rows); err != nil {
 			return err
 		}
-		if err := r.TouchCompetitionContent(compID, now); err != nil {
+		if err := touchContent(r, compID, now, &status); err != nil {
 			return err
 		}
 		out, err = loadQuestionView(r, cp.ID)
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	s.contentChanged(compID, status)
-	return out, nil
+	return out, status, nil
 }

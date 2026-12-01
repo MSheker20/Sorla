@@ -347,3 +347,48 @@ func TestExportRoleMatrix(t *testing.T) {
 	}
 	assert.False(t, strings.Contains(fmt.Sprint(got), "/play/sessions"))
 }
+
+// TR Excel `;` ile böler: tırnaksız `ok;=HYPERLINK(...)` iki hücreye ayrılıp ikincisi formül olurdu.
+// Metin hücreleri her zaman tırnaklıdır ve ayırıcı sonrası tetikleyici de kaçırılır; sayılar tırnaksızdır.
+func TestExportCSVSubfieldInjection(t *testing.T) {
+	f := newExportFixture(t)
+	evil := `ok;=HYPERLINK("http://x","tıkla")`
+	safe := `ok;'=HYPERLINK("http://x","tıkla")`
+	require.NoError(t, testDB.Model(&models.Team{}).Where("id = ?", f.teamIDs[0]).
+		Update("name", models.LocalizedText{"tr": evil}).Error)
+	require.NoError(t, testDB.Model(&models.Question{}).Where("id = ?", f.qIDs[1]).
+		Update("text", models.LocalizedText{"tr": "Soru,@SUM(A1)"}).Error)
+	var sess models.GameSession
+	require.NoError(t, testDB.First(&sess, "id = ?", f.sid).Error)
+	crlf := "satır\r\n=1+1"
+	f.scoreEvent(sess, f.sqIDs[1], 2, "manual", -3, &crlf, time.Date(2026, 1, 15, 21, 40, 0, 0, time.UTC))
+
+	rec := f.do(http.MethodGet, "/competitions/"+f.comp+"/results.csv", nil)
+	raw := rec.Body.String()
+	assert.Contains(t, raw, `1,"'=HYPERLINK(""http://x"")",1,"`+strings.ReplaceAll(safe, `"`, `""`)+`",10,2,"active"`+"\r\n",
+		"metin tırnaklı, sayılar tırnaksız")
+	assert.Contains(t, raw, `,-5,0,"active"`, "negatif puan tırnaksız sayı")
+	rows := f.csvOf(rec, "results.csv")
+	assert.Equal(t, safe, rows[1][3])
+
+	ans := f.csvOf(f.do(http.MethodGet, "/sessions/"+f.sid.String()+"/answers.csv", nil), "answers.csv")
+	assert.Equal(t, safe, ans[1][2])
+	assert.Equal(t, "Soru,'@SUM(A1)", ans[3][1])
+
+	evRec := f.do(http.MethodGet, "/sessions/"+f.sid.String()+"/score-events.csv", nil)
+	ev := f.csvOf(evRec, "score-events.csv")
+	last := ev[len(ev)-1]
+	assert.Equal(t, "satır\n'=1+1", last[6], "CRLF sonrası satır başı da kaçırılır")
+	assert.Equal(t, "-3", last[4])
+	assert.Contains(t, evRec.Body.String(), "\"satır\r\n'=1+1\"")
+
+	// Satırları tırnağa bakmadan `;`/`,`/satır sonuyla bölen saf okuyucu da formül görmez.
+	for _, p := range []string{"/competitions/" + f.comp + "/results.csv", "/sessions/" + f.sid.String() + "/answers.csv", "/sessions/" + f.sid.String() + "/score-events.csv"} {
+		body := strings.TrimPrefix(f.do(http.MethodGet, p, nil).Body.String(), "\xEF\xBB\xBF")
+		for _, part := range strings.FieldsFunc(body, func(r rune) bool { return r == ';' || r == ',' || r == '\r' || r == '\n' || r == '\t' }) {
+			if strings.ContainsRune("=+@", rune(part[0])) {
+				t.Errorf("%s: kaçırılmamış alt alan %q", p, part)
+			}
+		}
+	}
+}

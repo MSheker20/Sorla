@@ -13,6 +13,7 @@ import (
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/MSheker20/Sorla/backend/pkg/netkey"
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -57,9 +58,8 @@ const (
 	maxHostSessions     = 3
 	maxTeamDevices      = 5
 	maxDisplayKeys      = 5
-	pinMaxFailures      = 5
-	pinLockDuration     = 15 * time.Minute
 	pinBcryptCost       = 10
+	pinAttemptIdle      = 24 * time.Hour // dokunulmayan IP sayacı bu süreden sonra budanır
 	closedGrace         = 24 * time.Hour
 	joinCodeLen         = 8
 	joinCodeAlphabet    = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -67,18 +67,50 @@ const (
 	joinCodeInsertTries = 5
 )
 
+// PINPolicy host PIN deneme sınırlarıdır (PC §9.3; config HOST_PIN_*).
+type PINPolicy struct {
+	// IPMaxFailures (yarışma, istemci IP'si / IPv6 /64) başına ardışık hata eşiği.
+	IPMaxFailures int
+	// MaxFailures yarışma genelinde (tüm istemciler) ardışık hata eşiği; IPMaxFailures'tan çok yüksek.
+	MaxFailures int
+	// LockFor iki kilidin de süresi.
+	LockFor time.Duration
+}
+
+// DefaultPINPolicy varsayılan sınırlardır: IP başına 5, yarışma başına 50 ardışık hata, 15 dk kilit.
+func DefaultPINPolicy() PINPolicy {
+	return PINPolicy{IPMaxFailures: 5, MaxFailures: 50, LockFor: 15 * time.Minute}
+}
+
 // Access kimlik, katılım ve cihaz servisidir.
 type Access struct {
 	store *repository.Store
 	clock Clock
+	pin   PINPolicy
 }
 
-// NewAccess Access üretir; clock nil ise gerçek saat kullanılır.
+// NewAccess Access üretir; clock nil ise gerçek saat kullanılır. PIN sınırları varsayılandır.
 func NewAccess(store *repository.Store, clock Clock) *Access {
 	if clock == nil {
 		clock = RealClock{}
 	}
-	return &Access{store: store, clock: clock}
+	return &Access{store: store, clock: clock, pin: DefaultPINPolicy()}
+}
+
+// WithPINPolicy PIN deneme sınırlarını ayarlar (geçersiz alanlar varsayılanda kalır) ve a'yı döner.
+func (a *Access) WithPINPolicy(p PINPolicy) *Access {
+	d := DefaultPINPolicy()
+	if p.IPMaxFailures > 0 {
+		d.IPMaxFailures = p.IPMaxFailures
+	}
+	if p.MaxFailures > 0 {
+		d.MaxFailures = p.MaxFailures
+	}
+	if p.LockFor > 0 {
+		d.LockFor = p.LockFor
+	}
+	a.pin = d
+	return a
 }
 
 // TokenKind belirtecin önekinden türünü döner ("host", "player", "display"); bilinmiyorsa boş.
@@ -174,6 +206,9 @@ func (a *Access) SetHostPIN(ctx context.Context, competitionID uuid.UUID, pin st
 		}); err != nil {
 			return err
 		}
+		if err := r.DeleteHostPINAttempts(competitionID); err != nil {
+			return err
+		}
 		return r.RevokeCompetitionHostSessions(competitionID, now)
 	})
 }
@@ -194,15 +229,22 @@ type HostLoginResult struct {
 	ExpiresAt time.Time
 }
 
-// HostLogin PIN'i doğrular (PC §9.3): yarışma başına 5 ardışık hatada 15 dk kilit; kilit
-// süresince doğru PIN de reddedilir. Beşinci hatalı deneme kilidi açar ve PINLockedError döner.
+// HostLogin PIN'i doğrular (PC §9.3). İki katmanlı kilit:
+//   - (yarışma, istemci anahtarı) başına IPMaxFailures ardışık hata → o istemci LockFor süre kilitli;
+//   - yarışma genelinde MaxFailures ardışık hata → yarışmaya yeni host girişi LockFor süre kilitli.
+//
+// Kilit süresince doğru PIN de reddedilir (PINLockedError); eşiği dolduran deneme de PINLockedError
+// döner. Zaten açılmış host oturumları kilitten etkilenmez. Başarılı giriş yarışma sayacını ve o
+// istemcinin sayacını sıfırlar. Yarışma satırı FOR UPDATE ile kilitlenir: denemeler serileşir.
 func (a *Access) HostLogin(ctx context.Context, req HostLoginRequest) (*HostLoginResult, error) {
 	if len(req.PIN) < 6 || len(req.PIN) > 8 {
 		return nil, ErrInvalidPIN
 	}
+	clientKey := netkey.ClientKey(req.IP)
 	var res *HostLoginResult
 	var outcome error
 	err := a.store.InTx(ctx, func(r *repository.Repo) error {
+		res, outcome = nil, nil // yeniden denemede önceki turun sonucu taşınmaz
 		now := a.clock.Now()
 		comp, err := r.LockCompetition(req.CompetitionID)
 		if errors.Is(err, repository.ErrNotFound) {
@@ -220,21 +262,49 @@ func (a *Access) HostLogin(ctx context.Context, req HostLoginRequest) (*HostLogi
 			outcome = &PINLockedError{RetryAfter: comp.HostPINLockedUntil.Sub(now)}
 			return nil
 		}
+		att, err := r.FindHostPINAttempt(comp.ID, clientKey)
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			att = &models.HostPINAttempt{CompetitionID: comp.ID, ClientKey: clientKey}
+		case err != nil:
+			return err
+		}
+		if att.LockedUntil != nil && now.Before(*att.LockedUntil) {
+			outcome = &PINLockedError{RetryAfter: att.LockedUntil.Sub(now)}
+			return nil
+		}
 		if bcrypt.CompareHashAndPassword([]byte(*comp.HostPINHash), []byte(req.PIN)) != nil {
-			fields := map[string]any{"host_pin_failed_count": comp.HostPINFailedCount + 1}
 			outcome = ErrInvalidPIN
-			if comp.HostPINFailedCount+1 >= pinMaxFailures {
-				until := now.Add(pinLockDuration)
+			att.FailedCount++
+			att.LockedUntil = nil
+			att.UpdatedAt = now
+			if att.FailedCount >= a.pin.IPMaxFailures {
+				until := now.Add(a.pin.LockFor)
+				att.FailedCount, att.LockedUntil = 0, &until
+				outcome = &PINLockedError{RetryAfter: a.pin.LockFor}
+			}
+			if err := r.SaveHostPINAttempt(att); err != nil {
+				return fmt.Errorf("save pin attempt: %w", err)
+			}
+			fields := map[string]any{"host_pin_failed_count": comp.HostPINFailedCount + 1}
+			if comp.HostPINFailedCount+1 >= a.pin.MaxFailures {
+				until := now.Add(a.pin.LockFor)
 				fields["host_pin_failed_count"] = 0
 				fields["host_pin_locked_until"] = until
-				outcome = &PINLockedError{RetryAfter: pinLockDuration}
+				outcome = &PINLockedError{RetryAfter: a.pin.LockFor}
 			}
-			return r.UpdateCompetition(comp.ID, fields)
+			if err := r.UpdateCompetition(comp.ID, fields); err != nil {
+				return err
+			}
+			return r.PruneHostPINAttempts(comp.ID, now.Add(-pinAttemptIdle), now)
 		}
 		if comp.HostPINFailedCount != 0 || comp.HostPINLockedUntil != nil {
 			if err := r.UpdateCompetition(comp.ID, map[string]any{"host_pin_failed_count": 0, "host_pin_locked_until": nil}); err != nil {
 				return err
 			}
+		}
+		if err := r.DeleteHostPINAttempt(comp.ID, clientKey); err != nil {
+			return err
 		}
 		active, err := r.ListActiveHostSessions(comp.ID, now)
 		if err != nil {
@@ -701,6 +771,9 @@ func (a *Access) ClearHostPIN(ctx context.Context, competitionID uuid.UUID) erro
 			"host_pin_hash": nil, "host_pin_set_at": nil,
 			"host_pin_failed_count": 0, "host_pin_locked_until": nil, "updated_at": now,
 		}); err != nil {
+			return err
+		}
+		if err := r.DeleteHostPINAttempts(competitionID); err != nil {
 			return err
 		}
 		return r.RevokeCompetitionHostSessions(competitionID, now)

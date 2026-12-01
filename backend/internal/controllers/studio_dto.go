@@ -137,6 +137,29 @@ func toStageTeamDTOs(vs []services.StageTeamView) []stageTeamDTO {
 	return out
 }
 
+// withdrawnDTO POST /stages/:id/teams/:teamId/withdraw yanıtıdır (PC §8.4). Admin ve host'a açık uç
+// olduğu için yalnızca etap kaydının kendi alanlarını taşır: grup ayrıntısı (join_code, logo) yoktur.
+type withdrawnDTO struct {
+	ID             uuid.UUID  `json:"id"`
+	StageID        uuid.UUID  `json:"stage_id"`
+	TeamID         uuid.UUID  `json:"team_id"`
+	Position       int16      `json:"position"`
+	Status         string     `json:"status"`
+	WithdrawnAt    *time.Time `json:"withdrawn_at"`
+	WithdrawReason *string    `json:"withdraw_reason"`
+	WithdrawnBy    *string    `json:"withdrawn_by"`
+}
+
+func toWithdrawnDTO(st models.StageTeam) withdrawnDTO {
+	d := withdrawnDTO{ID: st.ID, StageID: st.StageID, TeamID: st.TeamID, Position: st.Position, Status: st.Status,
+		WithdrawReason: st.WithdrawReason, WithdrawnBy: st.WithdrawnBy}
+	if st.WithdrawnAt != nil {
+		t := st.WithdrawnAt.UTC()
+		d.WithdrawnAt = &t
+	}
+	return d
+}
+
 type optionDTO struct {
 	ID           uuid.UUID            `json:"id"`
 	Position     int16                `json:"position"`

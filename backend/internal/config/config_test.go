@@ -3,6 +3,7 @@ package config
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -38,9 +39,34 @@ func TestLoad(t *testing.T) {
 			check: func(t *testing.T, c Config) {
 				assert.True(t, c.IsProduction())
 				assert.Equal(t, "json", c.LogFormat)
+				// TRUSTED_PROXIES boş: reddedilmez, belirgin uyarı verilir (DEPLOY §5).
+				require.Len(t, c.Warnings, 1)
+				assert.Contains(t, c.Warnings[0], "TRUSTED_PROXIES")
+				assert.Equal(t, 5, c.HostPINIPMaxFailures)
+				assert.Equal(t, 50, c.HostPINMaxFailures)
+				assert.Equal(t, 15*time.Minute, c.HostPINLockFor)
+			},
+		},
+		{
+			name: "production TRUSTED_PROXIES dolu: uyarı yok",
+			env:  map[string]string{"DATABASE_URL": "postgres://x", "APP_ENV": "production", "JWT_SECRET": secret, "TRUSTED_PROXIES": "172.16.0.0/12"},
+			check: func(t *testing.T, c Config) {
 				assert.Empty(t, c.Warnings)
 			},
 		},
+		{
+			name: "host PIN kilit ayarları",
+			env: map[string]string{"DATABASE_URL": "postgres://x", "HOST_PIN_IP_MAX_FAILURES": "3",
+				"HOST_PIN_MAX_FAILURES": "100", "HOST_PIN_LOCK_MINUTES": "30"},
+			check: func(t *testing.T, c Config) {
+				assert.Equal(t, 3, c.HostPINIPMaxFailures)
+				assert.Equal(t, 100, c.HostPINMaxFailures)
+				assert.Equal(t, 30*time.Minute, c.HostPINLockFor)
+			},
+		},
+		{name: "HOST_PIN_IP_MAX_FAILURES aralık dışı", env: map[string]string{"DATABASE_URL": "x", "HOST_PIN_IP_MAX_FAILURES": "0"}, wantErr: "HOST_PIN_IP_MAX_FAILURES"},
+		{name: "HOST_PIN_MAX_FAILURES IP eşiğinden küçük", env: map[string]string{"DATABASE_URL": "x", "HOST_PIN_MAX_FAILURES": "4"}, wantErr: "HOST_PIN_MAX_FAILURES"},
+		{name: "HOST_PIN_LOCK_MINUTES aralık dışı", env: map[string]string{"DATABASE_URL": "x", "HOST_PIN_LOCK_MINUTES": "0"}, wantErr: "HOST_PIN_LOCK_MINUTES"},
 		{
 			name: "özel değerler",
 			env: map[string]string{

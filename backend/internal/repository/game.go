@@ -393,10 +393,13 @@ func (r *Repo) FindCompetition(id uuid.UUID) (*models.Competition, error) {
 	return &c, nil
 }
 
-// LockCompetition yarışma satırını FOR UPDATE ile kilitler (oturum açma serileştirmesi).
+// LockCompetition yarışma satırını FOR NO KEY UPDATE ile kilitler (oturum açma ve içerik düzenleme
+// serileştirmesi). NO KEY UPDATE kilitleyicileri birbirini yine dışlar; ama alt tablolara satır
+// eklerken FK denetiminin aldığı KEY SHARE kilidiyle çakışmaz (gereksiz ölü kilit kenarı yok).
+// Kilit sırası (PC §4.4): yarışma → etap → oturum.
 func (r *Repo) LockCompetition(id uuid.UUID) (*models.Competition, error) {
 	var c models.Competition
-	if err := r.db.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).Take(&c).Error; err != nil {
+	if err := r.db.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Where("id = ?", id).Take(&c).Error; err != nil {
 		return nil, notFound(err)
 	}
 	return &c, nil
@@ -417,10 +420,11 @@ func (r *Repo) FindStage(id uuid.UUID) (*models.Stage, error) {
 	return &s, nil
 }
 
-// LockStage etap satırını FOR UPDATE ile kilitler (PC §3.7).
+// LockStage etap satırını FOR NO KEY UPDATE ile kilitler (PC §3.7; FK KEY SHARE ile çakışmaz, bkz.
+// LockCompetition). Çağıran önce yarışmayı kilitlemiş olmalıdır (kilit sırası, PC §4.4).
 func (r *Repo) LockStage(id uuid.UUID) (*models.Stage, error) {
 	var s models.Stage
-	if err := r.db.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).Take(&s).Error; err != nil {
+	if err := r.db.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Where("id = ?", id).Take(&s).Error; err != nil {
 		return nil, notFound(err)
 	}
 	return &s, nil

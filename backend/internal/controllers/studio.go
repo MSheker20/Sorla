@@ -263,12 +263,13 @@ func (s *studioController) withdraw(c *gin.Context) {
 	if h := middleware.HostFrom(c); h != nil {
 		scope = &h.CompetitionID
 	}
-	v, err := s.d.Studio.WithdrawTeam(c.Request.Context(), stageID, teamID, body.Reason, scope)
+	row, compStatus, err := s.d.Studio.WithdrawTeam(c.Request.Context(), stageID, teamID, body.Reason, scope)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusOK, toStageTeamDTOs([]services.StageTeamView{*v})[0])
+	// Dar DTO: uç host'a da açıktır; admin grup DTO'su (join_code, logo) burada dönmez.
+	RespondContent(c, http.StatusOK, toWithdrawnDTO(*row), compStatus)
 }
 
 // setHostPIN PUT /competitions/:id/host-pin. PIN gövdeden okunur, hiçbir yerde loglanmaz.
@@ -330,12 +331,12 @@ func (s *studioController) createStage(c *gin.Context) {
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	row, err := s.d.Studio.CreateStage(c.Request.Context(), id, body)
+	row, compStatus, err := s.d.Studio.CreateStage(c.Request.Context(), id, body)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusCreated, toStageDTO(*row))
+	RespondContent(c, http.StatusCreated, toStageDTO(*row), compStatus)
 }
 
 func (s *studioController) patchStage(c *gin.Context) {
@@ -347,12 +348,12 @@ func (s *studioController) patchStage(c *gin.Context) {
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	row, err := s.d.Studio.PatchStage(c.Request.Context(), id, body)
+	row, compStatus, err := s.d.Studio.PatchStage(c.Request.Context(), id, body)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusOK, toStageDTO(*row))
+	RespondContent(c, http.StatusOK, toStageDTO(*row), compStatus)
 }
 
 func (s *studioController) deleteStage(c *gin.Context) {
@@ -360,11 +361,12 @@ func (s *studioController) deleteStage(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := s.d.Studio.DeleteStage(c.Request.Context(), id); err != nil {
+	compStatus, err := s.d.Studio.DeleteStage(c.Request.Context(), id)
+	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusOK, gin.H{})
+	RespondContent(c, http.StatusOK, gin.H{}, compStatus)
 }
 
 func (s *studioController) reorderStages(c *gin.Context) {
@@ -378,12 +380,12 @@ func (s *studioController) reorderStages(c *gin.Context) {
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	rows, err := s.d.Studio.ReorderStages(c.Request.Context(), id, body.StageIDs)
+	rows, compStatus, err := s.d.Studio.ReorderStages(c.Request.Context(), id, body.StageIDs)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusOK, toStageDTOs(rows))
+	RespondContent(c, http.StatusOK, toStageDTOs(rows), compStatus)
 }
 
 // ---- grup
@@ -414,12 +416,12 @@ func (s *studioController) createTeam(c *gin.Context) {
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	v, err := s.d.Studio.CreateTeam(c.Request.Context(), id, body)
+	v, compStatus, err := s.d.Studio.CreateTeam(c.Request.Context(), id, body)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusCreated, toTeamViewDTO(*v))
+	RespondContent(c, http.StatusCreated, toTeamViewDTO(*v), compStatus)
 }
 
 func (s *studioController) patchTeam(c *gin.Context) {
@@ -431,12 +433,12 @@ func (s *studioController) patchTeam(c *gin.Context) {
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	v, err := s.d.Studio.PatchTeam(c.Request.Context(), id, body)
+	v, compStatus, err := s.d.Studio.PatchTeam(c.Request.Context(), id, body)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusOK, toTeamViewDTO(*v))
+	RespondContent(c, http.StatusOK, toTeamViewDTO(*v), compStatus)
 }
 
 func (s *studioController) deleteTeam(c *gin.Context) {
@@ -444,11 +446,12 @@ func (s *studioController) deleteTeam(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := s.d.Studio.DeleteTeam(c.Request.Context(), id); err != nil {
+	compStatus, err := s.d.Studio.DeleteTeam(c.Request.Context(), id)
+	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusOK, gin.H{})
+	RespondContent(c, http.StatusOK, gin.H{}, compStatus)
 }
 
 // rotateCode POST /teams/:id/rotate-code → {join_code}; cihazlar iptal edilir, `revoked` olayını
@@ -490,12 +493,12 @@ func (s *studioController) setStageTeams(c *gin.Context) {
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	vs, err := s.d.Studio.SetStageTeams(c.Request.Context(), id, body.TeamIDs)
+	vs, compStatus, err := s.d.Studio.SetStageTeams(c.Request.Context(), id, body.TeamIDs)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusOK, toStageTeamDTOs(vs))
+	RespondContent(c, http.StatusOK, toStageTeamDTOs(vs), compStatus)
 }
 
 // ---- soru
@@ -522,12 +525,12 @@ func (s *studioController) createQuestion(c *gin.Context) {
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	v, err := s.d.Studio.CreateQuestion(c.Request.Context(), id, body)
+	v, compStatus, err := s.d.Studio.CreateQuestion(c.Request.Context(), id, body)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusCreated, toQuestionDTO(*v))
+	RespondContent(c, http.StatusCreated, toQuestionDTO(*v), compStatus)
 }
 
 func (s *studioController) getQuestion(c *gin.Context) {
@@ -552,12 +555,12 @@ func (s *studioController) updateQuestion(c *gin.Context) {
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	v, err := s.d.Studio.UpdateQuestion(c.Request.Context(), id, body)
+	v, compStatus, err := s.d.Studio.UpdateQuestion(c.Request.Context(), id, body)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusOK, toQuestionDTO(*v))
+	RespondContent(c, http.StatusOK, toQuestionDTO(*v), compStatus)
 }
 
 func (s *studioController) deleteQuestion(c *gin.Context) {
@@ -565,11 +568,12 @@ func (s *studioController) deleteQuestion(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := s.d.Studio.DeleteQuestion(c.Request.Context(), id); err != nil {
+	compStatus, err := s.d.Studio.DeleteQuestion(c.Request.Context(), id)
+	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusOK, gin.H{})
+	RespondContent(c, http.StatusOK, gin.H{}, compStatus)
 }
 
 func (s *studioController) reorderQuestions(c *gin.Context) {
@@ -583,12 +587,12 @@ func (s *studioController) reorderQuestions(c *gin.Context) {
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	vs, err := s.d.Studio.ReorderQuestions(c.Request.Context(), id, body.QuestionIDs)
+	vs, compStatus, err := s.d.Studio.ReorderQuestions(c.Request.Context(), id, body.QuestionIDs)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusOK, toQuestionDTOs(vs))
+	RespondContent(c, http.StatusOK, toQuestionDTOs(vs), compStatus)
 }
 
 func (s *studioController) duplicateQuestion(c *gin.Context) {
@@ -602,10 +606,10 @@ func (s *studioController) duplicateQuestion(c *gin.Context) {
 	if !bindJSON(c, &body, true) {
 		return
 	}
-	v, err := s.d.Studio.DuplicateQuestion(c.Request.Context(), id, body.TargetStageID)
+	v, compStatus, err := s.d.Studio.DuplicateQuestion(c.Request.Context(), id, body.TargetStageID)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusCreated, toQuestionDTO(*v))
+	RespondContent(c, http.StatusCreated, toQuestionDTO(*v), compStatus)
 }

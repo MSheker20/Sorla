@@ -105,7 +105,10 @@ sorla.msheker.dev {
 | `ALLOW_DB_RESET` | api | Hayır | `false` | Yalnızca geliştirmede (`APP_ENV=development`) anlamlıdır; üretimde `false`/yok. Üretimde rota hiç kaydedilmez, nginx ayrıca 404 verir |
 | `UPLOAD_DIR` | api | Hayır | `/uploads` | Yükleme kök dizini (volume) |
 | `PUBLIC_BASE_URL` | api | Hayır | `https://sorla.msheker.dev` | Display bağlantısı (`/display#k=<anahtar>`) ve QR içeriği (`/play#c=<KOD>`) için |
-| `TRUSTED_PROXIES` | api | Hayır | `172.16.0.0/12` | Gin'in güvendiği proxy ağı; gerçek istemci IP'si (oran sınırı, log) için gerekir |
+| `TRUSTED_PROXIES` | api | Hayır (ama üretimde **boş bırakılmaz**) | `172.16.0.0/12` | Gin'in güvendiği proxy ağı; gerçek istemci IP'si (oran sınırı, PIN/katılım kilidi, log) için gerekir. **UYARI:** `APP_ENV=production` iken boşsa API reddetmez, başlangıçta belirgin `warn` loglar: tüm istemciler vekilin IP'siyle görünür ve IP başına sınırlar herkesi birlikte vurur (PC §9.5) |
+| `HOST_PIN_IP_MAX_FAILURES` | api | Hayır | `5` | (yarışma, istemci IP/64) başına ardışık hatalı PIN → kilit (1–100; PC §9.3) |
+| `HOST_PIN_MAX_FAILURES` | api | Hayır | `50` | Yarışma geneli ardışık hatalı PIN → yeni host girişi kilidi (≥ IP eşiği; saatlik kaba kuvvet üst sınırı = bu × 60 / kilit dakikası; PC §9.3) |
+| `HOST_PIN_LOCK_MINUTES` | api | Hayır | `15` | İki PIN kilidinin süresi (1–1440 dk) |
 | `WEB_BIND` | compose | Hayır | `127.0.0.1:8080` | Host proxy kullanılırsa web'in bağlandığı adres |
 | `API_TARGET` | web | Evet | `http://api:8080` | nginx şablonunun doldurulduğu upstream |
 | `API_TAG`, `WEB_TAG` | compose | Evet | `<kısa-commit>` | Dağıtılan imaj etiketleri (`latest` kullanılmaz) |

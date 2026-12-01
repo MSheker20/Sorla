@@ -61,7 +61,7 @@ func (s *Studio) ListStages(ctx context.Context, competitionID uuid.UUID) ([]rep
 }
 
 // CreateStage etabı yarışmanın sonuna ekler (en fazla 10 etap).
-func (s *Studio) CreateStage(ctx context.Context, competitionID uuid.UUID, in StageInput) (*repository.StageListRow, error) {
+func (s *Studio) CreateStage(ctx context.Context, competitionID uuid.UUID, in StageInput) (*repository.StageListRow, string, error) {
 	var out repository.StageListRow
 	var status string
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
@@ -103,18 +103,18 @@ func (s *Studio) CreateStage(ctx context.Context, competitionID uuid.UUID, in St
 			return fmt.Errorf("create stage: %w", err)
 		}
 		out.Stage = st
-		return r.TouchCompetitionContent(competitionID, s.clock.Now())
+		return touchContent(r, competitionID, s.clock.Now(), &status)
 	})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	s.contentChanged(competitionID, status)
-	return &out, nil
+	return &out, status, nil
 }
 
 // PatchStage etabı kısmen günceller. pending olmayan etapta başlık dışında bir alanı değiştirmek
 // 409 stage_not_pending verir (aynı değer göndermek değişiklik sayılmaz).
-func (s *Studio) PatchStage(ctx context.Context, id uuid.UUID, in StagePatch) (*repository.StageListRow, error) {
+func (s *Studio) PatchStage(ctx context.Context, id uuid.UUID, in StagePatch) (*repository.StageListRow, string, error) {
 	var out repository.StageListRow
 	var compID uuid.UUID
 	var status string
@@ -174,16 +174,16 @@ func (s *Studio) PatchStage(ctx context.Context, id uuid.UUID, in StagePatch) (*
 		if err := r.UpdateStage(id, fields); err != nil {
 			return fmt.Errorf("update stage: %w", err)
 		}
-		if err := r.TouchCompetitionContent(compID, s.clock.Now()); err != nil {
+		if err := touchContent(r, compID, s.clock.Now(), &status); err != nil {
 			return err
 		}
 		return s.loadStageRow(r, id, &out)
 	})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	s.contentChanged(compID, status)
-	return &out, nil
+	return &out, status, nil
 }
 
 func equalPtr[T comparable](a, b *T) bool {
@@ -212,7 +212,7 @@ func (s *Studio) loadStageRow(r *repository.Repo, id uuid.UUID, out *repository.
 }
 
 // DeleteStage etabı siler; oturumu varsa 409 stage_has_sessions. Kalan etapların konumları sıkıştırılır.
-func (s *Studio) DeleteStage(ctx context.Context, id uuid.UUID) error {
+func (s *Studio) DeleteStage(ctx context.Context, id uuid.UUID) (string, error) {
 	var compID uuid.UUID
 	var status string
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
@@ -249,19 +249,20 @@ func (s *Studio) DeleteStage(ctx context.Context, id uuid.UUID) error {
 		if err := r.SetStagePositions(compID, ids); err != nil {
 			return err
 		}
-		return r.TouchCompetitionContent(compID, s.clock.Now())
+		return touchContent(r, compID, s.clock.Now(), &status)
 	})
 	if err != nil {
-		return err
+		return "", err
 	}
 	s.contentChanged(compID, status)
-	return nil
+	return status, nil
 }
 
 // ReorderStages etapları verilen tam listeye göre yeniden sıralar. Eksik/fazla/tekrarlı kimlik
 // 400 order_mismatch; yarışma live ise 409 competition_live.
-func (s *Studio) ReorderStages(ctx context.Context, competitionID uuid.UUID, ids []uuid.UUID) ([]repository.StageListRow, error) {
+func (s *Studio) ReorderStages(ctx context.Context, competitionID uuid.UUID, ids []uuid.UUID) ([]repository.StageListRow, string, error) {
 	var out []repository.StageListRow
+	var status string
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
 		c, err := r.LockCompetition(competitionID)
 		if err != nil {
@@ -284,14 +285,14 @@ func (s *Studio) ReorderStages(ctx context.Context, competitionID uuid.UUID, ids
 		if err := r.SetStagePositions(competitionID, ids); err != nil {
 			return err
 		}
-		if err := r.TouchCompetitionContent(competitionID, s.clock.Now()); err != nil {
+		if err := touchContent(r, competitionID, s.clock.Now(), &status); err != nil {
 			return err
 		}
 		out, err = r.ListStagesWithCounts(competitionID)
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return out, nil
+	return out, status, nil
 }

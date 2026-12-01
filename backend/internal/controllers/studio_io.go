@@ -3,7 +3,7 @@ package controllers
 import (
 	"bytes"
 	"context"
-	"encoding/csv"
+
 	"errors"
 	"io"
 	"log/slog"
@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/MSheker20/Sorla/backend/internal/services"
+	"github.com/MSheker20/Sorla/backend/pkg/csvsafe"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
@@ -134,7 +135,7 @@ func (s *studioController) importQuestions(c *gin.Context) {
 	if mode == "commit" {
 		n := len(res.Imported)
 		rep.ImportedCount, rep.QuestionIDs = &n, res.Imported
-		Respond(c, http.StatusCreated, rep)
+		RespondContent(c, http.StatusCreated, rep, res.CompetitionStatus)
 		return
 	}
 	Respond(c, http.StatusOK, rep)
@@ -163,15 +164,14 @@ func sendCSVBytes(c *gin.Context, filename string, body []byte) {
 
 // streamCSV başlıkları yazar, UTF-8 BOM'u koyar ve fill ile satırları akıtır. Bu noktadan sonra
 // durum kodu değişemez: akış hatası loglanır (istek kimliğiyle) ve yanıt orada biter.
-func streamCSV(c *gin.Context, filename string, fill func(w *csv.Writer) error) {
+func streamCSV(c *gin.Context, filename string, fill func(w *csvsafe.Writer) error) {
 	attachment(c, filename)
 	c.Header("Content-Type", "text/csv; charset=utf-8")
 	c.Status(http.StatusOK)
 	if _, err := c.Writer.Write([]byte("\uFEFF")); err != nil {
 		return
 	}
-	w := csv.NewWriter(c.Writer)
-	w.UseCRLF = true
+	w := csvsafe.NewWriter(c.Writer) // metin hücreleri her zaman tırnaklı, satır sonu CRLF
 	if err := fill(w); err != nil {
 		slog.ErrorContext(c.Request.Context(), "csv export stream failed",
 			"request_id", c.Writer.Header().Get(requestIDHeader), "path", c.FullPath(), "err", err)
@@ -234,7 +234,7 @@ func (s *studioController) resultsCSV(c *gin.Context) {
 		Fail(c, err)
 		return
 	}
-	streamCSV(c, "sorla-"+shortID(id)+"-results.csv", func(w *csv.Writer) error { return services.WriteResultsCSV(w, res) })
+	streamCSV(c, "sorla-"+shortID(id)+"-results.csv", func(w *csvsafe.Writer) error { return services.WriteResultsCSV(w, res) })
 }
 
 func (s *studioController) exportJSON(c *gin.Context) {
@@ -259,7 +259,7 @@ func (s *studioController) scoreEventsCSV(c *gin.Context) {
 	s.sessionCSV(c, "score-events", s.d.Studio.StreamScoreEventsCSV)
 }
 
-func (s *studioController) sessionCSV(c *gin.Context, name string, fn func(ctx context.Context, se *services.SessionExport, w *csv.Writer) error) {
+func (s *studioController) sessionCSV(c *gin.Context, name string, fn func(ctx context.Context, se *services.SessionExport, w *csvsafe.Writer) error) {
 	id, ok := pathUUID(c, "id")
 	if !ok {
 		return
@@ -269,7 +269,7 @@ func (s *studioController) sessionCSV(c *gin.Context, name string, fn func(ctx c
 		Fail(c, err)
 		return
 	}
-	streamCSV(c, "sorla-"+shortID(id)+"-"+name+".csv", func(w *csv.Writer) error {
+	streamCSV(c, "sorla-"+shortID(id)+"-"+name+".csv", func(w *csvsafe.Writer) error {
 		return fn(c.Request.Context(), se, w)
 	})
 }

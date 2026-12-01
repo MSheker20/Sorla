@@ -85,7 +85,7 @@ if err != nil { return fmt.Errorf("load session %s: %w", id, err) }
 
 ### 3.4 Eşzamanlılık
 Oyun oturumu modeli (veritabanı satır kilidi + oturum başına zamanlayıcı haritası; ayrıntı `docs/PROJECT_CONTEXT.md` "İyimser kilit ve idempotency" ve "Sunucu saatine dayalı zamanlayıcı" bölümlerindedir). Oturum başına tek-sahip goroutine yoktur:
-- Oyun durumunu değiştiren her eylem tek bir transaction içinde `SELECT … FOR UPDATE` ile `game_sessions` satırını kilitler; cevap kabulü aynı satırı `FOR SHARE` ile okur (host geçişiyle yarışmaması için). Sıralamayı veritabanı kilidi sağlar, bellek içi kilit değil.
+- Oyun durumunu değiştiren her eylem tek bir transaction içinde `SELECT … FOR UPDATE` ile `game_sessions` satırını kilitler; birden çok tablo kilitleniyorsa SABİT sıra uygulanır: yarışma → etap → oturum (PC §4.4; sıra ihlali deadlock üretir, 40P01/40001 `InTx` içinde en çok 3 deneme ile yeniden denenir); cevap kabulü aynı satırı `FOR SHARE` ile okur (host geçişiyle yarışmaması için). Sıralamayı veritabanı kilidi sağlar, bellek içi kilit değil.
 - Durum geçişleri her zaman kilitli satırdaki güncel durumla doğrulanır; aynı `request_id` ile gelen tekrar eylem yeniden uygulanmaz, mevcut sonucu döner (hata değil).
 - Kilit tutulurken (DB satır kilidi dahil) bloklayan dış IO (ağ, dosya) yapılmaz; transaction kısa tutulur.
 - Zamanlayıcılar: oturum başına tek bir `time.AfterFunc`, oturum kimliğiyle anahtarlı bellek içi haritada tutulur (yeniden kurulurken öncekinin `Stop()`'u çağrılır). Tetiklenince oturumu kilitler ve koşulu yeniden doğrular; doğruluk zamanlayıcıya bağlı değildir (her okuma ve cevap isteği tembel kontrol yapar), API açılışında `answering` oturumlar taranıp zamanlayıcılar yeniden kurulur.

@@ -1,24 +1,35 @@
 package middleware
 
 import (
+	"container/list"
+	"log/slog"
 	"math"
 	"net/http"
 	"strconv"
 	"sync"
 	"time"
 
+	"github.com/MSheker20/Sorla/backend/pkg/netkey"
 	"github.com/gin-gonic/gin"
 )
 
 // Limiter bellek içi token bucket ve ardışık başarısızlık engelleyicisidir (PC §9.5).
 // Dış bağımlılık yok; API tek replica olduğu için süreç içi durum yeterlidir. Anahtarlar
 // çağıranın verdiği dizgelerdir (ör. "join:ip:1.2.3.4"); eski kayıtlar düzenli süpürülür.
+//
+// Bellek sınırlıdır: her harita en çok `capacity` anahtar tutar. Dolunca yeni anahtar REDDEDİLMEZ
+// (aksi hâlde anahtar seli sınırı ve kilidi herkes için devre dışı bırakırdı); en az yakın kullanılan
+// anahtar atılır (LRU). Başarısızlık haritasında önce engelli olmayan en eski kayıt atılır; böylece
+// sel, engellenmiş bir saldırganın kilidini kolayca sildiremez. Doluluk eşiği aşılınca dakikada en
+// çok bir kez uyarı loglanır (anahtar/IP yazılmaz).
 type Limiter struct {
 	mu        sync.Mutex
 	now       func() time.Time
-	buckets   map[string]*bucket
-	fails     map[string]*failState
+	buckets   *lru[bucket]
+	fails     *lru[failState]
 	lastSweep time.Time
+	lastWarn  time.Time
+	evicted   int // son uyarıdan beri atılan anahtar sayısı
 }
 
 type bucket struct {
@@ -32,49 +43,68 @@ type failState struct {
 }
 
 const (
-	sweepEvery  = time.Minute
-	bucketIdle  = 10 * time.Minute
-	maxTrackers = 100000
+	sweepEvery     = time.Minute
+	bucketIdle     = 10 * time.Minute
+	maxTrackers    = 100000
+	warnEvery      = time.Minute
+	warnFillPct    = 90 // doluluk yüzdesi; aşılınca uyarı
+	evictScanLimit = 16 // engelli olmayan kurban ararken bakılan en eski kayıt sayısı
 )
 
 // NewLimiter now nil ise gerçek saati kullanır.
-func NewLimiter(now func() time.Time) *Limiter {
+func NewLimiter(now func() time.Time) *Limiter { return newLimiter(now, maxTrackers) }
+
+func newLimiter(now func() time.Time, capacity int) *Limiter {
 	if now == nil {
 		now = time.Now
 	}
-	return &Limiter{now: now, buckets: map[string]*bucket{}, fails: map[string]*failState{}}
+	return &Limiter{now: now, buckets: newLRU[bucket](capacity), fails: newLRU[failState](capacity)}
+}
+
+// size iki haritadaki toplam anahtar sayısıdır (testler için).
+func (l *Limiter) size() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buckets.len() + l.fails.len()
 }
 
 // Allow anahtar için bir jeton harcar. rate saniyedeki jeton, burst kovanın kapasitesidir.
 // Reddedilirse bir sonraki jetona kalan süreyi döner.
 func (l *Limiter) Allow(key string, rate float64, burst int) (bool, time.Duration) {
+	ok, wait, warn := l.allow(key, rate, burst)
+	l.warn(warn)
+	return ok, wait
+}
+
+func (l *Limiter) allow(key string, rate float64, burst int) (bool, time.Duration, *capacityWarning) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
 	l.sweepLocked(now)
-	b, ok := l.buckets[key]
+	b, ok := l.buckets.get(key)
 	if !ok {
-		if len(l.buckets) >= maxTrackers {
-			return false, time.Second // bellek koruması: yeni anahtar kabul edilmez
+		var ev bool
+		b, ev = l.buckets.add(key, bucket{tokens: float64(burst), last: now}, nil)
+		if ev {
+			l.evicted++
 		}
-		b = &bucket{tokens: float64(burst), last: now}
-		l.buckets[key] = b
 	}
+	warn := l.checkCapacityLocked(now)
 	b.tokens = math.Min(float64(burst), b.tokens+now.Sub(b.last).Seconds()*rate)
 	b.last = now
 	if b.tokens >= 1 {
 		b.tokens--
-		return true, 0
+		return true, 0, warn
 	}
 	wait := time.Duration((1 - b.tokens) / rate * float64(time.Second))
-	return false, wait
+	return false, wait, warn
 }
 
 // Blocked anahtarın şu an engelli olup olmadığını ve kalan süreyi döner.
 func (l *Limiter) Blocked(key string) (time.Duration, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	f, ok := l.fails[key]
+	f, ok := l.fails.get(key)
 	if !ok {
 		return 0, false
 	}
@@ -88,18 +118,25 @@ func (l *Limiter) Blocked(key string) (time.Duration, bool) {
 // Failure bir başarısızlık kaydeder: window içinde max başarısızlığa ulaşılırsa anahtar
 // blockFor süre engellenir. Engellenip engellenmediğini döner.
 func (l *Limiter) Failure(key string, window time.Duration, max int, blockFor time.Duration) bool {
+	blocked, warn := l.failure(key, window, max, blockFor)
+	l.warn(warn)
+	return blocked
+}
+
+func (l *Limiter) failure(key string, window time.Duration, max int, blockFor time.Duration) (bool, *capacityWarning) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
 	l.sweepLocked(now)
-	f, ok := l.fails[key]
+	f, ok := l.fails.get(key)
 	if !ok {
-		if len(l.fails) >= maxTrackers {
-			return false
+		var ev bool
+		f, ev = l.fails.add(key, failState{}, func(v *failState) bool { return !now.Before(v.blockedUntil) })
+		if ev {
+			l.evicted++
 		}
-		f = &failState{}
-		l.fails[key] = f
 	}
+	warn := l.checkCapacityLocked(now)
 	cut := now.Add(-window)
 	kept := f.times[:0]
 	for _, t := range f.times {
@@ -111,16 +148,43 @@ func (l *Limiter) Failure(key string, window time.Duration, max int, blockFor ti
 	if len(f.times) >= max {
 		f.blockedUntil = now.Add(blockFor)
 		f.times = nil
-		return true
+		return true, warn
 	}
-	return false
+	return false, warn
 }
 
 // Reset anahtarın başarısızlık kaydını temizler (başarılı girişten sonra).
 func (l *Limiter) Reset(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	delete(l.fails, key)
+	l.fails.remove(key)
+}
+
+// capacityWarning kilit dışında loglanacak doluluk uyarısıdır (mutex tutulurken log yazılmaz).
+type capacityWarning struct {
+	buckets, fails, capacity, evicted int
+}
+
+func (l *Limiter) checkCapacityLocked(now time.Time) *capacityWarning {
+	limit := l.buckets.cap * warnFillPct / 100
+	if l.evicted == 0 && l.buckets.len() < limit && l.fails.len() < limit {
+		return nil
+	}
+	if !l.lastWarn.IsZero() && now.Sub(l.lastWarn) < warnEvery {
+		return nil
+	}
+	l.lastWarn = now
+	w := &capacityWarning{buckets: l.buckets.len(), fails: l.fails.len(), capacity: l.buckets.cap, evicted: l.evicted}
+	l.evicted = 0
+	return w
+}
+
+func (l *Limiter) warn(w *capacityWarning) {
+	if w == nil {
+		return
+	}
+	slog.Warn("rate limiter capacity high", "buckets", w.buckets, "fail_trackers", w.fails,
+		"capacity", w.capacity, "evicted", w.evicted)
 }
 
 func (l *Limiter) sweepLocked(now time.Time) {
@@ -128,24 +192,98 @@ func (l *Limiter) sweepLocked(now time.Time) {
 		return
 	}
 	l.lastSweep = now
-	for k, b := range l.buckets {
-		if now.Sub(b.last) > bucketIdle {
-			delete(l.buckets, k)
+	l.buckets.removeIf(func(b *bucket) bool { return now.Sub(b.last) > bucketIdle })
+	l.fails.removeIf(func(f *failState) bool {
+		return now.After(f.blockedUntil) && (len(f.times) == 0 || now.Sub(f.times[len(f.times)-1]) > bucketIdle)
+	})
+}
+
+// lru kapasitesi sınırlı, en az yakın kullanılanı atan anahtar → değer haritasıdır. Eşzamanlılık
+// güvenliği yoktur; Limiter.mu altında kullanılır.
+type lru[V any] struct {
+	cap int
+	ll  *list.List // ön = en yeni
+	m   map[string]*list.Element
+}
+
+type lruItem[V any] struct {
+	key string
+	val V
+}
+
+func newLRU[V any](capacity int) *lru[V] {
+	if capacity < 1 {
+		capacity = 1
+	}
+	return &lru[V]{cap: capacity, ll: list.New(), m: map[string]*list.Element{}}
+}
+
+func (c *lru[V]) len() int { return len(c.m) }
+
+// get değeri döner ve anahtarı en yeni yapar.
+func (c *lru[V]) get(key string) (*V, bool) {
+	e, ok := c.m[key]
+	if !ok {
+		return nil, false
+	}
+	c.ll.MoveToFront(e)
+	return &e.Value.(*lruItem[V]).val, true
+}
+
+// add yeni anahtarı ekler; dolunca bir kayıt atar (atıldıysa true). evictable verilirse en eski
+// evictScanLimit kayıt içinde ona uyan ilk kayıt atılır, hiçbiri uymazsa en eski kayıt.
+func (c *lru[V]) add(key string, v V, evictable func(*V) bool) (*V, bool) {
+	evicted := false
+	if len(c.m) >= c.cap {
+		victim := c.ll.Back()
+		if evictable != nil {
+			for e, n := c.ll.Back(), 0; e != nil && n < evictScanLimit; e, n = e.Prev(), n+1 {
+				if evictable(&e.Value.(*lruItem[V]).val) {
+					victim = e
+					break
+				}
+			}
+		}
+		if victim != nil {
+			c.ll.Remove(victim)
+			delete(c.m, victim.Value.(*lruItem[V]).key)
+			evicted = true
 		}
 	}
-	for k, f := range l.fails {
-		if now.After(f.blockedUntil) && (len(f.times) == 0 || now.Sub(f.times[len(f.times)-1]) > bucketIdle) {
-			delete(l.fails, k)
-		}
+	it := &lruItem[V]{key: key, val: v}
+	c.m[key] = c.ll.PushFront(it)
+	return &it.val, evicted
+}
+
+func (c *lru[V]) remove(key string) {
+	if e, ok := c.m[key]; ok {
+		c.ll.Remove(e)
+		delete(c.m, key)
 	}
 }
+
+func (c *lru[V]) removeIf(pred func(*V) bool) {
+	for e := c.ll.Back(); e != nil; {
+		prev := e.Prev()
+		it := e.Value.(*lruItem[V])
+		if pred(&it.val) {
+			c.ll.Remove(e)
+			delete(c.m, it.key)
+		}
+		e = prev
+	}
+}
+
+// ClientKey istemci IP'sinin hız sınırı anahtarıdır: IPv4 olduğu gibi, IPv6 /64 önekine indirgenir
+// (güvenilen vekil ayarı Gin'dedir).
+func ClientKey(c *gin.Context) string { return netkey.ClientKey(c.ClientIP()) }
 
 // KeyFunc isteğin hız sınırı anahtarını üretir; boş dize "sınırlama yok" demektir.
 type KeyFunc func(c *gin.Context) string
 
 // ByIP istemci IP'sine göre anahtar (güvenilen vekil ayarı Gin'dedir).
 func ByIP(prefix string) KeyFunc {
-	return func(c *gin.Context) string { return prefix + ":ip:" + c.ClientIP() }
+	return func(c *gin.Context) string { return prefix + ":ip:" + ClientKey(c) }
 }
 
 // ByPrincipal kimlik doğrulama sonrası principal'a göre anahtar; kimlik yoksa IP'ye düşer.
@@ -154,7 +292,7 @@ func ByPrincipal(prefix string) KeyFunc {
 		if id := PrincipalID(c); id != "" {
 			return prefix + ":tok:" + id
 		}
-		return prefix + ":ip:" + c.ClientIP()
+		return prefix + ":ip:" + ClientKey(c)
 	}
 }
 

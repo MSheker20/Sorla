@@ -173,15 +173,15 @@ func (s *Studio) ListTeams(ctx context.Context, competitionID uuid.UUID) ([]Team
 }
 
 // CreateTeam grup ekler; katılım kodu üretilir (Crockford 8, benzersiz). Yarışma başına en fazla 40.
-func (s *Studio) CreateTeam(ctx context.Context, competitionID uuid.UUID, in TeamInput) (*TeamView, error) {
+func (s *Studio) CreateTeam(ctx context.Context, competitionID uuid.UUID, in TeamInput) (*TeamView, string, error) {
 	if err := validateIdentity(in.Color, in.Shape, in.Fill); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	var lastErr error
 	for try := 0; try < joinCodeTries; try++ {
 		code, err := GenerateJoinCode()
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		var tv TeamView
 		var status string
@@ -221,19 +221,19 @@ func (s *Studio) CreateTeam(ctx context.Context, competitionID uuid.UUID, in Tea
 				return err
 			}
 			tv = TeamView{Team: t}
-			return r.TouchCompetitionContent(competitionID, s.clock.Now())
+			return touchContent(r, competitionID, s.clock.Now(), &status)
 		})
 		if repository.IsUniqueViolation(err, "") {
 			lastErr = err
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		s.contentChanged(competitionID, status)
-		return &tv, nil
+		return &tv, status, nil
 	}
-	return nil, fmt.Errorf("create team: no unique join code found: %w", lastErr)
+	return nil, "", fmt.Errorf("create team: no unique join code found: %w", lastErr)
 }
 
 // GetTeam tek grubu (katılım kodu ve cihaz sayısıyla) döner.
@@ -252,9 +252,9 @@ func (s *Studio) GetTeam(ctx context.Context, id uuid.UUID) (*TeamView, error) {
 
 // PatchTeam grubu kısmen günceller. Renk/şekil/dolgu değişirse grubun bulunduğu her etapta
 // (etap satırı kilitli) çakışma denetlenir: 409 team_color_taken / team_shape_taken (PC §3.6).
-func (s *Studio) PatchTeam(ctx context.Context, id uuid.UUID, in TeamPatch) (*TeamView, error) {
+func (s *Studio) PatchTeam(ctx context.Context, id uuid.UUID, in TeamPatch) (*TeamView, string, error) {
 	if err := validateIdentity(in.Color, in.Shape, in.Fill); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	var compID uuid.UUID
 	var status string
@@ -305,13 +305,17 @@ func (s *Studio) PatchTeam(ctx context.Context, id uuid.UUID, in TeamPatch) (*Te
 		if err := r.UpdateTeam(id, fields); err != nil {
 			return fmt.Errorf("update team: %w", err)
 		}
-		return r.TouchCompetitionContent(compID, s.clock.Now())
+		return touchContent(r, compID, s.clock.Now(), &status)
 	})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	s.contentChanged(compID, status)
-	return s.GetTeam(ctx, id)
+	tv, err := s.GetTeam(ctx, id)
+	if err != nil {
+		return nil, "", err
+	}
+	return tv, status, nil
 }
 
 // checkIdentityFree t'nin yeni kimliğini, bulunduğu her etabın (withdrawn olmayan) diğer grupları
@@ -375,7 +379,7 @@ func stageMembers(r *repository.Repo, stageID uuid.UUID) ([]StageTeamView, error
 
 // DeleteTeam grubu siler. Cevap ya da puan olayı varsa 409 team_has_history; oturumu olan bir
 // etapta kayıtlıysa 409 stage_not_editable. Etap grup konumları sıkıştırılır.
-func (s *Studio) DeleteTeam(ctx context.Context, id uuid.UUID) error {
+func (s *Studio) DeleteTeam(ctx context.Context, id uuid.UUID) (string, error) {
 	var compID uuid.UUID
 	var status string
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
@@ -426,13 +430,13 @@ func (s *Studio) DeleteTeam(ctx context.Context, id uuid.UUID) error {
 				return err
 			}
 		}
-		return r.TouchCompetitionContent(compID, s.clock.Now())
+		return touchContent(r, compID, s.clock.Now(), &status)
 	})
 	if err != nil {
-		return err
+		return "", err
 	}
 	s.contentChanged(compID, status)
-	return nil
+	return status, nil
 }
 
 // compactStageTeams etap kayıtlarının konumlarını mevcut sırayla 0..n-1'e sıkıştırır.
@@ -483,7 +487,7 @@ func (s *Studio) ListStageTeams(ctx context.Context, stageID uuid.UUID) ([]Stage
 // (entry=advanced) kayıtlar listede kalmalıdır. Açık oturum varsa yalnızca lobby/revealed/scoreboard
 // durumunda ve yalnızca ekleme yönünde (mevcut kayıtlar listede kalır, sırası değişmez) izin verilir.
 // Diğer durumlarda 409 stage_not_editable. withdrawn kayıtlar dokunulmaz kalır ve listede olamaz.
-func (s *Studio) SetStageTeams(ctx context.Context, stageID uuid.UUID, teamIDs []uuid.UUID) ([]StageTeamView, error) {
+func (s *Studio) SetStageTeams(ctx context.Context, stageID uuid.UUID, teamIDs []uuid.UUID) ([]StageTeamView, string, error) {
 	var out []StageTeamView
 	var compID uuid.UUID
 	var status string
@@ -627,28 +631,39 @@ func (s *Studio) SetStageTeams(ctx context.Context, stageID uuid.UUID, teamIDs [
 		if err := r.InsertStageTeams(fresh); err != nil {
 			return err
 		}
-		if err := r.TouchCompetitionContent(compID, now); err != nil {
+		if err := touchContent(r, compID, now, &status); err != nil {
 			return err
 		}
 		out, err = stageMembers(r, stageID)
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	s.contentChanged(compID, status)
-	return out, nil
+	return out, status, nil
 }
 
 // WithdrawTeam grubu etaptan çeker (PC §8.4, E15; geri alma yok, S19). Satır silinmez: status
-// `withdrawn`, `withdrawn_at` dolar; grup sıralamaya ve ilerlemeye girmez, cevap yetkisi biter
-// (403 team_not_in_stage) ve puanlamada cevabı sayılmaz. Etap tamamlanmışsa 409 stage_finalized.
-// Zaten çekilmişse idempotent. scope doluysa (host) etap o yarışmaya ait olmalıdır, yoksa 404.
-func (s *Studio) WithdrawTeam(ctx context.Context, stageID, teamID uuid.UUID, reason string, scope *uuid.UUID) (*StageTeamView, error) {
-	if !validReason(strings.TrimSpace(reason)) {
-		return nil, ErrValidation
+// `withdrawn`; `withdrawn_at`, `withdraw_reason` ve çeken rol (`withdrawn_by`: scope doluysa host,
+// değilse admin) kalıcı denetim izi olarak yazılır. Grup sıralamaya ve ilerlemeye girmez, cevap
+// yetkisi biter (403 team_not_in_stage) ve puanlamada cevabı sayılmaz. Etap tamamlanmışsa 409
+// stage_finalized. Zaten çekilmişse idempotent (ilk kayıt korunur). scope doluysa (host) etap o
+// yarışmaya ait olmalıdır, yoksa 404.
+//
+// Yarışma durumu (PC §3.3): withdraw yalnızca readiness'ı bozuyorsa (`ready` yarışmada ilk etapta
+// etkin grup 2'nin altına inerse) `draft`'a düşürür; aksi hâlde durum ve updated_at değişmez. İkinci
+// dönüş değeri yarışmanın son durumudur.
+func (s *Studio) WithdrawTeam(ctx context.Context, stageID, teamID uuid.UUID, reason string, scope *uuid.UUID) (*models.StageTeam, string, error) {
+	reason = strings.TrimSpace(reason)
+	if !validReason(reason) {
+		return nil, "", ErrValidation
 	}
-	var out StageTeamView
+	by := models.ActorAdmin
+	if scope != nil {
+		by = models.ActorHost
+	}
+	var out models.StageTeam
 	var compID uuid.UUID
 	var status string
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
@@ -672,11 +687,7 @@ func (s *Studio) WithdrawTeam(ctx context.Context, stageID, teamID uuid.UUID, re
 		if err != nil {
 			return mapRepoErr(err)
 		}
-		team, err := r.FindTeam(teamID)
-		if err != nil {
-			return mapRepoErr(err)
-		}
-		out = StageTeamView{StageTeam: *row, Team: *team}
+		out = *row
 		if row.Status == models.StageTeamWithdrawn {
 			return nil
 		}
@@ -684,18 +695,26 @@ func (s *Studio) WithdrawTeam(ctx context.Context, stageID, teamID uuid.UUID, re
 			return ErrStageFinalized
 		}
 		now := s.clock.Now()
-		if err := r.UpdateStageTeam(row.ID, map[string]any{"status": models.StageTeamWithdrawn, "withdrawn_at": now, "updated_at": now}); err != nil {
+		if err := r.UpdateStageTeam(row.ID, map[string]any{"status": models.StageTeamWithdrawn, "withdrawn_at": now,
+			"withdraw_reason": reason, "withdrawn_by": by, "updated_at": now}); err != nil {
 			return fmt.Errorf("withdraw stage team: %w", err)
 		}
-		if err := r.TouchCompetitionContent(compID, now); err != nil {
+		out.Status, out.WithdrawnAt, out.WithdrawReason, out.WithdrawnBy, out.UpdatedAt = models.StageTeamWithdrawn, &now, &reason, &by, now
+		if c.Status != models.CompetitionReady {
+			return nil
+		}
+		rep, err := computeReadiness(r, c)
+		if err != nil {
 			return err
 		}
-		out.StageTeam.Status, out.StageTeam.WithdrawnAt = models.StageTeamWithdrawn, &now
-		return nil
+		if rep.Ready {
+			return nil
+		}
+		return touchContent(r, compID, now, &status)
 	})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	s.contentChanged(compID, status)
-	return &out, nil
+	return &out, status, nil
 }

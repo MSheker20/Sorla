@@ -255,3 +255,40 @@ func (r *Repo) ListMediaAssets(ids []uuid.UUID) ([]models.MediaAsset, error) {
 	}
 	return out, nil
 }
+
+// ---- host_pin_attempts (PC §9.3)
+
+// FindHostPINAttempt (yarışma, istemci anahtarı) sayacını döner; yoksa ErrNotFound. Çağıran yarışma
+// satırını FOR UPDATE ile kilitlemiş olmalıdır (aynı yarışmanın denemeleri serileşir).
+func (r *Repo) FindHostPINAttempt(competitionID uuid.UUID, clientKey string) (*models.HostPINAttempt, error) {
+	var a models.HostPINAttempt
+	if err := r.db.Where("competition_id = ? AND client_key = ?", competitionID, clientKey).Take(&a).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &a, nil
+}
+
+// SaveHostPINAttempt sayacı ekler ya da günceller.
+func (r *Repo) SaveHostPINAttempt(a *models.HostPINAttempt) error {
+	return r.db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "competition_id"}, {Name: "client_key"}},
+		DoUpdates: clause.AssignmentColumns([]string{"failed_count", "locked_until", "updated_at"}),
+	}).Create(a).Error
+}
+
+// DeleteHostPINAttempt bir istemcinin sayacını siler (başarılı giriş).
+func (r *Repo) DeleteHostPINAttempt(competitionID uuid.UUID, clientKey string) error {
+	return r.db.Where("competition_id = ? AND client_key = ?", competitionID, clientKey).Delete(&models.HostPINAttempt{}).Error
+}
+
+// DeleteHostPINAttempts yarışmanın tüm sayaç ve kilitlerini siler (PIN yeniden belirlendi/kaldırıldı).
+func (r *Repo) DeleteHostPINAttempts(competitionID uuid.UUID) error {
+	return r.db.Where("competition_id = ?", competitionID).Delete(&models.HostPINAttempt{}).Error
+}
+
+// PruneHostPINAttempts yarışmanın kilidi bitmiş ve before'dan beri dokunulmamış sayaçlarını siler
+// (tablo, IP çeşitliliğiyle sınırsız büyümesin).
+func (r *Repo) PruneHostPINAttempts(competitionID uuid.UUID, before, now time.Time) error {
+	return r.db.Where("competition_id = ? AND updated_at < ? AND (locked_until IS NULL OR locked_until < ?)", competitionID, before, now).
+		Delete(&models.HostPINAttempt{}).Error
+}

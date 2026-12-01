@@ -141,6 +141,7 @@ func schemaExtras() []string {
 		fk("stage_teams", "team_id", "teams", "CASCADE"),
 		check("stage_teams", "status", inList("status", StageTeamActive, StageTeamWithdrawn, StageTeamAdvanced, StageTeamEliminated)),
 		check("stage_teams", "entry", inList("entry", EntryManual, EntryAdvanced)),
+		check("stage_teams", "withdrawn_by", "withdrawn_by IS NULL OR "+inList("withdrawn_by", ActorHost, ActorAdmin)),
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintStageTeamUnique + ` ON stage_teams (stage_id, team_id)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS stage_teams_stage_position_key ON stage_teams (stage_id, position)`,
 		`CREATE INDEX IF NOT EXISTS stage_teams_team_idx ON stage_teams (team_id)`,
@@ -161,6 +162,9 @@ func schemaExtras() []string {
 		check("options", "position", "position BETWEEN 0 AND 5"),
 		`CREATE UNIQUE INDEX IF NOT EXISTS options_question_position_key ON options (question_id, position)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS options_one_correct_per_question ON options (question_id) WHERE is_correct`,
+
+		// --- host_pin_attempts
+		fk("host_pin_attempts", "competition_id", "competitions", "CASCADE"),
 
 		// --- host_sessions
 		fk("host_sessions", "competition_id", "competitions", "CASCADE"),

@@ -200,8 +200,11 @@ type StageTeam struct {
 	Entry       string     `gorm:"type:varchar(12);not null;default:manual"`
 	FinalRank   *int16     `gorm:"type:smallint"`
 	WithdrawnAt *time.Time `gorm:"type:timestamptz"`
-	CreatedAt   time.Time  `gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedAt   time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	// WithdrawReason ve WithdrawnBy çekilmenin kalıcı denetim izidir (PC §3.7, §8.4).
+	WithdrawReason *string   `gorm:"type:varchar(200)"`
+	WithdrawnBy    *string   `gorm:"type:varchar(8)"`
+	CreatedAt      time.Time `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt      time.Time `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 // Question sorudur (PC §3.8).
@@ -324,6 +327,16 @@ type ScoreEvent struct {
 	CreatedAt       time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
+// HostPINAttempt (yarışma, istemci anahtarı) başına ardışık hatalı PIN sayacı ve kilididir (PC §9.3).
+// ClientKey IPv4 adresi ya da IPv6 /64 önekidir (pkg/netkey).
+type HostPINAttempt struct {
+	CompetitionID uuid.UUID  `gorm:"type:uuid;primaryKey"`
+	ClientKey     string     `gorm:"type:varchar(64);primaryKey"`
+	FailedCount   int        `gorm:"not null;default:0"`
+	LockedUntil   *time.Time `gorm:"type:timestamptz"`
+	UpdatedAt     time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+}
+
 // HostSession PIN ile açılan host oturumudur (PC §3.15).
 type HostSession struct {
 	ID            uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
@@ -383,6 +396,6 @@ func All() []any {
 	return []any{
 		&User{}, &MediaAsset{}, &Theme{}, &ThemeAsset{}, &Competition{}, &Stage{}, &Team{},
 		&StageTeam{}, &Question{}, &Option{}, &HostSession{}, &GameSession{}, &SessionQuestion{},
-		&Answer{}, &ScoreEvent{}, &PlayerDevice{}, &DisplayKey{}, &SessionTransition{},
+		&Answer{}, &ScoreEvent{}, &PlayerDevice{}, &DisplayKey{}, &SessionTransition{}, &HostPINAttempt{},
 	}
 }
