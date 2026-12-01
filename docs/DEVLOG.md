@@ -6,6 +6,21 @@
 
 ---
 
+## 2026-12-01 — Faz 1 kapanış doğrulaması
+
+**Yapılanlar**
+- Sıfırdan `docker compose down -v` + `up --build` + seed: ~2 dk (db, api, web sağlıklı). Bulgu: API ve seed `.env` okumuyordu, CLAUDE.md "Komutlar" bu haliyle çalışmıyordu → `config.LoadDotEnvFile` eklendi (gerçek ortam üstün, testli).
+- Backend: `GET /host/team-cards` (geçici, host rolü; admin JWT sonrası admin ucu esas), host overview `teams[].number`, HostState `content_locales`/`default_locale`.
+- Frontend: yazdırılabilir grup kartları (`/host/:id/cards`, QR), display "Damga" sentez ses paketi + Başlat katmanı, düşük kapsamlı dosyalara testler. Kapsam %90, 242 test; e2e geçer.
+- Tarayıcıda görüldü: kart sayfası (docker web, 8081).
+
+**Açık konular**
+- Sentez ses seviyeleri kulakla/salonda ayarlanmadı; tema ses dosyaları ana kazanç/sınırlayıcıdan geçmiyor (§7.4).
+- Yazdırma çıktısı gerçek yazıcıda/A6'da denenmedi. Display podyum/kesme çizgisi/QR görünümlerine tarayıcıda gözle bakılmadı (yalnız testler).
+- Faz 1 tamam sayılır; sırada Faz 2 (admin JWT, stüdyo).
+
+---
+
 ## 2026-12-01 — Faz 1 parça 5: eskilerin giderilmesi
 
 **Yapılanlar**

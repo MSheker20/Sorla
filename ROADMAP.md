@@ -44,7 +44,7 @@ flowchart LR
 - [x] `docker compose up -d` + `go run ./cmd/api` → `GET /health` 200 (canlılık) ve `GET /health/ready` 200 (veritabanı hazır)
 - [x] `npm --prefix frontend run dev` boş bir sayfa açar; `npm --prefix frontend run build` ve `go build ./...` temiz
 - [x] `.env` Git'e girmiyor (`git status` ile doğrulandı); `.env.example` yalnızca yer tutucu içeriyor
-- [ ] CLAUDE.md'deki "Komutlar" bölümü birebir çalışıyor
+- [x] CLAUDE.md'deki "Komutlar" bölümü birebir çalışıyor
 
 **Bağımlılık:** yok. **Tahmini risk:** düşük (TypeScript 7 / Vite 8 uyumsuzluğu çıkarsa 6.x'e düşülür; karar DEVLOG'a yazılır).
 
@@ -68,7 +68,7 @@ flowchart LR
 - [x] Host eylemleri (`POST /host/game/:sid/actions/:action`): `create_session`, `show_question`, `start_timer`, `pause`, `resume`, `add_time`, `close`, `reopen`, `reveal`, `show_scoreboard`, `skip`, `void_question`, `rekey`, `set_locale`, `set_players_enabled`, `end_stage`, `reopen_stage`, `finalize` (+ `tie_resolution`), `abort`; `system_deadline` sistem eylemi
 - [x] Host cevap girişi/override/silme (`/host/game/:sid/answers`), manuel puan (`score-adjustments`), puan olayı geri alma (`reverse`); puan olayları değişmez log
 - [x] Play uçları: `POST /play/join` (grup kodu, `/play#c=<kod>`), cevap gönderme (tek cevap/grup/soru, ilk cevap kesin: ikinci gönderim 409 `already_answered`; pencere = `deadline + ANSWER_GRACE_MS`, dışı reddedilir), cihaz iptali (`DELETE /play/session`)
-- [ ] Grup kodu ve cihazlar: kod üretimi (8 karakter Crockford, `ABCD-EFGH`), `rotate-code`, cihaz listesi/iptali (admin, host), grup kodu/QR kartı çıktısı (yazdırılabilir; QR kütüphanesi `search-first` ile seçilir)
+- [x] Grup kodu ve cihazlar: kod üretimi (8 karakter Crockford, `ABCD-EFGH`), `rotate-code`, cihaz listesi/iptali (admin, host), grup kodu/QR kartı çıktısı (yazdırılabilir; QR kütüphanesi `search-first` ile seçilir)
 - [x] DisplayKey üretme/iptal (`/display#k=<anahtar>`; admin ve host ucu), `revoked` olayı
 - [x] Display ucu: yalnızca halka açık durum (soru metni, şıklar, süre, skor tablosu); doğru cevap `reveal` öncesinde yok
 - [x] SSE hub (bellek içi, tek replica): yalnız `changed {"v":n}` ve `revoked` olayları; rol bazlı gizleme durum ucu DTO'sunda (display/play/host); 150 ms birleştirme, 20 sn ping, 10 dk akış ömrü
@@ -84,7 +84,7 @@ flowchart LR
 - [x] Reveal öncesi hiçbir play/display yanıtında, SSE olayında (olaylar yalnız `changed`/`revoked`; rol bazlı durum ucu DTO'su sızdırmaz) veya logda doğru cevap yok (entegrasyon testi geçer, `-race` ile)
 - [x] Süre dolduktan sonra gelen cevap reddedilir; istemci saati oynatılsa da sonuç değişmez
 - [x] Aynı gruptan çift gönderim tek kayıt bırakır; host'un çift tıklaması durumu iki kez ilerletmez
-- [ ] Kapsam eşikleri (backend services ≥ %80, frontend ≥ %70) sağlanır; `go test ./... -race`, Vitest ve Playwright geçer; `docker compose up -d` + seed ile 10 dakikada ayağa kalkar
+- [x] Kapsam eşikleri (backend services ≥ %80, frontend ≥ %70) sağlanır; `go test ./... -race`, Vitest ve Playwright geçer; `docker compose up -d` + seed ile 10 dakikada ayağa kalkar
 
 **Bağımlılık:** Faz 0. **Tahmini risk:** **yüksek** (durum makinesi, eşzamanlılık, SSE rol ayrımı, sızıntı yüzeyi). Şartname netleşmeden uygulamaya geçilmez.
 

@@ -41,6 +41,11 @@ const (
 )
 
 func main() {
+	// Yerel geliştirme: backend/.env varsa okunur; gerçek ortam değişkenleri her zaman üstündür.
+	if err := config.LoadDotEnvFile(".env"); err != nil {
+		fmt.Fprintln(os.Stderr, "sorla api:", err)
+		os.Exit(1)
+	}
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "sorla api:", err)
 		os.Exit(1)

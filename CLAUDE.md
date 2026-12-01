@@ -47,7 +47,7 @@ Oturuma başlamadan önce oku:
 - API: `cd backend && go run ./cmd/api`
 - Frontend: `npm --prefix frontend run dev`
 - Testler: `cd backend && go test ./...`; `npm --prefix frontend test`; `npm --prefix frontend run test:e2e`
-- Seed: `cd backend && go run ./cmd/seed`
+- Seed: `cp backend/.env.example backend/.env` (JWT_SECRET ve SEED_ADMIN_PASSWORD yerel değerlerle doldurulur; dosya git'te değildir), sonra `cd backend && go run ./cmd/seed`. API ve seed `backend/.env` dosyasını okur; gerçek ortam değişkenleri dosyadan üstündür.
 
 ## Çalışma düzeni: alt ajanlar ve model seçimi
 - Bağımsız işler **paralel alt ajanlarla** yürütülür. Aynı dosyaya iki ajan yazmaz; her ajanın dosya sahipliği prompt'ta belirtilir. Ajan raporu kanıt değildir: sonucu (diff, test çıktısı) kendin doğrularsın.

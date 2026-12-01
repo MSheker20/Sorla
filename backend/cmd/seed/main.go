@@ -31,6 +31,10 @@ const (
 )
 
 func main() {
+	if err := config.LoadDotEnvFile(".env"); err != nil {
+		fmt.Fprintln(os.Stderr, "seed:", err)
+		os.Exit(1)
+	}
 	os.Exit(run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
 }
 
