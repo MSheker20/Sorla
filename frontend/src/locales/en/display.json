@@ -50,7 +50,12 @@
     "advance_rule": "Top {{count}} teams advance",
     "advances": "Advances",
     "tie_pending": "Tie · decision pending",
-    "tie_slots": "{{slots}} spots / {{count}} teams"
+    "tie_slots": "{{slots}} spots / {{count}} teams",
+    "eliminated": "Out",
+    "next_up": "Up next: Question {{next}} / {{total}}",
+    "stage_done": "This stage's questions are complete",
+    "advanced_title": "Advancing teams",
+    "out_title": "Eliminated teams"
   },
   "audio": {
     "unlock": "Enable sound"
@@ -74,15 +79,34 @@
     "hint": "Check the host screen."
   },
   "stage": {
-    "label": "Stage {{ordinal}}"
+    "label": "Stage {{ordinal}}",
+    "total": "{{count}} stages in total",
+    "teams_one": "{{count}} team competing",
+    "teams_other": "{{count}} teams competing",
+    "last": "Final stage",
+    "carry": "Earlier scores carry over",
+    "fresh": "Scores start from zero"
   },
   "podium": {
     "title": "Final",
-    "rest": "Other places"
+    "rest": "Other places",
+    "over": "Competition complete",
+    "winner_one": "Winner: {{names}}",
+    "winner_other": "Winners: {{names}}"
   },
   "start": {
     "label": "Start presentation",
     "button": "Start",
     "hint": "Tap to enable sound and full screen"
+  },
+  "screen": {
+    "stage_intro": "Stage intro",
+    "question": "Question",
+    "reveal": "Answer",
+    "between": "Between questions",
+    "stage_results": "Stage results",
+    "stage_end": "Stage close",
+    "final": "Final",
+    "idle": "Idle"
   }
 }

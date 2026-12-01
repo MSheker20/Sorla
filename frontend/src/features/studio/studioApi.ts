@@ -24,6 +24,7 @@ import type {
   StageInput,
   StagePatchInput,
   StageTeam,
+  StageTeamWithdrawn,
   Team,
   TeamDevice,
   TeamInput,
@@ -237,8 +238,8 @@ export function setStageTeams(stageId: string, teamIds: string[]): Promise<Stage
   return apiRequest<StageTeam[]>(`/stages/${enc(stageId)}/teams`, { method: 'PUT', auth: 'admin', body: { team_ids: teamIds } })
 }
 
-export function withdrawTeam(stageId: string, teamId: string, reason: string): Promise<StageTeam> {
-  return apiRequest<StageTeam>(`/stages/${enc(stageId)}/teams/${enc(teamId)}/withdraw`, {
+export function withdrawTeam(stageId: string, teamId: string, reason: string): Promise<StageTeamWithdrawn> {
+  return apiRequest<StageTeamWithdrawn>(`/stages/${enc(stageId)}/teams/${enc(teamId)}/withdraw`, {
     method: 'POST',
     auth: 'admin',
     body: { reason },

@@ -587,6 +587,18 @@ export interface StageTeam {
   team: Team
 }
 
+/** POST /stages/:id/teams/:teamId/withdraw yanıtı: dar DTO (join_code/logo yok; PC §8.4). */
+export interface StageTeamWithdrawn {
+  id: Uuid
+  stage_id: Uuid
+  team_id: Uuid
+  position: number
+  status: StageTeamStatus
+  withdrawn_at: Timestamp | null
+  withdraw_reason: string | null
+  withdrawn_by: string | null
+}
+
 export interface QuestionOption {
   id: Uuid
   position: number

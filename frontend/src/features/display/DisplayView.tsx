@@ -11,6 +11,7 @@ import { themeLogoUrl, useThemeOverride } from '@/lib/theme'
 import {
   deriveView,
   isScoreStatus,
+  displayScreenOf,
   PRE_REVEAL_STATUSES,
   stageOf,
   type ScoreStatus,
@@ -105,6 +106,7 @@ export function DisplayView({ state, connected, receivedAt }: DisplayViewProps):
     <main
       data-view={view}
       data-status={status}
+      data-screen={displayScreenOf(status, stage)}
       className="relative flex h-dvh w-screen flex-col gap-6 overflow-hidden bg-paper px-(--safe-x) py-(--safe-y) text-ink"
     >
       <div className={`flex min-h-0 flex-1 flex-col gap-6 ${offline ? 'opacity-[0.55]' : ''}`}>
@@ -131,7 +133,7 @@ export function DisplayView({ state, connected, receivedAt }: DisplayViewProps):
           <ScoresView status={status} state={state} rankBefore={baseline.ranks} stage={stage} />
         )}
         {(view === 'lobby' || view === 'empty') && (
-          <LobbyView state={state} empty={view === 'empty'} stage={stage} />
+          <LobbyView state={state} empty={view === 'empty'} stage={stage} logoUrl={themeLogoUrl(state.theme) ?? undefined} />
         )}
       </div>
       {offline && <OfflineBanner />}
@@ -161,5 +163,7 @@ function ScoresView({
   stage: StageInfo | null
 }): JSX.Element {
   if (status === 'finished' && stage?.isLast === true) return <Podium teams={state.teams} />
-  return <Board status={status} teams={state.teams} rankBefore={rankBefore} stage={stage} />
+  const session = state.session
+  const nextUp = session === null ? null : { next: session.ordinal + 1, total: session.total_questions }
+  return <Board status={status} teams={state.teams} rankBefore={rankBefore} stage={stage} nextUp={nextUp} />
 }

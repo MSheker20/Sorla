@@ -217,5 +217,17 @@
     "confirm_revoke": "Revoke this key? The connected display screen will stop.",
     "revoke_yes": "Yes, revoke",
     "revoke_no": "Cancel"
+  },
+  "display_now": {
+    "label": "Display now",
+    "next": "Next",
+    "screen": {
+      "stage_intro": "Stage intro",
+      "question": "Question",
+      "reveal": "Answer",
+      "between": "Between questions (scoreboard)",
+      "stage_results": "Stage results",
+      "stage_end": "Stage close"
+    }
   }
 }

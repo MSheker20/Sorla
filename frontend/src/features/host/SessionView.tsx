@@ -7,6 +7,7 @@ import { useCountdown } from '@/hooks/useLiveState'
 import { AbortConfirm } from './AbortConfirm'
 import { ControlBar } from './ControlBar'
 import { CorrectionPanel } from './CorrectionPanel'
+import { DisplayNow } from './DisplayNow'
 import { canCorrectQuestion, formatClock } from './hostLogic'
 import { QuestionPreview } from './QuestionPreview'
 import { ScorePanel } from './ScorePanel'
@@ -63,6 +64,7 @@ export function SessionView({ state, receivedAt, locales, runner, connected }: S
               </span>
             )}
           </div>
+          <DisplayNow state={state} />
           <ControlBar
             state={state}
             runner={runner}

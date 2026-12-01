@@ -1,0 +1,123 @@
+import { render, screen, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import type { DisplayState } from '@/api/types'
+import { createI18n } from '@/i18n'
+
+import { displayScreenOf } from './derive'
+import { DisplayView } from './DisplayView'
+import { state, team } from './fixtures'
+import { detectSlots, snapshotOf } from './soundSlots'
+
+function mockReduced(reduced: boolean): void {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: reduced && query.includes('prefers-reduced-motion'),
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }))
+}
+
+function renderView(s: DisplayState) {
+  return render(
+    <I18nextProvider i18n={createI18n()}>
+      <DisplayView state={s} connected receivedAt={Date.now()} />
+    </I18nextProvider>,
+  )
+}
+
+const ranked = (...totals: number[]) =>
+  totals.map((total, i) => team(i + 1, { total, rank: 1 + totals.filter((x) => x > total).length }))
+
+const ANIM = /d-stage-turn|d-stamp|d-enter|d-chip-in/
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('geçiş ekranları', () => {
+  it('etap girişi: etap, grup sayısı ve kural özeti (lobi)', () => {
+    mockReduced(false)
+    const { container } = renderView(
+      state({ status: 'lobby', stage: { ordinal: 2, stage_count: 3, name: 'Yarı Final', advance_count: 4 } }),
+    )
+    const intro = screen.getByTestId('stage-intro')
+    expect(within(intro).getByText('Yarı Final')).toBeInTheDocument()
+    expect(within(intro).getByText('3 grup yarışıyor')).toBeInTheDocument()
+    expect(screen.getByTestId('stage-rule')).toHaveTextContent('İlk 4 grup geçer')
+    expect(container.querySelector('[data-screen="stage_intro"]')).not.toBeNull()
+    expect(intro.className).toContain('d-stage-turn')
+  })
+
+  it('soru arası: scoreboard sıradaki soruyu söyler; son soruda etap bitti', () => {
+    mockReduced(false)
+    const first = renderView(state({ status: 'scoreboard', teams: ranked(30, 20) }))
+    expect(screen.getByTestId('next-up')).toHaveTextContent('Sıradaki: Soru 8 / 12')
+    expect(document.querySelector('[data-screen="between"]')).not.toBeNull()
+    first.unmount()
+    const s = state({ status: 'scoreboard', teams: ranked(30, 20) })
+    if (s.session) s.session.ordinal = 12
+    renderView(s)
+    expect(screen.getByTestId('next-up')).toHaveTextContent('Bu etabın soruları tamamlandı')
+  })
+
+  it('etap sonu: geçen ve elenen açıkça ayrılır (finished, son etap değil)', () => {
+    mockReduced(false)
+    renderView(state({ status: 'finished', teams: ranked(50, 40, 30, 20), stage: { advance_count: 2 } }))
+    const rows = within(screen.getByTestId('board')).getAllByRole('group')
+    expect(rows.map((r) => r.dataset.outcome)).toEqual(['advance', 'advance', 'out', 'out'])
+    expect(screen.getAllByText(/Elendi/)).toHaveLength(2)
+    expect(screen.getAllByText(/Geçer/)).toHaveLength(2)
+    expect(screen.getAllByTestId('cut-line')).toHaveLength(1)
+  })
+
+  it('final: yarışma bitti bandı ve birinci', () => {
+    mockReduced(false)
+    renderView(state({ status: 'finished', teams: ranked(50, 40, 30), stage: { is_last: true } }))
+    const banner = screen.getByTestId('final-banner')
+    expect(banner).toHaveTextContent('Yarışma tamamlandı')
+    expect(banner).toHaveTextContent('Birinci: Grup 1')
+    expect(document.querySelector('[data-screen="final"]')).not.toBeNull()
+  })
+})
+
+describe('azaltılmış hareket', () => {
+  it.each([
+    ['etap girişi', state({ status: 'lobby', stage: { ordinal: 2, advance_count: 2 }, teams: [team(1, { connected: true })] })],
+    ['soru arası', state({ status: 'scoreboard', teams: ranked(30, 20) })],
+    ['etap sonu', state({ status: 'finished', teams: ranked(50, 40, 30), stage: { advance_count: 1 } })],
+    ['final', state({ status: 'finished', teams: ranked(50, 40, 30), stage: { is_last: true } })],
+  ])('%s: animasyon sınıfı ve gecikme yok', (_name, s) => {
+    mockReduced(true)
+    const { container } = renderView(s)
+    expect(container.innerHTML).not.toMatch(ANIM)
+    expect(container.innerHTML).not.toContain('animation-delay')
+  })
+
+  it('hareket açıkken final damga sınıfı vardır (kontrol)', () => {
+    mockReduced(false)
+    const { container } = renderView(state({ status: 'finished', teams: ranked(50, 40, 30), stage: { is_last: true } }))
+    expect(container.innerHTML).toContain('d-stamp')
+  })
+})
+
+describe('ekran adı ve ses yuvaları', () => {
+  it('durumdan ekran türetilir', () => {
+    expect(displayScreenOf('lobby', null)).toBe('stage_intro')
+    expect(displayScreenOf('revealed', null)).toBe('reveal')
+    expect(displayScreenOf('finished', { isLast: true } as never)).toBe('final')
+    expect(displayScreenOf('finished', null)).toBe('stage_end')
+  })
+
+  it('stage/board/final yuvaları geçişlere bağlı', () => {
+    const snap = (status: string, version: number, extra: Record<string, unknown> = {}) => {
+      const s = state({ status, stage: { ordinal: 1, is_last: extra.last === true } })
+      if (s.session) s.session.version = version
+      return snapshotOf(s)
+    }
+    expect(detectSlots(snap('revealed', 1), snap('scoreboard', 2))).toEqual(['board'])
+    expect(detectSlots(snap('stage_results', 2), snap('finished', 3))).toEqual(['stage'])
+    expect(detectSlots(snap('stage_results', 2), snap('finished', 3, { last: true }))).toEqual(['final'])
+  })
+})

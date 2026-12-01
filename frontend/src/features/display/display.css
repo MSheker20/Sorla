@@ -162,3 +162,21 @@
 .d-cancel-lines {
   color: var(--c-line);
 }
+
+/* Etap girişi: yaprak çevirme, yeni sayfa aşağıdan girer (DESIGN §6). Yalnız transform; bileşen azaltılmış harekette sınıfı hiç eklemez. */
+@keyframes d-stage-turn {
+  0% {
+    transform: translateY(100%);
+  }
+  100% {
+    transform: none;
+  }
+}
+.d-stage-turn {
+  animation: d-stage-turn var(--dur-stage) var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .d-stage-turn {
+    animation: none;
+  }
+}

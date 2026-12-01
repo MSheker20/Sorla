@@ -189,3 +189,55 @@ export function isInteractiveTarget(target: EventTarget | null): boolean {
   if (target.isContentEditable) return true
   return target.closest('input, textarea, select, button, a[href], summary, [role="button"], [role="switch"], [role="dialog"], [role="alertdialog"]') !== null
 }
+
+// ---- Geçiş ekranları: display'in o an gösterdiği ekran (istemci türetmesi; PC §4) ----
+
+export type DisplayScreenId = 'stage_intro' | 'question' | 'reveal' | 'between' | 'stage_results' | 'stage_end'
+
+/** Oturum durumuna karşılık gelen display ekranı; host `HostState`'te `is_last` olmadığından finali ayırmaz. */
+export function displayScreenOf(status: string): DisplayScreenId | null {
+  switch (status) {
+    case 'lobby':
+      return 'stage_intro'
+    case 'question_shown':
+    case 'answering':
+    case 'paused':
+    case 'locked':
+      return 'question'
+    case 'revealed':
+      return 'reveal'
+    case 'scoreboard':
+      return 'between'
+    case 'stage_results':
+      return 'stage_results'
+    case 'finished':
+      return 'stage_end'
+    default:
+      return null
+  }
+}
+
+/** Birincil eylem uygulanınca display'in geçeceği ekran; ekranı değiştirmeyen eylemlerde null. */
+export function screenAfter(id: ControlId): DisplayScreenId | null {
+  switch (id) {
+    case 'show_question':
+      return 'question'
+    case 'reveal':
+      return 'reveal'
+    case 'show_scoreboard':
+    case 'reopen_stage':
+      return 'between'
+    case 'end_stage':
+      return 'stage_results'
+    case 'finalize':
+      return 'stage_end'
+    case 'start_timer':
+    case 'pause':
+    case 'resume':
+    case 'close':
+    case 'skip':
+    case 'reopen':
+    case 'abort':
+      return null
+  }
+}

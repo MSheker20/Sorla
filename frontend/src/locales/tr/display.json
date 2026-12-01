@@ -50,7 +50,12 @@
     "advance_rule": "İlk {{count}} grup geçer",
     "advances": "Geçer",
     "tie_pending": "Eşitlik · karar bekleniyor",
-    "tie_slots": "{{slots}} yer / {{count}} grup"
+    "tie_slots": "{{slots}} yer / {{count}} grup",
+    "eliminated": "Elendi",
+    "next_up": "Sıradaki: Soru {{next}} / {{total}}",
+    "stage_done": "Bu etabın soruları tamamlandı",
+    "advanced_title": "Geçen gruplar",
+    "out_title": "Elenen gruplar"
   },
   "audio": {
     "unlock": "Sesi aç"
@@ -74,15 +79,34 @@
     "hint": "Yönetici ekranını kontrol edin."
   },
   "stage": {
-    "label": "Etap {{ordinal}}"
+    "label": "Etap {{ordinal}}",
+    "total": "Toplam {{count}} etap",
+    "teams_one": "{{count}} grup yarışıyor",
+    "teams_other": "{{count}} grup yarışıyor",
+    "last": "Final etabı",
+    "carry": "Önceki puanlar taşınır",
+    "fresh": "Puanlar sıfırdan başlar"
   },
   "podium": {
     "title": "Final",
-    "rest": "Diğer sıralar"
+    "rest": "Diğer sıralar",
+    "over": "Yarışma tamamlandı",
+    "winner_one": "Birinci: {{names}}",
+    "winner_other": "Birinciler: {{names}}"
   },
   "start": {
     "label": "Sunumu başlat",
     "button": "Başlat",
     "hint": "Ses ve tam ekran için dokunun"
+  },
+  "screen": {
+    "stage_intro": "Etap girişi",
+    "question": "Soru",
+    "reveal": "Cevap",
+    "between": "Soru arası",
+    "stage_results": "Etap sonucu",
+    "stage_end": "Etap kapanışı",
+    "final": "Final",
+    "idle": "Bekleme"
   }
 }

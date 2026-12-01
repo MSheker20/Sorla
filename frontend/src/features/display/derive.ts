@@ -147,3 +147,28 @@ export function cutInfo(sorted: readonly DisplayTeam[], advance: number | null, 
   }
   return { above: advance, tie: null }
 }
+
+/** Display'in o an gösterdiği geçiş ekranı (istemci türetmesi; yeni sunucu durumu yoktur, PC §4). */
+export type DisplayScreen = 'idle' | 'stage_intro' | 'question' | 'reveal' | 'between' | 'stage_results' | 'stage_end' | 'final'
+
+export function displayScreenOf(status: string, stage: StageInfo | null): DisplayScreen {
+  switch (status) {
+    case 'lobby':
+      return 'stage_intro'
+    case 'question_shown':
+    case 'answering':
+    case 'paused':
+    case 'locked':
+      return 'question'
+    case 'revealed':
+      return 'reveal'
+    case 'scoreboard':
+      return 'between'
+    case 'stage_results':
+      return 'stage_results'
+    case 'finished':
+      return stage?.isLast === true ? 'final' : 'stage_end'
+    default:
+      return 'idle'
+  }
+}

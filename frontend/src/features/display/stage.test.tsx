@@ -120,7 +120,8 @@ describe('stage_results', () => {
     expect(chip).toHaveTextContent('1 yer / 2 grup')
     const rows = within(screen.getByTestId('board')).getAllByRole('group')
     expect(rows.map((r) => r.dataset.tie)).toEqual([undefined, 'true', 'true', undefined])
-    expect(screen.queryByText('Geçer')).not.toBeInTheDocument()
+    // Kesin geçen (üst) ve elenen (alt) etiketlenir; eşit blok etiketsiz kalır.
+    expect(rows.map((r) => r.dataset.outcome)).toEqual(['advance', undefined, undefined, 'out'])
   })
 
   it('stage yoksa çizgi çizilmez', () => {

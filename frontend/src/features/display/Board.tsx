@@ -5,7 +5,7 @@ import type { DisplayTeam } from '@/api/types'
 import { TeamMark } from '@/components/team/TeamMark'
 
 import type { ScoreStatus } from './derive'
-import { cutInfo, sortByRank, type StageInfo } from './derive'
+import { cutInfo, sortByRank, type CutInfo, type StageInfo } from './derive'
 import { formatDelta, formatNumber } from './format'
 import { useFlip } from './useFlip'
 import { useReducedMotion } from './useReducedMotion'
@@ -17,6 +17,8 @@ interface BoardProps {
   rankBefore: ReadonlyMap<string, number>
   /** Etap bilgisi; `stage_results`'ta kesme çizgisi ve eşitlik çipi buradan gelir. */
   stage?: StageInfo | null
+  /** Soru arası: `scoreboard`'da sıradaki soru (host kontrollü ilerler; ekran kendiliğinden geçmez). */
+  nextUp?: { next: number; total: number } | null
 }
 
 const ROW_REM = { single: 7.5, double: 5.75 } as const
@@ -25,7 +27,7 @@ const ROW_REM = { single: 7.5, double: 5.75 } as const
  * Puan tablosu, etap sonucu ve etap kapanışı sıralaması (DESIGN §5.1.6–5.1.8).
  * Sıralama yalnız sunucudaki `rank`/`total`'dan gelir. Eşit sıralar aynı numarayla yazılır.
  */
-export function Board({ status, teams, rankBefore, stage = null }: BoardProps): JSX.Element {
+export function Board({ status, teams, rankBefore, stage = null, nextUp = null }: BoardProps): JSX.Element {
   const { t, i18n } = useTranslation('display')
   const reduced = useReducedMotion()
   const listRef = useRef<HTMLDivElement>(null)
@@ -39,7 +41,7 @@ export function Board({ status, teams, rankBefore, stage = null }: BoardProps): 
   for (const team of sorted) ties.set(team.rank, (ties.get(team.rank) ?? 0) + 1)
 
   const cut =
-    status === 'stage_results' && stage !== null ? cutInfo(sorted, stage.advanceCount, stage.tiePending) : null
+    (status === 'stage_results' || status === 'finished') && stage !== null ? cutInfo(sorted, stage.advanceCount, stage.tiePending) : null
   const tie = cut?.tie ?? null
 
   return (
@@ -63,7 +65,7 @@ export function Board({ status, teams, rankBefore, stage = null }: BoardProps): 
       <div
         ref={listRef}
         data-testid="board"
-        className="d-enter grid min-h-0 flex-1 content-start gap-x-8 gap-y-3"
+        className={`${reduced ? '' : 'd-enter '}grid min-h-0 flex-1 content-start gap-x-8 gap-y-3`}
         style={{
           gridAutoFlow: double ? 'column' : 'row',
           gridTemplateRows: `repeat(${String(rows)}, minmax(0, ${String(rowHeight)}rem))`,
@@ -82,14 +84,27 @@ export function Board({ status, teams, rankBefore, stage = null }: BoardProps): 
               moved={status === 'scoreboard' ? moved : 0}
               lang={i18n.language}
               cutAbove={cut !== null && index === cut.above}
-              passes={cut !== null && cut.tie === null && index === cut.above - 1}
+              outcome={outcomeOf(cut, index)}
+              reduced={reduced}
               inTie={tie !== null && index >= tie.start && index < tie.end}
             />
           )
         })}
       </div>
+      {status === 'scoreboard' && nextUp !== null && (
+        <p data-testid="next-up" className="shrink-0 font-mono text-d-meta font-semibold text-ink-muted">
+          {nextUp.next <= nextUp.total ? t('board.next_up', nextUp) : t('board.stage_done')}
+        </p>
+      )}
     </section>
   )
+}
+
+/** Kesme çizgisine göre satır sonucu; eşit blok içindeki satırlar karar gelene dek etiketsizdir. */
+function outcomeOf(cut: CutInfo | null, index: number): 'advance' | 'out' | null {
+  if (cut === null) return null
+  if (cut.tie !== null && index >= cut.tie.start && index < cut.tie.end) return null
+  return index < cut.above ? 'advance' : 'out'
 }
 
 interface RowProps {
@@ -100,13 +115,14 @@ interface RowProps {
   lang: string
   /** Bu satırın hemen üstüne kesme çizgisi çizilir. */
   cutAbove: boolean
-  /** Çizginin hemen üstündeki son geçen satır: "GEÇER" etiketi. */
-  passes: boolean
+  /** Geçen/elenen etiketi (kesme çizgisi varken); eşit blokta null. */
+  outcome: 'advance' | 'out' | null
+  reduced: boolean
   /** Kesme noktasında eşit blok içinde: kesikli çerçeve. */
   inTie: boolean
 }
 
-function Row({ team, podium, tied, moved, lang, cutAbove, passes, inTie }: RowProps): JSX.Element {
+function Row({ team, podium, tied, moved, lang, cutAbove, outcome, reduced, inTie }: RowProps): JSX.Element {
   const { t } = useTranslation('display')
   const delta = team.question_delta
   return (
@@ -114,6 +130,7 @@ function Row({ team, podium, tied, moved, lang, cutAbove, passes, inTie }: RowPr
       data-flip={team.id}
       data-rank={team.rank}
       data-tie={inTie ? 'true' : undefined}
+      data-outcome={outcome ?? undefined}
       className={`${inTie ? 'd-slot bg-paper-2' : 'd-slot-filled'} relative flex min-w-0 items-center gap-5 px-5`}
       role="group"
       aria-label={team.name.text}
@@ -136,10 +153,11 @@ function Row({ team, podium, tied, moved, lang, cutAbove, passes, inTie }: RowPr
       <span className="min-w-0 flex-1 truncate text-d-score leading-none font-bold" title={team.name.text}>
         {team.name.text}
       </span>
-      {passes && <span className="d-chip shrink-0" data-tone="ok">{t('board.advances')}</span>}
+      {outcome === 'advance' && <span className="d-chip shrink-0" data-tone="ok"><span aria-hidden="true">✓ </span>{t('board.advances')}</span>}
+      {outcome === 'out' && <span className="d-chip shrink-0 text-ink-muted"><span aria-hidden="true">✕ </span>{t('board.eliminated')}</span>}
       {moved !== 0 && (
         <span
-          className="d-chip-in shrink-0 font-mono text-d-meta font-semibold"
+          className={`${reduced ? '' : 'd-chip-in '}shrink-0 font-mono text-d-meta font-semibold`}
           aria-label={t(moved > 0 ? 'board.rank_up' : 'board.rank_down', { count: Math.abs(moved) })}
         >
           {moved > 0 ? '▲' : '▼'}
@@ -147,7 +165,7 @@ function Row({ team, podium, tied, moved, lang, cutAbove, passes, inTie }: RowPr
         </span>
       )}
       {delta !== undefined && delta > 0 && (
-        <span className="d-chip-in shrink-0 font-mono text-d-meta font-semibold text-ok">
+        <span className={`${reduced ? '' : 'd-chip-in '}shrink-0 font-mono text-d-meta font-semibold text-ok`}>
           {formatDelta(delta, lang)}
         </span>
       )}

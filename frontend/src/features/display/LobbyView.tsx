@@ -6,17 +6,21 @@ import { TeamMark } from '@/components/team/TeamMark'
 
 import { sortByNumber, type StageInfo } from './derive'
 import { QrCode } from './QrCode'
+import { StageIntro } from './StageIntro'
+import { useReducedMotion } from './useReducedMotion'
 
 interface LobbyViewProps {
   state: DisplayState
   /** `session: null` = açık oturum yok: aynı yerleşim, boş yuvalar (DESIGN §5.1.9). */
   empty: boolean
   stage?: StageInfo | null
+  logoUrl?: string
 }
 
 /** Etap girişi ve lobi: katılım adresi, biçim örneği ve grup yuvaları (DESIGN §5.1.1). */
-export function LobbyView({ state, empty, stage = null }: LobbyViewProps): JSX.Element {
+export function LobbyView({ state, empty, stage = null, logoUrl }: LobbyViewProps): JSX.Element {
   const { t } = useTranslation('display')
+  const reduced = useReducedMotion()
   const teams = sortByNumber(state.teams)
   const connected = teams.filter((team) => team.connected === true).length
   const address = `${window.location.host}/play`
@@ -26,12 +30,7 @@ export function LobbyView({ state, empty, stage = null }: LobbyViewProps): JSX.E
   return (
     <section className="flex min-h-0 flex-1 flex-col justify-center gap-8" aria-labelledby="lobby-title">
       <div>
-        {stage !== null && !empty && (
-          <p className="mb-2 font-mono text-[4rem] leading-none font-semibold text-accent-2 uppercase">
-            {t('stage.label', { ordinal: stage.ordinal })}
-            {stage.name !== '' && <span className="ml-6 text-ink normal-case">{stage.name}</span>}
-          </p>
-        )}
+        {stage !== null && !empty && <div className="mb-4"><StageIntro stage={stage} teamCount={teams.length} logoUrl={logoUrl} /></div>}
         <h1
           id="lobby-title"
           className="text-d-title leading-none font-extrabold [font-stretch:118%]"
@@ -61,7 +60,7 @@ export function LobbyView({ state, empty, stage = null }: LobbyViewProps): JSX.E
             <li
               key={`${team.id}-${String(on)}`}
               data-connected={on ? 'true' : 'false'}
-              className={`${on ? 'd-slot-filled d-stamp' : 'd-slot'} flex size-[7rem] items-center justify-center`}
+              className={`${on ? (reduced ? 'd-slot-filled' : 'd-slot-filled d-stamp') : 'd-slot'} flex size-[7rem] items-center justify-center`}
             >
               {on && <TeamMark team={team} size="5rem" label={team.name.text} />}
             </li>

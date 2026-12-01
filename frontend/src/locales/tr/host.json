@@ -217,5 +217,17 @@
     "confirm_revoke": "Bu anahtar iptal edilsin mi? Bağlı display ekranı kapanır.",
     "revoke_yes": "Evet, iptal et",
     "revoke_no": "Vazgeç"
+  },
+  "display_now": {
+    "label": "Display şu an",
+    "next": "İlerleyince",
+    "screen": {
+      "stage_intro": "Etap girişi",
+      "question": "Soru",
+      "reveal": "Cevap",
+      "between": "Soru arası (puan tablosu)",
+      "stage_results": "Etap sonucu",
+      "stage_end": "Etap kapanışı"
+    }
   }
 }
