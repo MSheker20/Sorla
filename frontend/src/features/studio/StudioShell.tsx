@@ -54,6 +54,9 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
           <NavLink to="/studio/competitions" className={NAV_ITEM}>
             {t('nav.competitions')}
           </NavLink>
+          <NavLink to="/studio/admins" className={NAV_ITEM}>
+            {t('nav.admins')}
+          </NavLink>
           <NavLink to="/studio/account" className={NAV_ITEM}>
             {t('nav.account')}
           </NavLink>

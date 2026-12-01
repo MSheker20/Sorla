@@ -9,6 +9,7 @@ import type { Competition, Question, Stage } from '@/api/types'
 import { ConfirmInline } from './ConfirmInline'
 import { moveId, optionLetter, truncate } from './contentLogic'
 import { ErrorAlert } from './ErrorAlert'
+import { ImportPanel } from './ImportPanel'
 import { errorText } from './errorText'
 import { QuestionEditor } from './QuestionEditor'
 import { SectionFrame } from './SectionFrame'
@@ -103,6 +104,8 @@ function QuestionList({ competition: c, stage }: { competition: Competition; sta
   const [announce, setAnnounce] = useState('')
   const focusAfter = useRef<{ id: string; dir: 'up' | 'down' } | null>(null)
   const addRef = useRef<HTMLButtonElement>(null)
+  const importRef = useRef<HTMLButtonElement>(null)
+  const [importing, setImporting] = useState(false)
 
   const prefer = [i18n.language, c.default_locale]
   const textOf = (q: Question): string => resolveText(q.text, prefer) || t('question.untitled')
@@ -309,7 +312,7 @@ function QuestionList({ competition: c, stage }: { competition: Competition; sta
           onCancel={closeEditor}
         />
       ) : (
-        <div>
+        <div className="flex flex-wrap gap-3">
           <button
             ref={addRef}
             type="button"
@@ -320,7 +323,30 @@ function QuestionList({ competition: c, stage }: { competition: Competition; sta
           >
             {t('question.add')}
           </button>
+          {!importing && (
+            <button
+              ref={importRef}
+              type="button"
+              className={btnSecondary}
+              onClick={() => {
+                setImporting(true)
+              }}
+            >
+              {t('import.open')}
+            </button>
+          )}
         </div>
+      )}
+      {importing && !editorOpen && (
+        <ImportPanel
+          competition={c}
+          stage={stage}
+          onClose={() => {
+            setImporting(false)
+            // Düğme yeniden bağlandıktan sonra odak geri verilir.
+            setTimeout(() => importRef.current?.focus(), 0)
+          }}
+        />
       )}
     </div>
   )

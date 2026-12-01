@@ -6,6 +6,16 @@
 
 ---
 
+## 2026-12-01 — Faz 2f-2: CSV içe aktarma, indirmeler, yönetici hesapları (arayüz)
+
+**Yapılanlar:** soru sayfasında CSV içe aktarma paneli (istemci ön kontrol: .csv, 1 MiB, boş; önizleme hata tablosu, 100 hata notu, commit ve 422 `import_invalid` "hiçbir soru eklenmedi"), şablon indirme, yarışma detayında sonuç tablosu + `results.csv` / `export.json` indirme (fetch → blob → `createObjectURL`; dosya adı `Content-Disposition`'dan, yalnız `[A-Za-z0-9._-]`), `/studio/admins` (liste, ekleme, onaylı silme, kendi satırı kilitli). 353 Vitest testi, e2e geçer; gerçek backend'e karşı yönetici sayfası tarayıcıda görüldü.
+
+**Açık:** oturum başına `answers.csv`/`score-events.csv` indirmesi — backend'de oturum listeleyen admin ucu yok (`downloadAnswersCsv`/`downloadScoreEventsCsv` hazır); CSV içe aktarma panelini tarayıcıda dosyayla denemedim (yalnız jsdom); medya yükleme, kaydedilmemiş değişiklik uyarısı.
+
+**Sıradaki:** opus ile 2a (kimlik) ve 2b-i (çekirdek değişiklikleri) güvenlik incelemesi.
+
+---
+
 ## 2026-12-01 — Faz 2f-1: stüdyo etap, grup ve soru düzenleme arayüzü
 
 **Yapılanlar:** `/studio/competitions/:id/{stages,teams,questions}`: etap CRUD + yukarı/aşağı sıralama + ilerleme kuralı; grup CRUD + kimlik seçici (20 renk × 10 şekil × solid/ring), join_code, `rotate-code`, etaba atama, `withdraw`; soru editörü (çok dilli, pasaj, 2–6 şık, tek doğru, sayaçlar, duplicate, sıralama; oynanmış soru kilitli). 334 Vitest testi; gerçek backend'e karşı tarayıcıda soru listesi doğrulandı (oynanmış soru kilidi görüldü). `PUT /questions/:id` medya id'lerini ve şık id'lerini değiştirmeden geri gönderir.

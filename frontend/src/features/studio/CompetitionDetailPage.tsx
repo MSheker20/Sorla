@@ -10,6 +10,7 @@ import { DangerZone } from './DangerZone'
 import { errorText } from './errorText'
 import { HostPinPanel } from './HostPinPanel'
 import { LifecyclePanel } from './LifecyclePanel'
+import { ResultsPanel } from './ResultsPanel'
 import { StatusBadge } from './StatusBadge'
 import { getCompetition, patchCompetition, studioKeys } from './studioApi'
 import { resolveText, toPayload, valuesFromCompetition } from './studioLogic'
@@ -109,6 +110,8 @@ export default function CompetitionDetailPage(): JSX.Element {
           </p>
         )}
       </section>
+
+      <ResultsPanel competition={c} />
 
       <HostPinPanel competition={c} />
       <DangerZone competition={c} />

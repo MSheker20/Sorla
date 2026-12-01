@@ -155,6 +155,112 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
   }
 }
 
+/** Yükleme (multipart) ve indirme için ortak: yönetici belirteci başlığı. */
+function bearer(auth: AnyRole | undefined, headers: Record<string, string>): boolean {
+  if (!auth) return false
+  const token = getToken(auth)
+  if (token === null) return false
+  headers.Authorization = `Bearer ${token}`
+  return true
+}
+
+export interface UploadOptions {
+  auth: AnyRole
+  query?: Record<string, string | number | undefined>
+  signal?: AbortSignal
+}
+
+/**
+ * multipart/form-data gönderir (Content-Type'ı tarayıcı sınır değeriyle kendisi yazar). Yanıt
+ * zarfı apiRequest ile aynı çözülür; 422 gibi hata gövdelerindeki ek alanlar `ApiError.details`'e düşer.
+ */
+export async function apiUpload<T>(path: string, form: FormData, opts: UploadOptions): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  const tokenSent = bearer(opts.auth, headers)
+  const init: RequestInit = { method: 'POST', headers, body: form, cache: 'no-store' }
+  if (opts.signal) init.signal = opts.signal
+  let res: Response
+  try {
+    res = await fetch(buildUrl(path, opts.query), init)
+  } catch (err) {
+    if (opts.signal?.aborted === true) throw err
+    throw new ApiError('network_error', 0)
+  }
+  try {
+    return await decodeEnvelope<T>(res)
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401 && tokenSent) clearSession(opts.auth)
+    throw err
+  }
+}
+
+export interface DownloadResult {
+  blob: Blob
+  /** Content-Disposition'dan alınan güvenli dosya adı; yoksa/güvensizse null. */
+  filename: string | null
+}
+
+const SAFE_FILENAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/
+
+/** `attachment; filename="x.csv"` başlığından yalnız güvenli (`[A-Za-z0-9._-]`) adı döner. */
+export function filenameFromDisposition(header: string | null): string | null {
+  if (header === null) return null
+  const m = /filename="([^"]*)"/i.exec(header) ?? /filename=([^;\s]+)/i.exec(header)
+  const name = m?.[1]
+  return name !== undefined && SAFE_FILENAME.test(name) && !name.includes('..') ? name : null
+}
+
+/** Kimlikli GET ile dosya indirir (başlık gerektiği için `<a href>` yetmez). Hata yanıtı zarftan çözülür. */
+export async function apiDownload(path: string, opts: { auth: AnyRole; signal?: AbortSignal }): Promise<DownloadResult> {
+  const headers: Record<string, string> = { Accept: '*/*' }
+  const tokenSent = bearer(opts.auth, headers)
+  const init: RequestInit = { method: 'GET', headers, cache: 'no-store' }
+  if (opts.signal) init.signal = opts.signal
+  let res: Response
+  try {
+    res = await fetch(buildUrl(path, undefined), init)
+  } catch (err) {
+    if (opts.signal?.aborted === true) throw err
+    throw new ApiError('network_error', 0)
+  }
+  if (!res.ok) {
+    try {
+      await decodeEnvelope<unknown>(res)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401 && tokenSent) clearSession(opts.auth)
+      throw err
+    }
+    throw new ApiError(fallbackCode(res.status), res.status)
+  }
+  let blob: Blob
+  try {
+    blob = await res.blob()
+  } catch {
+    throw new ApiError('network_error', 0)
+  }
+  return { blob, filename: filenameFromDisposition(res.headers.get('Content-Disposition')) }
+}
+
+/** Blob'u geçici nesne adresiyle kaydettirir; adres iş bitince bırakılır. */
+export function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob)
+  try {
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.rel = 'noopener'
+    a.style.display = 'none'
+    document.body.append(a)
+    a.click()
+    a.remove()
+  } finally {
+    // Tarayıcı indirmeyi başlatana dek adresin yaşaması için bir sonraki turda bırakılır.
+    setTimeout(() => {
+      URL.revokeObjectURL(url)
+    }, 0)
+  }
+}
+
 /** Yazma isteklerinin idempotency kimliği. */
 export function newRequestId(): string {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()

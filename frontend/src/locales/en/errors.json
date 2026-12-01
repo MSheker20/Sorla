@@ -79,5 +79,14 @@
   "file_missing": "No file was chosen.",
   "file_too_large": "The file is too large.",
   "unsupported_media_type": "This file type is not supported.",
-  "import_invalid": "The imported file is invalid."
+  "import_invalid": "The imported file is invalid.",
+  "invalid_encoding": "The file is not valid UTF-8 or contains invalid characters.",
+  "invalid_csv": "The CSV is malformed (bad quoting or column structure).",
+  "too_many_columns": "Too many columns (limit 40).",
+  "too_many_rows": "Too many rows (limit 200 questions).",
+  "unknown_column": "Unknown column name.",
+  "duplicate_column": "The same column appears more than once.",
+  "missing_column": "A required column is missing.",
+  "empty_file": "The file has no data.",
+  "too_long": "The text exceeds the allowed length."
 }

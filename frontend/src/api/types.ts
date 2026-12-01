@@ -610,3 +610,43 @@ export interface QuestionInput {
   image_asset_id?: Uuid | null
   options: QuestionOptionInput[]
 }
+
+// ---- Soru CSV içe aktarma ve sonuçlar (PC §8.5, §8.12) ----
+
+/** `row` 0 = dosya düzeyi; `column` "" = satır düzeyi, `#<sıra>` = adı bilinmeyen sütun. Hücre içeriği gelmez. */
+export interface ImportErrorRow {
+  row: number
+  column: string
+  code: string
+}
+
+export interface ImportReport {
+  valid_count: number
+  error_count: number
+  errors: ImportErrorRow[]
+  /** Yalnız başarılı `commit` yanıtında. */
+  imported_count?: number
+  question_ids?: Uuid[]
+}
+
+export interface ResultRow {
+  team_id: Uuid
+  name: LocalizedText
+  total: number
+  correct_count: number
+  rank: number | null
+  status: string
+}
+
+export interface StageResult {
+  stage_id: Uuid
+  position: number
+  title: LocalizedText
+  status: string
+  ranking: ResultRow[]
+  tie_resolution: unknown
+}
+
+export interface CompetitionResults {
+  stages: StageResult[]
+}

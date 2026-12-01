@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
 
-import { apiRequest } from '@/api/client'
+import { apiDownload, apiRequest, apiUpload, saveBlob } from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
 import type {
   AdminLoginResponse,
@@ -10,7 +10,9 @@ import type {
   CompetitionInput,
   CompetitionPage,
   CompetitionPatchInput,
+  CompetitionResults,
   CompetitionStatus,
+  ImportReport,
   Question,
   QuestionInput,
   ReadinessReport,
@@ -36,6 +38,8 @@ export const studioKeys = {
   teams: (competitionId: string) => ['studio', 'teams', competitionId] as const,
   stageTeams: (stageId: string) => ['studio', 'stage-teams', stageId] as const,
   questions: (stageId: string) => ['studio', 'questions', stageId] as const,
+  results: (competitionId: string) => ['studio', 'results', competitionId] as const,
+  admins: () => ['studio', 'admins'] as const,
 }
 
 // ---- Kimlik (PC §8.2) ----
@@ -273,4 +277,50 @@ export async function invalidateContent(qc: QueryClient, competitionId: string, 
     qc.invalidateQueries({ queryKey: studioKeys.readiness(competitionId) }),
     qc.invalidateQueries({ queryKey: studioKeys.competitionLists() }),
   ])
+}
+
+// ---- Soru CSV içe aktarma (PC §8.5) ----
+
+/** Dosya yalnız bu çağrıda okunur/gönderilir; içeriği hiçbir yere yazılmaz. 422 `import_invalid` ApiError.details taşır. */
+export function importQuestions(stageId: string, file: File, mode: 'preview' | 'commit'): Promise<ImportReport> {
+  const form = new FormData()
+  form.append('file', file, file.name)
+  return apiUpload<ImportReport>(`/stages/${enc(stageId)}/questions/import`, form, { auth: 'admin', query: { mode } })
+}
+
+// ---- Sonuçlar ve indirmeler (PC §8.12) ----
+
+export function getResults(competitionId: string): Promise<CompetitionResults> {
+  return apiRequest<CompetitionResults>(`/competitions/${enc(competitionId)}/results`, { auth: 'admin' })
+}
+
+/** Kimlikli indirme: fetch → blob → geçici adres. Dosya adı sunucu başlığından, yoksa `fallback`. */
+export async function downloadFile(path: string, fallback: string): Promise<void> {
+  const { blob, filename } = await apiDownload(path, { auth: 'admin' })
+  saveBlob(blob, filename ?? fallback)
+}
+
+export const downloadImportTemplate = (): Promise<void> => downloadFile('/questions/import-template.csv', 'sorla-question-template.csv')
+export const downloadResultsCsv = (competitionId: string): Promise<void> =>
+  downloadFile(`/competitions/${enc(competitionId)}/results.csv`, 'sorla-results.csv')
+export const downloadExportJson = (competitionId: string): Promise<void> =>
+  downloadFile(`/competitions/${enc(competitionId)}/export.json`, 'sorla-export.json')
+/** Oturum listeleyen admin ucu yok (aşağıdaki rapora bakın); oturum kimliği bilinirse kullanılabilir. */
+export const downloadAnswersCsv = (sessionId: string): Promise<void> => downloadFile(`/sessions/${enc(sessionId)}/answers.csv`, 'sorla-answers.csv')
+export const downloadScoreEventsCsv = (sessionId: string): Promise<void> =>
+  downloadFile(`/sessions/${enc(sessionId)}/score-events.csv`, 'sorla-score-events.csv')
+
+// ---- Yönetici hesapları (PC §8.2) ----
+
+export function listAdminUsers(): Promise<AdminUser[]> {
+  return apiRequest<AdminUser[]>('/admin/users', { auth: 'admin' })
+}
+
+/** Parola yalnız bu istekte gönderilir; saklanmaz, loglanmaz. */
+export function createAdminUser(input: { name: string; email: string; password: string }): Promise<AdminUser> {
+  return apiRequest<AdminUser>('/admin/users', { method: 'POST', auth: 'admin', body: input })
+}
+
+export function deleteAdminUser(id: string): Promise<Record<string, never>> {
+  return apiRequest<Record<string, never>>(`/admin/users/${enc(id)}`, { method: 'DELETE', auth: 'admin' })
 }

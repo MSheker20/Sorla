@@ -79,5 +79,14 @@
   "file_missing": "Dosya seçilmedi.",
   "file_too_large": "Dosya çok büyük.",
   "unsupported_media_type": "Bu dosya türü desteklenmiyor.",
-  "import_invalid": "İçe aktarılan dosya geçersiz."
+  "import_invalid": "İçe aktarılan dosya geçersiz.",
+  "invalid_encoding": "Dosya UTF-8 kodlamasında değil ya da geçersiz karakter içeriyor.",
+  "invalid_csv": "CSV biçimi bozuk (tırnak ya da sütun yapısı hatalı).",
+  "too_many_columns": "Sütun sayısı sınırı (40) aşıldı.",
+  "too_many_rows": "Satır sayısı sınırı (200 soru) aşıldı.",
+  "unknown_column": "Bilinmeyen sütun adı.",
+  "duplicate_column": "Aynı sütun birden fazla kez var.",
+  "missing_column": "Zorunlu sütun eksik.",
+  "empty_file": "Dosyada veri yok.",
+  "too_long": "Metin izin verilen uzunluğu aşıyor."
 }

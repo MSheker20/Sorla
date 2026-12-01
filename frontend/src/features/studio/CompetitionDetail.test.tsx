@@ -22,6 +22,7 @@ function base(status: CompetitionStatus, extra: Record<string, Handler> = {}, re
     'GET /me': () => ME,
     [`GET /competitions/${COMP_ID}`]: () => makeCompetition({ status }),
     [`GET /competitions/${COMP_ID}/readiness`]: () => report,
+    [`GET /competitions/${COMP_ID}/results`]: () => ({ stages: [] }),
     ...extra,
   }
 }
