@@ -240,6 +240,22 @@ var statusByCode = map[string]int{
 	"team_device_limit":            http.StatusConflict,
 	"competition_closed":           http.StatusConflict,
 	"display_key_limit":            http.StatusConflict,
+	"missing_default_locale":       http.StatusBadRequest,
+	"confirmation_mismatch":        http.StatusBadRequest,
+	"order_mismatch":               http.StatusBadRequest,
+	"stage_team_limit":             http.StatusBadRequest,
+	"option_count":                 http.StatusBadRequest,
+	"exactly_one_correct_required": http.StatusBadRequest,
+	"asset_kind_mismatch":          http.StatusBadRequest,
+	"competition_live":             http.StatusConflict,
+	"stage_limit":                  http.StatusConflict,
+	"stage_has_sessions":           http.StatusConflict,
+	"team_limit":                   http.StatusConflict,
+	"team_has_history":             http.StatusConflict,
+	"team_color_taken":             http.StatusConflict,
+	"team_shape_taken":             http.StatusConflict,
+	"stage_not_editable":           http.StatusConflict,
+	"question_limit":               http.StatusConflict,
 }
 
 // IsDBUnavailable hatanın veritabanına ulaşılamamasından kaynaklanıp kaynaklanmadığını döner.

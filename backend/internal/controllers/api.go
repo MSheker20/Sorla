@@ -25,7 +25,9 @@ type Deps struct {
 	Game   *services.Game
 	Access *services.Access
 	// Auth yönetici kimlik servisi; nil ise admin uçları kaydedilmez.
-	Auth    *services.Auth
+	Auth *services.Auth
+	// Studio içerik CRUD servisi; nil ise stüdyo uçları kaydedilmez.
+	Studio  *services.Studio
 	Limiter *middleware.Limiter
 	// HostConnected oturumun host SSE bağlantısı olup olmadığını söyler (parça 3'te hub bağlanır);
 	// nil ise her zaman true döner.
@@ -73,7 +75,7 @@ func Register(api *gin.RouterGroup, d Deps) []RouteInfo {
 // yanıtlar (sistem uçları etkilenmez).
 func RegisterUnavailable(api *gin.RouterGroup) {
 	h := func(c *gin.Context) { RespondError(c, http.StatusServiceUnavailable, "db_unavailable") }
-	for _, p := range []string{"/host", "/play", "/display", "/teams", "/auth", "/me", "/admin"} {
+	for _, p := range []string{"/host", "/play", "/display", "/teams", "/auth", "/me", "/admin", "/competitions", "/stages", "/questions", "/scoring-rules"} {
 		api.Any(p+"/*path", h)
 	}
 }

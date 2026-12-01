@@ -288,6 +288,13 @@ func runShowQuestion(t *txn) error {
 			return ErrNoQuestionsLeft
 		}
 	}
+	// Yönetici düzenlemesiyle serileştirir (PC §3.8): kilit alındıktan sonra okunan şıklar günceldir.
+	if err := t.r.LockQuestionShare(q.ID); err != nil {
+		return err
+	}
+	if q, err = t.r.FindQuestion(q.ID); err != nil {
+		return mapRepoErr(err)
+	}
 	opts, err := t.r.ListOptions(q.ID)
 	if err != nil {
 		return err

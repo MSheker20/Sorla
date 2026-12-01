@@ -6,6 +6,16 @@
 
 ---
 
+## 2026-12-01 — Faz 2b-i: stüdyo içerik CRUD API'si (backend)
+
+**Yapılanlar:** admin uçları: yarışma (liste imleçli, PATCH, DELETE `confirm_title` + `allow_purge`), host PIN ayarla/sil, etap (sıralama, silmede konum sıkıştırma), grup (join_code, otomatik/elle kimlik, `rotate-code`, `StageTeam` atama), soru (CRUD, sıralama, `duplicate`, tip doğrulayıcı kaydı `services/questiontypes`). Admin DTO'ları `controllers/studio_dto.go`'da (is_correct/join_code yalnız admin yüzeyinde). Çekirdeğe dokunulanlar: `PurgeCompetition` önce oturumları siler (FK sırası), show_question yoluna `LockQuestionShare` (düzenleme ile doğru şık anlık görüntüsü serileşir), `RevocationHook`'a admin rotate-code. `go test ./... -race` ve e2e temiz.
+
+**Açık (PC boşlukları):** `withdraw` ucu, admin için cihaz uçları (`RequireAdminOrHost`), `host-sessions` ve admin `display-keys` uçları; `ready` yarışmada içerik düzenleyince `draft`'a düşme kararı (2b-ii); oynanmış sorular varken `questions/order` 409 tanımsız.
+
+**Sıradaki:** 2b-ii yaşam döngüsü (readiness/ready/draft/finish/archive/abort), clone, cevap modu çözümlemesi.
+
+---
+
 ## 2026-12-01 — Faz 2a: yönetici kimliği (backend)
 
 **Yapılanlar:** `POST /auth/login` (JWT HS256, 12 sa, claim `sub,tv,iat,exp`; alg sabit, exp/iat zorunlu, `tv` DB ile eşleşir), `RequireAdmin`/`AuthAdmin`, `GET /me`, `PUT /me/password`, `POST /me/sessions/revoke-all`, `GET/POST/DELETE /admin/users` (açık kayıt yok; `last_admin`, `cannot_delete_self`), giriş oran sınırı ve 5 hatada 15 dk kilit, otomatik rol matrisi testi. `go test ./... -race` temiz.

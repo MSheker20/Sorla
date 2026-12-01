@@ -391,6 +391,24 @@ func TestAdminErrorCodesMapped(t *testing.T) {
 	}
 }
 
+// Stüdyo hata kodları PC §8.3–§8.5 durumlarına eşlenir.
+func TestStudioErrorStatusMapping(t *testing.T) {
+	want := map[*services.Error]int{
+		services.ErrMissingDefaultLocale: 400, services.ErrConfirmationMismatch: 400, services.ErrOrderMismatch: 400,
+		services.ErrStageTeamLimit: 400, services.ErrOptionCount: 400, services.ErrExactlyOneCorrect: 400, services.ErrAssetKindMismatch: 400,
+		services.ErrUnsupportedLocale: 400, services.ErrWeakPIN: 400,
+		services.ErrCompetitionLive: 409, services.ErrStageLimit: 409, services.ErrStageHasSessions: 409, services.ErrTeamLimit: 409,
+		services.ErrTeamHasHistory: 409, services.ErrTeamColorTaken: 409, services.ErrTeamShapeTaken: 409, services.ErrStageNotEditable: 409,
+		services.ErrQuestionLimit: 409, services.ErrQuestionAlreadyPlayed: 409, services.ErrStageNotPending: 409, services.ErrSessionOpen: 409,
+	}
+	for err, status := range want {
+		s, code, known := middleware.MapError(err)
+		assert.True(t, known, err.Code)
+		assert.Equal(t, status, s, err.Code)
+		assert.Equal(t, err.Code, code)
+	}
+}
+
 // ---- log sızıntısı (L7 benzeri)
 
 func TestAdminLogsLeakNothing(t *testing.T) {

@@ -679,3 +679,21 @@ func (a *Access) HostPublic(ctx context.Context, competitionID uuid.UUID) (*Host
 	}
 	return &HostPublicInfo{Title: comp.Title, DefaultLocale: comp.DefaultLocale, HostPINSet: comp.HostPINHash != nil}, nil
 }
+
+// ClearHostPIN yarışmanın host PIN'ini kaldırır, sayaç ve kilidi sıfırlar, host oturumlarını iptal eder
+// (PC §8.8). Yarışma yoksa ErrNotFound.
+func (a *Access) ClearHostPIN(ctx context.Context, competitionID uuid.UUID) error {
+	now := a.clock.Now()
+	return a.store.InTx(ctx, func(r *repository.Repo) error {
+		if _, err := r.LockCompetition(competitionID); err != nil {
+			return mapRepoErr(err)
+		}
+		if err := r.UpdateCompetition(competitionID, map[string]any{
+			"host_pin_hash": nil, "host_pin_set_at": nil,
+			"host_pin_failed_count": 0, "host_pin_locked_until": nil, "updated_at": now,
+		}); err != nil {
+			return err
+		}
+		return r.RevokeCompetitionHostSessions(competitionID, now)
+	})
+}

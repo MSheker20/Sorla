@@ -917,11 +917,11 @@ data: {"reason":"revoked"}
 
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
-| GET | `/competitions` | admin | `?status=` → `{items: [{id, title, status, updated_at, stage_count, team_count}], next_cursor}` | — |
-| POST | `/competitions` | admin | `{title, description?, content_locales, default_locale, answer_mode, players_enabled, theme_id?}` → competition, 201 | 400 |
+| GET | `/competitions` | admin | `?status=&limit=&cursor=` (updated_at ↓, id ↓) → `{items: [{id, title, status, updated_at, stage_count, team_count}], next_cursor}` | — |
+| POST | `/competitions` | admin | `{title, description?, content_locales, default_locale, answer_mode?, players_enabled?, theme_id?}` → competition, 201 (`answer_mode` varsayılan `players`, `players_enabled` varsayılan true, `status = draft`) | 400 `missing_default_locale`, `unsupported_locale`, `validation_failed` (olmayan `theme_id` dahil) |
 | GET | `/competitions/:id` | admin | → competition (+ `host_pin_set: bool`) | 404 |
-| PATCH | `/competitions/:id` | admin | aynı alanlar, kısmi → competition (+ `missing_default_count`) | 400, 409 `competition_live` (`content_locales`/`default_locale`/`answer_mode` live iken değişemez) |
-| DELETE | `/competitions/:id` | admin | `{confirm_title}` → `{}` | 409 `competition_live`, 400 `confirmation_mismatch` |
+| PATCH | `/competitions/:id` | admin | aynı alanlar, kısmi → competition (+ `missing_default_count`); `description: {}` açıklamayı, `theme_id: null` temayı temizler | 400, 409 `competition_live` (`content_locales`/`default_locale`/`answer_mode` live iken değişemez; aynı değeri göndermek değişiklik sayılmaz) |
+| DELETE | `/competitions/:id` | admin | `{confirm_title}` → `{}`; sırayla: 409 `competition_live` (live), 409 `session_open` (açık oturum), 400 `confirmation_mismatch` (başlık, varsayılan dilde kırpılmış tam eşleşme) | 409 `competition_live`, 409 `session_open`, 400 `confirmation_mismatch` |
 | GET | `/competitions/:id/readiness` | admin | → `{ready: bool, problems: [{code, ref_type, ref_id}], warnings: [...]}` | — |
 | POST | `/competitions/:id/ready` | admin | → competition | 422 `competition_not_ready` |
 | POST | `/competitions/:id/draft` | admin | → competition | 409 `competition_has_sessions` |
@@ -941,14 +941,14 @@ data: {"reason":"revoked"}
 | PUT | `/competitions/:id/stages/order` | admin | `{stage_ids: [...]}` (tam liste) → stages | 400 `order_mismatch`, 409 `competition_live` |
 | GET | `/scoring-rules` | admin | → `["fixed"]` | — |
 | GET | `/competitions/:id/teams` | admin | → `[team (+ join_code, device_count)]` | — |
-| POST | `/competitions/:id/teams` | admin | `{name, color, shape, fill, logo_asset_id?}` → team (kod üretilir), 201 | 409 `team_limit` |
-| PATCH | `/teams/:id` | admin | kısmi → team | 409 `team_color_taken`, 409 `team_shape_taken` (grubun bulunduğu bir etapta çakışma, §3.6) |
-| DELETE | `/teams/:id` | admin | → `{}` | 409 `team_has_history` |
+| POST | `/competitions/:id/teams` | admin | `{name, color?, shape?, fill?, logo_asset_id?}` → team (kod üretilir), 201; boş bırakılan `color`/`shape`/`fill` sıradaki boş kimlikle doldurulur (§3.6) | 409 `team_limit` (yarışmada en fazla 40), 400 `asset_kind_mismatch` |
+| PATCH | `/teams/:id` | admin | kısmi (`logo_asset_id: null` logoyu kaldırır) → team | 409 `team_color_taken`, 409 `team_shape_taken` (grubun bulunduğu bir etapta, `withdrawn` olmayan gruplarla çakışma, §3.6; kimlik alanları değişmiyorsa denetlenmez) |
+| DELETE | `/teams/:id` | admin | → `{}`; etap grup konumları sıkıştırılır | 409 `team_has_history`, 409 `stage_not_editable` (oturumu olan bir etapta kayıtlı) |
 | POST | `/teams/:id/rotate-code` | admin | → `{join_code}` (cihazlar iptal, `revoked` olayı) | — |
 | GET | `/teams/:id/devices` | admin, host | → `[{id, label, last_seen_at}]` | — |
 | DELETE | `/teams/:id/devices/:deviceId` | admin, host | → `{}` | — |
 | GET | `/stages/:id/teams` | admin | → `[stage_team (+ team)]` | — |
-| PUT | `/stages/:id/teams` | admin, host* | `{team_ids: [...]}` (sıra = `position`) → stage_teams | 400 `stage_team_limit`, 409 `stage_not_editable`, 409 `team_color_taken`, 409 `team_shape_taken` |
+| PUT | `/stages/:id/teams` | admin, host* | `{team_ids: [...]}` (sıra = `position`) → stage_teams. `pending` etapta tam değiştirme (önceki etaptan gelen `entry = advanced` kayıtlar listede kalmalı); açık oturumda yalnızca ekleme (mevcutlar kalır, sırası değişmez, yeniler sona). `withdrawn` kayıtlar dokunulmaz ve listede olamaz | 400 `stage_team_limit` (>20), 400 `validation_failed` (tekrar, başka yarışmanın grubu), 409 `stage_not_editable`, 409 `team_color_taken`, 409 `team_shape_taken` |
 | POST | `/stages/:id/teams/:teamId/withdraw` | admin, host | `{reason}` → stage_team | 409 `stage_finalized` |
 
 \* Host bu ucu yalnızca oturum `lobby`'deyken çağırabilir (§11, takım ekleme). Admin `pending` etapta her zaman; `live` etapta yalnızca oturum `lobby`, `revealed` ya da `scoreboard`'dayken ve yalnızca ekleme yönünde (çıkarma `withdraw` ile).
@@ -958,12 +958,12 @@ data: {"reason":"revoked"}
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
 | GET | `/stages/:id/questions` | admin | → `[question (+ options, played: bool)]` | — |
-| POST | `/stages/:id/questions` | admin | `{text, explanation?, time_limit_sec, points, answer_mode?, audio_asset_id?, image_asset_id?, options: [{text, is_correct, audio_asset_id?}]}` → question, 201 | 400 `exactly_one_correct_required`, 400 `option_count` (2–6), 400 `asset_kind_mismatch`, 409 `question_limit` (etap başına 200) |
+| POST | `/stages/:id/questions` | admin | `{type?, text, passage?, explanation?, time_limit_sec?, points?, answer_mode?, audio_asset_id?, image_asset_id?, options: [{text, is_correct, audio_asset_id?}]}` → question, 201 (`type` varsayılan `multiple_choice`; `time_limit_sec` 20, `points` 10) | 400 `exactly_one_correct_required`, 400 `option_count` (2–6), 400 `asset_kind_mismatch`, 409 `question_limit` (etap başına 200) |
 | GET | `/questions/:id` | admin | → question | 404 |
 | PUT | `/questions/:id` | admin | POST gövdesiyle tam değiştirme; `options` tam liste (kimliği olan şık güncellenir, olmayan eklenir, listede olmayan silinir) → question | 409 `question_already_played` |
 | DELETE | `/questions/:id` | admin | → `{}` | 409 `question_already_played` |
-| PUT | `/stages/:id/questions/order` | admin | `{question_ids}` → questions | 400 `order_mismatch` |
-| POST | `/questions/:id/duplicate` | admin | `{target_stage_id?}` → question, 201 | — |
+| PUT | `/stages/:id/questions/order` | admin | `{question_ids}` (tam liste) → questions | 400 `order_mismatch` |
+| POST | `/questions/:id/duplicate` | admin | `{target_stage_id?}` (aynı yarışmada bir etap; yoksa aynı etap) → question, 201; yeni kimliklerle hedef etabın sonuna | 400 `validation_failed` (hedef etap yok/başka yarışmada), 409 `question_limit` |
 
 Soruda `played` = herhangi bir oturumda `SessionQuestion`'ı var. Oynanmış soru düzenlenemez; adminin önünde iki yol vardır: `duplicate` ile kopyalayıp kopyayı düzenlemek, ya da canlıda `rekey`.
 
@@ -997,7 +997,7 @@ Play/display/host istemcileri temayı ayrı uçtan değil, durum yanıtındaki `
 
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
-| PUT | `/competitions/:id/host-pin` | admin | `{pin}` → `{host_pin_set: true}`; mevcut host oturumları iptal | 400 `weak_pin` |
+| PUT | `/competitions/:id/host-pin` | admin | `{pin}` → `{host_pin_set: true}`; mevcut host oturumları iptal | 400 `weak_pin`, 400 `validation_failed` (6–8 rakam değil) |
 | DELETE | `/competitions/:id/host-pin` | admin | → `{}`; host oturumları iptal | — |
 | GET | `/competitions/:id/host-sessions` | admin | → `[{id, label, created_at, last_seen_at, expires_at}]` | — |
 | DELETE | `/competitions/:id/host-sessions/:hsId` | admin | → `{}` | — |

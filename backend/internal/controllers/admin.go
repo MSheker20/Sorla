@@ -47,6 +47,7 @@ func registerAdmin(api *gin.RouterGroup, reg *registrar, d Deps) {
 	reg.add(g, http.MethodGet, "/admin/users", AuthAdmin, lim, a.listUsers)
 	reg.add(g, http.MethodPost, "/admin/users", AuthAdmin, lim, a.createUser)
 	reg.add(g, http.MethodDelete, "/admin/users/:id", AuthAdmin, lim, a.deleteUser)
+	registerStudio(g, reg, d, lim)
 }
 
 type userView struct {

@@ -563,6 +563,11 @@ func (r *Repo) PurgeCompetition(id uuid.UUID) error {
 	if err := r.db.Exec(`SET LOCAL sorla.allow_purge = 'on'`).Error; err != nil {
 		return fmt.Errorf("enable purge: %w", err)
 	}
+	// Oturumlar önce silinir: cevaplar/puan olayları grup ve şıklara RESTRICT FK ile bağlıdır; tek
+	// CASCADE zincirinde silme sırası belirsiz olduğundan bağımlı oyun verisi açıkça önce gider.
+	if err := r.db.Where("competition_id = ?", id).Delete(&models.GameSession{}).Error; err != nil {
+		return fmt.Errorf("purge sessions: %w", err)
+	}
 	res := r.db.Where("id = ?", id).Delete(&models.Competition{})
 	if res.Error != nil {
 		return fmt.Errorf("purge competition: %w", res.Error)

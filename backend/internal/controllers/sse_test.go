@@ -45,7 +45,8 @@ func newSSEEnv(t *testing.T, cfg realtime.Config) *sseEnv {
 	r.Use(middleware.RequestID(), middleware.Recovery(), middleware.BodyLimit(middleware.DefaultBodyLimit))
 	api := r.Group("/api/v1")
 	api.Use(controllers.RevocationHook(n))
-	deps := controllers.Deps{Game: game, Access: w.access, Limiter: middleware.NewLimiter(nil), HostConnected: n.HostConnected}
+	studio := services.NewStudio(services.StudioOptions{Store: repository.New(testDB), Access: w.access, Notifier: n})
+	deps := controllers.Deps{Game: game, Access: w.access, Auth: w.auth, Studio: studio, Limiter: middleware.NewLimiter(nil), HostConnected: n.HostConnected}
 	routes := controllers.Register(api, deps)
 	routes = append(routes, controllers.RegisterSSE(api, deps, hub)...)
 	w.r, w.game, w.routes = r, game, routes
@@ -381,6 +382,22 @@ func TestSSERevokedPlayerAndHostStreams(t *testing.T) {
 	_, _ = hs.next(2 * time.Second)
 	data(t, e.call(http.MethodDelete, "/host/sessions/current", host, nil), http.StatusOK)
 	expectRevoked(t, hs)
+}
+
+// Admin kod döndürme (stüdyo ucu) grubun cihaz akışlarına `revoked` gönderir (PC §8.4).
+func TestSSEAdminRotateCodeRevokesDevices(t *testing.T) {
+	e := newSSEEnv(t, realtime.Config{})
+	u := makeAdmin(t, uniqueEmail("sse-admin"), adminPass)
+	res, err := e.auth.Login(t.Context(), u.Email, adminPass)
+	require.NoError(t, err)
+	p0, p1 := e.join(0), e.join(1)
+	s0, s1 := e.open("/play/events", p0), e.open("/play/events", p1)
+	_, _ = s0.next(2 * time.Second)
+	_, _ = s1.next(2 * time.Second)
+	data(t, e.call(http.MethodPost, "/teams/"+e.teams[0].ID.String()+"/rotate-code", res.Token, nil), http.StatusOK)
+	expectRevoked(t, s0)
+	// Başka grubun akışı etkilenmez.
+	assert.Equal(t, http.StatusOK, e.call(http.MethodGet, "/play/state", p1, nil).Code)
 }
 
 // Kancanın görmediği iptal (doğrudan servis çağrısı) ping tikindeki belirteç denetimiyle yakalanır.

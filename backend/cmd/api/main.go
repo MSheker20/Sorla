@@ -153,7 +153,9 @@ func run() error {
 		if aerr != nil {
 			return fmt.Errorf("auth: %w", aerr)
 		}
-		deps = &controllers.Deps{Game: game, Access: services.NewAccess(store, nil), Auth: auth, Limiter: middleware.NewLimiter(nil),
+		access := services.NewAccess(store, nil)
+		studio := services.NewStudio(services.StudioOptions{Store: store, Access: access, Notifier: notifier})
+		deps = &controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio, Limiter: middleware.NewLimiter(nil),
 			HostConnected: notifier.HostConnected}
 		if !initDB(ctx, gdb, game) {
 			go retryInitDB(ctx, gdb, game)

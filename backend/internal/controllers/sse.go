@@ -222,7 +222,7 @@ func RevocationHook(r Revoker) gin.HandlerFunc {
 			if id, ok := param("deviceId"); ok {
 				r.RevokeDevice(id)
 			}
-		case "POST /api/v1/host/teams/:id/rotate-code":
+		case "POST /api/v1/host/teams/:id/rotate-code", "POST /api/v1/teams/:id/rotate-code":
 			if id, ok := param("id"); ok {
 				r.RevokeTeam(id)
 			}

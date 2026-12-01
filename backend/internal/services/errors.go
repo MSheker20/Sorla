@@ -51,6 +51,24 @@ var (
 	ErrStageFinalized           = newErr("stage_finalized")
 	ErrAlreadyReversed          = newErr("already_reversed")
 	ErrCannotReverseReversal    = newErr("cannot_reverse_reversal")
+
+	// Stüdyo içerik hataları (PC §8.3–§8.5).
+	ErrMissingDefaultLocale = newErr("missing_default_locale")
+	ErrCompetitionLive      = newErr("competition_live")
+	ErrConfirmationMismatch = newErr("confirmation_mismatch")
+	ErrStageLimit           = newErr("stage_limit")
+	ErrStageHasSessions     = newErr("stage_has_sessions")
+	ErrOrderMismatch        = newErr("order_mismatch")
+	ErrTeamLimit            = newErr("team_limit")
+	ErrTeamHasHistory       = newErr("team_has_history")
+	ErrTeamColorTaken       = newErr("team_color_taken")
+	ErrTeamShapeTaken       = newErr("team_shape_taken")
+	ErrStageTeamLimit       = newErr("stage_team_limit")
+	ErrStageNotEditable     = newErr("stage_not_editable")
+	ErrQuestionLimit        = newErr("question_limit")
+	ErrOptionCount          = newErr("option_count")
+	ErrExactlyOneCorrect    = newErr("exactly_one_correct_required")
+	ErrAssetKindMismatch    = newErr("asset_kind_mismatch")
 	// ErrNotRevealed iç kapı hatasıdır: doğru cevap reveal öncesi play/display'e verilmez.
 	// PC §8.1'de karşılığı yoktur; controller bunu istemciye 403 `forbidden` olarak çevirmelidir.
 	ErrNotRevealed = newErr("not_revealed")

@@ -115,7 +115,8 @@ func buildRich(t *testing.T, cfg worldCfg) *rich {
 	}
 	r.Use(middleware.Recovery(), middleware.BodyLimit(middleware.DefaultBodyLimit))
 	auth := newAuthSvc(t, cfg.clock)
-	routes := controllers.Register(r.Group("/api/v1"), controllers.Deps{Game: game, Access: access, Auth: auth, Limiter: unlimitedLimiter()})
+	studio := services.NewStudio(services.StudioOptions{Store: store, Access: access})
+	routes := controllers.Register(r.Group("/api/v1"), controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio, Limiter: unlimitedLimiter()})
 	w := &world{t: t, r: r, routes: routes, game: game, access: access, auth: auth, opts: map[uuid.UUID][]models.Option{}, expl: map[uuid.UUID]string{}}
 	rw := &rich{world: w, secret: map[uuid.UUID][]string{}, urls: map[uuid.UUID][]string{}, audio: map[uuid.UUID][]string{},
 		optIDs: map[uuid.UUID][]string{}, texts: map[uuid.UUID][]string{}, origName: "DOGRU-SIK-" + randHex(6) + ".mp3"}
