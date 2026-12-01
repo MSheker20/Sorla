@@ -11,7 +11,9 @@
     "lint": "eslint .",
     "test": "vitest",
     "test:e2e": "node e2e/scripts/db-reset.mjs && playwright test",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "check:budget": "node scripts/check-bundle-budget.mjs",
+    "lighthouse": "npx --yes @lhci/cli@0.16.1 autorun --config=lighthouserc.json"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.0",

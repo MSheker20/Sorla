@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      lighthouse:
+        description: 'Lighthouse (play sayfası) işini de çalıştır'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_USER: sorla
+          POSTGRES_PASSWORD: sorla_test
+          POSTGRES_DB: sorla_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U sorla -d sorla_test"
+          --health-interval 2s --health-timeout 3s --health-retries 15
+    env:
+      # Yalnız CI'ın geçici servis veritabanı (gerçek sır değil).
+      TEST_DATABASE_URL: postgres://sorla:sorla_test@localhost:5432/sorla_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: go vet
+        working-directory: backend
+        run: go vet ./...
+      - name: go test
+        working-directory: backend
+        run: go test ./...
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck (tsc -b)
+        run: npm run typecheck
+      - name: Typecheck e2e
+        run: npx tsc -p e2e
+      # Vitest, TR/EN çeviri anahtarı eşitliği testini (src/i18n/locales.test.ts) de çalıştırır:
+      # eksik/fazla anahtar bu adımı kırar (ROADMAP Faz 4 "i18n-sync denetimi" CI adımı).
+      - name: Unit tests (Vitest, çeviri anahtarı eşitliği dahil)
+        run: npx vitest run
+      - name: Build
+        run: npm run build
+      - name: Paket bütçesi (giriş JS gzip < 150 KB)
+        run: npm run check:budget
+
+  # İsteğe bağlı: elle tetiklenir (workflow_dispatch, lighthouse=true). Zorunlu kapı değildir.
+  lighthouse:
+    if: github.event_name == 'workflow_dispatch' && inputs.lighthouse
+    needs: frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Lighthouse (play)
+        run: npm run lighthouse

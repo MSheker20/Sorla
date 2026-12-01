@@ -65,7 +65,7 @@ test('axe: host paneli ve display/play oturum ekranları', async ({ browser }) =
     await host.getByRole('button', { name: 'Start timer', exact: true }).click()
     await expect(host.getByRole('heading', { name: 'Timer running' })).toBeVisible()
     await expectNoSevereViolations(host, 'host: süre')
-    await play.getByRole('button').first().click()
+    await play.getByRole('group', { name: 'Answer options' }).getByRole('button').first().click()
     await expect(play.getByText('Your answer is received and locked')).toBeVisible()
     await expectNoSevereViolations(play, 'play: cevap gönderildi')
   } finally {
@@ -91,5 +91,81 @@ test('axe: stüdyo sayfaları', async ({ browser }) => {
     }
   } finally {
     await ctx.close()
+  }
+})
+
+// Cevap açıldı / puan tablosu / etap sonucu / etap kesinleştirildikten sonraki (final) durumlar.
+test('axe: cevap açıldı, puan tablosu, etap sonucu ve final durumları', async ({ browser }) => {
+  const { competitionId, pin, codes } = freshSeed()
+  const [hostCtx, dispCtx, playCtx] = await Promise.all([newScreen(browser), newScreen(browser), newScreen(browser)])
+  const host = await hostCtx.newPage()
+  const display = await dispCtx.newPage()
+  const play = await playCtx.newPage()
+  const control = (name: string): Promise<void> => host.getByRole('button', { name, exact: true }).click()
+  const holdReveal = async (): Promise<void> => {
+    const btn = host.getByRole('button', { name: 'Reveal answer (hold)' })
+    await btn.hover()
+    await host.mouse.down()
+    await expect(host.getByRole('heading', { name: 'Answer revealed' })).toBeVisible()
+    await host.mouse.up()
+  }
+  try {
+    await host.goto(`/host/${competitionId}`)
+    await host.getByLabel('Host PIN').fill(pin)
+    await host.getByRole('button', { name: 'Sign in' }).click()
+    await expect(host.getByRole('heading', { name: 'Pick a stage' })).toBeVisible()
+    const key = await createDisplayKey(hostCtx.request, await sessionToken(host, 'host'))
+    await display.goto(`/display#k=${key}`)
+    await play.goto(`/play#c=${codes[0] ?? ''}`)
+    await expect(play.getByText('Waiting for a session')).toBeVisible()
+
+    await host.getByRole('button', { name: 'Open session' }).click()
+    await expect(host.getByRole('heading', { name: 'Lobby' })).toBeVisible()
+    await control('Show question')
+    await expect(host.getByRole('heading', { name: 'Question ready' })).toBeVisible()
+    await control('Start timer')
+    await expect(host.getByRole('heading', { name: 'Timer running' })).toBeVisible()
+    await play.getByRole('group', { name: 'Answer options' }).getByRole('button').first().click()
+    await expect(play.getByText('Your answer is received and locked')).toBeVisible()
+    await control('Lock')
+    await expect(host.getByRole('heading', { name: 'Locked' })).toBeVisible()
+    await expectNoSevereViolations(host, 'host: kilitli')
+    await expectNoSevereViolations(play, 'play: kilitli')
+
+    await holdReveal()
+    await expect(display.locator('main')).toHaveAttribute('data-status', 'revealed')
+    await expect(play.getByText(/Correct answer|Your wrong answer/).first()).toBeVisible()
+    await expectNoSevereViolations(host, 'host: cevap açıldı')
+    await expectNoSevereViolations(display, 'display: cevap açıldı')
+    await expectNoSevereViolations(play, 'play: cevap açıldı')
+
+    await control('Scoreboard')
+    await expect(display.locator('main')).toHaveAttribute('data-status', 'scoreboard')
+    await expectNoSevereViolations(host, 'host: puan tablosu')
+    await expectNoSevereViolations(display, 'display: puan tablosu')
+    await expectNoSevereViolations(play, 'play: puan tablosu')
+
+    // İkinci (son) soruyu cevapsız geç, etabı bitir.
+    await control('Show question')
+    await control('Start timer')
+    await control('Lock')
+    await holdReveal()
+    await control('Scoreboard')
+    await control('End stage')
+    await expect(host.getByRole('heading', { name: 'Stage results' })).toBeVisible()
+    await expect(display.locator('main')).toHaveAttribute('data-status', 'stage_results')
+    await expectNoSevereViolations(host, 'host: etap sonucu')
+    await expectNoSevereViolations(display, 'display: etap sonucu')
+    await expectNoSevereViolations(play, 'play: etap sonucu')
+
+    // Final: etap kesinleştirilir; host etap seçimine döner, display/play bitiş durumunda.
+    await control('Finalize stage')
+    await control('Yes, continue')
+    await expect(host.getByRole('listitem').filter({ hasText: '1. Etap' })).toContainText('Completed')
+    await expectNoSevereViolations(host, 'host: final (etap seçimi)')
+    await expectNoSevereViolations(display, 'display: final')
+    await expectNoSevereViolations(play, 'play: final')
+  } finally {
+    await Promise.all([hostCtx.close(), dispCtx.close(), playCtx.close()])
   }
 })

@@ -2,11 +2,12 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { API, bearer, collectSse, createDisplayKey, newScreen, readEnvelope, recordResponses, seed, sessionToken } from './helpers.ts'
 
-// Demo seed sorularının doğru şıkları (backend/cmd/seed/demo.go). Soru içeriği yarışmanın varsayılan
-// dilindedir (tr); arayüz dili (en) içeriği değiştirmez. Metinle eşleştirilir; kimlik dosyaya yazılmaz.
+// Demo seed sorularının doğru şıkları (backend/cmd/seed/demo.go). Display oturum diliyle (tr) açılır;
+// play ekranı arayüz dili content_locales içinde olduğundan kendi dilini (en) seçer (PC §10.3).
+// Metinle eşleştirilir; kimlik dosyaya yazılmaz.
 const QUESTIONS = [
-  { text: "Türkiye'nin başkenti neresidir?", correct: 'Ankara', wrong: 'İstanbul' },
-  { text: 'Dünyanın en büyük okyanusu hangisidir?', correct: 'Pasifik Okyanusu', wrong: 'Atlantik Okyanusu' },
+  { text: "Türkiye'nin başkenti neresidir?", textEn: 'What is the capital of Turkey?', correct: 'Ankara', wrong: 'Istanbul' },
+  { text: 'Dünyanın en büyük okyanusu hangisidir?', textEn: 'Which is the largest ocean in the world?', correct: 'Pacific Ocean', wrong: 'Atlantic Ocean' },
 ]
 
 async function hostLogin(page: Page, competitionId: string, pin: string): Promise<void> {
@@ -69,7 +70,7 @@ test('tam akış: host, display ve iki grup; cevap sızıntısı yok', async ({ 
     await expect(host.getByRole('heading', { name: 'Question ready' })).toBeVisible()
     const q1 = QUESTIONS[0]
     if (q1 === undefined) throw new Error('soru yok')
-    await expect(p1.getByRole('heading', { name: q1.text })).toBeVisible()
+    await expect(p1.getByRole('heading', { name: q1.textEn })).toBeVisible()
     await expect(display.getByRole('heading', { name: q1.text })).toBeVisible()
 
     // Doğru şık kimliğini host API'den al (yalnız karşılaştırma için).
@@ -152,7 +153,7 @@ test('tam akış: host, display ve iki grup; cevap sızıntısı yok', async ({ 
     await control(host, 'Show question')
     const q2 = QUESTIONS[1]
     if (q2 === undefined) throw new Error('soru yok')
-    await expect(p1.getByRole('heading', { name: q2.text })).toBeVisible()
+    await expect(p1.getByRole('heading', { name: q2.textEn })).toBeVisible()
     await control(host, 'Start timer')
     await control(host, 'Lock')
     await holdReveal(host)

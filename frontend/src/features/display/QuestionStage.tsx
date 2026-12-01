@@ -58,6 +58,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio }
         >
           <p
             className={`${PASSAGE_TIER[textTier(question.passage?.text.length ?? 0, [260, 520, 900])]} leading-[1.2] font-medium`}
+            lang={question.passage?.locale}
           >
             {question.passage?.text}
           </p>
@@ -67,7 +68,8 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio }
       <div className="flex min-h-0 flex-col gap-6">
         <div className="flex min-h-0 shrink-0 items-start gap-6" style={{ maxHeight: '20rem' }}>
           <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-2 border-[length:var(--bw-2)] border-ink bg-paper px-6 py-5">
-            <h1 className={`${questionSize} leading-[1.1] font-extrabold [font-stretch:100%]`}>
+            {/* Eksik çeviride metin varsayılan dile düşer; lang, büyük harf/yazı tipi kurallarını o dile göre uygular. */}
+            <h1 className={`${questionSize} leading-[1.1] font-extrabold [font-stretch:100%]`} lang={question.text.locale}>
               {question.text.text}
             </h1>
           </div>
@@ -116,7 +118,9 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio }
         />
 
         {revealed && explanation !== undefined && explanation !== '' && (
-          <p className="line-clamp-2 shrink-0 text-d-meta leading-[1.2] text-ink-muted">{explanation}</p>
+          <p className="line-clamp-2 shrink-0 text-d-meta leading-[1.2] text-ink-muted" lang={question.explanation?.locale}>
+            {explanation}
+          </p>
         )}
 
         {!revealed && (
@@ -286,7 +290,9 @@ function OptionCard({
         </span>
         <span className="sr-only">{option.label}</span>
         {locked && <LockIcon />}
-        <span className={`${size} min-w-0 flex-1 leading-[1.1] font-bold`}>{text}</span>
+        <span className={`${size} min-w-0 flex-1 leading-[1.1] font-bold`} lang={option.text.locale}>
+          {text}
+        </span>
         {verdict === 'correct' && (
           <span className="d-stamp-tilt shrink-0 rounded-pill border-[length:var(--bw-3)] border-paper px-4 py-1 font-mono text-d-meta font-semibold uppercase">
             {t('state.correct')}

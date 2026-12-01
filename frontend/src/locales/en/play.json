@@ -27,7 +27,8 @@
   },
   "question": {
     "progress": "Question {{ordinal}} / {{total}}",
-    "explanation": "Explanation"
+    "explanation": "Explanation",
+    "no_translation": "Not available in your language"
   },
   "timer": {
     "label": "Time left"

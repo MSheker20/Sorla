@@ -105,13 +105,19 @@ type PlayInput struct {
 	TeamID        uuid.UUID
 	CanAnswer     bool
 	HostConnected bool
+	// Lang play'in istediği içerik dili (?lang=); oturum yokken grup adlarında kullanılır.
+	Lang string
 }
 
 // NewPlayState PC §5.1 Play sütunlarına göre PlayState üretir.
 func NewPlayState(in PlayInput) *PlayState {
-	locale := in.Dir.DefaultLocale
+	// Grup adları play'in etkin içerik diline çözülür (PC §10.3); eksik çeviri varsayılan dile düşer.
+	locale := models.EffectiveLocale(in.Lang, in.Dir.DefaultLocale, in.Dir.ContentLocales)
 	if in.View != nil {
 		locale = in.View.ContentLocale
+		if in.View.Locale != "" {
+			locale = in.View.Locale
+		}
 	}
 	st := &PlayState{ServerNow: in.Now, Scoreboard: []ScoreRow{}, AvailableLocales: in.Dir.ContentLocales,
 		Theme: buildTheme(in.Dir, in.Media, false)}

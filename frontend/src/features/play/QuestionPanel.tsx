@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import type { PlayOption, PlayQuestion, PlayState, Uuid } from '@/api/types'
 import { TeamMark } from '@/components/team/TeamMark'
 import { useCountdown } from '@/hooks/useLiveState'
+import { currentLanguage } from '@/i18n'
+import { isTranslationMissing, playContentLang } from '@/lib/contentLocale'
 
 import { translateError } from './errors'
 import { useAnswerSubmit } from './useAnswerSubmit'
@@ -65,6 +67,9 @@ export function QuestionPanel({
   const myOptionId = serverAnswer?.option_id ?? localAnswer?.optionId ?? null
   const hasAnswer = myOptionId !== null
   const revealed = status === 'revealed'
+  // Sunucu eksik çeviride varsayılan dile düşer; çözülen dil istenenden farklıysa rozet gösterilir (PC §3.1).
+  const contentLang = playContentLang(currentLanguage(i18n), state.available_locales, session?.content_locale)
+  const noTranslation = isTranslationMissing(question.text, contentLang)
 
   const timeLeft = remaining === null || remaining > 0
   const interactive =
@@ -164,8 +169,19 @@ export function QuestionPanel({
             total: question.total,
           })}
         </p>
-        {question.passage !== undefined && <p className="text-md-play">{question.passage.text}</p>}
-        <h2 className="max-h-[40dvh] overflow-y-auto text-lg font-bold">{question.text.text}</h2>
+        {noTranslation && (
+          <p className="self-start border-(length:--bw-1) border-line px-2 py-0.5 text-sm text-ink-muted">
+            {t('question.no_translation')}
+          </p>
+        )}
+        {question.passage !== undefined && (
+          <p className="text-md-play" lang={question.passage.locale}>
+            {question.passage.text}
+          </p>
+        )}
+        <h2 className="max-h-[40dvh] overflow-y-auto text-lg font-bold" lang={question.text.locale}>
+          {question.text.text}
+        </h2>
       </section>
 
       <div role="group" aria-label={t('option.group')} className="flex flex-col gap-3">
@@ -202,7 +218,7 @@ export function QuestionPanel({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="sr-only">{`${option.label}. `}</span>
-                {option.text.text}
+                <span lang={option.text.locale}>{option.text.text}</span>
                 {selected && !revealed && <span className="sr-only">{`. ${t('option.selected')}`}</span>}
                 {isCorrect && <span className="sr-only">{`. ${t('option.correct')}`}</span>}
                 {isWrongOwn && <span className="sr-only">{`. ${t('option.wrong')}`}</span>}
@@ -227,7 +243,7 @@ export function QuestionPanel({
       {revealed && question.explanation !== undefined && (
         <section className="bg-paper-2 p-3">
           <h3 className="text-sm font-bold">{t('question.explanation')}</h3>
-          <p>{question.explanation.text}</p>
+          <p lang={question.explanation.locale}>{question.explanation.text}</p>
         </section>
       )}
 

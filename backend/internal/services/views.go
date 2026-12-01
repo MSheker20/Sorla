@@ -50,7 +50,7 @@ type PublicViewRequest struct {
 	SessionID uuid.UUID
 	Audience  Audience
 	TeamID    uuid.UUID // play: isteyen grup (kimlikten)
-	Locale    string    // play: istenen dil; display oturum dilini kullanır
+	Locale    string    // play: istenen dil (content_locales dışındaysa yok sayılır); display oturum dilini kullanır
 }
 
 // PublicOption şık: doğruluk alanı YOK.
@@ -107,13 +107,15 @@ type PublicStage struct {
 
 // PublicView play/display durumu (PC §5.1).
 type PublicView struct {
-	ServerNow       time.Time               `json:"server_now"`
-	Status          string                  `json:"status"`
-	Version         int64                   `json:"version"`
-	Rev             int64                   `json:"rev"`
-	DeadlineAt      *time.Time              `json:"deadline_at"`
-	RemainingMS     *int                    `json:"remaining_ms"`
-	ContentLocale   string                  `json:"content_locale"`
+	ServerNow     time.Time  `json:"server_now"`
+	Status        string     `json:"status"`
+	Version       int64      `json:"version"`
+	Rev           int64      `json:"rev"`
+	DeadlineAt    *time.Time `json:"deadline_at"`
+	RemainingMS   *int       `json:"remaining_ms"`
+	ContentLocale string     `json:"content_locale"`
+	// Locale metinlerin çözüldüğü etkin dil: display'de oturum dili, play'de izinli istek dili (PC §10.3).
+	Locale          string                  `json:"-"`
 	Ordinal         int16                   `json:"ordinal"`
 	TotalQuestions  int64                   `json:"total_questions"`
 	TimeLimitMS     *int                    `json:"time_limit_ms"`
@@ -226,11 +228,11 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 	if err != nil {
 		return nil, err
 	}
-	stageLocale := s.ContentLocale
-	if req.Audience == AudiencePlay && models.IsSupportedLocale(req.Locale) {
-		stageLocale = req.Locale
+	v.Locale = s.ContentLocale
+	if req.Audience == AudiencePlay {
+		v.Locale = models.EffectiveLocale(req.Locale, s.ContentLocale, comp.ContentLocales)
 	}
-	if v.Stage, err = publicStage(r, stage, comp, stageLocale, s.Status == models.StatusStageResults && res.Tie != nil); err != nil {
+	if v.Stage, err = publicStage(r, stage, comp, v.Locale, s.Status == models.StatusStageResults && res.Tie != nil); err != nil {
 		return nil, err
 	}
 	for _, row := range res.Ranking {
@@ -256,10 +258,7 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		return v, nil
 	}
 	revealed := revealVisible(s, sq)
-	locale := s.ContentLocale
-	if req.Audience == AudiencePlay && models.IsSupportedLocale(req.Locale) {
-		locale = req.Locale
-	}
+	locale := v.Locale
 
 	answers, err := r.ListValidAnswers(sq.ID)
 	if err != nil {

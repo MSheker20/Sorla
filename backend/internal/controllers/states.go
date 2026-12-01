@@ -14,7 +14,7 @@ func (b *stateBuilder) play(ctx context.Context, p *services.PlayerPrincipal, la
 	if err != nil {
 		return nil, err
 	}
-	in := dto.PlayInput{TeamID: p.TeamID, Now: b.game.Now()}
+	in := dto.PlayInput{TeamID: p.TeamID, Now: b.game.Now(), Lang: lang}
 	if s == nil {
 		if in.Dir, err = b.game.Directory(ctx, p.CompetitionID, uuid.Nil); err != nil {
 			return nil, err

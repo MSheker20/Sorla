@@ -222,6 +222,10 @@ export interface HostSession {
   version: number
   rev: number
   content_locale: Locale
+  /** Yarışmanın varsayılan içerik dili (backend her zaman yazar; eski test fikstürleri için isteğe bağlı). */
+  default_locale?: Locale
+  /** Yarışmanın izinli içerik dilleri; `set_locale` seçenekleri buradan gelir. */
+  content_locales?: Locale[]
   players_enabled: boolean
   deadline_at: Timestamp | null
   remaining_ms: number | null

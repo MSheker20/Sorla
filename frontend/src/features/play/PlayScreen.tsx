@@ -2,6 +2,7 @@ import type { JSX, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { PlayState } from '@/api/types'
+import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { TeamBadge } from '@/components/team/TeamBadge'
 import { TeamMark } from '@/components/team/TeamMark'
 import { themeLogoUrl } from '@/lib/theme'
@@ -155,16 +156,20 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
       </div>
       <main
         className="flex flex-1 flex-col gap-4 px-4"
-        style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
+        style={{ paddingBottom: '1.5rem' }}
       >
         <h1 className="sr-only">{t('title')}</h1>
         {state.stage !== undefined && state.stage.name.text !== '' && (
-          <p className="pt-1 font-mono text-sm text-ink-muted" data-testid="stage-name">
+          <p className="pt-1 font-mono text-sm text-ink-muted" data-testid="stage-name" lang={state.stage.name.locale}>
             {t('stage.name', { name: state.stage.name.text })}
           </p>
         )}
         {body}
       </main>
+      {/* Dil seçici şıklardan sonra gelir: odak ve okuma sırasında şıklar önce (play'de ana iş cevaptır). */}
+      <footer className="flex justify-center px-4" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+        <LanguageSwitch />
+      </footer>
     </div>
   )
 }

@@ -2,6 +2,7 @@ import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { HostState } from '@/api/types'
+import { hostContentLocales } from '@/lib/contentLocale'
 
 import { canSetLocale, canSetPlayersEnabled, contentLocalesOf } from './hostLogic'
 import type { HostRunner } from './useHostRunner'
@@ -21,7 +22,8 @@ export function SettingsPanel({ state, runner, connected }: { state: HostState; 
   const session = state.session
   if (session === null) return null
   const showPlayers = canSetPlayersEnabled(session.status)
-  const locales = contentLocalesOf(state)
+  // Seçenekler yarışmanın içerik dilleridir; metinde eksik çeviri olsa da (sunucu varsayılana düşer).
+  const locales = hostContentLocales(session, contentLocalesOf(state))
   const showLocale = canSetLocale(session.status) && locales.length > 1
   if (!showPlayers && !showLocale) return null
   const disabled = !connected || runner.pending !== null

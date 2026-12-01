@@ -27,7 +27,8 @@
   },
   "question": {
     "progress": "Soru {{ordinal}} / {{total}}",
-    "explanation": "Açıklama"
+    "explanation": "Açıklama",
+    "no_translation": "Dilinizde çevirisi yok"
   },
   "timer": {
     "label": "Kalan süre"

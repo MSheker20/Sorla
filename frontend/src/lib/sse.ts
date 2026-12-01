@@ -117,6 +117,9 @@ export interface SseOptions {
   fetchImpl?: typeof fetch
   random?: () => number
   url?: string
+  /** Görünürlük/ağ olaylarının dinleneceği hedefler (varsayılan: `document`, `window`). */
+  visibilityTarget?: Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibilityState'> | null
+  networkTarget?: Pick<Window, 'addEventListener' | 'removeEventListener'> | null
 }
 
 interface ChangedPayload {
@@ -163,6 +166,12 @@ export function startSse(opts: SseOptions): () => void {
   let attempt = 0
   let limitAttempt = 0
   let lastLivedMs = 0
+  /** Açık (ya da açılmakta olan) bağlantının iptali; bağlantı yoksa null. */
+  let abortCurrent = null as (() => void) | null
+  /** Bekleyen geri çekilmeyi hemen bitirir; bekleme yoksa null. */
+  let wakeWait = null as (() => void) | null
+  /** Görünür olma / ağ geri gelme: geri çekilmesiz hemen yeniden bağlan (PC E11). */
+  let kicked = false
 
   function wait(ms: number): Promise<void> {
     return new Promise((resolve) => {
@@ -173,12 +182,28 @@ export function startSse(opts: SseOptions): () => void {
       const done = (): void => {
         if (timer !== null) clearTimeout(timer)
         timer = null
+        wakeWait = null
         root.signal.removeEventListener('abort', done)
         resolve()
       }
       timer = setTimeout(done, ms)
+      wakeWait = done
       root.signal.addEventListener('abort', done)
     })
+  }
+
+  /**
+   * Sekme yeniden görünür olunca ya da ağ geri gelince akış yeniden kurulur (PC E11): telefon
+   * kilitliyken bağlantı sessizce ölmüş olabilir; 45 sn beklemek yerine hemen bağlanılır ve
+   * onOpen ile durum çekilir. Geri çekilme sayaçları sıfırlanır.
+   */
+  function kick(): void {
+    if (root.signal.aborted) return
+    kicked = true
+    attempt = 0
+    limitAttempt = 0
+    if (wakeWait !== null) wakeWait()
+    else abortCurrent?.()
   }
 
   function revoke(reason: string): void {
@@ -203,6 +228,7 @@ export function startSse(opts: SseOptions): () => void {
       conn.abort()
     }
     root.signal.addEventListener('abort', abortConn)
+    abortCurrent = abortConn
     let idle = null as ReturnType<typeof setTimeout> | null
     const armIdle = (): void => {
       if (idle !== null) clearTimeout(idle)
@@ -257,6 +283,7 @@ export function startSse(opts: SseOptions): () => void {
       return { kind: 'error' }
     } finally {
       if (idle !== null) clearTimeout(idle)
+      if (abortCurrent === abortConn) abortCurrent = null
       root.signal.removeEventListener('abort', abortConn)
       conn.abort()
     }
@@ -277,6 +304,10 @@ export function startSse(opts: SseOptions): () => void {
         limitAttempt = 0
       }
       lastLivedMs = 0
+      if (kicked) {
+        kicked = false
+        continue
+      }
       if (outcome.kind === 'ended' && outcome.livedMs >= MIN_HEALTHY_STREAM_MS) {
         // Sunucu ömrü (10 dk) doldu: hemen yeniden bağlan.
         continue
@@ -286,11 +317,35 @@ export function startSse(opts: SseOptions): () => void {
       } else {
         await wait(backoffDelay(attempt++, random))
       }
+      kicked = false
     }
   }
 
+  const visibility =
+    opts.visibilityTarget !== undefined ? opts.visibilityTarget : typeof document === 'undefined' ? null : document
+  const network = opts.networkTarget !== undefined ? opts.networkTarget : typeof window === 'undefined' ? null : window
+  let wasHidden = visibility?.visibilityState === 'hidden'
+  const onVisibility = (): void => {
+    if (visibility === null) return
+    if (visibility.visibilityState === 'hidden') {
+      wasHidden = true
+      return
+    }
+    if (wasHidden) {
+      wasHidden = false
+      kick()
+    }
+  }
+  const onOnline = (): void => {
+    kick()
+  }
+  visibility?.addEventListener('visibilitychange', onVisibility)
+  network?.addEventListener('online', onOnline)
+
   void loop()
   return () => {
+    visibility?.removeEventListener('visibilitychange', onVisibility)
+    network?.removeEventListener('online', onOnline)
     root.abort()
     if (timer !== null) clearTimeout(timer)
     timer = null

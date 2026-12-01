@@ -6,6 +6,17 @@
 
 ---
 
+## 2026-12-01 — Faz 4: içerik dili, SSE sağlamlaştırma, yük testi, CI
+
+**İçerik dili (opus):** `set_locale`/oturum dili/fallback zaten vardı. Eklenen: play `?lang=` yalnız `content_locales` içinden (`EffectiveLocale`), takım adları play diline uyar, play dil değiştirici + "çeviri yok" rozeti, host dil seçenekleri `content_locales`'ten, display/play metinlerinde `lang` özniteliği, `lib/contentLocale.ts`. Play varsayılanı = arayüz dili (content_locales içindeyse), PC §10.3; full-flow e2e'de play artık İngilizce içerik görür.
+**SSE (opus):** hub'da iki bayat zamanlayıcı yarışı düzeltildi (kuşak sayacı: host toleransı, birleştirme penceresi); istemci görünür olunca/`online`'da hemen yeniden bağlanır (PC E11); +9 sse testi.
+**Yük testi** (`backend/test/load`, yerel ikili + Docker Postgres, 20 grup + display + host, 3 koşu × 200 cevap): cevap POST p95 **41,6–49,0 ms** (sınır 300), hata 0; host eylemi → SSE teslimi p95 ≈13 ms; kopma sonrası yeniden bağlanma durumu doğru toparladı. **Sınırlar:** API Docker içinde değil; grup başına tek cihaz; gerçek tarayıcıda görünürlükle yeniden bağlanma denenmedi.
+**CI/bütçe (sonnet):** `.github/workflows/ci.yml` (GitHub'da çalıştırılmadı), `check:budget` (giriş JS 136,8 KB gzip, bütçe 150), `lighthouserc.json` (`/play`: perf 0,96, a11y 1,0, LCP 2,72 sn uyarısı); axe: cevap açıldı/puan tablosu/etap sonucu/final taraması eklendi.
+**Doğrulama:** backend vet+test, Vitest 449, lint, tsc, e2e 8/8.
+**Açık / öneri:** `?lang=de` 400 dönüyor (PC yok say diyor; testler 400 bekliyor); play dil değiştirici altbilgide (şartname üst çubuk); `controllers/sse.go` ping `verify` için zaman aşımı yok; DB `MaxIdleConns` 5 < 25; GORM logger `record not found` gürültüsü; hub `sessions` haritası temizlenmiyor; host `QuestionPreview` `default_locale` fallback'i yok.
+
+---
+
 ## 2026-12-01 — Faz 4: erişilebilirlik (axe + klavye e2e)
 
 **Yapılanlar:** `@axe-core/playwright` eklendi; `e2e/a11y.spec.ts` WCAG 2.2 AA etiketleriyle ciddi/kritik ihlal arar: açılış, host girişi, play, display, stüdyo girişi (EN ve TR tarayıcı dili), canlı host/display/play durumları (etap seçimi, lobi, soru hazır, süre, cevap gönderildi) ve 9 stüdyo sayfası. `e2e/a11y-keyboard.spec.ts`: host akışı (PIN girişi → oturum → soru → süre → kilit → cevabı aç [Space basılı] → puan tablosu → etap bitir → kesinleştir) yalnızca Tab/Enter/Space ile tamamlanıyor.

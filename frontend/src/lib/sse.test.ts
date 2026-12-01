@@ -44,7 +44,7 @@ describe('createSseParser', () => {
 })
 
 describe('geri çekilme', () => {
-  it('1s ile başlar, 30s tavanı aşmaz', () => {
+  it('0,5 sn ile başlar, 8 sn tavanı aşmaz', () => {
     expect(backoffDelay(0, () => 0.5)).toBe(500)
     expect(backoffDelay(1, () => 0.5)).toBe(1000)
     expect(backoffDelay(10, () => 1)).toBe(BACKOFF_MAX_MS)
@@ -128,7 +128,7 @@ describe('startSse', () => {
     stop()
   })
 
-  it('503 stream_limit için 1 sn\'den uzun bekler', async () => {
+  it('503 stream_limit için 10 sn bekler', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockImplementation(() =>
       Promise.resolve(new Response(JSON.stringify({ success: false, error: 'stream_limit' }), { status: 503 })),
     )
@@ -202,5 +202,212 @@ describe('startSse', () => {
     await flush()
     expect(onRevoked).toHaveBeenCalledWith('unauthorized')
     expect(getToken('play')).toBeNull()
+  })
+})
+
+/** Abort gelince hata veren, açık kalan gövde; `push` ile parça eklenir. */
+function controllableStream(init?: RequestInit): { res: Response; push: (s: string) => void; close: () => void } {
+  const enc = new TextEncoder()
+  let ctl!: ReadableStreamDefaultController<Uint8Array>
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      ctl = controller
+      init?.signal?.addEventListener('abort', () => {
+        try {
+          controller.error(new DOMException('aborted', 'AbortError'))
+        } catch {
+          // zaten kapalı
+        }
+      })
+    },
+  })
+  return {
+    res: new Response(body, { status: 200 }),
+    push: (s) => {
+      ctl.enqueue(enc.encode(s))
+    },
+    close: () => {
+      ctl.close()
+    },
+  }
+}
+
+function fakeVisibility(): { target: Document; set: (s: DocumentVisibilityState) => void } {
+  const et = new EventTarget() as EventTarget & { visibilityState: DocumentVisibilityState }
+  et.visibilityState = 'visible'
+  return {
+    target: et as unknown as Document,
+    set: (s) => {
+      et.visibilityState = s
+      et.dispatchEvent(new Event('visibilitychange'))
+    },
+  }
+}
+
+describe('startSse yeniden bağlanma sağlamlığı (PC §7.4)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    sessionStorage.clear()
+    clearSession('play')
+    setSession('play', 'spk_t', 'c1')
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('geri çekilme 0,5 → 1 → 2 → 4 → 8 → 8 sn dizisini izler', async () => {
+    const times: number[] = []
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation(() => {
+      times.push(Date.now())
+      return Promise.reject(new TypeError('net'))
+    })
+    const stop = startSse({ role: 'play', onChanged: vi.fn(), fetchImpl, random: () => 0.5 })
+    await flush()
+    await vi.advanceTimersByTimeAsync(500 + 1000 + 2000 + 4000 + 8000 + 8000)
+    const gaps = times.slice(1).map((t, i) => t - (times[i] as number))
+    expect(gaps).toEqual([500, 1000, 2000, 4000, 8000, 8000])
+    stop()
+  })
+
+  it('her yeniden bağlanmada onOpen (tam durum çekme) çağrılır, Last-Event-ID gönderilmez', async () => {
+    const streams: ReturnType<typeof controllableStream>[] = []
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation((_u, init) => {
+      const s = controllableStream(init)
+      streams.push(s)
+      return Promise.resolve(s.res)
+    })
+    const onOpen = vi.fn()
+    const onDisconnect = vi.fn()
+    const stop = startSse({ role: 'play', onChanged: vi.fn(), onOpen, onDisconnect, fetchImpl, random: () => 0.5 })
+    await flush()
+    streams[0]?.push('id: 7\nevent: changed\ndata: {"v":7}\n\n')
+    await vi.advanceTimersByTimeAsync(5_000)
+    streams[0]?.close() // sağlıklı yaşadı: hemen yeniden bağlanır
+    await flush()
+    expect(onDisconnect).toHaveBeenCalledTimes(1)
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(onOpen).toHaveBeenCalledTimes(2)
+    for (const call of fetchImpl.mock.calls) {
+      const headers = call[1]?.headers as Record<string, string>
+      expect(Object.keys(headers).map((k) => k.toLowerCase())).not.toContain('last-event-id')
+    }
+    stop()
+  })
+
+  it('ping baytları boşta sayacını sıfırlar: 20 sn\'lik pinglerle akış 45 sn\'de kapanmaz', async () => {
+    let s!: ReturnType<typeof controllableStream>
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation((_u, init) => {
+      s = controllableStream(init)
+      return Promise.resolve(s.res)
+    })
+    const stop = startSse({ role: 'play', onChanged: vi.fn(), fetchImpl })
+    await flush()
+    for (let i = 0; i < 6; i++) {
+      await vi.advanceTimersByTimeAsync(20_000)
+      s.push(': ping\n\n')
+    }
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    stop()
+  })
+
+  it('yanıt başlıkları hiç gelmezse de 45 sn sonra istek iptal edilip yeniden denenir', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation(
+      (_u, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('aborted', 'AbortError'))
+          })
+        }),
+    )
+    const stop = startSse({ role: 'play', onChanged: vi.fn(), fetchImpl, random: () => 0.5 })
+    await flush()
+    await vi.advanceTimersByTimeAsync(SSE_IDLE_TIMEOUT_MS - 1)
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1 + 500)
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    stop()
+  })
+
+  it('boşta kopuştan sonra bir sonraki bağlantı 0,5 sn geri çekilmeyle (sayaç sıfırlanmış) açılır', async () => {
+    const streams: ReturnType<typeof controllableStream>[] = []
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation((_u, init) => {
+      const s = controllableStream(init)
+      streams.push(s)
+      return Promise.resolve(s.res)
+    })
+    const stop = startSse({ role: 'play', onChanged: vi.fn(), fetchImpl, random: () => 0.5 })
+    await flush()
+    await vi.advanceTimersByTimeAsync(SSE_IDLE_TIMEOUT_MS)
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(499)
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    stop()
+  })
+
+  it('hemen kapanan (kısa ömürlü) akışlarda sıkı döngüye girmez, geri çekilir', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation(() => Promise.resolve(sseResponse([])))
+    const stop = startSse({ role: 'play', onChanged: vi.fn(), fetchImpl, random: () => 0.5 })
+    await flush()
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(500 + 1000)
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+    await vi.advanceTimersByTimeAsync(1999)
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+    stop()
+  })
+
+  it('sekme yeniden görünür olunca açık akış kapatılıp hemen yeniden kurulur ve durum çekilir', async () => {
+    const vis = fakeVisibility()
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation((_u, init) => Promise.resolve(controllableStream(init).res))
+    const onOpen = vi.fn()
+    const stop = startSse({ role: 'play', onChanged: vi.fn(), onOpen, fetchImpl, visibilityTarget: vis.target, networkTarget: null })
+    await flush()
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    vis.set('hidden')
+    await flush()
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    vis.set('visible')
+    await flush()
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(onOpen).toHaveBeenCalledTimes(2)
+    vis.set('visible') // gizlenmeden gelen olay yeniden bağlatmaz
+    await flush()
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    stop()
+  })
+
+  it('ağ geri gelince (online) geri çekilme beklemesi kısa kesilir ve sayaç sıfırlanır', async () => {
+    const net = new EventTarget() as unknown as Window
+    let fail = true
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation((_u, init) =>
+      fail ? Promise.reject(new TypeError('net')) : Promise.resolve(controllableStream(init).res),
+    )
+    const onOpen = vi.fn()
+    const stop = startSse({ role: 'play', onChanged: vi.fn(), onOpen, fetchImpl, random: () => 0.5, visibilityTarget: null, networkTarget: net })
+    await flush()
+    await vi.advanceTimersByTimeAsync(500 + 1000 + 2000) // 4 deneme; şimdi 4 sn bekliyor
+    expect(fetchImpl).toHaveBeenCalledTimes(4)
+    fail = false
+    net.dispatchEvent(new Event('online'))
+    await flush()
+    expect(fetchImpl).toHaveBeenCalledTimes(5)
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    stop()
+  })
+
+  it('stop() görünürlük ve ağ dinleyicilerini kaldırır', async () => {
+    const vis = fakeVisibility()
+    const net = new EventTarget() as unknown as Window
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation((_u, init) => Promise.resolve(controllableStream(init).res))
+    const stop = startSse({ role: 'play', onChanged: vi.fn(), fetchImpl, visibilityTarget: vis.target, networkTarget: net })
+    await flush()
+    stop()
+    vis.set('hidden')
+    vis.set('visible')
+    net.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 })

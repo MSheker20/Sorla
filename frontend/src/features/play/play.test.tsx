@@ -106,6 +106,11 @@ function makeState(
   }
 }
 
+/** Şık düğmeleri (üst çubuktaki dil seçici hariç). */
+function optionButtons(): HTMLElement[] {
+  return within(screen.getByRole('group', { name: 'Answer options' })).getAllByRole('button')
+}
+
 function renderScreen(state: PlayState, offline = false): void {
   render(wrap(<PlayScreen state={state} offline={offline} receivedAt={Date.now()} />))
 }
@@ -169,12 +174,12 @@ describe('durum ekranları', () => {
   it('soru gösteriliyor: şıklar devre dışı ve "süre başlamadı" çipi', () => {
     renderScreen(makeState({ status: 'question_shown' }))
     expect(screen.getByText('Timer not started')).toBeInTheDocument()
-    for (const b of screen.getAllByRole('button')) expect(b).toHaveAttribute('aria-disabled', 'true')
+    for (const b of optionButtons()) expect(b).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('cevaplama: şıklar etkin, en az 72 px hedef, sayaç görünür', () => {
     renderScreen(makeState())
-    const buttons = screen.getAllByRole('button')
+    const buttons = optionButtons()
     expect(buttons).toHaveLength(2)
     for (const b of buttons) {
       expect(b).toHaveAttribute('aria-disabled', 'false')
@@ -189,7 +194,7 @@ describe('durum ekranları', () => {
         my_answer: { option_id: 'o2', accepted_at: '2026-12-01T10:00:05Z' },
       }),
     )
-    const [a, b] = screen.getAllByRole('button')
+    const [a, b] = optionButtons()
     expect(a).toHaveAttribute('aria-pressed', 'false')
     expect(b).toHaveAttribute('aria-pressed', 'true')
     expect(a).toHaveAttribute('aria-disabled', 'true')
@@ -200,7 +205,7 @@ describe('durum ekranları', () => {
   it('duraklatıldı: çip görünür, şıklar devre dışı', () => {
     renderScreen(makeState({ status: 'paused' }))
     expect(screen.getByText('Paused')).toBeInTheDocument()
-    for (const b of screen.getAllByRole('button')) expect(b).toHaveAttribute('aria-disabled', 'true')
+    for (const b of optionButtons()) expect(b).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('locked: süre doldu bandı, kendi cevap işaretli kalır', () => {
@@ -210,7 +215,7 @@ describe('durum ekranları', () => {
         my_answer: { option_id: 'o1', accepted_at: 'x' },
       }),
     )
-    expect(screen.getAllByRole('button')[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(optionButtons()[0]).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByText('Time is up. Waiting for the result')).not.toBeInTheDocument()
     expect(screen.getByText('Your answer is received and locked')).toBeInTheDocument()
   })
@@ -287,20 +292,20 @@ describe('durum ekranları', () => {
       }),
     )
     expect(screen.getByText('Answer entry is off. The host takes the answers.')).toBeInTheDocument()
-    expect(screen.queryAllByRole('button')).toHaveLength(0)
+    expect(screen.queryByRole('group', { name: 'Answer options' })).toBeNull()
     expect(screen.getByText('2 / 2')).toBeInTheDocument()
   })
 
   it('bağlantı koptu bandı ve devre dışı şıklar', () => {
     renderScreen(makeState(), true)
     expect(screen.getByText('Connection lost. Reconnecting…')).toBeInTheDocument()
-    for (const b of screen.getAllByRole('button')) expect(b).toHaveAttribute('aria-disabled', 'true')
+    for (const b of optionButtons()) expect(b).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('host bağlı değil: bloklamayan şerit, şıklar etkin kalır', () => {
     renderScreen(makeState({ session: { host_connected: false } }))
     expect(screen.getByText('Waiting for the host connection')).toBeInTheDocument()
-    expect(screen.getAllByRole('button')[0]).toHaveAttribute('aria-disabled', 'false')
+    expect(optionButtons()[0]).toHaveAttribute('aria-disabled', 'false')
   })
 
   it('can_answer false (mod host): "cevabı host giriyor" çipi', () => {
@@ -321,7 +326,7 @@ describe('cevap gönderimi', () => {
     )
     const user = userEvent.setup()
     renderScreen(makeState())
-    const [a, b] = screen.getAllByRole('button')
+    const [a, b] = optionButtons()
     if (a === undefined || b === undefined) throw new Error('şık yok')
     await user.click(a)
     await user.click(a)
@@ -331,8 +336,8 @@ describe('cevap gönderimi', () => {
     expect(await screen.findByText('Sending…')).toBeInTheDocument()
     resolve({ option_id: 'o1', accepted_at: '2026-12-01T10:00:05Z' })
     expect(await screen.findByText('Your answer is received and locked')).toBeInTheDocument()
-    expect(screen.getAllByRole('button')[0]).toHaveAttribute('aria-pressed', 'true')
-    await user.click(screen.getAllByRole('button')[1] as HTMLElement)
+    expect(optionButtons()[0]).toHaveAttribute('aria-pressed', 'true')
+    await user.click(optionButtons()[1] as HTMLElement)
     expect(postAnswerMock).toHaveBeenCalledTimes(1)
   })
 
@@ -340,7 +345,7 @@ describe('cevap gönderimi', () => {
     postAnswerMock.mockRejectedValue(new ApiError('already_answered', 409))
     const user = userEvent.setup()
     renderScreen(makeState())
-    await user.click(screen.getAllByRole('button')[0] as HTMLElement)
+    await user.click(optionButtons()[0] as HTMLElement)
     expect(await screen.findByText("Your team's answer came from another device")).toBeInTheDocument()
   })
 
@@ -348,7 +353,7 @@ describe('cevap gönderimi', () => {
     postAnswerMock.mockRejectedValue(new ApiError('answer_window_closed', 409))
     const user = userEvent.setup()
     renderScreen(makeState())
-    await user.click(screen.getAllByRole('button')[1] as HTMLElement)
+    await user.click(optionButtons()[1] as HTMLElement)
     expect(await screen.findByText('The time to answer has run out.')).toBeInTheDocument()
   })
 
@@ -360,7 +365,7 @@ describe('cevap gönderimi', () => {
     postAnswerMock.mockRejectedValue(new ApiError(code, 409))
     const user = userEvent.setup()
     renderScreen(makeState())
-    await user.click(screen.getAllByRole('button')[0] as HTMLElement)
+    await user.click(optionButtons()[0] as HTMLElement)
     expect(await screen.findByText(text)).toBeInTheDocument()
   })
 
@@ -368,9 +373,9 @@ describe('cevap gönderimi', () => {
     postAnswerMock.mockRejectedValue(new ApiError('already_answered', 409, null, { option_id: 'o2' }))
     const user = userEvent.setup()
     renderScreen(makeState())
-    await user.click(screen.getAllByRole('button')[0] as HTMLElement)
+    await user.click(optionButtons()[0] as HTMLElement)
     expect(await screen.findByText("Your team's answer came from another device")).toBeInTheDocument()
-    const [a, b] = screen.getAllByRole('button')
+    const [a, b] = optionButtons()
     expect(a).toHaveAttribute('aria-pressed', 'false')
     expect(b).toHaveAttribute('aria-pressed', 'true')
   })
@@ -383,7 +388,7 @@ describe('cevap gönderimi', () => {
         .mockResolvedValueOnce({ option_id: 'o1', accepted_at: 'x' })
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       renderScreen(makeState())
-      await user.click(screen.getAllByRole('button')[0] as HTMLElement)
+      await user.click(optionButtons()[0] as HTMLElement)
       await vi.advanceTimersByTimeAsync(1_100)
       await waitFor(() => {
         expect(postAnswerMock).toHaveBeenCalledTimes(2)

@@ -71,3 +71,23 @@ func TestJSONValue(t *testing.T) {
 	require.NoError(t, j.Scan([]byte(`{"a":1}`)))
 	require.JSONEq(t, `{"a":1}`, string(j))
 }
+
+func TestEffectiveLocale(t *testing.T) {
+	cases := []struct {
+		name                string
+		requested, fallback string
+		allowed             []string
+		want                string
+	}{
+		{"izinli istek", "en", "tr", []string{"tr", "en"}, "en"},
+		{"içerik dili dışında yok sayılır", "en", "tr", []string{"tr"}, "tr"},
+		{"boş istek oturum dili", "", "en", []string{"tr", "en"}, "en"},
+		{"desteklenmeyen yok sayılır", "de", "tr", []string{"tr", "en"}, "tr"},
+		{"izin listesi boş: yalnız oturum dili", "en", "tr", nil, "tr"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			require.Equal(t, c.want, EffectiveLocale(c.requested, c.fallback, c.allowed))
+		})
+	}
+}

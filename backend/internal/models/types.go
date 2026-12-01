@@ -29,6 +29,20 @@ func IsSupportedLocale(l string) bool {
 	return false
 }
 
+// EffectiveLocale play'in istediği içerik dilini seçer (PC §10.3): istenen dil izinli
+// içerik dillerinden biriyse o, değilse (boş, desteklenmeyen ya da içerik dili dışında) oturum dili.
+func EffectiveLocale(requested, sessionLocale string, allowed []string) string {
+	if requested == "" {
+		return sessionLocale
+	}
+	for _, l := range allowed {
+		if l == requested {
+			return requested
+		}
+	}
+	return sessionLocale
+}
+
 // LocalizedText çok dilli metindir; JSONB olarak {"tr": "…", "en": "…"} biçiminde saklanır.
 // Boş değer ile anahtarın yokluğu eşdeğerdir; kayıtta boş değerler atılır.
 type LocalizedText map[Locale]string

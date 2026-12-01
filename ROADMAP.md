@@ -194,16 +194,16 @@ flowchart LR
 - [ ] Erişilebilirlik (WCAG 2.2 AA): klavye ile tüm host akışı, odak yönetimi, `aria-live` ile süre/skor duyuruları (aşırı konuşmayan), kontrast, hedef boyutu, `prefers-reduced-motion`; play ekranı ekran okuyucuyla kullanılabilir
 - [ ] Display için büyük ekran okunabilirliği (uzaktan okuma yazı boyutları, 16:9 ve 4:3), tam ekran modu
 - [ ] Performans: SSE yeniden bağlanma (bağlanınca tam durum çekme; `Last-Event-ID` okunmaz; 45 sn sessizlikte yeniden kurma, üstel geri çekilme), 20 grup × yüksek olay hızında hub yükü, play ekranı düşük bant genişliğinde (JS bütçesi, rota bazlı kod bölme, gzip yalnızca statik dosyalara)
-- [ ] Yük testi: 20 grup + 1 display + 1 host aynı anda; cevap gönderim gecikmesi ölçümü (p95)
+- [x] Yük testi: 20 grup + 1 display + 1 host aynı anda; cevap gönderim gecikmesi ölçümü (p95)
 - [ ] Testler: ~~eksik çeviri anahtarı testi~~ ✔, ~~axe-core taraması (Playwright)~~ ✔, ~~klavye akış testi~~ ✔, Lighthouse bütçesi (bekliyor)
 
 **Kabul kriterleri**
-- [ ] TR/EN anahtar sayıları eşit; eksik anahtarda test başarısız olur
-- [ ] Tarayıcı dili Türkçe/İngilizce olan cihazlar doğru dilde açılır; diğer dillerde varsayılan dil
+- [x] TR/EN anahtar sayıları eşit; eksik anahtarda test başarısız olur
+- [x] Tarayıcı dili Türkçe/İngilizce olan cihazlar doğru dilde açılır; diğer dillerde varsayılan dil
 - [x] axe taramasında ciddi/kritik ihlal yok (display, host, play, stüdyo) — kapsanan durumlar DEVLOG'da
 - [x] Host akışı yalnızca klavyeyle tamamlanabilir
-- [ ] 20 grup eşzamanlı cevap gönderiminde p95 < 300 ms (yerel Docker, ölçüm DEVLOG'da), SSE kopup bağlanınca durum doğru toparlanır
-- [ ] Play ana JS paketi sıkıştırılmış < 150 KB (hedef; sapma DEVLOG'da gerekçelendirilir)
+- [x] 20 grup eşzamanlı cevap gönderiminde p95 < 300 ms (yerel Docker, ölçüm DEVLOG'da), SSE kopup bağlanınca durum doğru toparlanır
+- [x] Play ana JS paketi sıkıştırılmış < 150 KB (hedef; sapma DEVLOG'da gerekçelendirilir)
 
 **Bağımlılık:** Faz 2 (içerik modeli), Faz 3 (tema/geçiş ekranları çevrilecek). **Tahmini risk:** orta (içerik dili modeli JSONB `LocalizedText` olarak karara bağlandı ve Faz 1 şemasında vardır; bu fazda yalnızca arayüz/doğrulama tamamlanır; bkz. Açık Kararlar).
 

@@ -122,6 +122,11 @@ type channel struct {
 	hosts     int
 	hostLost  time.Time // host sayısı 0'a düştüğü an (sıfırsa hub açılışı esas alınır)
 	hostTimer *time.Timer
+	// flushGen/hostGen etkin zamanlayıcının kuşağıdır. time.Timer.Stop, tetiklenip mutex'i bekleyen
+	// geri çağrıyı durduramaz; kuşak eşleşmeyen (bayat) geri çağrı hiçbir şey yapmaz. Değerler hub
+	// genelinde tekildir (kanal silinip yeniden kurulsa da eski geri çağrı yeni kanala eşleşmez).
+	flushGen uint64
+	hostGen  uint64
 }
 
 // Hub yarışma kanallarına abonelikleri tutar ve olayları bloklamadan dağıtır.
@@ -134,6 +139,7 @@ type Hub struct {
 	mu       sync.Mutex
 	closed   bool
 	seq      uint64
+	gen      uint64 // zamanlayıcı kuşağı sayacı
 	total    int
 	channels map[uuid.UUID]*channel
 	// sessions oturum → yarışma ve son görülen version (birleştirme kararı için).
@@ -217,6 +223,7 @@ func (h *Hub) Subscribe(req SubscribeRequest) (*Subscriber, int64, error) {
 			if c.hostTimer != nil {
 				c.hostTimer.Stop()
 				c.hostTimer = nil
+				c.hostGen = 0
 			}
 			// Host geldi: display/play host_connected'ı tazelesin (PC §4.9 "anında true").
 			h.broadcastLocked(c, Event{Kind: KindChanged, V: c.lastV}, s)
@@ -250,21 +257,29 @@ func (h *Hub) dropLocked(s *Subscriber) {
 		if c.hosts == 0 && !h.closed {
 			c.hostLost = h.cfg.Now()
 			comp := s.comp
-			c.hostTimer = time.AfterFunc(h.cfg.HostGrace, func() { h.hostGraceExpired(comp) })
+			if c.hostTimer != nil {
+				c.hostTimer.Stop()
+			}
+			h.gen++
+			gen := h.gen
+			c.hostGen = gen
+			c.hostTimer = time.AfterFunc(h.cfg.HostGrace, func() { h.hostGraceExpired(comp, gen) })
 		}
 	}
 	h.gcLocked(s.comp, c)
 }
 
 // hostGraceExpired host 15 sn boyunca bağlanmadıysa display/play'e `changed` gönderir.
-func (h *Hub) hostGraceExpired(comp uuid.UUID) {
+// gen, zamanlayıcı kurulduğundaki kuşaktır; arada host gelip yeniden kopmuşsa geri çağrı bayattır.
+func (h *Hub) hostGraceExpired(comp uuid.UUID, gen uint64) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	c := h.channels[comp]
-	if h.closed || c == nil || c.hostTimer == nil {
+	if h.closed || c == nil || c.hostTimer == nil || c.hostGen != gen {
 		return
 	}
 	c.hostTimer = nil
+	c.hostGen = 0
 	if c.hosts == 0 {
 		h.broadcastLocked(c, Event{Kind: KindChanged, V: c.lastV}, nil)
 	}
@@ -310,6 +325,7 @@ func (h *Hub) publishLocked(comp uuid.UUID, v int64, immediate bool) {
 			c.flush.Stop()
 			c.flush = nil
 		}
+		c.flushGen = 0
 		c.pending = false
 		h.broadcastLocked(c, Event{Kind: KindChanged, V: c.lastV}, nil)
 		return
@@ -318,18 +334,24 @@ func (h *Hub) publishLocked(comp uuid.UUID, v int64, immediate bool) {
 		return
 	}
 	c.pending = true
-	c.flush = time.AfterFunc(h.cfg.Coalesce, func() { h.flushPending(comp) })
+	h.gen++
+	gen := h.gen
+	c.flushGen = gen
+	c.flush = time.AfterFunc(h.cfg.Coalesce, func() { h.flushPending(comp, gen) })
 }
 
-func (h *Hub) flushPending(comp uuid.UUID) {
+// flushPending birleştirme penceresini kapatır. gen eşleşmezse geri çağrı bayattır (pencere anında
+// bir yayınla iptal edilip yenisi açılmış): yeni pencere erken boşaltılmaz.
+func (h *Hub) flushPending(comp uuid.UUID, gen uint64) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	c := h.channels[comp]
-	if h.closed || c == nil || !c.pending {
+	if h.closed || c == nil || !c.pending || c.flushGen != gen {
 		return
 	}
 	c.pending = false
 	c.flush = nil
+	c.flushGen = 0
 	h.broadcastLocked(c, Event{Kind: KindChanged, V: c.lastV}, nil)
 	h.gcLocked(comp, c)
 }
