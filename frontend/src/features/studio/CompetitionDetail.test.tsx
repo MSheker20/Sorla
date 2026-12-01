@@ -184,14 +184,14 @@ describe('ayarlar', () => {
     expect(Object.keys(calls.find((c) => c.method === 'PATCH')?.body as object).sort()).toEqual(['description', 'players_enabled', 'title'])
   })
 
-  it('etap/grup/soru yer tutucu bağlantıları vardır', async () => {
-    mockApi(base('draft'))
+  it('etap/grup/soru bölümlerine bağlantılar vardır ve etap sayfası açılır', async () => {
+    mockApi(base('draft', { [`GET /competitions/${COMP_ID}/stages`]: () => [], 'GET /scoring-rules': () => ['fixed'] }))
     const user = userEvent.setup()
     renderStudio(URL)
     const nav = await screen.findByRole('navigation', { name: 'Yarışma içeriği' })
     expect(within(nav).getAllByRole('link')).toHaveLength(3)
     await user.click(within(nav).getByRole('link', { name: /Etaplar/ }))
-    expect(await screen.findByText('Bu bölüm sonraki sürümde gelecek.')).toBeInTheDocument()
+    expect(await screen.findByText('Henüz etap yok.')).toBeInTheDocument()
   })
 })
 

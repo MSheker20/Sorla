@@ -6,6 +6,18 @@
 
 ---
 
+## 2026-12-01 — Faz 2f-1: stüdyo etap, grup ve soru düzenleme arayüzü
+
+**Yapılanlar:** `/studio/competitions/:id/{stages,teams,questions}`: etap CRUD + yukarı/aşağı sıralama + ilerleme kuralı; grup CRUD + kimlik seçici (20 renk × 10 şekil × solid/ring), join_code, `rotate-code`, etaba atama, `withdraw`; soru editörü (çok dilli, pasaj, 2–6 şık, tek doğru, sayaçlar, duplicate, sıralama; oynanmış soru kilitli). 334 Vitest testi; gerçek backend'e karşı tarayıcıda soru listesi doğrulandı (oynanmış soru kilidi görüldü). `PUT /questions/:id` medya id'lerini ve şık id'lerini değiştirmeden geri gönderir.
+
+**Kararlar/sapmalar:** DESIGN §5.4'teki 500/200 karakter sınırı PC ile çelişiyordu → PC kazandı (280/140), DESIGN düzeltildi. Soru metni/şıklar tek satırlı (sunucu kontrol karakterini reddeder); yalnız pasaj ve açıklama satır sonu alır.
+
+**Açık:** medya yükleme (ses/görsel), kaydedilmemiş değişiklik uyarısı, grup logosu, soruyu başka etaba çoğaltma, önizleme paneli, cihaz listesi/iptali arayüzü. Eski `detail.soon`/`detail.coming_soon` çeviri anahtarları kullanılmıyor.
+
+**Sıradaki:** 2f-2 (CSV içe aktarma, indirmeler, yönetici hesapları) → opus ile 2a/2b-i güvenlik incelemesi.
+
+---
+
 ## 2026-12-01 — Faz 2e: stüdyo arayüzü, ilk dilim (giriş, kabuk, yarışmalar)
 
 **Yapılanlar:** admin oturumu (`sessionStorage` 'admin', JWT hiçbir yere yazılmaz; 401'de oturum temizlenir; 423 `account_locked` geri sayım), stüdyo kabuğu (üst çubuk, gezinme, skip link), yarışma listesi (durum süzgeci, imleçli sayfalama), oluşturma, ayarlar (live'da kilitli alanlar), yaşam döngüsü paneli (readiness, ready/draft/finish/archive, clone, host PIN, ABORT, `confirm_title` ile silme), hesap sayfası (parola değiştir, tüm oturumları iptal). 283 Vitest testi. Tarayıcıda gerçek yönetici girişiyle denendi (liste + detay). Gözle bulunan hata: skip link görünür kalıyordu → `sr-only` kalıbına çevrildi.

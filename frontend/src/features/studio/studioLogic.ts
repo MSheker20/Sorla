@@ -57,7 +57,7 @@ export type FieldKey = 'locales' | `title.${string}` | `description.${string}`
 /** Alan → i18n anahtarı soneki (`studio:form.error.<kod>`). */
 export type FieldErrors = Partial<Record<FieldKey, 'required' | 'too_long' | 'no_locale'>>
 
-function pick(map: Record<string, string>, locales: readonly string[]): LocalizedText {
+export function pick(map: Record<string, string>, locales: readonly string[]): LocalizedText {
   const out: LocalizedText = {}
   for (const loc of locales) {
     const v = (map[loc] ?? '').trim()

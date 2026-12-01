@@ -33,13 +33,20 @@ export function ConfirmInline({
   const triggerRef = useRef<HTMLButtonElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
 
+  // Açıkken tetikleyici düğüm sökülür; odak, kapandıktan sonra (düğüm yeniden bağlanınca) geri verilir.
+  const restoreFocus = useRef(false)
+
   useEffect(() => {
     if (open) cancelRef.current?.focus()
+    else if (restoreFocus.current) {
+      restoreFocus.current = false
+      triggerRef.current?.focus()
+    }
   }, [open])
 
   const close = (): void => {
+    restoreFocus.current = true
     setOpen(false)
-    triggerRef.current?.focus()
   }
 
   const triggerCls = variant === 'danger' ? btnDanger : variant === 'primary' ? btnPrimary : btnSecondary
@@ -80,7 +87,7 @@ export function ConfirmInline({
           disabled={pending}
           onClick={() => {
             onConfirm()
-            setOpen(false)
+            close()
           }}
         >
           {confirmLabel}

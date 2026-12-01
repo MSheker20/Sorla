@@ -1,3 +1,5 @@
+import type { QueryClient } from '@tanstack/react-query'
+
 import { apiRequest } from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
 import type {
@@ -9,7 +11,16 @@ import type {
   CompetitionPage,
   CompetitionPatchInput,
   CompetitionStatus,
+  Question,
+  QuestionInput,
   ReadinessReport,
+  Stage,
+  StageInput,
+  StagePatchInput,
+  StageTeam,
+  Team,
+  TeamInput,
+  TeamPatchInput,
 } from '@/api/types'
 
 /** Stüdyo sorgu anahtarları (CODING_RULES 7.3). */
@@ -20,6 +31,11 @@ export const studioKeys = {
   competitionList: (status: string) => ['studio', 'competitions', 'list', status] as const,
   competition: (id: string) => ['studio', 'competitions', 'detail', id] as const,
   readiness: (id: string) => ['studio', 'competitions', 'readiness', id] as const,
+  stages: (competitionId: string) => ['studio', 'stages', competitionId] as const,
+  scoringRules: () => ['studio', 'scoring-rules'] as const,
+  teams: (competitionId: string) => ['studio', 'teams', competitionId] as const,
+  stageTeams: (stageId: string) => ['studio', 'stage-teams', stageId] as const,
+  questions: (stageId: string) => ['studio', 'questions', stageId] as const,
 }
 
 // ---- Kimlik (PC §8.2) ----
@@ -144,4 +160,117 @@ export function lifecycleActionsFor(status: CompetitionStatus): LifecycleAction[
       return never
     }
   }
+}
+
+// ---- Etap (PC §8.4) ----
+
+const enc = encodeURIComponent
+
+export function listStages(competitionId: string): Promise<Stage[]> {
+  return apiRequest<Stage[]>(`/competitions/${enc(competitionId)}/stages`, { auth: 'admin' })
+}
+
+export function createStage(competitionId: string, input: StageInput): Promise<Stage> {
+  return apiRequest<Stage>(`/competitions/${enc(competitionId)}/stages`, { method: 'POST', auth: 'admin', body: input })
+}
+
+export function patchStage(id: string, patch: StagePatchInput): Promise<Stage> {
+  return apiRequest<Stage>(`/stages/${enc(id)}`, { method: 'PATCH', auth: 'admin', body: patch })
+}
+
+export function deleteStage(id: string): Promise<Record<string, never>> {
+  return apiRequest<Record<string, never>>(`/stages/${enc(id)}`, { method: 'DELETE', auth: 'admin' })
+}
+
+export function reorderStages(competitionId: string, stageIds: string[]): Promise<Stage[]> {
+  return apiRequest<Stage[]>(`/competitions/${enc(competitionId)}/stages/order`, {
+    method: 'PUT',
+    auth: 'admin',
+    body: { stage_ids: stageIds },
+  })
+}
+
+export function getScoringRules(): Promise<string[]> {
+  return apiRequest<string[]>('/scoring-rules', { auth: 'admin' })
+}
+
+// ---- Grup (PC §8.4). `join_code` yalnız ekranda gösterilir; loglanmaz. ----
+
+export function listTeams(competitionId: string): Promise<Team[]> {
+  return apiRequest<Team[]>(`/competitions/${enc(competitionId)}/teams`, { auth: 'admin' })
+}
+
+export function createTeam(competitionId: string, input: TeamInput): Promise<Team> {
+  return apiRequest<Team>(`/competitions/${enc(competitionId)}/teams`, { method: 'POST', auth: 'admin', body: input })
+}
+
+export function patchTeam(id: string, patch: TeamPatchInput): Promise<Team> {
+  return apiRequest<Team>(`/teams/${enc(id)}`, { method: 'PATCH', auth: 'admin', body: patch })
+}
+
+export function deleteTeam(id: string): Promise<Record<string, never>> {
+  return apiRequest<Record<string, never>>(`/teams/${enc(id)}`, { method: 'DELETE', auth: 'admin' })
+}
+
+export function rotateTeamCode(id: string): Promise<{ join_code: string }> {
+  return apiRequest<{ join_code: string }>(`/teams/${enc(id)}/rotate-code`, { method: 'POST', auth: 'admin' })
+}
+
+export function listStageTeams(stageId: string): Promise<StageTeam[]> {
+  return apiRequest<StageTeam[]>(`/stages/${enc(stageId)}/teams`, { auth: 'admin' })
+}
+
+export function setStageTeams(stageId: string, teamIds: string[]): Promise<StageTeam[]> {
+  return apiRequest<StageTeam[]>(`/stages/${enc(stageId)}/teams`, { method: 'PUT', auth: 'admin', body: { team_ids: teamIds } })
+}
+
+export function withdrawTeam(stageId: string, teamId: string, reason: string): Promise<StageTeam> {
+  return apiRequest<StageTeam>(`/stages/${enc(stageId)}/teams/${enc(teamId)}/withdraw`, {
+    method: 'POST',
+    auth: 'admin',
+    body: { reason },
+  })
+}
+
+// ---- Soru (PC §8.5) ----
+
+export function listQuestions(stageId: string): Promise<Question[]> {
+  return apiRequest<Question[]>(`/stages/${enc(stageId)}/questions`, { auth: 'admin' })
+}
+
+export function createQuestion(stageId: string, input: QuestionInput): Promise<Question> {
+  return apiRequest<Question>(`/stages/${enc(stageId)}/questions`, { method: 'POST', auth: 'admin', body: input })
+}
+
+export function updateQuestion(id: string, input: QuestionInput): Promise<Question> {
+  return apiRequest<Question>(`/questions/${enc(id)}`, { method: 'PUT', auth: 'admin', body: input })
+}
+
+export function deleteQuestion(id: string): Promise<Record<string, never>> {
+  return apiRequest<Record<string, never>>(`/questions/${enc(id)}`, { method: 'DELETE', auth: 'admin' })
+}
+
+export function reorderQuestions(stageId: string, questionIds: string[]): Promise<Question[]> {
+  return apiRequest<Question[]>(`/stages/${enc(stageId)}/questions/order`, {
+    method: 'PUT',
+    auth: 'admin',
+    body: { question_ids: questionIds },
+  })
+}
+
+export function duplicateQuestion(id: string): Promise<Question> {
+  return apiRequest<Question>(`/questions/${enc(id)}/duplicate`, { method: 'POST', auth: 'admin', body: {} })
+}
+
+/**
+ * İçerik değişince (etap/grup/soru) ilgili sorguları tazeler: hazırlık raporu ve yarışma (içerik
+ * değişince `ready` taslağa düşebilir) ile listelerdeki sayılar da etkilenir.
+ */
+export async function invalidateContent(qc: QueryClient, competitionId: string, keys: readonly (readonly unknown[])[]): Promise<void> {
+  await Promise.all([
+    ...keys.map((queryKey) => qc.invalidateQueries({ queryKey })),
+    qc.invalidateQueries({ queryKey: studioKeys.competition(competitionId) }),
+    qc.invalidateQueries({ queryKey: studioKeys.readiness(competitionId) }),
+    qc.invalidateQueries({ queryKey: studioKeys.competitionLists() }),
+  ])
 }

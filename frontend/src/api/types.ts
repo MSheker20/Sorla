@@ -489,3 +489,124 @@ export interface ReadinessReport {
   problems: ReadinessIssue[]
   warnings: ReadinessIssue[]
 }
+
+// ---- Stüdyo içerik: etap, grup, soru (backend/internal/controllers/studio_dto.go) ----
+
+export type StageStatus = 'pending' | 'live' | 'completed'
+
+export interface Stage {
+  id: Uuid
+  competition_id: Uuid
+  position: number
+  title: LocalizedText
+  /** null: yarışmadan miras. */
+  answer_mode: AnswerMode | null
+  scoring_rule: string
+  /** null: bu etaptan ilerleme yok. */
+  advance_count: number | null
+  carry_points: boolean
+  status: StageStatus
+  completed_at: Timestamp | null
+  question_count: number
+  team_count: number
+  created_at: Timestamp
+  updated_at: Timestamp
+}
+
+export interface StageInput {
+  title: LocalizedText
+  answer_mode?: AnswerMode | null
+  scoring_rule?: string
+  advance_count?: number | null
+  carry_points?: boolean
+}
+
+export type StagePatchInput = Partial<StageInput>
+
+/** Yönetici ucundaki grup: `join_code` yalnız stüdyoda görünür (PC §3.6). */
+export interface Team {
+  id: Uuid
+  competition_id: Uuid
+  name: LocalizedText
+  color: string
+  shape: string
+  fill: string
+  logo_asset_id: Uuid | null
+  join_code: string
+  join_code_rotated_at: Timestamp
+  /** Yalnız `GET /competitions/:id/teams` ve grup yazma yanıtlarında. */
+  device_count?: number
+  created_at: Timestamp
+  updated_at: Timestamp
+}
+
+export interface TeamInput {
+  name: LocalizedText
+  color?: string
+  shape?: string
+  fill?: string
+}
+
+export type TeamPatchInput = Partial<TeamInput>
+
+export type StageTeamStatus = 'active' | 'withdrawn' | 'advanced' | 'eliminated'
+
+export interface StageTeam {
+  id: Uuid
+  stage_id: Uuid
+  team_id: Uuid
+  position: number
+  status: StageTeamStatus
+  entry: 'manual' | 'advanced'
+  final_rank: number | null
+  team: Team
+}
+
+export interface QuestionOption {
+  id: Uuid
+  position: number
+  text: LocalizedText
+  /** Yalnız yönetici ucunda görünür; play/display/host tiplerinde yoktur. */
+  is_correct: boolean
+  audio_asset_id: Uuid | null
+}
+
+export interface Question {
+  id: Uuid
+  stage_id: Uuid
+  position: number
+  type: string
+  text: LocalizedText
+  passage: LocalizedText
+  explanation: LocalizedText
+  time_limit_sec: number
+  points: number
+  answer_mode: AnswerMode | null
+  audio_asset_id: Uuid | null
+  image_asset_id: Uuid | null
+  played: boolean
+  options: QuestionOption[]
+  created_at: Timestamp
+  updated_at: Timestamp
+}
+
+export interface QuestionOptionInput {
+  id?: Uuid
+  text: LocalizedText
+  is_correct: boolean
+  audio_asset_id?: Uuid | null
+}
+
+/** PUT tam değiştirmedir: medya kimlikleri gönderilmezse temizlenir. */
+export interface QuestionInput {
+  type?: string
+  text: LocalizedText
+  passage?: LocalizedText
+  explanation?: LocalizedText
+  time_limit_sec?: number
+  points?: number
+  answer_mode?: AnswerMode | null
+  audio_asset_id?: Uuid | null
+  image_asset_id?: Uuid | null
+  options: QuestionOptionInput[]
+}

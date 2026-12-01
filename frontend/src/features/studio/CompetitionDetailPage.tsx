@@ -77,7 +77,6 @@ export default function CompetitionDetailPage(): JSX.Element {
         {SECTIONS.map((s) => (
           <Link key={s} to={`/studio/competitions/${c.id}/${s}`} className={btnSecondary}>
             {t(`detail.section.${s}`)}
-            <span className="text-xs text-ink-muted">{t('detail.soon')}</span>
           </Link>
         ))}
       </nav>
