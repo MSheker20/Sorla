@@ -12,7 +12,7 @@
 
 **Kararlar:** `ready` yarışmada etap/grup/soru/şık/etap-grup/başlık/içerik dili düzenlemesi yarışmayı `draft`'a düşürür (PIN, açıklama, tema, answer_mode, players_enabled düşürmez); clone'da `withdrawn` manual StageTeam kopyalanmaz.
 
-**Açık:** `finalize` son etapta yarışmayı `finished` yapmıyor (PC §4.3 "Son etapsa yarışma → finished") — düzeltilecek; admin `host-sessions`/`display-keys` uçları yok.
+**Not:** ajan "`finalize` yarışmayı `finished` yapmıyor" dedi; kodu okudum, `runFinalize` son etapta `SetCompetitionStatus(finished)` yapıyor (yanlış alarm). **Açık:** admin `host-sessions`/`display-keys` uçları yok.
 
 ---
 
