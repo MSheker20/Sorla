@@ -75,14 +75,33 @@ afterEach(() => {
 })
 
 describe('play duyuruları', () => {
-  it('yeni soru görününce duyurur', () => {
-    const { container } = render(ui(makeState('question_shown', {}, null), Date.now()))
+  it('yeni soru görününce duyurur; ilk karede (sayfa yenileme) sessizdir', () => {
+    const { container, rerender } = render(ui(makeState('lobby', { question: undefined }, null), Date.now()))
+    expect(spoken(container)).toBe('')
+    rerender(ui(makeState('question_shown', {}, null), Date.now()))
     expect(spoken(container)).toBe('New question, 2 of 5')
+    const reload = render(ui(makeState('answering'), Date.now()))
+    expect(spoken(reload.container)).toBe('')
+  })
+
+  it('players_disabled iken hiçbir şey duyurulmaz', () => {
+    const disabled = (status: string, over: Partial<PlayState> = {}, rem: number | null = null): PlayState => {
+      const s = makeState(status, over, rem)
+      return { ...s, session: s.session === null ? null : { ...s.session, players_disabled: true } }
+    }
+    const { container, rerender } = render(ui(disabled('lobby', { question: undefined }), Date.now()))
+    rerender(ui(disabled('question_shown'), Date.now()))
+    expect(spoken(container)).toBe('')
+    rerender(ui(disabled('answering', {}, 20_000), Date.now()))
+    expect(spoken(container)).toBe('')
+    rerender(ui(disabled('revealed', { my_delta: 10 }), Date.now()))
+    expect(spoken(container)).toBe('')
   })
 
   it('geri sayım yalnız 10 sn, 5 sn eşiğinde ve süre bitince konuşur; her saniye değil', () => {
     const { container } = render(ui(makeState('answering', {}, 12_000), Date.now()))
     const heard: string[] = [spoken(container)]
+    expect(heard).toEqual([''])
     for (let i = 0; i < 12; i++) {
       act(() => {
         vi.advanceTimersByTime(1000)
@@ -90,7 +109,7 @@ describe('play duyuruları', () => {
       const now = spoken(container)
       if (heard[heard.length - 1] !== now) heard.push(now)
     }
-    expect(heard).toEqual(['New question, 2 of 5', '10 seconds left', '5 seconds left', 'Time is up'])
+    expect(heard).toEqual(['', '10 seconds left', '5 seconds left', 'Time is up'])
   })
 
   it('cevap açılınca doğru cevabın puanını söyler', () => {

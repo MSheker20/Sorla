@@ -8,7 +8,8 @@ import { freshSeed, newScreen } from './helpers.ts'
 async function tabTo(page: Page, name: string, max = 60): Promise<void> {
   const target = page.getByRole('button', { name, exact: true })
   for (let i = 0; i < max; i++) {
-    if (await target.evaluate((el) => el === document.activeElement).catch(() => false)) return
+    // Düğme DOM'da yokken evaluate eylem zaman aşımı boyunca bekler; önce varlığı denetlenir.
+    if ((await target.count()) > 0 && (await target.evaluate((el) => el === document.activeElement).catch(() => false))) return
     await page.keyboard.press('Tab')
   }
   throw new Error(`"${name}" düğmesine Tab ile ulaşılamadı`)

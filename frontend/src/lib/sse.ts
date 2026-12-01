@@ -17,6 +17,18 @@ export const STREAM_LIMIT_MAX_MS = 60_000
 const JITTER = 0.2
 /** Bundan kısa yaşayan temiz kapanış "ömür sonu" sayılmaz; geri çekilme uygulanır. */
 const MIN_HEALTHY_STREAM_MS = 1_000
+/**
+ * Görünür olma / `online` anında açık akış ancak bundan uzun süredir bayt (ping dahil, 20 sn'de bir)
+ * görmediyse şüpheli sayılıp yeniden kurulur; aksi hâlde yalnızca durum yenilenir.
+ */
+export const SSE_SUSPECT_IDLE_MS = SSE_IDLE_TIMEOUT_MS / 2
+/** Bundan uzun gizli kalan sekmenin akışı (bayt görse de) görünür olunca yeniden kurulur (PC E11). */
+export const SSE_LONG_HIDDEN_MS = SSE_IDLE_TIMEOUT_MS
+/**
+ * Görünürlük olayının geri çekilme beklemesini erken bitirebilmesi için son denemeden bu yana
+ * geçmesi gereken alt sınır: sekmeyi açıp kapatmak kapalı sunucuya art arda deneme yaptırmaz.
+ */
+export const SSE_KICK_MIN_INTERVAL_MS = 2_000
 
 export interface SseMessage {
   event: string
@@ -107,7 +119,11 @@ export interface SseOptions {
   role: SessionRole
   /** Her `changed` olayında (v aynı olsa bile). */
   onChanged: (v: number) => void
-  /** Akış (yeniden) açıldığında; çağıran durum ucunu çekerek kaçırılan olayı telafi eder. */
+  /**
+   * Akış (yeniden) açıldığında; çağıran durum ucunu çekerek kaçırılan olayı telafi eder. Sağlıklı
+   * akış korunurken sekme görünür olduğunda ya da `online` geldiğinde de (durum yenileme) çağrılır;
+   * bu yüzden idempotent olmalıdır.
+   */
   onOpen?: () => void
   /** Akış kopunca / bağlanma denemesi sürerken. */
   onDisconnect?: () => void
@@ -170,10 +186,18 @@ export function startSse(opts: SseOptions): () => void {
   let abortCurrent = null as (() => void) | null
   /** Bekleyen geri çekilmeyi hemen bitirir; bekleme yoksa null. */
   let wakeWait = null as (() => void) | null
-  /** Görünür olma / ağ geri gelme: geri çekilmesiz hemen yeniden bağlan (PC E11). */
+  /** Süren bekleme 503 `stream_limit` beklemesi mi (görünürlük/ağ olayları kısaltmaz). */
+  let waitIsLimit = false
+  /** Şüpheli akış görünürlük/ağ olayıyla kesildi: geri çekilmesiz hemen yeniden bağlan (PC E11). */
   let kicked = false
+  /** Son bağlanma denemesinin başlangıcı (görünürlük alt sınırı için). */
+  let lastAttemptAt = 0
+  /** Akış açık (yanıt başlıkları geldi) mı ve son bayt ne zaman görüldü. */
+  let streamOpen = false
+  let lastByteAt = 0
 
-  function wait(ms: number): Promise<void> {
+  function wait(ms: number, isLimit = false): Promise<void> {
+    waitIsLimit = isLimit
     return new Promise((resolve) => {
       if (root.signal.aborted) {
         resolve()
@@ -193,17 +217,36 @@ export function startSse(opts: SseOptions): () => void {
   }
 
   /**
-   * Sekme yeniden görünür olunca ya da ağ geri gelince akış yeniden kurulur (PC E11): telefon
-   * kilitliyken bağlantı sessizce ölmüş olabilir; 45 sn beklemek yerine hemen bağlanılır ve
-   * onOpen ile durum çekilir. Geri çekilme sayaçları sıfırlanır.
+   * Sekme yeniden görünür olunca ya da ağ geri gelince (PC E11). Telefon kilitliyken akış sessizce
+   * ölmüş olabilir; ama sağlıklı akışı koparmak her sekme dönüşünde "yeniden bağlanıyor" gösterir.
+   * - Geri çekilme beklemesi sürüyorsa: `online` sayaçları sıfırlayıp hemen uyandırır; görünürlük
+   *   yalnızca son denemeden `SSE_KICK_MIN_INTERVAL_MS` geçtiyse uyandırır ve sayacı sıfırlamaz
+   *   (kapalı sunucuya art arda deneme olmaz). `stream_limit` beklemesi kısaltılmaz.
+   * - Akış açık ve şüpheliyse (uzun sessizlik ya da uzun gizlilik) kesilip hemen yeniden kurulur.
+   * - Akış açık ve sağlıklıysa korunur; yalnızca onOpen ile durum yenilenir.
+   * - Bağlanma denemesi sürüyorsa bir şey yapılmaz (boşta sayacı onu sınırlar).
    */
-  function kick(): void {
+  function kick(source: 'visible' | 'online', hiddenMs: number): void {
     if (root.signal.aborted) return
-    kicked = true
-    attempt = 0
-    limitAttempt = 0
-    if (wakeWait !== null) wakeWait()
-    else abortCurrent?.()
+    const now = Date.now()
+    if (wakeWait !== null) {
+      if (waitIsLimit) return
+      if (source === 'online') {
+        attempt = 0
+        limitAttempt = 0
+        wakeWait()
+      } else if (now - lastAttemptAt >= SSE_KICK_MIN_INTERVAL_MS) {
+        wakeWait()
+      }
+      return
+    }
+    if (!streamOpen || abortCurrent === null) return
+    if (now - lastByteAt > SSE_SUSPECT_IDLE_MS || hiddenMs >= SSE_LONG_HIDDEN_MS) {
+      kicked = true
+      abortCurrent()
+      return
+    }
+    opts.onOpen?.()
   }
 
   function revoke(reason: string): void {
@@ -235,6 +278,7 @@ export function startSse(opts: SseOptions): () => void {
       idle = setTimeout(abortConn, SSE_IDLE_TIMEOUT_MS)
     }
     const startedAt = Date.now()
+    lastAttemptAt = startedAt
     let openedAt = null as number | null
     try {
       armIdle()
@@ -252,6 +296,8 @@ export function startSse(opts: SseOptions): () => void {
       if (!res.ok || res.body === null) return { kind: 'error' }
 
       openedAt = Date.now()
+      lastByteAt = openedAt
+      streamOpen = true
       opts.onOpen?.()
       const revokedBox: { reason: string | null } = { reason: null }
       const parser = createSseParser((msg) => {
@@ -267,6 +313,7 @@ export function startSse(opts: SseOptions): () => void {
       for (;;) {
         const { done, value } = await reader.read()
         if (done) break
+        lastByteAt = Date.now()
         armIdle()
         parser.push(decoder.decode(value, { stream: true }))
         if (revokedBox.reason !== null) {
@@ -283,6 +330,7 @@ export function startSse(opts: SseOptions): () => void {
       return { kind: 'error' }
     } finally {
       if (idle !== null) clearTimeout(idle)
+      streamOpen = false
       if (abortCurrent === abortConn) abortCurrent = null
       root.signal.removeEventListener('abort', abortConn)
       conn.abort()
@@ -313,7 +361,7 @@ export function startSse(opts: SseOptions): () => void {
         continue
       }
       if (outcome.kind === 'stream_limit') {
-        await wait(streamLimitDelay(limitAttempt++, random))
+        await wait(streamLimitDelay(limitAttempt++, random), true)
       } else {
         await wait(backoffDelay(attempt++, random))
       }
@@ -324,20 +372,22 @@ export function startSse(opts: SseOptions): () => void {
   const visibility =
     opts.visibilityTarget !== undefined ? opts.visibilityTarget : typeof document === 'undefined' ? null : document
   const network = opts.networkTarget !== undefined ? opts.networkTarget : typeof window === 'undefined' ? null : window
-  let wasHidden = visibility?.visibilityState === 'hidden'
+  /** Sekmenin gizlendiği an; görünürse null. Başlangıçta gizliyse süresi bilinmez, uzun sayılır. */
+  let hiddenAt = visibility?.visibilityState === 'hidden' ? -Infinity : null
   const onVisibility = (): void => {
     if (visibility === null) return
     if (visibility.visibilityState === 'hidden') {
-      wasHidden = true
+      hiddenAt ??= Date.now()
       return
     }
-    if (wasHidden) {
-      wasHidden = false
-      kick()
+    if (hiddenAt !== null) {
+      const hiddenMs = Date.now() - hiddenAt
+      hiddenAt = null
+      kick('visible', hiddenMs)
     }
   }
   const onOnline = (): void => {
-    kick()
+    kick('online', 0)
   }
   visibility?.addEventListener('visibilitychange', onVisibility)
   network?.addEventListener('online', onOnline)

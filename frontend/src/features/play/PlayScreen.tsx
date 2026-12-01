@@ -23,9 +23,10 @@ interface PlayScreenProps {
 
 const QUESTION_STATUSES = new Set(['question_shown', 'answering', 'paused', 'locked', 'revealed'])
 
+/** Görsel mesaj; canlı bölge değildir (konuşmayı tek bölge olan LiveAnnouncer yapar). */
 function Message({ title, children }: { title: string; children?: ReactNode }): JSX.Element {
   return (
-    <section className="flex flex-col gap-4" role="status" aria-live="polite">
+    <section className="flex flex-col gap-4">
       <p className="border-ink bg-paper-2 p-4 text-xl font-bold" style={{ borderWidth: 'var(--bw-2)' }}>
         {title}
       </p>

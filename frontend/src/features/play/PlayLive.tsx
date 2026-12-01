@@ -25,9 +25,16 @@ export function PlayLive({ onRevoked }: PlayLiveProps): JSX.Element {
   // oturum diline döner (PC §10.3).
   const live = usePlayState(currentLanguage(i18n))
   // Dil değişince sorgu anahtarı değişir; yeni yanıt gelene dek önceki durum ekranda kalır.
-  const [last, setLast] = useState<PlayState | undefined>(live.data)
-  if (live.data !== undefined && live.data !== last) setLast(live.data)
-  const data = live.data ?? last
+  // Gösterilen veri ile çapası (receivedAt) birlikte tutulur: eski veri gösterilirken yeni sorgunun
+  // dataUpdatedAt'i (0) çapa olursa geri sayım sahte "süre doldu"ya düşer.
+  const [last, setLast] = useState<{ data: PlayState; receivedAt: number } | undefined>(
+    live.data === undefined ? undefined : { data: live.data, receivedAt: live.receivedAt },
+  )
+  if (live.data !== undefined && (last === undefined || live.data !== last.data || live.receivedAt !== last.receivedAt)) {
+    setLast({ data: live.data, receivedAt: live.receivedAt })
+  }
+  const data = live.data ?? last?.data
+  const receivedAt = live.data === undefined ? (last?.receivedAt ?? live.receivedAt) : live.receivedAt
   const [offline, setOffline] = useState(false)
   useThemeOverride(live.data?.theme)
 
@@ -59,5 +66,5 @@ export function PlayLive({ onRevoked }: PlayLiveProps): JSX.Element {
       </main>
     )
   }
-  return <PlayScreen state={data} offline={offline} receivedAt={live.receivedAt} />
+  return <PlayScreen state={data} offline={offline} receivedAt={receivedAt} />
 }

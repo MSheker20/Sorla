@@ -85,9 +85,12 @@ export function playAnnouncement(
 ): { announcement: Announcement | null; timeUpSaid: boolean } {
   const timeUpSaid = next.timeUpSaid
   const status = next.status
-  if (status === null) return { announcement: null, timeUpSaid }
+  // İlk karede (sayfa yenileme) ve yarışmacı ekranı kapalıyken konuşulmaz; özet yine de izlenir.
+  if (status === null || prev === null || state.session?.players_disabled === true) {
+    return { announcement: null, timeUpSaid }
+  }
 
-  if (next.sqId !== null && next.sqId !== (prev?.sqId ?? null)) {
+  if (next.sqId !== null && next.sqId !== prev.sqId) {
     if (status === 'revealed') return { announcement: resultAnnouncement(state), timeUpSaid }
     const q = state.question
     return {
@@ -97,7 +100,7 @@ export function playAnnouncement(
     }
   }
 
-  if (prev !== null && prev.status !== status) {
+  if (prev.status !== status) {
     if (status === 'answering') return { announcement: { key: 'announce.timer_started' }, timeUpSaid }
     if (status === 'locked') {
       if (timeUpSaid) return { announcement: null, timeUpSaid }
@@ -108,7 +111,7 @@ export function playAnnouncement(
     return { announcement: null, timeUpSaid }
   }
 
-  if (prev !== null && prev.sqId === next.sqId) {
+  if (prev.sqId === next.sqId) {
     const tick = timerAnnouncement(prev.secs, next.secs)
     if (tick?.kind === 'time_up') return { announcement: { key: 'announce.time_up' }, timeUpSaid: true }
     if (tick?.kind === 'remaining') {

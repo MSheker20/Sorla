@@ -6,6 +6,19 @@
 
 ---
 
+## 2026-12-01 — Faz 4 inceleme düzeltmeleri
+
+İki paralel inceleme (Go: opus, React/TS: sonnet) sonrası **yüksek + orta** bulgular düzeltildi:
+- **Hub (yüksek, Faz 4 öncesinden):** `Subscribe` kanalı elemeden önce alıyordu; `MaxPerToken` elemesi kanalın son abonesini düşürünce kanal GC'lenir, yeni abone silinmiş kanala eklenirdi → yeniden bağlanan display/play hiç olay almazdı. Eleme kanal alımından önceye taşındı; `hub_pertoken_test.go` (3 test eski kodda kırmızı).
+- **Play dil değişimi (yüksek):** yeni sorgu yüklenirken eski veri + `receivedAt=0` → sahte "Süre doldu" ve kilitli şıklar. Veri ve `receivedAt` birlikte tutulur.
+- **`sse.ts` `kick()` (orta):** sağlıklı bağlantıyı artık koparmaz (yalnız durum yeniler); şüpheli (22,5 sn sessiz / ≥45 sn gizli) bağlantıda yeniden kurar; sunucu kapalıyken görünürlük olayları geri çekilmeyi atlatmaz (≥2 sn aralık).
+- **Play duyuruları (orta):** `Message` canlı bölge değil (tek bölge LiveAnnouncer); `players_disabled` iken ve ilk karede (yenileme) sessiz.
+- **e2e:** `reconnect.spec.ts` yeniden yazıldı (route.abort + sunucu tarafı elenme ile kopma, sabit bekleme yok; banner ve soru `expect` ile beklenir); `tabTo` eksik düğmede 90 sn beklemez.
+**Doğrulama:** tsc, lint, Vitest 491, backend `-race` (realtime, repository), e2e 9/9.
+**Bilerek bırakılan (düşük):** eşik duyurusu tekrarı, display `timeUpFor`, LiveAnnouncer `lang`, QuestionPanel metin karşılaştırması, TR ±, FitToHeight kırpma uyarısı, `useFullscreen` IME, ping verify log seli + çift log, `sseVerifyTimeout` paket değişkeni, `notifier`→`repository` bağımlılığı, `MaxStreams` kontrolünün eleme öncesi olması (genel sınıra dayanıkken aynı anahtarla yeniden bağlanma reddedilir).
+
+---
+
 ## 2026-12-01 — Faz 4: kalan boşlukların kapanışı
 
 - **`?lang=de` → 400:** şartnameyle tutarlı (PC §2: dil kümesi `tr`/`en`, başka anahtar 400); §10.3'ün "yok sayılır" kuralı yalnız `content_locales` dışındaki tr/en içindir ve uygulanmıştı. Değişiklik yok; önceki "açık" notu yanlış okumaydı.

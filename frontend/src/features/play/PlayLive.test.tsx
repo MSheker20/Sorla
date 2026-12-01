@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -70,7 +70,46 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+function answeringState(): PlayState {
+  const base = playState('answering', 2)
+  return {
+    ...base,
+    session: base.session === null ? null : { ...base.session, remaining_ms: 20_000 },
+    question: {
+      sq_id: 'sq1',
+      ordinal: 1,
+      total: 5,
+      text: { text: 'Q?', locale: 'en' },
+      options: [
+        { id: 'o1', label: 'A', text: { text: 'One', locale: 'en' } },
+        { id: 'o2', label: 'B', text: { text: 'Two', locale: 'en' } },
+      ],
+      can_answer: true,
+    },
+  }
+}
+
 describe('PlayLive', () => {
+  it('dil değişiminde yeni yanıt gelene dek eski veri eski receivedAt ile gösterilir: sahte "Süre doldu" yok, şıklar açık, gerçek süre bitişi duyurulur', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'))
+    const data = answeringState()
+    usePlayStateMock.mockReturnValue(live({ data, receivedAt: Date.now() }))
+    const view = render(ui(vi.fn()))
+    const spoken = (): string => view.container.querySelector('.sr-only[aria-live="polite"]')?.textContent ?? ''
+    // Dil değişti: yeni sorgu henüz yanıtsız (data undefined, dataUpdatedAt 0).
+    usePlayStateMock.mockReturnValue(live({ data: undefined, isPending: true, receivedAt: 0 }))
+    view.rerender(ui(vi.fn()))
+    expect(spoken()).not.toBe('Time is up')
+    const group = screen.getByRole('group', { name: 'Answer options' })
+    for (const b of within(group).getAllByRole('button')) expect(b).toHaveAttribute('aria-disabled', 'false')
+    // Gerçek süre bitişi (eski çapadan 20 sn) yine duyurulur.
+    act(() => {
+      vi.advanceTimersByTime(21_000)
+    })
+    expect(spoken()).toBe('Time is up')
+  })
+
   it('veri gelene kadar yükleniyor durumu gösterir', () => {
     usePlayStateMock.mockReturnValue(live())
     render(ui(vi.fn()))

@@ -277,6 +277,13 @@ describe('durum ekranları', () => {
     expect(screen.queryByText('Stage result')).not.toBeInTheDocument()
   })
 
+  it('Message canlı bölge değildir: finished/aborted ekranında role=status ve aria-live metni yok (tek bölge LiveAnnouncer)', () => {
+    renderScreen(makeState({ status: 'aborted', question: undefined }))
+    const title = screen.getByText('Session ended')
+    expect(title.closest('[role="status"]')).toBeNull()
+    expect(title.closest('[aria-live]')).toBeNull()
+  })
+
   it('aborted: puan gösterilmez', () => {
     renderScreen(makeState({ status: 'aborted', question: undefined }))
     expect(screen.getByText('Session ended')).toBeInTheDocument()

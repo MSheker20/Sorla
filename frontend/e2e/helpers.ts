@@ -16,7 +16,11 @@ export function seed(): { competitionId: string; pin: string; codes: string[] } 
   return { competitionId, pin, codes: JSON.parse(codes) as string[] }
 }
 
-/** Durumu değiştiren testler için kendi yarışması (full-flow'daki ortak yarışmaya dokunmaz). */
+/**
+ * Durumu değiştiren testler için yeni bir demo yarışması üretir. Dikkat: mevcut "Sorla Demo"
+ * yarışmasını yeniden adlandırır (ona bağlı testlerin elindeki kimlikler geçerli kalır ama başlıkla
+ * aranırsa bulunamaz); yalnız yeni üretilen yarışma bu testin kendisinindir.
+ */
 export function freshSeed(): SeedInfo {
   // seed idempotenttir (başlığa göre bulur); mevcut demoyu yeniden adlandırınca yenisini üretir.
   // Yalnız e2e test-db'sine dokunur (sorla-test-db, tmpfs).
