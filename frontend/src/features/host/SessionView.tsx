@@ -34,6 +34,8 @@ export function SessionView({ state, receivedAt, locales, runner, connected }: S
   if (session === null) return null
 
   const shownMs = session.status === 'answering' ? remaining : session.remaining_ms
+  // Okuma sırası PC §3.1: oturum içerik dili → yarışmanın varsayılan dili → arayüz/sabit sıra.
+  const contentLocales = [session.content_locale, ...(session.default_locale === undefined ? [] : [session.default_locale]), ...locales]
   const tie = state.results?.tie ?? null
   const question = state.question
 
@@ -44,7 +46,7 @@ export function SessionView({ state, receivedAt, locales, runner, connected }: S
           <QuestionPreview
             key={`${question.sq_id}:${session.status}`}
             question={question}
-            locales={[session.content_locale, ...locales]}
+            locales={contentLocales}
             optionCounts={state.option_counts}
           />
         )}
@@ -90,7 +92,7 @@ export function SessionView({ state, receivedAt, locales, runner, connected }: S
             key={`${question.sq_id}:${session.status}`}
             session={session}
             question={question}
-            locales={[session.content_locale, ...locales]}
+            locales={contentLocales}
             runner={runner}
             connected={connected}
           />

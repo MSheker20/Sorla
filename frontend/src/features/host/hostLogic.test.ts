@@ -50,3 +50,10 @@ describe('yardımcılar', () => {
     expect(formatClock(-5)).toBe('00:00')
   })
 })
+
+describe('pickText varsayılan dil sırası', () => {
+  it('istenen dil boşsa sıradaki dolu dilden alır', () => {
+    expect(pickText({ tr: '', en: 'Hello', de: 'Hallo' }, ['tr', 'en'])).toBe('Hello')
+    expect(pickText({ tr: '', en: 'Hello' }, ['en', 'tr'])).toBe('Hello')
+  })
+})

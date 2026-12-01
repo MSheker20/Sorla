@@ -6,6 +6,17 @@
 
 ---
 
+## 2026-12-01 — Faz 4: kalan boşlukların kapanışı
+
+- **`?lang=de` → 400:** şartnameyle tutarlı (PC §2: dil kümesi `tr`/`en`, başka anahtar 400); §10.3'ün "yok sayılır" kuralı yalnız `content_locales` dışındaki tr/en içindir ve uygulanmıştı. Değişiklik yok; önceki "açık" notu yanlış okumaydı.
+- **Host fallback:** `SessionView` okuma sırası oturum içerik dili → yarışmanın `default_locale`'ü → arayüz/sabit sıra.
+- **Yeniden bağlanma e2e** (`e2e/reconnect.spec.ts`): play çevrimdışıyken host soru gösterir; 4 sn kopukluktan sonra ağ dönünce soru ≤ 3,5 sn'de görünür (geri çekilme tavanı 8 sn; `online` olayı yeniden kurar).
+- **p95 yeniden ölçüldü** (havuz/log/hub değişikliklerinden sonra; yerel ikili + Docker Postgres, 20 grup × 10 tur): cevap POST p50 14,0 / **p95 16,8** / p99 18,0 ms (önceki ölçüm p95 41–49 ms), hata 0, SSE kopma-toparlanma doğrulandı. Sınır: API Docker içinde değil.
+- **Lighthouse:** CI'da main'e her push'ta çalışır (a11y ≥ 0,95 ve CLS hata; perf/LCP uyarı). Yerel ölçüm `/play`: perf 0,92, LCP 2,9 sn (simulated slow 4G; LCP öğesi giriş alanı yer tutucusu, %84 render gecikmesi = JS/CSS). LCP uyarı eşiği 2,5 → 3,0 sn'ye çekildi; iyileştirme için seçenek: host/display çevirilerini de rota ile tembel yüklemek.
+- **Doğrulanmadı:** GitHub Actions'ın gerçekten çalışması (YAML GitHub'da denenmedi); VoiceOver/NVDA; gerçek cihaz ağında LCP.
+
+---
+
 ## 2026-12-01 — Faz 4: çoğul kuralları (i18next plural)
 
 Sayılı metinler `_one`/`_other` anahtarlarına geçti (host, play, display, studio; ~25 anahtar). Düzeltilen hatalar: "1 seconds left" (play/host/display süre duyuruları), "team(s)/device(s)/question(s)" kalıpları, studio `problems_title` EN cümlesi. Birden çok sayı içeren cümleler (etap sayıları, soru meta satırı, tie_slots, import özeti) parça başına ayrı çoğul anahtarla kuruldu ve kodda birleştirilir. TR'de rakamdan sonra isim çoğul almaz: `_one` ve `_other` aynı metin. `i18n/plural.test.ts`: "(s)" yasağı, `_one`/`_other` eşliği, EN 1/2 ve TR 1/5 örnekleri. Doğrulama: tsc, lint, Vitest 482, e2e 8/8.

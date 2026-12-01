@@ -76,9 +76,10 @@ jobs:
       - name: Paket bütçesi (giriş JS gzip < 150 KB)
         run: npm run check:budget
 
-  # İsteğe bağlı: elle tetiklenir (workflow_dispatch, lighthouse=true). Zorunlu kapı değildir.
+  # main'e her push'ta ve elle (workflow_dispatch, lighthouse=true) çalışır. Yalnız erişilebilirlik ve CLS
+  # eşikleri hata verir; performans/LCP eşikleri uyarıdır (bkz. frontend/lighthouserc.json).
   lighthouse:
-    if: github.event_name == 'workflow_dispatch' && inputs.lighthouse
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.lighthouse)
     needs: frontend
     runs-on: ubuntu-latest
     defaults:
