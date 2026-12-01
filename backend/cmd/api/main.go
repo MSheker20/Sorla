@@ -23,6 +23,7 @@ import (
 	"github.com/MSheker20/Sorla/backend/internal/realtime"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
 	"github.com/MSheker20/Sorla/backend/internal/services"
+	"github.com/MSheker20/Sorla/backend/pkg/mediaproc"
 	"github.com/gin-gonic/gin"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -54,9 +55,10 @@ func main() {
 	}
 }
 
-// initDB şemayı kurar ve süresi dolan answering oturumlarını kurtarır (PC §4.5). Başarısızsa
-// (veritabanı henüz yok) false döner; hata loglanır.
-func initDB(ctx context.Context, gdb *gorm.DB, game *services.Game) bool {
+// initDB şemayı kurar, süresi dolan answering oturumlarını kurtarır (PC §4.5) ve (medya etkinse)
+// yetim dosya temizliğini bir kez çalıştırır (PC §3.10). Başarısızsa (veritabanı henüz yok) false
+// döner; hata loglanır.
+func initDB(ctx context.Context, gdb *gorm.DB, game *services.Game, media *services.Media) bool {
 	if err := models.Migrate(gdb); err != nil {
 		slog.Warn("database migration failed; will retry", "err", err)
 		return false
@@ -65,12 +67,22 @@ func initDB(ctx context.Context, gdb *gorm.DB, game *services.Game) bool {
 		slog.Warn("timer recovery failed; will retry", "err", err)
 		return false
 	}
+	if media != nil {
+		// Temizlik hatası açılışı engellemez: medya sunumu ve yükleme yine çalışır.
+		rep, err := media.CleanupOrphans(ctx)
+		if err != nil {
+			slog.Warn("media orphan cleanup failed", "err", err)
+		} else {
+			slog.Info("media orphan cleanup", "removed_files", rep.RemovedFiles, "removed_temps", rep.RemovedTemps,
+				"unknown", rep.Unknown, "failed", rep.Failed, "missing_on_disk", rep.MissingOnDisk)
+		}
+	}
 	slog.Info("database ready")
 	return true
 }
 
 // retryInitDB veritabanı gelene kadar 5 sn arayla initDB'yi dener.
-func retryInitDB(ctx context.Context, gdb *gorm.DB, game *services.Game) {
+func retryInitDB(ctx context.Context, gdb *gorm.DB, game *services.Game, media *services.Media) {
 	t := time.NewTicker(5 * time.Second)
 	defer t.Stop()
 	for {
@@ -78,7 +90,7 @@ func retryInitDB(ctx context.Context, gdb *gorm.DB, game *services.Game) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if initDB(ctx, gdb, game) {
+			if initDB(ctx, gdb, game, media) {
 				return
 			}
 		}
@@ -156,10 +168,12 @@ func run() error {
 		access := services.NewAccess(store, nil).WithPINPolicy(services.PINPolicy{IPMaxFailures: cfg.HostPINIPMaxFailures,
 			MaxFailures: cfg.HostPINMaxFailures, LockFor: cfg.HostPINLockFor})
 		studio := services.NewStudio(services.StudioOptions{Store: store, Access: access, Notifier: notifier})
-		deps = &controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio, Limiter: middleware.NewLimiter(nil),
+		media := newMedia(store, cfg.IsProduction())
+		deps = &controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio, Media: media,
+			ServeUploads: media != nil && !cfg.IsProduction(), Limiter: middleware.NewLimiter(nil),
 			HostConnected: notifier.HostConnected}
-		if !initDB(ctx, gdb, game) {
-			go retryInitDB(ctx, gdb, game)
+		if !initDB(ctx, gdb, game, media) {
+			go retryInitDB(ctx, gdb, game, media)
 		}
 	}
 
@@ -204,6 +218,24 @@ func run() error {
 	}
 	slog.Info("api stopped")
 	return nil
+}
+
+// newMedia UPLOAD_DIR kökünde medya servisini kurar (varsayılan: üretimde /uploads, geliştirmede
+// ./uploads). Kök oluşturulamazsa medya uçları kapalı kalır (404) ve hata loglanır; API yine açılır.
+func newMedia(store *repository.Store, production bool) *services.Media {
+	dir := os.Getenv("UPLOAD_DIR")
+	if dir == "" {
+		dir = "./uploads"
+		if production {
+			dir = "/uploads"
+		}
+	}
+	st, err := mediaproc.NewStorage(dir)
+	if err != nil {
+		slog.Error("upload storage unavailable; media endpoints disabled", "err", err)
+		return nil
+	}
+	return services.NewMedia(services.MediaOptions{Store: store, Storage: st})
 }
 
 // ephemeralSecret 32 baytlık rastgele geliştirme sırrı üretir.

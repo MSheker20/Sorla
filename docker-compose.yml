@@ -78,6 +78,9 @@ services:
       # UYARI (üretim): nginx arkasında TRUSTED_PROXIES boş kalırsa (APP_ENV=production'da API başlangıçta
       # uyarır) tüm istemciler vekilin IP'siyle görünür; IP başına hız sınırları ve PIN/katılım kilitleri
       # herkesi birlikte etkiler. Üretim compose'unda compose ağı alt ağı verilir (DEPLOY.md §5).
+    # Yüklemeler 0640 dosya / 0750 dizin yazılır (pkg/mediaproc). web (nginx-unprivileged, uid/gid 101)
+    # okuyabilsin diye API birincil grubu 101'dir; 65532:65532 ile çalışırsa /uploads 403 verir (doğrulandı).
+    user: "65532:101"
     volumes:
       - sorla_uploads:/uploads
     networks: [internal]

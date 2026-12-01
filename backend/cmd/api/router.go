@@ -53,6 +53,9 @@ func newRouterRT(db controllers.Pinger, info controllers.BuildInfo, trustedProxi
 			api.Use(controllers.RevocationHook(rt.notifier))
 		}
 		routes = controllers.Register(api, *deps)
+		if deps.ServeUploads {
+			controllers.RegisterUploadsDev(r, deps.Media)
+		}
 		if rt != nil {
 			routes = append(routes, controllers.RegisterSSE(api, *deps, rt.hub)...)
 		}

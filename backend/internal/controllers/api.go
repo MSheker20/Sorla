@@ -29,8 +29,12 @@ type Deps struct {
 	// Auth yönetici kimlik servisi; nil ise admin uçları kaydedilmez.
 	Auth *services.Auth
 	// Studio içerik CRUD servisi; nil ise stüdyo uçları kaydedilmez.
-	Studio  *services.Studio
-	Limiter *middleware.Limiter
+	Studio *services.Studio
+	// Media medya kütüphanesi servisi; nil ise medya uçları kaydedilmez.
+	Media *services.Media
+	// ServeUploads true ise API /uploads'u kendisi sunar (yalnızca geliştirme; üretimde nginx).
+	ServeUploads bool
+	Limiter      *middleware.Limiter
 	// HostConnected oturumun host SSE bağlantısı olup olmadığını söyler (parça 3'te hub bağlanır);
 	// nil ise her zaman true döner.
 	HostConnected func(sessionID uuid.UUID) bool
@@ -67,6 +71,7 @@ func Register(api *gin.RouterGroup, d Deps) []RouteInfo {
 	reg := &registrar{}
 	st := &stateBuilder{game: d.Game, hostConnected: d.HostConnected}
 	registerAdmin(api, reg, d)
+	registerMedia(api, reg, d)
 	registerHost(api, reg, d, st)
 	registerStageWithdraw(api, reg, d)
 	registerPlay(api, reg, d, st)
@@ -78,7 +83,7 @@ func Register(api *gin.RouterGroup, d Deps) []RouteInfo {
 // yanıtlar (sistem uçları etkilenmez).
 func RegisterUnavailable(api *gin.RouterGroup) {
 	h := func(c *gin.Context) { RespondError(c, http.StatusServiceUnavailable, "db_unavailable") }
-	for _, p := range []string{"/host", "/play", "/display", "/teams", "/auth", "/me", "/admin", "/competitions", "/stages", "/questions", "/scoring-rules"} {
+	for _, p := range []string{"/host", "/play", "/display", "/teams", "/auth", "/me", "/admin", "/competitions", "/stages", "/questions", "/scoring-rules", "/media"} {
 		api.Any(p+"/*path", h)
 	}
 }

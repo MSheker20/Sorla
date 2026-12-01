@@ -275,6 +275,10 @@ var statusByCode = map[string]int{
 	"file_missing":                 http.StatusBadRequest,
 	"file_too_large":               http.StatusRequestEntityTooLarge,
 	"unsupported_media_type":       http.StatusUnsupportedMediaType,
+	"image_too_large_dimensions":   http.StatusBadRequest,
+	"corrupt_file":                 http.StatusBadRequest,
+	"media_in_use":                 http.StatusConflict,
+	"storage_full":                 http.StatusInsufficientStorage,
 	"import_invalid":               http.StatusUnprocessableEntity,
 }
 

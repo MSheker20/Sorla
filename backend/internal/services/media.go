@@ -1,0 +1,329 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/MSheker20/Sorla/backend/pkg/mediaproc"
+	"github.com/google/uuid"
+)
+
+// Medya hata kodları (PC §8.6, §11 E37/E38).
+var (
+	ErrImageTooLargeDimensions = newErr("image_too_large_dimensions")
+	ErrCorruptFile             = newErr("corrupt_file")
+	ErrMediaInUse              = newErr("media_in_use")
+	ErrStorageFull             = newErr("storage_full")
+)
+
+// MediaInUseError silinmek istenen medyanın referans sayısını taşır (409 media_in_use + usage_count).
+type MediaInUseError struct {
+	UsageCount int
+}
+
+func (e *MediaInUseError) Error() string { return ErrMediaInUse.Code }
+
+// Unwrap errors.Is(err, ErrMediaInUse) ve Code eşlemesini sağlar.
+func (e *MediaInUseError) Unwrap() error { return ErrMediaInUse }
+
+const (
+	// OrphanMinAge yetim temizliğinin dokunmadığı en genç dosya yaşıdır: dosyası yazılmış ama kaydı
+	// henüz commit edilmemiş, süren bir yüklemenin dosyası silinmesin.
+	OrphanMinAge = time.Hour
+	// maxMediaLabelRunes media_assets.label sınırıdır.
+	maxMediaLabelRunes = 80
+	// maxMissingLogged DB'de olup diskte olmayan kayıtlardan en çok kaçının kimliğinin loglanacağı.
+	maxMissingLogged = 20
+	// mediaDecodeSlots aynı anda çözülebilen görsel sayısıdır (PC §9.6).
+	mediaDecodeSlots = 2
+)
+
+// MediaOptions Media yapılandırmasıdır.
+type MediaOptions struct {
+	Store   *repository.Store
+	Storage *mediaproc.Storage
+	// Processor nil ise en çok 2 eşzamanlı çözmeli işlemci kullanılır.
+	Processor *mediaproc.Processor
+	Clock     Clock
+}
+
+// Media medya kütüphanesi servisidir (PC §3.10, §8.6, §9.6).
+type Media struct {
+	store   *repository.Store
+	storage *mediaproc.Storage
+	proc    *mediaproc.Processor
+	clock   Clock
+}
+
+// NewMedia Media üretir.
+func NewMedia(o MediaOptions) *Media {
+	if o.Processor == nil {
+		o.Processor = mediaproc.NewProcessor(mediaDecodeSlots)
+	}
+	if o.Clock == nil {
+		o.Clock = RealClock{}
+	}
+	return &Media{store: o.Store, storage: o.Storage, proc: o.Processor, clock: o.Clock}
+}
+
+// Storage dosya deposunu döner (geliştirme sunumu için).
+func (m *Media) Storage() *mediaproc.Storage { return m.storage }
+
+// MediaURL depolama anahtarının herkese açık yoludur: `/uploads/<ilk 2 hex>/<anahtar>`.
+func MediaURL(key string) string {
+	if len(key) < 2 {
+		return ""
+	}
+	return "/uploads/" + key[:2] + "/" + key
+}
+
+// MediaItem kayıt + kullanım sayısıdır.
+type MediaItem struct {
+	Asset      models.MediaAsset
+	UsageCount int
+}
+
+// UploadInput yükleme girdisidir. Kind boşsa türden belirlenir; doluysa tespit edilen türle eşleşmelidir.
+type UploadInput struct {
+	Data         []byte
+	OriginalName string
+	Label        string
+	Kind         string
+	UploadedBy   uuid.UUID
+}
+
+// Upload dosyayı doğrular, (görselse) yeniden kodlar, rastgele adla diske yazar ve kaydı açar.
+// Kayıt yazılamazsa dosya silinir; yarım dosya ya da kaydı olmayan dosya bırakılmaz.
+func (m *Media) Upload(ctx context.Context, in UploadInput) (*MediaItem, error) {
+	if in.Kind != "" && !validMediaKind(in.Kind) {
+		return nil, ErrValidation
+	}
+	label, err := normalizeLabel(in.Label)
+	if err != nil {
+		return nil, err
+	}
+	res, err := m.proc.Process(ctx, in.Data)
+	if err != nil {
+		return nil, mapProcessError(err)
+	}
+	if in.Kind != "" && in.Kind != string(res.Format.Kind) {
+		return nil, ErrUnsupportedMediaType
+	}
+	key, err := mediaproc.NewKey(res.Format.Ext)
+	if err != nil {
+		return nil, fmt.Errorf("media key: %w", err)
+	}
+	if err := m.storage.Write(key, res.Data); err != nil {
+		if mediaproc.IsNoSpace(err) {
+			return nil, ErrStorageFull
+		}
+		return nil, fmt.Errorf("write media: %w", err)
+	}
+	asset := models.MediaAsset{Kind: string(res.Format.Kind), Mime: res.Format.Mime, StorageKey: key,
+		SizeBytes: len(res.Data), SHA256: res.SHA256, OriginalName: mediaproc.SanitizeName(in.OriginalName), Label: label}
+	if in.UploadedBy != uuid.Nil {
+		by := in.UploadedBy
+		asset.UploadedBy = &by
+	}
+	if res.Format.Kind == mediaproc.KindImage {
+		w, h := res.Width, res.Height
+		asset.Width, asset.Height = &w, &h
+	}
+	if err := m.store.Repo(ctx).CreateMedia(&asset); err != nil {
+		if rerr := m.storage.Remove(key); rerr != nil {
+			slog.WarnContext(ctx, "media cleanup after failed insert", "err", rerr)
+		}
+		return nil, err
+	}
+	return &MediaItem{Asset: asset}, nil
+}
+
+func mapProcessError(err error) error {
+	switch {
+	case errors.Is(err, mediaproc.ErrEmpty):
+		return ErrFileMissing
+	case errors.Is(err, mediaproc.ErrUnsupported):
+		return ErrUnsupportedMediaType
+	case errors.Is(err, mediaproc.ErrTooLarge):
+		return ErrFileTooLarge
+	case errors.Is(err, mediaproc.ErrDimensions):
+		return ErrImageTooLargeDimensions
+	case errors.Is(err, mediaproc.ErrCorrupt):
+		return ErrCorruptFile
+	}
+	return fmt.Errorf("process media: %w", err)
+}
+
+func validMediaKind(k string) bool {
+	return k == string(mediaproc.KindImage) || k == string(mediaproc.KindAudio) || k == string(mediaproc.KindFont)
+}
+
+// normalizeLabel etiketi kırpar; boş → NULL; 80 rune'u aşan ya da kontrol karakteri içeren 400.
+func normalizeLabel(s string) (*string, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return nil, nil
+	}
+	if !utf8.ValidString(s) || utf8.RuneCountInString(s) > maxMediaLabelRunes {
+		return nil, ErrValidation
+	}
+	for _, r := range s {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return nil, ErrValidation
+		}
+	}
+	return &s, nil
+}
+
+// MediaPage liste sayfasıdır; NextCursor boşsa son sayfadır.
+type MediaPage struct {
+	Items      []MediaItem
+	NextCursor string
+}
+
+// ListMedia medyayı türe göre süzerek sayfalı döner (PC §8.1: limit 1–200, opak imleç).
+func (m *Media) ListMedia(ctx context.Context, kind string, limit int, cursor string) (*MediaPage, error) {
+	if kind != "" && !validMediaKind(kind) {
+		return nil, ErrValidation
+	}
+	if limit == 0 {
+		limit = defaultPageLimit
+	}
+	if limit < 1 || limit > maxPageLimit {
+		return nil, ErrValidation
+	}
+	at, id, err := decodeCursor(cursor)
+	if err != nil {
+		return nil, err
+	}
+	repo := m.store.Repo(ctx)
+	rows, err := repo.ListMedia(kind, at, id, limit+1)
+	if err != nil {
+		return nil, err
+	}
+	page := &MediaPage{}
+	if len(rows) > limit {
+		rows = rows[:limit]
+		last := rows[limit-1]
+		page.NextCursor = encodeCursor(last.CreatedAt, last.ID)
+	}
+	ids := make([]uuid.UUID, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ID
+	}
+	counts, err := repo.MediaUsageCounts(ids)
+	if err != nil {
+		return nil, err
+	}
+	page.Items = make([]MediaItem, len(rows))
+	for i, r := range rows {
+		page.Items[i] = MediaItem{Asset: r, UsageCount: counts[r.ID]}
+	}
+	return page, nil
+}
+
+// UpdateLabel etiketi değiştirir (boş → NULL).
+func (m *Media) UpdateLabel(ctx context.Context, id uuid.UUID, label string) (*MediaItem, error) {
+	l, err := normalizeLabel(label)
+	if err != nil {
+		return nil, err
+	}
+	repo := m.store.Repo(ctx)
+	if err := repo.UpdateMediaLabel(id, l); err != nil {
+		return nil, mapRepoNotFound(err)
+	}
+	a, err := repo.FindMedia(id)
+	if err != nil {
+		return nil, mapRepoNotFound(err)
+	}
+	counts, err := repo.MediaUsageCounts([]uuid.UUID{id})
+	if err != nil {
+		return nil, err
+	}
+	return &MediaItem{Asset: *a, UsageCount: counts[id]}, nil
+}
+
+// DeleteMedia referansı olmayan medyayı siler; varsa *MediaInUseError. Dosya commit'ten sonra
+// silinir; silme hatası loglanır, kayıt silinmiş kalır (yetim temizliği sonra siler).
+func (m *Media) DeleteMedia(ctx context.Context, id uuid.UUID) error {
+	var key string
+	err := m.store.InTx(ctx, func(r *repository.Repo) error {
+		a, err := r.LockMedia(id)
+		if err != nil {
+			return mapRepoNotFound(err)
+		}
+		counts, err := r.MediaUsageCounts([]uuid.UUID{id})
+		if err != nil {
+			return err
+		}
+		if n := counts[id]; n > 0 {
+			return &MediaInUseError{UsageCount: n}
+		}
+		if err := r.DeleteMedia(id); err != nil {
+			if repository.IsForeignKeyViolation(err) {
+				return &MediaInUseError{UsageCount: 1}
+			}
+			return err
+		}
+		key = a.StorageKey
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if rerr := m.storage.Remove(key); rerr != nil {
+		slog.WarnContext(ctx, "media file remove failed", "media_id", id, "err", rerr)
+	}
+	return nil
+}
+
+func mapRepoNotFound(err error) error {
+	if errors.Is(err, repository.ErrNotFound) {
+		return ErrNotFound
+	}
+	return err
+}
+
+// OrphanReport başlangıç taramasının sonucudur.
+type OrphanReport struct {
+	mediaproc.CleanReport
+	// MissingOnDisk kaydı olup dosyası diskte olmayan medya sayısıdır (yalnızca raporlanır; E23).
+	MissingOnDisk int
+}
+
+// CleanupOrphans diskte olup kaydı olmayan, OrphanMinAge'den eski dosyaları ve yarım yazımları siler;
+// kaydı olup diskte olmayanları loglar. API açılışında bir kez çalışır.
+func (m *Media) CleanupOrphans(ctx context.Context) (OrphanReport, error) {
+	var rep OrphanReport
+	rows, err := m.store.Repo(ctx).AllMediaKeys()
+	if err != nil {
+		return rep, err
+	}
+	known := make(map[string]bool, len(rows))
+	for _, r := range rows {
+		known[r.StorageKey] = true
+	}
+	clean, err := m.storage.CleanOrphans(func(k string) bool { return known[k] }, m.clock.Now().Add(-OrphanMinAge))
+	rep.CleanReport = clean
+	if err != nil {
+		return rep, err
+	}
+	for _, r := range rows {
+		if m.storage.Exists(r.StorageKey) {
+			continue
+		}
+		if rep.MissingOnDisk < maxMissingLogged {
+			slog.WarnContext(ctx, "media file missing on disk", "media_id", r.ID)
+		}
+		rep.MissingOnDisk++
+	}
+	return rep, nil
+}

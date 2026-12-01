@@ -1,0 +1,127 @@
+package repository
+
+import (
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
+	"gorm.io/gorm/clause"
+)
+
+// mediaColumns medya listeleme/okuma sütunlarıdır.
+const mediaColumns = "id, kind, mime, storage_key, size_bytes, sha256, width, height, original_name, label, uploaded_by, created_at"
+
+// CreateMedia medya kaydını yazar.
+func (r *Repo) CreateMedia(m *models.MediaAsset) error {
+	if err := r.db.Create(m).Error; err != nil {
+		return fmt.Errorf("create media: %w", err)
+	}
+	return nil
+}
+
+// FindMedia medya kaydını döner; yoksa ErrNotFound.
+func (r *Repo) FindMedia(id uuid.UUID) (*models.MediaAsset, error) {
+	var m models.MediaAsset
+	if err := r.db.Select(mediaColumns).Where("id = ?", id).Take(&m).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &m, nil
+}
+
+// LockMedia medya satırını FOR UPDATE ile kilitler (silme). Referans veren eşzamanlı ekleme
+// FK denetiminde KEY SHARE kilidi alır ve bu kilidi bekler; sayım ile silme arası yarış kapanır.
+func (r *Repo) LockMedia(id uuid.UUID) (*models.MediaAsset, error) {
+	var m models.MediaAsset
+	if err := r.db.Clauses(clause.Locking{Strength: "UPDATE"}).Select(mediaColumns).Where("id = ?", id).Take(&m).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &m, nil
+}
+
+// ListMedia medyayı created_at DESC, id DESC sırasıyla (imleçten sonra) döner; kind boşsa tümü.
+func (r *Repo) ListMedia(kind string, afterTime *time.Time, afterID *uuid.UUID, limit int) ([]models.MediaAsset, error) {
+	q := r.db.Model(&models.MediaAsset{}).Select(mediaColumns)
+	if kind != "" {
+		q = q.Where("kind = ?", kind)
+	}
+	if afterTime != nil && afterID != nil {
+		q = q.Where("(created_at, id) < (?, ?)", *afterTime, *afterID)
+	}
+	var out []models.MediaAsset
+	if err := q.Order("created_at DESC, id DESC").Limit(limit).Find(&out).Error; err != nil {
+		return nil, fmt.Errorf("list media: %w", err)
+	}
+	return out, nil
+}
+
+// MediaUsageCounts medya kimliklerinin referans sayılarını döner (soru sesi/görseli, şık sesi,
+// grup logosu, tema varlığı; PC §3.10). Referansı olmayan kimlik haritada yoktur.
+func (r *Repo) MediaUsageCounts(ids []uuid.UUID) (map[uuid.UUID]int, error) {
+	out := map[uuid.UUID]int{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	var rows []struct {
+		ID uuid.UUID
+		N  int
+	}
+	err := r.db.Raw(`SELECT id, count(*) AS n FROM (
+  SELECT audio_asset_id AS id FROM questions WHERE audio_asset_id IN @ids
+  UNION ALL SELECT image_asset_id FROM questions WHERE image_asset_id IN @ids
+  UNION ALL SELECT audio_asset_id FROM options WHERE audio_asset_id IN @ids
+  UNION ALL SELECT logo_asset_id FROM teams WHERE logo_asset_id IN @ids
+  UNION ALL SELECT media_asset_id FROM theme_assets WHERE media_asset_id IN @ids
+) u GROUP BY id`, map[string]any{"ids": ids}).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("media usage counts: %w", err)
+	}
+	for _, row := range rows {
+		out[row.ID] = row.N
+	}
+	return out, nil
+}
+
+// UpdateMediaLabel etiketi yazar (nil = NULL).
+func (r *Repo) UpdateMediaLabel(id uuid.UUID, label *string) error {
+	res := r.db.Model(&models.MediaAsset{}).Where("id = ?", id).Update("label", label)
+	if res.Error != nil {
+		return fmt.Errorf("update media label: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// DeleteMedia kaydı siler.
+func (r *Repo) DeleteMedia(id uuid.UUID) error {
+	if err := r.db.Where("id = ?", id).Delete(&models.MediaAsset{}).Error; err != nil {
+		return fmt.Errorf("delete media: %w", err)
+	}
+	return nil
+}
+
+// IsForeignKeyViolation err'in yabancı anahtar ihlali olup olmadığını döner: 23503 (foreign_key_violation)
+// ya da ON DELETE RESTRICT'in ürettiği 23001 (restrict_violation).
+func IsForeignKeyViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && (pgErr.Code == "23503" || pgErr.Code == "23001")
+}
+
+// MediaKeyRow yetim taraması için kimlik + depolama anahtarıdır.
+type MediaKeyRow struct {
+	ID         uuid.UUID
+	StorageKey string
+}
+
+// AllMediaKeys tüm medya kayıtlarının depolama anahtarlarını döner (başlangıç taraması).
+func (r *Repo) AllMediaKeys() ([]MediaKeyRow, error) {
+	var out []MediaKeyRow
+	if err := r.db.Model(&models.MediaAsset{}).Select("id, storage_key").Order("id").Scan(&out).Error; err != nil {
+		return nil, fmt.Errorf("all media keys: %w", err)
+	}
+	return out, nil
+}

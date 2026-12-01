@@ -17,6 +17,7 @@ playwright-report/
 /backups/
 *.dump
 /uploads/
+backend/uploads/
 *.key
 *.pem
 graphify-out/

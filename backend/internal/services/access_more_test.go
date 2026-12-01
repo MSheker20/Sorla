@@ -277,7 +277,8 @@ func TestJoinCompetitionStatus(t *testing.T) {
 	assert.ErrorIs(t, err, ErrCompetitionClosed)
 	_, err = ae.a.AuthenticatePlayer(ctx, res.Token)
 	assert.ErrorIs(t, err, ErrUnauthorized)
-	ae.setCompetition(map[string]any{"status": models.CompetitionArchived})
+	// updated_at açıkça verilir: yoksa GORM gerçek saati yazar ve test duvar saatine bağlı olur.
+	ae.setCompetition(map[string]any{"status": models.CompetitionArchived, "updated_at": t0})
 	_, err = ae.a.Join(ctx, code, "")
 	assert.ErrorIs(t, err, ErrCompetitionClosed)
 }

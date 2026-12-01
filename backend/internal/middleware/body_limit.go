@@ -14,9 +14,14 @@ const DefaultBodyLimit int64 = 64 << 10
 // + multipart zarf payı.
 const ImportBodyLimit int64 = int64(services.ImportMaxBytes) + 64<<10
 
+// MediaBodyLimit medya yükleme ucunun gövde sınırıdır: 12 MiB + 64 KiB multipart zarfı (PC §9.6;
+// nginx bu rotada client_max_body_size 12m). Dosya sınırları (≤ 10 MiB) mediaproc'tadır.
+const MediaBodyLimit int64 = 12<<20 + 64<<10
+
 // routeBodyLimits rota şablonuna göre genel sınırı değiştirir (yalnızca büyük yüklemeler).
 var routeBodyLimits = map[string]int64{
 	"/api/v1/stages/:id/questions/import": ImportBodyLimit,
+	"/api/v1/media":                       MediaBodyLimit,
 }
 
 // BodyLimit gövdeyi max bayta sınırlar. Content-Length sınırı aşıyorsa gövde
