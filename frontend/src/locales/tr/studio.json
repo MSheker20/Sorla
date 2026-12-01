@@ -1,0 +1,203 @@
+{
+  "app_name": "Sorla Stüdyo",
+  "skip_to_main": "Ana içeriğe geç",
+  "topbar": {
+    "signed_in_as": "Giriş yapan yönetici",
+    "logout": "Çıkış"
+  },
+  "nav": {
+    "label": "Stüdyo gezinmesi",
+    "competitions": "Yarışmalar",
+    "account": "Hesap"
+  },
+  "login": {
+    "title": "Stüdyo girişi",
+    "email": "E-posta",
+    "password": "Şifre",
+    "submit": "Giriş",
+    "submitting": "Giriş yapılıyor…",
+    "locked": "Çok fazla hatalı deneme. Hesap geçici olarak kilitlendi. Kalan süre {{time}}",
+    "expired": "Oturumunuz sona erdi, tekrar giriş yapın.",
+    "help": "Hesap yöneticiler tarafından açılır; açık kayıt yoktur."
+  },
+  "locale": {
+    "tr": "Türkçe",
+    "en": "İngilizce"
+  },
+  "common": {
+    "cancel": "Vazgeç"
+  },
+  "status": {
+    "loading": "Yükleniyor…",
+    "retry": "Tekrar dene",
+    "draft": "Taslak",
+    "ready": "Hazır",
+    "live": "Canlı",
+    "finished": "Bitti",
+    "archived": "Arşiv"
+  },
+  "answer_mode": {
+    "players": "Yarışmacılar",
+    "host": "Sunucu",
+    "both": "Her ikisi"
+  },
+  "answer_mode_help": {
+    "players": "Gruplar cevabı kendi ekranlarından verir.",
+    "host": "Cevapları yalnızca sunucu girer.",
+    "both": "Hem gruplar hem sunucu cevap verebilir."
+  },
+  "competitions": {
+    "title": "Yarışmalar",
+    "create": "Yeni yarışma",
+    "back": "← Yarışmalar",
+    "filter": "Duruma göre süz",
+    "filter_all": "Tümü",
+    "empty_title": "Henüz yarışma yok.",
+    "empty_filtered": "Bu durumda yarışma yok.",
+    "empty_action": "İlk yarışmanı oluştur",
+    "untitled": "(adsız)",
+    "load_more": "Daha fazla yükle",
+    "col": {
+      "title": "Başlık",
+      "status": "Durum",
+      "stages": "Etap",
+      "teams": "Grup",
+      "updated": "Güncellendi"
+    }
+  },
+  "create": {
+    "title": "Yeni yarışma",
+    "submit": "Oluştur"
+  },
+  "form": {
+    "content_locales": "İçerik dilleri",
+    "content_locales_help": "Başlık ve sorular bu dillerde girilir. En az bir dil seçin.",
+    "locked_live": "Yarışma canlıyken içerik dilleri, varsayılan dil ve cevap modu değiştirilemez.",
+    "default_locale": "Varsayılan dil",
+    "title_in": "Başlık ({{language}})",
+    "description_in": "Açıklama ({{language}}, isteğe bağlı)",
+    "required": "zorunlu",
+    "counter": "{{current}} / {{max}}",
+    "answer_mode": "Cevap modu",
+    "players_enabled": "Yarışmacı ekranı açık",
+    "saving": "Kaydediliyor…",
+    "error": {
+      "required": "Bu alan zorunlu.",
+      "too_long": "En çok {{max}} karakter olabilir.",
+      "no_locale": "En az bir içerik dili seçin.",
+      "fix_fields": "Formdaki hataları düzeltin."
+    }
+  },
+  "detail": {
+    "content_nav": "Yarışma içeriği",
+    "section": {
+      "stages": "Etaplar",
+      "teams": "Gruplar",
+      "questions": "Sorular"
+    },
+    "soon": "yakında",
+    "coming_soon": "Bu bölüm sonraki sürümde gelecek.",
+    "back": "← Yarışma",
+    "settings": "Ayarlar",
+    "ready_drops": "Başlık ya da içerik dilleri değişirse yarışma taslağa düşer ve yeniden hazırlanması gerekir.",
+    "save": "Kaydet",
+    "saved": "Kaydedildi.",
+    "missing_default_one": "{{count}} kayıtta varsayılan dilde metin eksik.",
+    "missing_default_other": "{{count}} kayıtta varsayılan dilde metin eksik."
+  },
+  "lifecycle": {
+    "title": "Yaşam döngüsü",
+    "status_help": {
+      "draft": "Taslak: içerik düzenlenebilir. Oyun başlatmak için hazırlık denetimini geçip yarışmayı hazır yapın.",
+      "ready": "Hazır: sunucu oyunu başlatabilir. İçerik değişirse yarışma taslağa düşer.",
+      "live": "Canlı: bir oturum açıldı. İçerik dilleri ve cevap modu değiştirilemez.",
+      "finished": "Bitti: sonuçlar kesinleşti. Arşivleyebilir ya da prova kopyası alabilirsiniz.",
+      "archived": "Arşivlendi: listelerde ayrı durumdadır; arşivden çıkarabilirsiniz."
+    },
+    "action": {
+      "ready": "Hazırla",
+      "draft": "Taslağa al",
+      "finish": "Bitir",
+      "archive": "Arşivle",
+      "unarchive": "Arşivden çıkar"
+    },
+    "confirm_finish": "Yarışma bitirilecek. Açık oturum varsa bu işlem reddedilir; önce oturumu iptal edin.",
+    "confirm_finish_yes": "Evet, bitir",
+    "clone": "Prova kopyası al",
+    "clone_help": "Kopya taslak olarak açılır; sorular, gruplar ve etaplar kopyalanır, puanlar ve PIN kopyalanmaz."
+  },
+  "readiness": {
+    "title": "Hazırlık raporu",
+    "ok": "Sorun yok; yarışma hazırlanabilir.",
+    "problem": "Sorun",
+    "warning": "Uyarı",
+    "problems_title_one": "{{count}} sorun yarışmanın hazırlanmasını engelliyor",
+    "problems_title_other": "{{count}} sorun yarışmanın hazırlanmasını engelliyor",
+    "warnings_title_one": "{{count}} uyarı",
+    "warnings_title_other": "{{count}} uyarı",
+    "code": {
+      "no_stages": "Yarışmada hiç etap yok.",
+      "stage_no_questions": "Bir etapta hiç soru yok.",
+      "not_enough_teams": "İlk etapta en az 2 aktif grup gerekir.",
+      "option_count": "Bir sorunun şık sayısı 2–6 aralığında değil.",
+      "exactly_one_correct_required": "Bir soruda tam olarak bir doğru şık işaretli olmalı.",
+      "missing_default_text": "Varsayılan dilde metin eksik.",
+      "advance_without_next_stage": "Son etap için ilerleme kuralı tanımlı.",
+      "missing_translation": "Çeviri eksik: {{language}}.",
+      "advance_count_covers_all_teams": "İlerleyen grup sayısı tüm grupları kapsıyor.",
+      "host_pin_not_set": "Sunucu PIN'i belirlenmemiş."
+    },
+    "ref": {
+      "competition": "yarışma",
+      "stage": "etap",
+      "team": "grup",
+      "question": "soru",
+      "option": "şık"
+    }
+  },
+  "pin": {
+    "title": "Sunucu PIN'i",
+    "state_set": "PIN belirlenmiş. Güvenlik için görüntülenemez.",
+    "state_unset": "PIN henüz belirlenmemiş; sunucu masasına giriş yapılamaz.",
+    "label": "Yeni PIN",
+    "new_label": "Yeni PIN (mevcut olanın yerine geçer)",
+    "help": "6–8 haneli rakam. Kaydedince açık sunucu oturumları kapanır.",
+    "set": "PIN belirle",
+    "reset": "PIN'i sıfırla",
+    "saved": "PIN kaydedildi; açık sunucu oturumları kapatıldı.",
+    "cleared": "PIN kaldırıldı; sunucu oturumları kapatıldı.",
+    "clear": "PIN'i kaldır",
+    "clear_confirm": "PIN kaldırılır ve açık sunucu oturumları kapanır. Yeni PIN belirleyene dek sunucu girişi yapılamaz.",
+    "clear_yes": "Evet, kaldır"
+  },
+  "danger": {
+    "title": "Tehlikeli işlemler",
+    "abort_title": "Açık oturumu iptal et",
+    "abort_help": "Oturum iptal edilir ve oyun durur. Gruplar ve sunucu ekranı oturumdan çıkar.",
+    "abort_label": "Onaylamak için {{word}} yazın",
+    "abort_submit": "Oturumu iptal et",
+    "abort_done": "Oturum iptal edildi.",
+    "delete_title": "Yarışmayı sil",
+    "delete_warning": "Silme geri alınamaz: etaplar, gruplar, sorular ve puanlar kalıcı olarak silinir.",
+    "delete_live": "Canlı yarışma silinemez; önce bitirin.",
+    "delete_label": "Onaylamak için yarışma başlığını yazın: {{title}}",
+    "delete_submit": "Kalıcı olarak sil"
+  },
+  "account": {
+    "title": "Hesap",
+    "password_title": "Şifreyi değiştir",
+    "current_password": "Mevcut şifre",
+    "new_password": "Yeni şifre",
+    "repeat_password": "Yeni şifre (tekrar)",
+    "password_rule": "10–128 karakter, en çok 72 bayt.",
+    "mismatch": "Şifreler eşleşmiyor.",
+    "password_submit": "Şifreyi değiştir",
+    "password_changed": "Şifre değiştirildi. Diğer cihazlardaki oturumlar kapandı.",
+    "sessions_title": "Oturumlar",
+    "revoke_help": "Bu cihaz dışındaki tüm oturumlar kapatılır.",
+    "revoke": "Tüm oturumları iptal et",
+    "revoke_confirm": "Bu cihaz dışındaki tüm oturumlar kapanır; oradaki yöneticiler yeniden giriş yapmak zorunda kalır.",
+    "revoke_yes": "Evet, iptal et",
+    "revoked": "Diğer tüm oturumlar iptal edildi."
+  }
+}

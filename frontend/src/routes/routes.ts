@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router'
 
 import { PageLoading } from '@/components/PageLoading'
 import { RouteError } from '@/components/RouteError'
+import { studioRoute } from '@/features/studio/studioRoutes'
 
 /**
  * Uygulama rotaları. Her ekran ayrı lazy pakettir (CODING_RULES 7.8);
@@ -33,10 +34,7 @@ export const routes: RouteObject[] = [
         path: 'play',
         lazy: async () => ({ Component: (await import('./PlayPage')).default }),
       },
-      {
-        path: 'studio',
-        lazy: async () => ({ Component: (await import('./StudioPage')).default }),
-      },
+      studioRoute,
     ],
   },
 ]

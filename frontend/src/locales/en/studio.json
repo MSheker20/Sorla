@@ -1,0 +1,203 @@
+{
+  "app_name": "Sorla Studio",
+  "skip_to_main": "Skip to main content",
+  "topbar": {
+    "signed_in_as": "Signed-in admin",
+    "logout": "Sign out"
+  },
+  "nav": {
+    "label": "Studio navigation",
+    "competitions": "Competitions",
+    "account": "Account"
+  },
+  "login": {
+    "title": "Studio sign-in",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "locked": "Too many failed attempts. The account is temporarily locked. Time left {{time}}",
+    "expired": "Your session has ended. Please sign in again.",
+    "help": "Accounts are created by admins; there is no open sign-up."
+  },
+  "locale": {
+    "tr": "Turkish",
+    "en": "English"
+  },
+  "common": {
+    "cancel": "Cancel"
+  },
+  "status": {
+    "loading": "Loading…",
+    "retry": "Try again",
+    "draft": "Draft",
+    "ready": "Ready",
+    "live": "Live",
+    "finished": "Finished",
+    "archived": "Archived"
+  },
+  "answer_mode": {
+    "players": "Players",
+    "host": "Host",
+    "both": "Both"
+  },
+  "answer_mode_help": {
+    "players": "Teams answer from their own screens.",
+    "host": "Only the host enters answers.",
+    "both": "Both teams and the host can answer."
+  },
+  "competitions": {
+    "title": "Competitions",
+    "create": "New competition",
+    "back": "← Competitions",
+    "filter": "Filter by status",
+    "filter_all": "All",
+    "empty_title": "No competitions yet.",
+    "empty_filtered": "No competitions in this status.",
+    "empty_action": "Create your first competition",
+    "untitled": "(untitled)",
+    "load_more": "Load more",
+    "col": {
+      "title": "Title",
+      "status": "Status",
+      "stages": "Stages",
+      "teams": "Teams",
+      "updated": "Updated"
+    }
+  },
+  "create": {
+    "title": "New competition",
+    "submit": "Create"
+  },
+  "form": {
+    "content_locales": "Content languages",
+    "content_locales_help": "The title and questions are entered in these languages. Pick at least one.",
+    "locked_live": "While the competition is live, content languages, default language and answer mode cannot change.",
+    "default_locale": "Default language",
+    "title_in": "Title ({{language}})",
+    "description_in": "Description ({{language}}, optional)",
+    "required": "required",
+    "counter": "{{current}} / {{max}}",
+    "answer_mode": "Answer mode",
+    "players_enabled": "Player screen enabled",
+    "saving": "Saving…",
+    "error": {
+      "required": "This field is required.",
+      "too_long": "At most {{max}} characters.",
+      "no_locale": "Pick at least one content language.",
+      "fix_fields": "Fix the errors in the form."
+    }
+  },
+  "detail": {
+    "content_nav": "Competition content",
+    "section": {
+      "stages": "Stages",
+      "teams": "Teams",
+      "questions": "Questions"
+    },
+    "soon": "soon",
+    "coming_soon": "This section arrives in a later release.",
+    "back": "← Competition",
+    "settings": "Settings",
+    "ready_drops": "If the title or content languages change, the competition drops back to draft and must be made ready again.",
+    "save": "Save",
+    "saved": "Saved.",
+    "missing_default_one": "{{count}} record is missing text in the default language.",
+    "missing_default_other": "{{count}} records are missing text in the default language."
+  },
+  "lifecycle": {
+    "title": "Lifecycle",
+    "status_help": {
+      "draft": "Draft: content can be edited. Pass the readiness check and mark it ready to start a game.",
+      "ready": "Ready: the host can start the game. Editing content drops it back to draft.",
+      "live": "Live: a session has been opened. Content languages and answer mode cannot change.",
+      "finished": "Finished: results are final. You can archive it or take a rehearsal copy.",
+      "archived": "Archived: kept apart in lists; you can unarchive it."
+    },
+    "action": {
+      "ready": "Make ready",
+      "draft": "Back to draft",
+      "finish": "Finish",
+      "archive": "Archive",
+      "unarchive": "Unarchive"
+    },
+    "confirm_finish": "The competition will be finished. This is refused while a session is open; abort the session first.",
+    "confirm_finish_yes": "Yes, finish",
+    "clone": "Make rehearsal copy",
+    "clone_help": "The copy opens as a draft; stages, teams and questions are copied, scores and the PIN are not."
+  },
+  "readiness": {
+    "title": "Readiness report",
+    "ok": "No problems; the competition can be made ready.",
+    "problem": "Problem",
+    "warning": "Warning",
+    "problems_title_one": "{{count}} problem blocks making the competition ready",
+    "problems_title_other": "{{count}} problems block making the competition ready",
+    "warnings_title_one": "{{count}} warning",
+    "warnings_title_other": "{{count}} warnings",
+    "code": {
+      "no_stages": "The competition has no stages.",
+      "stage_no_questions": "A stage has no questions.",
+      "not_enough_teams": "The first stage needs at least 2 active teams.",
+      "option_count": "A question has fewer than 2 or more than 6 options.",
+      "exactly_one_correct_required": "A question must have exactly one correct option.",
+      "missing_default_text": "Text is missing in the default language.",
+      "advance_without_next_stage": "The last stage has an advancement rule.",
+      "missing_translation": "Missing translation: {{language}}.",
+      "advance_count_covers_all_teams": "The advancing count covers all teams.",
+      "host_pin_not_set": "The host PIN is not set."
+    },
+    "ref": {
+      "competition": "competition",
+      "stage": "stage",
+      "team": "team",
+      "question": "question",
+      "option": "option"
+    }
+  },
+  "pin": {
+    "title": "Host PIN",
+    "state_set": "A PIN is set. It cannot be displayed, for security.",
+    "state_unset": "No PIN is set yet; nobody can sign in to the host desk.",
+    "label": "New PIN",
+    "new_label": "New PIN (replaces the current one)",
+    "help": "6–8 digits. Saving closes any open host sessions.",
+    "set": "Set PIN",
+    "reset": "Reset PIN",
+    "saved": "PIN saved; open host sessions were closed.",
+    "cleared": "PIN removed; host sessions were closed.",
+    "clear": "Remove PIN",
+    "clear_confirm": "The PIN is removed and open host sessions close. Nobody can sign in to the host desk until a new PIN is set.",
+    "clear_yes": "Yes, remove"
+  },
+  "danger": {
+    "title": "Danger zone",
+    "abort_title": "Abort the open session",
+    "abort_help": "The session is aborted and the game stops. Teams and the host screen leave the session.",
+    "abort_label": "Type {{word}} to confirm",
+    "abort_submit": "Abort session",
+    "abort_done": "The session was aborted.",
+    "delete_title": "Delete competition",
+    "delete_warning": "Deleting cannot be undone: stages, teams, questions and scores are removed permanently.",
+    "delete_live": "A live competition cannot be deleted; finish it first.",
+    "delete_label": "Type the competition title to confirm: {{title}}",
+    "delete_submit": "Delete permanently"
+  },
+  "account": {
+    "title": "Account",
+    "password_title": "Change password",
+    "current_password": "Current password",
+    "new_password": "New password",
+    "repeat_password": "New password (again)",
+    "password_rule": "10–128 characters, at most 72 bytes.",
+    "mismatch": "The passwords do not match.",
+    "password_submit": "Change password",
+    "password_changed": "Password changed. Sessions on other devices were closed.",
+    "sessions_title": "Sessions",
+    "revoke_help": "All sessions except this device are closed.",
+    "revoke": "Revoke all sessions",
+    "revoke_confirm": "All sessions except this device close; admins signed in elsewhere must sign in again.",
+    "revoke_yes": "Yes, revoke",
+    "revoked": "All other sessions were revoked."
+  }
+}

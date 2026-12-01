@@ -1,4 +1,4 @@
-import { clearSession, getToken, setSession, type SessionRole } from './session'
+import { clearSession, getToken, setSession, type AnyRole } from './session'
 import type {
   ApiEnvelope,
   DisplayKeyCreated,
@@ -48,11 +48,11 @@ export function isApiError(value: unknown): value is ApiError {
 }
 
 export interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
   query?: Record<string, string | number | undefined>
   /** Hangi rolün tokenı gönderilir; yoksa kimliksiz istek. */
-  auth?: SessionRole
+  auth?: AnyRole
   signal?: AbortSignal
 }
 

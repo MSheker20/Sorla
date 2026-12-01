@@ -2,6 +2,9 @@
 // Sapma: PC §9.3/§9.4 localStorage der; görev gereği sessionStorage ve rol başına tek kayıt.
 
 export type SessionRole = 'play' | 'host' | 'display'
+/** Yönetici (stüdyo) oturumu: canlı akış yoktur, bu yüzden SSE rol tablosuna girmez. */
+export type AdminRole = 'admin'
+export type AnyRole = SessionRole | AdminRole
 
 export interface StoredSession {
   token: string
@@ -10,10 +13,10 @@ export interface StoredSession {
 }
 
 const KEY_PREFIX = 'sorla.session.'
-const memory = new Map<SessionRole, StoredSession>()
-const listeners = new Set<(role: SessionRole) => void>()
+const memory = new Map<AnyRole, StoredSession>()
+const listeners = new Set<(role: AnyRole) => void>()
 
-function storageKey(role: SessionRole): string {
+function storageKey(role: AnyRole): string {
   return `${KEY_PREFIX}${role}`
 }
 
@@ -23,7 +26,7 @@ function isStored(value: unknown): value is StoredSession {
   return typeof rec.token === 'string' && (rec.competitionId === null || typeof rec.competitionId === 'string')
 }
 
-export function getSession(role: SessionRole): StoredSession | null {
+export function getSession(role: AnyRole): StoredSession | null {
   const cached = memory.get(role)
   if (cached) return cached
   try {
@@ -40,11 +43,11 @@ export function getSession(role: SessionRole): StoredSession | null {
   return null
 }
 
-export function getToken(role: SessionRole): string | null {
+export function getToken(role: AnyRole): string | null {
   return getSession(role)?.token ?? null
 }
 
-export function setSession(role: SessionRole, token: string, competitionId: string | null = null): void {
+export function setSession(role: AnyRole, token: string, competitionId: string | null = null): void {
   const value: StoredSession = { token, competitionId }
   memory.set(role, value)
   try {
@@ -55,7 +58,7 @@ export function setSession(role: SessionRole, token: string, competitionId: stri
   notify(role)
 }
 
-export function clearSession(role: SessionRole): void {
+export function clearSession(role: AnyRole): void {
   const had = memory.delete(role) || getSessionStorageRaw(role) !== null
   try {
     sessionStorage.removeItem(storageKey(role))
@@ -65,7 +68,7 @@ export function clearSession(role: SessionRole): void {
   if (had) notify(role)
 }
 
-function getSessionStorageRaw(role: SessionRole): string | null {
+function getSessionStorageRaw(role: AnyRole): string | null {
   try {
     return sessionStorage.getItem(storageKey(role))
   } catch {
@@ -74,14 +77,14 @@ function getSessionStorageRaw(role: SessionRole): string | null {
 }
 
 /** Oturum değişince (giriş, çıkış, 401, revoked) çağrılır. Dönen işlev aboneliği kaldırır. */
-export function subscribeSession(listener: (role: SessionRole) => void): () => void {
+export function subscribeSession(listener: (role: AnyRole) => void): () => void {
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
   }
 }
 
-function notify(role: SessionRole): void {
+function notify(role: AnyRole): void {
   for (const listener of listeners) listener(role)
 }
 

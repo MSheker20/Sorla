@@ -7,22 +7,24 @@ import enDisplay from '@/locales/en/display.json'
 import enErrors from '@/locales/en/errors.json'
 import enHost from '@/locales/en/host.json'
 import enPlay from '@/locales/en/play.json'
+import enStudio from '@/locales/en/studio.json'
 import trCommon from '@/locales/tr/common.json'
 import trDisplay from '@/locales/tr/display.json'
 import trErrors from '@/locales/tr/errors.json'
 import trHost from '@/locales/tr/host.json'
 import trPlay from '@/locales/tr/play.json'
+import trStudio from '@/locales/tr/studio.json'
 
 export const SUPPORTED_LANGUAGES = ['tr', 'en'] as const
 export type Language = (typeof SUPPORTED_LANGUAGES)[number]
 export const FALLBACK_LANGUAGE: Language = 'en'
 /** Kullanıcının açık seçimi burada tutulur (PROJECT_CONTEXT §10.1). */
 export const LANGUAGE_STORAGE_KEY = 'sorla.lang'
-export const NAMESPACES = ['common', 'errors', 'display', 'host', 'play'] as const
+export const NAMESPACES = ['common', 'errors', 'display', 'host', 'play', 'studio'] as const
 
 export const resources = {
-  tr: { common: trCommon, errors: trErrors, display: trDisplay, host: trHost, play: trPlay },
-  en: { common: enCommon, errors: enErrors, display: enDisplay, host: enHost, play: enPlay },
+  tr: { common: trCommon, errors: trErrors, display: trDisplay, host: trHost, play: trPlay, studio: trStudio },
+  en: { common: enCommon, errors: enErrors, display: enDisplay, host: enHost, play: enPlay, studio: enStudio },
 } as const
 
 declare module 'i18next' {

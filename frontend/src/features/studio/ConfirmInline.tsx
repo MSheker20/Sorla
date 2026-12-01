@@ -1,0 +1,94 @@
+import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { btnDanger, btnPrimary, btnSecondary, helpCls } from './ui'
+
+interface ConfirmInlineProps {
+  /** Tetikleyici düğme metni. */
+  label: string
+  /** Onay sorusu (ne olacağı, geri alınıp alınamadığı). */
+  message: ReactNode
+  confirmLabel: string
+  onConfirm: () => void
+  pending?: boolean
+  disabled?: boolean
+  variant?: 'danger' | 'primary' | 'secondary'
+}
+
+/**
+ * Yıkıcı işlemler için satır içi onay (DESIGN §5.4: açık onay). Açılınca odak güvenli seçenek
+ * olan "Vazgeç"e gider; Esc kapatır ve odak tetikleyiciye döner (CODING_RULES 7.7).
+ */
+export function ConfirmInline({
+  label,
+  message,
+  confirmLabel,
+  onConfirm,
+  pending = false,
+  disabled = false,
+  variant = 'danger',
+}: ConfirmInlineProps): JSX.Element {
+  const { t } = useTranslation('studio')
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (open) cancelRef.current?.focus()
+  }, [open])
+
+  const close = (): void => {
+    setOpen(false)
+    triggerRef.current?.focus()
+  }
+
+  const triggerCls = variant === 'danger' ? btnDanger : variant === 'primary' ? btnPrimary : btnSecondary
+
+  if (!open) {
+    return (
+      <button
+        ref={triggerRef}
+        type="button"
+        className={triggerCls}
+        disabled={disabled || pending}
+        onClick={() => {
+          setOpen(true)
+        }}
+      >
+        {label}
+      </button>
+    )
+  }
+
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex flex-col gap-3 rounded-1 border-(length:--bw-1) border-bad p-4"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation()
+          close()
+        }
+      }}
+    >
+      <p className={helpCls}>{message}</p>
+      <div className="flex flex-wrap gap-3">
+        <button
+          type="button"
+          className={btnDanger}
+          disabled={pending}
+          onClick={() => {
+            onConfirm()
+            setOpen(false)
+          }}
+        >
+          {confirmLabel}
+        </button>
+        <button ref={cancelRef} type="button" className={btnSecondary} onClick={close}>
+          {t('common.cancel')}
+        </button>
+      </div>
+    </div>
+  )
+}

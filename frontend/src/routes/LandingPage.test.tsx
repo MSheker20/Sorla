@@ -49,7 +49,7 @@ describe('açılış sayfası', () => {
 describe('yer tutucu ekranlar (play, studio)', () => {
   it.each([
     ['/play', 'Team screen'],
-    ['/studio', 'Studio'],
+    ['/studio', 'Studio sign-in'],
   ])('%s başlığı gösterir', async (path, title) => {
     renderAt(path, 'en')
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument()

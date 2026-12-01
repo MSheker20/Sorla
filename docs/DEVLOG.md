@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-01 — Faz 2e: stüdyo arayüzü, ilk dilim (giriş, kabuk, yarışmalar)
+
+**Yapılanlar:** admin oturumu (`sessionStorage` 'admin', JWT hiçbir yere yazılmaz; 401'de oturum temizlenir; 423 `account_locked` geri sayım), stüdyo kabuğu (üst çubuk, gezinme, skip link), yarışma listesi (durum süzgeci, imleçli sayfalama), oluşturma, ayarlar (live'da kilitli alanlar), yaşam döngüsü paneli (readiness, ready/draft/finish/archive, clone, host PIN, ABORT, `confirm_title` ile silme), hesap sayfası (parola değiştir, tüm oturumları iptal). 283 Vitest testi. Tarayıcıda gerçek yönetici girişiyle denendi (liste + detay). Gözle bulunan hata: skip link görünür kalıyordu → `sr-only` kalıbına çevrildi.
+
+**Açık:** etap/grup/soru düzenleme (2f), yönetici listesi/ekleme/silme (2f), tema ataması, kaydedilmemiş değişiklik uyarısı, toast. `theme_contrast_too_low` backend'de yok (DESIGN/PC'de geçiyor).
+
+---
+
 ## 2026-12-01 — Faz 2d: çok etaplı ilerleme senaryo testleri + display anahtarı arayüzü
 
 **Yapılanlar:** servis ve HTTP senaryo testleri: 2 etap/4 grup (carry açık/kapalı, `carry_in` değişmez log, çift yazılmaz), eşitlik (çözümsüz 409, geçersiz seçim 400, yedek soru + `reopen_stage`, E41), `advance_count` sınırları, çekilmiş grup, son etap finalize → `finished`, `reopen_stage` sonrası idempotent finalize, 6 goroutine eşzamanlı finalize (tek sonuç), sıfırdan kabul senaryosu (admin API + CSV 20 soru + ready + host oyunu + finalize). Üretim kodunda hata çıkmadı. Host panelinde display anahtarı yönetimi (oluştur/QR/iptal) eklendi — arayüzde yolu yoktu.

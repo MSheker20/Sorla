@@ -405,3 +405,87 @@ export interface ApiFailure {
   error: string
 }
 export type ApiEnvelope<T> = ApiSuccess<T> | ApiFailure
+
+// ---- Stüdyo / yönetici (backend/internal/controllers/{admin,studio_dto}.go) ----
+
+export type AnswerMode = 'players' | 'host' | 'both'
+export type CompetitionStatus = 'draft' | 'ready' | 'live' | 'finished' | 'archived'
+
+export interface AdminUser {
+  id: Uuid
+  email: string
+  name: string
+  ui_locale: string | null
+  last_login_at?: Timestamp | null
+}
+
+export interface AdminLoginResponse {
+  token: string
+  expires_at: Timestamp
+  user: AdminUser
+}
+
+/** `PUT /me/password` ve `POST /me/sessions/revoke-all` yanıtı: yeni `tv` ile yeni token. */
+export interface AdminTokenResponse {
+  token: string
+  expires_at: Timestamp
+}
+
+export interface CompetitionListItem {
+  id: Uuid
+  title: LocalizedText
+  status: CompetitionStatus
+  updated_at: Timestamp
+  stage_count: number
+  team_count: number
+}
+
+export interface CompetitionPage {
+  items: CompetitionListItem[]
+  next_cursor: string | null
+}
+
+export interface Competition {
+  id: Uuid
+  title: LocalizedText
+  description: LocalizedText
+  status: CompetitionStatus
+  content_locales: Locale[]
+  default_locale: Locale
+  answer_mode: AnswerMode
+  players_enabled: boolean
+  theme_id: Uuid | null
+  host_pin_set: boolean
+  host_pin_set_at: Timestamp | null
+  created_by: Uuid | null
+  created_at: Timestamp
+  updated_at: Timestamp
+  /** Yalnız PATCH yanıtında. */
+  missing_default_count?: number
+}
+
+export interface CompetitionInput {
+  title: LocalizedText
+  description?: LocalizedText
+  content_locales: Locale[]
+  default_locale: Locale
+  answer_mode?: AnswerMode
+  players_enabled?: boolean
+}
+
+export type CompetitionPatchInput = Partial<CompetitionInput>
+
+export type ReadinessRefType = 'competition' | 'stage' | 'team' | 'question' | 'option'
+
+export interface ReadinessIssue {
+  code: string
+  ref_type: ReadinessRefType
+  ref_id: Uuid
+  locale?: Locale
+}
+
+export interface ReadinessReport {
+  ready: boolean
+  problems: ReadinessIssue[]
+  warnings: ReadinessIssue[]
+}
