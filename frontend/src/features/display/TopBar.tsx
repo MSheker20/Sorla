@@ -1,6 +1,8 @@
 import type { JSX, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { FullscreenButton } from './FullscreenButton'
+
 interface TopBarProps {
   logoUrl?: string
   /** "Soru 7 / 12" gibi orta başlık; yoksa boş kalır. */
@@ -23,7 +25,10 @@ export function TopBar({ logoUrl, center, right }: TopBarProps): JSX.Element {
         )}
       </div>
       <p className="font-mono text-d-meta font-semibold tracking-[0.04em] uppercase">{center}</p>
-      <div className="justify-self-end">{right}</div>
+      <div className="flex items-center gap-6 justify-self-end">
+        {right}
+        <FullscreenButton />
+      </div>
     </header>
   )
 }

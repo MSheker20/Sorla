@@ -229,5 +229,10 @@
       "stage_results": "Etap sonucu",
       "stage_end": "Etap kapanışı"
     }
+  },
+  "announce": {
+    "state": "Durum: {{state}}",
+    "remaining": "{{count}} saniye kaldı",
+    "time_up": "Süre doldu"
   }
 }

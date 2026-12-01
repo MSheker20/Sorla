@@ -1,0 +1,128 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, render } from '@testing-library/react'
+import type { JSX } from 'react'
+import { I18nextProvider } from 'react-i18next'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { PlayState } from '@/api/types'
+import { createI18n, LANGUAGE_STORAGE_KEY } from '@/i18n'
+
+import { PlayScreen } from './PlayScreen'
+
+const TEAM = { id: 't1', number: 3, name: { text: 'Blue', locale: 'en' }, color: 'team-1', shape: 'circle', fill: 'solid' }
+
+function makeState(status: string, over: Partial<PlayState> = {}, remaining: number | null = 20_000): PlayState {
+  return {
+    server_now: '2026-12-01T10:00:00Z',
+    team: TEAM,
+    session: {
+      status,
+      version: 1,
+      rev: 1,
+      deadline_at: null,
+      remaining_ms: remaining,
+      host_connected: true,
+      content_locale: 'en',
+      ordinal: 1,
+      total_questions: 5,
+      time_limit_ms: null,
+    },
+    question: {
+      sq_id: 'sq1',
+      ordinal: 2,
+      total: 5,
+      text: { text: 'Q?', locale: 'en' },
+      options: [
+        { id: 'o1', label: 'A', text: { text: 'One', locale: 'en' } },
+        { id: 'o2', label: 'B', text: { text: 'Two', locale: 'en' } },
+      ],
+      can_answer: status === 'answering',
+    },
+    my_answer: null,
+    scoreboard: [
+      { team_id: 't1', number: 3, name: { text: 'Blue', locale: 'en' }, color: 'team-1', shape: 'circle', fill: 'solid', total: 120, rank: 2 },
+      { team_id: 't2', number: 4, name: { text: 'Red', locale: 'en' }, color: 'team-2', shape: 'square', fill: 'solid', total: 150, rank: 1 },
+    ],
+    available_locales: ['en'],
+    ...over,
+  }
+}
+
+let i18n: ReturnType<typeof createI18n>
+function ui(state: PlayState, receivedAt: number): JSX.Element {
+  return (
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={new QueryClient()}>
+        <PlayScreen state={state} offline={false} receivedAt={receivedAt} />
+      </QueryClientProvider>
+    </I18nextProvider>
+  )
+}
+
+/** Ortak sr-only canlı bölgenin metni. */
+function spoken(container: HTMLElement): string {
+  return container.querySelector('.sr-only[aria-live="polite"]')?.textContent ?? ''
+}
+
+beforeEach(() => {
+  localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en')
+  i18n = createI18n()
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-12-01T10:00:00Z'))
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('play duyuruları', () => {
+  it('yeni soru görününce duyurur', () => {
+    const { container } = render(ui(makeState('question_shown', {}, null), Date.now()))
+    expect(spoken(container)).toBe('New question, 2 of 5')
+  })
+
+  it('geri sayım yalnız 10 sn, 5 sn eşiğinde ve süre bitince konuşur; her saniye değil', () => {
+    const { container } = render(ui(makeState('answering', {}, 12_000), Date.now()))
+    const heard: string[] = [spoken(container)]
+    for (let i = 0; i < 12; i++) {
+      act(() => {
+        vi.advanceTimersByTime(1000)
+      })
+      const now = spoken(container)
+      if (heard[heard.length - 1] !== now) heard.push(now)
+    }
+    expect(heard).toEqual(['New question, 2 of 5', '10 seconds left', '5 seconds left', 'Time is up'])
+  })
+
+  it('cevap açılınca doğru cevabın puanını söyler', () => {
+    const answering = makeState('answering')
+    const { container, rerender } = render(ui(answering, Date.now()))
+    const revealed = makeState('revealed', {
+      my_delta: 10,
+      my_answer: { option_id: 'o1', accepted_at: 'x', correct: true },
+    })
+    rerender(ui(revealed, Date.now()))
+    expect(spoken(container)).toBe('Correct, plus 10 points')
+  })
+
+  it('yanlış ve cevapsız sonuçları ayrı söyler', () => {
+    const { container, rerender } = render(ui(makeState('locked'), Date.now()))
+    rerender(
+      ui(makeState('revealed', { my_delta: 0, my_answer: { option_id: 'o2', accepted_at: 'x', correct: false } }), Date.now()),
+    )
+    expect(spoken(container)).toBe('Your answer is wrong')
+    const second = render(ui(makeState('locked'), Date.now()))
+    second.rerender(ui(makeState('revealed', { my_delta: 0 }), Date.now()))
+    expect(spoken(second.container)).toBe('You did not answer. No points')
+  })
+
+  it('puan tablosunda sıralama özetini söyler', () => {
+    const { container, rerender } = render(ui(makeState('revealed'), Date.now()))
+    rerender(ui(makeState('scoreboard', { question: undefined }), Date.now()))
+    expect(spoken(container)).toBe('Standings: your team is 2 of 2, 120 points')
+  })
+
+  it('görsel sayaç sessiz kalır (aria-live=off)', () => {
+    const { container } = render(ui(makeState('answering'), Date.now()))
+    expect(container.querySelector('[role="timer"]')).toHaveAttribute('aria-live', 'off')
+  })
+})

@@ -229,5 +229,10 @@
       "stage_results": "Stage results",
       "stage_end": "Stage close"
     }
+  },
+  "announce": {
+    "state": "Status: {{state}}",
+    "remaining": "{{count}} seconds left",
+    "time_up": "Time is up"
   }
 }

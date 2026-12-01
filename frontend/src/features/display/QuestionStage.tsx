@@ -4,12 +4,19 @@ import { useTranslation } from 'react-i18next'
 import type { DisplayOption, DisplayState, DisplayTeam } from '@/api/types'
 import { TeamMark } from '@/components/team/TeamMark'
 
+import { FitToHeight } from './FitToHeight'
 import { groupByOption, isClosing, sortByNumber, textTier, timeLimitOf } from './derive'
 import { formatDelta, formatNumber } from './format'
 import { TimerRing } from './TimerRing'
 import { VoidedQuestion } from './Notices'
 
-const QUESTION_TIER = ['text-d-question', 'text-[4.5rem]', 'text-[3.75rem]', 'text-[3.25rem]'] as const
+const QUESTION_TIER = [
+  'text-d-question',
+  'text-[4.5rem]',
+  'text-[3.75rem]',
+  'text-[3.25rem]',
+  'text-[2.75rem]',
+] as const
 const OPTION_TIER = ['text-d-option', 'text-[3rem]', 'text-[2.5rem]', 'text-[2.5rem]'] as const
 const PASSAGE_TIER = ['text-d-option', 'text-[3rem]', 'text-[2.5rem]', 'text-[2.5rem]'] as const
 
@@ -41,93 +48,122 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio }
   const totalPicks = Object.values(counts).reduce((sum, n) => sum + n, 0)
 
   const questionLen = question.text.text.length
-  const questionSize = QUESTION_TIER[textTier(questionLen, hasPassage ? [60, 110, 180] : [90, 160, 260])]
+  const longestOption = question.options.reduce((max, o) => Math.max(max, o.text.text.length), 0)
+  // Uzun soru + uzun şıklar birlikte 16:9 yüksekliğine sığmaz: soru bir basamak daha küçülür (taşma yerine).
+  const crowded = questionLen > 160 && longestOption > 90
+  const tier = textTier(questionLen, hasPassage ? [60, 110, 180] : [90, 160, 260])
+  const questionSize = QUESTION_TIER[crowded ? Math.min(tier + 1, 4) : tier] ?? QUESTION_TIER[0]
+  // Uzun soruda halka küçülür; yazıya genişlik kalır.
+  const compactRing = questionLen > 160 || (question.image_url !== undefined && question.image_url !== '')
   const stamp = lockStamp(status, session.remaining_ms)
 
   return (
-    <div
-      key={question.sq_id}
-      data-status={status}
-      className="d-enter grid min-h-0 flex-1 gap-6"
-      style={{ gridTemplateColumns: hasPassage ? '55fr 45fr' : '1fr', gridTemplateRows: 'minmax(0, 1fr)' }}
-    >
-      {hasPassage && (
-        <section
-          aria-label={t('passage')}
-          className="min-h-0 overflow-hidden rounded-2 border-[length:var(--bw-2)] border-line bg-paper-2 p-6"
+    <>
+      <FitToHeight>
+        <div
+          key={question.sq_id}
+          data-status={status}
+          className="d-enter grid gap-6"
+          style={{ gridTemplateColumns: hasPassage ? '55fr 45fr' : '1fr' }}
         >
-          <p
-            className={`${PASSAGE_TIER[textTier(question.passage?.text.length ?? 0, [260, 520, 900])]} leading-[1.2] font-medium`}
-            lang={question.passage?.locale}
-          >
-            {question.passage?.text}
-          </p>
-        </section>
-      )}
+          {hasPassage && (
+            <section
+              aria-label={t('passage')}
+              className="rounded-2 border-[length:var(--bw-2)] border-line bg-paper-2 p-6"
+            >
+              <p
+                className={`${PASSAGE_TIER[textTier(question.passage?.text.length ?? 0, [260, 520, 900])]} leading-[1.2] font-medium`}
+                lang={question.passage?.locale}
+              >
+                {question.passage?.text}
+              </p>
+            </section>
+          )}
 
-      <div className="flex min-h-0 flex-col gap-6">
-        <div className="flex min-h-0 shrink-0 items-start gap-6" style={{ maxHeight: '20rem' }}>
-          <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-2 border-[length:var(--bw-2)] border-ink bg-paper px-6 py-5">
-            {/* Eksik çeviride metin varsayılan dile düşer; lang, büyük harf/yazı tipi kurallarını o dile göre uygular. */}
-            <h1 className={`${questionSize} leading-[1.1] font-extrabold [font-stretch:100%]`} lang={question.text.locale}>
-              {question.text.text}
-            </h1>
-          </div>
-          {question.image_url !== undefined && question.image_url !== '' && (
-            <QuestionImage url={question.image_url} />
-          )}
-          {!hasPassage && (
-            <div className="flex flex-col items-center gap-3">
-              <TimerRing
-                status={status}
-                sqId={question.sq_id}
-                remainingMs={session.remaining_ms}
-                timeLimitMs={timeLimitOf(state)}
-                receivedAt={receivedAt}
-              />
-              <StatusChips status={status} closing={closing} stamp={stamp} />
+          <div className="flex flex-col gap-6">
+            <div className="flex shrink-0 items-start gap-6">
+              <div className="relative min-w-0 flex-1 rounded-2 border-[length:var(--bw-2)] border-ink bg-paper px-6 py-5">
+                {/* Eksik çeviride metin varsayılan dile düşer; lang, büyük harf/yazı tipi kurallarını o dile göre uygular. */}
+                <h1
+                  className={`${questionSize} leading-[1.1] font-extrabold [font-stretch:100%]`}
+                  lang={question.text.locale}
+                >
+                  {question.text.text}
+                </h1>
+              </div>
+              {question.image_url !== undefined && question.image_url !== '' && (
+                <QuestionImage url={question.image_url} />
+              )}
+              {!hasPassage && (
+                <div className="flex flex-col items-center gap-3">
+                  {compactRing ? (
+                    <div className="shrink-0" style={{ width: '14rem', height: '14rem' }}>
+                      <div className="origin-top-left scale-[0.7]">
+                        <TimerRing
+                          status={status}
+                          sqId={question.sq_id}
+                          remainingMs={session.remaining_ms}
+                          timeLimitMs={timeLimitOf(state)}
+                          receivedAt={receivedAt}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <TimerRing
+                      status={status}
+                      sqId={question.sq_id}
+                      remainingMs={session.remaining_ms}
+                      timeLimitMs={timeLimitOf(state)}
+                      receivedAt={receivedAt}
+                    />
+                  )}
+                  <StatusChips status={status} closing={closing} stamp={stamp} />
+                </div>
+              )}
             </div>
-          )}
+
+            {hasPassage && (
+              <div className="flex shrink-0 items-center gap-6">
+                <div className="origin-left scale-[0.5]" style={{ width: '10rem', height: '10rem' }}>
+                  <TimerRing
+                    status={status}
+                    sqId={question.sq_id}
+                    remainingMs={session.remaining_ms}
+                    timeLimitMs={timeLimitOf(state)}
+                    receivedAt={receivedAt}
+                  />
+                </div>
+                <StatusChips status={status} closing={closing} stamp={stamp} />
+              </div>
+            )}
+
+            <OptionGrid
+              options={question.options}
+              locked={status === 'locked'}
+              correctId={correctId}
+              revealed={revealed}
+              picks={picks}
+              counts={counts}
+              totalPicks={totalPicks}
+              singleColumn={hasPassage}
+              lang={i18n.language}
+            />
+
+            {revealed && explanation !== undefined && explanation !== '' && (
+              <p
+                className="line-clamp-2 shrink-0 text-d-meta leading-[1.2] text-ink-muted"
+                lang={question.explanation?.locale}
+              >
+                {explanation}
+              </p>
+            )}
+
+            {!revealed && (
+              <AnswerStrip teams={state.teams} answered={answeredCount} enabled={status !== 'question_shown'} />
+            )}
+          </div>
         </div>
-
-        {hasPassage && (
-          <div className="flex shrink-0 items-center gap-6">
-            <div className="origin-left scale-[0.5]" style={{ width: '10rem', height: '10rem' }}>
-              <TimerRing
-                status={status}
-                sqId={question.sq_id}
-                remainingMs={session.remaining_ms}
-                timeLimitMs={timeLimitOf(state)}
-                receivedAt={receivedAt}
-              />
-            </div>
-            <StatusChips status={status} closing={closing} stamp={stamp} />
-          </div>
-        )}
-
-        <OptionGrid
-          options={question.options}
-          locked={status === 'locked'}
-          correctId={correctId}
-          revealed={revealed}
-          picks={picks}
-          counts={counts}
-          totalPicks={totalPicks}
-          singleColumn={hasPassage}
-          lang={i18n.language}
-        />
-
-        {revealed && explanation !== undefined && explanation !== '' && (
-          <p className="line-clamp-2 shrink-0 text-d-meta leading-[1.2] text-ink-muted" lang={question.explanation?.locale}>
-            {explanation}
-          </p>
-        )}
-
-        {!revealed && (
-          <AnswerStrip teams={state.teams} answered={answeredCount} enabled={status !== 'question_shown'} />
-        )}
-      </div>
-
+      </FitToHeight>
       {audioBlocked && (
         <button
           type="button"
@@ -137,7 +173,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio }
           {t('audio.unlock')}
         </button>
       )}
-    </div>
+    </>
   )
 }
 
@@ -223,10 +259,11 @@ function OptionGrid(props: OptionGridProps): JSX.Element {
   const rows = Math.max(1, Math.ceil(n / columns))
   return (
     <ul
-      className="grid min-h-0 flex-1 list-none gap-5 p-0"
+      className="d-options grid list-none gap-5 p-0"
       style={{
         gridTemplateColumns: `repeat(${String(columns)}, minmax(0, 1fr))`,
-        gridTemplateRows: `repeat(${String(rows)}, minmax(0, 12.5rem))`,
+        // Satır en az --d-opt-row, içerik uzunsa büyür (metin kırpılmaz); 4:3 gibi uzun ekranda taban büyür (display.css).
+        gridTemplateRows: `repeat(${String(rows)}, minmax(var(--d-opt-row), auto))`,
       }}
     >
       {options.map((option, index) => (
@@ -254,7 +291,11 @@ function OptionCard({
   counts,
   totalPicks,
   lang,
-}: OptionGridProps & { option: DisplayOption; index: number; wide: boolean }): JSX.Element {
+}: OptionGridProps & {
+  option: DisplayOption
+  index: number
+  wide: boolean
+}): JSX.Element {
   const { t } = useTranslation('display')
   const text = option.text.text
   const size = OPTION_TIER[textTier(text.length, [45, 90, 200])]
@@ -264,7 +305,7 @@ function OptionCard({
   const count = counts[option.id] ?? 0
   const pct = totalPicks > 0 ? Math.round((count / totalPicks) * 100) : 0
 
-  const base = 'relative flex min-h-0 flex-col overflow-hidden px-5 py-3'
+  const base = 'relative flex flex-col overflow-hidden px-5 py-3'
   const surface =
     verdict === 'correct'
       ? 'bg-ok text-paper border-[length:var(--bw-3)] border-ink'
@@ -278,10 +319,13 @@ function OptionCard({
     <li
       data-option-id={option.id}
       data-verdict={verdict}
-      style={{ animationDelay: `${String(index * 60)}ms`, gridColumn: wide ? '1 / -1' : undefined }}
+      style={{
+        animationDelay: `${String(index * 60)}ms`,
+        gridColumn: wide ? '1 / -1' : undefined,
+      }}
       className={`d-clip d-stamp ${base} ${surface}`}
     >
-      <div className="flex min-h-0 flex-1 items-center gap-5">
+      <div className="flex flex-1 items-center gap-5">
         <span
           aria-hidden="true"
           className="flex size-[4.5rem] shrink-0 items-center justify-center rounded-1 border-[length:var(--bw-2)] border-current font-mono text-d-option leading-none font-semibold"
@@ -375,7 +419,7 @@ function AnswerStrip({ teams, answered, enabled }: AnswerStripProps): JSX.Elemen
           )
         })}
       </ul>
-      <p role="status" className="shrink-0 font-mono text-d-meta font-semibold tabular-nums">
+      <p className="shrink-0 font-mono text-d-meta font-semibold tabular-nums">
         {t('answers.count', { answered, total: teams.length })}
       </p>
     </div>

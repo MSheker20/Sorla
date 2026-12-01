@@ -108,5 +108,19 @@
     "stage_end": "Etap kapanışı",
     "final": "Final",
     "idle": "Bekleme"
+  },
+  "fullscreen": {
+    "label": "Tam ekran",
+    "hint": "Tam ekran (F)"
+  },
+  "announce": {
+    "question": "Soru {{ordinal}} / {{total}}: {{text}}",
+    "started": "Süre başladı, {{seconds}} saniye",
+    "started_plain": "Süre başladı",
+    "resumed": "Süre devam ediyor, {{seconds}} saniye",
+    "locked": "Cevaplar kilitlendi",
+    "revealed": "Cevap açıldı. Doğru şık: {{label}}",
+    "revealed_plain": "Cevap açıldı",
+    "lobby": "Katılım ekranı"
   }
 }

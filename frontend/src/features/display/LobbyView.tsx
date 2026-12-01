@@ -26,15 +26,18 @@ export function LobbyView({ state, empty, stage = null, logoUrl }: LobbyViewProp
   const address = `${window.location.host}/play`
   // Grup kodları gruba özeldir; display kodları almaz. QR yalnız genel katılım sayfasına gider.
   const joinUrl = `${window.location.origin}/play`
+  // Çok grupta yuvalar küçülür: 20 grup iki satıra sığar, alt bilgi güvenli alandan taşmaz.
+  const dense = teams.length > 12
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col justify-center gap-8" aria-labelledby="lobby-title">
+    <section className="flex min-h-0 flex-1 flex-col justify-center-safe gap-6" aria-labelledby="lobby-title">
       <div>
-        {stage !== null && !empty && <div className="mb-4"><StageIntro stage={stage} teamCount={teams.length} logoUrl={logoUrl} /></div>}
-        <h1
-          id="lobby-title"
-          className="text-d-title leading-none font-extrabold [font-stretch:118%]"
-        >
+        {stage !== null && !empty && (
+          <div className="mb-4">
+            <StageIntro stage={stage} teamCount={teams.length} logoUrl={logoUrl} />
+          </div>
+        )}
+        <h1 id="lobby-title" className="text-d-title leading-none font-extrabold [font-stretch:118%]">
           {empty ? t('lobby.empty_title') : t('lobby.title')}
         </h1>
         {empty && <p className="mt-4 text-d-meta text-ink-muted">{t('lobby.empty_hint')}</p>}
@@ -43,7 +46,11 @@ export function LobbyView({ state, empty, stage = null, logoUrl }: LobbyViewProp
       {!empty && (
         <div className="flex flex-wrap items-end gap-x-[6rem] gap-y-6">
           <p className="font-mono text-[5rem] leading-none font-semibold break-all">{address}</p>
-          <QrCode value={joinUrl} label={t('lobby.qr_label')} className="size-[16rem] shrink-0 border-[length:var(--bw-2)] border-ink" />
+          <QrCode
+            value={joinUrl}
+            label={t('lobby.qr_label')}
+            className="size-[13rem] shrink-0 border-[length:var(--bw-2)] border-ink"
+          />
           <div>
             <p className="font-mono text-d-meta text-ink-muted uppercase">{t('lobby.code_label')}</p>
             <p className="font-mono text-[4rem] leading-none font-semibold">
@@ -53,22 +60,22 @@ export function LobbyView({ state, empty, stage = null, logoUrl }: LobbyViewProp
         </div>
       )}
 
-      <ul className="flex list-none flex-wrap gap-4 p-0" aria-label={t('lobby.slots')}>
+      <ul className="flex list-none flex-wrap gap-3 p-0" aria-label={t('lobby.slots')}>
         {teams.map((team) => {
           const on = team.connected === true
           return (
             <li
               key={`${team.id}-${String(on)}`}
               data-connected={on ? 'true' : 'false'}
-              className={`${on ? (reduced ? 'd-slot-filled' : 'd-slot-filled d-stamp') : 'd-slot'} flex size-[7rem] items-center justify-center`}
+              className={`${on ? (reduced ? 'd-slot-filled' : 'd-slot-filled d-stamp') : 'd-slot'} flex ${dense ? 'size-[4.5rem]' : 'size-[7rem]'} items-center justify-center`}
             >
-              {on && <TeamMark team={team} size="5rem" label={team.name.text} />}
+              {on && <TeamMark team={team} size={dense ? '3.5rem' : '5rem'} label={team.name.text} />}
             </li>
           )
         })}
       </ul>
       {!empty && (
-        <p role="status" className="font-mono text-d-meta font-semibold tabular-nums">
+        <p className="font-mono text-d-meta font-semibold tabular-nums">
           {t('lobby.connected', { connected, total: teams.length })}
         </p>
       )}

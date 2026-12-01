@@ -6,6 +6,16 @@
 
 ---
 
+## 2026-12-01 — Faz 4: display okunabilirliği, tam ekran, aria-live
+
+**aria-live (ortak `LiveAnnouncer` + `lib/announce.ts`, 2 sonnet ajanı):** aşırı konuşmayan duyurular — yalnız durum değişimi, 10/5 sn eşikleri ve "süre doldu"; geri sayımın saniyeleri okunmaz. Play: yeni soru, süre başladı, eşikler, süre doldu, reveal sonucu (doğru/yanlış/puan), sıralama. Host: durum başlığı değişimi + eşikler. Display: durum duyuruları (DisplayAnnouncer); cevap sayısı ve lobi katılım sayısındaki `role="status"` kaldırıldı (her girişte okunuyordu).
+**Display:** 16:9, 4:3 ve 1920x800'de gerçek Chromium ekran görüntüleriyle denetlendi; uzun soru şıklara biniyordu, şık metni kırpılıyordu, 20 grup lobisi taşıyordu → düzeltildi; uç birleşimler için `FitToHeight` (ölçek ≥ 0,7); kök boyut `min(100vw/120, 100dvh/67.5)`. Tam ekran düğmesi (TopBar, `aria-pressed`, F kısayolu, API yoksa gizli). reduced-motion zaten tamdı.
+**Doğrulama:** tsc, lint, Vitest 476, e2e 8/8, giriş JS 137,3 KB gzip.
+**Doğrulanmadı:** gerçek ekran okuyucu (VoiceOver/NVDA); gerçek tam ekrana geçiş (yalnız headless + taklit); ölçeklemenin canlı SSE akışıyla e2e'de görüntüsü; podyum/puan tablosunda görsel iyileştirme yapılmadı.
+**Açık:** DESIGN §3.2 ve `index.css`'e yeni kök boyut kuralı işlenmeli (şimdilik `display.css` eziyor); DESIGN §8.6 soru tabanı 3,75 rem ile 280 karakter sınırı uzun şıklarla sığmıyor (kod 2,75 rem'e iniyor).
+
+---
+
 ## 2026-12-01 — Faz 4: içerik dili, SSE sağlamlaştırma, yük testi, CI
 
 **İçerik dili (opus):** `set_locale`/oturum dili/fallback zaten vardı. Eklenen: play `?lang=` yalnız `content_locales` içinden (`EffectiveLocale`), takım adları play diline uyar, play dil değiştirici + "çeviri yok" rozeti, host dil seçenekleri `content_locales`'ten, display/play metinlerinde `lang` özniteliği, `lib/contentLocale.ts`. Play varsayılanı = arayüz dili (content_locales içindeyse), PC §10.3; full-flow e2e'de play artık İngilizce içerik görür.

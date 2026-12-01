@@ -100,6 +100,11 @@ export function QuestionPanel({
   else if (hasAnswer) footer = t('play:banner.locked')
   else if (status === 'locked' || (status === 'answering' && !timeLeft)) footer = t('play:banner.time_up')
 
+  // Süre bitti ve "cevap vermedin" ortak duyuru bölgesince söylenir; çift okumayı önlemek için canlı değildir.
+  const silentFooter =
+    footer !== null && (footer === t('play:banner.time_up') || footer === t('play:banner.no_answer')) ? footer : null
+  const liveFooter = silentFooter === null ? footer : null
+
   const errorText = errorCode === null ? null : translateError(i18n, errorCode)
 
   const lowTime = status === 'answering' && remaining !== null && remaining <= WARN_MS
@@ -247,7 +252,14 @@ export function QuestionPanel({
         </section>
       )}
 
-      <div role="status" aria-live="polite" className="min-h-[3rem]">
+      <div className="min-h-[3rem]">
+        {/* Süre doldu / cevap yok: ortak duyuru bölgesi (PlayScreen) söyler; burada canlı bölge değil. */}
+        {silentFooter !== null && errorText === null && (
+          <p className="border-ink bg-paper-2 p-3 font-bold" style={{ borderWidth: 'var(--bw-1)' }}>
+            {silentFooter}
+          </p>
+        )}
+        <div role="status" aria-live="polite">
         {errorText !== null && (
           <p
             role="alert"
@@ -257,11 +269,12 @@ export function QuestionPanel({
             {errorText}
           </p>
         )}
-        {footer !== null && errorText === null && (
+        {liveFooter !== null && errorText === null && (
           <p className="border-ink bg-paper-2 p-3 font-bold" style={{ borderWidth: 'var(--bw-1)' }}>
-            {footer}
+            {liveFooter}
           </p>
         )}
+        </div>
       </div>
     </div>
   )

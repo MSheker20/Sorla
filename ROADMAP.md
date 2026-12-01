@@ -191,8 +191,8 @@ flowchart LR
 - [ ] Arayüz çevirileri TR ve EN eksiksiz; `i18n-sync` ile anahtar eşitliği denetimi (CI adımı); tarayıcı dili algılama + elle seçim (kalıcı tercih)
 - [ ] İçerik dili: soru/şık/etap/yarışma metinleri dil başına girilir (JSONB `LocalizedText`, model Faz 1'den beri); eksik dilde varsayılan dile düşme; display dili host tarafından `set_locale` ile seçilir, play ekranı `?lang=` ile kendi dilini seçer; i18n anahtarları `snake_case`, dosyalar `locales/{tr,en}/<ns>.json`
 - [ ] Tarih/sayı biçimi yerel ayara göre; çoğul kuralları (`i18next` plural)
-- [ ] Erişilebilirlik (WCAG 2.2 AA): klavye ile tüm host akışı, odak yönetimi, `aria-live` ile süre/skor duyuruları (aşırı konuşmayan), kontrast, hedef boyutu, `prefers-reduced-motion`; play ekranı ekran okuyucuyla kullanılabilir
-- [ ] Display için büyük ekran okunabilirliği (uzaktan okuma yazı boyutları, 16:9 ve 4:3), tam ekran modu
+- [x] Erişilebilirlik (WCAG 2.2 AA; ekran okuyucuyla elle deneme bekliyor): klavye ile tüm host akışı, odak yönetimi, `aria-live` ile süre/skor duyuruları (aşırı konuşmayan), kontrast, hedef boyutu, `prefers-reduced-motion`; play ekranı ekran okuyucuyla kullanılabilir
+- [x] Display için büyük ekran okunabilirliği (uzaktan okuma yazı boyutları, 16:9 ve 4:3), tam ekran modu
 - [ ] Performans: SSE yeniden bağlanma (bağlanınca tam durum çekme; `Last-Event-ID` okunmaz; 45 sn sessizlikte yeniden kurma, üstel geri çekilme), 20 grup × yüksek olay hızında hub yükü, play ekranı düşük bant genişliğinde (JS bütçesi, rota bazlı kod bölme, gzip yalnızca statik dosyalara)
 - [x] Yük testi: 20 grup + 1 display + 1 host aynı anda; cevap gönderim gecikmesi ölçümü (p95)
 - [ ] Testler: ~~eksik çeviri anahtarı testi~~ ✔, ~~axe-core taraması (Playwright)~~ ✔, ~~klavye akış testi~~ ✔, Lighthouse bütçesi (bekliyor)

@@ -6,6 +6,7 @@ import { isLanguage } from '@/i18n'
 
 import './display.css'
 import { Board } from './Board'
+import { DisplayAnnouncer } from './DisplayAnnouncer'
 import { themeLogoUrl, useThemeOverride } from '@/lib/theme'
 
 import {
@@ -37,8 +38,20 @@ interface DisplayViewProps {
 /** Bant, ilk bağlanma sırasındaki kısa kopukluklarda çakmasın diye bu kadar gecikmeyle çıkar. */
 const OFFLINE_DELAY_MS = 1_500
 
-/** Sunucu durumunu ekrana çizen sunum bileşeni; ağ ve oturum bilgisi dışarıdan gelir. */
-export function DisplayView({ state, connected, receivedAt }: DisplayViewProps): JSX.Element {
+/**
+ * Sunucu durumunu ekrana çizen sunum bileşeni; ağ ve oturum bilgisi dışarıdan gelir.
+ * Duyuru bölgesi sahnenin dışındadır: iptal ekranı ile ana ekran arasında DOM'dan kalkmaz.
+ */
+export function DisplayView(props: DisplayViewProps): JSX.Element {
+  return (
+    <>
+      <DisplayAnnouncer state={props.state} receivedAt={props.receivedAt} />
+      <DisplayScene {...props} />
+    </>
+  )
+}
+
+function DisplayScene({ state, connected, receivedAt }: DisplayViewProps): JSX.Element {
   const { t, i18n } = useTranslation('display')
   const session = state.session
   const view = deriveView(state)

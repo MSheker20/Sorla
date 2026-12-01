@@ -180,3 +180,17 @@
     animation: none;
   }
 }
+
+/* Ekran oranı: kök yazı boyutu genişlikten gelir (DESIGN §3.2). Yükseklik 67.5 rem'den azsa (16:9'dan geniş/kısa pencere)
+   yükseklik belirleyici olur; 4:3'te (90 rem yükseklik) boşalan dikey alan şık satırlarına verilir. */
+html[data-screen='display'] {
+  font-size: min(calc(100vw / 120), calc(100dvh / 67.5));
+}
+:root {
+  --d-opt-row: 12.5rem;
+}
+@media (max-aspect-ratio: 3 / 2) {
+  :root {
+    --d-opt-row: 17rem;
+  }
+}

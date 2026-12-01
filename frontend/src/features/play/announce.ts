@@ -1,0 +1,153 @@
+import { useState } from 'react'
+
+import type { PlayState } from '@/api/types'
+import { timerAnnouncement } from '@/lib/announce'
+import { useCountdown } from '@/hooks/useLiveState'
+
+import { findOwnRow } from './own'
+
+const QUESTION_STATUSES = new Set(['question_shown', 'answering', 'paused', 'locked', 'revealed'])
+const STANDINGS_STATUSES = new Set(['scoreboard', 'stage_results', 'finished'])
+
+/** Duyuru kararına giren, değişimi izlenen özet (saat kararı yalnız duyuru içindir). */
+export interface PlaySnap {
+  sqId: string | null
+  status: string | null
+  /** Tam kalan saniye; yalnız `answering` iken. */
+  secs: number | null
+  /** Bu soru için "Süre doldu" söylendi mi (kilit durumuyla çift duyuruyu önler). */
+  timeUpSaid: boolean
+}
+
+export type AnnounceKey =
+  | 'announce.new_question'
+  | 'announce.timer_started'
+  | 'announce.remaining'
+  | 'announce.time_up'
+  | 'announce.result_correct'
+  | 'announce.result_correct_no_points'
+  | 'announce.result_wrong'
+  | 'announce.result_wrong_penalty'
+  | 'announce.result_no_answer'
+  | 'announce.result_no_points'
+  | 'announce.standings'
+
+export interface Announcement {
+  key: AnnounceKey
+  options?: Record<string, number>
+}
+
+function snapOf(state: PlayState, secs: number | null, prev: PlaySnap | null): PlaySnap {
+  const status = state.session?.status ?? null
+  const sqId = status !== null && QUESTION_STATUSES.has(status) ? (state.question?.sq_id ?? null) : null
+  return {
+    sqId,
+    status,
+    secs: status === 'answering' ? secs : null,
+    timeUpSaid: prev !== null && prev.sqId === sqId ? prev.timeUpSaid : false,
+  }
+}
+
+function resultAnnouncement(state: PlayState): Announcement {
+  const answer = state.my_answer
+  const delta = state.my_delta ?? 0
+  if (answer === null) return { key: 'announce.result_no_answer' }
+  if (answer.correct === true) {
+    return delta > 0
+      ? { key: 'announce.result_correct', options: { count: delta } }
+      : { key: 'announce.result_correct_no_points' }
+  }
+  if (answer.correct === false) {
+    return delta < 0
+      ? { key: 'announce.result_wrong_penalty', options: { count: Math.abs(delta) } }
+      : { key: 'announce.result_wrong' }
+  }
+  return { key: 'announce.result_no_points' }
+}
+
+function standingsAnnouncement(state: PlayState): Announcement | null {
+  const own = findOwnRow(state)
+  if (own === undefined) return null
+  return {
+    key: 'announce.standings',
+    options: { rank: own.rank, teams: state.scoreboard.length, count: own.total },
+  }
+}
+
+/**
+ * Önceki ve şimdiki özetten TEK duyuru üretir (yoksa null). Geri sayımın her saniyesi
+ * söylenmez; yalnız yeni soru, durum geçişleri, 10/5 sn eşiği ve süre bitişi konuşulur.
+ */
+export function playAnnouncement(
+  prev: PlaySnap | null,
+  next: PlaySnap,
+  state: PlayState,
+): { announcement: Announcement | null; timeUpSaid: boolean } {
+  const timeUpSaid = next.timeUpSaid
+  const status = next.status
+  if (status === null) return { announcement: null, timeUpSaid }
+
+  if (next.sqId !== null && next.sqId !== (prev?.sqId ?? null)) {
+    if (status === 'revealed') return { announcement: resultAnnouncement(state), timeUpSaid }
+    const q = state.question
+    return {
+      announcement:
+        q === undefined ? null : { key: 'announce.new_question', options: { ordinal: q.ordinal, total: q.total } },
+      timeUpSaid,
+    }
+  }
+
+  if (prev !== null && prev.status !== status) {
+    if (status === 'answering') return { announcement: { key: 'announce.timer_started' }, timeUpSaid }
+    if (status === 'locked') {
+      if (timeUpSaid) return { announcement: null, timeUpSaid }
+      return { announcement: { key: 'announce.time_up' }, timeUpSaid: true }
+    }
+    if (status === 'revealed') return { announcement: resultAnnouncement(state), timeUpSaid }
+    if (STANDINGS_STATUSES.has(status)) return { announcement: standingsAnnouncement(state), timeUpSaid }
+    return { announcement: null, timeUpSaid }
+  }
+
+  if (prev !== null && prev.sqId === next.sqId) {
+    const tick = timerAnnouncement(prev.secs, next.secs)
+    if (tick?.kind === 'time_up') return { announcement: { key: 'announce.time_up' }, timeUpSaid: true }
+    if (tick?.kind === 'remaining') {
+      return { announcement: { key: 'announce.remaining', options: { count: tick.seconds } }, timeUpSaid }
+    }
+  }
+  return { announcement: null, timeUpSaid }
+}
+
+export interface PlayAnnouncerState {
+  snap: PlaySnap | null
+  announcement: Announcement | null
+  nonce: number
+}
+
+/**
+ * Kalıcı bir bileşende çağrılır (PlayScreen). Önceki özet state'te tutulur ve render sırasında
+ * karşılaştırılır (effect + setState yok). Geri sayımı kendisi çizer; yalnız saniyeyi kullanır.
+ */
+export function usePlayAnnouncement(state: PlayState, receivedAt: number): PlayAnnouncerState {
+  const session = state.session
+  const ms = useCountdown(session?.status === 'answering' ? session.remaining_ms : null, receivedAt)
+  const secs = ms === null ? null : Math.ceil(ms / 1000)
+  const [held, setHeld] = useState<PlayAnnouncerState>({ snap: null, announcement: null, nonce: 0 })
+
+  const next = snapOf(state, secs, held.snap)
+  const prev = held.snap
+  if (
+    prev === null ||
+    prev.sqId !== next.sqId ||
+    prev.status !== next.status ||
+    prev.secs !== next.secs
+  ) {
+    const { announcement, timeUpSaid } = playAnnouncement(prev, next, state)
+    setHeld({
+      snap: { ...next, timeUpSaid },
+      announcement: announcement ?? held.announcement,
+      nonce: announcement === null ? held.nonce : held.nonce + 1,
+    })
+  }
+  return held
+}

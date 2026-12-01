@@ -3,10 +3,12 @@ import { useTranslation } from 'react-i18next'
 
 import type { PlayState } from '@/api/types'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
+import { LiveAnnouncer } from '@/components/LiveAnnouncer'
 import { TeamBadge } from '@/components/team/TeamBadge'
 import { TeamMark } from '@/components/team/TeamMark'
 import { themeLogoUrl } from '@/lib/theme'
 
+import { usePlayAnnouncement } from './announce'
 import { QuestionPanel } from './QuestionPanel'
 import { findOwnRow } from './own'
 import { RankCard, StandingsList } from './Standings'
@@ -46,6 +48,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
   const { t } = useTranslation('play')
   const session = state.session
   const status = session?.status ?? null
+  const announced = usePlayAnnouncement(state, receivedAt)
   const total = findOwnRow(state)?.total
   const logoUrl = themeLogoUrl(state.theme)
   // Play'de is_last yok; son etap = etap sırası etap sayısına eşit.
@@ -120,6 +123,10 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[37.5rem] flex-col bg-paper text-ink">
+      <LiveAnnouncer
+        message={announced.announcement === null ? '' : t(announced.announcement.key, announced.announcement.options ?? {})}
+        nonce={announced.nonce}
+      />
       <div className="sticky top-0 z-(--z-sticky) bg-paper">
         {offline && (
           <p role="alert" className="bg-warn px-4 py-2 text-sm font-bold text-ink">

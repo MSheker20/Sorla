@@ -5,8 +5,10 @@ import { Link } from 'react-router'
 
 import { getHostPublic, hostLogout, isApiError } from '@/api/client'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
+import { LiveAnnouncer } from '@/components/LiveAnnouncer'
 import { useHostState } from '@/hooks/useLiveState'
 
+import { useHostAnnouncement } from './announce'
 import { DisplayKeys } from './DisplayKeys'
 import { errorText } from './errorText'
 import { hostKeys } from './hostApi'
@@ -27,6 +29,7 @@ export function HostPanel({ competitionId }: { competitionId: string }): JSX.Ele
     retry: false,
   })
   const state = live.data
+  const announced = useHostAnnouncement(state, live.receivedAt)
   const locales = [i18n.language, 'tr', 'en']
   const title = info.data ? resolveTitle(info.data.title, locales) : ''
   const session = state?.session ?? null
@@ -61,8 +64,14 @@ export function HostPanel({ competitionId }: { competitionId: string }): JSX.Ele
   }
 
   const notice = runner.notice
+  const a = announced.announcement
+  let announcedText = ''
+  if (a?.kind === 'state') announcedText = t('announce.state', { state: t(`state.${announcedStateKey(a.status)}`) })
+  else if (a?.kind === 'remaining') announcedText = t('announce.remaining', { count: a.seconds })
+  else if (a?.kind === 'time_up') announcedText = t('announce.time_up')
   return (
     <div className="min-h-dvh bg-paper text-ink">
+      <LiveAnnouncer message={announcedText} nonce={announced.nonce} />
       <a
         href="#host-main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-(--z-overlay) focus:bg-paper focus:p-3"
@@ -115,4 +124,9 @@ export function HostPanel({ competitionId }: { competitionId: string }): JSX.Ele
       </main>
     </div>
   )
+}
+
+const STATE_KEYS = ['question_shown', 'answering', 'paused', 'locked', 'revealed', 'scoreboard', 'stage_results'] as const
+function announcedStateKey(status: string): (typeof STATE_KEYS)[number] {
+  return STATE_KEYS.find((k) => k === status) ?? 'question_shown'
 }

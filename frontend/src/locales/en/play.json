@@ -75,5 +75,21 @@
     "lost": "Connection lost. Reconnecting…",
     "host_waiting": "Waiting for the host connection"
   },
-  "loading": "Loading status…"
+  "loading": "Loading status…",
+  "announce": {
+    "new_question": "New question, {{ordinal}} of {{total}}",
+    "timer_started": "Timer started",
+    "remaining": "{{count}} seconds left",
+    "time_up": "Time is up",
+    "result_correct_one": "Correct, plus {{count}} point",
+    "result_correct_other": "Correct, plus {{count}} points",
+    "result_correct_no_points": "Correct, no points",
+    "result_wrong": "Your answer is wrong",
+    "result_wrong_penalty_one": "Your answer is wrong, minus {{count}} point",
+    "result_wrong_penalty_other": "Your answer is wrong, minus {{count}} points",
+    "result_no_answer": "You did not answer. No points",
+    "result_no_points": "No points",
+    "standings_one": "Standings: your team is {{rank}} of {{teams}}, {{count}} point",
+    "standings_other": "Standings: your team is {{rank}} of {{teams}}, {{count}} points"
+  }
 }

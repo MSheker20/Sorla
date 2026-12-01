@@ -108,5 +108,19 @@
     "stage_end": "Stage close",
     "final": "Final",
     "idle": "Idle"
+  },
+  "fullscreen": {
+    "label": "Full screen",
+    "hint": "Full screen (F)"
+  },
+  "announce": {
+    "question": "Question {{ordinal}} of {{total}}: {{text}}",
+    "started": "Time started, {{seconds}} seconds",
+    "started_plain": "Time started",
+    "resumed": "Time resumed, {{seconds}} seconds",
+    "locked": "Answers locked",
+    "revealed": "Answer revealed. Correct option: {{label}}",
+    "revealed_plain": "Answer revealed",
+    "lobby": "Join screen"
   }
 }
