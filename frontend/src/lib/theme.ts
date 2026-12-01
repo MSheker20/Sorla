@@ -81,7 +81,8 @@ export function safeAssetUrl(raw: unknown): string | null {
     if (u.origin !== window.location.origin) return null
     path = `${u.pathname}${u.search}`
   }
-  if (path.startsWith('//') || path.includes('..')) return null
+  // `%2e%2e` gibi kodlanmış gezinme tarayıcıda `..` olarak çözülür: kodlanmış nokta/eğik çizgi/ters eğik çizgi reddedilir.
+  if (path.startsWith('//') || path.includes('..') || /%(2e|2f|5c)/i.test(path)) return null
   return SAFE_URL_PATH.test(path) ? path : null
 }
 

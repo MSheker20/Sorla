@@ -112,3 +112,18 @@ describe('applyTheme / clearTheme', () => {
     expect(document.getElementById('theme-overrides')).toBeNull()
   })
 })
+
+describe('safeAssetUrl kodlanmış gezinme', () => {
+  it.each(['/uploads/%2e%2e/api/v1/x', '/uploads/.%2E/x', '/uploads/%2E./x', '/uploads/ab%2fcd', '/uploads/ab%5Ccd'])(
+    '%s reddedilir',
+    (raw) => {
+      expect(safeAssetUrl(raw)).toBeNull()
+    },
+  )
+  it('normal medya yolu kabul edilir', () => {
+    expect(safeAssetUrl('/uploads/ab/0123456789abcdef0123456789abcdef.png')).toBe(
+      '/uploads/ab/0123456789abcdef0123456789abcdef.png',
+    )
+  })
+})
+

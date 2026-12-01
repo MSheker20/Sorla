@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { DisplayQuestion } from '@/api/types'
+import { safeAssetUrl } from '@/lib/theme'
 
 import { createAudioQueue, type AudioQueue } from './audioQueue'
 
@@ -8,10 +9,13 @@ import { createAudioQueue, type AudioQueue } from './audioQueue'
 export function collectTracks(question: DisplayQuestion | undefined): string[] {
   if (question === undefined) return []
   const tracks: string[] = []
-  if (question.audio_url !== undefined && question.audio_url !== '') tracks.push(question.audio_url)
-  for (const option of question.options) {
-    if (option.audio_url !== undefined && option.audio_url !== '') tracks.push(option.audio_url)
+  // Her URL tema varlıklarıyla aynı kuralla süzülür (aynı köken, güvenli karakter, gezinme yok).
+  const add = (raw: string | undefined): void => {
+    const url = safeAssetUrl(raw)
+    if (url !== null) tracks.push(url)
   }
+  add(question.audio_url)
+  for (const option of question.options) add(option.audio_url)
   return tracks
 }
 
