@@ -164,24 +164,53 @@ func normalizeThemeName(s string) (string, error) {
 	return s, nil
 }
 
-// validateThemeAssets anahtarları ve (varlık varlığı + tür eşleşmesini) denetler;
-// `custom` yazı tipi için font_regular zorunludur.
-func validateThemeAssets(r *repository.Repo, font string, assets map[string]uuid.UUID) error {
-	checks := make([]assetCheck, 0, len(assets))
-	for kind, id := range assets {
+// themeAssetChecks anahtarları (sıralı, deterministik) ve `custom` için font_regular'ı denetler.
+func themeAssetChecks(font string, assets map[string]uuid.UUID) ([]assetCheck, error) {
+	keys := make([]string, 0, len(assets))
+	for k := range assets {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	checks := make([]assetCheck, 0, len(keys))
+	for _, kind := range keys {
+		id := assets[kind]
 		want, ok := themeAssetKinds[kind]
 		if !ok || id == uuid.Nil {
-			return ErrValidation
+			return nil, ErrValidation
 		}
-		id := id
 		checks = append(checks, assetCheck{id: &id, kind: want})
 	}
 	if font == fontCustom {
 		if _, ok := assets[assetFontRegular]; !ok {
-			return ErrValidation
+			return nil, ErrValidation
 		}
 	}
-	return checkAssets(r, checks...)
+	return checks, nil
+}
+
+// themeValidation PC §3.4 sırasını uygular: biçim + olmayan medya (validation_failed) →
+// kontrast (theme_contrast_too_low) → medya türü (asset_kind_mismatch). colors nil ise kontrast atlanır.
+func themeValidation(r *repository.Repo, font string, assets map[string]uuid.UUID, colors *ThemeColors) error {
+	var checks []assetCheck
+	var kinds map[uuid.UUID]string
+	if assets != nil {
+		var err error
+		if checks, err = themeAssetChecks(font, assets); err != nil {
+			return err
+		}
+		if kinds, err = lookupAssetKinds(r, checks); err != nil {
+			return err
+		}
+		if err := assetsExist(kinds, checks); err != nil {
+			return err
+		}
+	}
+	if colors != nil {
+		if err := colors.CheckContrast(); err != nil {
+			return err
+		}
+	}
+	return assetKindsMatch(kinds, checks)
 }
 
 func marshalColors(c ThemeColors) (models.JSON, error) {
@@ -290,16 +319,17 @@ func (s *Studio) CreateTheme(ctx context.Context, in ThemeInput) (*ThemeView, er
 	if !validThemeFont(font) {
 		return nil, ErrValidation
 	}
-	if err := colors.CheckContrast(); err != nil {
-		return nil, err
-	}
 	raw, err := marshalColors(colors)
 	if err != nil {
 		return nil, err
 	}
 	t := &models.Theme{Name: name, Colors: raw, FontFamily: font}
 	err = s.store.InTx(ctx, func(r *repository.Repo) error {
-		if err := validateThemeAssets(r, font, in.Assets); err != nil {
+		assets := in.Assets
+		if assets == nil {
+			assets = map[string]uuid.UUID{}
+		}
+		if err := themeValidation(r, font, assets, &colors); err != nil {
 			return err
 		}
 		if err := r.CreateTheme(t); err != nil {
@@ -341,14 +371,13 @@ func (s *Studio) PatchTheme(ctx context.Context, id uuid.UUID, in ThemePatch) (*
 				return err
 			}
 		}
+		var contrast *ThemeColors
 		if in.Colors != nil {
 			colors, err := in.Colors.normalize()
 			if err != nil {
 				return err
 			}
-			if err := colors.CheckContrast(); err != nil {
-				return err
-			}
+			contrast = &colors
 			if fields["colors"], err = marshalColors(colors); err != nil {
 				return err
 			}
@@ -378,10 +407,8 @@ func (s *Studio) PatchTheme(ctx context.Context, id uuid.UUID, in ThemePatch) (*
 				return ErrValidation
 			}
 		}
-		if in.Assets != nil {
-			if err := validateThemeAssets(r, font, in.Assets); err != nil {
-				return err
-			}
+		if err := themeValidation(r, font, in.Assets, contrast); err != nil {
+			return err
 		}
 		if err := r.UpdateTheme(id, fields); err != nil {
 			return mapThemeWriteErr(err)

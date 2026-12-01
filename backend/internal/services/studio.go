@@ -192,12 +192,21 @@ func (s *Studio) CreateCompetition(ctx context.Context, admin uuid.UUID, in Comp
 				return err
 			}
 		}
-		return r.CreateCompetition(c)
+		return mapThemeFKErr(r.CreateCompetition(c))
 	})
 	if err != nil {
 		return nil, err
 	}
 	return c, nil
+}
+
+// mapThemeFKErr tema silme yarışında oluşan TEMA FK ihlalini (23503) 400 validation_failed'e çevirir;
+// diğer FK ihlalleri maskelenmez.
+func mapThemeFKErr(err error) error {
+	if err != nil && repository.IsForeignKeyViolationOn(err, "theme") {
+		return ErrValidation
+	}
+	return err
 }
 
 func themeMustExist(r *repository.Repo, id uuid.UUID) error {
@@ -279,6 +288,10 @@ func (s *Studio) PatchCompetition(ctx context.Context, id uuid.UUID, in Competit
 			fields["theme_id"] = in.ThemeID.Val
 		}
 		if err := r.UpdateCompetition(id, fields); err != nil {
+			if repository.IsForeignKeyViolation(err) {
+				// Tema, kontrol ile yazım arasında silindi (DeleteTheme ile yarış).
+				return ErrValidation
+			}
 			return fmt.Errorf("update competition: %w", err)
 		}
 		fresh, err := r.FindCompetition(id)

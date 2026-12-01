@@ -204,3 +204,67 @@ func TestThemeColorsNormalizeRejectsBadHex(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "#f5f0e1", got.Background, "kayıtta küçük harf")
 }
+
+func TestThemeValidationOrderIsDeterministic(t *testing.T) {
+	ctx := context.Background()
+	s := NewStudio(StudioOptions{Store: testStore})
+	img, snd := themeMedia(t, "image"), themeMedia(t, "audio")
+	bad := ThemeColors{Background: "#ffffff", Surface: "#ffffff", Text: "#ffffff", Primary: "#ffffff", OnPrimary: "#ffffff", Accent: "#ffffff"}
+
+	for i := 0; i < 30; i++ {
+		// Bir varlıkta tür uyuşmazlığı + diğerinde eksik medya: her seferinde validation_failed.
+		_, err := s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: okColors,
+			Assets: map[string]uuid.UUID{"logo": snd, "background_image": uuid.New(), "sound_join": img}})
+		require.ErrorIs(t, err, ErrValidation, "iterasyon %d", i)
+	}
+	// Olmayan medya kontrasttan önce, tür uyuşmazlığı kontrasttan sonra denetlenir.
+	_, err := s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: bad, Assets: map[string]uuid.UUID{"logo": uuid.New()}})
+	require.ErrorIs(t, err, ErrValidation)
+	_, err = s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: bad, Assets: map[string]uuid.UUID{"video": img}})
+	require.ErrorIs(t, err, ErrValidation)
+	_, err = s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: bad, Assets: map[string]uuid.UUID{"logo": snd}})
+	require.ErrorIs(t, err, ErrThemeContrastTooLow)
+
+	th, err := s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: okColors})
+	require.NoError(t, err)
+	_, err = s.PatchTheme(ctx, th.Theme.ID, ThemePatch{Colors: &bad, Assets: map[string]uuid.UUID{"logo": uuid.New()}})
+	require.ErrorIs(t, err, ErrValidation)
+	_, err = s.PatchTheme(ctx, th.Theme.ID, ThemePatch{Colors: &bad, Assets: map[string]uuid.UUID{"logo": snd}})
+	require.ErrorIs(t, err, ErrThemeContrastTooLow)
+}
+
+func TestDeleteThemeRacesCompetitionAssignment(t *testing.T) {
+	ctx := context.Background()
+	s := NewStudio(StudioOptions{Store: testStore})
+	u := models.User{Email: randHex(8) + "@x.test", Name: "a", PasswordHash: "x"}
+	require.NoError(t, testStore.DB().Create(&u).Error)
+	admin := u.ID
+	ok := func(err error) bool { return err == nil || errors.Is(err, ErrValidation) }
+	for i := 0; i < 20; i++ {
+		th, err := s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: okColors})
+		require.NoError(t, err)
+		tid := th.Theme.ID
+		base, err := s.CreateCompetition(ctx, admin, CompetitionInput{Title: models.LocalizedText{"tr": "Y"}, ContentLocales: []string{"tr"}, DefaultLocale: "tr"})
+		require.NoError(t, err)
+
+		errs := make([]error, 3)
+		var wg sync.WaitGroup
+		wg.Add(3)
+		go func() { defer wg.Done(); errs[0] = s.DeleteTheme(ctx, tid) }()
+		go func() {
+			defer wg.Done()
+			_, errs[1] = s.CreateCompetition(ctx, admin, CompetitionInput{Title: models.LocalizedText{"tr": "Y"}, ContentLocales: []string{"tr"}, DefaultLocale: "tr", ThemeID: &tid})
+		}()
+		go func() {
+			defer wg.Done()
+			_, errs[2] = s.PatchCompetition(ctx, base.ID, CompetitionPatch{ThemeID: Opt[*uuid.UUID]{Set: true, Val: &tid}})
+		}()
+		wg.Wait()
+		var inUse *ThemeInUseError
+		if errs[0] != nil {
+			require.ErrorAs(t, errs[0], &inUse)
+		}
+		assert.True(t, ok(errs[1]), "create: %v", errs[1])
+		assert.True(t, ok(errs[2]), "patch: %v", errs[2])
+	}
+}

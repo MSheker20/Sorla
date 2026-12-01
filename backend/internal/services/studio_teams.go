@@ -117,30 +117,43 @@ type assetCheck struct {
 }
 
 // checkAssets medya kimliklerinin var olduğunu (yoksa validation_failed) ve beklenen türde olduğunu
-// (değilse asset_kind_mismatch) doğrular.
+// (değilse asset_kind_mismatch) doğrular. Önce TÜM "yok" durumları, sonra "tür" durumları denetlenir.
 func checkAssets(r *repository.Repo, checks ...assetCheck) error {
+	kinds, err := lookupAssetKinds(r, checks)
+	if err != nil {
+		return err
+	}
+	if err := assetsExist(kinds, checks); err != nil {
+		return err
+	}
+	return assetKindsMatch(kinds, checks)
+}
+
+func lookupAssetKinds(r *repository.Repo, checks []assetCheck) (map[uuid.UUID]string, error) {
 	var ids []uuid.UUID
 	for _, c := range checks {
 		if c.id != nil {
 			ids = append(ids, *c.id)
 		}
 	}
-	if len(ids) == 0 {
-		return nil
-	}
-	kinds, err := r.MediaKinds(ids)
-	if err != nil {
-		return err
-	}
+	return r.MediaKinds(ids)
+}
+
+func assetsExist(kinds map[uuid.UUID]string, checks []assetCheck) error {
 	for _, c := range checks {
 		if c.id == nil {
 			continue
 		}
-		k, ok := kinds[*c.id]
-		if !ok {
+		if _, ok := kinds[*c.id]; !ok {
 			return ErrValidation
 		}
-		if k != c.kind {
+	}
+	return nil
+}
+
+func assetKindsMatch(kinds map[uuid.UUID]string, checks []assetCheck) error {
+	for _, c := range checks {
+		if c.id != nil && kinds[*c.id] != c.kind {
 			return ErrAssetKindMismatch
 		}
 	}

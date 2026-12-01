@@ -3,6 +3,7 @@ package repository
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
@@ -109,6 +110,14 @@ func (r *Repo) DeleteMedia(id uuid.UUID) error {
 func IsForeignKeyViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && (pgErr.Code == "23503" || pgErr.Code == "23001")
+}
+
+// IsForeignKeyViolationOn yabancı anahtar ihlalinin kısıt adı `part` içeriyorsa true döner
+// (örn. "theme": yalnız tema FK'sini yakalar, başka ihlalleri maskelemez).
+func IsForeignKeyViolationOn(err error, part string) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && (pgErr.Code == "23503" || pgErr.Code == "23001") &&
+		strings.Contains(pgErr.ConstraintName, part)
 }
 
 // MediaKeyRow yetim taraması için kimlik + depolama anahtarıdır.
