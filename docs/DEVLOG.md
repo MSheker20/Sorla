@@ -6,6 +6,17 @@
 
 ---
 
+## 2026-12-01 — Faz 4: sunucu sağlamlaştırma (opus)
+
+**SSE ping:** belirteç denetimi 2 sn zaman aşımıyla; yalnız kesin `ErrUnauthorized`'da `revoked` ile kapanır, zaman aşımı/geçici DB hatasında akış ve olay teslimi sürer, sonraki tikte yeniden denenir (3 test; eski bağlamla yavaş-verify testi kırmızı).
+**Havuz:** `MaxIdleConns` = `MaxOpenConns` = 25 (`repository.ConfigurePool`, 1 sa ömür); main ve `repository.Open` kullanır.
+**GORM logger:** `repository.GormLogger` (slog): `record not found` susturuldu; gerçek hata ERROR, yavaş sorgu (>500 ms) WARN; SQL ve parametre loga yazılmaz (önceki varsayılan logger değerleri stdout'a basıyordu).
+**Hub:** `sessions` önbelleği kanal silinince temizlenir (kanal başına küme); 7 yeni test, 5'i eski kodda kırmızı; `-race -count=3` temiz. Ödünleşim: kanal yokken `HostConnected` her çağrıda bir PK okur; bitmiş oturumlar kanal yaşadıkça önbellekte kalır.
+**Doğrulama:** vet, gofmt, `go test -race -p 1 ./...` (ajan), realtime+repository (ana oturum), e2e. **Doğrulanmadı:** p95 yeniden ölçülmedi; yeni logger'ın canlı API log çıktısı gözlenmedi.
+**Hâlâ açık:** `?lang=de` 400 (PC yok say), `QuestionPreview` default_locale fallback, havuzda ölü bağlantı tek seferlik 500 (düşük).
+
+---
+
 ## 2026-12-01 — Faz 4: display okunabilirliği, tam ekran, aria-live
 
 **aria-live (ortak `LiveAnnouncer` + `lib/announce.ts`, 2 sonnet ajanı):** aşırı konuşmayan duyurular — yalnız durum değişimi, 10/5 sn eşikleri ve "süre doldu"; geri sayımın saniyeleri okunmaz. Play: yeni soru, süre başladı, eşikler, süre doldu, reveal sonucu (doğru/yanlış/puan), sıralama. Host: durum başlığı değişimi + eşikler. Display: durum duyuruları (DisplayAnnouncer); cevap sayısı ve lobi katılım sayısındaki `role="status"` kaldırıldı (her girişte okunuyordu).

@@ -127,6 +127,9 @@ type channel struct {
 	// genelinde tekildir (kanal silinip yeniden kurulsa da eski geri çağrı yeni kanala eşleşmez).
 	flushGen uint64
 	hostGen  uint64
+	// sessions bu kanala kayıtlı oturumlardır (Hub.sessions girdileri). Kanal silinince o girdiler de
+	// silinir: oturum önbelleğinin ömrü kanalın ömrüne bağlıdır, böylece harita sınırsız büyümez.
+	sessions map[uuid.UUID]struct{}
 }
 
 // Hub yarışma kanallarına abonelikleri tutar ve olayları bloklamadan dağıtır.
@@ -142,7 +145,9 @@ type Hub struct {
 	gen      uint64 // zamanlayıcı kuşağı sayacı
 	total    int
 	channels map[uuid.UUID]*channel
-	// sessions oturum → yarışma ve son görülen version (birleştirme kararı için).
+	// sessions oturum → yarışma ve son görülen version (birleştirme kararı için). Yalnızca kanalı
+	// (abonesi, bekleyen penceresi ya da host toleransı) olan yarışmaların oturumlarını tutar; kanal
+	// gcLocked ile silinince ilgili girdiler de silinir.
 	sessions map[uuid.UUID]sessionInfo
 }
 
@@ -163,17 +168,28 @@ func (h *Hub) Config() Config { return h.cfg }
 func (h *Hub) channelLocked(comp uuid.UUID) *channel {
 	c := h.channels[comp]
 	if c == nil {
-		c = &channel{subs: map[*Subscriber]struct{}{}}
+		c = &channel{subs: map[*Subscriber]struct{}{}, sessions: map[uuid.UUID]struct{}{}}
 		h.channels[comp] = c
 	}
 	return c
 }
 
-// gcLocked boş ve bekleyen işi olmayan kanalı siler.
+// gcLocked boş ve bekleyen işi olmayan kanalı (ve ona bağlı oturum önbelleği girdilerini) siler.
+// Host toleransı sürerken kanal yaşar; tolerans dolunca hostGraceExpired buradan geçer.
 func (h *Hub) gcLocked(comp uuid.UUID, c *channel) {
 	if len(c.subs) == 0 && !c.pending && c.hostTimer == nil {
 		delete(h.channels, comp)
+		h.forgetSessionsLocked(c)
 	}
+}
+
+// forgetSessionsLocked kanala kayıtlı oturumları hub önbelleğinden çıkarır. Kayıp yalnızca bir sonraki
+// olayın "ilk görülen" sayılıp anında gitmesine yol açar (birleştirme kaçar, olay kaçmaz).
+func (h *Hub) forgetSessionsLocked(c *channel) {
+	for sid := range c.sessions {
+		delete(h.sessions, sid)
+	}
+	c.sessions = nil
 }
 
 // Subscribe akışı kaydeder. Genel sınır aşılırsa ErrStreamLimit, hub kapandıysa ErrClosed.
@@ -362,13 +378,27 @@ func (h *Hub) flushPending(comp uuid.UUID, gen uint64) {
 func (h *Hub) SessionChanged(comp, sessionID uuid.UUID, rev, version int64) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.closed {
+		return
+	}
+	c := h.channels[comp]
+	if c == nil {
+		// Abonesi yok: olay kimseye gitmez ve önbelleğe alınmaz (harita kanalsız büyümesin).
+		return
+	}
 	prev, seen := h.sessions[sessionID]
 	immediate := !seen || version > prev.version
 	if seen && prev.version > version {
 		version = prev.version
 	}
-	h.sessions[sessionID] = sessionInfo{comp: comp, version: version}
+	h.rememberLocked(c, sessionID, sessionInfo{comp: comp, version: version})
 	h.publishLocked(comp, rev, immediate)
+}
+
+// rememberLocked oturumu hub önbelleğine ve kanalın oturum kümesine yazar.
+func (h *Hub) rememberLocked(c *channel, sessionID uuid.UUID, si sessionInfo) {
+	h.sessions[sessionID] = si
+	c.sessions[sessionID] = struct{}{}
 }
 
 // SessionCompetition önbellekteki oturum → yarışma eşlemesini döner.
@@ -379,12 +409,20 @@ func (h *Hub) SessionCompetition(sessionID uuid.UUID) (uuid.UUID, bool) {
 	return si.comp, ok
 }
 
-// RememberSession oturum → yarışma eşlemesini önbelleğe alır (version bilinmiyorsa 0).
+// RememberSession oturum → yarışma eşlemesini önbelleğe alır (version bilinmiyorsa 0). Yarışmanın
+// kanalı yoksa (abonesi kalmamış) önbelleğe alınmaz; çağıran bir sonraki seferde yine DB'den okur.
 func (h *Hub) RememberSession(sessionID, comp uuid.UUID) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.closed {
+		return
+	}
+	c := h.channels[comp]
+	if c == nil {
+		return
+	}
 	if _, ok := h.sessions[sessionID]; !ok {
-		h.sessions[sessionID] = sessionInfo{comp: comp}
+		h.rememberLocked(c, sessionID, sessionInfo{comp: comp})
 	}
 }
 
@@ -462,5 +500,6 @@ func (h *Hub) Close() {
 		}
 		delete(h.channels, comp)
 	}
+	h.sessions = map[uuid.UUID]sessionInfo{}
 	h.total = 0
 }

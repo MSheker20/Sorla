@@ -3,6 +3,7 @@ package controllers
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
@@ -13,6 +14,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
+
+// sseVerifyTimeout ping tikindeki belirteç denetiminin süre sınırıdır. DB takılırsa denetim bu süre
+// sonunda bırakılır; akış (ping ve olay teslimi) en fazla bu kadar bekler. Testler kısaltır.
+var sseVerifyTimeout = 2 * time.Second
 
 const (
 	sseWriteTimeout   = 10 * time.Second
@@ -110,53 +115,76 @@ func (h *sseHandler) serve(build func(c *gin.Context, token string) sseStream) g
 		}
 		defer h.hub.Unsubscribe(sub)
 
-		cfg := h.hub.Config()
-		w := &sseWriter{c: c, rc: http.NewResponseController(c.Writer)}
-		c.Header("Content-Type", "text/event-stream")
-		c.Header("Cache-Control", "no-store")
-		c.Header("X-Accel-Buffering", "no")
-		c.Status(http.StatusOK)
-		if !w.changed(v) {
-			return
-		}
+		h.stream(c, sub, v, st)
+	}
+}
 
-		ping := time.NewTicker(cfg.Ping)
-		defer ping.Stop()
-		life := time.NewTimer(cfg.Lifetime)
-		defer life.Stop()
-		for {
-			select {
-			case <-ctx.Done():
+// stream abonelik kurulduktan sonraki akış döngüsüdür: ilk `changed`, olaylar, ping ve ömür.
+func (h *sseHandler) stream(c *gin.Context, sub *realtime.Subscriber, v int64, st sseStream) {
+	ctx := c.Request.Context()
+	cfg := h.hub.Config()
+	w := &sseWriter{c: c, rc: http.NewResponseController(c.Writer)}
+	c.Header("Content-Type", "text/event-stream")
+	c.Header("Cache-Control", "no-store")
+	c.Header("X-Accel-Buffering", "no")
+	c.Status(http.StatusOK)
+	if !w.changed(v) {
+		return
+	}
+
+	ping := time.NewTicker(cfg.Ping)
+	defer ping.Stop()
+	life := time.NewTimer(cfg.Lifetime)
+	defer life.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-life.C:
+			return // istemci hemen yeniden bağlanır; belirteç yeniden denetlenir
+		case ev, ok := <-sub.Events():
+			if !ok {
+				return // hub kapattı: yavaş istemci, en eski akış, iptal sonrası ya da kapanış
+			}
+			switch ev.Kind {
+			case realtime.KindRevoked:
+				w.revoked()
 				return
-			case <-life.C:
-				return // istemci hemen yeniden bağlanır; belirteç yeniden denetlenir
-			case ev, ok := <-sub.Events():
-				if !ok {
-					return // hub kapattı: yavaş istemci, en eski akış, iptal sonrası ya da kapanış
-				}
-				switch ev.Kind {
-				case realtime.KindRevoked:
-					w.revoked()
-					return
-				default:
-					if !w.changed(ev.V) {
-						return
-					}
-				}
-			case <-ping.C:
-				if err := st.verify(ctx); err != nil {
-					if errors.Is(err, services.ErrUnauthorized) {
-						w.revoked()
-						return
-					}
-					// Geçici altyapı hatası: akış sürer, bir sonraki tikte yeniden denenir.
-				}
-				if !w.write(": ping\n\n") {
+			default:
+				if !w.changed(ev.V) {
 					return
 				}
 			}
+		case <-ping.C:
+			if tokenRevoked(ctx, st) {
+				w.revoked()
+				return
+			}
+			if !w.write(": ping\n\n") {
+				return
+			}
 		}
 	}
+}
+
+// tokenRevoked belirteci süre sınırlı bir bağlamla yeniden denetler. Yalnızca kesin yetki reddi
+// (services.ErrUnauthorized) true döner; zaman aşımı ve geçici DB hatası akışı kapatmaz, denetim
+// bir sonraki ping tikinde yeniden denenir (PC §7.3 iptal güvenlik ağı).
+func tokenRevoked(ctx context.Context, st sseStream) bool {
+	vctx, cancel := context.WithTimeout(ctx, sseVerifyTimeout)
+	defer cancel()
+	err := st.verify(vctx)
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, services.ErrUnauthorized) {
+		return true
+	}
+	if ctx.Err() == nil { // istemci kopmadıysa: altyapı sorunu, akış sürer
+		slog.Warn("sse token recheck failed; retrying next ping", "role", int(st.req.Role),
+			"competition_id", st.req.CompetitionID, "err", err)
+	}
+	return false
 }
 
 // currentRev PC §7.3: açık oturumun rev'i, yoksa 0.

@@ -117,7 +117,9 @@ func run() error {
 	// DB bağlantısı tembeldir (otomatik ping kapalı): veritabanı yoksa API yine açılır,
 	// yalnızca /health/ready 503 döner; veritabanı gelince bağlantı kendiliğinden kurulur.
 	var pinger controllers.Pinger
-	gdb, err := gorm.Open(postgres.Open(cfg.DatabaseURL), &gorm.Config{DisableAutomaticPing: true})
+	// GORM logu slog'a gider; SQL metni yazılmaz ve "record not found" ıskaları loglanmaz.
+	gdb, err := gorm.Open(postgres.Open(cfg.DatabaseURL), &gorm.Config{DisableAutomaticPing: true,
+		Logger: repository.NewGormLogger(logger)})
 	if err != nil {
 		slog.Error("database setup failed; readiness will report db_unavailable", "err", err)
 	} else {
@@ -126,9 +128,7 @@ func run() error {
 		if err != nil {
 			slog.Error("database handle failed; readiness will report db_unavailable", "err", err)
 		} else {
-			sqlDB.SetMaxOpenConns(25)
-			sqlDB.SetMaxIdleConns(5)
-			sqlDB.SetConnMaxLifetime(time.Hour)
+			repository.ConfigurePool(sqlDB)
 			pinger = sqlDB
 			defer func() {
 				if cerr := sqlDB.Close(); cerr != nil {
