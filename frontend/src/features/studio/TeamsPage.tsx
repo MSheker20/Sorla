@@ -14,8 +14,10 @@ import { SectionFrame } from './SectionFrame'
 import { StageTeamsPanel } from './StageTeamsPanel'
 import { deleteTeam, invalidateContent, listTeams, rotateTeamCode, studioKeys } from './studioApi'
 import { resolveText } from './studioLogic'
+import { TeamDevices } from './TeamDevices'
 import { TeamForm } from './TeamForm'
 import { btnPrimary, btnSecondary, helpCls, panelCls } from './ui'
+import { useToast } from './toastContext'
 
 /** Rota: /studio/competitions/:competitionId/teams */
 export default function TeamsPage(): JSX.Element {
@@ -29,8 +31,9 @@ function TeamsView({ competition: c }: { competition: Competition }): JSX.Elemen
   const qc = useQueryClient()
   const teamsQuery = useQuery({ queryKey: studioKeys.teams(c.id), queryFn: () => listTeams(c.id), retry: false })
   const [editing, setEditing] = useState<Editing>(null)
-  const [announce, setAnnounce] = useState('')
+  const notify = useToast()
   const addRef = useRef<HTMLButtonElement>(null)
+  const [devicesOpen, setDevicesOpen] = useState<string | null>(null)
 
   const nameOf = (team: Team): string => resolveText(team.name, [i18n.language, c.default_locale]) || t('team.unnamed')
 
@@ -41,15 +44,18 @@ function TeamsView({ competition: c }: { competition: Competition }): JSX.Elemen
       qc.setQueryData<Team[]>(studioKeys.teams(c.id), (list) =>
         list?.map((x) => (x.id === team.id ? { ...x, join_code: res.join_code, device_count: 0 } : x)),
       )
-      setAnnounce(t('team.rotated', { name: nameOf(team) }))
-      await qc.invalidateQueries({ queryKey: studioKeys.teams(c.id) })
+      notify(t('team.rotated', { name: nameOf(team) }))
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: studioKeys.teams(c.id) }),
+        qc.invalidateQueries({ queryKey: ['studio', 'devices'] }),
+      ])
     },
   })
 
   const remove = useMutation({
     mutationFn: (team: Team) => deleteTeam(team.id),
     onSuccess: async () => {
-      setAnnounce(t('team.deleted'))
+      notify(t('team.deleted'))
       await invalidateContent(qc, c.id, [studioKeys.teams(c.id), ['studio', 'stage-teams'], ['studio', 'stages', c.id]])
     },
   })
@@ -93,9 +99,6 @@ function TeamsView({ competition: c }: { competition: Competition }): JSX.Elemen
         <h2 id="teams-heading" className="text-lg font-bold">
           {t('team.list_title', { count: teams.length })}
         </h2>
-        <div aria-live="polite" className="sr-only">
-          {announce}
-        </div>
         <ErrorAlert error={rotate.error ?? remove.error} />
         {teams.length === 0 ? (
           <div className={`${panelCls} flex max-w-2xl flex-col gap-2`}>
@@ -153,6 +156,20 @@ function TeamsView({ competition: c }: { competition: Competition }): JSX.Elemen
                     }}
                   />
                 </div>
+                <div>
+                  <button
+                    type="button"
+                    className={btnSecondary}
+                    aria-expanded={devicesOpen === team.id}
+                    aria-label={t('device.toggle_named', { name: nameOf(team) })}
+                    onClick={() => {
+                      setDevicesOpen((cur) => (cur === team.id ? null : team.id))
+                    }}
+                  >
+                    {t('device.toggle', { count: team.device_count ?? 0 })}
+                  </button>
+                </div>
+                {devicesOpen === team.id && <TeamDevices teamId={team.id} competitionId={c.id} />}
               </li>
             ))}
           </ul>
@@ -165,7 +182,7 @@ function TeamsView({ competition: c }: { competition: Competition }): JSX.Elemen
             {...(editingTeam !== undefined ? { team: editingTeam } : {})}
             existingCount={teams.length}
             onDone={() => {
-              setAnnounce(t('team.saved'))
+              notify(t('team.saved'))
               closeForm()
             }}
             onCancel={closeForm}

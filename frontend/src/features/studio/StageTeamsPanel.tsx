@@ -13,6 +13,8 @@ import { errorText, studioText } from './errorText'
 import { invalidateContent, listStages, listStageTeams, setStageTeams, studioKeys, withdrawTeam } from './studioApi'
 import { resolveText, runeCount } from './studioLogic'
 import { btnDanger, btnPrimary, btnSecondary, errorCls, helpCls, inputCls, labelCls, linkCls, panelCls } from './ui'
+import { useToast } from './toastContext'
+import { UnsavedGuard } from './UnsavedChanges'
 
 /** Etap seçimi URL'de (`?stage=`): bağlantı paylaşılabilir, sayfa yenilenince korunur. */
 export function StageTeamsPanel({ competition: c, teams }: { competition: Competition; teams: Team[] }): JSX.Element {
@@ -81,7 +83,7 @@ function StageAssignment({ competition: c, stage, teams }: { competition: Compet
   const query = useQuery({ queryKey: studioKeys.stageTeams(stage.id), queryFn: () => listStageTeams(stage.id), retry: false })
   /** Kullanıcının düzenlediği sıralı grup kimlikleri; null: sunucudaki hâl. */
   const [draft, setDraft] = useState<string[] | null>(null)
-  const [announce, setAnnounce] = useState('')
+  const notify = useToast()
   const prefer = [i18n.language, c.default_locale]
   const nameOf = (team: Team): string => resolveText(team.name, prefer) || t('team.unnamed')
 
@@ -90,7 +92,7 @@ function StageAssignment({ competition: c, stage, teams }: { competition: Compet
     onSuccess: async (rows) => {
       qc.setQueryData(studioKeys.stageTeams(stage.id), rows)
       setDraft(null)
-      setAnnounce(t('team.assign_saved'))
+      notify(t('team.assign_saved'))
       await invalidateContent(qc, c.id, [studioKeys.stages(c.id)])
     },
   })
@@ -132,14 +134,11 @@ function StageAssignment({ competition: c, stage, teams }: { competition: Compet
 
   const edit = (next: string[]): void => {
     setDraft(next)
-    setAnnounce('')
   }
 
   return (
     <div className="flex max-w-3xl flex-col gap-5">
-      <div aria-live="polite" className="sr-only">
-        {announce}
-      </div>
+      <UnsavedGuard dirty={dirty && !save.isPending} />
       {!pendingStage && <p className={helpCls}>{t('team.assign_not_pending')}</p>}
       <ErrorAlert error={save.error} />
 

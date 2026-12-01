@@ -6,6 +6,7 @@ import { NavLink, Outlet } from 'react-router'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 
 import { getMe, studioKeys } from './studioApi'
+import { ToastProvider } from './Toast'
 import { btnSecondary } from './ui'
 
 const NAV_ITEM =
@@ -25,6 +26,7 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
   const me = useQuery({ queryKey: studioKeys.me(), queryFn: ({ signal }) => getMe(signal), retry: false, staleTime: 5 * 60_000 })
 
   return (
+    <ToastProvider>
     <div className="flex min-h-dvh flex-col bg-paper text-ink">
       <a
         href="#studio-main"
@@ -68,5 +70,6 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
         </main>
       </div>
     </div>
+    </ToastProvider>
   )
 }

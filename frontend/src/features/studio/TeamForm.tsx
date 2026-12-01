@@ -14,6 +14,8 @@ import {
   type Errors,
   type TeamFormValues,
 } from './contentLogic'
+import { UnsavedGuard } from './UnsavedChanges'
+import { useDirty } from './useUnsavedChanges'
 import { errorText } from './errorText'
 import { IdentityPicker } from './IdentityPicker'
 import { LocalizedFields } from './LocalizedFields'
@@ -38,6 +40,7 @@ export function TeamForm({ competition, team, existingCount, onDone, onCancel }:
   const [values, setValues] = useState<TeamFormValues>(() => teamValues(team, existingCount))
   const [errors, setErrors] = useState<Errors>({})
   const submitting = useRef(false)
+  const { dirty } = useDirty(values)
 
   const save = useMutation({
     mutationFn: (v: TeamFormValues) =>
@@ -75,6 +78,7 @@ export function TeamForm({ competition, team, existingCount, onDone, onCancel }:
       className="flex max-w-2xl flex-col gap-5 rounded-2 border-(length:--bw-1) border-line bg-paper-2 p-5"
       onSubmit={submit}
     >
+      <UnsavedGuard dirty={dirty && !save.isSuccess} />
       <h2 className="text-lg font-bold">{team === undefined ? t('team.new') : t('team.edit')}</h2>
       <LocalizedFields
         labelKey="team.name_in"

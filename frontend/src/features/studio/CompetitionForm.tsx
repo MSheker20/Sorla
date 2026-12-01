@@ -5,6 +5,9 @@ import { isApiError } from '@/api/client'
 import type { Locale } from '@/api/types'
 
 import { errorText, studioText } from './errorText'
+import { useToast } from './toastContext'
+import { UnsavedGuard } from './UnsavedChanges'
+import { useDirty } from './useUnsavedChanges'
 import {
   ANSWER_MODES,
   CONTENT_LOCALES,
@@ -37,7 +40,8 @@ export function CompetitionForm({ initial, submitLabel, lockStructure, onSubmit,
   const [values, setValues] = useState<CompetitionFormValues>(initial)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [serverError, setServerError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
+  const notify = useToast()
+  const { dirty, reset } = useDirty(values)
   const [pending, setPending] = useState(false)
   const submitting = useRef(false)
 
@@ -45,7 +49,6 @@ export function CompetitionForm({ initial, submitLabel, lockStructure, onSubmit,
   const def = effectiveDefault(values)
   const update = (patch: Partial<CompetitionFormValues>): void => {
     setValues((v) => ({ ...v, ...patch }))
-    setSaved(false)
   }
   const toggleLocale = (loc: Locale, on: boolean): void => {
     const next = on ? [...values.contentLocales, loc] : values.contentLocales.filter((l) => l !== loc)
@@ -64,7 +67,8 @@ export function CompetitionForm({ initial, submitLabel, lockStructure, onSubmit,
     setPending(true)
     try {
       await onSubmit({ ...values, defaultLocale: def })
-      setSaved(true)
+      reset(values)
+      if (successText !== undefined) notify(successText)
     } catch (err) {
       setServerError(isApiError(err) ? err.code : 'unknown')
     } finally {
@@ -235,9 +239,7 @@ export function CompetitionForm({ initial, submitLabel, lockStructure, onSubmit,
           </p>
         )}
       </div>
-      <div aria-live="polite">
-        {saved && successText !== undefined && <p className="text-sm font-semibold text-ok">{successText}</p>}
-      </div>
+      <UnsavedGuard dirty={dirty} />
       <div>
         <button type="submit" className={btnPrimary} disabled={pending}>
           {pending ? t('form.saving') : submitLabel}

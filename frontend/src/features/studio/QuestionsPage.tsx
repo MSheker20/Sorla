@@ -16,6 +16,7 @@ import { SectionFrame } from './SectionFrame'
 import { deleteQuestion, duplicateQuestion, invalidateContent, listQuestions, listStages, reorderQuestions, studioKeys } from './studioApi'
 import { resolveText } from './studioLogic'
 import { btnPrimary, btnSecondary, errorCls, helpCls, inputCls, labelCls, linkCls, panelCls } from './ui'
+import { useToast } from './toastContext'
 
 /** Rota: /studio/competitions/:competitionId/questions?stage=<etap> */
 export default function QuestionsPage(): JSX.Element {
@@ -89,23 +90,34 @@ function QuestionsView({ competition: c }: { competition: Competition }): JSX.El
           ))}
         </select>
       </div>
-      <QuestionList key={selected.id} competition={c} stage={selected} />
+      <QuestionList key={selected.id} competition={c} stage={selected} stages={stages} stageTitle={stageTitle} />
     </div>
   )
 }
 
 type Editing = { kind: 'new' } | { kind: 'edit'; id: string } | null
 
-function QuestionList({ competition: c, stage }: { competition: Competition; stage: Stage }): JSX.Element {
+interface QuestionListProps {
+  competition: Competition
+  stage: Stage
+  stages: Stage[]
+  stageTitle: (s: Stage) => string
+}
+
+function QuestionList({ competition: c, stage, stages, stageTitle }: QuestionListProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const qc = useQueryClient()
   const query = useQuery({ queryKey: studioKeys.questions(stage.id), queryFn: () => listQuestions(stage.id), retry: false })
   const [editing, setEditing] = useState<Editing>(null)
   const [announce, setAnnounce] = useState('')
+  const notify = useToast()
   const focusAfter = useRef<{ id: string; dir: 'up' | 'down' } | null>(null)
   const addRef = useRef<HTMLButtonElement>(null)
   const importRef = useRef<HTMLButtonElement>(null)
   const [importing, setImporting] = useState(false)
+  /** Soru başına seçilen hedef etap (başka etaba kopyalama). */
+  const [copyTo, setCopyTo] = useState<Record<string, string>>({})
+  const otherStages = stages.filter((x) => x.id !== stage.id)
 
   const prefer = [i18n.language, c.default_locale]
   const textOf = (q: Question): string => resolveText(q.text, prefer) || t('question.untitled')
@@ -124,16 +136,17 @@ function QuestionList({ competition: c, stage }: { competition: Competition; sta
     },
   })
   const duplicate = useMutation({
-    mutationFn: (q: Question) => duplicateQuestion(q.id),
-    onSuccess: async () => {
-      setAnnounce(t('question.duplicated'))
-      await invalidateContent(qc, c.id, stageKeys)
+    mutationFn: (v: { q: Question; target?: Stage }) => duplicateQuestion(v.q.id, v.target?.id),
+    onSuccess: async (_saved, v) => {
+      notify(v.target === undefined ? t('question.duplicated') : t('question.copied_to', { stage: stageTitle(v.target) }))
+      const keys = v.target === undefined ? stageKeys : [...stageKeys, studioKeys.questions(v.target.id)]
+      await invalidateContent(qc, c.id, keys)
     },
   })
   const remove = useMutation({
     mutationFn: (q: Question) => deleteQuestion(q.id),
     onSuccess: async () => {
-      setAnnounce(t('question.deleted'))
+      notify(t('question.deleted'))
       await invalidateContent(qc, c.id, stageKeys)
     },
     // question_already_played gibi durumlarda liste sunucu gerçeğine döner.
@@ -277,11 +290,43 @@ function QuestionList({ competition: c, stage }: { competition: Competition; sta
                     disabled={busy}
                     aria-label={t('question.duplicate_n', { n: i + 1 })}
                     onClick={() => {
-                      if (!duplicate.isPending) duplicate.mutate(q)
+                      if (!duplicate.isPending) duplicate.mutate({ q })
                     }}
                   >
                     {t('question.duplicate')}
                   </button>
+                  {otherStages.length > 0 && (
+                    <div className="flex items-center gap-2" role="group" aria-label={t('question.copy_group', { n: i + 1 })}>
+                      <select
+                        className={`${inputCls} w-auto max-w-48`}
+                        value={copyTo[q.id] ?? ''}
+                        disabled={busy}
+                        aria-label={t('question.copy_stage_n', { n: i + 1 })}
+                        onChange={(e) => {
+                          setCopyTo((m) => ({ ...m, [q.id]: e.target.value }))
+                        }}
+                      >
+                        <option value="">{t('question.copy_pick')}</option>
+                        {otherStages.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {stageTitle(o)}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className={btnSecondary}
+                        disabled={busy || (copyTo[q.id] ?? '') === ''}
+                        aria-label={t('question.copy_n', { n: i + 1 })}
+                        onClick={() => {
+                          const target = otherStages.find((o) => o.id === copyTo[q.id])
+                          if (target !== undefined && !duplicate.isPending) duplicate.mutate({ q, target })
+                        }}
+                      >
+                        {t('question.copy')}
+                      </button>
+                    </div>
+                  )}
                   <ConfirmInline
                     label={t('stage.delete')}
                     message={t('question.delete_confirm', { n: i + 1 })}
@@ -306,7 +351,7 @@ function QuestionList({ competition: c, stage }: { competition: Competition; sta
           stage={stage}
           {...(editingQuestion !== undefined ? { question: editingQuestion } : {})}
           onDone={() => {
-            setAnnounce(t('question.saved'))
+            notify(t('question.saved'))
             closeEditor()
           }}
           onCancel={closeEditor}

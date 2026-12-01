@@ -14,6 +14,8 @@ import {
   type Errors,
   type StageFormValues,
 } from './contentLogic'
+import { UnsavedGuard } from './UnsavedChanges'
+import { useDirty } from './useUnsavedChanges'
 import { errorText, studioText } from './errorText'
 import { LocalizedFields } from './LocalizedFields'
 import { createStage, invalidateContent, patchStage, studioKeys } from './studioApi'
@@ -41,6 +43,7 @@ export function StageForm({ competition, stage, scoringRules, isLast, onDone, on
   const [values, setValues] = useState<StageFormValues>(() => stageValues(stage, scoringRules[0] ?? 'fixed'))
   const [errors, setErrors] = useState<Errors>({})
   const submitting = useRef(false)
+  const { dirty } = useDirty(values)
   const locked = stage !== undefined && stage.status !== 'pending'
   const dyn = (key: string, opts?: Record<string, unknown>): string => studioText(i18n, key, opts)
   const patch = (p: Partial<StageFormValues>): void => {
@@ -87,6 +90,7 @@ export function StageForm({ competition, stage, scoringRules, isLast, onDone, on
       className="flex max-w-2xl flex-col gap-5 rounded-2 border-(length:--bw-1) border-line bg-paper-2 p-5"
       onSubmit={submit}
     >
+      <UnsavedGuard dirty={dirty && !save.isSuccess} />
       <h2 className="text-lg font-bold">{stage === undefined ? t('stage.new') : t('stage.edit')}</h2>
       {locked && <p className={helpCls}>{t('stage.locked_note')}</p>}
       <LocalizedFields

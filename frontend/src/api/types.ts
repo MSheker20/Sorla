@@ -394,6 +394,31 @@ export interface DisplayKeyCreated {
   display_url: string
 }
 
+// ---- Stüdyo: oturumlar, host oturumları, cihazlar (PC §8.3, §8.4, §8.8) ----
+
+export interface SessionSummary {
+  id: Uuid
+  stage_id: Uuid
+  status: string
+  started_at: Timestamp
+  ended_at: Timestamp | null
+  question_count: number
+}
+
+export interface HostSessionInfo {
+  id: Uuid
+  label: string | null
+  created_at: Timestamp
+  last_seen_at: Timestamp
+  expires_at: Timestamp
+}
+
+export interface TeamDevice {
+  id: Uuid
+  label: string | null
+  last_seen_at: Timestamp
+}
+
 // ---- Zarf ----
 
 export interface ApiSuccess<T> {

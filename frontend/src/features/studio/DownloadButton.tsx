@@ -7,7 +7,7 @@ import { errorText } from './errorText'
 import { btnSecondary, errorCls } from './ui'
 
 /** Kimlikli indirme düğmesi: çift tıklamaya karşı korumalı; hata düğmenin yanında duyurulur. */
-export function DownloadButton({ label, action }: { label: string; action: () => Promise<void> }): JSX.Element {
+export function DownloadButton({ label, action, ariaLabel }: { label: string; action: () => Promise<void>; ariaLabel?: string }): JSX.Element {
   const { i18n } = useTranslation('studio')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -35,6 +35,7 @@ export function DownloadButton({ label, action }: { label: string; action: () =>
         className={btnSecondary}
         disabled={pending}
         aria-busy={pending}
+        {...(ariaLabel !== undefined ? { 'aria-label': ariaLabel } : {})}
         onClick={() => {
           void onClick()
         }}

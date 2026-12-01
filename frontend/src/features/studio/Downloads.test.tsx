@@ -6,7 +6,7 @@ import { ApiError, filenameFromDisposition } from '@/api/client'
 import * as client from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
 
-import { COMP_ID, ME, makeCompetition, mockApi, renderStudio } from './studioTestUtils'
+import { COMP_ID, ME, accessDefaults, makeCompetition, mockApi, renderStudio } from './studioTestUtils'
 
 vi.mock('@/api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/client')>()
@@ -20,6 +20,7 @@ beforeEach(() => {
     'GET /me': () => ME,
     [`GET /competitions/${COMP_ID}`]: () => makeCompetition({ status: 'finished' }),
     [`GET /competitions/${COMP_ID}/readiness`]: () => ({ ready: true, problems: [], warnings: [] }),
+    ...accessDefaults(),
     [`GET /competitions/${COMP_ID}/results`]: () => ({
       stages: [
         {

@@ -6,7 +6,7 @@ import { ApiError } from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
 import type { CompetitionStatus, ReadinessReport } from '@/api/types'
 
-import { COMP_ID, makeCompetition, mockApi, renderStudio, type Handler } from './studioTestUtils'
+import { COMP_ID, accessDefaults, makeCompetition, mockApi, renderStudio, type Handler } from './studioTestUtils'
 
 vi.mock('@/api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/client')>()
@@ -23,6 +23,7 @@ function base(status: CompetitionStatus, extra: Record<string, Handler> = {}, re
     [`GET /competitions/${COMP_ID}`]: () => makeCompetition({ status }),
     [`GET /competitions/${COMP_ID}/readiness`]: () => report,
     [`GET /competitions/${COMP_ID}/results`]: () => ({ stages: [] }),
+    ...accessDefaults(),
     ...extra,
   }
 }

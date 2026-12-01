@@ -380,7 +380,13 @@
     "deleted": "Question deleted.",
     "moved": "Question moved to position {{position}} of {{total}}.",
     "saved": "Question saved.",
-    "add": "Add question"
+    "add": "Add question",
+    "copied_to": "Question copied to stage “{{stage}}”.",
+    "copy_group": "Copy question {{n}} to another stage",
+    "copy_stage_n": "Target stage for question {{n}}",
+    "copy_pick": "Target stage…",
+    "copy_n": "Copy question {{n}} to the selected stage",
+    "copy": "Copy to stage"
   },
   "import": {
     "open": "Import from CSV",
@@ -449,5 +455,86 @@
     "password_bytes": "Password exceeds 72 bytes; use fewer special characters.",
     "adding": "Adding…",
     "add_submit": "Add"
+  },
+  "toast": {
+    "dismiss": "Dismiss notification"
+  },
+  "unsaved": {
+    "title": "You have unsaved changes",
+    "body": "If you leave this page, your changes will be lost.",
+    "leave": "Leave and discard changes",
+    "stay": "Stay here"
+  },
+  "sessions": {
+    "title": "Sessions",
+    "empty": "This competition has no sessions yet.",
+    "caption": "Competition sessions",
+    "stage": "Stage",
+    "state": "Status",
+    "started": "Started",
+    "ended": "Ended",
+    "questions": "Questions",
+    "downloads": "Downloads",
+    "answers_csv": "Answers (CSV)",
+    "answers_csv_for": "{{stage}} session: answers (CSV)",
+    "score_csv": "Score events (CSV)",
+    "score_csv_for": "{{stage}} session: score events (CSV)",
+    "unknown_stage": "(deleted stage)",
+    "status": {
+      "lobby": "Lobby",
+      "question_shown": "Question shown",
+      "answering": "Answering",
+      "paused": "Paused",
+      "locked": "Locked",
+      "revealed": "Answer revealed",
+      "scoreboard": "Scoreboard",
+      "stage_results": "Stage results",
+      "finished": "Finished",
+      "aborted": "Aborted"
+    }
+  },
+  "access": {
+    "title": "Access",
+    "keys_title": "Display keys",
+    "keys_help": "The projection screen opens with a keyed address. The address is shown only once, when it is created.",
+    "key_label": "Label (optional)",
+    "key_create": "Create key",
+    "created_title": "New display address",
+    "created_help": "Copy this address now; it will not be shown again after you leave.",
+    "created_url": "Display address",
+    "copy": "Copy address",
+    "copied": "Address copied.",
+    "copy_failed": "Could not copy; select the address and copy it manually.",
+    "created_done": "I copied it, close",
+    "keys_list": "Display keys",
+    "keys_empty": "No display keys yet.",
+    "key_unlabeled": "(unlabeled key)",
+    "created_at": "Created: {{at}}",
+    "last_seen": "Last seen: {{at}}",
+    "never": "never",
+    "expires": "Expires: {{at}}",
+    "revoke_named": "Revoke: {{name}}",
+    "revoke_yes": "Yes, revoke",
+    "key_revoke_confirm": "The key “{{name}}” is revoked; screens opened with it stop working. This cannot be undone.",
+    "key_revoked": "Key revoked.",
+    "host_title": "Host sessions",
+    "host_help": "Host sessions opened with the PIN. A revoked session asks for the PIN again.",
+    "host_list": "Host sessions",
+    "host_empty": "No open host sessions.",
+    "host_unlabeled": "(unlabeled session)",
+    "host_revoke_confirm": "The host session “{{name}}” is ended. This cannot be undone.",
+    "host_revoked": "Host session revoked."
+  },
+  "device": {
+    "title": "Connected devices",
+    "toggle": "Devices ({{count}})",
+    "toggle_named": "Show or hide devices of {{name}}",
+    "empty": "No devices are connected to this team.",
+    "unlabeled": "Device {{n}}",
+    "last_seen": "Last seen: {{at}}",
+    "revoke_named": "Revoke device: {{name}}",
+    "revoke_confirm": "The device “{{name}}” is disconnected; it can rejoin with the team code.",
+    "revoke_yes": "Yes, revoke",
+    "revoked": "Device revoked."
   }
 }

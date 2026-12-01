@@ -380,7 +380,13 @@
     "deleted": "Soru silindi.",
     "moved": "Soru {{total}} sorudan {{position}}. sıraya taşındı.",
     "saved": "Soru kaydedildi.",
-    "add": "Soru ekle"
+    "add": "Soru ekle",
+    "copied_to": "Soru “{{stage}}” etabına kopyalandı.",
+    "copy_group": "{{n}}. soruyu başka etaba kopyala",
+    "copy_stage_n": "{{n}}. soru için hedef etap",
+    "copy_pick": "Hedef etap…",
+    "copy_n": "{{n}}. soruyu seçili etaba kopyala",
+    "copy": "Etaba kopyala"
   },
   "import": {
     "open": "CSV'den içe aktar",
@@ -449,5 +455,86 @@
     "password_bytes": "Parola 72 baytı aşıyor; özel karakterleri azaltın.",
     "adding": "Ekleniyor…",
     "add_submit": "Ekle"
+  },
+  "toast": {
+    "dismiss": "Bildirimi kapat"
+  },
+  "unsaved": {
+    "title": "Kaydedilmemiş değişiklikler var",
+    "body": "Bu sayfadan ayrılırsanız yaptığınız değişiklikler kaybolur.",
+    "leave": "Ayrıl, değişiklikleri at",
+    "stay": "Burada kal"
+  },
+  "sessions": {
+    "title": "Oturumlar",
+    "empty": "Bu yarışmada henüz oturum yok.",
+    "caption": "Yarışma oturumları",
+    "stage": "Etap",
+    "state": "Durum",
+    "started": "Başlangıç",
+    "ended": "Bitiş",
+    "questions": "Soru",
+    "downloads": "İndirmeler",
+    "answers_csv": "Cevaplar (CSV)",
+    "answers_csv_for": "{{stage}} oturumu: cevaplar (CSV)",
+    "score_csv": "Puan olayları (CSV)",
+    "score_csv_for": "{{stage}} oturumu: puan olayları (CSV)",
+    "unknown_stage": "(silinmiş etap)",
+    "status": {
+      "lobby": "Bekleme",
+      "question_shown": "Soru gösteriliyor",
+      "answering": "Cevaplanıyor",
+      "paused": "Duraklatıldı",
+      "locked": "Kilitli",
+      "revealed": "Cevap açıldı",
+      "scoreboard": "Puan tablosu",
+      "stage_results": "Etap sonucu",
+      "finished": "Bitti",
+      "aborted": "İptal edildi"
+    }
+  },
+  "access": {
+    "title": "Erişim",
+    "keys_title": "Ekran anahtarları",
+    "keys_help": "Projeksiyon ekranı bu anahtarlı adresle açılır. Adres yalnızca oluşturulduğunda bir kez gösterilir.",
+    "key_label": "Etiket (isteğe bağlı)",
+    "key_create": "Anahtar oluştur",
+    "created_title": "Yeni ekran adresi",
+    "created_help": "Bu adresi şimdi kopyalayın; sayfadan ayrılınca bir daha gösterilmez.",
+    "created_url": "Ekran adresi",
+    "copy": "Adresi kopyala",
+    "copied": "Adres kopyalandı.",
+    "copy_failed": "Kopyalanamadı; adresi elle seçip kopyalayın.",
+    "created_done": "Kopyaladım, kapat",
+    "keys_list": "Ekran anahtarları",
+    "keys_empty": "Henüz ekran anahtarı yok.",
+    "key_unlabeled": "(etiketsiz anahtar)",
+    "created_at": "Oluşturuldu: {{at}}",
+    "last_seen": "Son görülme: {{at}}",
+    "never": "hiç",
+    "expires": "Bitiş: {{at}}",
+    "revoke_named": "İptal et: {{name}}",
+    "revoke_yes": "Evet, iptal et",
+    "key_revoke_confirm": "“{{name}}” anahtarı iptal edilir; bu anahtarla açık ekranlar kapanır. Geri alınamaz.",
+    "key_revoked": "Anahtar iptal edildi.",
+    "host_title": "Host oturumları",
+    "host_help": "PIN ile açılmış host oturumları. İptal edilen oturum yeniden PIN ister.",
+    "host_list": "Host oturumları",
+    "host_empty": "Açık host oturumu yok.",
+    "host_unlabeled": "(etiketsiz oturum)",
+    "host_revoke_confirm": "“{{name}}” host oturumu sonlandırılır. Geri alınamaz.",
+    "host_revoked": "Host oturumu iptal edildi."
+  },
+  "device": {
+    "title": "Bağlı cihazlar",
+    "toggle": "Cihazlar ({{count}})",
+    "toggle_named": "{{name}} cihazlarını göster veya gizle",
+    "empty": "Bu gruba bağlı cihaz yok.",
+    "unlabeled": "Cihaz {{n}}",
+    "last_seen": "Son görülme: {{at}}",
+    "revoke_named": "Cihazı iptal et: {{name}}",
+    "revoke_confirm": "“{{name}}” cihazının bağlantısı kesilir; grup koduyla yeniden girebilir.",
+    "revoke_yes": "Evet, iptal et",
+    "revoked": "Cihaz iptal edildi."
   }
 }

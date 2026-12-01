@@ -9,8 +9,10 @@ import { CompetitionForm } from './CompetitionForm'
 import { DangerZone } from './DangerZone'
 import { errorText } from './errorText'
 import { HostPinPanel } from './HostPinPanel'
+import { AccessPanel } from './AccessPanel'
 import { LifecyclePanel } from './LifecyclePanel'
 import { ResultsPanel } from './ResultsPanel'
+import { SessionsPanel } from './SessionsPanel'
 import { StatusBadge } from './StatusBadge'
 import { getCompetition, patchCompetition, studioKeys } from './studioApi'
 import { resolveText, toPayload, valuesFromCompetition } from './studioLogic'
@@ -112,6 +114,9 @@ export default function CompetitionDetailPage(): JSX.Element {
       </section>
 
       <ResultsPanel competition={c} />
+      <SessionsPanel competition={c} />
+
+      <AccessPanel competition={c} />
 
       <HostPinPanel competition={c} />
       <DangerZone competition={c} />

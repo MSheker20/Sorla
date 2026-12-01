@@ -11,6 +11,7 @@ import { errorText } from './errorText'
 import { checkPassword } from './importLogic'
 import { createAdminUser, deleteAdminUser, getMe, listAdminUsers, studioKeys } from './studioApi'
 import { btnPrimary, btnSecondary, errorCls, helpCls, inputCls, labelCls, panelCls } from './ui'
+import { useToast } from './toastContext'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/
 
@@ -26,12 +27,12 @@ export default function AdminsPage(): JSX.Element {
   const qc = useQueryClient()
   const me = useQuery({ queryKey: studioKeys.me(), queryFn: ({ signal }) => getMe(signal), retry: false, staleTime: 5 * 60_000 })
   const list = useQuery({ queryKey: studioKeys.admins(), queryFn: listAdminUsers, retry: false })
-  const [announce, setAnnounce] = useState('')
+  const notify = useToast()
 
   const remove = useMutation({
     mutationFn: (u: AdminUser) => deleteAdminUser(u.id),
     onSuccess: async () => {
-      setAnnounce(t('admins.deleted'))
+      notify(t('admins.deleted'))
       await qc.invalidateQueries({ queryKey: studioKeys.admins() })
     },
     // last_admin / cannot_delete_self gibi durumlarda liste sunucu gerçeğine döner.
@@ -44,9 +45,6 @@ export default function AdminsPage(): JSX.Element {
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-extrabold">{t('admins.title')}</h1>
       <p className={helpCls}>{t('admins.help')}</p>
-      <div aria-live="polite" className="sr-only">
-        {announce}
-      </div>
 
       {list.isPending && (
         <p role="status" className="text-ink-muted">
@@ -112,7 +110,7 @@ export default function AdminsPage(): JSX.Element {
 
       <AddAdminForm
         onCreated={async () => {
-          setAnnounce(t('admins.added'))
+          notify(t('admins.added'))
           await qc.invalidateQueries({ queryKey: studioKeys.admins() })
         }}
       />

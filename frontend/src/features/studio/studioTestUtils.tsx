@@ -150,3 +150,12 @@ export function makeQuestion(id: string, text: string, over: Partial<Question> =
     ...over,
   }
 }
+
+/** Yarışma detayındaki oturum/erişim bölümlerinin boş yanıtları (listeler boş). */
+export function accessDefaults(): Record<string, Handler> {
+  return {
+    [`GET /competitions/${COMP_ID}/sessions`]: () => [],
+    [`GET /competitions/${COMP_ID}/display-keys`]: () => [],
+    [`GET /competitions/${COMP_ID}/host-sessions`]: () => [],
+  }
+}

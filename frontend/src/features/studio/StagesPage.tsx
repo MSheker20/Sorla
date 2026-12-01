@@ -15,6 +15,7 @@ import { StageForm } from './StageForm'
 import { deleteStage, getScoringRules, invalidateContent, listStages, reorderStages, studioKeys } from './studioApi'
 import { resolveText } from './studioLogic'
 import { btnPrimary, btnSecondary, helpCls, panelCls } from './ui'
+import { useToast } from './toastContext'
 
 /** Rota: /studio/competitions/:competitionId/stages */
 export default function StagesPage(): JSX.Element {
@@ -30,6 +31,7 @@ function StagesView({ competition: c }: { competition: Competition }): JSX.Eleme
   const rulesQuery = useQuery({ queryKey: studioKeys.scoringRules(), queryFn: getScoringRules, retry: false })
   const [editing, setEditing] = useState<Editing>(null)
   const [announce, setAnnounce] = useState('')
+  const notify = useToast()
   const focusAfter = useRef<{ id: string; dir: 'up' | 'down' } | null>(null)
   const addRef = useRef<HTMLButtonElement>(null)
 
@@ -54,7 +56,7 @@ function StagesView({ competition: c }: { competition: Competition }): JSX.Eleme
   const remove = useMutation({
     mutationFn: (id: string) => deleteStage(id),
     onSuccess: async () => {
-      setAnnounce(t('stage.deleted'))
+      notify(t('stage.deleted'))
       await invalidateContent(qc, c.id, [studioKeys.stages(c.id)])
     },
   })
@@ -227,7 +229,7 @@ function StagesView({ competition: c }: { competition: Competition }): JSX.Eleme
           scoringRules={rules}
           isLast={editing.kind === 'new' || editingStage?.id === stages[stages.length - 1]?.id}
           onDone={() => {
-            setAnnounce(t('stage.saved'))
+            notify(t('stage.saved'))
             closeForm()
           }}
           onCancel={closeForm}

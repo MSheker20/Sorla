@@ -12,15 +12,20 @@ import type {
   CompetitionPatchInput,
   CompetitionResults,
   CompetitionStatus,
+  DisplayKeyCreated,
+  DisplayKeyInfo,
+  HostSessionInfo,
   ImportReport,
   Question,
   QuestionInput,
   ReadinessReport,
+  SessionSummary,
   Stage,
   StageInput,
   StagePatchInput,
   StageTeam,
   Team,
+  TeamDevice,
   TeamInput,
   TeamPatchInput,
 } from '@/api/types'
@@ -40,6 +45,10 @@ export const studioKeys = {
   questions: (stageId: string) => ['studio', 'questions', stageId] as const,
   results: (competitionId: string) => ['studio', 'results', competitionId] as const,
   admins: () => ['studio', 'admins'] as const,
+  sessions: (competitionId: string) => ['studio', 'sessions', competitionId] as const,
+  displayKeys: (competitionId: string) => ['studio', 'display-keys', competitionId] as const,
+  hostSessions: (competitionId: string) => ['studio', 'host-sessions', competitionId] as const,
+  devices: (teamId: string) => ['studio', 'devices', teamId] as const,
 }
 
 // ---- Kimlik (PC §8.2) ----
@@ -262,8 +271,13 @@ export function reorderQuestions(stageId: string, questionIds: string[]): Promis
   })
 }
 
-export function duplicateQuestion(id: string): Promise<Question> {
-  return apiRequest<Question>(`/questions/${enc(id)}/duplicate`, { method: 'POST', auth: 'admin', body: {} })
+/** `targetStageId` verilirse kopya o etabın sonuna eklenir (aynı yarışma); yoksa kendi etabına. */
+export function duplicateQuestion(id: string, targetStageId?: string): Promise<Question> {
+  return apiRequest<Question>(`/questions/${enc(id)}/duplicate`, {
+    method: 'POST',
+    auth: 'admin',
+    body: targetStageId !== undefined ? { target_stage_id: targetStageId } : {},
+  })
 }
 
 /**
@@ -305,7 +319,6 @@ export const downloadResultsCsv = (competitionId: string): Promise<void> =>
   downloadFile(`/competitions/${enc(competitionId)}/results.csv`, 'sorla-results.csv')
 export const downloadExportJson = (competitionId: string): Promise<void> =>
   downloadFile(`/competitions/${enc(competitionId)}/export.json`, 'sorla-export.json')
-/** Oturum listeleyen admin ucu yok (aşağıdaki rapora bakın); oturum kimliği bilinirse kullanılabilir. */
 export const downloadAnswersCsv = (sessionId: string): Promise<void> => downloadFile(`/sessions/${enc(sessionId)}/answers.csv`, 'sorla-answers.csv')
 export const downloadScoreEventsCsv = (sessionId: string): Promise<void> =>
   downloadFile(`/sessions/${enc(sessionId)}/score-events.csv`, 'sorla-score-events.csv')
@@ -323,4 +336,49 @@ export function createAdminUser(input: { name: string; email: string; password: 
 
 export function deleteAdminUser(id: string): Promise<Record<string, never>> {
   return apiRequest<Record<string, never>>(`/admin/users/${enc(id)}`, { method: 'DELETE', auth: 'admin' })
+}
+
+// ---- Oturumlar, erişim, cihazlar (PC §8.3, §8.4, §8.8) ----
+
+export function listSessions(competitionId: string): Promise<SessionSummary[]> {
+  return apiRequest<SessionSummary[]>(`/competitions/${enc(competitionId)}/sessions`, { auth: 'admin' })
+}
+
+export function listDisplayKeys(competitionId: string): Promise<DisplayKeyInfo[]> {
+  return apiRequest<DisplayKeyInfo[]>(`/competitions/${enc(competitionId)}/display-keys`, { auth: 'admin' })
+}
+
+/** Ham anahtar ve adres yalnız bu yanıtta döner; çağıran bellekte tutar, hiçbir yere yazmaz. */
+export function createDisplayKey(competitionId: string, label: string): Promise<DisplayKeyCreated> {
+  return apiRequest<DisplayKeyCreated>(`/competitions/${enc(competitionId)}/display-keys`, {
+    method: 'POST',
+    auth: 'admin',
+    body: { label },
+  })
+}
+
+export function revokeDisplayKey(competitionId: string, keyId: string): Promise<Record<string, never>> {
+  return apiRequest<Record<string, never>>(`/competitions/${enc(competitionId)}/display-keys/${enc(keyId)}`, {
+    method: 'DELETE',
+    auth: 'admin',
+  })
+}
+
+export function listHostSessions(competitionId: string): Promise<HostSessionInfo[]> {
+  return apiRequest<HostSessionInfo[]>(`/competitions/${enc(competitionId)}/host-sessions`, { auth: 'admin' })
+}
+
+export function revokeHostSession(competitionId: string, hostSessionId: string): Promise<Record<string, never>> {
+  return apiRequest<Record<string, never>>(`/competitions/${enc(competitionId)}/host-sessions/${enc(hostSessionId)}`, {
+    method: 'DELETE',
+    auth: 'admin',
+  })
+}
+
+export function listTeamDevices(teamId: string): Promise<TeamDevice[]> {
+  return apiRequest<TeamDevice[]>(`/teams/${enc(teamId)}/devices`, { auth: 'admin' })
+}
+
+export function revokeTeamDevice(teamId: string, deviceId: string): Promise<Record<string, never>> {
+  return apiRequest<Record<string, never>>(`/teams/${enc(teamId)}/devices/${enc(deviceId)}`, { method: 'DELETE', auth: 'admin' })
 }

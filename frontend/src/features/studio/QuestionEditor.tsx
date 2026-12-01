@@ -25,6 +25,8 @@ import {
   type Errors,
   type QuestionFormValues,
 } from './contentLogic'
+import { UnsavedGuard } from './UnsavedChanges'
+import { useDirty } from './useUnsavedChanges'
 import { errorText, studioText } from './errorText'
 import { LocalizedFields } from './LocalizedFields'
 import { createQuestion, invalidateContent, studioKeys, updateQuestion } from './studioApi'
@@ -50,6 +52,7 @@ export function QuestionEditor({ competition, stage, question, onDone, onCancel 
   const [values, setValues] = useState<QuestionFormValues>(() => questionValues(question))
   const [errors, setErrors] = useState<Errors>({})
   const submitting = useRef(false)
+  const { dirty } = useDirty(values)
   const dyn = (key: string, opts?: Record<string, unknown>): string => studioText(i18n, key, opts)
   const patch = (p: Partial<QuestionFormValues>): void => {
     setValues((v) => ({ ...v, ...p }))
@@ -102,6 +105,7 @@ export function QuestionEditor({ competition, stage, question, onDone, onCancel 
       className="flex max-w-3xl flex-col gap-5 rounded-2 border-(length:--bw-1) border-line bg-paper-2 p-5"
       onSubmit={submit}
     >
+      <UnsavedGuard dirty={dirty && !save.isSuccess} />
       <h2 className="text-lg font-bold">{heading}</h2>
       <p className={helpCls}>{t('question.correct_private')}</p>
 
