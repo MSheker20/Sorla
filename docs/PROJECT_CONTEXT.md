@@ -891,7 +891,7 @@ data: {"reason":"revoked"}
 - Doğrulama hataları 400 + `validation_failed` ya da daha özel bir kod (ör. `missing_default_locale`). Alan bazlı ayrıntı dönmez (karar S10); frontend aynı kuralları istemcide doğrular.
 - Her yanıtta `X-Request-ID` başlığı (istemci gönderdiyse ve UUID ise o, değilse yeni).
 - Kimlik başlığı: `Authorization: Bearer <token>`. Token türü önekle ayrılır: admin JWT (önek yok, üç parçalı), `shk_` host, `spk_` player, `sdk_` display. Yanlış türde token gerektiren uca gelen token 401 `wrong_token_type`.
-- Gövde sınırı: yükleme ucu hariç 64 KiB (aşarsa 413 `body_too_large`).
+- Gövde sınırı: yükleme uçları hariç 64 KiB; soru CSV içe aktarma ucunda 1 MiB + 64 KiB (aşarsa 413 `body_too_large`).
 - Ortak kodlar: 401 `unauthorized`, 403 `forbidden`, 404 `not_found`, 409 (aşağıda belirtilen kodlar), 413, 415, 422 `competition_not_ready`, 429 `rate_limited` (+ `Retry-After`), 503 `stream_limit` / `db_unavailable`.
 - Sayfalama: liste uçları `?limit=` (1–200, varsayılan 50) ve `?cursor=` (opak); yanıt `{items, next_cursor}`. Yarışma içi listeler (etaplar, gruplar, sorular) sayfalanmaz (üst sınırlar küçüktür).
 
@@ -968,7 +968,19 @@ data: {"reason":"revoked"}
 
 Soruda `played` = herhangi bir oturumda `SessionQuestion`'ı var. Oynanmış soru düzenlenemez; adminin önünde iki yol vardır: `duplicate` ile kopyalayıp kopyayı düzenlemek, ya da canlıda `rekey`.
 
-Soru CSV içe aktarma (yalnızca CSV; xlsx yok) ROADMAP Faz 2'dedir (S12); uç ve sütun biçimi o fazda bu bölüme işlenir. Yarışma JSON içe aktarma ilk sürümde yoktur.
+**Soru CSV içe aktarma** (yalnızca CSV; xlsx yok, S12). Yarışma JSON içe aktarma ilk sürümde yoktur.
+
+| Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
+|---|---|---|---|---|
+| POST | `/stages/:id/questions/import?mode=preview\|commit` | admin | `multipart/form-data`, alan `file` (`.csv`) → `{valid_count, error_count, errors: [{row, column, code}]}`; `commit` başarılıysa 201 + `imported_count`, `question_ids` | 400 `validation_failed` (mode yok/geçersiz), 400 `file_missing`, 413 `file_too_large` (dosya > 1 MiB), 413 `body_too_large` (gövde > 1 MiB + 64 KiB, gövde okunmadan), 415 `unsupported_media_type` (uzantı `.csv` değil ya da xlsx/xls imzası), 404 (etap yok), 422 `import_invalid` (yalnız `commit`; gövde `{success:false, error, valid_count, error_count, errors}`; hiçbir kayıt yazılmaz) |
+| GET | `/questions/import-template.csv` | admin | zarfsız CSV (UTF-8 BOM, `attachment`): başlık + 2 örnek satır | — |
+
+- **Dosya:** bellekte ayrıştırılır (diske yazılmaz, rastgele ad gerekmez); en çok 1 MiB, 200 veri satırı, 40 sütun. UTF-8 (BOM tolere edilir; geçersiz UTF-8 ya da NUL baytı reddedilir). `encoding/csv`, katı tırnak kuralı. Ayırıcı başlık satırından seçilir: `,` (varsayılan) ya da `;` (Türkçe Excel). Boş satırlar atlanır; başlıktan kısa satır boş hücreyle tamamlanır, uzun satır hatadır.
+- **Sütunlar** (başlık küçük harf, sırası serbest, ihtiyaç duyulmayan isteğe bağlı sütun atlanabilir; `<dil>` = `tr`, `en`): `text_<dil>`, `passage_<dil>`, `option1_<dil>` … `option6_<dil>`, `correct`, `time_limit_sec`, `points`, `answer_mode`, `explanation_<dil>`. Zorunlu: `text_<varsayılan dil>`, `option1_<varsayılan dil>`, `option2_<varsayılan dil>`, `correct`. Yarışmanın `content_locales` dışındaki dil sütunları bulunabilir ama dolu hücre `unsupported_locale` olur.
+- **Hücre kuralları** soru oluşturmayla aynıdır (§3.1; tek doğrulama kaynağı `buildQuestion`): soru ≤ 280, pasaj ≤ 600 (satır sonu serbest), şık ≤ 140, açıklama ≤ 1000 rune; soru/şıkta satır sonu ve kontrol karakteri yok; süre 5–300, puan 1–10000, `answer_mode` `players|host|both` (boş = varsayılan). Şıklar 1'den başlayıp aralıksız dolu olmalı (2–6). `correct` = doğru şıkkın numarası (`1`–`6`) ya da harfi (`A`–`F`). Medya (ses/görsel) CSV ile bağlanmaz.
+- **Hata raporu:** `row` dosyadaki satır numarasıdır (başlık = 1; çok satırlı hücrede kaydın başladığı satır), 0 = dosya düzeyi; `column` sütun adı (`""` satır düzeyi, `#<sıra>` adı bilinmeyen sütun). Hücre içeriği yanıtta ve logda yer almaz; en çok 100 hata listelenir, `error_count` toplamdır. Hata kodları: `invalid_encoding`, `invalid_csv`, `too_many_columns`, `too_many_rows`, `unknown_column`, `duplicate_column`, `missing_column`, `empty_file`, `too_long` (rune sınırı), ayrıca `validation_failed`, `missing_default_locale`, `unsupported_locale`, `option_count`, `exactly_one_correct_required`, `question_limit` (etapta toplam 200 aşılırsa; `row` 0).
+- **Önizleme** DB'ye yazmaz (her zaman 200). **Commit** tek transaction'dır ve etap satırını kilitler: tek hata varsa hiçbir kayıt yazılmaz. Sorular etabın sonuna dosya sırasıyla eklenir; canlı yarışmada da izinlidir (E20) ve canlıysa `changed` bildirimi gider.
+- **Formül karakteriyle başlayan hücreler** (`=`, `+`, `-`, `@`) içe aktarmada olduğu gibi kabul edilir (soru metnidir); CSV enjeksiyonu koruması dışa aktarmadadır (§8.12).
 
 ### 8.6 Medya
 
@@ -1096,7 +1108,9 @@ DisplayState, PlayState'in grup-özel alanları olmayan ve §5.1 Display sütunl
 | GET | `/sessions/:id/score-events.csv` | admin | `seq, created_at, team_name, kind, delta, question_ordinal, reason, actor_type, reverses_seq` |
 | GET | `/competitions/:id/export.json` | admin | Yarışmanın tam içeriği (etap, soru, şık, grup — kodlar hariç, tema adı, medya `storage_key`'leri) — yedek/aktarma için; yarışma JSON içe aktarma ilk sürümde yok (S12) |
 
-- CSV metinleri `default_locale` dilindedir. Değeri `=`, `+`, `-`, `@`, sekme ya da CR ile başlayan hücrelerin başına `'` eklenir (CSV formül enjeksiyonu). `Content-Disposition: attachment; filename="sorla-<kısa-id>-results.csv"`.
+- CSV metinleri `default_locale` dilindedir. Değeri `=`, `+`, `-`, `@`, sekme ya da CR ile başlayan hücrelerin başına `'` eklenir (CSV formül enjeksiyonu). **Yalnızca METİN hücrelerine** uygulanır (başlıklar, grup/etap/soru adı, gerekçe, `status`, `kind`, `source`…); gerçek sayı sütunları (`rank`, `total`, `correct_count`, `delta`, `response_ms`, `seq`, `ordinal`) sayı olarak yazılır ve kaçırılmaz (negatif puan `-5` kalır). `export.json` ve `/results` JSON'u ham metindir (kaçırma yok). Kaçırma `pkg/csvsafe.Cell`'dedir. `Content-Disposition: attachment; filename="sorla-<kısa-id>-<results|answers|score-events|export>.csv|json"` (kısa kimlik = UUID'nin ilk 8 hanesi; dosya adı yalnızca `[a-z0-9.-]`). Yanıtlar `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`.
+- CSV'ler UTF-8 BOM ile başlar, satır sonu CRLF'tir (CR içeren hücrelerde CR atılır, baştaki `'` yine eklenir); akıtılarak yazılır (cevaplar ve puan olayları DB'den satır satır okunur, belleğe doldurulmaz). `answers.csv`: `option_label` şık konumundan harftir (`A`–`F`), `correct`/`voided` `true|false`, iptal edilmiş cevaplar da yer alır. `results.csv`: `stage_position` 1 tabanlıdır, sıralama `rank` artan; çekilmiş (`withdrawn`) grup en sonda, `rank` boş. Akış başladıktan sonra hata olursa durum kodu değişemez: istek kimliğiyle loglanır ve yanıt orada biter.
+- `/results` JSON: `{stages: [{stage_id, position, title (çok dilli), status, ranking: [{team_id, name (çok dilli), total, correct_count, rank (çekilmişte null), status}], tie_resolution}]}`; etabın kesinleşmiş ya da açık en son oturumundan hesaplanır, oturumu yoksa `ranking` boştur. `export.json` zarflıdır: `{version: 1, exported_at, competition, teams: [{ref, name, color, shape, fill, logo_storage_key}], stages: [{position, title, status, answer_mode, scoring_rule, advance_count, carry_points, teams: [{team_ref, position, status, entry}], questions: [{…, options: [{position, text, is_correct, audio_storage_key}]}]}]}`; katılım kodu, host PIN'i, kullanıcı/cihaz kimlikleri ve özgün dosya adları yoktur. Dışa aktarma admin yüzeyidir (doğru şık görünür); play/display/host DTO'larıyla ilgisi yoktur.
 - Bu uçlar CSV olduğu için yanıt zarfı kullanmaz; hata durumunda zarflı JSON döner.
 
 ### 8.13 Sistem

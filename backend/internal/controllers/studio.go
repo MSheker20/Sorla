@@ -64,6 +64,8 @@ func registerStudio(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.HandlerF
 	add(http.MethodPut, "/questions/:id", s.updateQuestion)
 	add(http.MethodDelete, "/questions/:id", s.deleteQuestion)
 	add(http.MethodPost, "/questions/:id/duplicate", s.duplicateQuestion)
+
+	registerStudioIO(g, reg, d, lim)
 }
 
 // ---- yarışma

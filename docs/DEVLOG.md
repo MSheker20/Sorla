@@ -6,6 +6,16 @@
 
 ---
 
+## 2026-12-01 — Faz 2c: CSV içe aktarma ve dışa aktarma (backend)
+
+**Yapılanlar:** `POST /stages/:id/questions/import?mode=preview|commit` (yalnız CSV; 1 MiB, 200 satır, 40 sütun; `,`/`;`, BOM; önizleme DB'ye yazmaz, commit tek transaction ve hata → 0 kayıt, satır numaralı rapor; hücre içeriği yanıt/log'a girmez), şablon indirme, `results`/`results.csv`/`answers.csv`/`score-events.csv`/`export.json`. CSV enjeksiyonu: `pkg/csvsafe.Cell` yalnız metin hücrelerinde (`=+-@`, TAB, CR → `'` öneki), sayısal sütunlar gerçek sayı. Saatler Europe/Istanbul, UTF-8 BOM, akış yazımı. Doğru şık yalnız admin çıktısında; sızıntı testleri bozulmadı. `go test ./... -race` temiz.
+
+**Kararlar:** CSV sütun şeması PC §8.5'te tanımlandı; `/results` ve `/export.json` zarflı JSON; çekilmiş grup `results.csv` sonunda, `rank` boş.
+
+**Açık:** frontend `errors.*` anahtarlarına import rapor kodları eklenmeli (2e–2f); akış başladıktan sonra hata durum kodunu değiştiremez (yalnız loglanır).
+
+---
+
 ## 2026-12-01 — Faz 2b-ii: yaşam döngüsü, clone, cevap modu (backend)
 
 **Yapılanlar:** readiness/ready/draft/finish/archive/unarchive, admin abort (`ABORT`, version_conflict'te 3 deneme), clone (" (prova)" eki, tek transaction, oturum/cevap/puan/cihaz/anahtar kopyalanmaz, yeni join_code), cevap modu 3 düzey çözümlemesi testi (96 kombinasyon + entegrasyon), `withdraw`, admin-veya-host cihaz uçları (`RequireAdminOrHost`). `go test ./... -race` temiz.

@@ -272,6 +272,10 @@ var statusByCode = map[string]int{
 	"invalid_status":               http.StatusConflict,
 	"competition_has_sessions":     http.StatusConflict,
 	"no_open_session":              http.StatusNotFound,
+	"file_missing":                 http.StatusBadRequest,
+	"file_too_large":               http.StatusRequestEntityTooLarge,
+	"unsupported_media_type":       http.StatusUnsupportedMediaType,
+	"import_invalid":               http.StatusUnprocessableEntity,
 }
 
 // IsDBUnavailable hatanın veritabanına ulaşılamamasından kaynaklanıp kaynaklanmadığını döner.

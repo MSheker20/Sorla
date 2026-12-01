@@ -1,0 +1,448 @@
+package controllers_test
+
+import (
+	"bytes"
+	"encoding/csv"
+	"fmt"
+	"log/slog"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/services"
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// Soru CSV içe aktarma (PC §8.5, S12): önizleme, tek transaction'lı commit, sınırlar, bozuk dosyalar.
+
+var importHeader = []string{"text_tr", "text_en", "option1_tr", "option2_tr", "option3_tr", "correct", "time_limit_sec", "points"}
+
+func csvBytes(t *testing.T, rows [][]string) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	w := csv.NewWriter(&b)
+	require.NoError(t, w.WriteAll(rows))
+	return b.Bytes()
+}
+
+// validRows başlık + n geçerli satır üretir.
+func validRows(n int) [][]string {
+	rows := [][]string{importHeader}
+	for i := 1; i <= n; i++ {
+		rows = append(rows, []string{fmt.Sprintf("Soru %d?", i), fmt.Sprintf("Question %d?", i), "A şıkkı", "B şıkkı", "C şıkkı", "2", "25", "15"})
+	}
+	return rows
+}
+
+// upload multipart/form-data ile dosya yollar (field adı `file`).
+func (s *studioEnv) upload(path, filename string, content []byte, tok string) *httptest.ResponseRecorder {
+	s.t.Helper()
+	return s.uploadField(path, "file", filename, content, tok)
+}
+
+func (s *studioEnv) uploadField(path, field, filename string, content []byte, tok string) *httptest.ResponseRecorder {
+	s.t.Helper()
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	fw, err := mw.CreateFormFile(field, filename)
+	require.NoError(s.t, err)
+	_, err = fw.Write(content)
+	require.NoError(s.t, err)
+	require.NoError(s.t, mw.Close())
+	req := httptest.NewRequest(http.MethodPost, "/api/v1"+path, &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	if tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
+	rec := httptest.NewRecorder()
+	s.r.ServeHTTP(rec, req)
+	return rec
+}
+
+func (s *studioEnv) questionCount(stageID string) int {
+	s.t.Helper()
+	var n int64
+	require.NoError(s.t, testDB.Model(&models.Question{}).Where("stage_id = ?", stageID).Count(&n).Error)
+	return int(n)
+}
+
+type importSetup struct {
+	*studioEnv
+	comp, stage string
+	path        string
+}
+
+func newImportSetup(t *testing.T, compExtra obj) *importSetup {
+	t.Helper()
+	s := newStudioEnv(t)
+	comp := s.newComp(compExtra)
+	stage := s.newStage(comp, "Etap 1", nil)["id"].(string)
+	return &importSetup{studioEnv: s, comp: comp, stage: stage, path: "/stages/" + stage + "/questions/import"}
+}
+
+func (i *importSetup) preview(content []byte) obj {
+	i.t.Helper()
+	return data(i.t, i.upload(i.path+"?mode=preview", "q.csv", content, i.tok), http.StatusOK)
+}
+
+func errList(d obj) []obj {
+	var out []obj
+	for _, e := range d["errors"].([]any) {
+		out = append(out, e.(obj))
+	}
+	return out
+}
+
+func TestImportTemplateDownload(t *testing.T) {
+	s := newStudioEnv(t)
+	rec := s.do(http.MethodGet, "/questions/import-template.csv", nil)
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "text/csv; charset=utf-8", rec.Header().Get("Content-Type"))
+	assert.Contains(t, rec.Header().Get("Content-Disposition"), "attachment")
+	body := rec.Body.Bytes()
+	require.True(t, bytes.HasPrefix(body, []byte("\xEF\xBB\xBF")), "UTF-8 BOM")
+	// Şablon kendi içe aktarmasından geçer (zarfsız CSV; hata durumu hariç).
+	im := newImportSetup(t, nil)
+	d := im.preview(body)
+	assert.EqualValues(t, 2, d["valid_count"])
+	assert.EqualValues(t, 0, d["error_count"])
+	assert.Empty(t, d["errors"])
+	// Başlık sütunları sabit şemadır.
+	assert.Contains(t, string(body), "text_tr,text_en,passage_tr,passage_en,option1_tr,option1_en")
+	assert.Contains(t, string(body), "correct,time_limit_sec,points,answer_mode,explanation_tr,explanation_en")
+}
+
+func TestImport20QuestionsCommit(t *testing.T) {
+	im := newImportSetup(t, nil)
+	content := csvBytes(t, validRows(20))
+
+	// Önizleme hiçbir şey yazmaz.
+	d := im.preview(content)
+	assert.EqualValues(t, 20, d["valid_count"])
+	assert.Equal(t, 0, im.questionCount(im.stage))
+
+	d = data(t, im.upload(im.path+"?mode=commit", "q.csv", content, im.tok), http.StatusCreated)
+	assert.EqualValues(t, 20, d["imported_count"])
+	assert.Len(t, d["question_ids"], 20)
+	assert.Equal(t, 20, im.questionCount(im.stage))
+
+	list := listData(t, im.do(http.MethodGet, "/stages/"+im.stage+"/questions", nil))
+	require.Len(t, list, 20)
+	for i, it := range list {
+		q := it.(obj)
+		assert.EqualValues(t, i, q["position"])
+		assert.Equal(t, fmt.Sprintf("Soru %d?", i+1), q["text"].(obj)["tr"])
+		assert.Equal(t, fmt.Sprintf("Question %d?", i+1), q["text"].(obj)["en"])
+		assert.EqualValues(t, 25, q["time_limit_sec"])
+		assert.EqualValues(t, 15, q["points"])
+		opts := q["options"].([]any)
+		require.Len(t, opts, 3)
+		for j, o := range opts {
+			assert.Equal(t, j == 1, o.(obj)["is_correct"], "doğru şık 2. şık")
+		}
+	}
+	// Etapta var olan sorulardan sonra eklenir.
+	data(t, im.upload(im.path+"?mode=commit", "q.csv", csvBytes(t, validRows(2)), im.tok), http.StatusCreated)
+	assert.Equal(t, 22, im.questionCount(im.stage))
+}
+
+func TestImportCommitIsAtomicAndRowNumbersExact(t *testing.T) {
+	im := newImportSetup(t, nil)
+	rows := validRows(10)
+	rows[7][5] = "9" // rows[7] = dosyada 8. satır: geçersiz `correct`
+	rows[3][6] = "x" // rows[3] = dosyada 4. satır: geçersiz süre
+	content := csvBytes(t, rows)
+
+	d := im.preview(content)
+	assert.EqualValues(t, 8, d["valid_count"])
+	assert.EqualValues(t, 2, d["error_count"])
+	errs := errList(d)
+	require.Len(t, errs, 2)
+	assert.EqualValues(t, 4, errs[0]["row"])
+	assert.Equal(t, "time_limit_sec", errs[0]["column"])
+	assert.Equal(t, "validation_failed", errs[0]["code"])
+	assert.EqualValues(t, 8, errs[1]["row"])
+	assert.Equal(t, "correct", errs[1]["column"])
+	assert.Equal(t, "exactly_one_correct_required", errs[1]["code"])
+
+	// Commit: hiçbir kayıt yazılmaz (yarım yazma yok), 422 + aynı rapor.
+	rec := im.upload(im.path+"?mode=commit", "q.csv", content, im.tok)
+	errCode(t, rec, http.StatusUnprocessableEntity, "import_invalid")
+	m := decode(t, rec)
+	assert.EqualValues(t, 2, m["error_count"])
+	assert.Equal(t, 0, im.questionCount(im.stage))
+	var qn, on int64
+	require.NoError(t, testDB.Model(&models.Option{}).Joins("JOIN questions q ON q.id = options.question_id").Where("q.stage_id = ?", im.stage).Count(&on).Error)
+	require.NoError(t, testDB.Model(&models.Question{}).Where("stage_id = ?", im.stage).Count(&qn).Error)
+	assert.EqualValues(t, 0, on)
+	assert.EqualValues(t, 0, qn)
+}
+
+func TestImportRowNumberCountsMultilineCells(t *testing.T) {
+	im := newImportSetup(t, nil)
+	cols := []string{"text_tr", "passage_tr", "option1_tr", "option2_tr", "correct"}
+	content := csvBytes(t, [][]string{cols,
+		{"Soru 1", "Satır bir\nSatır iki\nSatır üç", "A", "B", "1"}, // satır 2–4
+		{"Soru 2", "", "A", "B", "7"},                               // satır 5: hatalı
+	})
+	d := im.preview(content)
+	errs := errList(d)
+	require.Len(t, errs, 1)
+	assert.EqualValues(t, 5, errs[0]["row"])
+	assert.EqualValues(t, 1, d["valid_count"])
+}
+
+func TestImportMalformedFiles(t *testing.T) {
+	im := newImportSetup(t, nil)
+	good := "text_tr,option1_tr,option2_tr,correct\n"
+	cases := []struct {
+		name    string
+		content string
+		row     int
+		column  string
+		code    string
+	}{
+		{"geçersiz UTF-8", good + "Soru\xff,A,B,1\n", 2, "", "invalid_encoding"},
+		{"NUL baytı", good + "So\x00ru,A,B,1\n", 2, "", "invalid_encoding"},
+		{"tırnak hatası", good + "\"Soru\"x,A,B,1\n", 2, "", "invalid_csv"},
+		{"kapanmayan tırnak", good + "\"Soru,A,B,1\n", 2, "", "invalid_csv"},
+		{"fazla sütun", good + "Soru,A,B,1,fazla\n", 2, "", "too_many_columns"},
+		{"bilinmeyen sütun", "text_tr,option1_tr,option2_tr,correct,bogus\nS,A,B,1,x\n", 1, "#5", "unknown_column"},
+		{"yinelenen sütun", "text_tr,text_tr,option1_tr,option2_tr,correct\nS,S,A,B,1\n", 1, "text_tr", "duplicate_column"},
+		{"eksik zorunlu sütun", "text_tr,option1_tr,correct\nS,A,1\n", 1, "option2_tr", "missing_column"},
+		{"boş dosya", "", 0, "", "empty_file"},
+		{"yalnız başlık", good, 0, "", "empty_file"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.content == "" {
+				errCode(t, im.upload(im.path+"?mode=preview", "q.csv", []byte(tc.content), im.tok), http.StatusBadRequest, "file_missing")
+				return
+			}
+			d := im.preview([]byte(tc.content))
+			errs := errList(d)
+			require.NotEmpty(t, errs)
+			assert.EqualValues(t, tc.row, errs[0]["row"])
+			assert.Equal(t, tc.column, errs[0]["column"])
+			assert.Equal(t, tc.code, errs[0]["code"])
+			assert.EqualValues(t, 0, d["valid_count"])
+			// Aynı dosya commit'te de hiçbir şey yazmaz.
+			errCode(t, im.upload(im.path+"?mode=commit", "q.csv", []byte(tc.content), im.tok), http.StatusUnprocessableEntity, "import_invalid")
+			assert.Equal(t, 0, im.questionCount(im.stage))
+		})
+	}
+	// Sütun sayısı sınırı (40): 41 sütunlu başlık.
+	var hdr []string
+	for i := 0; i < 41; i++ {
+		hdr = append(hdr, "text_tr")
+	}
+	d := im.preview([]byte(strings.Join(hdr, ",") + "\n"))
+	assert.Equal(t, "too_many_columns", errList(d)[0]["code"])
+}
+
+func TestImportRequestLevelLimitsAndFileTypes(t *testing.T) {
+	im := newImportSetup(t, nil)
+	p := im.path + "?mode=preview"
+	good := csvBytes(t, validRows(1))
+
+	errCode(t, im.upload(im.path, "q.csv", good, im.tok), http.StatusBadRequest, "validation_failed")
+	errCode(t, im.upload(im.path+"?mode=nope", "q.csv", good, im.tok), http.StatusBadRequest, "validation_failed")
+	errCode(t, im.uploadField(p, "other", "q.csv", good, im.tok), http.StatusBadRequest, "file_missing")
+	errCode(t, im.do(http.MethodPost, "/stages/"+im.stage+"/questions/import?mode=preview", obj{}), http.StatusBadRequest, "file_missing")
+	errCode(t, im.upload("/stages/"+uuid.NewString()+"/questions/import?mode=preview", "q.csv", good, im.tok), http.StatusNotFound, "not_found")
+	errCode(t, im.upload("/stages/zzz/questions/import?mode=preview", "q.csv", good, im.tok), http.StatusNotFound, "not_found")
+
+	// Yalnızca CSV: uzantı ve xlsx/xls imzası reddedilir.
+	errCode(t, im.upload(p, "q.xlsx", good, im.tok), http.StatusUnsupportedMediaType, "unsupported_media_type")
+	errCode(t, im.upload(p, "q.csv", append([]byte("PK\x03\x04"), good...), im.tok), http.StatusUnsupportedMediaType, "unsupported_media_type")
+	errCode(t, im.upload(p, "q.csv", append([]byte{0xD0, 0xCF, 0x11, 0xE0}, good...), im.tok), http.StatusUnsupportedMediaType, "unsupported_media_type")
+	assert.Equal(t, http.StatusOK, im.upload(p, "q.CSV", good, im.tok).Code)
+}
+
+func TestImportOversizeFile(t *testing.T) {
+	im := newImportSetup(t, nil)
+	p := im.path + "?mode=preview"
+	// Dosya sınırının biraz üstü: gövde sınırının altında → 413 file_too_large.
+	big := bytes.Repeat([]byte("a"), services.ImportMaxBytes+10)
+	errCode(t, im.upload(p, "q.csv", big, im.tok), http.StatusRequestEntityTooLarge, "file_too_large")
+	// Tam sınırda olan dosya kabul edilir (geçersiz içerik de olsa 413 değildir).
+	hdr := []byte("text_tr,option1_tr,option2_tr,correct\n")
+	atLimit := append(hdr, bytes.Repeat([]byte(" "), services.ImportMaxBytes-len(hdr))...)
+	require.Equal(t, services.ImportMaxBytes, len(atLimit))
+	assert.Equal(t, http.StatusOK, im.upload(p, "q.csv", atLimit, im.tok).Code)
+	// Gövde sınırının çok üstü: ara katman gövdeyi okumadan 413 body_too_large.
+	huge := bytes.Repeat([]byte("a"), 2*services.ImportMaxBytes)
+	errCode(t, im.upload(p, "q.csv", huge, im.tok), http.StatusRequestEntityTooLarge, "body_too_large")
+	assert.Equal(t, 0, im.questionCount(im.stage))
+}
+
+func TestImportRowLimit(t *testing.T) {
+	im := newImportSetup(t, nil)
+	d := im.preview(csvBytes(t, validRows(200)))
+	assert.EqualValues(t, 200, d["valid_count"])
+	d = im.preview(csvBytes(t, validRows(201)))
+	errs := errList(d)
+	require.Len(t, errs, 1)
+	assert.Equal(t, "too_many_rows", errs[0]["code"])
+	assert.EqualValues(t, 202, errs[0]["row"]) // başlık = 1, 201. veri satırı = 202
+
+	// Etapta zaten soru varsa toplam 200'ü aşamaz (question_limit).
+	now := models.Question{}
+	_ = now
+	for i := 0; i < 199; i++ {
+		require.NoError(t, testDB.Create(&models.Question{StageID: uuid.MustParse(im.stage), Position: int16(i), TimeLimitSec: 20, Points: 10,
+			Text: models.LocalizedText{"tr": "x"}}).Error)
+	}
+	d = im.preview(csvBytes(t, validRows(2)))
+	errs = errList(d)
+	require.Len(t, errs, 1)
+	assert.Equal(t, "question_limit", errs[0]["code"])
+	assert.EqualValues(t, 0, errs[0]["row"])
+	errCode(t, im.upload(im.path+"?mode=commit", "q.csv", csvBytes(t, validRows(2)), im.tok), http.StatusUnprocessableEntity, "import_invalid")
+	assert.Equal(t, 199, im.questionCount(im.stage))
+}
+
+func TestImportBOMSemicolonCRLFAndAliases(t *testing.T) {
+	im := newImportSetup(t, nil)
+	// Türkçe Excel: BOM + `;` + CRLF; doğru şık harfle (b), alan boşlukları kırpılır.
+	content := "\uFEFFtext_tr;option1_tr;option2_tr;correct;answer_mode\r\n  Başkent?  ;Ankara;İzmir; b ;HOST\r\n"
+	d := im.preview([]byte(content))
+	assert.EqualValues(t, 1, d["valid_count"])
+	assert.Empty(t, d["errors"])
+	data(t, im.upload(im.path+"?mode=commit", "q.csv", []byte(content), im.tok), http.StatusCreated)
+	q := listData(t, im.do(http.MethodGet, "/stages/"+im.stage+"/questions", nil))[0].(obj)
+	assert.Equal(t, "Başkent?", q["text"].(obj)["tr"])
+	assert.Equal(t, "host", q["answer_mode"])
+	assert.EqualValues(t, 20, q["time_limit_sec"], "boş sütun varsayılan")
+	assert.Equal(t, true, q["options"].([]any)[1].(obj)["is_correct"])
+}
+
+func TestImportCellRulesMatchQuestionRules(t *testing.T) {
+	im := newImportSetup(t, obj{"content_locales": []string{"tr"}, "title": obj{"tr": "Tek dil"}})
+	row := func(mod func(m map[string]string)) []string {
+		m := map[string]string{"text_tr": "Soru", "option1_tr": "A", "option2_tr": "B", "correct": "1"}
+		mod(m)
+		cols := []string{"text_tr", "text_en", "passage_tr", "option1_tr", "option2_tr", "option3_tr", "correct", "time_limit_sec", "points", "answer_mode"}
+		out := make([]string, len(cols))
+		for i, c := range cols {
+			out[i] = m[c]
+		}
+		return out
+	}
+	hdr := []string{"text_tr", "text_en", "passage_tr", "option1_tr", "option2_tr", "option3_tr", "correct", "time_limit_sec", "points", "answer_mode"}
+	cases := []struct {
+		name   string
+		mod    func(m map[string]string)
+		column string
+		code   string // boş = geçerli
+	}{
+		{"soru 280 rune", func(m map[string]string) { m["text_tr"] = strings.Repeat("ş", 280) }, "", ""},
+		{"soru 281 rune", func(m map[string]string) { m["text_tr"] = strings.Repeat("ş", 281) }, "text_tr", "too_long"},
+		{"şık 140 rune", func(m map[string]string) { m["option1_tr"] = strings.Repeat("ş", 140) }, "", ""},
+		{"şık 141 rune", func(m map[string]string) { m["option2_tr"] = strings.Repeat("ş", 141) }, "option2_tr", "too_long"},
+		{"pasaj 600", func(m map[string]string) { m["passage_tr"] = strings.Repeat("a", 600) }, "", ""},
+		{"pasaj 601", func(m map[string]string) { m["passage_tr"] = strings.Repeat("a", 601) }, "passage_tr", "too_long"},
+		{"pasaj satır sonu serbest", func(m map[string]string) { m["passage_tr"] = "a\nb" }, "", ""},
+		{"soruda satır sonu yasak", func(m map[string]string) { m["text_tr"] = "a\nb" }, "text_tr", "validation_failed"},
+		{"soru boş", func(m map[string]string) { m["text_tr"] = "" }, "text_tr", "missing_default_locale"},
+		{"içerik dili dışında dil", func(m map[string]string) { m["text_en"] = "Question" }, "text_en", "unsupported_locale"},
+		{"tek şık", func(m map[string]string) { m["option2_tr"] = "" }, "", "option_count"},
+		{"şık boşluğu", func(m map[string]string) { m["option2_tr"] = ""; m["option3_tr"] = "C" }, "option3_tr", "validation_failed"},
+		{"doğru şık yok", func(m map[string]string) { m["correct"] = "" }, "correct", "exactly_one_correct_required"},
+		{"doğru şık olmayan şığı gösterir", func(m map[string]string) { m["correct"] = "3" }, "correct", "exactly_one_correct_required"},
+		{"süre 4", func(m map[string]string) { m["time_limit_sec"] = "4" }, "time_limit_sec", "validation_failed"},
+		{"süre 301", func(m map[string]string) { m["time_limit_sec"] = "301" }, "time_limit_sec", "validation_failed"},
+		{"puan 0", func(m map[string]string) { m["points"] = "0" }, "points", "validation_failed"},
+		{"puan 10001", func(m map[string]string) { m["points"] = "10001" }, "points", "validation_failed"},
+		{"kötü cevap modu", func(m map[string]string) { m["answer_mode"] = "everyone" }, "answer_mode", "validation_failed"},
+		{"kontrol karakteri", func(m map[string]string) { m["option1_tr"] = "A\x07" }, "option1_tr", "validation_failed"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			d := im.preview(csvBytes(t, [][]string{hdr, row(tc.mod)}))
+			if tc.code == "" {
+				assert.EqualValues(t, 1, d["valid_count"], d)
+				return
+			}
+			errs := errList(d)
+			require.Len(t, errs, 1, d)
+			assert.Equal(t, tc.code, errs[0]["code"])
+			assert.Equal(t, tc.column, errs[0]["column"])
+			assert.EqualValues(t, 2, errs[0]["row"])
+		})
+	}
+}
+
+func TestImportFormulaCellsAcceptedAsIs(t *testing.T) {
+	im := newImportSetup(t, nil)
+	content := csvBytes(t, [][]string{{"text_tr", "option1_tr", "option2_tr", "correct"},
+		{"=1+1 kaçtır?", "+2", "-3", "1"}, {"@SUM(A1)", "=cmd|' /C calc'!A0", "ok", "2"}})
+	data(t, im.upload(im.path+"?mode=commit", "q.csv", content, im.tok), http.StatusCreated)
+	list := listData(t, im.do(http.MethodGet, "/stages/"+im.stage+"/questions", nil))
+	require.Len(t, list, 2)
+	q0 := list[0].(obj)
+	assert.Equal(t, "=1+1 kaçtır?", q0["text"].(obj)["tr"], "içe aktarmada kaçırma yapılmaz")
+	assert.Equal(t, "+2", q0["options"].([]any)[0].(obj)["text"].(obj)["tr"])
+	assert.Equal(t, "=cmd|' /C calc'!A0", list[1].(obj)["options"].([]any)[0].(obj)["text"].(obj)["tr"])
+}
+
+func TestImportErrorsDoNotEchoCellContentOrLog(t *testing.T) {
+	buf := &syncBuffer{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	im := newImportSetup(t, nil)
+	const secret = "GIZLI-HUCRE-ICERIGI-7431"
+	long := strings.Repeat("x", 300) + secret
+	for _, content := range []string{
+		"text_tr,option1_tr,option2_tr,correct\n" + long + ",A,B,1\n",
+		"text_tr,option1_tr,option2_tr,correct\n\"" + secret + "\"x,A,B,1\n",
+		"text_tr,option1_tr,option2_tr,correct\nS,A,B," + secret + "\n",
+		"text_tr,option1_tr,option2_tr," + secret + "\nS,A,B,1\n",
+		"text_tr,option1_tr,option2_tr,correct\nS\xff" + secret + ",A,B,1\n",
+	} {
+		rec := im.upload(im.path+"?mode=preview", "q.csv", []byte(content), im.tok)
+		assert.NotContains(t, rec.Body.String(), secret)
+		rec = im.upload(im.path+"?mode=commit", "q.csv", []byte(content), im.tok)
+		assert.NotContains(t, rec.Body.String(), secret)
+	}
+	assert.NotContains(t, buf.String(), secret)
+	assert.NotContains(t, buf.String(), "q.csv", "dosya adı loglanmaz")
+}
+
+func TestImportRoleMatrixAndRoutes(t *testing.T) {
+	im := newImportSetup(t, nil)
+	w := im.world
+	host, player := w.hostLogin(), w.join(0)
+	display := w.displayKey(host)
+	good := csvBytes(t, validRows(1))
+	for _, tok := range []string{host, player, display} {
+		errCode(t, im.upload(im.path+"?mode=commit", "q.csv", good, tok), http.StatusForbidden, "forbidden")
+		errCode(t, w.call(http.MethodGet, "/questions/import-template.csv", tok, nil), http.StatusForbidden, "forbidden")
+	}
+	errCode(t, im.upload(im.path+"?mode=commit", "q.csv", good, ""), http.StatusUnauthorized, "unauthorized")
+	errCode(t, w.call(http.MethodGet, "/questions/import-template.csv", "", nil), http.StatusUnauthorized, "unauthorized")
+	assert.Equal(t, 0, im.questionCount(im.stage))
+
+	got := map[string]string{}
+	for _, ri := range w.routes {
+		got[ri.Method+" "+ri.Path] = ri.Auth
+	}
+	assert.Equal(t, "admin", got["POST /api/v1/stages/:id/questions/import"])
+	assert.Equal(t, "admin", got["GET /api/v1/questions/import-template.csv"])
+	// /questions/:id ile çakışmaz.
+	assert.Equal(t, http.StatusOK, im.do(http.MethodGet, "/questions/"+w.qs[0].ID.String(), nil).Code)
+}
+
+func TestImportLiveCompetitionAllowed(t *testing.T) {
+	im := newImportSetup(t, nil)
+	require.NoError(t, testDB.Model(&models.Competition{}).Where("id = ?", im.comp).Update("status", "live").Error)
+	data(t, im.upload(im.path+"?mode=commit", "q.csv", csvBytes(t, validRows(3)), im.tok), http.StatusCreated)
+	assert.Equal(t, 3, im.questionCount(im.stage))
+}

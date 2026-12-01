@@ -70,6 +70,12 @@ var (
 	ErrExactlyOneCorrect    = newErr("exactly_one_correct_required")
 	ErrAssetKindMismatch    = newErr("asset_kind_mismatch")
 
+	// Dosya/içe aktarma hataları (PC §8.5, §8.6).
+	ErrFileMissing          = newErr("file_missing")
+	ErrFileTooLarge         = newErr("file_too_large")
+	ErrUnsupportedMediaType = newErr("unsupported_media_type")
+	ErrImportInvalid        = newErr("import_invalid")
+
 	// Yaşam döngüsü hataları (PC §3.3, §8.3).
 	ErrInvalidStatus          = newErr("invalid_status")
 	ErrCompetitionHasSessions = newErr("competition_has_sessions")
