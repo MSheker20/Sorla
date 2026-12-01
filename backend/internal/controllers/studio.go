@@ -42,6 +42,8 @@ func registerStudio(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.HandlerF
 	add(http.MethodPut, "/competitions/:id/host-pin", s.setHostPIN)
 	add(http.MethodDelete, "/competitions/:id/host-pin", s.clearHostPIN)
 
+	registerAdminAccess(g, reg, d, lim)
+
 	add(http.MethodGet, "/scoring-rules", s.scoringRules)
 	add(http.MethodGet, "/competitions/:id/stages", s.listStages)
 	add(http.MethodPost, "/competitions/:id/stages", s.createStage)

@@ -292,3 +292,35 @@ func (r *Repo) PruneHostPINAttempts(competitionID uuid.UUID, before, now time.Ti
 	return r.db.Where("competition_id = ? AND updated_at < ? AND (locked_until IS NULL OR locked_until < ?)", competitionID, before, now).
 		Delete(&models.HostPINAttempt{}).Error
 }
+
+// RevokeCompetitionHostSessionByID tek host oturumunu yalnızca verilen yarışmada iptal eder;
+// iptal edilen satır sayısını döner (0 = yok, başka yarışmada ya da zaten iptal).
+func (r *Repo) RevokeCompetitionHostSessionByID(id, competitionID uuid.UUID, now time.Time) (int64, error) {
+	res := r.db.Model(&models.HostSession{}).
+		Where("id = ? AND competition_id = ? AND revoked_at IS NULL AND expires_at > ?", id, competitionID, now).
+		Update("revoked_at", now)
+	return res.RowsAffected, res.Error
+}
+
+// SessionSummaryRow oturum listesi satırıdır (admin; oturum içi sızdırıcı alan yok).
+type SessionSummaryRow struct {
+	ID            uuid.UUID
+	StageID       uuid.UUID
+	Status        string
+	StartedAt     time.Time
+	EndedAt       *time.Time
+	QuestionCount int
+}
+
+// ListSessionSummaries yarışmanın oturumlarını started_at azalan sırada, soru sayısıyla döner.
+func (r *Repo) ListSessionSummaries(competitionID uuid.UUID) ([]SessionSummaryRow, error) {
+	var out []SessionSummaryRow
+	err := r.db.Raw(`SELECT s.id, s.stage_id, s.status, s.started_at, s.ended_at,
+		(SELECT COUNT(*) FROM session_questions sq WHERE sq.session_id = s.id) AS question_count
+		FROM game_sessions s WHERE s.competition_id = ?
+		ORDER BY s.started_at DESC, s.id DESC LIMIT 500`, competitionID).Scan(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("list session summaries: %w", err)
+	}
+	return out, nil
+}

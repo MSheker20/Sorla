@@ -226,6 +226,14 @@ func RevocationHook(r Revoker) gin.HandlerFunc {
 			if id, ok := param("id"); ok {
 				r.RevokeTeam(id)
 			}
+		case "DELETE /api/v1/competitions/:id/host-sessions/:hsId":
+			if id, ok := param("hsId"); ok {
+				r.RevokeHostSession(id)
+			}
+		case "DELETE /api/v1/competitions/:id/display-keys/:keyId":
+			if id, ok := param("keyId"); ok {
+				r.RevokeDisplayKey(id)
+			}
 		case "DELETE /api/v1/host/display-keys/:keyId":
 			if id, ok := param("keyId"); ok {
 				r.RevokeDisplayKey(id)

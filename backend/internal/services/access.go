@@ -779,3 +779,49 @@ func (a *Access) ClearHostPIN(ctx context.Context, competitionID uuid.UUID) erro
 		return r.RevokeCompetitionHostSessions(competitionID, now)
 	})
 }
+
+// HostSessionInfo host oturumu listesi satırıdır (token ve ağ bilgisi dönmez).
+type HostSessionInfo struct {
+	ID         uuid.UUID
+	Label      *string
+	CreatedAt  time.Time
+	LastSeenAt time.Time
+	ExpiresAt  time.Time
+}
+
+// ListHostSessions yarışmanın geçerli host oturumlarını döner (admin). Yarışma yoksa ErrNotFound.
+func (a *Access) ListHostSessions(ctx context.Context, competitionID uuid.UUID) ([]HostSessionInfo, error) {
+	r := a.store.Repo(ctx)
+	if _, err := r.FindCompetition(competitionID); err != nil {
+		return nil, mapRepoErr(err)
+	}
+	hs, err := r.ListActiveHostSessions(competitionID, a.clock.Now())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]HostSessionInfo, 0, len(hs))
+	for _, h := range hs {
+		out = append(out, HostSessionInfo{ID: h.ID, Label: h.Label, CreatedAt: h.CreatedAt, LastSeenAt: h.LastSeenAt, ExpiresAt: h.ExpiresAt})
+	}
+	return out, nil
+}
+
+// RevokeCompetitionHostSession yarışmanın tek host oturumunu iptal eder; bulunamazsa ErrNotFound.
+func (a *Access) RevokeCompetitionHostSession(ctx context.Context, competitionID, id uuid.UUID) error {
+	n, err := a.store.Repo(ctx).RevokeCompetitionHostSessionByID(id, competitionID, a.clock.Now())
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// ListDisplayKeysAdmin ListDisplayKeys gibidir ama yarışma yoksa ErrNotFound döner (admin ucu).
+func (a *Access) ListDisplayKeysAdmin(ctx context.Context, competitionID uuid.UUID) ([]DisplayKeyInfo, error) {
+	if _, err := a.store.Repo(ctx).FindCompetition(competitionID); err != nil {
+		return nil, mapRepoErr(err)
+	}
+	return a.ListDisplayKeys(ctx, competitionID)
+}

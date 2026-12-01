@@ -333,3 +333,15 @@ func (s *Studio) SetHostPIN(ctx context.Context, id uuid.UUID, pin string) error
 func (s *Studio) ClearHostPIN(ctx context.Context, id uuid.UUID) error {
 	return s.access.ClearHostPIN(ctx, id)
 }
+
+// SessionSummary oturum listesi satırıdır (PC §8.3 GET /competitions/:id/sessions).
+type SessionSummary = repository.SessionSummaryRow
+
+// ListSessions yarışmanın oturumlarını döner (started_at azalan). Yarışma yoksa ErrNotFound.
+func (s *Studio) ListSessions(ctx context.Context, competitionID uuid.UUID) ([]SessionSummary, error) {
+	r := s.store.Repo(ctx)
+	if _, err := r.FindCompetition(competitionID); err != nil {
+		return nil, mapRepoErr(err)
+	}
+	return r.ListSessionSummaries(competitionID)
+}

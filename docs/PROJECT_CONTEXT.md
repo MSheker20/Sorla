@@ -297,7 +297,7 @@ Gruplar yarışma düzeyindedir; etaplara `StageTeam` ile bağlanır.
 | `created_at` | | |
 
 - Medya yarışmadan bağımsız, ortak kütüphanedir.
-- Silme: herhangi bir FK (soru, şık, grup logosu, tema varlığı) bağlıysa 409 `media_in_use` + kullanım sayısı. Silinince dosya diskten de silinir (transaction commit'inden sonra; dosya silme hatası loglanır, kayıt silinmiş kalır, haftalık değil başlangıçta çalışan yetim dosya temizliği diskte kaydı olmayan dosyaları siler).
+- Silme: herhangi bir FK (soru, şık, grup logosu, tema varlığı) bağlıysa 409 `media_in_use` + kullanım sayısı. Silinince dosya diskten de silinir (transaction commit'inden sonra; dosya silme hatası loglanır, kayıt silinmiş kalır, haftalık değil başlangıçta çalışan yetim dosya temizliği diskte kaydı olmayan dosyaları siler). Yetim temizliği yalnızca `<2 hex>/<storage_key>` biçimindeki ve **1 saatten eski** dosyaları ile 1 saatten eski `.tmp-*` yarım yazımları siler (süren bir yüklemenin dosyası, kaydı commit edilmeden silinmesin); tanınmayan dosyalara ve sembolik bağlara dokunmaz. Kaydı olup dosyası diskte olmayanlar yalnızca loglanır (E23).
 - Medya dosyaları **kimliksiz** sunulur (nginx, `/uploads/…`, `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff`). Gizlilik URL'nin tahmin edilemezliğine dayanır; play/display'e bir medya URL'si yalnızca §5'teki tabloya göre o içerik görünür olduğunda verilir.
 
 ### 3.11 `GameSession` (oda durumu)
@@ -900,7 +900,7 @@ data: {"reason":"revoked"}
 - Her yanıtta `X-Request-ID` başlığı (istemci gönderdiyse ve UUID ise o, değilse yeni).
 - Kimlik başlığı: `Authorization: Bearer <token>`. Token türü önekle ayrılır: admin JWT (önek yok, üç parçalı), `shk_` host, `spk_` player, `sdk_` display. Yanlış türde token gerektiren uca gelen token 401 `wrong_token_type`.
 - Gövde sınırı: yükleme uçları hariç 64 KiB; soru CSV içe aktarma ucunda 1 MiB + 64 KiB (aşarsa 413 `body_too_large`).
-- Ortak kodlar: 401 `unauthorized`, 403 `forbidden`, 404 `not_found`, 409 (aşağıda belirtilen kodlar), 413, 415, 422 `competition_not_ready`, 429 `rate_limited` (+ `Retry-After`), 503 `stream_limit` / `db_unavailable`.
+- Ortak kodlar: 401 `unauthorized`, 403 `forbidden`, 404 `not_found`, 409 (aşağıda belirtilen kodlar), 413, 415, 422 `competition_not_ready`, 429 `rate_limited` (+ `Retry-After`), 503 `stream_limit` / `db_unavailable`, 507 `storage_full` (yalnızca `POST /media`, E37).
 - Sayfalama: liste uçları `?limit=` (1–200, varsayılan 50) ve `?cursor=` (opak); yanıt `{items, next_cursor}`. Yarışma içi listeler (etaplar, gruplar, sorular) sayfalanmaz (üst sınırlar küçüktür).
 
 ### 8.2 Kimlik (admin)
@@ -937,6 +937,7 @@ data: {"reason":"revoked"}
 | POST | `/competitions/:id/finish` | admin | → competition (`live` → `finished`) | 409 `session_open`, 409 `invalid_status` |
 | POST | `/competitions/:id/archive`, `/unarchive` | admin | → competition (`finished` ↔ `archived`) | 409 `invalid_status` |
 | POST | `/competitions/:id/clone` | admin | → competition (yeni kopya, `draft`), 201; prova için kullanılır, kopyalanan/kopyalanmayan veriler §3.3 | 404 |
+| GET | `/competitions/:id/sessions` | admin | → `[{id, stage_id, status, started_at, ended_at, question_count}]` (`started_at` azalan, en çok 500); `GET /sessions/:id/answers.csv` ve `score-events.csv` (§8.12) bu listedeki kimliklerle çağrılır | 404 (yarışma yok) |
 | POST | `/competitions/:id/sessions/current/abort` | admin | `{confirm: "ABORT"}` → `{}`; açık oturumu `aborted` yapar (§4.3) | 404 `no_open_session` (açık oturum yoksa; onaydan önce denetlenir), 400 `confirmation_mismatch` (sürüm yarışması `version_conflict` ile en çok 3 kez yeniden denenir) |
 
 ### 8.4 Etap, grup
@@ -994,13 +995,13 @@ Soruda `played` = herhangi bir oturumda `SessionQuestion`'ı var. Oynanmış sor
 
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
-| POST | `/media` | admin | multipart: `file`, `kind` (`image`/`audio`/`font`), `label?` → `{id, kind, mime, url, size_bytes, width?, height?}`, 201 | 400 `file_missing`, 400 `image_too_large_dimensions`, 400 `corrupt_file`, 413 `file_too_large`, 415 `unsupported_media_type` |
-| GET | `/media` | admin | `?kind=&limit=&cursor=` → liste (+ `usage_count`) | — |
-| PATCH | `/media/:id` | admin | `{label}` → media | — |
-| DELETE | `/media/:id` | admin | → `{}` | 409 `media_in_use` |
+| POST | `/media` | admin | multipart: `file`, `kind?` (`image`/`audio`/`font`; verilmezse imzadan belirlenir, verilirse tespit edilen türle eşleşmeli), `label?` (≤ 80 rune) → media `{id, kind, mime, url, size_bytes, width?, height?, sha256, original_name, label, usage_count, created_at}`, 201. `size_bytes` saklanan (görselde yeniden kodlanmış) dosyanın boyutudur | 400 `file_missing` (parça yok/boş dosya/multipart değil), 400 `image_too_large_dimensions`, 400 `corrupt_file`, 400 `validation_failed` (geçersiz `kind`/`label`, iki `file` parçası), 413 `file_too_large` (dosya > 10 MiB ya da tür sınırı), 413 `body_too_large` (gövde > 12 MiB + 64 KiB), 415 `unsupported_media_type` (`kind` uyuşmazlığı dahil), 429, 507 `storage_full` |
+| GET | `/media` | admin | `?kind=&limit=&cursor=` → `{items: [media], next_cursor}` (`created_at` azalan, `usage_count` = soru sesi/görseli + şık sesi + grup logosu + tema varlığı referansları) | 400 `validation_failed` |
+| PATCH | `/media/:id` | admin | `{label}` (boş/null → temizler) → media | 400 `validation_failed`, 404 |
+| DELETE | `/media/:id` | admin | → `{}` | 409 `media_in_use` (gövdede `usage_count`), 404 |
 | GET | `/uploads/:prefix/:storage_key` | — (nginx) | dosya | 404 |
 
-`url` alanı her zaman `/uploads/<ilk 2 hex>/<storage_key>` biçimindedir. Bu ucun gövde sınırı 12 MiB'dir (nginx `client_max_body_size 12m` yalnızca bu rotada).
+`url` alanı her zaman `/uploads/<ilk 2 hex>/<storage_key>` biçimindedir. Bu ucun gövde sınırı 12 MiB'dir (nginx `client_max_body_size 12m` yalnızca bu rotada; API 12 MiB + 64 KiB multipart zarfı). `original_name` yalnızca admin yanıtlarında bulunur (§5.2). Geliştirmede (`APP_ENV≠production`) API `/uploads/...`'u nginx ile aynı desen ve başlıklarla kendisi de sunar (Vite proxy'si, §9.7); üretimde yalnızca nginx sunar.
 
 ### 8.7 Tema
 
@@ -1020,8 +1021,8 @@ Play/display/host istemcileri temayı ayrı uçtan değil, durum yanıtındaki `
 |---|---|---|---|---|
 | PUT | `/competitions/:id/host-pin` | admin | `{pin}` → `{host_pin_set: true}`; mevcut host oturumları iptal | 400 `weak_pin`, 400 `validation_failed` (6–8 rakam değil) |
 | DELETE | `/competitions/:id/host-pin` | admin | → `{}`; host oturumları iptal | — |
-| GET | `/competitions/:id/host-sessions` | admin | → `[{id, label, created_at, last_seen_at, expires_at}]` | — |
-| DELETE | `/competitions/:id/host-sessions/:hsId` | admin | → `{}` | — |
+| GET | `/competitions/:id/host-sessions` | admin | → `[{id, label, created_at, last_seen_at, expires_at}]` (yalnızca geçerli oturumlar) | 404 (yarışma yok) |
+| DELETE | `/competitions/:id/host-sessions/:hsId` | admin | → `{}` (host akışına `revoked`) | 404 (oturum yok, başka yarışmada ya da zaten iptal) |
 | GET | `/host/competitions/:id/public` | — | → `{title, theme, host_pin_set}` (PIN ekranının başlığı ve teması için) | 404 |
 | POST | `/host/sessions` | — | `{competition_id, pin, label?}` → `{host_token, expires_at}`, 201 | 401 `invalid_pin`, 409 `host_pin_not_set`, 423 `pin_locked` (+ `Retry-After`), 429 |
 | DELETE | `/host/sessions/current` | host | → `{}` | — |
@@ -1030,7 +1031,7 @@ Play/display/host istemcileri temayı ayrı uçtan değil, durum yanıtındaki `
 | POST | `/host/display-keys` | host | aynı (host'un yarışması) | aynı |
 | GET | `/host/display-keys` | host | → `[{id, label, created_at, last_seen_at}]` (host'un yarışması) | — |
 | DELETE | `/host/display-keys/:keyId` | host | → `{}` (`revoked` olayı) | — |
-| DELETE | `/competitions/:id/display-keys/:keyId` | admin | → `{}` (`revoked` olayı) | — |
+| DELETE | `/competitions/:id/display-keys/:keyId` | admin | → `{}` (`revoked` olayı) | 404 |
 
 ### 8.9 Oyun kontrolü (host)
 
@@ -1200,8 +1201,11 @@ Bellek sınırı: kova ve başarısızlık haritalarının her biri en çok 100.
 | `audio` | MP3 (`ID3` ya da çerçeve eşlemesi `FF Ex`/`FF Fx`), OGG (`OggS`), WAV (`RIFF....WAVE`), M4A (4. bayttan `ftyp` + marka `M4A `/`mp42`/`isom`) | ≤ 10 MiB | Süre doğrulaması yok (S15) | Olduğu gibi saklanır; MIME imzadan belirlenir |
 | `font` | WOFF2 (`wOF2`) | ≤ 2 MiB | — | Olduğu gibi |
 
-- SVG, GIF, HEIC ve diğer her şey 415. Uzantı ve `Content-Type` başlığı yok sayılır.
-- Dosya adı `crypto/rand` ile üretilen 32 hex + imzadan türetilen uzantı; kullanıcı dosya adı yolda hiç kullanılmaz (yol gezinmesi imkânsız). Yazma: önce aynı dizinde geçici dosya, `fsync`, sonra `rename`.
+- SVG, GIF, HEIC ve diğer her şey 415. Uzantı ve `Content-Type` başlığı yok sayılır; çift uzantılı ad (`x.php.png`) içerik geçerliyse kabul edilir ama ad yalnızca temizlenmiş görüntü etiketidir (`original_name`), saklanan uzantı imzadan gelir.
+- MP3 çerçeve eşlemesi sıkı denetlenir (geçerli sürüm, Layer III, bit hızı ve örnekleme indeksi); gevşek `FF Ex` eşlemesi UTF-16 metni gibi dosyaları kabul ederdi.
+- Olduğu gibi saklanan ses ve yazı tipi dosyalarında biçimlendirme/betik imzası (`<script`, `<html`, `<svg`, `<?php`, `<!doctype`, `<iframe`, `<body`, `javascript:`; büyük/küçük harf duyarsız) bulunursa 415 (polyglot savunması; asıl savunma nginx `nosniff` + CSP `sandbox`). Görsellerde yeniden kodlama dosya sonuna eklenmiş içeriği zaten atar.
+- Görsel sınırları: uzun kenar ≤ 4096, toplam piksel ≤ 16.000.000, kısa kenar ≥ 16; yeniden kodlanmış çıktı ≤ 20 MiB (WebP → PNG büyümesi), aşan 413 `file_too_large`. Çözücü paniği 400 `corrupt_file`'dır.
+- Dosya adı `crypto/rand` ile üretilen 32 hex + imzadan türetilen uzantı (`jpg`, `png`, `mp3`, `ogg`, `wav`, `m4a`, `woff2`; WebP PNG'ye dönüştüğü için `webp` yazılmaz); kullanıcı dosya adı yolda hiç kullanılmaz (yol gezinmesi imkânsız). Orijinal ad son yol bileşenine indirgenir, kontrol/biçim karakterleri (NUL, CR/LF, yön geçersiz kılma) ve geçersiz UTF-8 atılır, 120 rune'a kısaltılır (boşsa `upload`). Yazma: önce aynı dizinde `.tmp-*` geçici dosya, `fsync`, sonra `rename`; her hata yolunda geçici dosya silinir, kayıt yazılamazsa son dosya da silinir. Anahtar `^[0-9a-f]{32}\.(uzantı)$` dışında reddedilir, alt dizin sembolik bağsa yazılmaz, kök `EvalSymlinks` ile sabitlenir. İzinler: dosya 0640, dizin 0750 (nginx grup üzerinden okur; DEPLOY §6 `user: 65532:101`).
 - Multipart okuma `http.MaxBytesReader` ile 12 MiB + 64 KiB sınırlı; aşan istek gövdesi okunmadan 413.
 - Aynı anda en fazla 2 görsel çözme işlemi (semafor), bellek koruması.
 - `/uploads` volume'ü nginx tarafından `X-Content-Type-Options: nosniff`, uzantıya göre sabit `Content-Type` ve `Content-Security-Policy: default-src 'none'; sandbox` başlıklarıyla sunulur; `autoindex off`.
@@ -1304,7 +1308,7 @@ Cross-Origin-Opener-Policy: same-origin
 | E34 | `content_locales`'tan bir dil canlıda çıkarılmak isteniyor | 409 `competition_live`. |
 | E35 | İstemci saati yanlış (dakikalarca ileri/geri) | Geri sayım `server_now` ofsetiyle çizildiği için doğru görünür; karar zaten sunucuda. |
 | E36 | Çok uzun süre `paused` kalan oturum | Sınır yok; host token 12 saatte kayar. 24 saatten uzun hiç geçiş olmayan açık oturum host panelinde "Bayat oturum" uyarısıyla gösterilir; otomatik iptal yoktur. |
-| E37 | Yükleme sırasında disk dolu | Geçici dosya yazımı hata verir → 500 `internal_error`, geçici dosya silinir, kayıt açılmaz. `/health/ready` disk durumunu denetlemez (S20). |
+| E37 | Yükleme sırasında disk dolu | Geçici dosya yazımı hata verir → disk dolu/kota (`ENOSPC`/`EDQUOT`) 507 `storage_full`, diğer yazma hataları 500 `internal_error`; geçici dosya silinir, kayıt açılmaz. `/health/ready` disk durumunu denetlemez (S20). |
 | E38 | Kullanıcı medyayı silmeye çalışıyor ama soru kullanıyor | 409 `media_in_use` + `usage_count`. |
 | E39 | Display anahtarı yanlışlıkla paylaşıldı | Display yalnızca herkese açık görünümü verir (doğru cevap reveal'dan önce yok); risk düşük. Admin anahtarı iptal eder → `revoked`. |
 | E40 | Bir soru `skip` edildikten sonra yeniden gösteriliyor | Aynı `SessionQuestion` satırı `shown`'a döner, `ordinal` değişmez; önceki iptal edilmiş cevaplar geçersiz kalır, gruplar yeniden cevap verir. |
