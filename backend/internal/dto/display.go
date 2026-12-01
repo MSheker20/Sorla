@@ -1,0 +1,175 @@
+package dto
+
+import (
+	"time"
+
+	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/services"
+	"github.com/google/uuid"
+)
+
+// DisplaySession display oturum özeti.
+type DisplaySession struct {
+	Status         string     `json:"status"`
+	Version        int64      `json:"version"`
+	Rev            int64      `json:"rev"`
+	DeadlineAt     *time.Time `json:"deadline_at"`
+	RemainingMS    *int       `json:"remaining_ms"`
+	HostConnected  bool       `json:"host_connected"`
+	ContentLocale  string     `json:"content_locale"`
+	Ordinal        int16      `json:"ordinal"`
+	TotalQuestions int64      `json:"total_questions"`
+	TimeLimitMS    *int       `json:"time_limit_ms"`
+}
+
+// DisplayStage etap bağlamı (PC §8.11): ilerleme kuralı ve eşitlik karar bekliyor mu.
+type DisplayStage struct {
+	Name         Text   `json:"name"`
+	Ordinal      int    `json:"ordinal"`
+	StageCount   int    `json:"stage_count"`
+	AdvanceCount *int16 `json:"advance_count"`
+	CarryIn      bool   `json:"carry_in"`
+	IsLast       bool   `json:"is_last"`
+	TiePending   bool   `json:"tie_pending"`
+}
+
+// DisplayOption display şıkkı: doğruluk alanı YOK; ses yalnızca display'dedir (S25).
+type DisplayOption struct {
+	ID       uuid.UUID `json:"id"`
+	Label    string    `json:"label"`
+	Text     Text      `json:"text"`
+	AudioURL string    `json:"audio_url,omitempty"`
+}
+
+// DisplayQuestion display soru içeriği. CorrectOptionID ve Explanation yalnızca revealed iken dolar.
+type DisplayQuestion struct {
+	SQID            uuid.UUID       `json:"sq_id"`
+	Ordinal         int16           `json:"ordinal"`
+	Total           int64           `json:"total"`
+	Text            Text            `json:"text"`
+	Passage         *Text           `json:"passage,omitempty"`
+	ImageURL        string          `json:"image_url,omitempty"`
+	AudioURL        string          `json:"audio_url,omitempty"`
+	Options         []DisplayOption `json:"options"`
+	CorrectOptionID *uuid.UUID      `json:"correct_option_id,omitempty"`
+	Explanation     *Text           `json:"explanation,omitempty"`
+}
+
+// DisplayTeam display grup satırı. İşaretçi alanlar yalnızca izinli durumlarda dolar:
+// Connected (lobby), Answered (answering/paused/locked/revealed), OptionID ve QuestionDelta (revealed
+// ya da son sorunun puanı için scoreboard/stage_results/finished).
+type DisplayTeam struct {
+	ID            uuid.UUID  `json:"id"`
+	Number        int        `json:"number"`
+	Name          Text       `json:"name"`
+	Color         string     `json:"color"`
+	Shape         string     `json:"shape"`
+	Fill          string     `json:"fill"`
+	LogoURL       string     `json:"logo_url,omitempty"`
+	Total         int        `json:"total"`
+	Rank          int        `json:"rank"`
+	Connected     *bool      `json:"connected,omitempty"`
+	Answered      *bool      `json:"answered,omitempty"`
+	OptionID      *uuid.UUID `json:"option_id,omitempty"`
+	QuestionDelta *int       `json:"question_delta,omitempty"`
+}
+
+// DisplayState GET /display/state yanıtı (PC §8.11, §5.1 Display sütunları).
+type DisplayState struct {
+	ServerNow    time.Time        `json:"server_now"`
+	Session      *DisplaySession  `json:"session"`
+	Stage        *DisplayStage    `json:"stage,omitempty"`
+	Question     *DisplayQuestion `json:"question,omitempty"`
+	Teams        []DisplayTeam    `json:"teams"`
+	OptionCounts map[string]int   `json:"option_counts,omitempty"`
+	Theme        *Theme           `json:"theme,omitempty"`
+}
+
+// DisplayInput DisplayState üretimi için servis çıktılarıdır.
+type DisplayInput struct {
+	Now           time.Time
+	View          *services.PublicView // oturum yoksa nil
+	Dir           *services.Directory
+	Media         map[uuid.UUID]string
+	HostConnected bool
+}
+
+// NewDisplayState PC §5.1 Display sütunlarına göre DisplayState üretir.
+func NewDisplayState(in DisplayInput) *DisplayState {
+	st := &DisplayState{ServerNow: in.Now, Teams: []DisplayTeam{}, Theme: buildTheme(in.Dir, in.Media, true)}
+	if in.View == nil {
+		return st
+	}
+	v := in.View
+	st.ServerNow = v.ServerNow
+	st.Session = &DisplaySession{Status: v.Status, Version: v.Version, Rev: v.Rev, DeadlineAt: v.DeadlineAt,
+		RemainingMS: v.RemainingMS, HostConnected: in.HostConnected, ContentLocale: v.ContentLocale,
+		Ordinal: v.Ordinal, TotalQuestions: v.TotalQuestions, TimeLimitMS: v.TimeLimitMS}
+	if sg := v.Stage; sg != nil {
+		st.Stage = &DisplayStage{Name: fromResolved(sg.Name), Ordinal: sg.Ordinal, StageCount: sg.StageCount,
+			AdvanceCount: sg.AdvanceCount, CarryIn: sg.CarryIn, IsLast: sg.IsLast, TiePending: sg.TiePending}
+	}
+
+	revealed := v.Status == models.StatusRevealed
+	answeredStates := revealed || v.Status == models.StatusAnswering || v.Status == models.StatusPaused || v.Status == models.StatusLocked
+	answered := map[uuid.UUID]bool{}
+	for _, id := range v.AnsweredTeamIDs {
+		answered[id] = true
+	}
+	teams := map[uuid.UUID]services.TeamInfo{}
+	for _, t := range in.Dir.Teams {
+		teams[t.ID] = t
+	}
+	for _, s := range v.Standings {
+		t, ok := teams[s.TeamID]
+		if !ok {
+			continue
+		}
+		dt := DisplayTeam{ID: t.ID, Number: t.Number, Name: ResolveText(t.Name, v.ContentLocale, in.Dir.DefaultLocale),
+			Color: t.Color, Shape: t.Shape, Fill: t.Fill, LogoURL: mediaURL(in.Media, t.LogoAssetID), Total: s.Total, Rank: s.Rank}
+		if v.Status == models.StatusLobby {
+			c := t.ConnectedDevices > 0
+			dt.Connected = &c
+		}
+		if answeredStates && v.Question != nil {
+			a := answered[t.ID]
+			dt.Answered = &a
+		}
+		if revealed {
+			if opt, ok := v.TeamChoices[t.ID]; ok {
+				o := opt
+				dt.OptionID = &o
+			}
+		}
+		if d, ok := v.QuestionDeltas[t.ID]; ok {
+			d := d
+			dt.QuestionDelta = &d
+		}
+		st.Teams = append(st.Teams, dt)
+	}
+
+	if revealed && len(v.OptionCounts) > 0 {
+		st.OptionCounts = map[string]int{}
+		for id, n := range v.OptionCounts {
+			st.OptionCounts[id.String()] = n
+		}
+	}
+	if v.Question == nil {
+		return st
+	}
+	q := v.Question
+	dq := &DisplayQuestion{SQID: q.SQID, Ordinal: v.Ordinal, Total: v.TotalQuestions, Text: fromResolved(q.Text),
+		Passage: fromResolvedPtr(q.Passage), ImageURL: mediaURL(in.Media, q.ImageAssetID),
+		AudioURL: mediaURL(in.Media, q.AudioAssetID), Options: []DisplayOption{}}
+	for _, o := range q.Options {
+		dq.Options = append(dq.Options, DisplayOption{ID: o.ID, Label: optionLabel(o.Position), Text: fromResolved(o.Text),
+			AudioURL: mediaURL(in.Media, o.AudioAssetID)})
+	}
+	if q.Reveal != nil && revealed {
+		id := q.Reveal.CorrectOptionID
+		dq.CorrectOptionID = &id
+		dq.Explanation = fromResolvedPtr(q.Reveal.Explanation)
+	}
+	st.Question = dq
+	return st
+}

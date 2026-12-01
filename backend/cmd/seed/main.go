@@ -1,0 +1,151 @@
+// Komut seed ilk yönetici hesabını (SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD, isteğe bağlı
+// SEED_ADMIN_NAME) ve geliştirme demo yarışmasını oluşturur (PC §3.2, §3.3, §9.3, §9.4).
+//
+// Kullanım:
+//
+//	cd backend && go run ./cmd/seed [--teams 3] [--questions 3] [--pin 817364]
+//
+// Üretim kuralı: APP_ENV=production iken demo veri üretilmez; yalnızca SEED_ADMIN_* verilmişse
+// ilk yönetici oluşturulur. Şifre ve PIN hiçbir zaman loglanmaz; demo PIN ve grup kodları
+// stdout'a özet olarak yazılır.
+package main
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/MSheker20/Sorla/backend/internal/config"
+	"github.com/MSheker20/Sorla/backend/internal/logging"
+	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/repository"
+)
+
+const (
+	exitOK    = 0
+	exitError = 1
+	exitUsage = 2
+)
+
+func main() {
+	os.Exit(run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
+}
+
+// run komutun tüm akışıdır; çıkış kodunu döner. getenv ve çıktı akışları dışarıdan verilir
+// (testler için).
+func run(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("seed", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	teams := fs.Int("teams", defaultTeams, fmt.Sprintf("demo grup sayısı (%d-%d)", minTeams, maxTeams))
+	questions := fs.Int("questions", defaultQuestions, fmt.Sprintf("demo soru sayısı (%d-%d)", minQuestions, maxQuestions))
+	pin := fs.String("pin", defaultPIN, "demo host PIN'i (6-8 rakam)")
+	if err := fs.Parse(args); err != nil {
+		return exitUsage
+	}
+	explicit := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
+
+	demoOpts := demoOptions{Teams: *teams, Questions: *questions, PIN: *pin}
+	if err := demoOpts.validate(); err != nil {
+		fmt.Fprintln(stderr, "seed:", err)
+		return exitUsage
+	}
+
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		fmt.Fprintln(stderr, "seed:", err)
+		return exitError
+	}
+	logger, err := logging.New(stderr, cfg.LogFormat, cfg.LogLevel)
+	if err != nil {
+		fmt.Fprintln(stderr, "seed: logging:", err)
+		return exitError
+	}
+
+	admin, err := readAdminEnv(getenv)
+	if err != nil {
+		fmt.Fprintln(stderr, "seed:", err)
+		return exitError
+	}
+
+	runDemo := true
+	if cfg.IsProduction() {
+		if explicit["teams"] || explicit["questions"] || explicit["pin"] {
+			fmt.Fprintln(stderr, "seed: APP_ENV=production: demo parametreleri (--teams, --questions, --pin) kabul edilmez; demo veri üretilmez")
+			return exitError
+		}
+		if !admin.present {
+			fmt.Fprintln(stderr, "seed: APP_ENV=production: demo veri üretilmez; ilk yönetici için SEED_ADMIN_EMAIL ve SEED_ADMIN_PASSWORD verin")
+			return exitError
+		}
+		runDemo = false
+	}
+
+	db, err := repository.Open(cfg.DatabaseURL)
+	if err != nil {
+		fmt.Fprintln(stderr, "seed:", err)
+		return exitError
+	}
+	if err := models.Migrate(db); err != nil {
+		fmt.Fprintln(stderr, "seed: migrate:", err)
+		return exitError
+	}
+
+	if admin.present {
+		created, err := ensureAdmin(db, admin)
+		if err != nil {
+			logger.Error("ilk yönetici oluşturulamadı", "err", err)
+			return exitError
+		}
+		if created {
+			logger.Info("ilk yönetici oluşturuldu")
+		} else {
+			logger.Info("yönetici zaten mevcut; dokunulmadı")
+		}
+	}
+
+	if !runDemo {
+		logger.Info("production ortamı: demo veri üretilmedi")
+		return exitOK
+	}
+
+	summary, err := seedDemo(db, demoOpts, explicit["pin"], logger)
+	if err != nil {
+		logger.Error("demo veri oluşturulamadı", "err", err)
+		return exitError
+	}
+	printSummary(stdout, summary)
+	return exitOK
+}
+
+// adminEnv ilk yönetici için ortam değişkenleridir.
+type adminEnv struct {
+	present  bool
+	email    string
+	name     string
+	password string
+}
+
+// readAdminEnv SEED_ADMIN_* değişkenlerini okur ve doğrular. Hiçbiri yoksa present=false döner.
+// Şifre değeri hata mesajına asla yazılmaz.
+func readAdminEnv(getenv func(string) string) (adminEnv, error) {
+	email := strings.ToLower(strings.TrimSpace(getenv("SEED_ADMIN_EMAIL")))
+	password := getenv("SEED_ADMIN_PASSWORD")
+	name := strings.TrimSpace(getenv("SEED_ADMIN_NAME"))
+	if email == "" && password == "" {
+		return adminEnv{}, nil
+	}
+	if email == "" || password == "" {
+		return adminEnv{}, errors.New("SEED_ADMIN_EMAIL ve SEED_ADMIN_PASSWORD birlikte verilmelidir")
+	}
+	if err := validateAdmin(email, name, password); err != nil {
+		return adminEnv{}, err
+	}
+	if name == "" {
+		name = defaultAdminName
+	}
+	return adminEnv{present: true, email: email, name: name, password: password}, nil
+}

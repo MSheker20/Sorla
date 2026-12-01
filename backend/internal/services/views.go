@@ -1,0 +1,540 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/google/uuid"
+)
+
+// Bu dosya cevap sızıntısı korumasının servis tarafıdır (PC §5, CODING_RULES §5.1).
+// Host görünümü ile play/display görünümü AYRI tiplerdir. Public tiplerde doğru cevap ve
+// açıklama yalnızca Reveal alanındadır; Reveal yalnızca oturum ve soru `revealed` iken doldurulur.
+// Alanlar izin listesiyle doldurulur: yeni alan eklemek bu dosyada bilinçli karar gerektirir.
+
+// ResolvedText dil çözümlemesinden geçmiş metin (PC §3.1).
+type ResolvedText struct {
+	Text   string `json:"text"`
+	Locale string `json:"locale"`
+}
+
+func resolve(t models.LocalizedText, requested, def string) ResolvedText {
+	txt, loc := t.Resolve(requested, def)
+	return ResolvedText{Text: txt, Locale: loc}
+}
+
+func resolvePtr(t models.LocalizedText, requested, def string) *ResolvedText {
+	if len(t) == 0 {
+		return nil
+	}
+	r := resolve(t, requested, def)
+	if r.Text == "" {
+		return nil
+	}
+	return &r
+}
+
+// Audience play/display ayrımı.
+type Audience int
+
+const (
+	AudienceDisplay Audience = iota + 1
+	AudiencePlay
+)
+
+// PublicViewRequest play/display görünümü isteği.
+type PublicViewRequest struct {
+	SessionID uuid.UUID
+	Audience  Audience
+	TeamID    uuid.UUID // play: isteyen grup (kimlikten)
+	Locale    string    // play: istenen dil; display oturum dilini kullanır
+}
+
+// PublicOption şık: doğruluk alanı YOK.
+type PublicOption struct {
+	ID           uuid.UUID    `json:"id"`
+	Position     int16        `json:"position"`
+	Text         ResolvedText `json:"text"`
+	AudioAssetID *uuid.UUID   `json:"audio_asset_id,omitempty"` // yalnızca display (S25)
+}
+
+// PublicReveal reveal sonrası açılan alanlar.
+type PublicReveal struct {
+	CorrectOptionID uuid.UUID     `json:"correct_option_id"`
+	Explanation     *ResolvedText `json:"explanation,omitempty"`
+}
+
+// PublicQuestion play/display soru içeriği.
+type PublicQuestion struct {
+	SQID         uuid.UUID      `json:"sq_id"`
+	QuestionID   uuid.UUID      `json:"question_id"`
+	Text         ResolvedText   `json:"text"`
+	Passage      *ResolvedText  `json:"passage,omitempty"`
+	ImageAssetID *uuid.UUID     `json:"image_asset_id,omitempty"`
+	AudioAssetID *uuid.UUID     `json:"audio_asset_id,omitempty"` // yalnızca display (S25)
+	Options      []PublicOption `json:"options"`
+	Reveal       *PublicReveal  `json:"reveal,omitempty"`
+}
+
+// OwnAnswer play: grubun kendi cevabı; Correct yalnızca revealed'da.
+type OwnAnswer struct {
+	OptionID   uuid.UUID `json:"option_id"`
+	AcceptedAt time.Time `json:"accepted_at"`
+	Correct    *bool     `json:"correct,omitempty"`
+}
+
+// Standing toplam puan ve sıra.
+type Standing struct {
+	TeamID uuid.UUID `json:"team_id"`
+	Total  int       `json:"total"`
+	Rank   int       `json:"rank"`
+}
+
+// PublicStage etap bağlamı (PC §8.10/§8.11). Doğru cevaba dair bilgi taşımaz. TiePending yalnızca
+// stage_results'ta, kesme noktasında eşitlik karar beklerken true olur; hangi grupların eşit olduğu verilmez.
+type PublicStage struct {
+	Name         ResolvedText `json:"name"`
+	Ordinal      int          `json:"ordinal"` // Stage.position + 1
+	StageCount   int          `json:"stage_count"`
+	AdvanceCount *int16       `json:"advance_count"`
+	CarryIn      bool         `json:"carry_in"`
+	IsLast       bool         `json:"is_last"`
+	TiePending   bool         `json:"tie_pending"`
+}
+
+// PublicView play/display durumu (PC §5.1).
+type PublicView struct {
+	ServerNow       time.Time               `json:"server_now"`
+	Status          string                  `json:"status"`
+	Version         int64                   `json:"version"`
+	Rev             int64                   `json:"rev"`
+	DeadlineAt      *time.Time              `json:"deadline_at"`
+	RemainingMS     *int                    `json:"remaining_ms"`
+	ContentLocale   string                  `json:"content_locale"`
+	Ordinal         int16                   `json:"ordinal"`
+	TotalQuestions  int64                   `json:"total_questions"`
+	TimeLimitMS     *int                    `json:"time_limit_ms"`
+	Stage           *PublicStage            `json:"stage,omitempty"`
+	PlayersDisabled bool                    `json:"players_disabled,omitempty"`
+	Question        *PublicQuestion         `json:"question,omitempty"`
+	AnsweredTeamIDs []uuid.UUID             `json:"answered_team_ids,omitempty"`
+	TeamChoices     map[uuid.UUID]uuid.UUID `json:"team_choices,omitempty"`
+	OptionCounts    map[uuid.UUID]int       `json:"option_counts,omitempty"`
+	QuestionDeltas  map[uuid.UUID]int       `json:"question_deltas,omitempty"`
+	OwnAnswer       *OwnAnswer              `json:"own_answer,omitempty"`
+	Standings       []Standing              `json:"standings"`
+}
+
+// questionStates sorunun içeriğinin görünür olduğu durumlar (play/display).
+var questionStates = []string{models.StatusQuestionShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}
+
+// revealVisible doğru cevabın play/display'e açılabileceği TEK kapıdır.
+func revealVisible(s *models.GameSession, sq *models.SessionQuestion) bool {
+	return s.Status == models.StatusRevealed && sq != nil && sq.Status == models.SQRevealed && sq.RevealedAt != nil
+}
+
+func remainingMS(s *models.GameSession, now time.Time) *int {
+	switch {
+	case s.Status == models.StatusPaused && s.PausedRemainingMS != nil:
+		v := *s.PausedRemainingMS
+		return &v
+	case s.Status == models.StatusAnswering && s.DeadlineAt != nil:
+		v := int(s.DeadlineAt.Sub(now).Milliseconds())
+		if v < 0 {
+			v = 0
+		}
+		return &v
+	}
+	return nil
+}
+
+// PublicCorrectAnswer play/display için doğru şıkkı döner; yalnızca oturum ve geçerli soru
+// revealed iken. Diğer her durumda ErrNotRevealed.
+func (g *Game) PublicCorrectAnswer(ctx context.Context, sessionID uuid.UUID) (uuid.UUID, error) {
+	s, err := g.closeIfExpired(ctx, sessionID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if s.CurrentSQID == nil {
+		return uuid.Nil, ErrNotRevealed
+	}
+	sq, err := g.store.Repo(ctx).FindSQ(*s.CurrentSQID)
+	if err != nil {
+		return uuid.Nil, mapRepoErr(err)
+	}
+	if !revealVisible(s, sq) {
+		return uuid.Nil, ErrNotRevealed
+	}
+	return sq.CorrectOptionID, nil
+}
+
+// publicStage etap bağlamını üretir: sıra, etap sayısı, ilerleme kuralı ve önceki etaptan puan taşıma.
+func publicStage(r *repository.Repo, stage *models.Stage, comp *models.Competition, locale string, tiePending bool) (*PublicStage, error) {
+	count, err := r.CountStages(stage.CompetitionID)
+	if err != nil {
+		return nil, err
+	}
+	ps := &PublicStage{Name: resolve(stage.Title, locale, comp.DefaultLocale), Ordinal: int(stage.Position) + 1,
+		StageCount: int(count), AdvanceCount: stage.AdvanceCount, TiePending: tiePending}
+	ps.IsLast = ps.Ordinal >= ps.StageCount
+	if stage.Position > 0 {
+		prev, err := r.FindStageByPosition(stage.CompetitionID, stage.Position-1)
+		if err != nil && !errors.Is(err, repository.ErrNotFound) {
+			return nil, err
+		}
+		if err == nil {
+			ps.CarryIn = prev.CarryPoints && prev.AdvanceCount != nil
+		}
+	}
+	return ps, nil
+}
+
+// PublicState play/display görünümünü PC §5.1 tablosuna göre üretir.
+func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicView, error) {
+	if req.Audience != AudienceDisplay && req.Audience != AudiencePlay {
+		return nil, ErrValidation
+	}
+	s, err := g.closeIfExpired(ctx, req.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	r := g.store.Repo(ctx)
+	now := g.clock.Now()
+	comp, err := r.FindCompetition(s.CompetitionID)
+	if err != nil {
+		return nil, mapRepoErr(err)
+	}
+	total, err := r.CountQuestions(s.StageID)
+	if err != nil {
+		return nil, err
+	}
+	v := &PublicView{ServerNow: now, Status: s.Status, Version: s.Version, Rev: s.Rev, DeadlineAt: s.DeadlineAt,
+		RemainingMS: remainingMS(s, now), ContentLocale: s.ContentLocale, TotalQuestions: total}
+	// Soru görünmeyen durumlarda da (lobi, skor tablosu) play, yarışmacı ekranının kapalı olduğunu bilmeli.
+	if req.Audience == AudiencePlay && !s.PlayersEnabled {
+		v.PlayersDisabled = true
+	}
+
+	stage, err := r.FindStage(s.StageID)
+	if err != nil {
+		return nil, mapRepoErr(err)
+	}
+	res, err := computeResults(r, s, stage)
+	if err != nil {
+		return nil, err
+	}
+	stageLocale := s.ContentLocale
+	if req.Audience == AudiencePlay && models.IsSupportedLocale(req.Locale) {
+		stageLocale = req.Locale
+	}
+	if v.Stage, err = publicStage(r, stage, comp, stageLocale, s.Status == models.StatusStageResults && res.Tie != nil); err != nil {
+		return nil, err
+	}
+	for _, row := range res.Ranking {
+		v.Standings = append(v.Standings, Standing{TeamID: row.TeamID, Total: row.Total, Rank: row.Rank})
+	}
+
+	var sq *models.SessionQuestion
+	if s.CurrentSQID != nil {
+		sq, err = r.FindSQ(*s.CurrentSQID)
+		if err != nil {
+			return nil, mapRepoErr(err)
+		}
+		v.Ordinal = sq.Ordinal
+	}
+	if sq == nil || !contains(questionStates, s.Status) || sq.Status == models.SQSkipped || sq.Status == models.SQVoided {
+		// Soru dışı durumlar: display son revealed sorunun puanlarını görebilir (§5.1 "son soru").
+		if req.Audience == AudienceDisplay && sq != nil && sq.Status == models.SQRevealed &&
+			(s.Status == models.StatusScoreboard || s.Status == models.StatusStageResults || s.Status == models.StatusFinished) {
+			if v.QuestionDeltas, err = r.QuestionDeltas(sq.ID); err != nil {
+				return nil, err
+			}
+		}
+		return v, nil
+	}
+	revealed := revealVisible(s, sq)
+	locale := s.ContentLocale
+	if req.Audience == AudiencePlay && models.IsSupportedLocale(req.Locale) {
+		locale = req.Locale
+	}
+
+	answers, err := r.ListValidAnswers(sq.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	if req.Audience == AudiencePlay {
+		for _, a := range answers {
+			if a.TeamID == req.TeamID {
+				own := &OwnAnswer{OptionID: a.OptionID, AcceptedAt: a.AcceptedAt}
+				if revealed {
+					c := a.OptionID == sq.CorrectOptionID
+					own.Correct = &c
+				}
+				v.OwnAnswer = own
+			}
+		}
+		if revealed {
+			deltas, err := r.QuestionDeltas(sq.ID)
+			if err != nil {
+				return nil, err
+			}
+			if d, ok := deltas[req.TeamID]; ok {
+				v.QuestionDeltas = map[uuid.UUID]int{req.TeamID: d}
+			}
+		}
+		if !s.PlayersEnabled {
+			v.PlayersDisabled = true
+			return v, nil
+		}
+	} else {
+		for _, a := range answers {
+			v.AnsweredTeamIDs = append(v.AnsweredTeamIDs, a.TeamID)
+		}
+		if revealed {
+			v.TeamChoices = map[uuid.UUID]uuid.UUID{}
+			v.OptionCounts = map[uuid.UUID]int{}
+			for _, a := range answers {
+				v.TeamChoices[a.TeamID] = a.OptionID
+				v.OptionCounts[a.OptionID]++
+			}
+			if v.QuestionDeltas, err = r.QuestionDeltas(sq.ID); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	q, err := r.FindQuestion(sq.QuestionID)
+	if err != nil {
+		return nil, mapRepoErr(err)
+	}
+	opts, err := r.ListOptions(q.ID)
+	if err != nil {
+		return nil, err
+	}
+	// Süre halkası oranı için sorunun toplam süresi (uzatmalar dahil); sızıntı değildir.
+	used, err := r.SumExtensionSeconds(s.ID, sq.ID)
+	if err != nil {
+		return nil, err
+	}
+	limitMS := (int(q.TimeLimitSec) + used) * 1000
+	v.TimeLimitMS = &limitMS
+	pq := &PublicQuestion{SQID: sq.ID, QuestionID: q.ID, Text: resolve(q.Text, locale, comp.DefaultLocale),
+		Passage: resolvePtr(q.Passage, locale, comp.DefaultLocale), ImageAssetID: q.ImageAssetID}
+	if req.Audience == AudienceDisplay {
+		pq.AudioAssetID = q.AudioAssetID
+	}
+	for _, o := range opts {
+		po := PublicOption{ID: o.ID, Position: o.Position, Text: resolve(o.Text, locale, comp.DefaultLocale)}
+		if req.Audience == AudienceDisplay {
+			po.AudioAssetID = o.AudioAssetID
+		}
+		pq.Options = append(pq.Options, po)
+	}
+	if revealed {
+		pq.Reveal = &PublicReveal{CorrectOptionID: sq.CorrectOptionID, Explanation: resolvePtr(q.Explanation, locale, comp.DefaultLocale)}
+	}
+	v.Question = pq
+	return v, nil
+}
+
+// ---- host görünümü (her durumda doğru cevabı içerir; PC §5.1 son sütun)
+
+// HostOption şık + doğruluk.
+type HostOption struct {
+	ID        uuid.UUID
+	Position  int16
+	Text      models.LocalizedText
+	IsCorrect bool
+}
+
+// HostQuestion host'un gördüğü soru (ham çok dilli metin, doğru şık, açıklama).
+type HostQuestion struct {
+	SQID                 uuid.UUID
+	QuestionID           uuid.UUID
+	Ordinal              int16
+	Status               string
+	AnswerMode           string
+	Points               int
+	TimeLimitSec         int16
+	Text                 models.LocalizedText
+	Passage              models.LocalizedText
+	Explanation          models.LocalizedText
+	ImageAssetID         *uuid.UUID
+	Options              []HostOption
+	CorrectOptionID      uuid.UUID
+	ExtensionSecondsUsed int
+}
+
+// HostNextQuestion sıradaki sorunun önizlemesi (metin + doğru şık).
+type HostNextQuestion struct {
+	QuestionID      uuid.UUID
+	Text            models.LocalizedText
+	CorrectOptionID *uuid.UUID
+}
+
+// HostTeamRow grup satırı.
+type HostTeamRow struct {
+	TeamID        uuid.UUID
+	Number        int
+	Status        string
+	Answer        *models.Answer
+	Total         int
+	QuestionDelta int
+	Rank          int
+}
+
+// HostView host durumu.
+type HostView struct {
+	ServerNow      time.Time
+	Session        models.GameSession
+	RemainingMS    *int
+	LastTransition *models.SessionTransition
+	Question       *HostQuestion
+	NextQuestion   *HostNextQuestion
+	Teams          []HostTeamRow
+	OptionCounts   map[uuid.UUID]int
+	Results        *StageResults
+}
+
+// HostState host görünümünü üretir.
+func (g *Game) HostState(ctx context.Context, sessionID uuid.UUID) (*HostView, error) {
+	s, err := g.closeIfExpired(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	r := g.store.Repo(ctx)
+	now := g.clock.Now()
+	v := &HostView{ServerNow: now, Session: *s, RemainingMS: remainingMS(s, now), OptionCounts: map[uuid.UUID]int{}}
+	if tr, err := r.LastTransition(s.ID); err == nil {
+		v.LastTransition = tr
+	} else if !errors.Is(err, repository.ErrNotFound) {
+		return nil, err
+	}
+	stage, err := r.FindStage(s.StageID)
+	if err != nil {
+		return nil, mapRepoErr(err)
+	}
+	res, err := computeResults(r, s, stage)
+	if err != nil {
+		return nil, err
+	}
+	if s.Status == models.StatusStageResults || s.Status == models.StatusFinished {
+		v.Results = res
+	}
+	byTeam := map[uuid.UUID]RankRow{}
+	for _, row := range res.Ranking {
+		byTeam[row.TeamID] = row
+	}
+	answers := map[uuid.UUID]*models.Answer{}
+	deltas := map[uuid.UUID]int{}
+	if s.CurrentSQID != nil {
+		sq, err := r.FindSQ(*s.CurrentSQID)
+		if err != nil {
+			return nil, mapRepoErr(err)
+		}
+		hq, err := hostQuestion(r, s, sq)
+		if err != nil {
+			return nil, err
+		}
+		v.Question = hq
+		list, err := r.ListValidAnswers(sq.ID)
+		if err != nil {
+			return nil, err
+		}
+		for i := range list {
+			answers[list[i].TeamID] = &list[i]
+			v.OptionCounts[list[i].OptionID]++
+		}
+		if deltas, err = r.QuestionDeltas(sq.ID); err != nil {
+			return nil, err
+		}
+	}
+	if v.NextQuestion, err = nextQuestion(r, s); err != nil {
+		return nil, err
+	}
+	sts, err := r.ListStageTeams(s.StageID)
+	if err != nil {
+		return nil, err
+	}
+	for _, st := range sts {
+		row := byTeam[st.TeamID]
+		v.Teams = append(v.Teams, HostTeamRow{TeamID: st.TeamID, Number: int(st.Position) + 1, Status: st.Status,
+			Answer: answers[st.TeamID], Total: row.Total, QuestionDelta: deltas[st.TeamID], Rank: row.Rank})
+	}
+	return v, nil
+}
+
+func hostQuestion(r *repository.Repo, s *models.GameSession, sq *models.SessionQuestion) (*HostQuestion, error) {
+	q, err := r.FindQuestion(sq.QuestionID)
+	if err != nil {
+		return nil, mapRepoErr(err)
+	}
+	opts, err := r.ListOptions(q.ID)
+	if err != nil {
+		return nil, err
+	}
+	used, err := r.SumExtensionSeconds(s.ID, sq.ID)
+	if err != nil {
+		return nil, err
+	}
+	hq := &HostQuestion{SQID: sq.ID, QuestionID: q.ID, Ordinal: sq.Ordinal, Status: sq.Status, AnswerMode: sq.AnswerMode,
+		Points: sq.Points, TimeLimitSec: q.TimeLimitSec, Text: q.Text, Passage: q.Passage, Explanation: q.Explanation,
+		ImageAssetID: q.ImageAssetID, CorrectOptionID: sq.CorrectOptionID, ExtensionSecondsUsed: used}
+	for _, o := range opts {
+		hq.Options = append(hq.Options, HostOption{ID: o.ID, Position: o.Position, Text: o.Text, IsCorrect: o.ID == sq.CorrectOptionID})
+	}
+	return hq, nil
+}
+
+// nextQuestion show_question'ın parametresiz seçeceği soruyu önizler.
+func nextQuestion(r *repository.Repo, s *models.GameSession) (*HostNextQuestion, error) {
+	if s.IsTerminal() {
+		return nil, nil
+	}
+	questions, err := r.ListQuestions(s.StageID)
+	if err != nil {
+		return nil, err
+	}
+	sqs, err := r.ListSQs(s.ID)
+	if err != nil {
+		return nil, err
+	}
+	played := map[uuid.UUID]string{}
+	for _, sq := range sqs {
+		played[sq.QuestionID] = sq.Status
+	}
+	var pick *models.Question
+	for i := range questions {
+		if _, ok := played[questions[i].ID]; !ok {
+			pick = &questions[i]
+			break
+		}
+	}
+	if pick == nil {
+		for i := range questions {
+			if played[questions[i].ID] == models.SQSkipped {
+				pick = &questions[i]
+				break
+			}
+		}
+	}
+	if pick == nil {
+		return nil, nil
+	}
+	opts, err := r.ListOptions(pick.ID)
+	if err != nil {
+		return nil, err
+	}
+	nq := &HostNextQuestion{QuestionID: pick.ID, Text: pick.Text}
+	for i := range opts {
+		if opts[i].IsCorrect {
+			id := opts[i].ID
+			nq.CorrectOptionID = &id
+		}
+	}
+	return nq, nil
+}

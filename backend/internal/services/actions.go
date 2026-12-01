@@ -1,0 +1,783 @@
+package services
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+	"unicode/utf8"
+
+	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/MSheker20/Sorla/backend/internal/services/scoring"
+	"github.com/google/uuid"
+)
+
+// Host eylem adları (PC §4.3).
+const (
+	ActionShowQuestion      = "show_question"
+	ActionStartTimer        = "start_timer"
+	ActionPause             = "pause"
+	ActionResume            = "resume"
+	ActionAddTime           = "add_time"
+	ActionClose             = "close"
+	ActionReopen            = "reopen"
+	ActionReveal            = "reveal"
+	ActionShowScoreboard    = "show_scoreboard"
+	ActionSkip              = "skip"
+	ActionVoidQuestion      = "void_question"
+	ActionRekey             = "rekey"
+	ActionSetLocale         = "set_locale"
+	ActionSetPlayersEnabled = "set_players_enabled"
+	ActionEndStage          = "end_stage"
+	ActionReopenStage       = "reopen_stage"
+	ActionFinalize          = "finalize"
+	ActionAbort             = "abort"
+)
+
+const (
+	minExtraSeconds      = 5
+	maxExtraSeconds      = 120
+	maxExtensionTotalSec = 300
+	minPauseRemaining    = 500 * time.Millisecond
+	maxReasonRunes       = 200
+)
+
+// ActionRequest POST /host/game/:sid/actions/:action gövdesinin servis karşılığı.
+type ActionRequest struct {
+	SessionID   uuid.UUID
+	Action      string
+	FromVersion int64
+	RequestID   uuid.UUID
+	Actor       Actor
+
+	QuestionID      *uuid.UUID // show_question
+	Seconds         int        // add_time, reopen
+	SQID            *uuid.UUID // void_question, rekey
+	CorrectOptionID *uuid.UUID // rekey
+	Reason          string     // void_question, rekey
+	Locale          string     // set_locale
+	Enabled         *bool      // set_players_enabled
+	Confirm         string     // abort: "ABORT"
+	// TieResolution finalize'da elle eşitlik kararıdır (ilerleyen grup kimlikleri); nil = verilmedi.
+	TieResolution []uuid.UUID
+}
+
+// ActionResult eylem sonucu. Applied=false: sürüm eskiydi ama hedef durum zaten güncel
+// (PC §4.4) ya da aynı reveal iki kez puanlanmaya çalışıldı. Replayed: aynı request_id tekrarı.
+type ActionResult struct {
+	Applied  bool
+	Replayed bool
+	Session  models.GameSession
+	Results  *StageResults // end_stage, finalize
+}
+
+type actionSpec struct {
+	from   []string
+	target string // durum değiştiren eylemlerde hedef; değiştirmeyenlerde boş
+	run    func(t *txn) error
+}
+
+var nonTerminal = []string{models.StatusLobby, models.StatusQuestionShown, models.StatusAnswering, models.StatusPaused,
+	models.StatusLocked, models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}
+
+// actionSpecs PC §4.3 geçiş tablosudur.
+var actionSpecs = map[string]actionSpec{
+	ActionShowQuestion:      {from: []string{models.StatusLobby, models.StatusRevealed, models.StatusScoreboard}, target: models.StatusQuestionShown, run: runShowQuestion},
+	ActionStartTimer:        {from: []string{models.StatusQuestionShown}, target: models.StatusAnswering, run: runStartTimer},
+	ActionPause:             {from: []string{models.StatusAnswering}, target: models.StatusPaused, run: runPause},
+	ActionResume:            {from: []string{models.StatusPaused}, target: models.StatusAnswering, run: runResume},
+	ActionAddTime:           {from: []string{models.StatusAnswering, models.StatusPaused}, run: runAddTime},
+	ActionClose:             {from: []string{models.StatusAnswering, models.StatusPaused}, target: models.StatusLocked, run: runClose},
+	ActionReopen:            {from: []string{models.StatusLocked}, target: models.StatusAnswering, run: runReopen},
+	ActionReveal:            {from: []string{models.StatusAnswering, models.StatusPaused, models.StatusLocked}, target: models.StatusRevealed, run: runReveal},
+	ActionShowScoreboard:    {from: []string{models.StatusRevealed}, target: models.StatusScoreboard, run: runShowScoreboard},
+	ActionSkip:              {from: []string{models.StatusQuestionShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked}, target: models.StatusScoreboard, run: runSkip},
+	ActionVoidQuestion:      {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runVoidQuestion},
+	ActionRekey:             {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runRekey},
+	ActionSetLocale:         {from: []string{models.StatusLobby, models.StatusQuestionShown, models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runSetLocale},
+	ActionSetPlayersEnabled: {from: []string{models.StatusLobby, models.StatusRevealed, models.StatusScoreboard}, run: runSetPlayersEnabled},
+	ActionEndStage:          {from: []string{models.StatusRevealed, models.StatusScoreboard}, target: models.StatusStageResults, run: runEndStage},
+	ActionReopenStage:       {from: []string{models.StatusStageResults}, target: models.StatusScoreboard, run: runReopenStage},
+	ActionFinalize:          {from: []string{models.StatusStageResults}, target: models.StatusFinished, run: runFinalize},
+	ActionAbort:             {from: nonTerminal, target: models.StatusAborted, run: runAbort},
+}
+
+// Actions geçiş tablosundaki eylem adlarını döner.
+func Actions() []string {
+	out := make([]string, 0, len(actionSpecs))
+	for k := range actionSpecs {
+		out = append(out, k)
+	}
+	return out
+}
+
+func contains(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
+		}
+	}
+	return false
+}
+
+// errScoreReplay aynı reveal'ın puan olayları zaten yazılmışsa döner (PC §6.3 adım 4).
+var errScoreReplay = errors.New("score events already written")
+
+// Act bir host (ya da admin: yalnızca abort, S01) eylemini uygular. Sıra (PC §4.4):
+// tembel kontrol → oturum FOR UPDATE → request_id tekrarı → from_version → kaynak durum → eylem.
+func (g *Game) Act(ctx context.Context, req ActionRequest) (*ActionResult, error) {
+	if req.RequestID == uuid.Nil {
+		return nil, ErrInvalidRequestID
+	}
+	spec, ok := actionSpecs[req.Action]
+	if !ok {
+		return nil, ErrUnknownAction
+	}
+	switch req.Actor.Type {
+	case models.ActorHost:
+	case models.ActorAdmin:
+		// AÇIK SORU: S01 — admin JWT ile yalnızca abort.
+		if req.Action != ActionAbort {
+			return nil, ErrForbidden
+		}
+	default:
+		return nil, ErrForbidden
+	}
+	if _, err := g.closeIfExpired(ctx, req.SessionID); err != nil {
+		return nil, err
+	}
+
+	var res *ActionResult
+	err := g.store.InTx(ctx, func(r *repository.Repo) error {
+		s, err := r.LockSession(req.SessionID)
+		if err != nil {
+			return mapRepoErr(err)
+		}
+		if tr, err := r.FindTransitionByRequest(s.ID, req.RequestID); err == nil {
+			if tr.Action != req.Action {
+				return ErrRequestIDReused
+			}
+			res = &ActionResult{Applied: true, Replayed: true, Session: *s}
+			return nil
+		} else if !errors.Is(err, repository.ErrNotFound) {
+			return err
+		}
+		if req.FromVersion != s.Version {
+			if spec.target != "" && spec.target == s.Status {
+				res = &ActionResult{Applied: false, Session: *s}
+				return nil
+			}
+			return ErrVersionConflict
+		}
+		if !contains(spec.from, s.Status) {
+			if req.Action == ActionSetLocale && (s.Status == models.StatusAnswering || s.Status == models.StatusPaused || s.Status == models.StatusLocked) {
+				return ErrNotAllowedDuringAnswer
+			}
+			return ErrInvalidTransition
+		}
+		t := &txn{g: g, r: r, s: s, actor: req.Actor, now: g.clock.Now(), req: &req}
+		if err := spec.run(t); err != nil {
+			return err
+		}
+		if err := r.SaveSessionState(s); err != nil {
+			return err
+		}
+		res = &ActionResult{Applied: true, Session: *s, Results: t.results}
+		return nil
+	})
+	if errors.Is(err, errScoreReplay) {
+		s, ferr := g.store.Repo(ctx).FindSession(req.SessionID)
+		if ferr != nil {
+			return nil, mapRepoErr(ferr)
+		}
+		return &ActionResult{Applied: false, Session: *s}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if res.Applied && !res.Replayed {
+		g.syncTimer(&res.Session)
+		g.notify.SessionChanged(res.Session.ID, res.Session.Rev)
+	}
+	return res, nil
+}
+
+func validReason(s string) bool {
+	n := utf8.RuneCountInString(s)
+	return n >= 1 && n <= maxReasonRunes
+}
+
+func validExtra(sec int) bool { return sec >= minExtraSeconds && sec <= maxExtraSeconds }
+
+// effectiveMode PC §4.6.
+func effectiveMode(q *models.Question, st *models.Stage, c *models.Competition, playersEnabled bool) string {
+	mode := c.AnswerMode
+	if st.AnswerMode != nil {
+		mode = *st.AnswerMode
+	}
+	if q.AnswerMode != nil {
+		mode = *q.AnswerMode
+	}
+	if !playersEnabled {
+		mode = models.ModeHost
+	}
+	return mode
+}
+
+func runShowQuestion(t *txn) error {
+	stage, err := t.r.FindStage(t.s.StageID)
+	if err != nil {
+		return err
+	}
+	comp, err := t.r.FindCompetition(t.s.CompetitionID)
+	if err != nil {
+		return err
+	}
+	questions, err := t.r.ListQuestions(t.s.StageID)
+	if err != nil {
+		return err
+	}
+	sqs, err := t.r.ListSQs(t.s.ID)
+	if err != nil {
+		return err
+	}
+	byQ := make(map[uuid.UUID]*models.SessionQuestion, len(sqs))
+	var maxOrd int16
+	for i := range sqs {
+		byQ[sqs[i].QuestionID] = &sqs[i]
+		if sqs[i].Ordinal > maxOrd {
+			maxOrd = sqs[i].Ordinal
+		}
+	}
+	var q *models.Question
+	var existing *models.SessionQuestion
+	if t.req.QuestionID != nil {
+		for i := range questions {
+			if questions[i].ID == *t.req.QuestionID {
+				q = &questions[i]
+			}
+		}
+		if q == nil {
+			return ErrNotFound
+		}
+		if ex := byQ[q.ID]; ex != nil {
+			if ex.Status != models.SQSkipped {
+				return ErrQuestionAlreadyPlayed
+			}
+			existing = ex
+		}
+	} else {
+		for i := range questions {
+			if byQ[questions[i].ID] == nil {
+				q = &questions[i]
+				break
+			}
+		}
+		if q == nil {
+			for i := range questions {
+				if ex := byQ[questions[i].ID]; ex != nil && ex.Status == models.SQSkipped {
+					q, existing = &questions[i], ex
+					break
+				}
+			}
+		}
+		if q == nil {
+			return ErrNoQuestionsLeft
+		}
+	}
+	opts, err := t.r.ListOptions(q.ID)
+	if err != nil {
+		return err
+	}
+	var correct *uuid.UUID
+	n := 0
+	for i := range opts {
+		if opts[i].IsCorrect {
+			correct = &opts[i].ID
+			n++
+		}
+	}
+	if n != 1 {
+		return fmt.Errorf("question %s has %d correct options", q.ID, n)
+	}
+	mode := effectiveMode(q, stage, comp, t.s.PlayersEnabled)
+	sq := existing
+	if sq == nil {
+		sq = &models.SessionQuestion{SessionID: t.s.ID, QuestionID: q.ID, Ordinal: maxOrd + 1}
+	}
+	sq.Status = models.SQShown
+	sq.AnswerMode = mode
+	sq.Points = q.Points
+	sq.CorrectOptionID = *correct
+	sq.ScoringRule = stage.ScoringRule
+	sq.ShownAt = t.now
+	sq.FirstOpenedAt = nil
+	sq.ClosedAt = nil
+	sq.RevealedAt = nil
+	if existing == nil {
+		if err := t.r.CreateSQ(sq); err != nil {
+			return fmt.Errorf("create session question: %w", err)
+		}
+	} else if err := t.r.SaveSQ(sq); err != nil {
+		return err
+	}
+	t.s.CurrentSQID = &sq.ID
+	t.s.AnswersOpenAt, t.s.DeadlineAt, t.s.PausedRemainingMS = nil, nil, nil
+	return t.record(ActionShowQuestion, models.StatusQuestionShown, map[string]any{"question_id": q.ID}, true)
+}
+
+func runStartTimer(t *txn) error {
+	sq, err := t.currentSQ()
+	if err != nil {
+		return err
+	}
+	q, err := t.r.FindQuestion(sq.QuestionID)
+	if err != nil {
+		return err
+	}
+	now := t.now
+	deadline := now.Add(time.Duration(q.TimeLimitSec) * time.Second)
+	t.s.AnswersOpenAt, t.s.DeadlineAt, t.s.PausedRemainingMS = &now, &deadline, nil
+	if sq.FirstOpenedAt == nil {
+		sq.FirstOpenedAt = &now
+	}
+	sq.Status = models.SQAnswering
+	if err := t.r.SaveSQ(sq); err != nil {
+		return err
+	}
+	return t.record(ActionStartTimer, models.StatusAnswering, nil, true)
+}
+
+func runPause(t *txn) error {
+	remaining := t.s.DeadlineAt.Sub(t.now)
+	if remaining < minPauseRemaining {
+		return ErrTooLateToPause
+	}
+	ms := int(remaining / time.Millisecond)
+	t.s.PausedRemainingMS, t.s.DeadlineAt = &ms, nil
+	return t.record(ActionPause, models.StatusPaused, map[string]any{"remaining_ms": ms}, true)
+}
+
+func runResume(t *txn) error {
+	deadline := t.now.Add(time.Duration(*t.s.PausedRemainingMS) * time.Millisecond)
+	t.s.DeadlineAt, t.s.PausedRemainingMS = &deadline, nil
+	return t.record(ActionResume, models.StatusAnswering, nil, true)
+}
+
+// checkExtension sorunun toplam ek süresini (add_time + reopen) 300 sn ile sınırlar.
+func checkExtension(t *txn, sqID uuid.UUID, sec int) error {
+	used, err := t.r.SumExtensionSeconds(t.s.ID, sqID)
+	if err != nil {
+		return err
+	}
+	if used+sec > maxExtensionTotalSec {
+		return ErrTimeExtensionLimit
+	}
+	return nil
+}
+
+func runAddTime(t *txn) error {
+	sec := t.req.Seconds
+	if !validExtra(sec) {
+		return ErrValidation
+	}
+	sq, err := t.currentSQ()
+	if err != nil {
+		return err
+	}
+	if err := checkExtension(t, sq.ID, sec); err != nil {
+		return err
+	}
+	if t.s.Status == models.StatusAnswering {
+		d := t.s.DeadlineAt.Add(time.Duration(sec) * time.Second)
+		t.s.DeadlineAt = &d
+	} else {
+		ms := *t.s.PausedRemainingMS + sec*1000
+		t.s.PausedRemainingMS = &ms
+	}
+	return t.record(ActionAddTime, t.s.Status, map[string]any{"seconds": sec, "sq_id": sq.ID}, true)
+}
+
+// closeWindow close eyleminin yan etkileri (reveal içinde de kullanılır).
+func closeWindow(t *txn, withRequest bool) error {
+	sq, err := t.currentSQ()
+	if err != nil {
+		return err
+	}
+	now := t.now
+	if t.s.Status == models.StatusPaused || t.s.DeadlineAt == nil || t.s.DeadlineAt.After(now) {
+		t.s.DeadlineAt = &now
+	}
+	t.s.PausedRemainingMS = nil
+	sq.ClosedAt = &now
+	sq.Status = models.SQLocked
+	if err := t.r.SaveSQ(sq); err != nil {
+		return err
+	}
+	return t.record(ActionClose, models.StatusLocked, nil, withRequest)
+}
+
+func runClose(t *txn) error { return closeWindow(t, true) }
+
+func runReopen(t *txn) error {
+	sec := t.req.Seconds
+	if !validExtra(sec) {
+		return ErrValidation
+	}
+	sq, err := t.currentSQ()
+	if err != nil {
+		return err
+	}
+	if sq.RevealedAt != nil {
+		return ErrAlreadyRevealed
+	}
+	if err := checkExtension(t, sq.ID, sec); err != nil {
+		return err
+	}
+	now := t.now
+	deadline := now.Add(time.Duration(sec) * time.Second)
+	t.s.AnswersOpenAt, t.s.DeadlineAt = &now, &deadline
+	sq.Status = models.SQAnswering
+	sq.ClosedAt = nil
+	if err := t.r.SaveSQ(sq); err != nil {
+		return err
+	}
+	return t.record(ActionReopen, models.StatusAnswering, map[string]any{"seconds": sec, "sq_id": sq.ID}, true)
+}
+
+func runReveal(t *txn) error {
+	if t.s.Status == models.StatusAnswering || t.s.Status == models.StatusPaused {
+		if err := closeWindow(t, false); err != nil {
+			return err
+		}
+	}
+	sq, err := t.currentSQ()
+	if err != nil {
+		return err
+	}
+	if err := scoreQuestion(t, sq); err != nil {
+		return err
+	}
+	now := t.now
+	sq.Status = models.SQRevealed
+	sq.RevealedAt = &now
+	if err := t.r.SaveSQ(sq); err != nil {
+		return err
+	}
+	return t.record(ActionReveal, models.StatusRevealed, nil, true)
+}
+
+// scoreQuestion PC §6.3: scoring_generation += 1, kural çalışır, answer olayları yazılır.
+func scoreQuestion(t *txn, sq *models.SessionQuestion) error {
+	sq.ScoringGeneration++
+	rule, ok := t.g.rules.Get(sq.ScoringRule)
+	if !ok {
+		return fmt.Errorf("unknown scoring rule %q", sq.ScoringRule)
+	}
+	answers, err := t.r.ListValidAnswers(sq.ID)
+	if err != nil {
+		return err
+	}
+	sts, err := t.r.ListStageTeams(t.s.StageID)
+	if err != nil {
+		return err
+	}
+	q, err := t.r.FindQuestion(sq.QuestionID)
+	if err != nil {
+		return err
+	}
+	in := scoring.Input{QuestionPoints: sq.Points, TimeLimit: time.Duration(q.TimeLimitSec) * time.Second,
+		CorrectOptionID: sq.CorrectOptionID, FirstOpenedAt: sq.FirstOpenedAt}
+	active := map[uuid.UUID]bool{}
+	for _, st := range sts {
+		if st.Status == models.StageTeamActive {
+			in.Teams = append(in.Teams, st.TeamID)
+			active[st.TeamID] = true
+		}
+	}
+	for _, a := range answers {
+		if !active[a.TeamID] {
+			continue // E15: çekilen grubun cevabı puanlanmaz
+		}
+		in.Answers = append(in.Answers, scoring.AnswerView{TeamID: a.TeamID, OptionID: a.OptionID, Source: a.Source, ResponseMS: a.ResponseMS})
+	}
+	deltas, err := rule.Score(in)
+	if err != nil {
+		return fmt.Errorf("scoring rule %s: %w", rule.ID(), err)
+	}
+	ruleID := rule.ID()
+	for _, d := range deltas {
+		if d.Points == 0 {
+			slog.Error("scoring rule returned zero delta", "rule", ruleID, "session_id", t.s.ID)
+			continue
+		}
+		sqID := sq.ID
+		e := &models.ScoreEvent{SessionID: t.s.ID, StageID: t.s.StageID, TeamID: d.TeamID, SQID: &sqID,
+			Kind: models.ScoreKindAnswer, Delta: d.Points, RuleID: &ruleID,
+			IdempotencyKey: fmt.Sprintf("answer:%s:%s:g%d", sq.ID, d.TeamID, sq.ScoringGeneration),
+			ActorType:      models.ActorSystem, CreatedAt: t.now}
+		if err := t.r.InsertScoreEvent(e); err != nil {
+			if repository.IsUniqueViolation(err, models.ConstraintScoreIdempotency) {
+				return errScoreReplay
+			}
+			return fmt.Errorf("insert score event: %w", err)
+		}
+	}
+	return nil
+}
+
+// reverseAnswerEvents sorunun geri alınmamış answer olaylarına reversal yazar.
+func reverseAnswerEvents(t *txn, sq *models.SessionQuestion, reason string) error {
+	events, err := t.r.ListUnreversedAnswerEvents(sq.ID)
+	if err != nil {
+		return err
+	}
+	for _, e := range events {
+		if err := t.r.InsertScoreEvent(reversalOf(&e, reason, t.actor, t.now)); err != nil {
+			return fmt.Errorf("insert reversal: %w", err)
+		}
+	}
+	return nil
+}
+
+func reversalOf(e *models.ScoreEvent, reason string, actor Actor, now time.Time) *models.ScoreEvent {
+	id := e.ID
+	return &models.ScoreEvent{SessionID: e.SessionID, StageID: e.StageID, TeamID: e.TeamID, SQID: e.SQID,
+		Kind: models.ScoreKindReversal, Delta: -e.Delta, ReversesEventID: &id,
+		IdempotencyKey: "reversal:" + e.ID.String(), Reason: &reason, ActorType: actor.Type, ActorID: actor.ID, CreatedAt: now}
+}
+
+func runShowScoreboard(t *txn) error {
+	return t.record(ActionShowScoreboard, models.StatusScoreboard, nil, true)
+}
+
+func runSkip(t *txn) error {
+	sq, err := t.currentSQ()
+	if err != nil {
+		return err
+	}
+	if _, err := t.r.VoidValidAnswers(sq.ID, t.now, t.hostID(), "question_skipped"); err != nil {
+		return err
+	}
+	sq.Status = models.SQSkipped
+	if sq.ClosedAt == nil && sq.FirstOpenedAt != nil {
+		now := t.now
+		sq.ClosedAt = &now
+	}
+	if err := t.r.SaveSQ(sq); err != nil {
+		return err
+	}
+	t.s.AnswersOpenAt, t.s.DeadlineAt, t.s.PausedRemainingMS = nil, nil, nil
+	return t.record(ActionSkip, models.StatusScoreboard, map[string]any{"sq_id": sq.ID}, true)
+}
+
+// revealedSQ parametredeki sq_id'nin bu oturumda revealed bir soru olduğunu doğrular.
+func revealedSQ(t *txn) (*models.SessionQuestion, error) {
+	if t.req.SQID == nil || !validReason(t.req.Reason) {
+		return nil, ErrValidation
+	}
+	sq, err := t.r.FindSQ(*t.req.SQID)
+	if err != nil {
+		return nil, mapRepoErr(err)
+	}
+	if sq.SessionID != t.s.ID {
+		return nil, ErrNotFound
+	}
+	if sq.Status != models.SQRevealed {
+		return nil, ErrValidation
+	}
+	return sq, nil
+}
+
+func runVoidQuestion(t *txn) error {
+	sq, err := revealedSQ(t)
+	if err != nil {
+		return err
+	}
+	if err := reverseAnswerEvents(t, sq, t.req.Reason); err != nil {
+		return err
+	}
+	sq.Status = models.SQVoided
+	if err := t.r.SaveSQ(sq); err != nil {
+		return err
+	}
+	t.s.TieResolution = nil // E41
+	return t.record(ActionVoidQuestion, t.s.Status, map[string]any{"sq_id": sq.ID, "reason": t.req.Reason}, true)
+}
+
+func runRekey(t *txn) error {
+	sq, err := revealedSQ(t)
+	if err != nil {
+		return err
+	}
+	if t.req.CorrectOptionID == nil {
+		return ErrValidation
+	}
+	opt, err := t.r.FindOption(*t.req.CorrectOptionID)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return ErrOptionNotInQuestion
+		}
+		return err
+	}
+	if opt.QuestionID != sq.QuestionID {
+		return ErrOptionNotInQuestion
+	}
+	if opt.ID == sq.CorrectOptionID {
+		return ErrValidation
+	}
+	if err := reverseAnswerEvents(t, sq, t.req.Reason); err != nil {
+		return err
+	}
+	sq.CorrectOptionID = opt.ID
+	if err := t.r.SetCorrectOption(sq.QuestionID, opt.ID, t.now); err != nil {
+		return err
+	}
+	if err := scoreQuestion(t, sq); err != nil {
+		return err
+	}
+	if err := t.r.SaveSQ(sq); err != nil {
+		return err
+	}
+	t.s.TieResolution = nil // E41
+	// Yeni doğru şık parametrelere yazılmaz (log/denetim yüzeyini dar tutmak için).
+	return t.record(ActionRekey, t.s.Status, map[string]any{"sq_id": sq.ID, "reason": t.req.Reason}, true)
+}
+
+func runSetLocale(t *txn) error {
+	comp, err := t.r.FindCompetition(t.s.CompetitionID)
+	if err != nil {
+		return err
+	}
+	if !comp.ContentLocales.Contains(t.req.Locale) {
+		return ErrUnsupportedLocale
+	}
+	t.s.ContentLocale = t.req.Locale
+	return t.record(ActionSetLocale, t.s.Status, map[string]any{"locale": t.req.Locale}, true)
+}
+
+func runSetPlayersEnabled(t *txn) error {
+	if t.req.Enabled == nil {
+		return ErrValidation
+	}
+	t.s.PlayersEnabled = *t.req.Enabled
+	return t.record(ActionSetPlayersEnabled, t.s.Status, map[string]any{"enabled": *t.req.Enabled}, true)
+}
+
+func runEndStage(t *txn) error {
+	sqs, err := t.r.ListSQs(t.s.ID)
+	if err != nil {
+		return err
+	}
+	scored := false
+	for _, sq := range sqs {
+		if sq.Status == models.SQRevealed {
+			scored = true
+			break
+		}
+	}
+	if !scored {
+		return ErrNoScoredQuestions
+	}
+	stage, err := t.r.FindStage(t.s.StageID)
+	if err != nil {
+		return err
+	}
+	res, err := computeResults(t.r, t.s, stage)
+	if err != nil {
+		return err
+	}
+	t.results = res
+	return t.record(ActionEndStage, models.StatusStageResults, nil, true)
+}
+
+func runReopenStage(t *txn) error {
+	t.s.TieResolution = nil
+	return t.record(ActionReopenStage, models.StatusScoreboard, nil, true)
+}
+
+// tieResolutionDoc GameSession.tie_resolution şekli (PC §6.6).
+type tieResolutionDoc struct {
+	AdvancingTeamIDs     []uuid.UUID `json:"advancing_team_ids"`
+	DecidedByHostSession *uuid.UUID  `json:"decided_by_host_session"`
+	DecidedAt            time.Time   `json:"decided_at"`
+}
+
+func runFinalize(t *txn) error {
+	stage, err := t.r.LockStage(t.s.StageID)
+	if err != nil {
+		return err
+	}
+	res, err := computeResults(t.r, t.s, stage)
+	if err != nil {
+		return err
+	}
+	advancing, err := advancingTeams(res, stage.AdvanceCount, t.req.TieResolution)
+	if err != nil {
+		return err
+	}
+	if res.Tie != nil {
+		doc, err := json.Marshal(tieResolutionDoc{AdvancingTeamIDs: t.req.TieResolution, DecidedByHostSession: t.hostID(), DecidedAt: t.now})
+		if err != nil {
+			return fmt.Errorf("marshal tie resolution: %w", err)
+		}
+		t.s.TieResolution = doc
+	}
+	adv := map[uuid.UUID]bool{}
+	for _, id := range advancing {
+		adv[id] = true
+	}
+	for _, row := range res.Ranking {
+		fields := map[string]any{"final_rank": row.Rank, "updated_at": t.now}
+		if stage.AdvanceCount != nil {
+			if adv[row.TeamID] {
+				fields["status"] = models.StageTeamAdvanced
+			} else {
+				fields["status"] = models.StageTeamEliminated
+			}
+		}
+		if err := t.r.UpdateStageTeam(row.StageTeamID, fields); err != nil {
+			return fmt.Errorf("update stage team: %w", err)
+		}
+	}
+	if err := t.r.UpdateStage(stage.ID, map[string]any{"status": models.StageCompleted, "completed_at": t.now, "updated_at": t.now}); err != nil {
+		return err
+	}
+	next, err := t.r.FindStageByPosition(t.s.CompetitionID, stage.Position+1)
+	switch {
+	case errors.Is(err, repository.ErrNotFound):
+		if err := t.r.SetCompetitionStatus(t.s.CompetitionID, models.CompetitionFinished, t.now); err != nil {
+			return err
+		}
+	case err != nil:
+		return err
+	case stage.AdvanceCount != nil:
+		if _, err := t.r.LockStage(next.ID); err != nil {
+			return err
+		}
+		for _, id := range advancing {
+			if _, err := t.r.AddStageTeamIfAbsent(next.ID, id, models.EntryAdvanced, t.now); err != nil {
+				return err
+			}
+		}
+	}
+	now := t.now
+	t.s.EndedAt = &now
+	t.results = res
+	return t.record(ActionFinalize, models.StatusFinished, nil, true)
+}
+
+func runAbort(t *txn) error {
+	if t.req.Confirm != "ABORT" {
+		return ErrValidation
+	}
+	if err := t.r.UpdateStage(t.s.StageID, map[string]any{"status": models.StagePending, "completed_at": nil, "updated_at": t.now}); err != nil {
+		return err
+	}
+	now := t.now
+	t.s.EndedAt = &now
+	return t.record(ActionAbort, models.StatusAborted, nil, true)
+}

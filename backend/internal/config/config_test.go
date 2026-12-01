@@ -1,0 +1,89 @@
+package config
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func env(m map[string]string) func(string) string {
+	return func(k string) string { return m[k] }
+}
+
+func TestLoad(t *testing.T) {
+	secret := strings.Repeat("s", 32)
+	tests := []struct {
+		name    string
+		env     map[string]string
+		wantErr string
+		check   func(t *testing.T, c Config)
+	}{
+		{
+			name: "varsayılanlar (geliştirme)",
+			env:  map[string]string{"DATABASE_URL": "postgres://x"},
+			check: func(t *testing.T, c Config) {
+				assert.Equal(t, "8080", c.Port)
+				assert.Equal(t, EnvDevelopment, c.AppEnv)
+				assert.Equal(t, 250, c.AnswerGraceMS)
+				assert.Equal(t, "text", c.LogFormat)
+				assert.Equal(t, "info", c.LogLevel)
+				assert.Len(t, c.Warnings, 1)
+			},
+		},
+		{
+			name: "production varsayılan json log",
+			env:  map[string]string{"DATABASE_URL": "postgres://x", "APP_ENV": "production", "JWT_SECRET": secret},
+			check: func(t *testing.T, c Config) {
+				assert.True(t, c.IsProduction())
+				assert.Equal(t, "json", c.LogFormat)
+				assert.Empty(t, c.Warnings)
+			},
+		},
+		{
+			name: "özel değerler",
+			env: map[string]string{
+				"DATABASE_URL": "postgres://x", "PORT": "9090", "ANSWER_GRACE_MS": "0",
+				"LOG_FORMAT": "JSON", "LOG_LEVEL": "debug", "TRUSTED_PROXIES": "10.0.0.0/8, 172.16.0.0/12",
+			},
+			check: func(t *testing.T, c Config) {
+				assert.Equal(t, "9090", c.Port)
+				assert.Equal(t, 0, c.AnswerGraceMS)
+				assert.Equal(t, "json", c.LogFormat)
+				assert.Equal(t, "debug", c.LogLevel)
+				assert.Equal(t, []string{"10.0.0.0/8", "172.16.0.0/12"}, c.TrustedProxies)
+			},
+		},
+		{name: "DATABASE_URL eksik", env: map[string]string{}, wantErr: "DATABASE_URL"},
+		{name: "production JWT_SECRET eksik", env: map[string]string{"DATABASE_URL": "x", "APP_ENV": "production"}, wantErr: "JWT_SECRET production"},
+		{name: "production JWT_SECRET kısa", env: map[string]string{"DATABASE_URL": "x", "APP_ENV": "production", "JWT_SECRET": "kisa"}, wantErr: "en az 32"},
+		{name: "APP_ENV geçersiz", env: map[string]string{"DATABASE_URL": "x", "APP_ENV": "prod"}, wantErr: "APP_ENV"},
+		{name: "PORT sayı değil", env: map[string]string{"DATABASE_URL": "x", "PORT": "abc"}, wantErr: "PORT"},
+		{name: "PORT aralık dışı", env: map[string]string{"DATABASE_URL": "x", "PORT": "70000"}, wantErr: "PORT"},
+		{name: "ANSWER_GRACE_MS çok büyük", env: map[string]string{"DATABASE_URL": "x", "ANSWER_GRACE_MS": "1001"}, wantErr: "ANSWER_GRACE_MS"},
+		{name: "ANSWER_GRACE_MS negatif", env: map[string]string{"DATABASE_URL": "x", "ANSWER_GRACE_MS": "-1"}, wantErr: "ANSWER_GRACE_MS"},
+		{name: "LOG_FORMAT geçersiz", env: map[string]string{"DATABASE_URL": "x", "LOG_FORMAT": "xml"}, wantErr: "LOG_FORMAT"},
+		{name: "LOG_LEVEL geçersiz", env: map[string]string{"DATABASE_URL": "x", "LOG_LEVEL": "trace"}, wantErr: "LOG_LEVEL"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, err := Load(env(tt.env))
+			if tt.wantErr != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			tt.check(t, c)
+		})
+	}
+}
+
+func TestLoadJoinsAllErrors(t *testing.T) {
+	_, err := Load(env(map[string]string{"PORT": "x", "LOG_LEVEL": "y"}))
+	require.Error(t, err)
+	for _, want := range []string{"PORT", "DATABASE_URL", "LOG_LEVEL"} {
+		assert.Contains(t, err.Error(), want)
+	}
+}

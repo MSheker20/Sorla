@@ -1,0 +1,95 @@
+package controllers
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"math"
+	"net/http"
+	"strconv"
+
+	"github.com/MSheker20/Sorla/backend/internal/middleware"
+	"github.com/MSheker20/Sorla/backend/internal/services"
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+)
+
+// Fail servis hatasını PC §8.1 durum koduna ve kararlı koda çevirir. Beklenmeyen hata
+// RespondInternal ile loga gider (istemciye yalnızca 500 internal_error). Eşleme tablosu
+// middleware.MapError'dadır; burada yalnızca gövdeye ek alan taşıyan hatalar işlenir.
+func Fail(c *gin.Context, err error) {
+	var aa *services.AlreadyAnsweredError
+	if errors.As(err, &aa) {
+		// Grubun kendi cevabının option_id'si (PC §4.7 adım 5): doğruluk bilgisi yoktur.
+		c.JSON(http.StatusConflict, gin.H{"success": false, "error": "already_answered", "option_id": aa.OptionID})
+		return
+	}
+	var pl *services.PINLockedError
+	if errors.As(err, &pl) {
+		secs := int(math.Ceil(pl.RetryAfter.Seconds()))
+		if secs < 1 {
+			secs = 1
+		}
+		c.Header("Retry-After", strconv.Itoa(secs))
+		RespondError(c, http.StatusLocked, "pin_locked")
+		return
+	}
+	status, code, known := middleware.MapError(err)
+	if !known {
+		RespondInternal(c, err)
+		return
+	}
+	if code == "not_revealed" {
+		code = "forbidden" // iç kapı hatası (errors.go): istemciye 403 forbidden
+	}
+	RespondError(c, status, code)
+}
+
+// bindJSON gövdeyi katı biçimde (bilinmeyen alan reddedilir) ayrıştırır. allowEmpty true ise
+// boş gövde kabul edilir. Hata durumunda yanıtı yazar ve false döner: biçim hatası 400
+// validation_failed, gövde sınırı aşımı 413 body_too_large.
+func bindJSON(c *gin.Context, dst any, allowEmpty bool) bool {
+	dec := json.NewDecoder(c.Request.Body)
+	dec.DisallowUnknownFields()
+	err := dec.Decode(dst)
+	if err == nil {
+		// Tek bir JSON değeri beklenir; sonrasında veri varsa biçim hatasıdır.
+		if _, terr := dec.Token(); terr != io.EOF {
+			RespondError(c, http.StatusBadRequest, "validation_failed")
+			return false
+		}
+		return true
+	}
+	if errors.Is(err, io.EOF) && allowEmpty {
+		return true
+	}
+	var mbe *http.MaxBytesError
+	if errors.As(err, &mbe) {
+		RespondError(c, http.StatusRequestEntityTooLarge, "body_too_large")
+		return false
+	}
+	RespondError(c, http.StatusBadRequest, "validation_failed")
+	return false
+}
+
+// parseRequestID gövdedeki request_id'yi UUID olarak ayrıştırır; biçimsizse 400 invalid_request_id.
+func parseRequestID(c *gin.Context, s string) (uuid.UUID, bool) {
+	id, err := uuid.Parse(s)
+	if err != nil || id == uuid.Nil {
+		RespondError(c, http.StatusBadRequest, "invalid_request_id")
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+// pathUUID yol parametresini UUID olarak okur; biçimsizse 404 not_found (varlık sızdırılmaz).
+func pathUUID(c *gin.Context, name string) (uuid.UUID, bool) {
+	id, err := uuid.Parse(c.Param(name))
+	if err != nil {
+		RespondError(c, http.StatusNotFound, "not_found")
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+func invalid(c *gin.Context) { RespondError(c, http.StatusBadRequest, "validation_failed") }

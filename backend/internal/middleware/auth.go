@@ -1,0 +1,221 @@
+package middleware
+
+import (
+	"context"
+	"errors"
+	"net"
+	"net/http"
+	"strings"
+	"syscall"
+
+	"github.com/MSheker20/Sorla/backend/internal/services"
+	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+// Authenticator belirteç doğrulayıcıdır (*services.Access karşılar).
+type Authenticator interface {
+	AuthenticateHost(ctx context.Context, token string) (*services.HostPrincipal, error)
+	AuthenticatePlayer(ctx context.Context, token string) (*services.PlayerPrincipal, error)
+	AuthenticateDisplay(ctx context.Context, token string) (*services.DisplayPrincipal, error)
+}
+
+const (
+	ctxHost    = "auth.host"
+	ctxPlayer  = "auth.player"
+	ctxDisplay = "auth.display"
+)
+
+// BearerToken `Authorization: Bearer <token>` başlığını ayrıştırır.
+func BearerToken(c *gin.Context) (string, bool) {
+	h := c.GetHeader("Authorization")
+	const p = "Bearer "
+	if len(h) <= len(p) || !strings.EqualFold(h[:len(p)], p) {
+		return "", false
+	}
+	t := strings.TrimSpace(h[len(p):])
+	return t, t != ""
+}
+
+// HostFrom RequireHost sonrası doğrulanmış host oturumunu döner.
+func HostFrom(c *gin.Context) *services.HostPrincipal {
+	v, _ := c.Get(ctxHost)
+	p, _ := v.(*services.HostPrincipal)
+	return p
+}
+
+// PlayerFrom RequirePlayer sonrası doğrulanmış player cihazını döner.
+func PlayerFrom(c *gin.Context) *services.PlayerPrincipal {
+	v, _ := c.Get(ctxPlayer)
+	p, _ := v.(*services.PlayerPrincipal)
+	return p
+}
+
+// DisplayFrom RequireDisplay sonrası doğrulanmış display anahtarını döner.
+func DisplayFrom(c *gin.Context) *services.DisplayPrincipal {
+	v, _ := c.Get(ctxDisplay)
+	p, _ := v.(*services.DisplayPrincipal)
+	return p
+}
+
+// PrincipalID hız sınırı için kimlik anahtarını döner; kimlik yoksa boş.
+func PrincipalID(c *gin.Context) string {
+	switch {
+	case HostFrom(c) != nil:
+		return "h:" + HostFrom(c).SessionID.String()
+	case PlayerFrom(c) != nil:
+		return "p:" + PlayerFrom(c).DeviceID.String()
+	case DisplayFrom(c) != nil:
+		return "d:" + DisplayFrom(c).KeyID.String()
+	}
+	return ""
+}
+
+func abort(c *gin.Context, status int, code string) {
+	c.AbortWithStatusJSON(status, gin.H{"success": false, "error": code})
+}
+
+// authenticate ortak akış: belirteç yok/tanınmıyor → 401; tanınan ama başka rolün belirteci → 403
+// (rol yetersiz, PC §1 / CODING_RULES §4); doğrulama başarısızsa 401; altyapı hatası 503/500.
+func authenticate(c *gin.Context, want string, verify func(token string) (any, error), key string) {
+	token, ok := BearerToken(c)
+	if !ok {
+		abort(c, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	kind := services.TokenKind(token)
+	if kind == "" {
+		abort(c, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	if kind != want {
+		abort(c, http.StatusForbidden, "forbidden")
+		return
+	}
+	p, err := verify(token)
+	if err != nil {
+		status, code, known := MapError(err)
+		if !known {
+			RecordInternal(c, err)
+			status, code = http.StatusInternalServerError, "internal_error"
+		}
+		abort(c, status, code)
+		return
+	}
+	c.Set(key, p)
+	c.Next()
+}
+
+// RequireHost host oturum belirteci ister (admin > host > player: admin JWT bu parçada yok).
+func RequireHost(a Authenticator) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		authenticate(c, "host", func(t string) (any, error) { return a.AuthenticateHost(c.Request.Context(), t) }, ctxHost)
+	}
+}
+
+// RequirePlayer player cihaz belirteci ister.
+func RequirePlayer(a Authenticator) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		authenticate(c, "player", func(t string) (any, error) { return a.AuthenticatePlayer(c.Request.Context(), t) }, ctxPlayer)
+	}
+}
+
+// RequireDisplay display anahtarı ister.
+func RequireDisplay(a Authenticator) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		authenticate(c, "display", func(t string) (any, error) { return a.AuthenticateDisplay(c.Request.Context(), t) }, ctxDisplay)
+	}
+}
+
+// NoStore yanıtın önbelleğe alınmasını engeller (PC §5.2: durum yanıtları `no-store`).
+func NoStore() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		c.Next()
+	}
+}
+
+// ---- hata eşlemesi
+
+// MapError servis hatasını HTTP durumuna ve PC §8.1 koduna eşler. known=false ise hata
+// beklenmeyendir (çağıran RespondInternal ile loglar). Veritabanına ulaşılamıyorsa 503 db_unavailable.
+func MapError(err error) (status int, code string, known bool) {
+	if err == nil {
+		return 0, "", false
+	}
+	if IsDBUnavailable(err) {
+		return http.StatusServiceUnavailable, "db_unavailable", true
+	}
+	code = services.Code(err)
+	if code == "" {
+		return 0, "", false
+	}
+	if s, ok := statusByCode[code]; ok {
+		return s, code, true
+	}
+	return 0, "", false
+}
+
+var statusByCode = map[string]int{
+	"validation_failed":            http.StatusBadRequest,
+	"unknown_action":               http.StatusBadRequest,
+	"invalid_request_id":           http.StatusBadRequest,
+	"unsupported_locale":           http.StatusBadRequest,
+	"weak_pin":                     http.StatusBadRequest,
+	"unauthorized":                 http.StatusUnauthorized,
+	"invalid_pin":                  http.StatusUnauthorized,
+	"forbidden":                    http.StatusForbidden,
+	"not_revealed":                 http.StatusForbidden, // iç kapı hatası; controllers.Fail istemciye `forbidden` döner
+	"team_not_in_stage":            http.StatusForbidden,
+	"not_found":                    http.StatusNotFound,
+	"invalid_code":                 http.StatusNotFound,
+	"competition_not_ready":        http.StatusUnprocessableEntity,
+	"pin_locked":                   http.StatusLocked,
+	"invalid_transition":           http.StatusConflict,
+	"version_conflict":             http.StatusConflict,
+	"too_late_to_pause":            http.StatusConflict,
+	"time_extension_limit":         http.StatusConflict,
+	"no_questions_left":            http.StatusConflict,
+	"question_already_played":      http.StatusConflict,
+	"not_allowed_during_answering": http.StatusConflict,
+	"no_scored_questions":          http.StatusConflict,
+	"tie_unresolved":               http.StatusConflict,
+	"session_open":                 http.StatusConflict,
+	"stage_not_pending":            http.StatusConflict,
+	"previous_stage_incomplete":    http.StatusConflict,
+	"not_enough_teams":             http.StatusConflict,
+	"already_answered":             http.StatusConflict,
+	"answer_window_closed":         http.StatusConflict,
+	"game_paused":                  http.StatusConflict,
+	"question_not_current":         http.StatusConflict,
+	"answer_mode_forbids_players":  http.StatusConflict,
+	"answer_mode_forbids_host":     http.StatusConflict,
+	"option_not_in_question":       http.StatusConflict,
+	"request_id_reused":            http.StatusConflict,
+	"already_revealed":             http.StatusConflict,
+	"stage_finalized":              http.StatusConflict,
+	"already_reversed":             http.StatusConflict,
+	"cannot_reverse_reversal":      http.StatusConflict,
+	"host_pin_not_set":             http.StatusConflict,
+	"team_device_limit":            http.StatusConflict,
+	"competition_closed":           http.StatusConflict,
+	"display_key_limit":            http.StatusConflict,
+}
+
+// IsDBUnavailable hatanın veritabanına ulaşılamamasından kaynaklanıp kaynaklanmadığını döner.
+func IsDBUnavailable(err error) bool {
+	var connErr *pgconn.ConnectError
+	if errors.As(err, &connErr) {
+		return true
+	}
+	var opErr *net.OpError
+	if errors.As(err, &opErr) {
+		return true
+	}
+	if errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "failed to connect") || strings.Contains(msg, "driver: bad connection") ||
+		strings.Contains(msg, "connection refused") || strings.Contains(msg, "sql: database is closed")
+}

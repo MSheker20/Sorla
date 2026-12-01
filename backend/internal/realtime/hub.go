@@ -1,0 +1,444 @@
+// Package realtime bellek içi SSE hub'ıdır (tek replica, PC §7.5). Olaylar veri taşımaz:
+// yalnızca `changed {"v":n}` ve `revoked {"reason":"revoked"}` (PC §7.1, §7.3).
+package realtime
+
+import (
+	"errors"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Varsayılan değerler PC §7.3, §7.4 ve §4.9'dan gelir.
+const (
+	DefaultCoalesce    = 150 * time.Millisecond
+	DefaultPing        = 20 * time.Second
+	DefaultLifetime    = 10 * time.Minute
+	DefaultMaxStreams  = 2000
+	DefaultMaxPerToken = 3
+	DefaultBuffer      = 16
+	DefaultHostGrace   = 15 * time.Second
+)
+
+// Olay türleri.
+const (
+	KindChanged = "changed"
+	KindRevoked = "revoked"
+)
+
+// Role akışın sahibidir.
+type Role int
+
+// Roller.
+const (
+	RoleHost Role = iota + 1
+	RoleDisplay
+	RolePlayer
+)
+
+var (
+	// ErrStreamLimit genel akış sınırı aşıldı (503 stream_limit).
+	ErrStreamLimit = errors.New("realtime: stream limit")
+	// ErrClosed hub kapandı (graceful shutdown).
+	ErrClosed = errors.New("realtime: hub closed")
+)
+
+// Event abone kanalına giden olaydır. Yalnızca tür ve sürüm taşır; oturum verisi asla.
+type Event struct {
+	Kind string
+	V    int64
+}
+
+// Config hub ayarlarıdır; sıfır alanlar varsayılanı alır.
+type Config struct {
+	Coalesce    time.Duration // cevap kabullerinin birleştirme penceresi
+	Ping        time.Duration // `: ping` aralığı (aynı tikte belirteç yeniden doğrulanır)
+	Lifetime    time.Duration // akış ömrü; sonunda sunucu kapatır
+	MaxStreams  int           // tüm API'de eşzamanlı akış
+	MaxPerToken int           // belirteç başına eşzamanlı akış; aşılınca en eski kapanır
+	Buffer      int           // abone kanal arabelleği; dolarsa akış kapanır
+	HostGrace   time.Duration // host akışı 0'a düştükten sonra host_connected=false için bekleme
+	Now         func() time.Time
+}
+
+func (c Config) withDefaults() Config {
+	if c.Coalesce <= 0 {
+		c.Coalesce = DefaultCoalesce
+	}
+	if c.Ping <= 0 {
+		c.Ping = DefaultPing
+	}
+	if c.Lifetime <= 0 {
+		c.Lifetime = DefaultLifetime
+	}
+	if c.MaxStreams <= 0 {
+		c.MaxStreams = DefaultMaxStreams
+	}
+	if c.MaxPerToken <= 0 {
+		c.MaxPerToken = DefaultMaxPerToken
+	}
+	if c.Buffer <= 0 {
+		c.Buffer = DefaultBuffer
+	}
+	if c.HostGrace <= 0 {
+		c.HostGrace = DefaultHostGrace
+	}
+	if c.Now == nil {
+		c.Now = time.Now
+	}
+	return c
+}
+
+// SubscribeRequest abonelik isteğidir.
+type SubscribeRequest struct {
+	CompetitionID uuid.UUID
+	Role          Role
+	Key           string    // belirteç kimliği ("h:<host oturumu>", "p:<cihaz>", "d:<anahtar>")
+	TeamID        uuid.UUID // yalnızca player (kod döndürmede grup iptali)
+	V             int64     // abonenin bildiği güncel rev (kanalın son v'sini besler)
+}
+
+// Subscriber tek bir SSE akışıdır. Events kanalı yalnızca hub tarafından kapatılır.
+type Subscriber struct {
+	seq    uint64
+	comp   uuid.UUID
+	role   Role
+	key    string
+	team   uuid.UUID
+	ch     chan Event
+	closed bool // hub mutex'i altında
+}
+
+// Events hub'ın olay kanalıdır; kapanırsa akış bitmelidir (iptal, yavaş istemci, kapanış).
+func (s *Subscriber) Events() <-chan Event { return s.ch }
+
+// channel yarışma başına abonelik kümesi ve birleştirme durumudur.
+type channel struct {
+	subs      map[*Subscriber]struct{}
+	lastV     int64
+	pending   bool
+	flush     *time.Timer
+	hosts     int
+	hostLost  time.Time // host sayısı 0'a düştüğü an (sıfırsa hub açılışı esas alınır)
+	hostTimer *time.Timer
+}
+
+// Hub yarışma kanallarına abonelikleri tutar ve olayları bloklamadan dağıtır.
+// Mutex yalnızca abonelik haritası ve kanal durumunu korur (CODING_RULES §3.4); tutulurken
+// bloklayan gönderim, log ve DB çağrısı yapılmaz.
+type Hub struct {
+	cfg     Config
+	started time.Time
+
+	mu       sync.Mutex
+	closed   bool
+	seq      uint64
+	total    int
+	channels map[uuid.UUID]*channel
+	// sessions oturum → yarışma ve son görülen version (birleştirme kararı için).
+	sessions map[uuid.UUID]sessionInfo
+}
+
+type sessionInfo struct {
+	comp    uuid.UUID
+	version int64
+}
+
+// NewHub hub üretir.
+func NewHub(cfg Config) *Hub {
+	cfg = cfg.withDefaults()
+	return &Hub{cfg: cfg, started: cfg.Now(), channels: map[uuid.UUID]*channel{}, sessions: map[uuid.UUID]sessionInfo{}}
+}
+
+// Config etkin ayarları döner.
+func (h *Hub) Config() Config { return h.cfg }
+
+func (h *Hub) channelLocked(comp uuid.UUID) *channel {
+	c := h.channels[comp]
+	if c == nil {
+		c = &channel{subs: map[*Subscriber]struct{}{}}
+		h.channels[comp] = c
+	}
+	return c
+}
+
+// gcLocked boş ve bekleyen işi olmayan kanalı siler.
+func (h *Hub) gcLocked(comp uuid.UUID, c *channel) {
+	if len(c.subs) == 0 && !c.pending && c.hostTimer == nil {
+		delete(h.channels, comp)
+	}
+}
+
+// Subscribe akışı kaydeder. Genel sınır aşılırsa ErrStreamLimit, hub kapandıysa ErrClosed.
+// Aynı belirteçle sınırı aşan yeni akış en eski akışı kapatır (PC §7.4). Dönen v, abonenin ilk
+// `changed` olayında göndereceği güncel değerdir.
+func (h *Hub) Subscribe(req SubscribeRequest) (*Subscriber, int64, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.closed {
+		return nil, 0, ErrClosed
+	}
+	if h.total >= h.cfg.MaxStreams {
+		return nil, 0, ErrStreamLimit
+	}
+	c := h.channelLocked(req.CompetitionID)
+	if req.Key != "" {
+		var same []*Subscriber
+		for _, ch := range h.channels {
+			for s := range ch.subs {
+				if s.key == req.Key {
+					same = append(same, s)
+				}
+			}
+		}
+		for len(same) >= h.cfg.MaxPerToken {
+			oldest := 0
+			for i, s := range same {
+				if s.seq < same[oldest].seq {
+					oldest = i
+				}
+			}
+			h.dropLocked(same[oldest])
+			same = append(same[:oldest], same[oldest+1:]...)
+		}
+	}
+	h.seq++
+	s := &Subscriber{seq: h.seq, comp: req.CompetitionID, role: req.Role, key: req.Key, team: req.TeamID,
+		ch: make(chan Event, h.cfg.Buffer)}
+	c.subs[s] = struct{}{}
+	h.total++
+	if req.V > c.lastV {
+		c.lastV = req.V
+	}
+	if s.role == RoleHost {
+		c.hosts++
+		if c.hosts == 1 {
+			if c.hostTimer != nil {
+				c.hostTimer.Stop()
+				c.hostTimer = nil
+			}
+			// Host geldi: display/play host_connected'ı tazelesin (PC §4.9 "anında true").
+			h.broadcastLocked(c, Event{Kind: KindChanged, V: c.lastV}, s)
+		}
+	}
+	return s, c.lastV, nil
+}
+
+// Unsubscribe akışı kaldırır (istemci koptu ya da akış bitti). Birden çok kez çağrılabilir.
+func (h *Hub) Unsubscribe(s *Subscriber) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.dropLocked(s)
+}
+
+// dropLocked aboneyi haritadan çıkarır ve kanalını kapatır (tek sefer; sahibi hub).
+func (h *Hub) dropLocked(s *Subscriber) {
+	if s.closed {
+		return
+	}
+	s.closed = true
+	close(s.ch)
+	h.total--
+	c := h.channels[s.comp]
+	if c == nil {
+		return
+	}
+	delete(c.subs, s)
+	if s.role == RoleHost {
+		c.hosts--
+		if c.hosts == 0 && !h.closed {
+			c.hostLost = h.cfg.Now()
+			comp := s.comp
+			c.hostTimer = time.AfterFunc(h.cfg.HostGrace, func() { h.hostGraceExpired(comp) })
+		}
+	}
+	h.gcLocked(s.comp, c)
+}
+
+// hostGraceExpired host 15 sn boyunca bağlanmadıysa display/play'e `changed` gönderir.
+func (h *Hub) hostGraceExpired(comp uuid.UUID) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	c := h.channels[comp]
+	if h.closed || c == nil || c.hostTimer == nil {
+		return
+	}
+	c.hostTimer = nil
+	if c.hosts == 0 {
+		h.broadcastLocked(c, Event{Kind: KindChanged, V: c.lastV}, nil)
+	}
+	h.gcLocked(comp, c)
+}
+
+// broadcastLocked olayı kanaldaki abonelere bloklamadan iletir; arabelleği dolu abone kapatılır.
+func (h *Hub) broadcastLocked(c *channel, ev Event, skip *Subscriber) {
+	for s := range c.subs {
+		if s == skip {
+			continue
+		}
+		select {
+		case s.ch <- ev:
+		default:
+			h.dropLocked(s)
+		}
+	}
+}
+
+// Publish yarışma kanalına `changed` gönderir. immediate=false ise olay birleştirme penceresine
+// girer ve pencere sonunda son v ile tek olay gider; true ise bekleyen pencere iptal edilip anında gider.
+func (h *Hub) Publish(comp uuid.UUID, v int64, immediate bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.publishLocked(comp, v, immediate)
+}
+
+func (h *Hub) publishLocked(comp uuid.UUID, v int64, immediate bool) {
+	if h.closed {
+		return
+	}
+	c := h.channels[comp]
+	if c == nil {
+		// Abonesi yok: olay kimseye gitmez; yeni abone güncel v'yi kendi ilk olayında alır.
+		return
+	}
+	if v > c.lastV {
+		c.lastV = v
+	}
+	if immediate {
+		if c.flush != nil {
+			c.flush.Stop()
+			c.flush = nil
+		}
+		c.pending = false
+		h.broadcastLocked(c, Event{Kind: KindChanged, V: c.lastV}, nil)
+		return
+	}
+	if c.pending {
+		return
+	}
+	c.pending = true
+	c.flush = time.AfterFunc(h.cfg.Coalesce, func() { h.flushPending(comp) })
+}
+
+func (h *Hub) flushPending(comp uuid.UUID) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	c := h.channels[comp]
+	if h.closed || c == nil || !c.pending {
+		return
+	}
+	c.pending = false
+	c.flush = nil
+	h.broadcastLocked(c, Event{Kind: KindChanged, V: c.lastV}, nil)
+	h.gcLocked(comp, c)
+}
+
+// SessionChanged oturum değişikliğini yayınlar. version önceki görülen değerden büyükse (durum
+// geçişi, ayar, puan olayı) olay anında gider; yalnızca rev artmışsa (cevap kabulü) birleştirilir
+// (PC §7.3).
+func (h *Hub) SessionChanged(comp, sessionID uuid.UUID, rev, version int64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	prev, seen := h.sessions[sessionID]
+	immediate := !seen || version > prev.version
+	if seen && prev.version > version {
+		version = prev.version
+	}
+	h.sessions[sessionID] = sessionInfo{comp: comp, version: version}
+	h.publishLocked(comp, rev, immediate)
+}
+
+// SessionCompetition önbellekteki oturum → yarışma eşlemesini döner.
+func (h *Hub) SessionCompetition(sessionID uuid.UUID) (uuid.UUID, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	si, ok := h.sessions[sessionID]
+	return si.comp, ok
+}
+
+// RememberSession oturum → yarışma eşlemesini önbelleğe alır (version bilinmiyorsa 0).
+func (h *Hub) RememberSession(sessionID, comp uuid.UUID) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if _, ok := h.sessions[sessionID]; !ok {
+		h.sessions[sessionID] = sessionInfo{comp: comp}
+	}
+}
+
+// HostConnected yarışmanın host akışı varsa ya da son host akışı HostGrace'ten daha kısa süre önce
+// kapandıysa true döner (PC §4.9). Hub açılışı da "son kopuş" sayılır (yeniden başlatmada titreme olmasın).
+func (h *Hub) HostConnected(comp uuid.UUID) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	lost := h.started
+	if c := h.channels[comp]; c != nil {
+		if c.hosts > 0 {
+			return true
+		}
+		if c.hostLost.After(lost) {
+			lost = c.hostLost
+		}
+	}
+	return h.cfg.Now().Sub(lost) < h.cfg.HostGrace
+}
+
+// Revoke belirteci kullanan tüm akışlara `revoked` gönderir ve onları kapatır.
+func (h *Hub) Revoke(key string) {
+	h.revokeWhere(func(s *Subscriber) bool { return s.key == key })
+}
+
+// RevokeTeam grubun tüm player akışlarını iptal eder (kod döndürme, PC E25).
+func (h *Hub) RevokeTeam(teamID uuid.UUID) {
+	h.revokeWhere(func(s *Subscriber) bool { return s.role == RolePlayer && s.team == teamID })
+}
+
+func (h *Hub) revokeWhere(match func(*Subscriber) bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, c := range h.channels {
+		for s := range c.subs {
+			if !match(s) {
+				continue
+			}
+			select {
+			case s.ch <- Event{Kind: KindRevoked}:
+			default:
+				// Arabellek dolu: olay gitmez, akış yine kapanır; istemci yeniden bağlanınca 401 alır.
+			}
+			h.dropLocked(s)
+		}
+	}
+}
+
+// Streams etkin akış sayısını döner.
+func (h *Hub) Streams() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.total
+}
+
+// Close tüm akışları kapatır ve zamanlayıcıları durdurur (graceful shutdown). Sonraki abonelikler
+// ErrClosed alır. Birden çok kez çağrılabilir.
+func (h *Hub) Close() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.closed {
+		return
+	}
+	h.closed = true
+	for comp, c := range h.channels {
+		if c.flush != nil {
+			c.flush.Stop()
+		}
+		if c.hostTimer != nil {
+			c.hostTimer.Stop()
+		}
+		for s := range c.subs {
+			s.closed = true
+			close(s.ch)
+		}
+		delete(h.channels, comp)
+	}
+	h.total = 0
+}

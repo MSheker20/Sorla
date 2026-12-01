@@ -1,0 +1,176 @@
+package dto
+
+import (
+	"time"
+
+	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/services"
+	"github.com/google/uuid"
+)
+
+// PlayTeam grubun görünür kimliği.
+type PlayTeam struct {
+	ID      uuid.UUID `json:"id"`
+	Number  int       `json:"number,omitempty"`
+	Name    Text      `json:"name"`
+	Color   string    `json:"color"`
+	Shape   string    `json:"shape"`
+	Fill    string    `json:"fill"`
+	LogoURL string    `json:"logo_url,omitempty"`
+}
+
+// PlaySession play oturum özeti (PC §8.10).
+type PlaySession struct {
+	Status          string     `json:"status"`
+	Version         int64      `json:"version"`
+	Rev             int64      `json:"rev"`
+	DeadlineAt      *time.Time `json:"deadline_at"`
+	RemainingMS     *int       `json:"remaining_ms"`
+	HostConnected   bool       `json:"host_connected"`
+	PlayersDisabled bool       `json:"players_disabled,omitempty"`
+	ContentLocale   string     `json:"content_locale"`
+	Ordinal         int16      `json:"ordinal"`
+	TotalQuestions  int64      `json:"total_questions"`
+	TimeLimitMS     *int       `json:"time_limit_ms"`
+}
+
+// PlayStage play'e yalnızca etap adı, sırası ve toplam etap sayısı verilir (PC §8.10).
+type PlayStage struct {
+	Name       Text `json:"name"`
+	Ordinal    int  `json:"ordinal"`
+	StageCount int  `json:"stage_count"`
+}
+
+// PlayOption play şıkkı: doğruluk alanı YOK, ses YOK.
+type PlayOption struct {
+	ID    uuid.UUID `json:"id"`
+	Label string    `json:"label"`
+	Text  Text      `json:"text"`
+}
+
+// PlayQuestion play soru içeriği. CorrectOptionID ve Explanation yalnızca revealed iken dolar.
+type PlayQuestion struct {
+	SQID            uuid.UUID    `json:"sq_id"`
+	Ordinal         int16        `json:"ordinal"`
+	Total           int64        `json:"total"`
+	Text            Text         `json:"text"`
+	Passage         *Text        `json:"passage,omitempty"`
+	ImageURL        string       `json:"image_url,omitempty"`
+	Options         []PlayOption `json:"options"`
+	CanAnswer       bool         `json:"can_answer"`
+	CorrectOptionID *uuid.UUID   `json:"correct_option_id,omitempty"`
+	Explanation     *Text        `json:"explanation,omitempty"`
+}
+
+// PlayAnswer grubun kendi cevabı; Correct yalnızca revealed iken dolar.
+type PlayAnswer struct {
+	OptionID   uuid.UUID `json:"option_id"`
+	AcceptedAt time.Time `json:"accepted_at"`
+	Correct    *bool     `json:"correct,omitempty"`
+}
+
+// ScoreRow puan tablosu satırı.
+type ScoreRow struct {
+	TeamID uuid.UUID `json:"team_id"`
+	Number int       `json:"number"`
+	Name   Text      `json:"name"`
+	Color  string    `json:"color"`
+	Shape  string    `json:"shape"`
+	Fill   string    `json:"fill"`
+	Total  int       `json:"total"`
+	Rank   int       `json:"rank"`
+}
+
+// PlayState GET /play/state yanıtı (PC §8.10, §5.1 Play sütunları).
+type PlayState struct {
+	ServerNow        time.Time     `json:"server_now"`
+	Team             PlayTeam      `json:"team"`
+	Session          *PlaySession  `json:"session"`
+	Stage            *PlayStage    `json:"stage,omitempty"`
+	Question         *PlayQuestion `json:"question,omitempty"`
+	MyAnswer         *PlayAnswer   `json:"my_answer"`
+	MyDelta          *int          `json:"my_delta,omitempty"`
+	Scoreboard       []ScoreRow    `json:"scoreboard"`
+	AvailableLocales []string      `json:"available_locales"`
+	Theme            *Theme        `json:"theme,omitempty"`
+}
+
+// PlayInput PlayState üretimi için servis çıktılarıdır.
+type PlayInput struct {
+	Now           time.Time
+	View          *services.PublicView // oturum yoksa nil
+	Dir           *services.Directory
+	Self          services.TeamInfo // isteyen grubun kimliği
+	Media         map[uuid.UUID]string
+	TeamID        uuid.UUID
+	CanAnswer     bool
+	HostConnected bool
+}
+
+// NewPlayState PC §5.1 Play sütunlarına göre PlayState üretir.
+func NewPlayState(in PlayInput) *PlayState {
+	locale := in.Dir.DefaultLocale
+	if in.View != nil {
+		locale = in.View.ContentLocale
+	}
+	st := &PlayState{ServerNow: in.Now, Scoreboard: []ScoreRow{}, AvailableLocales: in.Dir.ContentLocales,
+		Theme: buildTheme(in.Dir, in.Media, false)}
+	st.Team = PlayTeam{ID: in.Self.ID, Number: in.Self.Number, Name: ResolveText(in.Self.Name, locale, in.Dir.DefaultLocale),
+		Color: in.Self.Color, Shape: in.Self.Shape, Fill: in.Self.Fill, LogoURL: mediaURL(in.Media, in.Self.LogoAssetID)}
+	if in.View == nil {
+		return st
+	}
+	v := in.View
+	st.ServerNow = v.ServerNow
+	st.Session = &PlaySession{Status: v.Status, Version: v.Version, Rev: v.Rev, DeadlineAt: v.DeadlineAt, RemainingMS: v.RemainingMS,
+		HostConnected: in.HostConnected, PlayersDisabled: v.PlayersDisabled, ContentLocale: v.ContentLocale,
+		Ordinal: v.Ordinal, TotalQuestions: v.TotalQuestions, TimeLimitMS: v.TimeLimitMS}
+	if v.Stage != nil {
+		st.Stage = &PlayStage{Name: fromResolved(v.Stage.Name), Ordinal: v.Stage.Ordinal, StageCount: v.Stage.StageCount}
+	}
+
+	teams := map[uuid.UUID]services.TeamInfo{}
+	for _, t := range in.Dir.Teams {
+		teams[t.ID] = t
+	}
+	for _, s := range v.Standings {
+		t, ok := teams[s.TeamID]
+		if !ok {
+			continue
+		}
+		st.Scoreboard = append(st.Scoreboard, ScoreRow{TeamID: t.ID, Number: t.Number,
+			Name: ResolveText(t.Name, locale, in.Dir.DefaultLocale), Color: t.Color, Shape: t.Shape, Fill: t.Fill,
+			Total: s.Total, Rank: s.Rank})
+	}
+
+	if v.OwnAnswer != nil {
+		a := &PlayAnswer{OptionID: v.OwnAnswer.OptionID, AcceptedAt: v.OwnAnswer.AcceptedAt}
+		if v.Status == models.StatusRevealed {
+			a.Correct = v.OwnAnswer.Correct
+		}
+		st.MyAnswer = a
+	}
+	if v.Status == models.StatusRevealed {
+		if d, ok := v.QuestionDeltas[in.TeamID]; ok {
+			st.MyDelta = &d
+		}
+	}
+	if v.Question == nil {
+		return st
+	}
+	q := v.Question
+	pq := &PlayQuestion{SQID: q.SQID, Ordinal: v.Ordinal, Total: v.TotalQuestions, Text: fromResolved(q.Text),
+		Passage: fromResolvedPtr(q.Passage), ImageURL: mediaURL(in.Media, q.ImageAssetID), Options: []PlayOption{},
+		CanAnswer: in.CanAnswer}
+	for _, o := range q.Options {
+		pq.Options = append(pq.Options, PlayOption{ID: o.ID, Label: optionLabel(o.Position), Text: fromResolved(o.Text)})
+	}
+	// Tek kapı: doğru cevap ve açıklama yalnızca servis Reveal döndürdüyse VE oturum revealed ise.
+	if q.Reveal != nil && v.Status == models.StatusRevealed {
+		id := q.Reveal.CorrectOptionID
+		pq.CorrectOptionID = &id
+		pq.Explanation = fromResolvedPtr(q.Reveal.Explanation)
+	}
+	st.Question = pq
+	return st
+}

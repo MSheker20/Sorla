@@ -1,0 +1,88 @@
+package realtime
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/google/uuid"
+)
+
+const lookupTimeout = 2 * time.Second
+
+// Notifier services.Notifier'ı uygular: oturum değişikliğini hub'a iletir. Mevcut arayüz yalnızca
+// (sessionID, rev) taşıdığından yarışma kimliği ve version, oturum satırından kilitsiz okunur
+// (tek PK okuması; bildirim transaction dışında çağrılır).
+type Notifier struct {
+	hub   *Hub
+	store *repository.Store
+}
+
+// NewNotifier hub'a bağlı bir Notifier üretir.
+func NewNotifier(hub *Hub, store *repository.Store) *Notifier {
+	return &Notifier{hub: hub, store: store}
+}
+
+// SessionChanged services.Notifier: `changed` yayınlar (cevap kabulleri birleştirilir, geçişler anında).
+func (n *Notifier) SessionChanged(sessionID uuid.UUID, rev int64) {
+	ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
+	defer cancel()
+	s, err := n.store.Repo(ctx).FindSession(sessionID)
+	if err != nil {
+		// Bildirim gecikir; istemcinin 5 sn güvenlik ağı ve bir sonraki olay durumu tazeler.
+		slog.Warn("sse notify lookup failed", "session_id", sessionID, "err", err)
+		return
+	}
+	v := rev
+	if s.Rev > v {
+		v = s.Rev
+	}
+	n.hub.SessionChanged(s.CompetitionID, sessionID, v, s.Version)
+}
+
+// ContentChanged canlı içerik/tema değişikliğinde yarışma kanalına anında `changed` gönderir (PC §7.3).
+func (n *Notifier) ContentChanged(competitionID uuid.UUID) {
+	n.hub.Publish(competitionID, 0, true)
+}
+
+// RevokeHostSession host oturumunun akışlarına `revoked` gönderir (PC §7.3).
+func (n *Notifier) RevokeHostSession(id uuid.UUID) { n.hub.Revoke(HostKey(id)) }
+
+// RevokeDevice player cihazının akışlarına `revoked` gönderir.
+func (n *Notifier) RevokeDevice(id uuid.UUID) { n.hub.Revoke(PlayerKey(id)) }
+
+// RevokeDisplayKey display anahtarının akışlarına `revoked` gönderir.
+func (n *Notifier) RevokeDisplayKey(id uuid.UUID) { n.hub.Revoke(DisplayKey(id)) }
+
+// RevokeTeam grubun tüm cihaz akışlarına `revoked` gönderir (kod döndürme).
+func (n *Notifier) RevokeTeam(teamID uuid.UUID) { n.hub.RevokeTeam(teamID) }
+
+// HostConnected controllers.Deps.HostConnected kancasıdır: oturumun yarışmasında host akışı var mı
+// (15 sn tolerans, PC §4.9). Eşleme önbellekte yoksa oturum okunur; okunamazsa true (yanlış alarm yok).
+func (n *Notifier) HostConnected(sessionID uuid.UUID) bool {
+	comp, ok := n.hub.SessionCompetition(sessionID)
+	if !ok {
+		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
+		defer cancel()
+		s, err := n.store.Repo(ctx).FindSession(sessionID)
+		if err != nil {
+			slog.Warn("sse host_connected lookup failed", "session_id", sessionID, "err", err)
+			return true
+		}
+		comp = s.CompetitionID
+		n.hub.RememberSession(sessionID, comp)
+	}
+	return n.hub.HostConnected(comp)
+}
+
+// Belirteç anahtarları (middleware.PrincipalID ile aynı biçim).
+
+// HostKey host oturumu anahtarı.
+func HostKey(id uuid.UUID) string { return "h:" + id.String() }
+
+// PlayerKey player cihazı anahtarı.
+func PlayerKey(id uuid.UUID) string { return "p:" + id.String() }
+
+// DisplayKey display anahtarı.
+func DisplayKey(id uuid.UUID) string { return "d:" + id.String() }

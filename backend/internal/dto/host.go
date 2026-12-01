@@ -1,0 +1,259 @@
+package dto
+
+import (
+	"time"
+
+	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/services"
+	"github.com/google/uuid"
+)
+
+// HostTransition son geçiş özeti.
+type HostTransition struct {
+	Action    string    `json:"action"`
+	At        time.Time `json:"at"`
+	ActorType string    `json:"actor_type,omitempty"`
+}
+
+// HostSession host oturum özeti (PC §8.9).
+type HostSession struct {
+	ID             uuid.UUID       `json:"id"`
+	StageID        uuid.UUID       `json:"stage_id"`
+	Status         string          `json:"status"`
+	Version        int64           `json:"version"`
+	Rev            int64           `json:"rev"`
+	ContentLocale  string          `json:"content_locale"`
+	DefaultLocale  string          `json:"default_locale"`
+	ContentLocales []string        `json:"content_locales"`
+	PlayersEnabled bool            `json:"players_enabled"`
+	DeadlineAt     *time.Time      `json:"deadline_at"`
+	RemainingMS    *int            `json:"remaining_ms"`
+	HostConnected  bool            `json:"host_connected"`
+	LastTransition *HostTransition `json:"last_transition"`
+}
+
+// HostOption host şıkkı: ham çok dilli metin ve doğruluk; ses YOK (K4).
+type HostOption struct {
+	ID        uuid.UUID            `json:"id"`
+	Label     string               `json:"label"`
+	Text      models.LocalizedText `json:"text"`
+	IsCorrect bool                 `json:"is_correct"`
+}
+
+// HostQuestion host soru görünümü: doğru cevap her zaman vardır.
+type HostQuestion struct {
+	SQID                 uuid.UUID            `json:"sq_id"`
+	QuestionID           uuid.UUID            `json:"question_id"`
+	Ordinal              int16                `json:"ordinal"`
+	Total                int64                `json:"total"`
+	Status               string               `json:"status"`
+	AnswerMode           string               `json:"answer_mode"`
+	Points               int                  `json:"points"`
+	TimeLimitSec         int16                `json:"time_limit_sec"`
+	Text                 models.LocalizedText `json:"text"`
+	Passage              models.LocalizedText `json:"passage"`
+	ImageURL             string               `json:"image_url,omitempty"`
+	Explanation          models.LocalizedText `json:"explanation"`
+	Options              []HostOption         `json:"options"`
+	CorrectOptionID      uuid.UUID            `json:"correct_option_id"`
+	ExtensionSecondsUsed int                  `json:"extension_seconds_used"`
+}
+
+// HostNext sıradaki sorunun önizlemesi (metin + doğru şık).
+type HostNext struct {
+	QuestionID      uuid.UUID            `json:"question_id"`
+	Text            models.LocalizedText `json:"text"`
+	CorrectOptionID *uuid.UUID           `json:"correct_option_id"`
+}
+
+// HostAnswer grubun geçerli cevabı (canlı).
+type HostAnswer struct {
+	OptionID   uuid.UUID `json:"option_id"`
+	Source     string    `json:"source"`
+	AcceptedAt time.Time `json:"accepted_at"`
+	ResponseMS *int      `json:"response_ms"`
+}
+
+// HostTeam host grup satırı. Katılım kodu YOK (yalnızca admin, PC §5.1).
+type HostTeam struct {
+	ID               uuid.UUID            `json:"id"`
+	Number           int                  `json:"number"`
+	Name             models.LocalizedText `json:"name"`
+	Color            string               `json:"color"`
+	Shape            string               `json:"shape"`
+	Fill             string               `json:"fill"`
+	LogoURL          string               `json:"logo_url,omitempty"`
+	Status           string               `json:"status"`
+	ConnectedDevices int                  `json:"connected_devices"`
+	Answer           *HostAnswer          `json:"answer"`
+	Total            int                  `json:"total"`
+	QuestionDelta    int                  `json:"question_delta"`
+	Rank             int                  `json:"rank"`
+}
+
+// HostRank sıralama satırı.
+type HostRank struct {
+	TeamID       uuid.UUID `json:"team_id"`
+	Total        int       `json:"total"`
+	CorrectCount int       `json:"correct_count"`
+	Rank         int       `json:"rank"`
+}
+
+// HostTie kesme noktasındaki eşitlik.
+type HostTie struct {
+	Rank    int         `json:"rank"`
+	TeamIDs []uuid.UUID `json:"team_ids"`
+	Slots   int         `json:"slots"`
+}
+
+// HostResults etap sonuçları.
+type HostResults struct {
+	Ranking []HostRank `json:"ranking"`
+	Tie     *HostTie   `json:"tie"`
+}
+
+// HostState GET /host/game/state ve eylem yanıtlarındaki durum (PC §8.9).
+type HostState struct {
+	ServerNow    time.Time      `json:"server_now"`
+	Session      *HostSession   `json:"session"`
+	Question     *HostQuestion  `json:"question,omitempty"`
+	NextQuestion *HostNext      `json:"next_question,omitempty"`
+	Teams        []HostTeam     `json:"teams"`
+	OptionCounts map[string]int `json:"option_counts"`
+	Results      *HostResults   `json:"results,omitempty"`
+	Theme        *Theme         `json:"theme,omitempty"`
+}
+
+// HostInput HostState üretimi için servis çıktılarıdır.
+type HostInput struct {
+	Now           time.Time
+	View          *services.HostView // açık oturum yoksa nil
+	Dir           *services.Directory
+	Media         map[uuid.UUID]string
+	Total         int64 // etaptaki toplam soru sayısı
+	HostConnected bool
+}
+
+// NewHostState HostView'i host DTO'suna çevirir. Host'a ses URL'si verilmez (K4/S25).
+func NewHostState(in HostInput) *HostState {
+	st := &HostState{ServerNow: in.Now, Teams: []HostTeam{}, OptionCounts: map[string]int{},
+		Theme: buildTheme(in.Dir, in.Media, false)}
+	if in.View == nil {
+		return st
+	}
+	v := in.View
+	st.ServerNow = v.ServerNow
+	s := v.Session
+	hs := &HostSession{ID: s.ID, StageID: s.StageID, Status: s.Status, Version: s.Version, Rev: s.Rev,
+		ContentLocale: s.ContentLocale, DefaultLocale: in.Dir.DefaultLocale, ContentLocales: contentLocales(in.Dir.ContentLocales),
+		PlayersEnabled: s.PlayersEnabled, DeadlineAt: s.DeadlineAt,
+		RemainingMS: v.RemainingMS, HostConnected: in.HostConnected}
+	if lt := v.LastTransition; lt != nil {
+		t := &HostTransition{Action: lt.Action, At: lt.CreatedAt}
+		if lt.ActorType != nil {
+			t.ActorType = *lt.ActorType
+		}
+		hs.LastTransition = t
+	}
+	st.Session = hs
+
+	if q := v.Question; q != nil {
+		hq := &HostQuestion{SQID: q.SQID, QuestionID: q.QuestionID, Ordinal: q.Ordinal, Total: in.Total, Status: q.Status,
+			AnswerMode: q.AnswerMode, Points: q.Points, TimeLimitSec: q.TimeLimitSec, Text: q.Text, Passage: q.Passage,
+			Explanation: q.Explanation, ImageURL: mediaURL(in.Media, q.ImageAssetID), Options: []HostOption{},
+			CorrectOptionID: q.CorrectOptionID, ExtensionSecondsUsed: q.ExtensionSecondsUsed}
+		for _, o := range q.Options {
+			hq.Options = append(hq.Options, HostOption{ID: o.ID, Label: optionLabel(o.Position), Text: o.Text, IsCorrect: o.IsCorrect})
+		}
+		st.Question = hq
+	}
+	if n := v.NextQuestion; n != nil {
+		st.NextQuestion = &HostNext{QuestionID: n.QuestionID, Text: n.Text, CorrectOptionID: n.CorrectOptionID}
+	}
+
+	byTeam := map[uuid.UUID]services.HostTeamRow{}
+	for _, r := range v.Teams {
+		byTeam[r.TeamID] = r
+	}
+	for _, t := range in.Dir.Teams {
+		row := byTeam[t.ID]
+		ht := HostTeam{ID: t.ID, Number: t.Number, Name: t.Name, Color: t.Color, Shape: t.Shape, Fill: t.Fill,
+			LogoURL: mediaURL(in.Media, t.LogoAssetID), Status: t.Status, ConnectedDevices: t.ConnectedDevices,
+			Total: row.Total, QuestionDelta: row.QuestionDelta, Rank: row.Rank}
+		if a := row.Answer; a != nil {
+			ht.Answer = &HostAnswer{OptionID: a.OptionID, Source: a.Source, AcceptedAt: a.AcceptedAt, ResponseMS: a.ResponseMS}
+		}
+		st.Teams = append(st.Teams, ht)
+	}
+	for id, n := range v.OptionCounts {
+		st.OptionCounts[id.String()] = n
+	}
+	if res := v.Results; res != nil {
+		hr := &HostResults{Ranking: []HostRank{}}
+		for _, r := range res.Ranking {
+			hr.Ranking = append(hr.Ranking, HostRank{TeamID: r.TeamID, Total: r.Total, CorrectCount: r.Correct, Rank: r.Rank})
+		}
+		if res.Tie != nil {
+			hr.Tie = &HostTie{Rank: res.Tie.Rank, TeamIDs: res.Tie.TeamIDs, Slots: res.Tie.Slots}
+		}
+		st.Results = hr
+	}
+	return st
+}
+
+// ActionResponse POST /host/game/:sid/actions/:action yanıtı.
+type ActionResponse struct {
+	Applied bool       `json:"applied"`
+	State   *HostState `json:"state"`
+}
+
+// ScoreEvent puan olayı (yalnızca host).
+type ScoreEvent struct {
+	ID              uuid.UUID  `json:"id"`
+	Seq             int64      `json:"seq"`
+	TeamID          uuid.UUID  `json:"team_id"`
+	SQID            *uuid.UUID `json:"sq_id"`
+	Kind            string     `json:"kind"`
+	Delta           int        `json:"delta"`
+	ReversesEventID *uuid.UUID `json:"reverses_event_id"`
+	Reason          *string    `json:"reason"`
+	ActorType       string     `json:"actor_type"`
+	CreatedAt       time.Time  `json:"created_at"`
+}
+
+// NewScoreEvent puan olayını DTO'ya çevirir.
+func NewScoreEvent(e models.ScoreEvent) ScoreEvent {
+	return ScoreEvent{ID: e.ID, Seq: e.Seq, TeamID: e.TeamID, SQID: e.SQID, Kind: e.Kind, Delta: e.Delta,
+		ReversesEventID: e.ReversesEventID, Reason: e.Reason, ActorType: e.ActorType, CreatedAt: e.CreatedAt}
+}
+
+// HostAnswerResponse host cevap yanıtı.
+type HostAnswerResponse struct {
+	ID         uuid.UUID `json:"id"`
+	SQID       uuid.UUID `json:"sq_id"`
+	TeamID     uuid.UUID `json:"team_id"`
+	OptionID   uuid.UUID `json:"option_id"`
+	Source     string    `json:"source"`
+	AcceptedAt time.Time `json:"accepted_at"`
+	ResponseMS *int      `json:"response_ms"`
+}
+
+// NewHostAnswer cevabı DTO'ya çevirir.
+func NewHostAnswer(a models.Answer) HostAnswerResponse {
+	return HostAnswerResponse{ID: a.ID, SQID: a.SQID, TeamID: a.TeamID, OptionID: a.OptionID, Source: a.Source,
+		AcceptedAt: a.AcceptedAt, ResponseMS: a.ResponseMS}
+}
+
+// PlayAnswerResponse POST /play/answers yanıtı: yalnızca grubun kendi bilgisi.
+type PlayAnswerResponse struct {
+	OptionID   uuid.UUID `json:"option_id"`
+	AcceptedAt time.Time `json:"accepted_at"`
+}
+
+// contentLocales nil dilimi JSON'da null yerine [] yazar.
+func contentLocales(l []string) []string {
+	if l == nil {
+		return []string{}
+	}
+	return l
+}

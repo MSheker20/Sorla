@@ -1,0 +1,186 @@
+// Komut api Sorla HTTP sunucusunu çalıştırır.
+package main
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/MSheker20/Sorla/backend/internal/config"
+	"github.com/MSheker20/Sorla/backend/internal/controllers"
+	"github.com/MSheker20/Sorla/backend/internal/logging"
+	"github.com/MSheker20/Sorla/backend/internal/middleware"
+	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/realtime"
+	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/MSheker20/Sorla/backend/internal/services"
+	"github.com/gin-gonic/gin"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+)
+
+// Derleme sırasında -ldflags "-X main.version=... -X main.commit=... -X main.builtAt=..." ile doldurulur.
+var (
+	version = "dev"
+	commit  = "unknown"
+	builtAt = "unknown"
+)
+
+const (
+	shutdownGrace     = 10 * time.Second
+	readHeaderTimeout = 10 * time.Second
+	readTimeout       = 30 * time.Second
+	idleTimeout       = 120 * time.Second
+)
+
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "sorla api:", err)
+		os.Exit(1)
+	}
+}
+
+// initDB şemayı kurar ve süresi dolan answering oturumlarını kurtarır (PC §4.5). Başarısızsa
+// (veritabanı henüz yok) false döner; hata loglanır.
+func initDB(ctx context.Context, gdb *gorm.DB, game *services.Game) bool {
+	if err := models.Migrate(gdb); err != nil {
+		slog.Warn("database migration failed; will retry", "err", err)
+		return false
+	}
+	if err := game.RecoverTimers(ctx); err != nil {
+		slog.Warn("timer recovery failed; will retry", "err", err)
+		return false
+	}
+	slog.Info("database ready")
+	return true
+}
+
+// retryInitDB veritabanı gelene kadar 5 sn arayla initDB'yi dener.
+func retryInitDB(ctx context.Context, gdb *gorm.DB, game *services.Game) {
+	t := time.NewTicker(5 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if initDB(ctx, gdb, game) {
+				return
+			}
+		}
+	}
+}
+
+func run() error {
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		return err
+	}
+	logger, err := logging.New(os.Stderr, cfg.LogFormat, cfg.LogLevel)
+	if err != nil {
+		return fmt.Errorf("logging: %w", err)
+	}
+	slog.SetDefault(logger)
+	for _, w := range cfg.Warnings {
+		slog.Warn(w)
+	}
+	if cfg.IsProduction() {
+		gin.SetMode(gin.ReleaseMode)
+	}
+
+	// DB bağlantısı tembeldir (otomatik ping kapalı): veritabanı yoksa API yine açılır,
+	// yalnızca /health/ready 503 döner; veritabanı gelince bağlantı kendiliğinden kurulur.
+	var pinger controllers.Pinger
+	gdb, err := gorm.Open(postgres.Open(cfg.DatabaseURL), &gorm.Config{DisableAutomaticPing: true})
+	if err != nil {
+		slog.Error("database setup failed; readiness will report db_unavailable", "err", err)
+	} else {
+		var sqlDB *sql.DB
+		sqlDB, err = gdb.DB()
+		if err != nil {
+			slog.Error("database handle failed; readiness will report db_unavailable", "err", err)
+		} else {
+			sqlDB.SetMaxOpenConns(25)
+			sqlDB.SetMaxIdleConns(5)
+			sqlDB.SetConnMaxLifetime(time.Hour)
+			pinger = sqlDB
+			defer func() {
+				if cerr := sqlDB.Close(); cerr != nil {
+					slog.Warn("database close failed", "err", cerr)
+				}
+			}()
+		}
+	}
+
+	// Servisler veritabanı bağlantısı kurulabildiyse oluşturulur (bağlantı tembeldir; DB geç gelirse
+	// ilk sorgularda kendiliğinden kurulur). Kurulamadıysa DB gerektiren uçlar 503 db_unavailable döner.
+	var game *services.Game
+	var deps *controllers.Deps
+	var rt *realtimeDeps
+	hub := realtime.NewHub(realtime.Config{})
+	defer hub.Close()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if gdb != nil && pinger != nil {
+		store := repository.New(gdb)
+		notifier := realtime.NewNotifier(hub, store)
+		rt = &realtimeDeps{hub: hub, notifier: notifier}
+		game = services.NewGame(services.GameOptions{Store: store, AnswerGrace: time.Duration(cfg.AnswerGraceMS) * time.Millisecond,
+			Notifier: notifier})
+		defer game.Close()
+		deps = &controllers.Deps{Game: game, Access: services.NewAccess(store, nil), Limiter: middleware.NewLimiter(nil),
+			HostConnected: notifier.HostConnected}
+		if !initDB(ctx, gdb, game) {
+			go retryInitDB(ctx, gdb, game)
+		}
+	}
+
+	router, _, err := newRouterRT(pinger, controllers.BuildInfo{Version: version, Commit: commit, BuiltAt: builtAt}, cfg.TrustedProxies, deps, rt)
+	if err != nil {
+		return err
+	}
+
+	// WriteTimeout bilerek yok: SSE akışları uzun süre açık kalır.
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           router,
+		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
+		IdleTimeout:       idleTimeout,
+	}
+	// Shutdown başlar başlamaz SSE akışları kapanır; aksi hâlde Shutdown uzun akışları bekler.
+	srv.RegisterOnShutdown(hub.Close)
+
+	serverErr := make(chan error, 1)
+	go func() { serverErr <- srv.ListenAndServe() }()
+	slog.Info("api started", "port", cfg.Port, "env", cfg.AppEnv, "version", version)
+
+	select {
+	case err := <-serverErr:
+		if !errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("listen: %w", err)
+		}
+		return nil
+	case <-ctx.Done():
+		slog.Info("shutdown signal received")
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownGrace)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		// Süren akışlar (SSE) süre içinde bitmediyse bağlantılar kesilir.
+		if cerr := srv.Close(); cerr != nil {
+			slog.Warn("server close failed", "err", cerr)
+		}
+		return fmt.Errorf("shutdown: %w", err)
+	}
+	slog.Info("api stopped")
+	return nil
+}
