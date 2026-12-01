@@ -1,0 +1,196 @@
+{
+  "title": "Host desk",
+  "skip_to_main": "Skip to main content",
+  "logout": "Sign out",
+  "login": {
+    "title": "Host sign-in",
+    "pin_label": "Host PIN",
+    "pin_help": "6 to 8 digits.",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "locked": "Too many wrong attempts. Time left {{time}}",
+    "pin_not_set": "No host PIN is set for this competition; set one in the studio."
+  },
+  "connection": {
+    "online": "● Connected",
+    "reconnecting": "▲ Reconnecting…"
+  },
+  "notice": {
+    "conflict": "The state changed from another device. The screen was refreshed; repeat the action if needed.",
+    "dismiss": "Dismiss"
+  },
+  "status": {
+    "loading": "Loading…",
+    "load_failed": "Could not load stages.",
+    "label": "Status",
+    "time_left": "Time left"
+  },
+  "state": {
+    "lobby": "Lobby",
+    "question_shown": "Question ready",
+    "answering": "Timer running",
+    "paused": "Paused",
+    "locked": "Locked",
+    "revealed": "Answer revealed",
+    "scoreboard": "Scoreboard",
+    "stage_results": "Stage results",
+    "unknown": "Unknown state",
+    "paused_badge": "PAUSED"
+  },
+  "controls": {
+    "label": "Actions",
+    "add_time": "Add time",
+    "extension": "Extra time {{used}}/{{max}} s",
+    "seconds_short": "s",
+    "hold_hint": "Press and hold to confirm.",
+    "show_question": "Show question",
+    "start_timer": "Start timer",
+    "pause": "Pause",
+    "resume": "Resume",
+    "close": "Lock",
+    "reveal": "Reveal answer (hold)",
+    "show_scoreboard": "Scoreboard",
+    "end_stage": "End stage",
+    "reopen_stage": "Reopen stage",
+    "finalize": "Finalize stage",
+    "skip": "Skip question",
+    "reopen": "Reopen timer (30 s)",
+    "abort": "Abort session"
+  },
+  "reasons": {
+    "offline": "Actions are unavailable while offline.",
+    "tie_incomplete": "Pick exactly {{n}} team(s) from the tie.",
+    "extension_limit": "Extra time limit would be exceeded."
+  },
+  "confirm": {
+    "skip_title": "Skip question",
+    "skip_body": "Answers are voided and the correct answer is not shown.",
+    "finalize_title": "Finalize stage",
+    "finalize_body": "A finalized stage cannot be reopened. Continue?",
+    "yes": "Yes, continue",
+    "cancel": "Cancel"
+  },
+  "abort": {
+    "summary": "Abort session",
+    "prompt": "Type {{word}} to confirm.",
+    "submit": "Abort session"
+  },
+  "question": {
+    "label": "Current question",
+    "ordinal": "Question {{n}}/{{total}}",
+    "points": "{{n}} points",
+    "mode": {
+      "players": "Teams answer",
+      "host": "Host enters answers",
+      "both": "Teams and host"
+    },
+    "veiled": "Correct option veiled",
+    "show_correct": "Show correct",
+    "hide_correct": "Veil",
+    "correct": "Correct"
+  },
+  "answer": {
+    "legend": "Answer option",
+    "override_legend": "Change answer",
+    "reason": "Reason",
+    "save": "Save answer",
+    "override": "Change answer",
+    "delete": "Delete answer"
+  },
+  "teams": {
+    "label": "Teams",
+    "devices": "{{n}} device(s)",
+    "answered_with": "Answer: {{option}}",
+    "answer_count": "Answers: {{answered}} / {{total}}",
+    "change": "Change",
+    "enter": "Enter answer",
+    "players_enter": "The team enters its own answer"
+  },
+  "score": {
+    "label": "Scores",
+    "events": "Score events",
+    "empty": "No score events yet.",
+    "kind": {
+      "answer": "Answer",
+      "manual": "Manual",
+      "reversal": "Reversal",
+      "carry_in": "Carried in"
+    },
+    "reversed": "reversed",
+    "reverse": "Reverse",
+    "reverse_confirm": "Add reversal",
+    "reason": "Reason",
+    "adjust": "Add or remove points",
+    "team": "Team",
+    "pick_team": "Pick a team",
+    "delta": "Points",
+    "adjust_submit": "Apply points"
+  },
+  "stages": {
+    "label": "Stages",
+    "title": "Pick a stage",
+    "last": {
+      "aborted": "The previous session was aborted.",
+      "finished": "The previous stage was finalized."
+    },
+    "questions": "{{n}} question(s)",
+    "status": {
+      "pending": "Pending",
+      "live": "Live",
+      "completed": "Completed"
+    },
+    "no_questions": "This stage has no questions",
+    "open_session": "Open session"
+  },
+  "results": {
+    "label": "Stage results",
+    "title": "Ranking",
+    "correct": "{{n}} correct",
+    "tie": "Tie (rank {{rank}}): {{slots}} team(s) advance",
+    "tie_hint": "Selected {{selected}} / {{slots}}"
+  },
+  "log": {
+    "last": "Last event: {{action}} {{actor}}"
+  },
+  "settings": {
+    "label": "Session settings",
+    "players_enabled": "Player screens enabled",
+    "players_hint": "Takes effect from the next shown question.",
+    "locale": "Content language"
+  },
+  "corrections": {
+    "label": "Corrections",
+    "void": "Void question",
+    "void_title": "Void question",
+    "void_body": "All points for this question will be reversed. Continue?",
+    "void_submit": "Void question",
+    "rekey": "Correct the right answer",
+    "rekey_new": "New correct option",
+    "rekey_hint": "Points are recalculated with the new option.",
+    "rekey_submit": "Change correct option",
+    "reason": "Reason"
+  },
+  "shortcuts": {
+    "label": "Shortcuts",
+    "space": "Space",
+    "space_desc": "advance / start / pause / resume",
+    "lock": "lock",
+    "next": "next question",
+    "scoreboard": "scoreboard",
+    "add_time": "+{{n}} s",
+    "none": "Reveal, skip and abort have no shortcut."
+  },
+  "cards": {
+    "link": "Team cards",
+    "title": "Team cards",
+    "back": "Back to panel",
+    "print": "Print",
+    "hint": "Each card belongs to one team and is a secret code: hand it only to that team. Choose A6 paper when printing (2 cards per page).",
+    "loading": "Loading cards",
+    "empty": "No teams yet.",
+    "team_no": "Team {{n}}",
+    "code_label": "Team code",
+    "qr_label": "Join QR code for {{name}}",
+    "instruction": "Scan the QR code with your phone, or go to {{host}}/play and enter the code."
+  }
+}

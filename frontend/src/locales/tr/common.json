@@ -1,0 +1,28 @@
+{
+  "app": {
+    "name": "Sorla"
+  },
+  "landing": {
+    "tagline": "Sınıfta, salonda, sahnede: canlı bilgi yarışması.",
+    "description": "Gruplar telefonlarından cevaplar, sorular salon ekranında görünür, sunucu akışı tek masadan yönetir."
+  },
+  "language": {
+    "switch_label": "Arayüz dili",
+    "name": {
+      "tr": "Türkçe",
+      "en": "English"
+    }
+  },
+  "screens": {
+    "display": "Salon ekranı",
+    "host": "Sunucu masası",
+    "play": "Grup ekranı",
+    "studio": "Stüdyo"
+  },
+  "status": {
+    "loading": "Yükleniyor…"
+  },
+  "actions": {
+    "go_home": "Ana sayfaya dön"
+  }
+}

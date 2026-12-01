@@ -1,0 +1,77 @@
+{
+  "title": "Grup ekranı",
+  "join": {
+    "heading": "Grup kodunu gir",
+    "label": "Grup kodu",
+    "hint": "Basılı karttaki 8 karakterli kodu yaz ya da karttaki QR'ı tara.",
+    "submit": "Katıl",
+    "submitting": "Katılınıyor…",
+    "joining": "Gruba katılınıyor…",
+    "invalid_hint": "Kodu kontrol et ya da karttaki QR'ı yeniden tara."
+  },
+  "revoked": {
+    "title": "Bu cihazın oturumu sonlandırıldı.",
+    "body": "Yeni kodu girin."
+  },
+  "identity": {
+    "points": "puan"
+  },
+  "waiting": {
+    "lobby": "Soru bekleniyor",
+    "no_session": "Oturum bekleniyor"
+  },
+  "chip": {
+    "not_started": "Süre başlamadı",
+    "paused": "Duraklatıldı",
+    "host_entering": "Cevabı host giriyor"
+  },
+  "question": {
+    "progress": "Soru {{ordinal}} / {{total}}",
+    "explanation": "Açıklama"
+  },
+  "timer": {
+    "label": "Kalan süre"
+  },
+  "option": {
+    "group": "Cevap şıkları",
+    "selected": "Seçtiğin cevap",
+    "correct": "Doğru cevap",
+    "wrong": "Yanlış cevabın"
+  },
+  "banner": {
+    "sending": "Gönderiliyor…",
+    "locked": "Cevabın alındı ve kilitlendi",
+    "other_device": "Grubun cevabı başka cihazdan alındı",
+    "time_up": "Süre doldu. Sonuç bekleniyor",
+    "no_answer": "Bu soruda cevap vermedin"
+  },
+  "result": {
+    "correct": "DOĞRU",
+    "wrong": "Yanlış",
+    "delta": "{{value}} puan",
+    "no_points": "Bu soruda puan yok"
+  },
+  "rank": {
+    "label": "Sıran",
+    "position": "{{rank}}. / {{count}}",
+    "points": "{{total}} puan",
+    "list": "Sıralama"
+  },
+  "stage": {
+    "results_title": "Etap bitti. Sonuç bekleniyor",
+    "not_final": "Sıralama henüz kesinleşmedi.",
+    "finished_title": "Etap sonucu",
+    "name": "Etap: {{name}}"
+  },
+  "aborted": {
+    "title": "Oturum sonlandırıldı"
+  },
+  "disabled": {
+    "title": "Cevap girişi kapalı. Cevapları host alıyor."
+  },
+  "connection": {
+    "lost": "Bağlantı koptu. Yeniden bağlanılıyor…",
+    "host_waiting": "Host bağlantısı bekleniyor"
+  },
+  "loading": "Durum yükleniyor…"
+}

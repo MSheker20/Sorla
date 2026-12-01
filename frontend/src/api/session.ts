@@ -1,0 +1,103 @@
+// Oturum tokenları sessionStorage'dadır (localStorage değil); URL'de token tutulmaz.
+// Sapma: PC §9.3/§9.4 localStorage der; görev gereği sessionStorage ve rol başına tek kayıt.
+
+export type SessionRole = 'play' | 'host' | 'display'
+
+export interface StoredSession {
+  token: string
+  /** Yarışma kimliği (play/host); display'de boş. */
+  competitionId: string | null
+}
+
+const KEY_PREFIX = 'sorla.session.'
+const memory = new Map<SessionRole, StoredSession>()
+const listeners = new Set<(role: SessionRole) => void>()
+
+function storageKey(role: SessionRole): string {
+  return `${KEY_PREFIX}${role}`
+}
+
+function isStored(value: unknown): value is StoredSession {
+  if (typeof value !== 'object' || value === null) return false
+  const rec = value as Record<string, unknown>
+  return typeof rec.token === 'string' && (rec.competitionId === null || typeof rec.competitionId === 'string')
+}
+
+export function getSession(role: SessionRole): StoredSession | null {
+  const cached = memory.get(role)
+  if (cached) return cached
+  try {
+    const raw = sessionStorage.getItem(storageKey(role))
+    if (raw === null) return null
+    const parsed: unknown = JSON.parse(raw)
+    if (isStored(parsed)) {
+      memory.set(role, parsed)
+      return parsed
+    }
+  } catch {
+    // sessionStorage kapalı ya da bozuk kayıt: oturum yok say.
+  }
+  return null
+}
+
+export function getToken(role: SessionRole): string | null {
+  return getSession(role)?.token ?? null
+}
+
+export function setSession(role: SessionRole, token: string, competitionId: string | null = null): void {
+  const value: StoredSession = { token, competitionId }
+  memory.set(role, value)
+  try {
+    sessionStorage.setItem(storageKey(role), JSON.stringify(value))
+  } catch {
+    // Depolama yazılamadı: oturum yalnızca bellekte yaşar.
+  }
+  notify(role)
+}
+
+export function clearSession(role: SessionRole): void {
+  const had = memory.delete(role) || getSessionStorageRaw(role) !== null
+  try {
+    sessionStorage.removeItem(storageKey(role))
+  } catch {
+    // yok say
+  }
+  if (had) notify(role)
+}
+
+function getSessionStorageRaw(role: SessionRole): string | null {
+  try {
+    return sessionStorage.getItem(storageKey(role))
+  } catch {
+    return null
+  }
+}
+
+/** Oturum değişince (giriş, çıkış, 401, revoked) çağrılır. Dönen işlev aboneliği kaldırır. */
+export function subscribeSession(listener: (role: SessionRole) => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+function notify(role: SessionRole): void {
+  for (const listener of listeners) listener(role)
+}
+
+/**
+ * URL parçasındaki (`#c=…`, `#k=…`) değeri okur ve adres çubuğundan siler (token/kod
+ * geçmişte ve paylaşımda kalmasın). Yoksa null.
+ */
+export function consumeHashParam(name: string): string | null {
+  const hash = window.location.hash.replace(/^#/, '')
+  if (hash === '') return null
+  const params = new URLSearchParams(hash)
+  const value = params.get(name)
+  if (value === null || value === '') return null
+  params.delete(name)
+  const rest = params.toString()
+  const url = `${window.location.pathname}${window.location.search}${rest === '' ? '' : `#${rest}`}`
+  window.history.replaceState(window.history.state, '', url)
+  return value
+}

@@ -1,0 +1,66 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { I18nextProvider } from 'react-i18next'
+import { createMemoryRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
+import { describe, expect, it } from 'vitest'
+
+import { createI18n, LANGUAGE_STORAGE_KEY } from '@/i18n'
+
+import { routes } from './routes'
+
+function renderAt(path: string, lang: 'tr' | 'en') {
+  localStorage.setItem(LANGUAGE_STORAGE_KEY, lang)
+  const i18n = createI18n()
+  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  render(
+    <I18nextProvider i18n={i18n}>
+      <RouterProvider router={router} />
+    </I18nextProvider>,
+  )
+  return { i18n }
+}
+
+describe('açılış sayfası', () => {
+  it('Türkçe wordmark ve metni gösterir', async () => {
+    renderAt('/', 'tr')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sorla' })).toBeInTheDocument()
+    expect(screen.getByText('Sınıfta, salonda, sahnede: canlı bilgi yarışması.')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Arayüz dili' })).toBeInTheDocument()
+  })
+
+  it('dil düğmesiyle İngilizceye geçer ve seçimi işaretler', async () => {
+    const user = userEvent.setup()
+    renderAt('/', 'tr')
+    const english = await screen.findByRole('button', { name: 'English' })
+    expect(english).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(english)
+
+    expect(
+      await screen.findByText('In the classroom, in the hall, on stage: a live quiz.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
+    expect(document.documentElement.lang).toBe('en')
+    expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en')
+  })
+})
+
+describe('yer tutucu ekranlar (play, studio)', () => {
+  it.each([
+    ['/play', 'Team screen'],
+    ['/studio', 'Studio'],
+  ])('%s başlığı gösterir', async (path, title) => {
+    renderAt(path, 'en')
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument()
+  })
+
+  it('bilinmeyen yol hata sınırında not_found gösterir', async () => {
+    renderAt('/yok', 'en')
+    expect(
+      await screen.findByRole('heading', {
+        name: 'The page or record you are looking for was not found.',
+      }),
+    ).toBeInTheDocument()
+  })
+})

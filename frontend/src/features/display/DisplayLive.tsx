@@ -1,0 +1,27 @@
+import { type JSX } from 'react'
+
+import { isApiError } from '@/api/client'
+import { useDisplayState } from '@/hooks/useLiveState'
+
+import { useAudioStarted } from './audioEngine'
+import { DisplayView } from './DisplayView'
+import { DisplayLoading, ServerProblem, SessionLost } from './Notices'
+import { StartOverlay } from './StartOverlay'
+
+/** Canlı durumu (SSE + sorgu) bağlayıp görünüme verir. Yalnız oturum hazırken çizilir. */
+export function DisplayLive(): JSX.Element {
+  const live = useDisplayState()
+  const started = useAudioStarted()
+
+  if (live.revoked) return <SessionLost />
+  if (live.data === undefined) {
+    if (live.error !== null && !(isApiError(live.error) && live.error.status === 401)) return <ServerProblem />
+    return <DisplayLoading />
+  }
+  return (
+    <>
+      <DisplayView state={live.data} connected={live.connected} receivedAt={live.receivedAt} />
+      {!started && <StartOverlay />}
+    </>
+  )
+}

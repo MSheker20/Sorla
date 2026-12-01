@@ -1,0 +1,88 @@
+{
+  "title": "Hall screen",
+  "loading": "Loading…",
+  "passage": "Passage",
+  "top": {
+    "question": "Question {{ordinal}} / {{total}}",
+    "stage": "Stage {{ordinal}}/{{count}}"
+  },
+  "answers": {
+    "count": "{{answered}} / {{total}} answered",
+    "strip": "Teams that answered"
+  },
+  "lobby": {
+    "title": "To join",
+    "empty_title": "The competition has not started yet",
+    "empty_hint": "Teams will appear here once the host opens the session.",
+    "code_label": "Code on your card",
+    "code_example": "Example",
+    "slots": "Teams",
+    "connected": "{{connected}} / {{total}} teams connected",
+    "qr_label": "QR code for the join page"
+  },
+  "state": {
+    "ready": "Ready",
+    "paused": "Paused",
+    "closing": "Last 5",
+    "time_up": "Time's up",
+    "locked": "Locked",
+    "correct": "Correct",
+    "void": "Question cancelled"
+  },
+  "timer": {
+    "ready": "Timer not started",
+    "paused": "Paused, {{seconds}} seconds left",
+    "remaining": "{{seconds}} seconds left"
+  },
+  "reveal": {
+    "count_one": "{{count}} team chose this option",
+    "count_other": "{{count}} teams chose this option"
+  },
+  "board": {
+    "scoreboard": "Scoreboard",
+    "stage_results": "Stage results",
+    "finished": "Stage complete",
+    "tied": "tied rank",
+    "rank_up_one": "Up {{count}} place",
+    "rank_up_other": "Up {{count}} places",
+    "rank_down_one": "Down {{count}} place",
+    "rank_down_other": "Down {{count}} places",
+    "advance_rule": "Top {{count}} teams advance",
+    "advances": "Advances",
+    "tie_pending": "Tie · decision pending",
+    "tie_slots": "{{slots}} spots / {{count}} teams"
+  },
+  "audio": {
+    "unlock": "Enable sound"
+  },
+  "image_failed": "image failed to load",
+  "offline": {
+    "banner": "Connection lost · retrying",
+    "attempt": "attempt {{count}}"
+  },
+  "host_waiting": "Waiting for the host connection",
+  "aborted": {
+    "title": "Session ended",
+    "hint": "The competition is waiting for the host to continue"
+  },
+  "lost": {
+    "title": "No session found for this screen",
+    "hint": "An admin must create a new hall-screen link in the studio."
+  },
+  "problem": {
+    "title": "Something went wrong",
+    "hint": "Check the host screen."
+  },
+  "stage": {
+    "label": "Stage {{ordinal}}"
+  },
+  "podium": {
+    "title": "Final",
+    "rest": "Other places"
+  },
+  "start": {
+    "label": "Start presentation",
+    "button": "Start",
+    "hint": "Tap to enable sound and full screen"
+  }
+}

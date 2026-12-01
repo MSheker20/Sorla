@@ -1,0 +1,28 @@
+{
+  "app": {
+    "name": "Sorla"
+  },
+  "landing": {
+    "tagline": "In the classroom, in the hall, on stage: a live quiz.",
+    "description": "Teams answer from their phones, questions appear on the big screen, and the host runs the show from one desk."
+  },
+  "language": {
+    "switch_label": "Interface language",
+    "name": {
+      "tr": "Türkçe",
+      "en": "English"
+    }
+  },
+  "screens": {
+    "display": "Hall screen",
+    "host": "Host desk",
+    "play": "Team screen",
+    "studio": "Studio"
+  },
+  "status": {
+    "loading": "Loading…"
+  },
+  "actions": {
+    "go_home": "Back to home"
+  }
+}

@@ -1,0 +1,421 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { JSX } from 'react'
+import { I18nextProvider } from 'react-i18next'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { ApiError } from '@/api/client'
+import type { PlaySession, PlayState } from '@/api/types'
+import { createI18n, LANGUAGE_STORAGE_KEY } from '@/i18n'
+
+import { formatCode, normalizeCode } from './code'
+import { JoinScreen } from './JoinScreen'
+import { PlayScreen } from './PlayScreen'
+
+const { playJoinMock, postAnswerMock } = vi.hoisted(() => ({
+  playJoinMock: vi.fn(),
+  postAnswerMock: vi.fn(),
+}))
+
+vi.mock('@/api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/client')>()
+  return { ...actual, playJoin: playJoinMock, postPlayAnswer: postAnswerMock }
+})
+
+function wrap(ui: JSX.Element): JSX.Element {
+  localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en')
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  return (
+    <I18nextProvider i18n={createI18n()}>
+      <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+    </I18nextProvider>
+  )
+}
+
+const TEAM = {
+  id: 't1',
+  number: 3,
+  name: { text: 'Blue Eagles', locale: 'en' },
+  color: 'team-1',
+  shape: 'circle',
+  fill: 'solid',
+}
+
+function makeState(
+  over: Omit<Partial<PlayState>, 'session'> & {
+    status?: string
+    session?: Partial<PlaySession>
+  } = {},
+): PlayState {
+  const { status = 'answering', session, ...rest } = over
+  return {
+    server_now: '2026-12-01T10:00:00Z',
+    team: TEAM,
+    session: {
+      status,
+      version: 1,
+      rev: 1,
+      deadline_at: null,
+      remaining_ms: 20_000,
+      host_connected: true,
+      content_locale: 'en',
+      ordinal: 1,
+      total_questions: 5,
+      time_limit_ms: null,
+      ...session,
+    },
+    question: {
+      sq_id: 'sq1',
+      ordinal: 2,
+      total: 5,
+      text: { text: 'Where was the first press?', locale: 'en' },
+      options: [
+        { id: 'o1', label: 'A', text: { text: 'Istanbul', locale: 'en' } },
+        { id: 'o2', label: 'B', text: { text: 'Edirne', locale: 'en' } },
+      ],
+      can_answer: status === 'answering',
+    },
+    my_answer: null,
+    scoreboard: [
+      {
+        team_id: 't1',
+        number: 3,
+        name: { text: 'Blue Eagles', locale: 'en' },
+        color: 'team-1',
+        shape: 'circle',
+        fill: 'solid',
+        total: 120,
+        rank: 2,
+      },
+      {
+        team_id: 't2',
+        number: 4,
+        name: { text: 'Red Cats', locale: 'en' },
+        color: 'team-2',
+        shape: 'square',
+        fill: 'solid',
+        total: 150,
+        rank: 1,
+      },
+    ],
+    available_locales: ['en'],
+    ...rest,
+  }
+}
+
+function renderScreen(state: PlayState, offline = false): void {
+  render(wrap(<PlayScreen state={state} offline={offline} receivedAt={Date.now()} />))
+}
+
+beforeEach(() => {
+  playJoinMock.mockReset()
+  postAnswerMock.mockReset()
+})
+
+describe('kod biçimleme', () => {
+  it('tire, boşluk, küçük harf ve karışan karakterleri toleranslı işler', () => {
+    expect(normalizeCode('ab12-cd34')).toBe('AB12CD34')
+    expect(normalizeCode(' ab 12 oi lx9 ')).toBe('AB12011X')
+    expect(formatCode('AB12CD34')).toBe('AB12-CD34')
+    expect(formatCode('AB1')).toBe('AB1')
+  })
+})
+
+describe('kod girişi', () => {
+  it('biçimlenmiş kodu normalleştirip playJoin çağırır', async () => {
+    playJoinMock.mockResolvedValue({})
+    const user = userEvent.setup()
+    render(wrap(<JoinScreen />))
+    const input = screen.getByLabelText('Team code')
+    expect(screen.getByRole('button', { name: 'Join' })).toBeDisabled()
+    await user.type(input, 'ab12-cd34')
+    expect(input).toHaveValue('AB12-CD34')
+    await user.click(screen.getByRole('button', { name: 'Join' }))
+    expect(playJoinMock).toHaveBeenCalledTimes(1)
+    expect(playJoinMock).toHaveBeenCalledWith('AB12CD34')
+  })
+
+  it('geçersiz kodu errors.<kod> ile gösterir', async () => {
+    playJoinMock.mockRejectedValue(new ApiError('invalid_code', 404))
+    const user = userEvent.setup()
+    render(wrap(<JoinScreen />))
+    await user.type(screen.getByLabelText('Team code'), 'ZZZZ9999')
+    await user.click(screen.getByRole('button', { name: 'Join' }))
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText(/not valid|invalid/i)).toBeInTheDocument()
+    expect(within(alert).getByText(/scan the QR/i)).toBeInTheDocument()
+  })
+
+  it('#c= ile gelen kodla otomatik katılmayı dener', async () => {
+    playJoinMock.mockResolvedValue({})
+    render(wrap(<JoinScreen initialCode="ab12-cd34" />))
+    await waitFor(() => {
+      expect(playJoinMock).toHaveBeenCalledWith('AB12CD34')
+    })
+  })
+})
+
+describe('durum ekranları', () => {
+  it('lobi: soru bekleniyor, takım kimliği ve puan görünür', () => {
+    renderScreen(makeState({ status: 'lobby', question: undefined }))
+    expect(screen.getByText('Waiting for a question')).toBeInTheDocument()
+    expect(screen.getByTitle('Blue Eagles')).toBeInTheDocument()
+    expect(screen.getByText('120')).toBeInTheDocument()
+  })
+
+  it('soru gösteriliyor: şıklar devre dışı ve "süre başlamadı" çipi', () => {
+    renderScreen(makeState({ status: 'question_shown' }))
+    expect(screen.getByText('Timer not started')).toBeInTheDocument()
+    for (const b of screen.getAllByRole('button')) expect(b).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('cevaplama: şıklar etkin, en az 72 px hedef, sayaç görünür', () => {
+    renderScreen(makeState())
+    const buttons = screen.getAllByRole('button')
+    expect(buttons).toHaveLength(2)
+    for (const b of buttons) {
+      expect(b).toHaveAttribute('aria-disabled', 'false')
+      expect(b.className).toContain('min-h-[4.5rem]')
+    }
+    expect(screen.getByRole('timer')).toHaveTextContent('0:20')
+  })
+
+  it('cevap gönderildi: seçilen şık işaretli, kilitli bant, değiştirme yok', () => {
+    renderScreen(
+      makeState({
+        my_answer: { option_id: 'o2', accepted_at: '2026-12-01T10:00:05Z' },
+      }),
+    )
+    const [a, b] = screen.getAllByRole('button')
+    expect(a).toHaveAttribute('aria-pressed', 'false')
+    expect(b).toHaveAttribute('aria-pressed', 'true')
+    expect(a).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByText('Your answer is received and locked')).toBeInTheDocument()
+    expect(screen.queryByText(/change|undo/i)).not.toBeInTheDocument()
+  })
+
+  it('duraklatıldı: çip görünür, şıklar devre dışı', () => {
+    renderScreen(makeState({ status: 'paused' }))
+    expect(screen.getByText('Paused')).toBeInTheDocument()
+    for (const b of screen.getAllByRole('button')) expect(b).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('locked: süre doldu bandı, kendi cevap işaretli kalır', () => {
+    renderScreen(
+      makeState({
+        status: 'locked',
+        my_answer: { option_id: 'o1', accepted_at: 'x' },
+      }),
+    )
+    expect(screen.getAllByRole('button')[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText('Time is up. Waiting for the result')).not.toBeInTheDocument()
+    expect(screen.getByText('Your answer is received and locked')).toBeInTheDocument()
+  })
+
+  it('locked ve cevapsız: süre doldu bandı', () => {
+    renderScreen(makeState({ status: 'locked' }))
+    expect(screen.getByText('Time is up. Waiting for the result')).toBeInTheDocument()
+  })
+
+  it('revealed: doğru şık, kendi yanlış cevabı ve puan', () => {
+    const base = makeState({
+      status: 'revealed',
+      my_delta: 0,
+      my_answer: { option_id: 'o2', accepted_at: 'x', correct: false },
+    })
+    if (base.question) base.question.correct_option_id = 'o1'
+    renderScreen(base)
+    expect(screen.getByText('CORRECT')).toBeInTheDocument()
+    expect(screen.getByText('Wrong')).toBeInTheDocument()
+    expect(screen.getByText('No points on this question')).toBeInTheDocument()
+  })
+
+  it('revealed: kazanılan puan işaretli gösterilir', () => {
+    const s = makeState({
+      status: 'revealed',
+      my_delta: 10,
+      my_answer: { option_id: 'o1', accepted_at: 'x', correct: true },
+    })
+    if (s.question) s.question.correct_option_id = 'o1'
+    renderScreen(s)
+    expect(screen.getByText('+10 pts')).toBeInTheDocument()
+  })
+
+  it('cevap açılmadan doğru şık işareti yoktur', () => {
+    renderScreen(makeState({ status: 'locked' }))
+    expect(screen.queryByText('CORRECT')).not.toBeInTheDocument()
+  })
+
+  it('scoreboard: sıra kartı ve sıralama listesi', () => {
+    renderScreen(makeState({ status: 'scoreboard', question: undefined }))
+    expect(screen.getByText('2 / 2')).toBeInTheDocument()
+    expect(screen.getByRole('list')).toBeInTheDocument()
+  })
+
+  it('stage_results ve finished', () => {
+    renderScreen(makeState({ status: 'stage_results', question: undefined }))
+    expect(screen.getByText('Stage over. Waiting for the result')).toBeInTheDocument()
+  })
+
+  it('finished: etap sonucu kartı', () => {
+    renderScreen(makeState({ status: 'finished', question: undefined }))
+    expect(screen.getByText('Stage result')).toBeInTheDocument()
+  })
+
+  it('aborted: puan gösterilmez', () => {
+    renderScreen(makeState({ status: 'aborted', question: undefined }))
+    expect(screen.getByText('Session ended')).toBeInTheDocument()
+    expect(screen.queryByText('Standings')).not.toBeInTheDocument()
+  })
+
+  it('players_disabled: soru ve şık çizilmez, host mesajı ve sıra kartı gösterilir', () => {
+    renderScreen(
+      makeState({
+        status: 'answering',
+        session: { players_disabled: true },
+        question: undefined,
+      }),
+    )
+    expect(screen.getByText('Answer entry is off. The host takes the answers.')).toBeInTheDocument()
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+    expect(screen.getByText('2 / 2')).toBeInTheDocument()
+  })
+
+  it('bağlantı koptu bandı ve devre dışı şıklar', () => {
+    renderScreen(makeState(), true)
+    expect(screen.getByText('Connection lost. Reconnecting…')).toBeInTheDocument()
+    for (const b of screen.getAllByRole('button')) expect(b).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('host bağlı değil: bloklamayan şerit, şıklar etkin kalır', () => {
+    renderScreen(makeState({ session: { host_connected: false } }))
+    expect(screen.getByText('Waiting for the host connection')).toBeInTheDocument()
+    expect(screen.getAllByRole('button')[0]).toHaveAttribute('aria-disabled', 'false')
+  })
+
+  it('can_answer false (mod host): "cevabı host giriyor" çipi', () => {
+    const s = makeState()
+    if (s.question) s.question.can_answer = false
+    renderScreen(s)
+    expect(screen.getByText('The host enters the answer')).toBeInTheDocument()
+  })
+})
+
+describe('cevap gönderimi', () => {
+  it('çift dokunma tek istek gönderir ve cevabı kilitler', async () => {
+    let resolve: (v: { option_id: string; accepted_at: string }) => void = () => undefined
+    postAnswerMock.mockReturnValue(
+      new Promise((r) => {
+        resolve = r
+      }),
+    )
+    const user = userEvent.setup()
+    renderScreen(makeState())
+    const [a, b] = screen.getAllByRole('button')
+    if (a === undefined || b === undefined) throw new Error('şık yok')
+    await user.click(a)
+    await user.click(a)
+    await user.click(b)
+    expect(postAnswerMock).toHaveBeenCalledTimes(1)
+    expect(postAnswerMock.mock.calls[0]?.slice(0, 2)).toEqual(['sq1', 'o1'])
+    expect(await screen.findByText('Sending…')).toBeInTheDocument()
+    resolve({ option_id: 'o1', accepted_at: '2026-12-01T10:00:05Z' })
+    expect(await screen.findByText('Your answer is received and locked')).toBeInTheDocument()
+    expect(screen.getAllByRole('button')[0]).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getAllByRole('button')[1] as HTMLElement)
+    expect(postAnswerMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('409 already_answered: başka cihaz mesajı gösterilir', async () => {
+    postAnswerMock.mockRejectedValue(new ApiError('already_answered', 409))
+    const user = userEvent.setup()
+    renderScreen(makeState())
+    await user.click(screen.getAllByRole('button')[0] as HTMLElement)
+    expect(await screen.findByText("Your team's answer came from another device")).toBeInTheDocument()
+  })
+
+  it('answer_window_closed reddi çevrilmiş mesajla gösterilir', async () => {
+    postAnswerMock.mockRejectedValue(new ApiError('answer_window_closed', 409))
+    const user = userEvent.setup()
+    renderScreen(makeState())
+    await user.click(screen.getAllByRole('button')[1] as HTMLElement)
+    expect(await screen.findByText('The time to answer has run out.')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['game_paused', 'The timer is paused.'],
+    ['team_not_in_stage', 'This team is not competing in this stage.'],
+    ['request_id_reused', 'This request ID was already used for a different request. Start the action again.'],
+  ])('%s reddi errors.* metniyle gösterilir', async (code, text) => {
+    postAnswerMock.mockRejectedValue(new ApiError(code, 409))
+    const user = userEvent.setup()
+    renderScreen(makeState())
+    await user.click(screen.getAllByRole('button')[0] as HTMLElement)
+    expect(await screen.findByText(text)).toBeInTheDocument()
+  })
+
+  it('409 already_answered data.option_id ile grubun kendi cevabını işaretler', async () => {
+    postAnswerMock.mockRejectedValue(new ApiError('already_answered', 409, null, { option_id: 'o2' }))
+    const user = userEvent.setup()
+    renderScreen(makeState())
+    await user.click(screen.getAllByRole('button')[0] as HTMLElement)
+    expect(await screen.findByText("Your team's answer came from another device")).toBeInTheDocument()
+    const [a, b] = screen.getAllByRole('button')
+    expect(a).toHaveAttribute('aria-pressed', 'false')
+    expect(b).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('ağ hatasında aynı request_id ile yeniden dener', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      postAnswerMock
+        .mockRejectedValueOnce(new ApiError('network_error', 0))
+        .mockResolvedValueOnce({ option_id: 'o1', accepted_at: 'x' })
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      renderScreen(makeState())
+      await user.click(screen.getAllByRole('button')[0] as HTMLElement)
+      await vi.advanceTimersByTimeAsync(1_100)
+      await waitFor(() => {
+        expect(postAnswerMock).toHaveBeenCalledTimes(2)
+      })
+      expect(postAnswerMock.mock.calls[0]?.[2]).toBe(postAnswerMock.mock.calls[1]?.[2])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('etap adı', () => {
+  it('state.stage varsa etap adı gösterilir, yoksa gösterilmez', () => {
+    const s = makeState()
+    s.stage = { name: { text: 'Qualifiers', locale: 'en' }, ordinal: 1, stage_count: 3 }
+    const { unmount } = render(wrap(<PlayScreen state={s} offline={false} receivedAt={Date.now()} />))
+    expect(screen.getByTestId('stage-name')).toHaveTextContent('Stage: Qualifiers')
+    unmount()
+    renderScreen(makeState())
+    expect(screen.queryByTestId('stage-name')).toBeNull()
+  })
+
+  it('time_limit_ms çubuk oranının tabanıdır (soru ilk görüldüğünde de)', () => {
+    renderScreen(makeState({ session: { remaining_ms: 15_000, time_limit_ms: 30_000 } }))
+    const bar = screen.getByTestId('timer').querySelector('.h-full') as HTMLElement
+    expect(bar.style.width).toBe('50%')
+  })
+})
+
+describe('PlayPage #c= kodu', () => {
+  it('kodu adres çubuğundan siler ve katılımı dener', async () => {
+    const { default: PlayPage } = await import('@/routes/PlayPage')
+    playJoinMock.mockRejectedValue(new ApiError('invalid_code', 404))
+    window.history.replaceState(null, '', '/play#c=ab12-cd34')
+    render(wrap(<PlayPage />))
+    await waitFor(() => {
+      expect(playJoinMock).toHaveBeenCalledWith('AB12CD34')
+    })
+    expect(window.location.hash).toBe('')
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+  })
+})

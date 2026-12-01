@@ -1,0 +1,25 @@
+import { useEffect } from 'react'
+
+export type Screen = 'display' | 'host' | 'play' | 'studio'
+export type ThemeName = 'paper' | 'ink' | 'system'
+
+/**
+ * Ekranın <html> özniteliklerini ayarlar: data-screen (display ölçeği) ve data-theme.
+ * Varsayılanlar DESIGN §3.1: display = Kâğıt, host = Mürekkep, play/studio = sistem.
+ * Bileşen sökülünce öznitelikler kaldırılır.
+ */
+export function useScreenChrome(screen: Screen, theme: ThemeName): void {
+  useEffect(() => {
+    const root = document.documentElement
+    root.dataset.screen = screen
+    if (theme === 'system') {
+      delete root.dataset.theme
+    } else {
+      root.dataset.theme = theme
+    }
+    return () => {
+      delete root.dataset.screen
+      delete root.dataset.theme
+    }
+  }, [screen, theme])
+}

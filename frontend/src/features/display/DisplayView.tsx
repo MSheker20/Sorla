@@ -1,0 +1,165 @@
+import { useEffect, useState, type JSX } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import type { DisplayState } from '@/api/types'
+import { isLanguage } from '@/i18n'
+
+import './display.css'
+import { Board } from './Board'
+import { themeLogoUrl, useThemeOverride } from '@/lib/theme'
+
+import {
+  deriveView,
+  isScoreStatus,
+  PRE_REVEAL_STATUSES,
+  stageOf,
+  type ScoreStatus,
+  type StageInfo,
+} from './derive'
+import { LobbyView } from './LobbyView'
+import { Aborted, HostWaitingChip, OfflineBanner } from './Notices'
+import { Podium } from './Podium'
+import { QuestionStage } from './QuestionStage'
+import { TopBar } from './TopBar'
+import { useDelayedFlag } from './useDelayedFlag'
+import { useThemeSounds } from './useThemeSounds'
+import { collectTracks, useQuestionAudio } from './useQuestionAudio'
+
+interface DisplayViewProps {
+  state: DisplayState
+  /** Display'in kendi SSE akışı açık mı. Kopunca son durum solar ve bant çıkar (DESIGN §5.1.9). */
+  connected: boolean
+  /** `state`'in alındığı istemci anı: geri sayım çapası. */
+  receivedAt: number
+}
+
+/** Bant, ilk bağlanma sırasındaki kısa kopukluklarda çakmasın diye bu kadar gecikmeyle çıkar. */
+const OFFLINE_DELAY_MS = 1_500
+
+/** Sunucu durumunu ekrana çizen sunum bileşeni; ağ ve oturum bilgisi dışarıdan gelir. */
+export function DisplayView({ state, connected, receivedAt }: DisplayViewProps): JSX.Element {
+  const { t, i18n } = useTranslation('display')
+  const session = state.session
+  const view = deriveView(state)
+  const status = session?.status ?? ''
+  const locale = session?.content_locale
+
+  // Display dili tarayıcıdan değil oturumun `content_locale`'ından gelir (PC §10.1).
+  useEffect(() => {
+    if (locale !== undefined && isLanguage(locale) && i18n.language !== locale) {
+      void i18n.changeLanguage(locale)
+    }
+  }, [locale, i18n])
+
+  const tracks = collectTracks(state.question)
+  const audio = useQuestionAudio(state.question?.sq_id, status, tracks)
+
+  // Soru öncesi sıralar: puan tablosunda sıra değişimi çipi için (render sırasında türetilen durum).
+  const [baseline, setBaseline] = useState<{ key: string; ranks: Map<string, number> }>({
+    key: '',
+    ranks: new Map(),
+  })
+  if (PRE_REVEAL_STATUSES.includes(status)) {
+    const key = state.teams.map((team) => `${team.id}:${String(team.rank)}`).join('|')
+    if (key !== baseline.key) {
+      setBaseline({ key, ranks: new Map(state.teams.map((team) => [team.id, team.rank])) })
+    }
+  }
+
+  const offline = useDelayedFlag(!connected, OFFLINE_DELAY_MS)
+
+  // Özel tema (DESIGN §4.2): tema içeriği değişmedikçe stil yeniden yazılmaz.
+  const themeKey = JSON.stringify(state.theme ?? null)
+  const [stableTheme, setStableTheme] = useState({ key: themeKey, theme: state.theme })
+  if (stableTheme.key !== themeKey) setStableTheme({ key: themeKey, theme: state.theme })
+  useThemeOverride(stableTheme.theme)
+
+  const sounds = useThemeSounds(state, offline, receivedAt)
+  const stage = stageOf(state)
+
+  if (view === 'aborted') {
+    return (
+      <>
+        <div className={offline ? 'opacity-[0.55]' : undefined}>
+          <Aborted />
+        </div>
+        {offline && <OfflineBanner />}
+      </>
+    )
+  }
+
+  const stageLabel = stage !== null && stage.stageCount > 0 ? t('top.stage', { ordinal: stage.ordinal, count: stage.stageCount }) : undefined
+  const questionLabel =
+    session !== null && view === 'question'
+      ? t('top.question', {
+          ordinal: state.question?.ordinal ?? session.ordinal,
+          total: state.question?.total ?? session.total_questions,
+        })
+      : undefined
+  const center = [stageLabel, questionLabel].filter((part) => part !== undefined).join(' · ') || undefined
+  const showSoundUnlock = sounds.blocked && !(view === 'question' && audio.blocked)
+  const answered = state.teams.filter((team) => team.answered === true).length
+  const showProgress = view === 'question' && status !== 'question_shown' && status !== 'revealed'
+
+  return (
+    <main
+      data-view={view}
+      data-status={status}
+      className="relative flex h-dvh w-screen flex-col gap-6 overflow-hidden bg-paper px-(--safe-x) py-(--safe-y) text-ink"
+    >
+      <div className={`flex min-h-0 flex-1 flex-col gap-6 ${offline ? 'opacity-[0.55]' : ''}`}>
+        <TopBar
+          logoUrl={themeLogoUrl(state.theme) ?? undefined}
+          center={center}
+          right={
+            showProgress ? (
+              <span className="font-mono text-d-meta font-semibold tabular-nums">
+                {t('answers.count', { answered, total: state.teams.length })}
+              </span>
+            ) : undefined
+          }
+        />
+        {view === 'question' && (
+          <QuestionStage
+            state={state}
+            receivedAt={receivedAt}
+            audioBlocked={audio.blocked}
+            onUnlockAudio={audio.unlock}
+          />
+        )}
+        {view === 'scores' && isScoreStatus(status) && (
+          <ScoresView status={status} state={state} rankBefore={baseline.ranks} stage={stage} />
+        )}
+        {(view === 'lobby' || view === 'empty') && (
+          <LobbyView state={state} empty={view === 'empty'} stage={stage} />
+        )}
+      </div>
+      {offline && <OfflineBanner />}
+      {showSoundUnlock && (
+        <button
+          type="button"
+          onClick={sounds.unlock}
+          className="d-chip fixed right-(--safe-x) bottom-[1.5rem] z-(--z-overlay) cursor-pointer"
+        >
+          {t('audio.unlock')}
+        </button>
+      )}
+      {session !== null && !session.host_connected && !offline && <HostWaitingChip />}
+    </main>
+  )
+}
+
+function ScoresView({
+  status,
+  state,
+  rankBefore,
+  stage,
+}: {
+  status: ScoreStatus
+  state: DisplayState
+  rankBefore: ReadonlyMap<string, number>
+  stage: StageInfo | null
+}): JSX.Element {
+  if (status === 'finished' && stage?.isLast === true) return <Podium teams={state.teams} />
+  return <Board status={status} teams={state.teams} rankBefore={rankBefore} stage={stage} />
+}

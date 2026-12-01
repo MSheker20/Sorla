@@ -1,0 +1,168 @@
+import type { JSX, ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import type { PlayState } from '@/api/types'
+import { TeamBadge } from '@/components/team/TeamBadge'
+import { TeamMark } from '@/components/team/TeamMark'
+import { themeLogoUrl } from '@/lib/theme'
+
+import { QuestionPanel } from './QuestionPanel'
+import { findOwnRow } from './own'
+import { RankCard, StandingsList } from './Standings'
+
+interface PlayScreenProps {
+  state: PlayState
+  /** Cihazın kendi SSE akışı koptu (kısa bir gecikmeden sonra). */
+  offline: boolean
+  /** Durumun alındığı istemci zamanı (useCountdown çapası). */
+  receivedAt: number
+}
+
+const QUESTION_STATUSES = new Set(['question_shown', 'answering', 'paused', 'locked', 'revealed'])
+
+function Message({ title, children }: { title: string; children?: ReactNode }): JSX.Element {
+  return (
+    <section className="flex flex-col gap-4" role="status" aria-live="polite">
+      <p className="border-ink bg-paper-2 p-4 text-xl font-bold" style={{ borderWidth: 'var(--bw-2)' }}>
+        {title}
+      </p>
+      {children}
+    </section>
+  )
+}
+
+/** Durağan damga halkası: bekleme ekranlarında (animasyonsuz). */
+function WaitingMark({ state }: { state: PlayState }): JSX.Element {
+  return (
+    <div className="flex justify-center py-5" aria-hidden="true">
+      <TeamMark team={{ ...state.team, fill: 'ring' }} size="5rem" />
+    </div>
+  )
+}
+
+/** Oturum durumuna göre play ekranı (DESIGN §5.3). Saf görünüm: veri `usePlayState` ile üst bileşenden gelir. */
+export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX.Element {
+  const { t } = useTranslation('play')
+  const session = state.session
+  const status = session?.status ?? null
+  const total = findOwnRow(state)?.total
+  const logoUrl = themeLogoUrl(state.theme)
+
+  let body: JSX.Element
+  if (session === null || status === null) {
+    body = (
+      <Message title={t('waiting.no_session')}>
+        <WaitingMark state={state} />
+      </Message>
+    )
+  } else if (status === 'aborted') {
+    body = <Message title={t('aborted.title')} />
+  } else if (status === 'lobby') {
+    body = (
+      <Message title={t('waiting.lobby')}>
+        <WaitingMark state={state} />
+      </Message>
+    )
+  } else if (status === 'scoreboard') {
+    body = (
+      <>
+        <Message title={t('waiting.lobby')} />
+        <RankCard state={state} />
+        <StandingsList state={state} />
+      </>
+    )
+  } else if (status === 'stage_results') {
+    body = (
+      <>
+        <Message title={t('stage.results_title')}>
+          <p className="text-sm text-ink-muted">{t('stage.not_final')}</p>
+        </Message>
+        <RankCard state={state} />
+        <StandingsList state={state} />
+      </>
+    )
+  } else if (status === 'finished') {
+    body = (
+      <>
+        <Message title={t('stage.finished_title')} />
+        <RankCard state={state} />
+        <StandingsList state={state} />
+      </>
+    )
+  } else if (session.players_disabled === true) {
+    body = (
+      <>
+        <Message title={t('disabled.title')} />
+        <RankCard state={state} />
+      </>
+    )
+  } else if (QUESTION_STATUSES.has(status) && state.question !== undefined) {
+    body = (
+      <QuestionPanel
+        key={state.question.sq_id}
+        state={state}
+        question={state.question}
+        status={status}
+        receivedAt={receivedAt}
+        offline={offline}
+      />
+    )
+  } else {
+    body = (
+      <Message title={t('waiting.lobby')}>
+        <WaitingMark state={state} />
+      </Message>
+    )
+  }
+
+  return (
+    <div className="mx-auto flex min-h-dvh w-full max-w-[37.5rem] flex-col bg-paper text-ink">
+      <div className="sticky top-0 z-(--z-sticky) bg-paper">
+        {offline && (
+          <p role="alert" className="bg-warn px-4 py-2 text-sm font-bold text-ink">
+            {t('connection.lost')}
+          </p>
+        )}
+        {!offline && session !== null && !session.host_connected && (
+          <p
+            role="status"
+            className="border-warn bg-paper-2 px-4 py-1 text-sm"
+            style={{ borderBottomWidth: 'var(--bw-2)' }}
+          >
+            {t('connection.host_waiting')}
+          </p>
+        )}
+        <header
+          className="flex items-center justify-between gap-3 px-4 py-2"
+          style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}
+        >
+          <TeamBadge
+            className="text-lg font-bold"
+            markSize="2.5rem"
+            team={state.team}
+            name={state.team.name.text}
+          />
+          {logoUrl !== null && <img src={logoUrl} alt="" className="h-8 w-auto max-w-[30%] shrink object-contain" />}
+          {total !== undefined && (
+            <p className="shrink-0 font-mono text-xl font-bold tabular-nums">
+              {total}
+              <span className="sr-only">{` ${t('identity.points')}`}</span>
+            </p>
+          )}
+        </header>
+      </div>
+      <main
+        className="flex flex-1 flex-col gap-4 px-4"
+        style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
+      >
+        <h1 className="sr-only">{t('title')}</h1>
+        {state.stage !== undefined && state.stage.name.text !== '' && (
+          <p className="pt-1 font-mono text-sm text-ink-muted" data-testid="stage-name">
+            {t('stage.name', { name: state.stage.name.text })}
+          </p>
+        )}
+        {body}
+      </main>
+    </div>
+  )
+}

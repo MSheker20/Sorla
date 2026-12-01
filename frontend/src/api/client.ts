@@ -1,0 +1,345 @@
+import { clearSession, getToken, setSession, type SessionRole } from './session'
+import type {
+  ApiEnvelope,
+  DisplayState,
+  HostActionResponse,
+  HostAnswerResponse,
+  HostCompetition,
+  HostTeamCard,
+  HostLoginResponse,
+  HostPublicInfo,
+  HostState,
+  PlayAnswerResponse,
+  PlayJoinResponse,
+  PlayState,
+  ScoreEvent,
+} from './types'
+
+export const API_BASE = '/api/v1'
+
+/** Sunucu hata kodu (`errors.<kod>` çeviri anahtarı) + HTTP durumu. status 0 = ağ hatası. */
+export class ApiError extends Error {
+  readonly code: string
+  readonly status: number
+  /** 423/429 yanıtlarındaki Retry-After (sn). */
+  readonly retryAfterSec: number | null
+  /** Hata yanıtındaki ek alanlar (`data` nesnesi ve zarfın bilinmeyen üst düzey alanları; ör. already_answered `option_id`). */
+  readonly details: Readonly<Record<string, unknown>> | null
+
+  constructor(
+    code: string,
+    status: number,
+    retryAfterSec: number | null = null,
+    details: Readonly<Record<string, unknown>> | null = null,
+  ) {
+    super(code)
+    this.name = 'ApiError'
+    this.code = code
+    this.status = status
+    this.retryAfterSec = retryAfterSec
+    this.details = details
+  }
+}
+
+export function isApiError(value: unknown): value is ApiError {
+  return value instanceof ApiError
+}
+
+export interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  body?: unknown
+  query?: Record<string, string | number | undefined>
+  /** Hangi rolün tokenı gönderilir; yoksa kimliksiz istek. */
+  auth?: SessionRole
+  signal?: AbortSignal
+}
+
+function buildUrl(path: string, query: RequestOptions['query']): string {
+  if (!query) return `${API_BASE}${path}`
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined) params.set(key, String(value))
+  }
+  const qs = params.toString()
+  return qs === '' ? `${API_BASE}${path}` : `${API_BASE}${path}?${qs}`
+}
+
+function parseRetryAfter(res: Response): number | null {
+  const raw = res.headers.get('Retry-After')
+  if (raw === null) return null
+  const n = Number(raw)
+  return Number.isFinite(n) && n >= 0 ? n : null
+}
+
+function fallbackCode(status: number): string {
+  if (status === 429) return 'rate_limited'
+  if (status >= 500) return 'internal_error'
+  return 'unknown'
+}
+
+/** Hata zarfından ek alanlar: önce üst düzey (success/error/data hariç), sonra `data` nesnesi (öncelikli). */
+function errorDetails(body: Record<string, unknown>): Record<string, unknown> | null {
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(body)) {
+    if (k !== 'success' && k !== 'error' && k !== 'data') out[k] = v
+  }
+  const data = body.data
+  if (typeof data === 'object' && data !== null && !Array.isArray(data)) Object.assign(out, data)
+  return Object.keys(out).length > 0 ? out : null
+}
+
+/**
+ * Zarfı çözer. Başarıda `data`, hatada ApiError(code, status) fırlatır.
+ * Gövdesi JSON olmayan ya da zarfsız yanıt `unknown`/`internal_error` olur.
+ */
+export async function decodeEnvelope<T>(res: Response): Promise<T> {
+  const retryAfter = parseRetryAfter(res)
+  let text: string
+  try {
+    text = await res.text()
+  } catch {
+    throw new ApiError('network_error', 0)
+  }
+  let json: unknown = undefined
+  if (text !== '') {
+    try {
+      json = JSON.parse(text)
+    } catch {
+      json = undefined
+    }
+  }
+  if (typeof json === 'object' && json !== null && 'success' in json) {
+    const env = json as ApiEnvelope<T>
+    if (env.success) {
+      if (!res.ok) throw new ApiError(fallbackCode(res.status), res.status, retryAfter)
+      return env.data
+    }
+    const code = typeof env.error === 'string' && env.error !== '' ? env.error : fallbackCode(res.status)
+    throw new ApiError(code, res.status, retryAfter, errorDetails(json))
+  }
+  throw new ApiError(fallbackCode(res.status), res.status, retryAfter)
+}
+
+export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  let tokenSent = false
+  if (opts.auth) {
+    const token = getToken(opts.auth)
+    if (token !== null) {
+      headers.Authorization = `Bearer ${token}`
+      tokenSent = true
+    }
+  }
+  const init: RequestInit = { method: opts.method ?? 'GET', headers, cache: 'no-store' }
+  if (opts.body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    init.body = JSON.stringify(opts.body)
+  }
+  if (opts.signal) init.signal = opts.signal
+
+  let res: Response
+  try {
+    res = await fetch(buildUrl(path, opts.query), init)
+  } catch (err) {
+    if (opts.signal?.aborted === true) throw err
+    throw new ApiError('network_error', 0)
+  }
+  try {
+    return await decodeEnvelope<T>(res)
+  } catch (err) {
+    // 401: token geçersiz; oturum kapanır (CODING_RULES 7.3).
+    if (err instanceof ApiError && err.status === 401 && tokenSent && opts.auth) clearSession(opts.auth)
+    throw err
+  }
+}
+
+/** Yazma isteklerinin idempotency kimliği. */
+export function newRequestId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+// ---- Play (PC §8.10) ----
+
+/** Grup koduyla katılır; token oturuma yazılır. Kod normalleştirmesi sunucudadır. */
+export async function playJoin(code: string, label?: string, signal?: AbortSignal): Promise<PlayJoinResponse> {
+  const body: { code: string; label?: string } = { code }
+  if (label !== undefined && label !== '') body.label = label
+  const opts: RequestOptions = { method: 'POST', body }
+  if (signal) opts.signal = signal
+  const res = await apiRequest<PlayJoinResponse>('/play/join', opts)
+  setSession('play', res.player_token, res.competition.id)
+  return res
+}
+
+export function getPlayState(lang?: string, signal?: AbortSignal): Promise<PlayState> {
+  const opts: RequestOptions = { auth: 'play', query: { lang } }
+  if (signal) opts.signal = signal
+  return apiRequest<PlayState>('/play/state', opts)
+}
+
+export function postPlayAnswer(sqId: string, optionId: string, requestId: string = newRequestId()): Promise<PlayAnswerResponse> {
+  return apiRequest<PlayAnswerResponse>('/play/answers', {
+    method: 'POST',
+    auth: 'play',
+    body: { sq_id: sqId, option_id: optionId, request_id: requestId },
+  })
+}
+
+/** Cihazı iptal eder ve yerel oturumu siler (sunucu hatası olsa da yerel oturum kapanır). */
+export async function playLeave(): Promise<void> {
+  try {
+    await apiRequest<Record<string, never>>('/play/session', { method: 'DELETE', auth: 'play' })
+  } finally {
+    clearSession('play')
+  }
+}
+
+// ---- Display (PC §8.11) ----
+
+/** Display anahtarı (`#k=`) Bearer token'dır; ayrı bağlanma ucu yoktur. Doğrulamak için durum çekilir. */
+export async function displayConnect(key: string, signal?: AbortSignal): Promise<DisplayState> {
+  setSession('display', key)
+  try {
+    return await getDisplayState(signal)
+  } catch (err) {
+    clearSession('display')
+    throw err
+  }
+}
+
+export function getDisplayState(signal?: AbortSignal): Promise<DisplayState> {
+  const opts: RequestOptions = { auth: 'display' }
+  if (signal) opts.signal = signal
+  return apiRequest<DisplayState>('/display/state', opts)
+}
+
+// ---- Host (PC §8.8, §8.9) ----
+
+export function getHostPublic(competitionId: string, signal?: AbortSignal): Promise<HostPublicInfo> {
+  const opts: RequestOptions = {}
+  if (signal) opts.signal = signal
+  return apiRequest<HostPublicInfo>(`/host/competitions/${encodeURIComponent(competitionId)}/public`, opts)
+}
+
+/** PIN ile host oturumu açar; token oturuma yazılır. 423 `pin_locked` için ApiError.retryAfterSec. */
+export async function hostLogin(competitionId: string, pin: string, label?: string): Promise<HostLoginResponse> {
+  const body: { competition_id: string; pin: string; label?: string } = { competition_id: competitionId, pin }
+  if (label !== undefined && label !== '') body.label = label
+  const res = await apiRequest<HostLoginResponse>('/host/sessions', { method: 'POST', body })
+  setSession('host', res.host_token, competitionId)
+  return res
+}
+
+export async function hostLogout(): Promise<void> {
+  try {
+    await apiRequest<Record<string, never>>('/host/sessions/current', { method: 'DELETE', auth: 'host' })
+  } finally {
+    clearSession('host')
+  }
+}
+
+export function getHostCompetition(signal?: AbortSignal): Promise<HostCompetition> {
+  const opts: RequestOptions = { auth: 'host' }
+  if (signal) opts.signal = signal
+  return apiRequest<HostCompetition>('/host/competition', opts)
+}
+
+export function getHostTeamCards(signal?: AbortSignal): Promise<HostTeamCard[]> {
+  const opts: RequestOptions = { auth: 'host' }
+  if (signal) opts.signal = signal
+  return apiRequest<HostTeamCard[]>('/host/team-cards', opts)
+}
+
+export function getHostState(signal?: AbortSignal): Promise<HostState> {
+  const opts: RequestOptions = { auth: 'host' }
+  if (signal) opts.signal = signal
+  return apiRequest<HostState>('/host/game/state', opts)
+}
+
+export function hostStartSession(stageId: string, requestId: string = newRequestId()): Promise<HostState> {
+  return apiRequest<HostState>('/host/game/sessions', {
+    method: 'POST',
+    auth: 'host',
+    body: { stage_id: stageId, request_id: requestId },
+  })
+}
+
+export function hostAction(
+  sessionId: string,
+  action: string,
+  fromVersion: number,
+  params: Record<string, unknown> = {},
+  requestId: string = newRequestId(),
+): Promise<HostActionResponse> {
+  return apiRequest<HostActionResponse>(
+    `/host/game/${encodeURIComponent(sessionId)}/actions/${encodeURIComponent(action)}`,
+    { method: 'POST', auth: 'host', body: { ...params, from_version: fromVersion, request_id: requestId } },
+  )
+}
+
+export function hostSubmitAnswer(
+  sessionId: string,
+  input: { sqId: string; teamId: string; optionId: string },
+  requestId: string = newRequestId(),
+): Promise<HostAnswerResponse> {
+  return apiRequest<HostAnswerResponse>(`/host/game/${encodeURIComponent(sessionId)}/answers`, {
+    method: 'POST',
+    auth: 'host',
+    body: { sq_id: input.sqId, team_id: input.teamId, option_id: input.optionId, request_id: requestId },
+  })
+}
+
+/** Grubun cevabını siler (PC §8.9). Gövde DELETE ile gönderilir; `sq_id` zorunlu. */
+export function hostDeleteAnswer(
+  sessionId: string,
+  input: { sqId: string; teamId: string; reason?: string },
+): Promise<Record<string, never>> {
+  const body: Record<string, unknown> = { sq_id: input.sqId }
+  if (input.reason !== undefined && input.reason !== '') body.reason = input.reason
+  return apiRequest<Record<string, never>>(
+    `/host/game/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(input.teamId)}`,
+    { method: 'DELETE', auth: 'host', body },
+  )
+}
+
+export function hostScoreAdjust(
+  sessionId: string,
+  input: { teamId: string; delta: number; reason: string; sqId?: string },
+  requestId: string = newRequestId(),
+): Promise<ScoreEvent> {
+  const body: Record<string, unknown> = {
+    team_id: input.teamId,
+    delta: input.delta,
+    reason: input.reason,
+    request_id: requestId,
+  }
+  if (input.sqId !== undefined) body.sq_id = input.sqId
+  return apiRequest<ScoreEvent>(`/host/game/${encodeURIComponent(sessionId)}/score-adjustments`, {
+    method: 'POST',
+    auth: 'host',
+    body,
+  })
+}
+
+export function hostScoreReverse(
+  sessionId: string,
+  eventId: string,
+  reason: string,
+  requestId: string = newRequestId(),
+): Promise<ScoreEvent> {
+  return apiRequest<ScoreEvent>(
+    `/host/game/${encodeURIComponent(sessionId)}/score-events/${encodeURIComponent(eventId)}/reverse`,
+    { method: 'POST', auth: 'host', body: { reason, request_id: requestId } },
+  )
+}
+
+export function getHostScoreEvents(sessionId: string, signal?: AbortSignal): Promise<ScoreEvent[]> {
+  const opts: RequestOptions = { auth: 'host' }
+  if (signal) opts.signal = signal
+  return apiRequest<ScoreEvent[]>(`/host/game/${encodeURIComponent(sessionId)}/score-events`, opts)
+}

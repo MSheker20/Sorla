@@ -1,0 +1,191 @@
+import type { HostState, LocalizedText, Text } from '@/api/types'
+
+/** Host'un tetikleyebildiği durum geçişleri (PC §4.3). Parametreli yardımcı eylemler (add_time vb.) ayrıdır. */
+export type ControlId =
+  | 'show_question'
+  | 'start_timer'
+  | 'pause'
+  | 'resume'
+  | 'close'
+  | 'reveal'
+  | 'show_scoreboard'
+  | 'end_stage'
+  | 'reopen_stage'
+  | 'finalize'
+  | 'skip'
+  | 'reopen'
+  | 'abort'
+
+export interface ControlSpec {
+  id: ControlId
+  /** Durum makinesinin önerdiği sonraki geçiş (DESIGN §5.2: her an tek birincil). */
+  primary: boolean
+}
+
+/** `HostState` izinli eylem listesi vermez; liste PC §4.3 geçiş tablosundan türetilir. */
+export function availableControls(state: HostState): ControlSpec[] {
+  const session = state.session
+  if (session === null) return []
+  const c = (id: ControlId, primary = false): ControlSpec => ({ id, primary })
+  const hasNext = state.next_question !== undefined
+  switch (session.status) {
+    case 'lobby':
+      return [c('show_question', true), c('abort')]
+    case 'question_shown':
+      return [c('start_timer', true), c('skip'), c('abort')]
+    case 'answering':
+      return [c('close', true), c('pause'), c('reveal'), c('skip'), c('abort')]
+    case 'paused':
+      return [c('resume', true), c('close'), c('reveal'), c('skip'), c('abort')]
+    case 'locked':
+      return [c('reveal', true), c('reopen'), c('skip'), c('abort')]
+    case 'revealed':
+      return [
+        c('show_scoreboard', true),
+        ...(hasNext ? [c('show_question')] : []),
+        c('end_stage'),
+        c('abort'),
+      ]
+    case 'scoreboard':
+      return hasNext
+        ? [c('show_question', true), c('end_stage'), c('abort')]
+        : [c('end_stage', true), c('abort')]
+    case 'stage_results':
+      return [c('finalize', true), c('reopen_stage'), c('abort')]
+    default:
+      return []
+  }
+}
+
+export function isTerminalStatus(status: string): boolean {
+  return status === 'finished' || status === 'aborted'
+}
+
+/** Açık (sonlanmamış) oturum var mı. */
+export function hasLiveSession(state: HostState | undefined): boolean {
+  return state?.session != null && !isTerminalStatus(state.session.status)
+}
+
+export function canAddTime(status: string): boolean {
+  return status === 'answering' || status === 'paused'
+}
+
+/** Cevap yazma/override penceresi (PC §4.1, §4.7): `question_shown` ve sonrası dışlanır. */
+export function canEditAnswers(status: string): boolean {
+  return status === 'answering' || status === 'paused' || status === 'locked'
+}
+
+export const MAX_EXTENSION_SEC = 300
+
+/** İstenen dillerden ilk dolu olanı, yoksa herhangi bir dolu değeri döner. */
+export function pickText(text: LocalizedText | null | undefined, locales: readonly string[]): string {
+  if (!text) return ''
+  for (const l of locales) {
+    const v = text[l]
+    if (typeof v === 'string' && v !== '') return v
+  }
+  return Object.values(text).find((v) => v !== '') ?? ''
+}
+
+/** `Text | LocalizedText | string` biçimli başlıkları çözer. */
+export function resolveTitle(title: Text | LocalizedText | string, locales: readonly string[]): string {
+  if (typeof title === 'string') return title
+  if (typeof title.text === 'string' && typeof title.locale === 'string') return title.text
+  return pickText(title as LocalizedText, locales)
+}
+
+/** mm:ss; kalan saniye yukarı yuvarlanır. */
+export function formatClock(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000))
+  const m = Math.floor(total / 60)
+  const s = total % 60
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}
+
+// ---- Ayar / düzeltme eylemleri (PC §4.3) ----
+
+/** `set_players_enabled`: lobby, revealed, scoreboard. */
+export function canSetPlayersEnabled(status: string): boolean {
+  return status === 'lobby' || status === 'revealed' || status === 'scoreboard'
+}
+
+/** `set_locale`: answering/paused/locked iken 409 `not_allowed_during_answering`. */
+export function canSetLocale(status: string): boolean {
+  return ['lobby', 'question_shown', 'revealed', 'scoreboard', 'stage_results'].includes(status)
+}
+
+/** `void_question` ve `rekey`: revealed bir soru; revealed, scoreboard, stage_results. */
+export function canCorrectQuestion(state: HostState): boolean {
+  const s = state.session
+  const q = state.question
+  if (s === null || q === undefined) return false
+  return ['revealed', 'scoreboard', 'stage_results'].includes(s.status) && q.status === 'revealed'
+}
+
+/** HostState içerik dili listesi taşımaz; soru/şık metinlerinde dolu olan dillerden türetilir. */
+export function contentLocalesOf(state: HostState): string[] {
+  const out = new Set<string>()
+  const add = (t: LocalizedText | null | undefined): void => {
+    if (!t) return
+    for (const [k, v] of Object.entries(t)) if (typeof v === 'string' && v !== '') out.add(k)
+  }
+  add(state.question?.text)
+  for (const o of state.question?.options ?? []) add(o.text)
+  for (const tm of state.teams) add(tm.name)
+  if (state.session) out.add(state.session.content_locale)
+  return [...out].sort()
+}
+
+// ---- Klavye kısayolları (DESIGN §5.2) ----
+
+export type ShortcutAction = { kind: 'control'; id: ControlId } | { kind: 'add_time'; seconds: number }
+
+export const SHORTCUT_ADD_SECONDS = 10
+
+/**
+ * Tuş → eylem. Yalnızca o an izinli geçişler döner. Tehlikeli eylemler (reveal, abort, skip, finalize)
+ * ve onay isteyenler kısayolsuzdur. `key`: KeyboardEvent.key (küçük harfe çevrilir).
+ */
+export function shortcutFor(state: HostState, key: string): ShortcutAction | null {
+  const session = state.session
+  if (session === null) return null
+  const k = key.length === 1 ? key.toLowerCase() : key
+  const allowed = new Set(availableControls(state).map((c) => c.id))
+  const control = (id: ControlId): ShortcutAction | null => (allowed.has(id) ? { kind: 'control', id } : null)
+  switch (k) {
+    case ' ':
+      switch (session.status) {
+        case 'lobby':
+          return control('show_question')
+        case 'question_shown':
+          return control('start_timer')
+        case 'answering':
+          return control('pause')
+        case 'paused':
+          return control('resume')
+        case 'revealed':
+          return control('show_scoreboard')
+        case 'scoreboard':
+          return control('show_question') ?? control('end_stage')
+        default:
+          return null
+      }
+    case 'l':
+      return control('close')
+    case 'n':
+      return control('show_question')
+    case 's':
+      return control('show_scoreboard')
+    case 't':
+      return canAddTime(session.status) ? { kind: 'add_time', seconds: SHORTCUT_ADD_SECONDS } : null
+    default:
+      return null
+  }
+}
+
+/** Tuş basışı bir etkileşimli öğeye (ya da düzenlenebilir alana) geldiyse kısayol çalışmaz. */
+export function isInteractiveTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  return target.closest('input, textarea, select, button, a[href], summary, [role="button"], [role="switch"], [role="dialog"], [role="alertdialog"]') !== null
+}

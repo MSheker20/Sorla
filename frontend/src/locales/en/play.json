@@ -1,0 +1,77 @@
+{
+  "title": "Team screen",
+  "join": {
+    "heading": "Enter your team code",
+    "label": "Team code",
+    "hint": "Type the 8-character code from your printed card or scan the QR on it.",
+    "submit": "Join",
+    "submitting": "Joining…",
+    "joining": "Joining your team…",
+    "invalid_hint": "Check the code or scan the QR on your card again."
+  },
+  "revoked": {
+    "title": "This device's session has ended.",
+    "body": "Enter the new code."
+  },
+  "identity": {
+    "points": "pts"
+  },
+  "waiting": {
+    "lobby": "Waiting for a question",
+    "no_session": "Waiting for a session"
+  },
+  "chip": {
+    "not_started": "Timer not started",
+    "paused": "Paused",
+    "host_entering": "The host enters the answer"
+  },
+  "question": {
+    "progress": "Question {{ordinal}} / {{total}}",
+    "explanation": "Explanation"
+  },
+  "timer": {
+    "label": "Time left"
+  },
+  "option": {
+    "group": "Answer options",
+    "selected": "Your answer",
+    "correct": "Correct answer",
+    "wrong": "Your wrong answer"
+  },
+  "banner": {
+    "sending": "Sending…",
+    "locked": "Your answer is received and locked",
+    "other_device": "Your team's answer came from another device",
+    "time_up": "Time is up. Waiting for the result",
+    "no_answer": "You did not answer this question"
+  },
+  "result": {
+    "correct": "CORRECT",
+    "wrong": "Wrong",
+    "delta": "{{value}} pts",
+    "no_points": "No points on this question"
+  },
+  "rank": {
+    "label": "Your rank",
+    "position": "{{rank}} / {{count}}",
+    "points": "{{total}} pts",
+    "list": "Standings"
+  },
+  "stage": {
+    "results_title": "Stage over. Waiting for the result",
+    "not_final": "Standings are not final yet.",
+    "finished_title": "Stage result",
+    "name": "Stage: {{name}}"
+  },
+  "aborted": {
+    "title": "Session ended"
+  },
+  "disabled": {
+    "title": "Answer entry is off. The host takes the answers."
+  },
+  "connection": {
+    "lost": "Connection lost. Reconnecting…",
+    "host_waiting": "Waiting for the host connection"
+  },
+  "loading": "Loading status…"
+}

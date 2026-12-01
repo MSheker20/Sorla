@@ -1,0 +1,68 @@
+import type { HostQuestion, HostState, HostTeam } from '@/api/types'
+
+export const COMP_ID = '11111111-1111-4111-8111-111111111111'
+
+export function makeTeam(n: number, over: Partial<HostTeam> = {}): HostTeam {
+  return {
+    id: `team-id-${String(n)}`,
+    number: n,
+    name: { tr: `Grup ${String(n)}`, en: `Team ${String(n)}` },
+    color: `team-${String(n)}`,
+    shape: 'circle',
+    fill: 'solid',
+    status: 'active',
+    connected_devices: 1,
+    answer: null,
+    total: 0,
+    question_delta: 0,
+    rank: n,
+    ...over,
+  }
+}
+
+export function makeQuestion(over: Partial<HostQuestion> = {}): HostQuestion {
+  return {
+    sq_id: 'sq-1',
+    question_id: 'q-1',
+    ordinal: 1,
+    total: 3,
+    status: 'shown',
+    answer_mode: 'players',
+    points: 10,
+    time_limit_sec: 30,
+    text: { tr: 'İlk matbaa nerede kuruldu?', en: 'Where was the first press?' },
+    passage: { tr: '', en: '' },
+    explanation: { tr: '', en: '' },
+    options: [
+      { id: 'opt-a', label: 'A', text: { tr: 'İstanbul', en: 'Istanbul' }, is_correct: false },
+      { id: 'opt-b', label: 'B', text: { tr: 'Gizli doğru', en: 'Secret correct' }, is_correct: true },
+    ],
+    correct_option_id: 'opt-b',
+    extension_seconds_used: 0,
+    ...over,
+  }
+}
+
+export function makeState(status: string, over: Partial<HostState> = {}): HostState {
+  return {
+    server_now: '2026-12-01T10:00:00.000Z',
+    session: {
+      id: 'sess-1',
+      stage_id: 'stage-1',
+      status,
+      version: 7,
+      rev: 9,
+      content_locale: 'tr',
+      players_enabled: true,
+      deadline_at: null,
+      remaining_ms: status === 'answering' ? 20_000 : null,
+      host_connected: true,
+      last_transition: null,
+    },
+    question: status === 'lobby' ? undefined : makeQuestion(),
+    next_question: { question_id: 'q-2', text: { tr: 'Sonraki', en: 'Next' }, correct_option_id: null },
+    teams: [makeTeam(1), makeTeam(2)],
+    option_counts: {},
+    ...over,
+  }
+}

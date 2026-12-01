@@ -1,0 +1,155 @@
+# Sorla web (nginx-unprivileged). ${API_TARGET} açılışta ortam değişkeninden doldurulur (örn. http://api:8080).
+# Başvuru: docs/DEPLOY.md §8, docs/PROJECT_CONTEXT.md §9.6 / §9.8.
+# TUZAK: bir location kendi add_header'ını tanımlarsa sunucu düzeyindeki başlıklar o blokta UYGULANMAZ;
+# bu yüzden /assets/, /uploads/ ve SSE bloklarında gerekli başlıklar yeniden yazılır.
+
+# Parmak izli dosyalar uzun önbelleğe alınır; HTML ve API yanıtları alınmaz.
+map $uri $cache_control {
+    ~^/assets/ "public, max-age=31536000, immutable";
+    default    "no-cache";
+}
+
+# Grup kodu ve display anahtarı URL'de DEĞİL fragment'tedir (/play#c=, /display#k=); sunucuya gitmez.
+# Gövdeler ve Authorization başlığı loglanmaz. Yine de katılım ve host oturumu istekleri erişim logundan çıkarılır.
+map $request_uri $loggable {
+    ~^/api/v1/(play/join|host/sessions)(\?|$) 0;
+    default                                    1;
+}
+
+# TLS dış proxy'de biter; X-Forwarded-Proto'yu ilet, yoksa kendi şemasını kullan.
+map $http_x_forwarded_proto $fwd_proto {
+    default $http_x_forwarded_proto;
+    ""      $scheme;
+}
+
+server {
+    listen 5173;
+    server_name _;
+    root /usr/share/nginx/html;
+    server_tokens off;
+    access_log /var/log/nginx/access.log main if=$loggable;
+
+    # Gerçek istemci IP'si yalnızca güvenilen proxy ağından gelen X-Forwarded-For'dan alınır (API TRUSTED_PROXIES ile aynı mantık).
+    set_real_ip_from 172.16.0.0/12;
+    set_real_ip_from 127.0.0.1;
+    real_ip_header X-Forwarded-For;
+    real_ip_recursive on;
+
+    # Varsayılan gövde sınırı 64 KiB; yalnızca yükleme rotası 12 MiB.
+    client_max_body_size 64k;
+
+    # --- Güvenlik başlıkları (PC §9.8) ---
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
+    add_header Cross-Origin-Opener-Policy same-origin always;
+    # HSTS: TLS bu konteynerin DIŞINDA (host proxy / CDN) sonlanır; başlığı orada ekle (DEPLOY §8 madde 5, §14 madde 15).
+    # PC değeri: max-age=31536000; includeSubDomains. Burada açılacaksa:
+    # add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header Cache-Control $cache_control always;
+
+    # gzip yalnızca statik dosyalara. JSON ve text/event-stream listede YOK (SSE tamponlanır, BREACH).
+    gzip on;
+    gzip_comp_level 6;
+    gzip_min_length 1024;
+    gzip_proxied any;
+    gzip_vary on;
+    gzip_types text/css application/javascript text/javascript application/manifest+json;
+
+    # Geliştirme uçları dışarıya kapalı. Regex bloklar sırayla denenir: bu, API bloklarından ÖNCE kalmalı.
+    location ~* ^/api/v1/dev(/|$) {
+        return 404;
+    }
+
+    # Yükleme: yalnızca bu rota 12 MiB (API sınırı 12 MiB + 64 KiB multipart zarfı kendi içinde uygulanır). Timeout SSE'den ayrı.
+    location ~ ^/api/v1/media$ {
+        client_max_body_size 12m;
+        proxy_pass ${API_TARGET};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $fwd_proto;
+        proxy_request_buffering off;
+        proxy_read_timeout 60s;
+        proxy_send_timeout 60s;
+    }
+
+    # SSE: tamponlama ve gzip kapalı, uzun okuma zaman aşımı (sunucu 20 sn'de bir ping yollar, akış en çok ~10 dk).
+    # Regex, `host/game` gibi iki segmentli yolları da eşler.
+    location ~ ^/api/v1/(host/game|display|play)/events$ {
+        proxy_pass ${API_TARGET};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Connection "";
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $fwd_proto;
+        proxy_buffering off;
+        proxy_cache off;
+        gzip off;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+        # add_header bu blokta tanımlandığı için sunucu başlıkları yeniden yazılır.
+        add_header X-Accel-Buffering no always;
+        add_header Cache-Control "no-cache" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
+        add_header Cross-Origin-Opener-Policy same-origin always;
+    }
+
+    # Kalan API: kısa zaman aşımı, 64 KiB gövde (sunucu düzeyi). Başlıklar sunucudan miras alınır.
+    location /api/ {
+        proxy_pass ${API_TARGET};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $fwd_proto;
+        proxy_read_timeout 30s;
+    }
+
+    location = /health {
+        proxy_pass ${API_TARGET};
+        proxy_set_header Host $host;
+        proxy_read_timeout 10s;
+    }
+    location = /health/ready {
+        proxy_pass ${API_TARGET};
+        proxy_set_header Host $host;
+        proxy_read_timeout 10s;
+    }
+
+    # Medya: volume sorla_uploads:/uploads:ro. Dosya adları rastgele 32 hex olduğundan içerik değişmez.
+    # Yalnızca bu blok kendi başlıklarını ekler; genel CSP burada geçerli DEĞİLDİR.
+    location /uploads/ {
+        alias /uploads/;
+        autoindex off;
+        limit_except GET { deny all; }
+        types {
+            image/jpeg  jpg jpeg;
+            image/png   png;
+            audio/mpeg  mp3;
+            audio/ogg   ogg;
+            audio/wav   wav;
+            audio/mp4   m4a;
+            font/woff2  woff2;
+        }
+        default_type application/octet-stream;
+        gzip off;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Content-Security-Policy "default-src 'none'; sandbox" always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Cross-Origin-Opener-Policy same-origin always;
+    }
+
+    location /assets/ {
+        try_files $uri =404;
+    }
+
+    # SPA: bilinmeyen yollar index.html'e düşer (no-cache).
+    location / {
+        try_files $uri /index.html;
+    }
+}

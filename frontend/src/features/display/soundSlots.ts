@@ -1,0 +1,101 @@
+import type { DisplayState } from '@/api/types'
+
+import { stageOf } from './derive'
+
+/** DESIGN §7.1: 13 ses yuvası. Anahtardaki `-` tema varlığında `_` olur (`sound_tick_end`). */
+export const SOUND_SLOTS = [
+  'join',
+  'question',
+  'start',
+  'tick',
+  'tick-end',
+  'lock',
+  'answer',
+  'correct',
+  'wrong',
+  'board',
+  'stage',
+  'final',
+  'offline',
+] as const
+export type SoundSlot = (typeof SOUND_SLOTS)[number]
+
+/** Yuva → `theme.assets` anahtarı. */
+export function slotAssetKey(slot: SoundSlot): string {
+  return `sound_${slot.replace('-', '_')}`
+}
+
+/** Geçişleri karşılaştırmak için durumdan çıkarılan hafif özet. */
+export interface SoundSnapshot {
+  status: string
+  version: number
+  stageOrdinal: number | null
+  connectedCount: number
+  answeredCount: number
+  /** `revealed`'da en az bir grup doğru şıkkı seçti mi. */
+  anyCorrect: boolean
+  finalStage: boolean
+}
+
+export function snapshotOf(state: DisplayState): SoundSnapshot | null {
+  const session = state.session
+  if (session === null) return null
+  const correctId = state.question?.correct_option_id
+  const stage = stageOf(state)
+  return {
+    status: session.status,
+    version: session.version,
+    stageOrdinal: stage?.ordinal ?? null,
+    connectedCount: state.teams.filter((team) => team.connected === true).length,
+    answeredCount: state.teams.filter((team) => team.answered === true).length,
+    anyCorrect: correctId !== undefined && state.teams.some((team) => team.option_id === correctId),
+    finalStage: stage?.isLast === true,
+  }
+}
+
+/**
+ * İki özet arasındaki geçişin çalacağı yuvalar. Yalnızca ileri geçişlerde (daha yeni `version`)
+ * ve durum/sayı gerçekten değiştiğinde çalar; yeniden bağlanmada geriye dönük ses yoktur (DESIGN §7.2).
+ * `paused`, `aborted` ve `host_connected: false` için ses yoktur.
+ */
+export function detectSlots(prev: SoundSnapshot | null, next: SoundSnapshot | null): SoundSlot[] {
+  if (prev === null || next === null) return []
+  if (next.version < prev.version) return []
+  const out: SoundSlot[] = []
+  const entered = next.status !== prev.status
+
+  if (next.status === 'lobby' && next.connectedCount > prev.connectedCount && prev.status === 'lobby') {
+    out.push('join')
+  }
+  if (next.status === 'lobby' && entered && prev.stageOrdinal !== null && next.stageOrdinal !== prev.stageOrdinal) {
+    out.push('stage')
+  }
+  if (!entered) {
+    if (next.status === 'answering' && next.answeredCount > prev.answeredCount) out.push('answer')
+    return out
+  }
+  switch (next.status) {
+    case 'question_shown':
+      out.push('question')
+      break
+    case 'answering':
+      out.push('start')
+      break
+    case 'locked':
+      out.push('lock')
+      break
+    case 'revealed':
+      out.push(next.anyCorrect ? 'correct' : 'wrong')
+      break
+    case 'scoreboard':
+    case 'stage_results':
+      out.push('board')
+      break
+    case 'finished':
+      out.push(next.finalStage ? 'final' : 'stage')
+      break
+    default:
+      break
+  }
+  return out
+}

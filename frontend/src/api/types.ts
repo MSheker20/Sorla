@@ -1,0 +1,391 @@
+// backend/internal/dto/{common,play,display,host}.go ile birebir JSON şekilleri.
+// Go `omitempty` / işaretçi alanları: anahtar yoksa `?`, null gelebiliyorsa `| null`.
+// Doğru cevap alanları (correct_option_id, explanation) play/display'de yalnızca revealed iken gelir.
+
+export type Uuid = string
+/** ISO-8601 zaman damgası (RFC 3339). */
+export type Timestamp = string
+export type Locale = string
+
+/** Çözümlenmiş çok dilli metin (PC §3.1). */
+export interface Text {
+  text: string
+  locale: Locale
+}
+
+/** Ham çok dilli metin; yalnızca host görür. */
+export type LocalizedText = Record<Locale, string>
+
+export interface Theme {
+  /** Sunucuda json.RawMessage; şekli tema şemasına bağlıdır, tüketici daraltır. */
+  colors: Record<string, unknown> | null
+  font_family: string
+  assets: Record<string, string>
+}
+
+// ---- Ortak ----
+
+export interface ScoreRow {
+  team_id: Uuid
+  number: number
+  name: Text
+  color: string
+  shape: string
+  fill: string
+  total: number
+  rank: number
+}
+
+// ---- Play ----
+
+export interface PlayTeam {
+  id: Uuid
+  number?: number
+  name: Text
+  color: string
+  shape: string
+  fill: string
+  logo_url?: string
+}
+
+/** Etap adı, sırası ve toplam etap sayısı; açık oturum yokken (`no_session`) alan gelmez. */
+export interface PlayStage {
+  name: Text
+  ordinal: number
+  stage_count: number
+}
+
+export interface PlaySession {
+  status: string
+  version: number
+  rev: number
+  deadline_at: Timestamp | null
+  remaining_ms: number | null
+  host_connected: boolean
+  players_disabled?: boolean
+  content_locale: Locale
+  ordinal: number
+  total_questions: number
+  /** Sorunun süre sınırı (ms); soru yokken null. */
+  time_limit_ms: number | null
+}
+
+export interface PlayOption {
+  id: Uuid
+  label: string
+  text: Text
+}
+
+export interface PlayQuestion {
+  sq_id: Uuid
+  ordinal: number
+  total: number
+  text: Text
+  passage?: Text
+  image_url?: string
+  options: PlayOption[]
+  can_answer: boolean
+  /** Yalnızca revealed. */
+  correct_option_id?: Uuid
+  /** Yalnızca revealed. */
+  explanation?: Text
+}
+
+export interface PlayAnswer {
+  option_id: Uuid
+  accepted_at: Timestamp
+  /** Yalnızca revealed. */
+  correct?: boolean
+}
+
+export interface PlayState {
+  server_now: Timestamp
+  team: PlayTeam
+  session: PlaySession | null
+  stage?: PlayStage
+  question?: PlayQuestion
+  my_answer: PlayAnswer | null
+  /** Yalnızca revealed. */
+  my_delta?: number
+  scoreboard: ScoreRow[]
+  available_locales: Locale[]
+  theme?: Theme
+}
+
+export interface PlayAnswerResponse {
+  option_id: Uuid
+  accepted_at: Timestamp
+}
+
+export interface PlayJoinResponse {
+  player_token: string
+  team: {
+    id: Uuid
+    name: Text | LocalizedText
+    color: string
+    shape: string
+    fill: string
+    logo_url?: string
+  }
+  competition: { id: Uuid; title: Text | LocalizedText | string }
+}
+
+// ---- Display ----
+
+export interface DisplaySession {
+  status: string
+  version: number
+  rev: number
+  deadline_at: Timestamp | null
+  remaining_ms: number | null
+  host_connected: boolean
+  content_locale: Locale
+  ordinal: number
+  total_questions: number
+  time_limit_ms: number | null
+}
+
+export interface DisplayStage {
+  name: LocalizedText | Text | string
+  ordinal: number
+  stage_count: number
+  advance_count: number | null
+  carry_in: boolean
+  is_last: boolean
+  tie_pending: boolean
+}
+
+export interface DisplayOption {
+  id: Uuid
+  label: string
+  text: Text
+  audio_url?: string
+}
+
+export interface DisplayQuestion {
+  sq_id: Uuid
+  ordinal: number
+  total: number
+  text: Text
+  passage?: Text
+  image_url?: string
+  audio_url?: string
+  options: DisplayOption[]
+  /** Yalnızca revealed. */
+  correct_option_id?: Uuid
+  /** Yalnızca revealed. */
+  explanation?: Text
+}
+
+export interface DisplayTeam {
+  id: Uuid
+  number: number
+  name: Text
+  color: string
+  shape: string
+  fill: string
+  logo_url?: string
+  total: number
+  rank: number
+  /** Yalnızca lobby. */
+  connected?: boolean
+  /** Yalnızca answering/paused/locked/revealed. */
+  answered?: boolean
+  /** Yalnızca revealed. */
+  option_id?: Uuid
+  question_delta?: number
+}
+
+export interface DisplayState {
+  server_now: Timestamp
+  session: DisplaySession | null
+  stage?: DisplayStage
+  question?: DisplayQuestion
+  teams: DisplayTeam[]
+  /** Yalnızca revealed. */
+  option_counts?: Record<string, number>
+  theme?: Theme
+}
+
+// ---- Host ----
+
+export interface HostTransition {
+  action: string
+  at: Timestamp
+  actor_type?: string
+}
+
+export interface HostSession {
+  id: Uuid
+  stage_id: Uuid
+  status: string
+  version: number
+  rev: number
+  content_locale: Locale
+  players_enabled: boolean
+  deadline_at: Timestamp | null
+  remaining_ms: number | null
+  host_connected: boolean
+  last_transition: HostTransition | null
+}
+
+export interface HostOption {
+  id: Uuid
+  label: string
+  text: LocalizedText
+  is_correct: boolean
+}
+
+export interface HostQuestion {
+  sq_id: Uuid
+  question_id: Uuid
+  ordinal: number
+  total: number
+  status: string
+  answer_mode: string
+  points: number
+  time_limit_sec: number
+  text: LocalizedText
+  passage: LocalizedText
+  image_url?: string
+  explanation: LocalizedText
+  options: HostOption[]
+  correct_option_id: Uuid
+  extension_seconds_used: number
+}
+
+export interface HostNext {
+  question_id: Uuid
+  text: LocalizedText
+  correct_option_id: Uuid | null
+}
+
+export interface HostAnswer {
+  option_id: Uuid
+  source: string
+  accepted_at: Timestamp
+  response_ms: number | null
+}
+
+export interface HostTeam {
+  id: Uuid
+  number: number
+  name: LocalizedText
+  color: string
+  shape: string
+  fill: string
+  logo_url?: string
+  status: string
+  connected_devices: number
+  answer: HostAnswer | null
+  total: number
+  question_delta: number
+  rank: number
+}
+
+export interface HostRank {
+  team_id: Uuid
+  total: number
+  correct_count: number
+  rank: number
+}
+
+export interface HostTie {
+  rank: number
+  team_ids: Uuid[]
+  slots: number
+}
+
+export interface HostResults {
+  ranking: HostRank[]
+  tie: HostTie | null
+}
+
+export interface HostState {
+  server_now: Timestamp
+  session: HostSession | null
+  question?: HostQuestion
+  next_question?: HostNext
+  teams: HostTeam[]
+  option_counts: Record<string, number>
+  results?: HostResults
+  theme?: Theme
+}
+
+export interface HostActionResponse {
+  applied: boolean
+  state: HostState
+}
+
+export interface HostAnswerResponse {
+  id: Uuid
+  sq_id: Uuid
+  team_id: Uuid
+  option_id: Uuid
+  source: string
+  accepted_at: Timestamp
+  response_ms: number | null
+}
+
+export interface ScoreEvent {
+  id: Uuid
+  seq: number
+  team_id: Uuid
+  sq_id: Uuid | null
+  kind: string
+  delta: number
+  reverses_event_id: Uuid | null
+  reason: string | null
+  actor_type: string
+  created_at: Timestamp
+}
+
+export interface HostLoginResponse {
+  host_token: string
+  expires_at: Timestamp
+}
+
+/** GET /host/competitions/:id/public (PIN ekranı). */
+export interface HostPublicInfo {
+  title: Text | LocalizedText | string
+  theme: Theme | null
+  host_pin_set: boolean
+}
+
+/** GET /host/competition (PC §8.9 özeti). Ayrıntılı şekil host özelliği yazılırken daraltılır. */
+export interface HostCompetition {
+  competition: { id: Uuid } & Record<string, unknown>
+  stages: {
+    id: Uuid
+    title: Text | LocalizedText | string
+    status: string
+    advance_count: number | null
+    carry_points: boolean
+    question_count: number
+  }[]
+  teams: HostTeam[]
+  open_session_id?: Uuid
+}
+
+/** GET /host/team-cards (PC §8.9): yazdırma kartı verisi. `join_code` yalnız kart sayfasında gösterilir. */
+export interface HostTeamCard {
+  id: Uuid
+  number: number
+  name: Text | string
+  color: string
+  shape: string
+  fill: string
+  join_code: string
+}
+
+// ---- Zarf ----
+
+export interface ApiSuccess<T> {
+  success: true
+  data: T
+}
+export interface ApiFailure {
+  success: false
+  error: string
+}
+export type ApiEnvelope<T> = ApiSuccess<T> | ApiFailure

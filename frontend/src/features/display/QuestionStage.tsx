@@ -1,0 +1,377 @@
+import { useState, type JSX } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import type { DisplayOption, DisplayState, DisplayTeam } from '@/api/types'
+import { TeamMark } from '@/components/team/TeamMark'
+
+import { groupByOption, isClosing, sortByNumber, textTier, timeLimitOf } from './derive'
+import { formatDelta, formatNumber } from './format'
+import { TimerRing } from './TimerRing'
+import { VoidedQuestion } from './Notices'
+
+const QUESTION_TIER = ['text-d-question', 'text-[4.5rem]', 'text-[3.75rem]', 'text-[3.25rem]'] as const
+const OPTION_TIER = ['text-d-option', 'text-[3rem]', 'text-[2.5rem]', 'text-[2.5rem]'] as const
+const PASSAGE_TIER = ['text-d-option', 'text-[3rem]', 'text-[2.5rem]', 'text-[2.5rem]'] as const
+
+interface QuestionStageProps {
+  state: DisplayState
+  receivedAt: number
+  /** Tarayıcı sesi engelledi; "sesi aç" düğmesi. */
+  audioBlocked: boolean
+  onUnlockAudio: () => void
+}
+
+/** Soru sayfası: question_shown, answering, paused, locked, revealed (DESIGN §5.1.2–5.1.5). */
+export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio }: QuestionStageProps): JSX.Element {
+  const { t, i18n } = useTranslation('display')
+  const session = state.session
+  const question = state.question
+  if (session === null || question === undefined) return <VoidedQuestion />
+
+  const status = session.status
+  const revealed = status === 'revealed'
+  // Doğru şık yalnız `revealed` iken okunur: öncesinde alan gelse bile işaretlenmez (anti-spoiler).
+  const correctId = revealed ? question.correct_option_id : undefined
+  const explanation = revealed ? question.explanation?.text : undefined
+  const hasPassage = question.passage !== undefined && question.passage.text !== ''
+  const closing = isClosing(status, session.remaining_ms)
+  const answeredCount = state.teams.filter((team) => team.answered === true).length
+  const picks = revealed ? groupByOption(state.teams) : new Map<string, DisplayTeam[]>()
+  const counts = revealed ? (state.option_counts ?? {}) : {}
+  const totalPicks = Object.values(counts).reduce((sum, n) => sum + n, 0)
+
+  const questionLen = question.text.text.length
+  const questionSize = QUESTION_TIER[textTier(questionLen, hasPassage ? [60, 110, 180] : [90, 160, 260])]
+  const stamp = lockStamp(status, session.remaining_ms)
+
+  return (
+    <div
+      key={question.sq_id}
+      data-status={status}
+      className="d-enter grid min-h-0 flex-1 gap-6"
+      style={{ gridTemplateColumns: hasPassage ? '55fr 45fr' : '1fr', gridTemplateRows: 'minmax(0, 1fr)' }}
+    >
+      {hasPassage && (
+        <section
+          aria-label={t('passage')}
+          className="min-h-0 overflow-hidden rounded-2 border-[length:var(--bw-2)] border-line bg-paper-2 p-6"
+        >
+          <p
+            className={`${PASSAGE_TIER[textTier(question.passage?.text.length ?? 0, [260, 520, 900])]} leading-[1.2] font-medium`}
+          >
+            {question.passage?.text}
+          </p>
+        </section>
+      )}
+
+      <div className="flex min-h-0 flex-col gap-6">
+        <div className="flex min-h-0 shrink-0 items-start gap-6" style={{ maxHeight: '20rem' }}>
+          <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-2 border-[length:var(--bw-2)] border-ink bg-paper px-6 py-5">
+            <h1 className={`${questionSize} leading-[1.1] font-extrabold [font-stretch:100%]`}>
+              {question.text.text}
+            </h1>
+          </div>
+          {question.image_url !== undefined && question.image_url !== '' && (
+            <QuestionImage url={question.image_url} />
+          )}
+          {!hasPassage && (
+            <div className="flex flex-col items-center gap-3">
+              <TimerRing
+                status={status}
+                sqId={question.sq_id}
+                remainingMs={session.remaining_ms}
+                timeLimitMs={timeLimitOf(state)}
+                receivedAt={receivedAt}
+              />
+              <StatusChips status={status} closing={closing} stamp={stamp} />
+            </div>
+          )}
+        </div>
+
+        {hasPassage && (
+          <div className="flex shrink-0 items-center gap-6">
+            <div className="origin-left scale-[0.5]" style={{ width: '10rem', height: '10rem' }}>
+              <TimerRing
+                status={status}
+                sqId={question.sq_id}
+                remainingMs={session.remaining_ms}
+                timeLimitMs={timeLimitOf(state)}
+                receivedAt={receivedAt}
+              />
+            </div>
+            <StatusChips status={status} closing={closing} stamp={stamp} />
+          </div>
+        )}
+
+        <OptionGrid
+          options={question.options}
+          locked={status === 'locked'}
+          correctId={correctId}
+          revealed={revealed}
+          picks={picks}
+          counts={counts}
+          totalPicks={totalPicks}
+          singleColumn={hasPassage}
+          lang={i18n.language}
+        />
+
+        {revealed && explanation !== undefined && explanation !== '' && (
+          <p className="line-clamp-2 shrink-0 text-d-meta leading-[1.2] text-ink-muted">{explanation}</p>
+        )}
+
+        {!revealed && (
+          <AnswerStrip teams={state.teams} answered={answeredCount} enabled={status !== 'question_shown'} />
+        )}
+      </div>
+
+      {audioBlocked && (
+        <button
+          type="button"
+          onClick={onUnlockAudio}
+          className="d-chip fixed right-(--safe-x) bottom-[1.5rem] z-(--z-overlay) cursor-pointer"
+        >
+          {t('audio.unlock')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+type LockStamp = 'locked' | 'time_up'
+
+function lockStamp(status: string, remainingMs: number | null): LockStamp | null {
+  if (status !== 'locked') return null
+  // Host `close` ile erken kilitlediyse "KİLİTLENDİ", süre bittiyse "SÜRE DOLDU" (DESIGN §5.1.4).
+  return remainingMs !== null && remainingMs > 0 ? 'locked' : 'time_up'
+}
+
+function StatusChips({
+  status,
+  closing,
+  stamp,
+}: {
+  status: string
+  closing: boolean
+  stamp: LockStamp | null
+}): JSX.Element | null {
+  const { t } = useTranslation('display')
+  if (status === 'question_shown') return <span className="d-chip">{t('state.ready')}</span>
+  if (status === 'paused')
+    return (
+      <span className="d-chip" data-tone="warn">
+        {t('state.paused')}
+      </span>
+    )
+  if (closing)
+    return (
+      <span className="d-chip" data-tone="warn">
+        {t('state.closing')}
+      </span>
+    )
+  if (stamp !== null)
+    return (
+      <span className="d-stamp-tilt rounded-1 border-[length:var(--bw-3)] border-accent px-4 py-1 font-mono text-[3.5rem] leading-none font-semibold text-accent uppercase">
+        {stamp === 'locked' ? t('state.locked') : t('state.time_up')}
+      </span>
+    )
+  return null
+}
+
+function QuestionImage({ url }: { url: string }): JSX.Element {
+  const { t } = useTranslation('display')
+  const [failed, setFailed] = useState(false)
+  return (
+    <div className="flex h-[20rem] w-[30rem] shrink-0 items-center justify-center overflow-hidden rounded-2 border-[length:var(--bw-2)] border-ink bg-paper-2">
+      {failed ? (
+        <span className="d-slot flex size-full items-center justify-center p-4 text-center font-mono text-d-meta text-ink-muted">
+          {t('image_failed')}
+        </span>
+      ) : (
+        <img
+          src={url}
+          alt=""
+          className="size-full object-contain"
+          onError={() => {
+            setFailed(true)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+interface OptionGridProps {
+  options: readonly DisplayOption[]
+  locked: boolean
+  revealed: boolean
+  correctId: string | undefined
+  picks: Map<string, DisplayTeam[]>
+  counts: Record<string, number>
+  totalPicks: number
+  singleColumn: boolean
+  lang: string
+}
+
+function OptionGrid(props: OptionGridProps): JSX.Element {
+  const { options, singleColumn } = props
+  const n = options.length
+  const columns = singleColumn || n <= 2 ? 1 : 2
+  const rows = Math.max(1, Math.ceil(n / columns))
+  return (
+    <ul
+      className="grid min-h-0 flex-1 list-none gap-5 p-0"
+      style={{
+        gridTemplateColumns: `repeat(${String(columns)}, minmax(0, 1fr))`,
+        gridTemplateRows: `repeat(${String(rows)}, minmax(0, 12.5rem))`,
+      }}
+    >
+      {options.map((option, index) => (
+        <OptionCard
+          key={option.id}
+          option={option}
+          index={index}
+          // 3 şıkta üçüncüsü tam genişlik (DESIGN §5.1.2).
+          wide={columns === 2 && n === 3 && index === 2}
+          {...props}
+        />
+      ))}
+    </ul>
+  )
+}
+
+function OptionCard({
+  option,
+  index,
+  wide,
+  locked,
+  revealed,
+  correctId,
+  picks,
+  counts,
+  totalPicks,
+  lang,
+}: OptionGridProps & { option: DisplayOption; index: number; wide: boolean }): JSX.Element {
+  const { t } = useTranslation('display')
+  const text = option.text.text
+  const size = OPTION_TIER[textTier(text.length, [45, 90, 200])]
+  // `correctId` yalnız revealed iken dolu gelir; yoksa ne doğru ne yanlış işareti taşırız.
+  const verdict = revealed && correctId !== undefined ? (option.id === correctId ? 'correct' : 'wrong') : undefined
+  const chosen = picks.get(option.id) ?? []
+  const count = counts[option.id] ?? 0
+  const pct = totalPicks > 0 ? Math.round((count / totalPicks) * 100) : 0
+
+  const base = 'relative flex min-h-0 flex-col overflow-hidden px-5 py-3'
+  const surface =
+    verdict === 'correct'
+      ? 'bg-ok text-paper border-[length:var(--bw-3)] border-ink'
+      : verdict === 'wrong'
+        ? 'd-hatch text-ink-muted border-[length:var(--bw-2)] border-line'
+        : locked
+          ? 'bg-paper-2 text-ink-muted border-[length:var(--bw-2)] border-line'
+          : 'bg-paper text-ink border-[length:var(--bw-2)] border-ink'
+
+  return (
+    <li
+      data-option-id={option.id}
+      data-verdict={verdict}
+      style={{ animationDelay: `${String(index * 60)}ms`, gridColumn: wide ? '1 / -1' : undefined }}
+      className={`d-clip d-stamp ${base} ${surface}`}
+    >
+      <div className="flex min-h-0 flex-1 items-center gap-5">
+        <span
+          aria-hidden="true"
+          className="flex size-[4.5rem] shrink-0 items-center justify-center rounded-1 border-[length:var(--bw-2)] border-current font-mono text-d-option leading-none font-semibold"
+        >
+          {verdict === 'correct' ? '✓' : verdict === 'wrong' ? '✕' : option.label}
+        </span>
+        <span className="sr-only">{option.label}</span>
+        {locked && <LockIcon />}
+        <span className={`${size} min-w-0 flex-1 leading-[1.1] font-bold`}>{text}</span>
+        {verdict === 'correct' && (
+          <span className="d-stamp-tilt shrink-0 rounded-pill border-[length:var(--bw-3)] border-paper px-4 py-1 font-mono text-d-meta font-semibold uppercase">
+            {t('state.correct')}
+          </span>
+        )}
+        {revealed && (
+          <span
+            className="shrink-0 font-mono text-d-meta font-semibold tabular-nums"
+            aria-label={t('reveal.count', { count })}
+          >
+            {formatNumber(count, lang)}
+          </span>
+        )}
+      </div>
+      {revealed && (
+        <div className="flex min-h-[3.5rem] shrink-0 flex-wrap items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="absolute bottom-0 left-0 h-[0.5rem] bg-current opacity-40"
+            style={{ width: `${String(pct)}%` }}
+          />
+          {chosen.map((team) => (
+            <PickedTeam key={team.id} team={team} lang={lang} />
+          ))}
+        </div>
+      )}
+    </li>
+  )
+}
+
+function PickedTeam({ team, lang }: { team: DisplayTeam; lang: string }): JSX.Element {
+  const delta = team.question_delta
+  return (
+    <span
+      data-team-id={team.id}
+      title={team.name.text}
+      className="inline-flex items-center gap-1 rounded-1 bg-paper px-2 text-ink"
+    >
+      <TeamMark team={team} size="3rem" label={team.name.text} />
+      <span className="font-mono text-d-meta font-semibold tabular-nums">{team.number}</span>
+      {delta !== undefined && delta !== 0 && (
+        <span className="d-chip-in font-mono text-d-meta font-semibold text-ok">{formatDelta(delta, lang)}</span>
+      )}
+    </span>
+  )
+}
+
+function LockIcon(): JSX.Element {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[2.5rem] shrink-0" focusable="false">
+      <rect x="5" y="11" width="14" height="10" fill="currentColor" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" strokeWidth="2.5" />
+    </svg>
+  )
+}
+
+interface AnswerStripProps {
+  teams: readonly DisplayTeam[]
+  answered: number
+  enabled: boolean
+}
+
+/** Cevap ilerlemesi: grup başına bir yuva; hangi şıkkın seçildiği gösterilmez (DESIGN §5.1.2). */
+function AnswerStrip({ teams, answered, enabled }: AnswerStripProps): JSX.Element {
+  const { t } = useTranslation('display')
+  const sorted = sortByNumber(teams)
+  return (
+    <div className="flex shrink-0 items-center gap-5" data-testid="answer-strip">
+      <ul className="flex min-w-0 flex-1 list-none flex-wrap gap-2 p-0" aria-label={t('answers.strip')}>
+        {sorted.map((team) => {
+          const done = enabled && team.answered === true
+          return (
+            <li
+              key={team.id}
+              data-answered={done ? 'true' : 'false'}
+              className={`${done ? 'd-slot-filled d-stamp' : 'd-slot'} flex size-[4rem] items-center justify-center`}
+            >
+              {done && <TeamMark team={team} size="3rem" label={team.name.text} />}
+            </li>
+          )
+        })}
+      </ul>
+      <p role="status" className="shrink-0 font-mono text-d-meta font-semibold tabular-nums">
+        {t('answers.count', { answered, total: teams.length })}
+      </p>
+    </div>
+  )
+}

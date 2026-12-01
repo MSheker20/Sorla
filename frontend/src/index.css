@@ -1,0 +1,346 @@
+@import 'tailwindcss';
+
+/*
+ * Sorla tasarım tokenları: TEK yer burasıdır (docs/DESIGN.md §3, CODING_RULES 7.5).
+ * Katmanlar: ham (--ref-*) → anlamsal (--c-*, --t-*, --s-* …) → Tailwind eşlemesi (@theme).
+ * Temalar: Kâğıt (data-theme="paper", açık) ve Mürekkep (data-theme="ink", koyu).
+ * data-theme yoksa sistem tercihi izlenir (play/studio varsayılanı).
+ * Renkler light-dark() ile tek yerde iki temalı yazılır; tema seçimi color-scheme ile yapılır.
+ * Özel tema (DESIGN §4.2) bu değişkenleri :root üstünde ezer.
+ */
+
+/* ---------- Yazı tipleri: yalnız latin + latin-ext alt kümeleri (Türkçe tam kapsam) ---------- */
+/* font-display: block — afişte yazı tipi değişimi sıçraması istenmez (DESIGN §3.2). */
+@font-face {
+  font-family: 'Archivo Variable';
+  font-style: normal;
+  font-display: block;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  src: url('@fontsource-variable/archivo/files/archivo-latin-ext-wdth-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Archivo Variable';
+  font-style: normal;
+  font-display: block;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  src: url('@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-display: block;
+  font-weight: 400;
+  src: url('@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-display: block;
+  font-weight: 400;
+  src: url('@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-display: block;
+  font-weight: 600;
+  src: url('@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-display: block;
+  font-weight: 600;
+  src: url('@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ---------- Tokenlar ---------- */
+@layer tokens {
+  /* Tema seçimi: color-scheme light-dark() değerlerini belirler. */
+  :root {
+    color-scheme: light dark;
+  }
+  [data-theme='paper'] {
+    color-scheme: light;
+  }
+  [data-theme='ink'] {
+    color-scheme: dark;
+  }
+
+  :root {
+    /* Ham: zemin tonu (studio şablonları bunu değiştirir; varsayılan Krem) */
+    --ref-paper-h: 85;
+    --ref-paper-c: 0.018;
+  }
+
+  /*
+   * Renkler her [data-theme] öğesinde yeniden hesaplanır: Lightning CSS light-dark()'ı
+   * değişken anahtarlarıyla çoklar ve değer tanımlandığı öğede çözülür; iç içe tema
+   * (ör. host önizleme bölgesi) ancak böyle doğru renk alır.
+   */
+  :root,
+  [data-theme] {
+    /* Çekirdek renkler (DESIGN §3.1.1): light-dark(Kâğıt, Mürekkep) */
+    --c-paper: light-dark(
+      oklch(0.955 var(--ref-paper-c) var(--ref-paper-h)),
+      oklch(0.19 var(--ref-paper-c) var(--ref-paper-h))
+    );
+    --c-paper-2: light-dark(
+      oklch(0.92 calc(var(--ref-paper-c) + 0.004) var(--ref-paper-h)),
+      oklch(0.25 calc(var(--ref-paper-c) + 0.002) var(--ref-paper-h))
+    );
+    --c-ink: light-dark(oklch(0.2 0.012 70), oklch(0.94 0.015 85));
+    --c-ink-muted: light-dark(oklch(0.45 0.02 75), oklch(0.76 0.02 80));
+    --c-line: light-dark(oklch(0.78 0.02 85), oklch(0.38 0.015 70));
+    --c-ok: light-dark(oklch(0.5 0.13 155), oklch(0.8 0.15 155));
+    --c-bad: light-dark(oklch(0.44 0.17 25), oklch(0.68 0.17 25));
+    --c-warn: light-dark(oklch(0.52 0.12 80), oklch(0.8 0.15 85));
+    --c-focus: light-dark(oklch(0.5 0.15 250), oklch(0.78 0.12 240));
+
+    /* Marka (DESIGN §3.1.2; tema anahtarları primary, on_primary, accent) */
+    --c-accent: light-dark(oklch(0.55 0.19 38), oklch(0.72 0.17 45));
+    --c-on-accent: light-dark(oklch(0.955 0.018 85), oklch(0.19 0.012 70));
+    --c-accent-2: var(--c-accent);
+
+    /* Sert ofset gölgeler ink'e bağlı olduğundan temayla birlikte çözülür (DESIGN §3.5) */
+    --shadow-stamp: 4px 4px 0 0 var(--c-ink);
+    --shadow-press: 1px 1px 0 0 var(--c-ink);
+    --shadow-lift: 6px 6px 0 0 var(--c-ink);
+  }
+
+  :root {
+    /* Grup paleti (DESIGN §3.1.4): --g-h üreticiden gelir */
+    --g-c: 0.15;
+
+    /* Yazı aileleri (DESIGN §3.2) */
+    --f-sans: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
+    --f-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+    /* Uygulama yazı ölçeği (host, play, studio) */
+    --t-xs: 0.75rem;
+    --t-sm: 0.875rem;
+    --t-md: 1rem;
+    --t-md-play: 1.0625rem;
+    --t-lg: 1.25rem;
+    --t-xl: 1.5rem;
+    --t-2xl: 2rem;
+    --t-3xl: 2.75rem;
+
+    /* Display yazı ölçeği (kök 100vw/120) */
+    --d-hero: 14rem;
+    --d-title: 7rem;
+    --d-question: 5.5rem;
+    --d-option: 3.75rem;
+    --d-score: 3.75rem;
+    --d-meta: 2.5rem;
+
+    /* Boşluk (DESIGN §3.3) */
+    --s-0: 0;
+    --s-1: 4px;
+    --s-2: 8px;
+    --s-3: 12px;
+    --s-4: 16px;
+    --s-5: 24px;
+    --s-6: 32px;
+    --s-7: 48px;
+    --s-8: 64px;
+    --s-9: 96px;
+
+    /* Yarıçap (DESIGN §3.4) */
+    --r-0: 0;
+    --r-1: 2px;
+    --r-2: 6px;
+    --r-pill: 999px;
+
+    /* Gölge ve kontur (DESIGN §3.5): yumuşak gölge yok */
+    --bw-1: 1.5px;
+    --bw-2: 3px;
+    --bw-3: 6px;
+
+    /* Hareket (DESIGN §3.6) */
+    --dur-instant: 80ms;
+    --dur-fast: 140ms;
+    --dur-base: 220ms;
+    --dur-stamp: 280ms;
+    --dur-slow: 420ms;
+    --dur-board: 700ms;
+    --dur-stage: 1100ms;
+    --dur-final: 2400ms;
+    --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --ease-in-out: cubic-bezier(0.6, 0, 0.2, 1);
+    --ease-thud: cubic-bezier(0.5, 0, 0.15, 1);
+    --ease-linear: linear;
+
+    /* Katman ve kırılım (DESIGN §3.7) */
+    --z-base: 0;
+    --z-sticky: 10;
+    --z-overlay: 100;
+    --z-toast: 200;
+    --z-lock: 300;
+    --bp-play: 480px;
+    --bp-host: 1024px;
+    --bp-studio: 1280px;
+  }
+
+  /* Grup i: <el data-g data-g-parity="even|odd" style="--g-h: …"> */
+  [data-g][data-g-parity='even'] {
+    --g-color: light-dark(oklch(0.58 var(--g-c) var(--g-h)), oklch(0.78 var(--g-c) var(--g-h)));
+  }
+  [data-g][data-g-parity='odd'] {
+    --g-color: light-dark(oklch(0.46 var(--g-c) var(--g-h)), oklch(0.66 var(--g-c) var(--g-h)));
+  }
+
+  /* Display (projeksiyon): ölçek viewport'la büyür */
+  html[data-screen='display'] {
+    font-size: calc(100vw / 120);
+    --s-1: 0.25rem;
+    --s-2: 0.5rem;
+    --s-3: 0.75rem;
+    --s-4: 1rem;
+    --s-5: 1.5rem;
+    --s-6: 2rem;
+    --s-7: 3rem;
+    --s-8: 4rem;
+    --s-9: 6rem;
+    --bw-1: 0.125rem;
+    --bw-2: 0.25rem;
+    --bw-3: 0.5rem;
+    --shadow-stamp: 0.375rem 0.375rem 0 0 var(--c-ink);
+    --safe-x: 5rem;
+    --safe-y: 3.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-stamp: 0ms;
+    --dur-slow: 0ms;
+    --dur-board: 0ms;
+    --dur-stage: 0ms;
+    --dur-final: 0ms;
+  }
+}
+
+/*
+ * Tailwind eşlemesi. Varsayılan palet/ölçekler sıfırlanır: palet dışı sınıf (text-red-500, p-10)
+ * üretilmez. Gölge, süre ve eğri için var sözdizimi kullanılır: shadow-(--shadow-stamp),
+ * duration-(--dur-fast), ease-(--ease-out).
+ */
+@theme inline {
+  --color-*: initial;
+  --color-paper: var(--c-paper);
+  --color-paper-2: var(--c-paper-2);
+  --color-ink: var(--c-ink);
+  --color-ink-muted: var(--c-ink-muted);
+  --color-line: var(--c-line);
+  --color-accent: var(--c-accent);
+  --color-on-accent: var(--c-on-accent);
+  --color-accent-2: var(--c-accent-2);
+  --color-ok: var(--c-ok);
+  --color-bad: var(--c-bad);
+  --color-warn: var(--c-warn);
+  --color-focus: var(--c-focus);
+  --color-group: var(--g-color);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --font-*: initial;
+  --font-sans: var(--f-sans);
+  --font-mono: var(--f-mono);
+
+  --text-*: initial;
+  --text-xs: var(--t-xs);
+  --text-sm: var(--t-sm);
+  --text-md: var(--t-md);
+  --text-md-play: var(--t-md-play);
+  --text-lg: var(--t-lg);
+  --text-xl: var(--t-xl);
+  --text-2xl: var(--t-2xl);
+  --text-3xl: var(--t-3xl);
+  --text-d-hero: var(--d-hero);
+  --text-d-title: var(--d-title);
+  --text-d-question: var(--d-question);
+  --text-d-option: var(--d-option);
+  --text-d-score: var(--d-score);
+  --text-d-meta: var(--d-meta);
+
+  --spacing-*: initial;
+  --spacing-0: var(--s-0);
+  --spacing-1: var(--s-1);
+  --spacing-2: var(--s-2);
+  --spacing-3: var(--s-3);
+  --spacing-4: var(--s-4);
+  --spacing-5: var(--s-5);
+  --spacing-6: var(--s-6);
+  --spacing-7: var(--s-7);
+  --spacing-8: var(--s-8);
+  --spacing-9: var(--s-9);
+
+  --radius-*: initial;
+  --radius-0: var(--r-0);
+  --radius-1: var(--r-1);
+  --radius-2: var(--r-2);
+  --radius-pill: var(--r-pill);
+
+  --shadow-*: initial;
+}
+
+/* ---------- Temel ---------- */
+@layer base {
+  html {
+    font-family: var(--f-sans);
+    font-size: 100%;
+    background-color: var(--c-paper);
+    color: var(--c-ink);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--c-paper);
+    color: var(--c-ink);
+    font-size: var(--t-md);
+    line-height: 1.35;
+    font-weight: 500;
+  }
+  p {
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+    hyphens: manual;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: var(--bw-2) solid var(--c-focus);
+    outline-offset: 2px;
+  }
+}

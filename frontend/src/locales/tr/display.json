@@ -1,0 +1,88 @@
+{
+  "title": "Salon ekranı",
+  "loading": "Yükleniyor…",
+  "passage": "Metin",
+  "top": {
+    "question": "Soru {{ordinal}} / {{total}}",
+    "stage": "Etap {{ordinal}}/{{count}}"
+  },
+  "answers": {
+    "count": "{{answered}} / {{total}} yanıt",
+    "strip": "Yanıt veren gruplar"
+  },
+  "lobby": {
+    "title": "Katılmak için",
+    "empty_title": "Yarışma henüz başlamadı",
+    "empty_hint": "Sunucu oturumu açtığında gruplar burada görünecek.",
+    "code_label": "Kartındaki kod",
+    "code_example": "Örnek",
+    "slots": "Gruplar",
+    "connected": "{{connected}} / {{total}} grup bağlandı",
+    "qr_label": "Katılım sayfası için QR kodu"
+  },
+  "state": {
+    "ready": "Hazır",
+    "paused": "Duraklatıldı",
+    "closing": "Son 5",
+    "time_up": "Süre doldu",
+    "locked": "Kilitlendi",
+    "correct": "Doğru",
+    "void": "Soru iptal edildi"
+  },
+  "timer": {
+    "ready": "Süre başlamadı",
+    "paused": "Duraklatıldı, kalan süre {{seconds}} saniye",
+    "remaining": "Kalan süre {{seconds}} saniye"
+  },
+  "reveal": {
+    "count_one": "{{count}} grup bu şıkkı seçti",
+    "count_other": "{{count}} grup bu şıkkı seçti"
+  },
+  "board": {
+    "scoreboard": "Puan durumu",
+    "stage_results": "Etap sonucu",
+    "finished": "Etap tamamlandı",
+    "tied": "eşit sıra",
+    "rank_up_one": "{{count}} sıra yükseldi",
+    "rank_up_other": "{{count}} sıra yükseldi",
+    "rank_down_one": "{{count}} sıra düştü",
+    "rank_down_other": "{{count}} sıra düştü",
+    "advance_rule": "İlk {{count}} grup geçer",
+    "advances": "Geçer",
+    "tie_pending": "Eşitlik · karar bekleniyor",
+    "tie_slots": "{{slots}} yer / {{count}} grup"
+  },
+  "audio": {
+    "unlock": "Sesi aç"
+  },
+  "image_failed": "görsel yüklenemedi",
+  "offline": {
+    "banner": "Bağlantı koptu · yeniden deneniyor",
+    "attempt": "deneme {{count}}"
+  },
+  "host_waiting": "Sunucu bağlantısı bekleniyor",
+  "aborted": {
+    "title": "Oturum sonlandırıldı",
+    "hint": "Yarışma devam etmek için sunucuyu bekliyor"
+  },
+  "lost": {
+    "title": "Bu ekran için oturum bulunamadı",
+    "hint": "Yönetici, stüdyodan yeni bir salon ekranı bağlantısı oluşturmalı."
+  },
+  "problem": {
+    "title": "Bir sorun oluştu",
+    "hint": "Yönetici ekranını kontrol edin."
+  },
+  "stage": {
+    "label": "Etap {{ordinal}}"
+  },
+  "podium": {
+    "title": "Final",
+    "rest": "Diğer sıralar"
+  },
+  "start": {
+    "label": "Sunumu başlat",
+    "button": "Başlat",
+    "hint": "Ses ve tam ekran için dokunun"
+  }
+}

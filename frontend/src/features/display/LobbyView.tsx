@@ -1,0 +1,78 @@
+import type { JSX } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import type { DisplayState } from '@/api/types'
+import { TeamMark } from '@/components/team/TeamMark'
+
+import { sortByNumber, type StageInfo } from './derive'
+import { QrCode } from './QrCode'
+
+interface LobbyViewProps {
+  state: DisplayState
+  /** `session: null` = açık oturum yok: aynı yerleşim, boş yuvalar (DESIGN §5.1.9). */
+  empty: boolean
+  stage?: StageInfo | null
+}
+
+/** Etap girişi ve lobi: katılım adresi, biçim örneği ve grup yuvaları (DESIGN §5.1.1). */
+export function LobbyView({ state, empty, stage = null }: LobbyViewProps): JSX.Element {
+  const { t } = useTranslation('display')
+  const teams = sortByNumber(state.teams)
+  const connected = teams.filter((team) => team.connected === true).length
+  const address = `${window.location.host}/play`
+  // Grup kodları gruba özeldir; display kodları almaz. QR yalnız genel katılım sayfasına gider.
+  const joinUrl = `${window.location.origin}/play`
+
+  return (
+    <section className="flex min-h-0 flex-1 flex-col justify-center gap-8" aria-labelledby="lobby-title">
+      <div>
+        {stage !== null && !empty && (
+          <p className="mb-2 font-mono text-[4rem] leading-none font-semibold text-accent-2 uppercase">
+            {t('stage.label', { ordinal: stage.ordinal })}
+            {stage.name !== '' && <span className="ml-6 text-ink normal-case">{stage.name}</span>}
+          </p>
+        )}
+        <h1
+          id="lobby-title"
+          className="text-d-title leading-none font-extrabold [font-stretch:118%]"
+        >
+          {empty ? t('lobby.empty_title') : t('lobby.title')}
+        </h1>
+        {empty && <p className="mt-4 text-d-meta text-ink-muted">{t('lobby.empty_hint')}</p>}
+      </div>
+
+      {!empty && (
+        <div className="flex flex-wrap items-end gap-x-[6rem] gap-y-6">
+          <p className="font-mono text-[5rem] leading-none font-semibold break-all">{address}</p>
+          <QrCode value={joinUrl} label={t('lobby.qr_label')} className="size-[16rem] shrink-0 border-[length:var(--bw-2)] border-ink" />
+          <div>
+            <p className="font-mono text-d-meta text-ink-muted uppercase">{t('lobby.code_label')}</p>
+            <p className="font-mono text-[4rem] leading-none font-semibold">
+              ABCD-EFGH <span className="d-chip align-middle text-[1.75rem]">{t('lobby.code_example')}</span>
+            </p>
+          </div>
+        </div>
+      )}
+
+      <ul className="flex list-none flex-wrap gap-4 p-0" aria-label={t('lobby.slots')}>
+        {teams.map((team) => {
+          const on = team.connected === true
+          return (
+            <li
+              key={`${team.id}-${String(on)}`}
+              data-connected={on ? 'true' : 'false'}
+              className={`${on ? 'd-slot-filled d-stamp' : 'd-slot'} flex size-[7rem] items-center justify-center`}
+            >
+              {on && <TeamMark team={team} size="5rem" label={team.name.text} />}
+            </li>
+          )
+        })}
+      </ul>
+      {!empty && (
+        <p role="status" className="font-mono text-d-meta font-semibold tabular-nums">
+          {t('lobby.connected', { connected, total: teams.length })}
+        </p>
+      )}
+    </section>
+  )
+}

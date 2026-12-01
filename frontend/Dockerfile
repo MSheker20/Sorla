@@ -1,0 +1,17 @@
+# Sorla frontend: Vite derlemesi (Node 26 LTS) -> ayrıcalıksız nginx. /api, /health ve /uploads aynı origin.
+FROM node:26-alpine AS build
+WORKDIR /app
+# Bağımlılık katmanı önbelleğe alınır.
+COPY package.json package-lock.json* ./
+RUN npm ci --no-audit --no-fund
+# index.html, tsconfig*.json, vite.config.ts, public/, src/ vb.; .dockerignore node_modules/dist dışlar.
+# `COPY . .`: olmayan klasör (örn. public) COPY hatası vermesin.
+COPY . .
+RUN npm run build
+
+FROM nginxinc/nginx-unprivileged:1.31-alpine
+# Şablon açılışta API_TARGET ile doldurulur ve varsayılan siteyi değiştirir.
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=build /app/dist /usr/share/nginx/html
+ENV API_TARGET=http://api:8080
+EXPOSE 5173

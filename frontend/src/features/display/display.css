@@ -1,0 +1,164 @@
+/*
+ * Display ekranı bileşen stilleri. Sabit renk yok: yalnız src/index.css tokenları (DESIGN §3, §5.1).
+ * Hareket "damga" cümlesidir (DESIGN §6): yalnız transform/opacity animasyonlanır.
+ */
+
+@keyframes d-stamp {
+  0% {
+    opacity: 0;
+    transform: translate(0.125rem, 0.125rem) scale(1.25);
+  }
+  30% {
+    opacity: 1;
+  }
+  70% {
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes d-stamp-tilt {
+  0% {
+    opacity: 0;
+    transform: rotate(-4deg) scale(1.25);
+  }
+  30% {
+    opacity: 1;
+  }
+  70% {
+    transform: rotate(-4deg) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-4deg);
+  }
+}
+@keyframes d-thud {
+  0% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes d-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(-1rem);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes d-chip {
+  0% {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Azaltılmış harekette "yeni belirdi" ipucu: 600 ms kalın kontur (DESIGN §6). */
+@keyframes d-outline {
+  0%,
+  99% {
+    outline: var(--bw-3) solid var(--c-ink);
+  }
+  100% {
+    outline: 0 solid transparent;
+  }
+}
+
+.d-stamp {
+  animation: d-stamp var(--dur-stamp) var(--ease-thud) both;
+}
+.d-stamp-tilt {
+  transform: rotate(-4deg);
+  animation: d-stamp-tilt var(--dur-stamp) var(--ease-thud) both;
+}
+.d-thud {
+  animation: d-thud 160ms var(--ease-thud) both;
+}
+.d-enter {
+  animation: d-enter var(--dur-slow) var(--ease-out) both;
+}
+.d-chip-in {
+  animation: d-chip var(--dur-base) var(--ease-out) 500ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .d-stamp,
+  .d-stamp-tilt {
+    animation: d-outline 600ms steps(1) both;
+  }
+  .d-thud,
+  .d-enter,
+  .d-chip-in {
+    animation: none;
+  }
+}
+
+/* Kesik köşeli şık etiketi (DESIGN §5.1.2) */
+.d-clip {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 1.5rem) 0,
+    100% 1.5rem,
+    100% 100%,
+    1.5rem 100%,
+    0 calc(100% - 1.5rem)
+  );
+}
+
+/* Yanlış şık: 45° çapraz çizgi deseni; desen + simge tek başına yeter */
+.d-hatch {
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--c-line) 0 0.125rem,
+    transparent 0.125rem 0.625rem
+  );
+}
+
+/* Pul yuvaları: boş yuva kesikli taslak */
+.d-slot {
+  border: var(--bw-2) dashed var(--c-line);
+  border-radius: var(--r-2);
+}
+.d-slot-filled {
+  border: var(--bw-2) solid var(--c-ink);
+  border-radius: var(--r-2);
+  background-color: var(--c-paper-2);
+}
+
+/* Mono çip (HAZIR, DURAKLATILDI, SON 5 …) */
+.d-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-1) var(--s-4);
+  border: var(--bw-2) solid var(--c-ink);
+  border-radius: var(--r-1);
+  background-color: var(--c-paper);
+  color: var(--c-ink);
+  font-family: var(--f-mono);
+  font-weight: 600;
+  font-size: var(--d-meta);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.d-chip[data-tone='warn'] {
+  border-color: var(--c-warn);
+}
+.d-chip[data-tone='ok'] {
+  border-color: var(--c-ok);
+}
+
+/* İptal çizgileri (lobi/etap girişi arka planı): gerçek SVG deseni, 5 dalgalı çizgi */
+.d-cancel-lines {
+  color: var(--c-line);
+}
