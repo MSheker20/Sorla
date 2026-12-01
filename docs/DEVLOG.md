@@ -6,6 +6,16 @@
 
 ---
 
+## 2026-12-01 — Faz 2d: çok etaplı ilerleme senaryo testleri + display anahtarı arayüzü
+
+**Yapılanlar:** servis ve HTTP senaryo testleri: 2 etap/4 grup (carry açık/kapalı, `carry_in` değişmez log, çift yazılmaz), eşitlik (çözümsüz 409, geçersiz seçim 400, yedek soru + `reopen_stage`, E41), `advance_count` sınırları, çekilmiş grup, son etap finalize → `finished`, `reopen_stage` sonrası idempotent finalize, 6 goroutine eşzamanlı finalize (tek sonuç), sıfırdan kabul senaryosu (admin API + CSV 20 soru + ready + host oyunu + finalize). Üretim kodunda hata çıkmadı. Host panelinde display anahtarı yönetimi (oluştur/QR/iptal) eklendi — arayüzde yolu yoktu.
+
+**Açık / şartname boşlukları:** `advance_count` en az 1 olduğundan "tüm gruplar elenir" gerçekleşemez; `advance_count=1` sonrası sonraki etapta <2 grup → yarışma `live` kalır, `create_session` 409 `not_enough_teams` (PC §6.5'e yazıldı); readiness sonraki etap grup sayısını uyarmıyor (öneri: `advance_count_too_small`); son etapta dolu `advance_count` DB'de mümkünse eşitlik kararı istenir. Kabul kriteri "ikinci yönetici ekler, iki yönetici de görür" henüz uçtan uca denenmedi.
+
+**Sıradaki:** 2e–2f stüdyo arayüzü (giriş, yarışma/etap/grup/soru, CSV, yaşam döngüsü).
+
+---
+
 ## 2026-12-01 — Faz 2c: CSV içe aktarma ve dışa aktarma (backend)
 
 **Yapılanlar:** `POST /stages/:id/questions/import?mode=preview|commit` (yalnız CSV; 1 MiB, 200 satır, 40 sütun; `,`/`;`, BOM; önizleme DB'ye yazmaz, commit tek transaction ve hata → 0 kayıt, satır numaralı rapor; hücre içeriği yanıt/log'a girmez), şablon indirme, `results`/`results.csv`/`answers.csv`/`score-events.csv`/`export.json`. CSV enjeksiyonu: `pkg/csvsafe.Cell` yalnız metin hücrelerinde (`=+-@`, TAB, CR → `'` öneki), sayısal sütunlar gerçek sayı. Saatler Europe/Istanbul, UTF-8 BOM, akış yazımı. Doğru şık yalnız admin çıktısında; sızıntı testleri bozulmadı. `go test ./... -race` temiz.

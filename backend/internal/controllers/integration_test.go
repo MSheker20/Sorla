@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -52,6 +53,10 @@ type world struct {
 	qs     []models.Question
 	opts   map[uuid.UUID][]models.Option // soru → şıklar; [0] doğru
 	expl   map[uuid.UUID]string          // soru → açıklama metni
+
+	// Hız sınırlayıcının sanal saati: fastLimit açıksa her istek saati 100 ms ilerletir (uzun senaryolar).
+	skew      atomic.Int64
+	fastLimit bool
 }
 
 func newWorld(t *testing.T) *world {
@@ -62,10 +67,12 @@ func newWorld(t *testing.T) *world {
 	access := services.NewAccess(store, nil)
 	r := gin.New()
 	r.Use(middleware.RequestID(), middleware.Recovery(), middleware.BodyLimit(middleware.DefaultBodyLimit))
+	w := &world{t: t, opts: map[uuid.UUID][]models.Option{}, expl: map[uuid.UUID]string{}}
+	limiter := middleware.NewLimiter(func() time.Time { return time.Now().Add(time.Duration(w.skew.Load())) })
 	auth := newAuthSvc(t, nil)
 	studio := services.NewStudio(services.StudioOptions{Store: store, Access: access})
-	routes := controllers.Register(r.Group("/api/v1"), controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio, Limiter: middleware.NewLimiter(nil)})
-	w := &world{t: t, r: r, routes: routes, game: game, access: access, auth: auth, opts: map[uuid.UUID][]models.Option{}, expl: map[uuid.UUID]string{}}
+	routes := controllers.Register(r.Group("/api/v1"), controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio, Limiter: limiter})
+	w.r, w.routes, w.game, w.access, w.auth = r, routes, game, access, auth
 
 	w.comp = models.Competition{Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"}, Status: models.CompetitionReady,
 		ContentLocales: models.StringArray{"tr", "en"}, DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true}
@@ -108,6 +115,9 @@ func (w *world) create(v any) {
 // call isteği çalıştırır; body nil değilse JSON'a çevrilir.
 func (w *world) call(method, path, token string, body any) *httptest.ResponseRecorder {
 	w.t.Helper()
+	if w.fastLimit {
+		w.skew.Add(int64(100 * time.Millisecond))
+	}
 	var rd *bytes.Reader
 	switch b := body.(type) {
 	case nil:

@@ -118,14 +118,14 @@ flowchart LR
 - [x] Yarışma kopyalama / prova: `POST /api/v1/competitions/:id/clone` (ad "… (prova)"; kopyada oturum/cevap/puan yoktur, soru-etap-grup-tema kopyalanır); kopya yarışma silme akışıyla silinir
 - [x] Cevap modu: `players` | `host` | `both` (yarışma/etap/soru bazında, alt düzey üst düzeyi ezer); host oyuncu girişini `set_players_enabled` ile kapatabilir
 - [x] Soru CSV içe aktarma (**xlsx desteği yok**, yalnızca CSV): önizleme, satır bazlı hata raporu, hiçbir şey yarım yazılmaz (tek transaction); örnek şablon indirilir. Yarışma JSON içe aktarma ilk sürümde yok (S12)
-- [ ] Çok etaplı ilerleme: etap bitince geçiş kuralı (ilk X grup; puan taşıma açık/kapalı) → sonraki etabın grupları belirlenir (`finalize`), host onayıyla; `reopen_stage`; `StageTeam` yönetimi, `withdraw`
+- [x] Çok etaplı ilerleme: etap bitince geçiş kuralı (ilk X grup; puan taşıma açık/kapalı) → sonraki etabın grupları belirlenir (`finalize`), host onayıyla; `reopen_stage`; `StageTeam` yönetimi, `withdraw`
 - [x] Dışa aktarma (ilk sürümde; Faz 6'ya ertelenmez): `GET /competitions/:id/results`, `results.csv`, `sessions/:id/answers.csv`, `sessions/:id/score-events.csv`, `export.json`; CSV formül enjeksiyonu koruması ve UTF-8 BOM, saatler Europe/Istanbul
-- [ ] Testler: rol matrisi (her uç gereken rolü ister), CSV içe aktarma (bozuk dosya, aşırı büyük, formül/CSV enjeksiyonu), **CSV dışa aktarma formül enjeksiyonu**, geçiş kuralı birim testleri (beraberlik dahil), clone (oturum/cevap/puan kopyalanmaz), yaşam döngüsü durum geçişleri
+- [x] Testler: rol matrisi (her uç gereken rolü ister), CSV içe aktarma (bozuk dosya, aşırı büyük, formül/CSV enjeksiyonu), **CSV dışa aktarma formül enjeksiyonu**, geçiş kuralı birim testleri (beraberlik dahil), clone (oturum/cevap/puan kopyalanmaz), yaşam döngüsü durum geçişleri
 
 **Kabul kriterleri**
 - [ ] Seed ile oluşturulan yönetici giriş yapar, ikinci bir yönetici ekler, sıfırdan yarışma kurar (2 etap, 4 grup → ilk 2 grup finale), CSV ile 20 soru yükler ve host olarak baştan sona oynatır; her iki yönetici de yarışmayı görür/düzenler
 - [x] Tokensız veya yanlış rolde her uç 401/403 verir (otomatik rol matrisi testi)
-- [ ] Beraberlik (`tie_resolution`), etapta tüm grupların elenmesi, puan taşıma kapalı/açık senaryoları testlidir
+- [x] Beraberlik (`tie_resolution`), etapta tüm grupların elenmesi, puan taşıma kapalı/açık senaryoları testlidir
 - [x] Bozuk içe aktarma dosyası hiçbir kayıt bırakmaz ve satır numaralı hata döner
 - [x] Host PIN'i yanlış girilince oran sınırı/kilit devreye girer (5 hatada 15 dk, 423)
 - [x] `results.csv`, `answers.csv`, `score-events.csv` ve `export.json` indirilir; `=`/`+`/`-`/`@` ile başlayan hücreler `'` önekiyle kaçırılır (test)

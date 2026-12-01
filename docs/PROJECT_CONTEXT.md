@@ -803,6 +803,7 @@ toplam(grup, etap) = Σ delta WHERE stage_id = etap AND team_id = grup
 ```
 
 - Negatif toplam taşınır (ilk sürüm kuralında negatif oluşamaz, manuel düzeltmeyle oluşabilir).
+- `advance_count` boşsa `finalize` sonraki etabın `StageTeam`'ine kimseyi eklemez ve kimsenin durumunu değiştirmez (yalnız `final_rank` yazılır). Sonraki etapta `active` grup sayısı < 2 kalırsa (ör. `advance_count = 1`) `create_session` 409 `not_enough_teams` döner; admin bekleyen (`pending`) etabın gruplarını elle tamamlar. Hazırlık raporu bu durumu şimdilik önceden uyarmaz (yalnız ilk etabın grup sayısı denetlenir).
 
 ### 6.6 Etap sonu sıralama ve eşitlik
 
@@ -1020,6 +1021,8 @@ Play/display/host istemcileri temayı ayrı uçtan değil, durum yanıtındaki `
 | GET | `/competitions/:id/display-keys` | admin | → `[{id, label, created_at, last_seen_at}]` | — |
 | POST | `/competitions/:id/display-keys` | admin | `{label?}` → `{id, key, display_url}`, 201 (`display_url = https://<host>/display#k=<key>`) | 409 `display_key_limit` |
 | POST | `/host/display-keys` | host | aynı (host'un yarışması) | aynı |
+| GET | `/host/display-keys` | host | → `[{id, label, created_at, last_seen_at}]` (host'un yarışması) | — |
+| DELETE | `/host/display-keys/:keyId` | host | → `{}` (`revoked` olayı) | — |
 | DELETE | `/competitions/:id/display-keys/:keyId` | admin | → `{}` (`revoked` olayı) | — |
 
 ### 8.9 Oyun kontrolü (host)
