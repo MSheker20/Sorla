@@ -378,6 +378,22 @@ export interface HostTeamCard {
   join_code: string
 }
 
+// ---- Display anahtarları (PC §8.9) ----
+
+export interface DisplayKeyInfo {
+  id: Uuid
+  label: string | null
+  created_at: string
+  last_seen_at: string | null
+}
+
+/** Ham `key` yalnız oluşturma yanıtında döner; saklanmaz. */
+export interface DisplayKeyCreated {
+  id: Uuid
+  key: string
+  display_url: string
+}
+
 // ---- Zarf ----
 
 export interface ApiSuccess<T> {

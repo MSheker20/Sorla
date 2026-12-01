@@ -192,5 +192,30 @@
     "code_label": "Team code",
     "qr_label": "Join QR code for {{name}}",
     "instruction": "Scan the QR code with your phone, or go to {{host}}/play and enter the code."
+  },
+  "display_keys": {
+    "title": "Display screen",
+    "hint": "Open the projection screen from here. Each key authorizes one screen; a revoked screen loses its connection.",
+    "label_field": "Label (optional)",
+    "create": "Create new key",
+    "creating": "Creating…",
+    "once_warning": "This address will not be shown again. Copy it now or open it on the display screen.",
+    "url_label": "Display address",
+    "qr_label": "Display address QR code",
+    "copy": "Copy",
+    "copied": "Address copied to clipboard.",
+    "copy_failed": "Could not copy; select the address and copy it manually.",
+    "open": "Open in new tab",
+    "hide": "Hide address",
+    "list_label": "Display keys",
+    "empty": "No keys yet.",
+    "unnamed": "Unnamed key",
+    "created": "Created: {{time}}",
+    "never_used": "Never used",
+    "last_seen": "Last used: {{time}}",
+    "revoke": "Revoke",
+    "confirm_revoke": "Revoke this key? The connected display screen will stop.",
+    "revoke_yes": "Yes, revoke",
+    "revoke_no": "Cancel"
   }
 }

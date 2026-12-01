@@ -7,6 +7,7 @@ import { getHostPublic, hostLogout, isApiError } from '@/api/client'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { useHostState } from '@/hooks/useLiveState'
 
+import { DisplayKeys } from './DisplayKeys'
 import { errorText } from './errorText'
 import { hostKeys } from './hostApi'
 import { hasLiveSession, isTerminalStatus, resolveTitle } from './hostLogic'
@@ -105,6 +106,7 @@ export function HostPanel({ competitionId }: { competitionId: string }): JSX.Ele
           </div>
         )}
         {body}
+        <DisplayKeys />
         {session?.last_transition != null && live_ && (
           <p className="font-mono text-sm text-ink-muted">
             {t('log.last', { action: session.last_transition.action, actor: session.last_transition.actor_type ?? '' })}

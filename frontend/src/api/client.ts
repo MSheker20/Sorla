@@ -1,6 +1,8 @@
 import { clearSession, getToken, setSession, type SessionRole } from './session'
 import type {
   ApiEnvelope,
+  DisplayKeyCreated,
+  DisplayKeyInfo,
   DisplayState,
   HostActionResponse,
   HostAnswerResponse,
@@ -342,4 +344,23 @@ export function getHostScoreEvents(sessionId: string, signal?: AbortSignal): Pro
   const opts: RequestOptions = { auth: 'host' }
   if (signal) opts.signal = signal
   return apiRequest<ScoreEvent[]>(`/host/game/${encodeURIComponent(sessionId)}/score-events`, opts)
+}
+
+// ---- Host display anahtarları (PC §8.9) ----
+
+export function listDisplayKeys(): Promise<DisplayKeyInfo[]> {
+  return apiRequest<DisplayKeyInfo[]>('/host/display-keys', { auth: 'host' })
+}
+
+export function createDisplayKey(label?: string): Promise<DisplayKeyCreated> {
+  const body: { label?: string } = {}
+  if (label !== undefined && label !== '') body.label = label
+  return apiRequest<DisplayKeyCreated>('/host/display-keys', { method: 'POST', auth: 'host', body })
+}
+
+export function revokeDisplayKey(keyId: string): Promise<Record<string, never>> {
+  return apiRequest<Record<string, never>>(`/host/display-keys/${encodeURIComponent(keyId)}`, {
+    method: 'DELETE',
+    auth: 'host',
+  })
 }

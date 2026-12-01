@@ -192,5 +192,30 @@
     "code_label": "Grup kodu",
     "qr_label": "{{name}} için katılım QR kodu",
     "instruction": "Telefonunuzla QR kodu okutun ya da {{host}}/play adresine gidip kodu girin."
+  },
+  "display_keys": {
+    "title": "Display ekranı",
+    "hint": "Projeksiyon ekranını bu bölümden açın. Her anahtar bir ekranı yetkilendirir; iptal edilen ekran bağlantıyı kaybeder.",
+    "label_field": "Etiket (isteğe bağlı)",
+    "create": "Yeni anahtar oluştur",
+    "creating": "Oluşturuluyor…",
+    "once_warning": "Bu adres bir daha gösterilmez. Şimdi kopyalayın ya da display ekranında açın.",
+    "url_label": "Display adresi",
+    "qr_label": "Display adresi QR kodu",
+    "copy": "Kopyala",
+    "copied": "Adres panoya kopyalandı.",
+    "copy_failed": "Kopyalanamadı; adresi elle seçip kopyalayın.",
+    "open": "Yeni sekmede aç",
+    "hide": "Adresi gizle",
+    "list_label": "Display anahtarları",
+    "empty": "Henüz anahtar yok.",
+    "unnamed": "Adsız anahtar",
+    "created": "Oluşturulma: {{time}}",
+    "never_used": "Hiç kullanılmadı",
+    "last_seen": "Son kullanım: {{time}}",
+    "revoke": "İptal et",
+    "confirm_revoke": "Bu anahtar iptal edilsin mi? Bağlı display ekranı kapanır.",
+    "revoke_yes": "Evet, iptal et",
+    "revoke_no": "Vazgeç"
   }
 }
