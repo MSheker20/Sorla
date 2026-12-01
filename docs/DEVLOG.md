@@ -6,6 +6,16 @@
 
 ---
 
+## 2026-12-01 — Faz 2b-ii: yaşam döngüsü, clone, cevap modu (backend)
+
+**Yapılanlar:** readiness/ready/draft/finish/archive/unarchive, admin abort (`ABORT`, version_conflict'te 3 deneme), clone (" (prova)" eki, tek transaction, oturum/cevap/puan/cihaz/anahtar kopyalanmaz, yeni join_code), cevap modu 3 düzey çözümlemesi testi (96 kombinasyon + entegrasyon), `withdraw`, admin-veya-host cihaz uçları (`RequireAdminOrHost`). `go test ./... -race` temiz.
+
+**Kararlar:** `ready` yarışmada etap/grup/soru/şık/etap-grup/başlık/içerik dili düzenlemesi yarışmayı `draft`'a düşürür (PIN, açıklama, tema, answer_mode, players_enabled düşürmez); clone'da `withdrawn` manual StageTeam kopyalanmaz.
+
+**Açık:** `finalize` son etapta yarışmayı `finished` yapmıyor (PC §4.3 "Son etapsa yarışma → finished") — düzeltilecek; admin `host-sessions`/`display-keys` uçları yok.
+
+---
+
 ## 2026-12-01 — Faz 2b-i: stüdyo içerik CRUD API'si (backend)
 
 **Yapılanlar:** admin uçları: yarışma (liste imleçli, PATCH, DELETE `confirm_title` + `allow_purge`), host PIN ayarla/sil, etap (sıralama, silmede konum sıkıştırma), grup (join_code, otomatik/elle kimlik, `rotate-code`, `StageTeam` atama), soru (CRUD, sıralama, `duplicate`, tip doğrulayıcı kaydı `services/questiontypes`). Admin DTO'ları `controllers/studio_dto.go`'da (is_correct/join_code yalnız admin yüzeyinde). Çekirdeğe dokunulanlar: `PurgeCompetition` önce oturumları siler (FK sırası), show_question yoluna `LockQuestionShare` (düzenleme ile doğru şık anlık görüntüsü serileşir), `RevocationHook`'a admin rotate-code. `go test ./... -race` ve e2e temiz.

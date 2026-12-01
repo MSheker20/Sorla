@@ -236,6 +236,11 @@ func (s *Studio) PatchCompetition(ctx context.Context, id uuid.UUID, in Competit
 		}
 		now := s.clock.Now()
 		fields := map[string]any{"updated_at": now, "content_locales": locales, "default_locale": def, "answer_mode": mode}
+		// `ready` yarışmada readiness'ı etkileyen alan değişirse yarışma `draft`'a düşer (PC §3.3).
+		if c.Status == models.CompetitionReady &&
+			(in.Title != nil || !sameSet([]string(locales), []string(c.ContentLocales)) || def != c.DefaultLocale) {
+			fields["status"] = models.CompetitionDraft
+		}
 		if in.Title != nil {
 			t, err := normalizeText(*in.Title, ruleTitle, locales, def)
 			if err != nil {

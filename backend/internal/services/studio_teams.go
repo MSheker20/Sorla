@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
@@ -220,7 +221,7 @@ func (s *Studio) CreateTeam(ctx context.Context, competitionID uuid.UUID, in Tea
 				return err
 			}
 			tv = TeamView{Team: t}
-			return r.TouchCompetition(competitionID, s.clock.Now())
+			return r.TouchCompetitionContent(competitionID, s.clock.Now())
 		})
 		if repository.IsUniqueViolation(err, "") {
 			lastErr = err
@@ -304,7 +305,7 @@ func (s *Studio) PatchTeam(ctx context.Context, id uuid.UUID, in TeamPatch) (*Te
 		if err := r.UpdateTeam(id, fields); err != nil {
 			return fmt.Errorf("update team: %w", err)
 		}
-		return r.TouchCompetition(compID, s.clock.Now())
+		return r.TouchCompetitionContent(compID, s.clock.Now())
 	})
 	if err != nil {
 		return nil, err
@@ -425,7 +426,7 @@ func (s *Studio) DeleteTeam(ctx context.Context, id uuid.UUID) error {
 				return err
 			}
 		}
-		return r.TouchCompetition(compID, s.clock.Now())
+		return r.TouchCompetitionContent(compID, s.clock.Now())
 	})
 	if err != nil {
 		return err
@@ -626,7 +627,7 @@ func (s *Studio) SetStageTeams(ctx context.Context, stageID uuid.UUID, teamIDs [
 		if err := r.InsertStageTeams(fresh); err != nil {
 			return err
 		}
-		if err := r.TouchCompetition(compID, now); err != nil {
+		if err := r.TouchCompetitionContent(compID, now); err != nil {
 			return err
 		}
 		out, err = stageMembers(r, stageID)
@@ -637,4 +638,64 @@ func (s *Studio) SetStageTeams(ctx context.Context, stageID uuid.UUID, teamIDs [
 	}
 	s.contentChanged(compID, status)
 	return out, nil
+}
+
+// WithdrawTeam grubu etaptan çeker (PC §8.4, E15; geri alma yok, S19). Satır silinmez: status
+// `withdrawn`, `withdrawn_at` dolar; grup sıralamaya ve ilerlemeye girmez, cevap yetkisi biter
+// (403 team_not_in_stage) ve puanlamada cevabı sayılmaz. Etap tamamlanmışsa 409 stage_finalized.
+// Zaten çekilmişse idempotent. scope doluysa (host) etap o yarışmaya ait olmalıdır, yoksa 404.
+func (s *Studio) WithdrawTeam(ctx context.Context, stageID, teamID uuid.UUID, reason string, scope *uuid.UUID) (*StageTeamView, error) {
+	if !validReason(strings.TrimSpace(reason)) {
+		return nil, ErrValidation
+	}
+	var out StageTeamView
+	var compID uuid.UUID
+	var status string
+	err := s.store.InTx(ctx, func(r *repository.Repo) error {
+		st0, err := r.FindStage(stageID)
+		if err != nil {
+			return mapRepoErr(err)
+		}
+		if scope != nil && st0.CompetitionID != *scope {
+			return ErrNotFound
+		}
+		c, err := r.LockCompetition(st0.CompetitionID)
+		if err != nil {
+			return mapRepoErr(err)
+		}
+		stage, err := r.LockStage(stageID)
+		if err != nil {
+			return mapRepoErr(err)
+		}
+		compID, status = c.ID, c.Status
+		row, err := r.FindStageTeam(stageID, teamID)
+		if err != nil {
+			return mapRepoErr(err)
+		}
+		team, err := r.FindTeam(teamID)
+		if err != nil {
+			return mapRepoErr(err)
+		}
+		out = StageTeamView{StageTeam: *row, Team: *team}
+		if row.Status == models.StageTeamWithdrawn {
+			return nil
+		}
+		if stage.Status == models.StageCompleted || row.Status != models.StageTeamActive {
+			return ErrStageFinalized
+		}
+		now := s.clock.Now()
+		if err := r.UpdateStageTeam(row.ID, map[string]any{"status": models.StageTeamWithdrawn, "withdrawn_at": now, "updated_at": now}); err != nil {
+			return fmt.Errorf("withdraw stage team: %w", err)
+		}
+		if err := r.TouchCompetitionContent(compID, now); err != nil {
+			return err
+		}
+		out.StageTeam.Status, out.StageTeam.WithdrawnAt = models.StageTeamWithdrawn, &now
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.contentChanged(compID, status)
+	return &out, nil
 }

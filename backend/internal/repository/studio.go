@@ -43,11 +43,6 @@ func (r *Repo) ListCompetitions(status string, afterTime *time.Time, afterID *uu
 // CreateCompetition yarışmayı yazar.
 func (r *Repo) CreateCompetition(c *models.Competition) error { return r.db.Create(c).Error }
 
-// TouchCompetition içerik değişince updated_at'i ilerletir (liste sırası).
-func (r *Repo) TouchCompetition(id uuid.UUID, now time.Time) error {
-	return r.db.Model(&models.Competition{}).Where("id = ?", id).Update("updated_at", now).Error
-}
-
 // ThemeExists tema kaydı var mı.
 func (r *Repo) ThemeExists(id uuid.UUID) (bool, error) {
 	var n int64

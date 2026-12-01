@@ -103,7 +103,7 @@ func (s *Studio) CreateStage(ctx context.Context, competitionID uuid.UUID, in St
 			return fmt.Errorf("create stage: %w", err)
 		}
 		out.Stage = st
-		return r.TouchCompetition(competitionID, s.clock.Now())
+		return r.TouchCompetitionContent(competitionID, s.clock.Now())
 	})
 	if err != nil {
 		return nil, err
@@ -174,7 +174,7 @@ func (s *Studio) PatchStage(ctx context.Context, id uuid.UUID, in StagePatch) (*
 		if err := r.UpdateStage(id, fields); err != nil {
 			return fmt.Errorf("update stage: %w", err)
 		}
-		if err := r.TouchCompetition(compID, s.clock.Now()); err != nil {
+		if err := r.TouchCompetitionContent(compID, s.clock.Now()); err != nil {
 			return err
 		}
 		return s.loadStageRow(r, id, &out)
@@ -249,7 +249,7 @@ func (s *Studio) DeleteStage(ctx context.Context, id uuid.UUID) error {
 		if err := r.SetStagePositions(compID, ids); err != nil {
 			return err
 		}
-		return r.TouchCompetition(compID, s.clock.Now())
+		return r.TouchCompetitionContent(compID, s.clock.Now())
 	})
 	if err != nil {
 		return err
@@ -284,7 +284,7 @@ func (s *Studio) ReorderStages(ctx context.Context, competitionID uuid.UUID, ids
 		if err := r.SetStagePositions(competitionID, ids); err != nil {
 			return err
 		}
-		if err := r.TouchCompetition(competitionID, s.clock.Now()); err != nil {
+		if err := r.TouchCompetitionContent(competitionID, s.clock.Now()); err != nil {
 			return err
 		}
 		out, err = r.ListStagesWithCounts(competitionID)

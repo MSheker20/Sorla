@@ -69,6 +69,11 @@ var (
 	ErrOptionCount          = newErr("option_count")
 	ErrExactlyOneCorrect    = newErr("exactly_one_correct_required")
 	ErrAssetKindMismatch    = newErr("asset_kind_mismatch")
+
+	// Yaşam döngüsü hataları (PC §3.3, §8.3).
+	ErrInvalidStatus          = newErr("invalid_status")
+	ErrCompetitionHasSessions = newErr("competition_has_sessions")
+	ErrNoOpenSession          = newErr("no_open_session")
 	// ErrNotRevealed iç kapı hatasıdır: doğru cevap reveal öncesi play/display'e verilmez.
 	// PC §8.1'de karşılığı yoktur; controller bunu istemciye 403 `forbidden` olarak çevirmelidir.
 	ErrNotRevealed = newErr("not_revealed")

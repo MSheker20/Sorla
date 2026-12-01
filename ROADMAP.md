@@ -114,9 +114,9 @@ flowchart LR
 - [x] Auth: giriş (`POST /auth/login`, bcrypt, JWT 12 saat; claim'ler `sub,tv,iat,exp`, rol claim'i yok), roller `admin`/`host`/`player` (+ `display` istemci türü) ve her ucun gereken kimliği açıkça istemesi (`TestEveryRouteDeclaresAuth`); host PIN'i ile host oturumu (6–8 hane, 5 hatada 15 dk kilit, 423)
 - [x] Yönetici hesapları: **açık kayıt yok**; ilk yönetici `cmd/seed` ile, diğerleri `POST /admin/users` (liste/silme, `last_admin` ve `cannot_delete_self` kuralları); şifre değiştirme (`PUT /me/password`), tüm oturumları iptal (`POST /me/sessions/revoke-all`, `tv` artar)
 - [~] Stüdyo CRUD: yarışma, etap, grup (2–20), soru cümlesi (≤280) + isteğe bağlı metin/pasaj `passage` (şiir, paragraf; ≤600, satır sonları korunur) + şıklar (≤140; çoktan seçmeli, tek doğru şık; tip yapısı genişletilebilir), sıralama (sürükle-bırak veya yukarı/aşağı); içerik tablolarında sert silme + 409 _(API tamam: 2b-i; arayüz 2e–2f; CSV 2c)_
-- [ ] Yarışma yaşam döngüsü: readiness (`GET /competitions/:id/readiness`), `ready` / `draft` / `finish` / `archive` / `unarchive`, silmede `confirm_title`, açık oturumu `abort` (admin, `confirm: "ABORT"`)
-- [ ] Yarışma kopyalama / prova: `POST /api/v1/competitions/:id/clone` (ad "… (prova)"; kopyada oturum/cevap/puan yoktur, soru-etap-grup-tema kopyalanır); kopya yarışma silme akışıyla silinir
-- [ ] Cevap modu: `players` | `host` | `both` (yarışma/etap/soru bazında, alt düzey üst düzeyi ezer); host oyuncu girişini `set_players_enabled` ile kapatabilir
+- [x] Yarışma yaşam döngüsü: readiness (`GET /competitions/:id/readiness`), `ready` / `draft` / `finish` / `archive` / `unarchive`, silmede `confirm_title`, açık oturumu `abort` (admin, `confirm: "ABORT"`)
+- [x] Yarışma kopyalama / prova: `POST /api/v1/competitions/:id/clone` (ad "… (prova)"; kopyada oturum/cevap/puan yoktur, soru-etap-grup-tema kopyalanır); kopya yarışma silme akışıyla silinir
+- [x] Cevap modu: `players` | `host` | `both` (yarışma/etap/soru bazında, alt düzey üst düzeyi ezer); host oyuncu girişini `set_players_enabled` ile kapatabilir
 - [ ] Soru CSV içe aktarma (**xlsx desteği yok**, yalnızca CSV): önizleme, satır bazlı hata raporu, hiçbir şey yarım yazılmaz (tek transaction); örnek şablon indirilir. Yarışma JSON içe aktarma ilk sürümde yok (S12)
 - [ ] Çok etaplı ilerleme: etap bitince geçiş kuralı (ilk X grup; puan taşıma açık/kapalı) → sonraki etabın grupları belirlenir (`finalize`), host onayıyla; `reopen_stage`; `StageTeam` yönetimi, `withdraw`
 - [ ] Dışa aktarma (ilk sürümde; Faz 6'ya ertelenmez): `GET /competitions/:id/results`, `results.csv`, `sessions/:id/answers.csv`, `sessions/:id/score-events.csv`, `export.json`; CSV formül enjeksiyonu koruması ve UTF-8 BOM, saatler Europe/Istanbul
@@ -129,7 +129,7 @@ flowchart LR
 - [ ] Bozuk içe aktarma dosyası hiçbir kayıt bırakmaz ve satır numaralı hata döner
 - [x] Host PIN'i yanlış girilince oran sınırı/kilit devreye girer (5 hatada 15 dk, 423)
 - [ ] `results.csv`, `answers.csv`, `score-events.csv` ve `export.json` indirilir; `=`/`+`/`-`/`@` ile başlayan hücreler `'` önekiyle kaçırılır (test)
-- [ ] Prova kopyası alınır, kopyada oturum/cevap/puan yoktur ve kopya silinebilir
+- [x] Prova kopyası alınır, kopyada oturum/cevap/puan yoktur ve kopya silinebilir
 
 **Bağımlılık:** Faz 1. **Tahmini risk:** orta-yüksek (kimlik/güvenlik yüzeyi, geçiş kuralı kenar durumları, dosya ayrıştırma).
 

@@ -129,15 +129,16 @@ Genel kurallar:
 
 **Durumlar:**
 - `draft` → `ready`: `POST /competitions/:id/ready`. Doğrulama: en az 1 etap; her etapta en az 1 soru; her soruda 2–6 şık ve tam 1 doğru şık; ilk etapta en az 2 grup; tüm `LocalizedText` alanlarında `default_locale` dolu; etap ilerleme kuralları tutarlı (§3.5). Başarısızlıkta 422 `competition_not_ready` döner (yanıtta yalnızca bu kod bulunur); sorunların ayrıntılı listesi `GET /competitions/:id/readiness` ile alınır (§8.3).
-- `ready` → `draft`: oyun oturumu yoksa serbest.
+- `ready` → `draft`: oyun oturumu yoksa serbest (`POST /competitions/:id/draft`; oturum varsa 409 `competition_has_sessions`). **Otomatik düşüş (karar):** `ready` yarışmada içerik (etap, grup, soru, şık, ilerleme kuralı, etap-grup ataması, grup çekme; yarışma başlığı/içerik dilleri) düzenlenirse yarışma kendiliğinden `draft`'a düşer; readiness yeniden sağlanıp `ready` verilene dek oturum açılamaz (409 `competition_not_ready`). Host PIN, tema, açıklama, `answer_mode`/`players_enabled` ve katılım kodu yenileme düzenlemeleri durumu etkilemez.
 - `ready` → `live`: ilk oyun oturumu açıldığında sistem yapar.
-- `live` → `finished`: son etap kesinleşince sistem yapar, ya da admin `POST /competitions/:id/finish` ile (açık oturum yoksa).
-- `finished` → `archived` ve geri: admin.
+- `live` → `finished`: son etap kesinleşince sistem yapar, ya da admin `POST /competitions/:id/finish` ile (açık oturum yoksa; varsa 409 `session_open`).
+- `finished` → `archived` (`/archive`) ve geri (`/unarchive`, `archived` → `finished`): admin.
+- Tablo dışındaki her geçiş (ör. `draft`'ta `finish`, `ready`'de `ready`, `live`'da `archive`) 409 `invalid_status` verir; `draft` isteği oturumu olan yarışmada durumdan bağımsız 409 `competition_has_sessions` verir.
 - `live` ve `finished` yarışmada içerik düzenleme kısıtları §11'dedir.
 
 **Kopyalama ve prova (karar S24):** Ayrı bir prova modu yoktur. Prova, yarışmanın kopyasını (`POST /competitions/:id/clone`, §8.3) alıp kopyada oynamaktır. Kopya her durumdaki yarışmadan alınabilir ve tek transaction'da yazılır:
 - Yeni `Competition`: `status = draft`; `title` her içerik dilinde sonuna ` (prova)` (TR) / ` (rehearsal)` (EN) eklenerek, 80 rune'u aşarsa baştaki metin kırpılarak; diğer ayarlar ve `theme_id` aynen (tema yeniden kullanılabilir kayıttır, kopyalanmaz). `host_pin_hash` kopyalanmaz (PIN yeniden belirlenir).
-- Kopyalanan: etaplar (`status = pending`, `completed_at` NULL), sorular, şıklar, gruplar (her gruba **yeni** `join_code` üretilir), `entry = manual` olan `StageTeam` satırları (`status = active`, `final_rank` NULL). Medya kayıtları kopyalanmaz; aynı `MediaAsset`'lere referans verilir.
+- Kopyalanan: etaplar (`status = pending`, `completed_at` NULL), sorular, şıklar, gruplar (her gruba **yeni** `join_code` üretilir), `entry = manual` olan ve `withdrawn` olmayan `StageTeam` satırları (`status = active`, `final_rank` NULL, konumlar 0'dan sıkıştırılır; çekilmiş grup kopyada oynanabilir kadroya girmez). Medya kayıtları kopyalanmaz; aynı `MediaAsset`'lere referans verilir.
 - Kopyalanmayan: `GameSession`, `SessionQuestion`, `Answer`, `ScoreEvent`, `SessionTransition`, `HostSession`, `PlayerDevice`, `DisplayKey`.
 - Prova kopyası işi bitince normal yarışma silme akışıyla (§3.19 sonu) silinir; puan log'unun değişmezliği bu yolla korunur ("tek tıkla sıfırla", bot istemci, `is_rehearsal` alanı yoktur).
 
@@ -922,13 +923,13 @@ data: {"reason":"revoked"}
 | GET | `/competitions/:id` | admin | → competition (+ `host_pin_set: bool`) | 404 |
 | PATCH | `/competitions/:id` | admin | aynı alanlar, kısmi → competition (+ `missing_default_count`); `description: {}` açıklamayı, `theme_id: null` temayı temizler | 400, 409 `competition_live` (`content_locales`/`default_locale`/`answer_mode` live iken değişemez; aynı değeri göndermek değişiklik sayılmaz) |
 | DELETE | `/competitions/:id` | admin | `{confirm_title}` → `{}`; sırayla: 409 `competition_live` (live), 409 `session_open` (açık oturum), 400 `confirmation_mismatch` (başlık, varsayılan dilde kırpılmış tam eşleşme) | 409 `competition_live`, 409 `session_open`, 400 `confirmation_mismatch` |
-| GET | `/competitions/:id/readiness` | admin | → `{ready: bool, problems: [{code, ref_type, ref_id}], warnings: [...]}` | — |
-| POST | `/competitions/:id/ready` | admin | → competition | 422 `competition_not_ready` |
+| GET | `/competitions/:id/readiness` | admin | → `{ready: bool, problems: [{code, ref_type, ref_id}], warnings: [{code, ref_type, ref_id, locale?}]}`; `ready = problems boş`. `ref_type` ∈ `competition`, `stage`, `team`, `question`, `option`. Sorun kodları: `no_stages`, `stage_no_questions`, `not_enough_teams` (ilk etapta < 2 aktif grup), `option_count`, `exactly_one_correct_required`, `missing_default_text`, `advance_without_next_stage`. Uyarı kodları: `missing_translation` (+`locale`), `advance_count_covers_all_teams`, `host_pin_not_set` | 404 |
+| POST | `/competitions/:id/ready` | admin | → competition (`draft` → `ready`) | 422 `competition_not_ready`, 409 `invalid_status` |
 | POST | `/competitions/:id/draft` | admin | → competition | 409 `competition_has_sessions` |
-| POST | `/competitions/:id/finish` | admin | → competition | 409 `session_open` |
-| POST | `/competitions/:id/archive`, `/unarchive` | admin | → competition | 409 `invalid_status` |
+| POST | `/competitions/:id/finish` | admin | → competition (`live` → `finished`) | 409 `session_open`, 409 `invalid_status` |
+| POST | `/competitions/:id/archive`, `/unarchive` | admin | → competition (`finished` ↔ `archived`) | 409 `invalid_status` |
 | POST | `/competitions/:id/clone` | admin | → competition (yeni kopya, `draft`), 201; prova için kullanılır, kopyalanan/kopyalanmayan veriler §3.3 | 404 |
-| POST | `/competitions/:id/sessions/current/abort` | admin | `{confirm: "ABORT"}` → `{}`; açık oturumu `aborted` yapar (§4.3) | 404 `no_open_session`, 400 `confirmation_mismatch` |
+| POST | `/competitions/:id/sessions/current/abort` | admin | `{confirm: "ABORT"}` → `{}`; açık oturumu `aborted` yapar (§4.3) | 404 `no_open_session` (açık oturum yoksa; onaydan önce denetlenir), 400 `confirmation_mismatch` (sürüm yarışması `version_conflict` ile en çok 3 kez yeniden denenir) |
 
 ### 8.4 Etap, grup
 
@@ -945,11 +946,11 @@ data: {"reason":"revoked"}
 | PATCH | `/teams/:id` | admin | kısmi (`logo_asset_id: null` logoyu kaldırır) → team | 409 `team_color_taken`, 409 `team_shape_taken` (grubun bulunduğu bir etapta, `withdrawn` olmayan gruplarla çakışma, §3.6; kimlik alanları değişmiyorsa denetlenmez) |
 | DELETE | `/teams/:id` | admin | → `{}`; etap grup konumları sıkıştırılır | 409 `team_has_history`, 409 `stage_not_editable` (oturumu olan bir etapta kayıtlı) |
 | POST | `/teams/:id/rotate-code` | admin | → `{join_code}` (cihazlar iptal, `revoked` olayı) | — |
-| GET | `/teams/:id/devices` | admin, host | → `[{id, label, last_seen_at}]` | — |
-| DELETE | `/teams/:id/devices/:deviceId` | admin, host | → `{}` | — |
+| GET | `/teams/:id/devices` | admin, host | → `[{id, label, last_seen_at}]`; host yalnızca kendi yarışmasının grubuna erişir | 404 (grup yok ya da host için başka yarışmada) |
+| DELETE | `/teams/:id/devices/:deviceId` | admin, host | → `{}` (kapsam kuralı yukarıdakiyle aynı) | 404 |
 | GET | `/stages/:id/teams` | admin | → `[stage_team (+ team)]` | — |
 | PUT | `/stages/:id/teams` | admin, host* | `{team_ids: [...]}` (sıra = `position`) → stage_teams. `pending` etapta tam değiştirme (önceki etaptan gelen `entry = advanced` kayıtlar listede kalmalı); açık oturumda yalnızca ekleme (mevcutlar kalır, sırası değişmez, yeniler sona). `withdrawn` kayıtlar dokunulmaz ve listede olamaz | 400 `stage_team_limit` (>20), 400 `validation_failed` (tekrar, başka yarışmanın grubu), 409 `stage_not_editable`, 409 `team_color_taken`, 409 `team_shape_taken` |
-| POST | `/stages/:id/teams/:teamId/withdraw` | admin, host | `{reason}` → stage_team | 409 `stage_finalized` |
+| POST | `/stages/:id/teams/:teamId/withdraw` | admin, host | `{reason}` (kırpılmış 1–200 karakter) → stage_team (`status = withdrawn`); zaten çekilmişse aynı sonuç (idempotent); host yalnızca kendi yarışmasının etabında çalışır | 400 `validation_failed`, 404 (etap/kayıt yok, host için başka yarışma), 409 `stage_finalized` (etap `completed`) |
 
 \* Host bu ucu yalnızca oturum `lobby`'deyken çağırabilir (§11, takım ekleme). Admin `pending` etapta her zaman; `live` etapta yalnızca oturum `lobby`, `revealed` ya da `scoreboard`'dayken ve yalnızca ekleme yönünde (çıkarma `withdraw` ile).
 

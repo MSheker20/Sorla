@@ -58,10 +58,11 @@ func registerHost(api *gin.RouterGroup, reg *registrar, d Deps, st *stateBuilder
 	reg.add(auth, http.MethodPost, "/display-keys", AuthHost, act, h.createDisplayKey)
 	reg.add(auth, http.MethodDelete, "/display-keys/:keyId", AuthHost, act, h.revokeDisplayKey)
 
-	// PC §8.4: cihaz listesi/iptali admin ve host'a açıktır; admin JWT bu parçada yok, yalnızca host.
-	teams := api.Group("/teams", middleware.NoStore(), middleware.RequireHost(d.Access))
-	reg.add(teams, http.MethodGet, "/:id/devices", AuthHost, h.listDevices)
-	reg.add(teams, http.MethodDelete, "/:id/devices/:deviceId", AuthHost, act, h.revokeDevice)
+	// PC §8.4: cihaz listesi/iptali admin ve host'a açıktır (RequireAdminOrHost). Host kendi yarışmasının
+	// grubuna, admin her gruba erişir.
+	teams := api.Group("/teams", middleware.NoStore(), adminOrHost(d))
+	reg.add(teams, http.MethodGet, "/:id/devices", AuthAdminHost, h.listDevices)
+	reg.add(teams, http.MethodDelete, "/:id/devices/:deviceId", AuthAdminHost, act, h.revokeDevice)
 }
 
 // scope :sid oturumunun host token'ının yarışmasına ait olduğunu doğrular; değilse 404 (varlık sızdırılmaz).
@@ -545,13 +546,31 @@ type deviceDTO struct {
 	LastSeenAt time.Time `json:"last_seen_at"`
 }
 
+// deviceScope cihaz uçlarının yarışma kapsamını döner: host için kendi yarışması, admin için grubun
+// yarışması (grup yoksa 404).
+func (h *hostController) deviceScope(c *gin.Context, teamID uuid.UUID) (uuid.UUID, bool) {
+	if p := middleware.HostFrom(c); p != nil {
+		return p.CompetitionID, true
+	}
+	comp, err := h.d.Access.TeamCompetitionID(c.Request.Context(), teamID)
+	if err != nil {
+		Fail(c, err)
+		return uuid.Nil, false
+	}
+	return comp, true
+}
+
 // listDevices GET /teams/:id/devices.
 func (h *hostController) listDevices(c *gin.Context) {
 	teamID, ok := pathUUID(c, "id")
 	if !ok {
 		return
 	}
-	ds, err := h.d.Access.ListDevices(c.Request.Context(), middleware.HostFrom(c).CompetitionID, teamID)
+	comp, ok := h.deviceScope(c, teamID)
+	if !ok {
+		return
+	}
+	ds, err := h.d.Access.ListDevices(c.Request.Context(), comp, teamID)
 	if err != nil {
 		Fail(c, err)
 		return
@@ -573,7 +592,11 @@ func (h *hostController) revokeDevice(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.d.Access.RevokeDevice(c.Request.Context(), middleware.HostFrom(c).CompetitionID, teamID, deviceID); err != nil {
+	comp, ok := h.deviceScope(c, teamID)
+	if !ok {
+		return
+	}
+	if err := h.d.Access.RevokeDevice(c.Request.Context(), comp, teamID, deviceID); err != nil {
 		Fail(c, err)
 		return
 	}

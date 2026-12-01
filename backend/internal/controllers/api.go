@@ -18,6 +18,8 @@ const (
 	AuthHost    = "host"
 	AuthPlayer  = "player"
 	AuthDisplay = "display"
+	// AuthAdminHost admin JWT ya da host oturumu kabul eden uçlardır (middleware.RequireAdminOrHost).
+	AuthAdminHost = "admin_host"
 )
 
 // Deps HTTP katmanının bağımlılıklarıdır (yapıcıyla enjekte; global durum yok).
@@ -66,6 +68,7 @@ func Register(api *gin.RouterGroup, d Deps) []RouteInfo {
 	st := &stateBuilder{game: d.Game, hostConnected: d.HostConnected}
 	registerAdmin(api, reg, d)
 	registerHost(api, reg, d, st)
+	registerStageWithdraw(api, reg, d)
 	registerPlay(api, reg, d, st)
 	registerDisplay(api, reg, d, st)
 	return reg.routes
@@ -92,4 +95,13 @@ func (b *stateBuilder) media(ctx context.Context, idSets ...[]uuid.UUID) (map[uu
 		all = append(all, s...)
 	}
 	return b.game.MediaURLs(ctx, all)
+}
+
+// adminOrHost admin JWT ya da host belirteci isteyen ara katmandır. d.Auth nil ise yalnızca host kabul edilir.
+func adminOrHost(d Deps) gin.HandlerFunc {
+	var adm middleware.AdminAuthenticator
+	if d.Auth != nil {
+		adm = d.Auth
+	}
+	return middleware.RequireAdminOrHost(d.Access, adm)
 }

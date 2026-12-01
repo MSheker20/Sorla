@@ -146,6 +146,19 @@ func RequireAdmin(a AdminAuthenticator) gin.HandlerFunc {
 	}
 }
 
+// RequireAdminOrHost admin JWT ya da host oturum belirteci ister (PC §8.1: "admin, host" uçları).
+// Admin JWT gelirse AdminFrom, host belirteci gelirse HostFrom dolar. a nil ise admin JWT kabul
+// edilmez (403). Player/display belirteci 403, eksik/tanınmayan 401.
+func RequireAdminOrHost(h Authenticator, a AdminAuthenticator) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if token, ok := BearerToken(c); ok && a != nil && tokenKind(token) == "admin" {
+			authenticate(c, "admin", func(t string) (any, error) { return a.AuthenticateAdmin(c.Request.Context(), t) }, ctxAdmin)
+			return
+		}
+		authenticate(c, "host", func(t string) (any, error) { return h.AuthenticateHost(c.Request.Context(), t) }, ctxHost)
+	}
+}
+
 // RequirePlayer player cihaz belirteci ister.
 func RequirePlayer(a Authenticator) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -256,6 +269,9 @@ var statusByCode = map[string]int{
 	"team_shape_taken":             http.StatusConflict,
 	"stage_not_editable":           http.StatusConflict,
 	"question_limit":               http.StatusConflict,
+	"invalid_status":               http.StatusConflict,
+	"competition_has_sessions":     http.StatusConflict,
+	"no_open_session":              http.StatusNotFound,
 }
 
 // IsDBUnavailable hatanın veritabanına ulaşılamamasından kaynaklanıp kaynaklanmadığını döner.

@@ -1,10 +1,12 @@
 package controllers
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 
 	"github.com/MSheker20/Sorla/backend/internal/middleware"
+	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/services"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -27,6 +29,16 @@ func registerStudio(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.HandlerF
 	add(http.MethodGet, "/competitions/:id", s.getCompetition)
 	add(http.MethodPatch, "/competitions/:id", s.patchCompetition)
 	add(http.MethodDelete, "/competitions/:id", s.deleteCompetition)
+	add(http.MethodGet, "/competitions/:id/readiness", s.readiness)
+	add(http.MethodPost, "/competitions/:id/ready", s.lifecycle(s.d.Studio.MarkReady))
+	add(http.MethodPost, "/competitions/:id/draft", s.lifecycle(s.d.Studio.MarkDraft))
+	add(http.MethodPost, "/competitions/:id/finish", s.lifecycle(s.d.Studio.Finish))
+	add(http.MethodPost, "/competitions/:id/archive", s.lifecycle(s.d.Studio.Archive))
+	add(http.MethodPost, "/competitions/:id/unarchive", s.lifecycle(s.d.Studio.Unarchive))
+	add(http.MethodPost, "/competitions/:id/clone", s.clone)
+	if d.Game != nil {
+		add(http.MethodPost, "/competitions/:id/sessions/current/abort", s.abortSession)
+	}
 	add(http.MethodPut, "/competitions/:id/host-pin", s.setHostPIN)
 	add(http.MethodDelete, "/competitions/:id/host-pin", s.clearHostPIN)
 
@@ -139,6 +151,122 @@ func (s *studioController) deleteCompetition(c *gin.Context) {
 		return
 	}
 	Respond(c, http.StatusOK, gin.H{})
+}
+
+// ---- yaşam döngüsü (PC §3.3, §8.3)
+
+type readinessIssueDTO struct {
+	Code    string    `json:"code"`
+	RefType string    `json:"ref_type"`
+	RefID   uuid.UUID `json:"ref_id"`
+	Locale  string    `json:"locale,omitempty"`
+}
+
+func toIssueDTOs(in []services.ReadinessIssue) []readinessIssueDTO {
+	out := make([]readinessIssueDTO, len(in))
+	for i, it := range in {
+		out[i] = readinessIssueDTO{Code: it.Code, RefType: it.RefType, RefID: it.RefID, Locale: it.Locale}
+	}
+	return out
+}
+
+func (s *studioController) readiness(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	rep, err := s.d.Studio.Readiness(c.Request.Context(), id)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{"ready": rep.Ready, "problems": toIssueDTOs(rep.Problems), "warnings": toIssueDTOs(rep.Warnings)})
+}
+
+// lifecycle bir durum geçişi servis çağrısını yarışma yanıtına bağlar.
+func (s *studioController) lifecycle(fn func(context.Context, uuid.UUID) (*models.Competition, error)) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id, ok := pathUUID(c, "id")
+		if !ok {
+			return
+		}
+		comp, err := fn(c.Request.Context(), id)
+		if err != nil {
+			Fail(c, err)
+			return
+		}
+		Respond(c, http.StatusOK, toCompetitionDTO(*comp))
+	}
+}
+
+func (s *studioController) clone(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	comp, err := s.d.Studio.CloneCompetition(c.Request.Context(), id, middleware.AdminFrom(c).UserID)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusCreated, toCompetitionDTO(*comp))
+}
+
+// abortSession POST /competitions/:id/sessions/current/abort {confirm: "ABORT"}.
+func (s *studioController) abortSession(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	var body struct {
+		Confirm string `json:"confirm"`
+	}
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	if err := s.d.Game.AbortOpenSession(c.Request.Context(), id, middleware.AdminFrom(c).UserID, body.Confirm); err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{})
+}
+
+// registerStageWithdraw POST /stages/:id/teams/:teamId/withdraw (admin ya da host, PC §8.4).
+func registerStageWithdraw(api *gin.RouterGroup, reg *registrar, d Deps) {
+	if d.Studio == nil {
+		return
+	}
+	s := &studioController{d: d}
+	g := api.Group("/stages", middleware.NoStore(), adminOrHost(d))
+	reg.add(g, http.MethodPost, "/:id/teams/:teamId/withdraw", AuthAdminHost,
+		middleware.RateLimit(d.Limiter, middleware.ByPrincipal("withdraw"), 20, 20), s.withdraw)
+}
+
+func (s *studioController) withdraw(c *gin.Context) {
+	stageID, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	teamID, ok := pathUUID(c, "teamId")
+	if !ok {
+		return
+	}
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	var scope *uuid.UUID // host yalnızca kendi yarışmasında çalışır; admin kapsamsızdır
+	if h := middleware.HostFrom(c); h != nil {
+		scope = &h.CompetitionID
+	}
+	v, err := s.d.Studio.WithdrawTeam(c.Request.Context(), stageID, teamID, body.Reason, scope)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, toStageTeamDTOs([]services.StageTeamView{*v})[0])
 }
 
 // setHostPIN PUT /competitions/:id/host-pin. PIN gövdeden okunur, hiçbir yerde loglanmaz.

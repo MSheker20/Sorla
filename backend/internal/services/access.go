@@ -493,6 +493,15 @@ func teamInCompetition(r *repository.Repo, competitionID, teamID uuid.UUID) (*mo
 	return t, nil
 }
 
+// TeamCompetitionID grubun yarışmasını döner (admin uçlarında host kapsamı yerine); yoksa ErrNotFound.
+func (a *Access) TeamCompetitionID(ctx context.Context, teamID uuid.UUID) (uuid.UUID, error) {
+	t, err := a.store.Repo(ctx).FindTeam(teamID)
+	if err != nil {
+		return uuid.Nil, mapRepoErr(err)
+	}
+	return t.CompetitionID, nil
+}
+
 // ListDevices grubun geçerli cihazlarını döner; grup başka yarışmadaysa ErrNotFound.
 func (a *Access) ListDevices(ctx context.Context, competitionID, teamID uuid.UUID) ([]DeviceInfo, error) {
 	r := a.store.Repo(ctx)

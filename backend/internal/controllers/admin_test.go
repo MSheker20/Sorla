@@ -453,7 +453,7 @@ func TestAdminLogsLeakNothing(t *testing.T) {
 var pathParam = regexp.MustCompile(`:[A-Za-z]+`)
 
 // TestRoleMatrix kayıtlı her uç × {token yok, admin, host, player, display}: eşleşen rol
-// 401/403 almaz; belirteçsiz 401 unauthorized; başka rolün belirteci 403 forbidden (admin ucuna
+// 401/403 almaz (admin_host uçlarında admin ve host eşleşir); belirteçsiz 401 unauthorized; başka rolün belirteci 403 forbidden (admin ucuna
 // host belirteci dahil). Public uçlar hiçbir belirteçten 401/403 üretmez.
 func TestRoleMatrix(t *testing.T) {
 	resetUsers(t)
@@ -504,7 +504,7 @@ func TestRoleMatrix(t *testing.T) {
 			switch {
 			case ri.Auth == controllers.AuthPublic:
 				assert.NotContains(t, []int{401, 403}, rec.Code, label+" "+role)
-			case ri.Auth == role:
+			case ri.Auth == role || (ri.Auth == controllers.AuthAdminHost && (role == "admin" || role == "host")):
 				assert.NotContains(t, []int{401, 403}, rec.Code, label+" eşleşen rol "+role+": "+rec.Body.String())
 				// Yıkıcı uçlardan sonra belirteci yenile.
 				toks[role] = mint[role]()
@@ -514,12 +514,12 @@ func TestRoleMatrix(t *testing.T) {
 			}
 		}
 	}
-	for _, auth := range []string{controllers.AuthAdmin, controllers.AuthHost, controllers.AuthPlayer, controllers.AuthDisplay, controllers.AuthPublic} {
+	for _, auth := range []string{controllers.AuthAdmin, controllers.AuthHost, controllers.AuthPlayer, controllers.AuthDisplay, controllers.AuthPublic, controllers.AuthAdminHost} {
 		assert.True(t, seen[auth], "matriste %s ucu yok", auth)
 	}
 	// Her kayıtlı rota açıkça bir kimlik türü bildirir.
 	for _, ri := range rw.routes {
-		assert.Contains(t, []string{controllers.AuthPublic, controllers.AuthAdmin, controllers.AuthHost, controllers.AuthPlayer, controllers.AuthDisplay}, ri.Auth, ri.Method+" "+ri.Path)
+		assert.Contains(t, []string{controllers.AuthPublic, controllers.AuthAdmin, controllers.AuthHost, controllers.AuthPlayer, controllers.AuthDisplay, controllers.AuthAdminHost}, ri.Auth, ri.Method+" "+ri.Path)
 	}
 }
 

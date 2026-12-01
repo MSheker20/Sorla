@@ -261,7 +261,7 @@ func (s *Studio) CreateQuestion(ctx context.Context, stageID uuid.UUID, in Quest
 		if err != nil {
 			return err
 		}
-		if err := r.TouchCompetition(compID, s.clock.Now()); err != nil {
+		if err := r.TouchCompetitionContent(compID, s.clock.Now()); err != nil {
 			return err
 		}
 		out, err = loadQuestionView(r, id)
@@ -337,7 +337,7 @@ func (s *Studio) UpdateQuestion(ctx context.Context, id uuid.UUID, in QuestionIn
 		if err := r.ReplaceOptions(id, rows); err != nil {
 			return err
 		}
-		if err := r.TouchCompetition(compID, now); err != nil {
+		if err := r.TouchCompetitionContent(compID, now); err != nil {
 			return err
 		}
 		out, err = loadQuestionView(r, id)
@@ -395,7 +395,7 @@ func (s *Studio) DeleteQuestion(ctx context.Context, id uuid.UUID) error {
 		if err := r.SetQuestionPositions(q0.StageID, ids); err != nil {
 			return err
 		}
-		return r.TouchCompetition(compID, s.clock.Now())
+		return r.TouchCompetitionContent(compID, s.clock.Now())
 	})
 	if err != nil {
 		return err
@@ -436,7 +436,7 @@ func (s *Studio) ReorderQuestions(ctx context.Context, stageID uuid.UUID, ids []
 		if err := r.SetQuestionPositions(stageID, ids); err != nil {
 			return err
 		}
-		if err := r.TouchCompetition(compID, s.clock.Now()); err != nil {
+		if err := r.TouchCompetitionContent(compID, s.clock.Now()); err != nil {
 			return err
 		}
 		out, err = listQuestionViews(r, stageID)
@@ -516,7 +516,7 @@ func (s *Studio) DuplicateQuestion(ctx context.Context, id uuid.UUID, target *uu
 		if err := r.ReplaceOptions(cp.ID, rows); err != nil {
 			return err
 		}
-		if err := r.TouchCompetition(compID, now); err != nil {
+		if err := r.TouchCompetitionContent(compID, now); err != nil {
 			return err
 		}
 		out, err = loadQuestionView(r, cp.ID)
