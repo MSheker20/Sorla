@@ -234,12 +234,12 @@ export function ImportPanel({
       {report !== null && hasErrors && done === null && (
         <div className="flex flex-col gap-3">
           <p role="alert" className="text-sm font-semibold text-bad">
-            {t('import.summary_errors', { valid: report.valid_count, errors: report.error_count })}
+            {t('import.summary_errors', { count: report.error_count, valid: t('import.summary_valid', { count: report.valid_count }) })}
           </p>
           {rejected && <p className="text-sm font-semibold">{t('import.nothing_written')}</p>}
           <ErrorTable errors={report.errors} />
           {report.error_count > report.errors.length && (
-            <p className={helpCls}>{t('import.limit_note', { shown: report.errors.length, total: report.error_count })}</p>
+            <p className={helpCls}>{t('import.limit_note', { shown: report.errors.length, count: report.error_count })}</p>
           )}
         </div>
       )}

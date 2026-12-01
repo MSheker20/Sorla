@@ -50,7 +50,7 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
                 />
                 {lobby && (
                   <span className="shrink-0 font-mono text-xs text-ink-muted">
-                    {t('teams.devices', { n: team.connected_devices })}
+                    {t('teams.devices', { count: team.connected_devices })}
                   </span>
                 )}
                 {hasAnswer && (

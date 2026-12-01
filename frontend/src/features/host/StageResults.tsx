@@ -40,7 +40,7 @@ export function StageResults({ state, locales, selection, onToggle }: StageResul
       </ol>
       {tie !== null && (
         <fieldset className="flex flex-col gap-1 rounded-1 border-(length:--bw-1) border-warn p-3">
-          <legend className="px-1 text-sm font-semibold text-warn">{t('results.tie', { rank: tie.rank, slots: tie.slots })}</legend>
+          <legend className="px-1 text-sm font-semibold text-warn">{t('results.tie', { rank: tie.rank, count: tie.slots })}</legend>
           {tie.team_ids.map((id) => {
             const tm = team(id)
             return (

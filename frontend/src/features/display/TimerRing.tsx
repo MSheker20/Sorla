@@ -59,7 +59,7 @@ export function TimerRing({ status, sqId, remainingMs, timeLimitMs = null, recei
   const tone = paused ? 'text-ink-muted' : closing ? 'text-warn' : ready ? 'text-ink' : 'text-accent'
   const strokeWidth = closing ? 11 : 7.5
   const label =
-    ready || seconds === null ? t('timer.ready') : t(paused ? 'timer.paused' : 'timer.remaining', { seconds })
+    ready || seconds === null ? t('timer.ready') : t(paused ? 'timer.paused' : 'timer.remaining', { count: seconds })
   const activeTicks = closing && seconds !== null ? Math.min(TICK_COUNT, seconds) : 0
 
   return (

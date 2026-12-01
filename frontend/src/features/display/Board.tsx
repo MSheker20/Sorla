@@ -58,7 +58,7 @@ export function Board({ status, teams, rankBefore, stage = null, nextUp = null }
         {tie !== null && (
           <div className="d-chip shrink-0 flex-col items-start !gap-0 normal-case" data-tone="warn" data-testid="tie-notice">
             <span>= {t('board.tie_pending')}</span>
-            <span className="text-ink-muted">{t('board.tie_slots', { slots: tie.slots, count: tie.end - tie.start })}</span>
+            <span className="text-ink-muted">{t('board.tie_slots', { slots: t('board.tie_spots', { count: tie.slots }), teams: t('board.tie_teams', { count: tie.end - tie.start }) })}</span>
           </div>
         )}
       </div>

@@ -17,7 +17,8 @@
     "code_label": "Kartındaki kod",
     "code_example": "Örnek",
     "slots": "Gruplar",
-    "connected": "{{connected}} / {{total}} grup bağlandı",
+    "connected_one": "{{connected}} / {{count}} grup bağlandı",
+    "connected_other": "{{connected}} / {{count}} grup bağlandı",
     "qr_label": "Katılım sayfası için QR kodu"
   },
   "state": {
@@ -31,8 +32,10 @@
   },
   "timer": {
     "ready": "Süre başlamadı",
-    "paused": "Duraklatıldı, kalan süre {{seconds}} saniye",
-    "remaining": "Kalan süre {{seconds}} saniye"
+    "paused_one": "Duraklatıldı, kalan süre {{count}} saniye",
+    "paused_other": "Duraklatıldı, kalan süre {{count}} saniye",
+    "remaining_one": "Kalan süre {{count}} saniye",
+    "remaining_other": "Kalan süre {{count}} saniye"
   },
   "reveal": {
     "count_one": "{{count}} grup bu şıkkı seçti",
@@ -47,10 +50,15 @@
     "rank_up_other": "{{count}} sıra yükseldi",
     "rank_down_one": "{{count}} sıra düştü",
     "rank_down_other": "{{count}} sıra düştü",
-    "advance_rule": "İlk {{count}} grup geçer",
+    "advance_rule_one": "İlk {{count}} grup geçer",
+    "advance_rule_other": "İlk {{count}} grup geçer",
     "advances": "Geçer",
     "tie_pending": "Eşitlik · karar bekleniyor",
-    "tie_slots": "{{slots}} yer / {{count}} grup",
+    "tie_slots": "{{slots}} / {{teams}}",
+    "tie_spots_one": "{{count}} yer",
+    "tie_spots_other": "{{count}} yer",
+    "tie_teams_one": "{{count}} grup",
+    "tie_teams_other": "{{count}} grup",
     "eliminated": "Elendi",
     "next_up": "Sıradaki: Soru {{next}} / {{total}}",
     "stage_done": "Bu etabın soruları tamamlandı",
@@ -80,7 +88,8 @@
   },
   "stage": {
     "label": "Etap {{ordinal}}",
-    "total": "Toplam {{count}} etap",
+    "total_one": "Toplam {{count}} etap",
+    "total_other": "Toplam {{count}} etap",
     "teams_one": "{{count}} grup yarışıyor",
     "teams_other": "{{count}} grup yarışıyor",
     "last": "Final etabı",
@@ -115,9 +124,11 @@
   },
   "announce": {
     "question": "Soru {{ordinal}} / {{total}}: {{text}}",
-    "started": "Süre başladı, {{seconds}} saniye",
+    "started_one": "Süre başladı, {{count}} saniye",
+    "started_other": "Süre başladı, {{count}} saniye",
     "started_plain": "Süre başladı",
-    "resumed": "Süre devam ediyor, {{seconds}} saniye",
+    "resumed_one": "Süre devam ediyor, {{count}} saniye",
+    "resumed_other": "Süre devam ediyor, {{count}} saniye",
     "locked": "Cevaplar kilitlendi",
     "revealed": "Cevap açıldı. Doğru şık: {{label}}",
     "revealed_plain": "Cevap açıldı",

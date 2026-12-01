@@ -52,7 +52,7 @@ export function StageStart({ runner, connected, locales, lastStatus }: StageStar
               <li key={stage.id} className="flex min-h-[2.75rem] flex-wrap items-center gap-3 rounded-1 border-(length:--bw-1) border-line px-3 py-2">
                 <span className="min-w-0 flex-1 font-semibold">{resolveTitle(stage.title, locales)}</span>
                 <span className="font-mono text-sm text-ink-muted">
-                  {t('stages.questions', { n: stage.question_count })} · {t(`stages.status.${stage.status === 'live' || stage.status === 'completed' ? stage.status : 'pending'}`)}
+                  {t('stages.questions', { count: stage.question_count })} · {t(`stages.status.${stage.status === 'live' || stage.status === 'completed' ? stage.status : 'pending'}`)}
                 </span>
                 {empty && <span className="text-sm text-warn">{t('stages.no_questions')}</span>}
                 {startable && (

@@ -46,7 +46,7 @@ function statusMessage(
       })
     case 'answering':
       if (seconds === null) return t('announce.started_plain')
-      return t(prev.status === 'paused' ? 'announce.resumed' : 'announce.started', { seconds })
+      return t(prev.status === 'paused' ? 'announce.resumed' : 'announce.started', { count: seconds })
     case 'paused':
       return t('state.paused')
     case 'locked':
@@ -105,7 +105,7 @@ export function DisplayAnnouncer({ state, receivedAt }: { state: DisplayState; r
     const timer = timerAnnouncement(memory.seconds, seconds)
     next = { ...memory, seconds }
     if (timer !== null) {
-      next.message = timer.kind === 'time_up' ? t('state.time_up') : t('timer.remaining', { seconds: timer.seconds })
+      next.message = timer.kind === 'time_up' ? t('state.time_up') : t('timer.remaining', { count: timer.seconds })
       next.nonce = memory.nonce + 1
       if (timer.kind === 'time_up') next.timeUpFor = sqId
     }

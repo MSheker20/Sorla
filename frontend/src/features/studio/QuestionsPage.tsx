@@ -244,7 +244,11 @@ function QuestionList({ competition: c, stage, stages, stageTitle }: QuestionLis
                   )}
                 </div>
                 <p className={helpCls}>
-                  {t('question.meta', { time: q.time_limit_sec, points: q.points, options: q.options.length })}
+                  {t('question.meta', {
+                    time: q.time_limit_sec,
+                    points: t('question.meta_points', { count: q.points }),
+                    options: t('question.meta_options', { count: q.options.length }),
+                  })}
                   {correctIndex >= 0 && ` · ${t('question.correct_is', { letter: optionLetter(correctIndex) })}`}
                 </p>
                 {q.played && <p className={helpCls}>{t('question.played_help')}</p>}

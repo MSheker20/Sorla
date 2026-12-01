@@ -17,7 +17,8 @@
     "code_label": "Code on your card",
     "code_example": "Example",
     "slots": "Teams",
-    "connected": "{{connected}} / {{total}} teams connected",
+    "connected_one": "{{connected}} / {{count}} team connected",
+    "connected_other": "{{connected}} / {{count}} teams connected",
     "qr_label": "QR code for the join page"
   },
   "state": {
@@ -31,8 +32,10 @@
   },
   "timer": {
     "ready": "Timer not started",
-    "paused": "Paused, {{seconds}} seconds left",
-    "remaining": "{{seconds}} seconds left"
+    "paused_one": "Paused, {{count}} second left",
+    "paused_other": "Paused, {{count}} seconds left",
+    "remaining_one": "{{count}} second left",
+    "remaining_other": "{{count}} seconds left"
   },
   "reveal": {
     "count_one": "{{count}} team chose this option",
@@ -47,10 +50,15 @@
     "rank_up_other": "Up {{count}} places",
     "rank_down_one": "Down {{count}} place",
     "rank_down_other": "Down {{count}} places",
-    "advance_rule": "Top {{count}} teams advance",
+    "advance_rule_one": "Top {{count}} team advances",
+    "advance_rule_other": "Top {{count}} teams advance",
     "advances": "Advances",
     "tie_pending": "Tie · decision pending",
-    "tie_slots": "{{slots}} spots / {{count}} teams",
+    "tie_slots": "{{slots}} / {{teams}}",
+    "tie_spots_one": "{{count}} spot",
+    "tie_spots_other": "{{count}} spots",
+    "tie_teams_one": "{{count}} team",
+    "tie_teams_other": "{{count}} teams",
     "eliminated": "Out",
     "next_up": "Up next: Question {{next}} / {{total}}",
     "stage_done": "This stage's questions are complete",
@@ -80,7 +88,8 @@
   },
   "stage": {
     "label": "Stage {{ordinal}}",
-    "total": "{{count}} stages in total",
+    "total_one": "{{count}} stage in total",
+    "total_other": "{{count}} stages in total",
     "teams_one": "{{count}} team competing",
     "teams_other": "{{count}} teams competing",
     "last": "Final stage",
@@ -115,9 +124,11 @@
   },
   "announce": {
     "question": "Question {{ordinal}} of {{total}}: {{text}}",
-    "started": "Time started, {{seconds}} seconds",
+    "started_one": "Time started, {{count}} second",
+    "started_other": "Time started, {{count}} seconds",
     "started_plain": "Time started",
-    "resumed": "Time resumed, {{seconds}} seconds",
+    "resumed_one": "Time resumed, {{count}} second",
+    "resumed_other": "Time resumed, {{count}} seconds",
     "locked": "Answers locked",
     "revealed": "Answer revealed. Correct option: {{label}}",
     "revealed_plain": "Answer revealed",

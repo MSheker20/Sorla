@@ -76,7 +76,7 @@ export function LobbyView({ state, empty, stage = null, logoUrl }: LobbyViewProp
       </ul>
       {!empty && (
         <p className="font-mono text-d-meta font-semibold tabular-nums">
-          {t('lobby.connected', { connected, total: teams.length })}
+          {t('lobby.connected', { connected, count: teams.length })}
         </p>
       )}
     </section>

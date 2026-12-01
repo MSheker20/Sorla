@@ -103,7 +103,7 @@ export function ControlBar({ state, runner, connected, tieSelection, tieSlots }:
 
   const reasonFor = (id: ControlId): string | undefined => {
     if (offline) return t('reasons.offline')
-    if (id === 'finalize' && tieIncomplete) return t('reasons.tie_incomplete', { n: tieSlots })
+    if (id === 'finalize' && tieIncomplete) return t('reasons.tie_incomplete', { count: tieSlots })
     return undefined
   }
 

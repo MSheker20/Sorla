@@ -59,7 +59,8 @@
   },
   "reasons": {
     "offline": "Actions are unavailable while offline.",
-    "tie_incomplete": "Pick exactly {{n}} team(s) from the tie.",
+    "tie_incomplete_one": "Pick exactly {{count}} team from the tie.",
+    "tie_incomplete_other": "Pick exactly {{count}} teams from the tie.",
     "extension_limit": "Extra time limit would be exceeded."
   },
   "confirm": {
@@ -78,7 +79,8 @@
   "question": {
     "label": "Current question",
     "ordinal": "Question {{n}}/{{total}}",
-    "points": "{{n}} points",
+    "points_one": "{{count}} point",
+    "points_other": "{{count}} points",
     "mode": {
       "players": "Teams answer",
       "host": "Host enters answers",
@@ -99,7 +101,8 @@
   },
   "teams": {
     "label": "Teams",
-    "devices": "{{n}} device(s)",
+    "devices_one": "{{count}} device",
+    "devices_other": "{{count}} devices",
     "answered_with": "Answer: {{option}}",
     "answer_count": "Answers: {{answered}} / {{total}}",
     "change": "Change",
@@ -133,7 +136,8 @@
       "aborted": "The previous session was aborted.",
       "finished": "The previous stage was finalized."
     },
-    "questions": "{{n}} question(s)",
+    "questions_one": "{{count}} question",
+    "questions_other": "{{count}} questions",
     "status": {
       "pending": "Pending",
       "live": "Live",
@@ -146,7 +150,8 @@
     "label": "Stage results",
     "title": "Ranking",
     "correct": "{{n}} correct",
-    "tie": "Tie (rank {{rank}}): {{slots}} team(s) advance",
+    "tie_one": "Tie (rank {{rank}}): {{count}} team advances",
+    "tie_other": "Tie (rank {{rank}}): {{count}} teams advance",
     "tie_hint": "Selected {{selected}} / {{slots}}"
   },
   "log": {
@@ -232,7 +237,8 @@
   },
   "announce": {
     "state": "Status: {{state}}",
-    "remaining": "{{count}} seconds left",
+    "remaining_one": "{{count}} second left",
+    "remaining_other": "{{count}} seconds left",
     "time_up": "Time is up"
   }
 }

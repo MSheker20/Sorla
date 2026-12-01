@@ -59,7 +59,8 @@
   },
   "reasons": {
     "offline": "Bağlantı yokken işlem yapılamaz.",
-    "tie_incomplete": "Eşitlikten tam {{n}} grup seçin.",
+    "tie_incomplete_one": "Eşitlikten tam {{count}} grup seçin.",
+    "tie_incomplete_other": "Eşitlikten tam {{count}} grup seçin.",
     "extension_limit": "Ek süre sınırı aşılır."
   },
   "confirm": {
@@ -78,7 +79,8 @@
   "question": {
     "label": "Şu anki soru",
     "ordinal": "Soru {{n}}/{{total}}",
-    "points": "{{n}} puan",
+    "points_one": "{{count}} puan",
+    "points_other": "{{count}} puan",
     "mode": {
       "players": "Cevabı gruplar verir",
       "host": "Cevabı host girer",
@@ -99,7 +101,8 @@
   },
   "teams": {
     "label": "Gruplar",
-    "devices": "{{n}} cihaz",
+    "devices_one": "{{count}} cihaz",
+    "devices_other": "{{count}} cihaz",
     "answered_with": "Cevap: {{option}}",
     "answer_count": "Cevap sayısı: {{answered}} / {{total}}",
     "change": "Değiştir",
@@ -133,7 +136,8 @@
       "aborted": "Önceki oturum iptal edildi.",
       "finished": "Önceki etap kesinleşti."
     },
-    "questions": "{{n}} soru",
+    "questions_one": "{{count}} soru",
+    "questions_other": "{{count}} soru",
     "status": {
       "pending": "Bekliyor",
       "live": "Canlı",
@@ -146,7 +150,8 @@
     "label": "Etap sonucu",
     "title": "Sıralama",
     "correct": "{{n}} doğru",
-    "tie": "Eşitlik (sıra {{rank}}): {{slots}} grup ilerler",
+    "tie_one": "Eşitlik (sıra {{rank}}): {{count}} grup ilerler",
+    "tie_other": "Eşitlik (sıra {{rank}}): {{count}} grup ilerler",
     "tie_hint": "Seçilen {{selected}} / {{slots}}"
   },
   "log": {
@@ -232,7 +237,8 @@
   },
   "announce": {
     "state": "Durum: {{state}}",
-    "remaining": "{{count}} saniye kaldı",
+    "remaining_one": "{{count}} saniye kaldı",
+    "remaining_other": "{{count}} saniye kaldı",
     "time_up": "Süre doldu"
   }
 }

@@ -79,7 +79,8 @@
   "announce": {
     "new_question": "Yeni soru, {{ordinal}} / {{total}}",
     "timer_started": "Süre başladı",
-    "remaining": "{{count}} saniye kaldı",
+    "remaining_one": "{{count}} saniye kaldı",
+    "remaining_other": "{{count}} saniye kaldı",
     "time_up": "Süre doldu",
     "result_correct_one": "Doğru, +{{count}} puan",
     "result_correct_other": "Doğru, +{{count}} puan",

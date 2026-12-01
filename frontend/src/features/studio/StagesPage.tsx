@@ -146,7 +146,10 @@ function StagesView({ competition: c }: { competition: Competition }): JSX.Eleme
                 </span>
               </div>
               <p className={helpCls}>
-                {t('stage.counts', { questions: s.question_count, teams: s.team_count })}
+                {t('stage.counts', {
+                  questions: t('stage.counts_questions', { count: s.question_count }),
+                  teams: t('stage.counts_teams', { count: s.team_count }),
+                })}
                 {' · '}
                 {s.advance_count === null
                   ? t('stage.no_advance')
@@ -195,7 +198,7 @@ function StagesView({ competition: c }: { competition: Competition }): JSX.Eleme
                 </Link>
                 <ConfirmInline
                   label={t('stage.delete')}
-                  message={t('stage.delete_confirm', { title: titleOf(s), questions: s.question_count })}
+                  message={t('stage.delete_confirm', { title: titleOf(s), count: s.question_count })}
                   confirmLabel={t('stage.delete_yes')}
                   pending={remove.isPending}
                   onConfirm={() => {

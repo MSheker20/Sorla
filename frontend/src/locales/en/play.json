@@ -79,7 +79,8 @@
   "announce": {
     "new_question": "New question, {{ordinal}} of {{total}}",
     "timer_started": "Timer started",
-    "remaining": "{{count}} seconds left",
+    "remaining_one": "{{count}} second left",
+    "remaining_other": "{{count}} seconds left",
     "time_up": "Time is up",
     "result_correct_one": "Correct, plus {{count}} point",
     "result_correct_other": "Correct, plus {{count}} points",

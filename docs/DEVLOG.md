@@ -6,6 +6,13 @@
 
 ---
 
+## 2026-12-01 — Faz 4: çoğul kuralları (i18next plural)
+
+Sayılı metinler `_one`/`_other` anahtarlarına geçti (host, play, display, studio; ~25 anahtar). Düzeltilen hatalar: "1 seconds left" (play/host/display süre duyuruları), "team(s)/device(s)/question(s)" kalıpları, studio `problems_title` EN cümlesi. Birden çok sayı içeren cümleler (etap sayıları, soru meta satırı, tie_slots, import özeti) parça başına ayrı çoğul anahtarla kuruldu ve kodda birleştirilir. TR'de rakamdan sonra isim çoğul almaz: `_one` ve `_other` aynı metin. `i18n/plural.test.ts`: "(s)" yasağı, `_one`/`_other` eşliği, EN 1/2 ve TR 1/5 örnekleri. Doğrulama: tsc, lint, Vitest 482, e2e 8/8.
+**Not:** tarih/sayı biçimi (`Intl`) önceki işlerde kapsandı; Rusça/Arapça gibi çok biçimli diller desteklenmiyor (yalnız TR/EN).
+
+---
+
 ## 2026-12-01 — Faz 4: sunucu sağlamlaştırma (opus)
 
 **SSE ping:** belirteç denetimi 2 sn zaman aşımıyla; yalnız kesin `ErrUnauthorized`'da `revoked` ile kapanır, zaman aşımı/geçici DB hatasında akış ve olay teslimi sürer, sonraki tikte yeniden denenir (3 test; eski bağlamla yavaş-verify testi kırmızı).

@@ -23,7 +23,7 @@ export function QuestionPreview({ question, locales, optionCounts }: QuestionPre
   return (
     <section aria-label={t('question.label')} className="rounded-2 border-(length:--bw-1) border-line bg-paper-2 p-4">
       <p className="font-mono text-sm text-ink-muted">
-        {t('question.ordinal', { n: question.ordinal, total: question.total })} · {t('question.points', { n: question.points })} ·{' '}
+        {t('question.ordinal', { n: question.ordinal, total: question.total })} · {t('question.points', { count: question.points })} ·{' '}
         {t(`question.mode.${question.answer_mode === 'host' || question.answer_mode === 'both' ? question.answer_mode : 'players'}`)}
       </p>
       <h2 className="mt-2 text-xl font-bold">{pickText(question.text, locales)}</h2>
