@@ -908,7 +908,10 @@ data: {"reason":"revoked"}
 | DELETE | `/admin/users/:id` | admin | → `{}` | 409 `last_admin`, 409 `cannot_delete_self` |
 
 - JWT: HS256, `JWT_SECRET` ≥ 32 bayt (daha kısaysa API başlamaz); claim'ler `sub`, `tv`, `iat`, `exp` (12 saat). Yenileme ucu yoktur; süre dolunca yeniden giriş.
-- Şifre kuralı: 10–128 karakter; yaygın şifre listesi kontrolü yoktur (S11).
+- Şifre kuralı: 10–128 karakter ve en çok 72 bayt (bcrypt girdi sınırı; sessiz kırpma yok, aşan 400 `weak_password`); yaygın şifre listesi kontrolü yoktur (S11).
+- Doğrulama: yalnızca HS256 kabul edilir (`none`/HS384/RS vb. 401); `exp` ve `iat` zorunlu; `tv` DB'deki kullanıcıyla eşleşmeli; silinmiş kullanıcı 401. `JWT_SECRET` tanımlıysa her ortamda ≥ 32 bayt (kısa olan API'yi başlatmaz); boşsa yalnızca geliştirmede süreç başına rastgele sır kullanılır.
+- Giriş sınırı: IP başına 20/dk, IP+e-posta başına 10/dk; e-posta başına 5 ardışık hata → 15 dk kilit (423 `account_locked`, `Retry-After`). Kilit kayıtlı olmayan e-postaya da aynı uygulanır (varlık sızmaz) ve süre boyunca doğru parola da 423 alır. Sayaç bellek içidir (`users.failed_login_count/locked_until` kullanılmaz). `PUT /me/password` yönetici başına 5/dk.
+- Başka rolün belirteci (host/player/display ya da admin JWT) yanlış uçta 403 `forbidden`; belirteçsiz/geçersiz 401 `unauthorized`.
 
 ### 8.3 Yarışma
 

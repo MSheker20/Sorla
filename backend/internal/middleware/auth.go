@@ -24,7 +24,31 @@ const (
 	ctxHost    = "auth.host"
 	ctxPlayer  = "auth.player"
 	ctxDisplay = "auth.display"
+	ctxAdmin   = "auth.admin"
 )
+
+// AdminAuthenticator admin JWT doğrulayıcıdır (*services.Auth karşılar).
+type AdminAuthenticator interface {
+	AuthenticateAdmin(ctx context.Context, token string) (*services.AdminPrincipal, error)
+}
+
+// AdminFrom RequireAdmin sonrası doğrulanmış yöneticiyi döner.
+func AdminFrom(c *gin.Context) *services.AdminPrincipal {
+	v, _ := c.Get(ctxAdmin)
+	p, _ := v.(*services.AdminPrincipal)
+	return p
+}
+
+// tokenKind belirteç türünü döner; önek yok ama üç parçalı (JWT biçimli) ise "admin".
+func tokenKind(token string) string {
+	if k := services.TokenKind(token); k != "" {
+		return k
+	}
+	if strings.Count(token, ".") == 2 {
+		return "admin"
+	}
+	return ""
+}
 
 // BearerToken `Authorization: Bearer <token>` başlığını ayrıştırır.
 func BearerToken(c *gin.Context) (string, bool) {
@@ -61,6 +85,8 @@ func DisplayFrom(c *gin.Context) *services.DisplayPrincipal {
 // PrincipalID hız sınırı için kimlik anahtarını döner; kimlik yoksa boş.
 func PrincipalID(c *gin.Context) string {
 	switch {
+	case AdminFrom(c) != nil:
+		return "a:" + AdminFrom(c).UserID.String()
 	case HostFrom(c) != nil:
 		return "h:" + HostFrom(c).SessionID.String()
 	case PlayerFrom(c) != nil:
@@ -83,7 +109,7 @@ func authenticate(c *gin.Context, want string, verify func(token string) (any, e
 		abort(c, http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	kind := services.TokenKind(token)
+	kind := tokenKind(token)
 	if kind == "" {
 		abort(c, http.StatusUnauthorized, "unauthorized")
 		return
@@ -110,6 +136,13 @@ func authenticate(c *gin.Context, want string, verify func(token string) (any, e
 func RequireHost(a Authenticator) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authenticate(c, "host", func(t string) (any, error) { return a.AuthenticateHost(c.Request.Context(), t) }, ctxHost)
+	}
+}
+
+// RequireAdmin admin JWT ister; host/player/display belirteci 403 forbidden, eksik/geçersiz 401.
+func RequireAdmin(a AdminAuthenticator) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		authenticate(c, "admin", func(t string) (any, error) { return a.AuthenticateAdmin(c.Request.Context(), t) }, ctxAdmin)
 	}
 }
 
@@ -165,6 +198,13 @@ var statusByCode = map[string]int{
 	"unauthorized":                 http.StatusUnauthorized,
 	"invalid_pin":                  http.StatusUnauthorized,
 	"forbidden":                    http.StatusForbidden,
+	"invalid_credentials":          http.StatusUnauthorized,
+	"account_locked":               http.StatusLocked,
+	"wrong_password":               http.StatusBadRequest,
+	"weak_password":                http.StatusBadRequest,
+	"email_taken":                  http.StatusConflict,
+	"last_admin":                   http.StatusConflict,
+	"cannot_delete_self":           http.StatusConflict,
 	"not_revealed":                 http.StatusForbidden, // iç kapı hatası; controllers.Fail istemciye `forbidden` döner
 	"team_not_in_stage":            http.StatusForbidden,
 	"not_found":                    http.StatusNotFound,

@@ -6,6 +6,16 @@
 
 ---
 
+## 2026-12-01 — Faz 2a: yönetici kimliği (backend)
+
+**Yapılanlar:** `POST /auth/login` (JWT HS256, 12 sa, claim `sub,tv,iat,exp`; alg sabit, exp/iat zorunlu, `tv` DB ile eşleşir), `RequireAdmin`/`AuthAdmin`, `GET /me`, `PUT /me/password`, `POST /me/sessions/revoke-all`, `GET/POST/DELETE /admin/users` (açık kayıt yok; `last_admin`, `cannot_delete_self`), giriş oran sınırı ve 5 hatada 15 dk kilit, otomatik rol matrisi testi. `go test ./... -race` temiz.
+
+**Sapmalar:** parola >72 bayt reddedilir (bcrypt sınırı); hesap kilidi bellek içi (numaralandırma olmasın diye; yeniden başlatmada sıfırlanır; `users.failed_login_count/locked_until` sütunları kullanılmıyor → sonra sil/kullan); JWT biçimli token host/player/display uçlarında 403 `forbidden`; `JWT_SECRET` kısa olursa her ortamda config reddeder.
+
+**Sıradaki:** 2b stüdyo CRUD API (yarışma/etap/grup/soru, yaşam döngüsü, clone, cevap modu), 2c CSV içe/dışa aktarma, 2d çok etaplı ilerleme testleri, 2e–2f stüdyo arayüzü.
+
+---
+
 ## 2026-12-01 — Faz 1 kapanış doğrulaması
 
 **Yapılanlar**

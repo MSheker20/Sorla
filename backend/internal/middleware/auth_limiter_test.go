@@ -85,7 +85,9 @@ func TestRoleMiddleware(t *testing.T) {
 	}{
 		{"host ok", RequireHost, "Bearer shk_abc", 200, ""},
 		{"belirteçsiz", RequireHost, "", 401, "unauthorized"},
-		{"tanınmayan önek", RequireHost, "Bearer jwt.like.token", 401, "unauthorized"},
+		{"tanınmayan önek", RequireHost, "Bearer opaque-token", 401, "unauthorized"},
+		{"admin JWT biçimi host ucunda", RequireHost, "Bearer jwt.like.token", 403, "forbidden"},
+		{"admin JWT biçimi player ucunda", RequirePlayer, "Bearer jwt.like.token", 403, "forbidden"},
 		{"player host ucunda", RequireHost, "Bearer spk_abc", 403, "forbidden"},
 		{"display host ucunda", RequireHost, "Bearer sdk_abc", 403, "forbidden"},
 		{"host player ucunda", RequirePlayer, "Bearer shk_abc", 403, "forbidden"},

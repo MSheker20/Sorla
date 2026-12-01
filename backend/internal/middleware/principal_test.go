@@ -67,3 +67,27 @@ func TestIsDBUnavailableVariants(t *testing.T) {
 	_, wait := l.Allow("k", 1, 1)
 	assert.Greater(t, wait, time.Duration(0))
 }
+
+func TestTokenKindAdminShape(t *testing.T) {
+	assert.Equal(t, "admin", tokenKind("eyJhbGciOiJIUzI1NiJ9.e30.sig"))
+	assert.Equal(t, "host", tokenKind("shk_a.b.c"), "önek önceliklidir")
+	assert.Equal(t, "", tokenKind("opaque-token"))
+	assert.Equal(t, "", tokenKind("a.b"))
+}
+
+func TestLimiterReset(t *testing.T) {
+	l := NewLimiter(nil)
+	for i := 0; i < 4; i++ {
+		assert.False(t, l.Failure("k", time.Minute, 5, time.Minute))
+	}
+	l.Reset("k")
+	for i := 0; i < 4; i++ {
+		assert.False(t, l.Failure("k", time.Minute, 5, time.Minute), "sıfırlamadan sonra sayaç baştan")
+	}
+	assert.True(t, l.Failure("k", time.Minute, 5, time.Minute))
+	_, blocked := l.Blocked("k")
+	assert.True(t, blocked)
+	l.Reset("k")
+	_, blocked = l.Blocked("k")
+	assert.False(t, blocked)
+}

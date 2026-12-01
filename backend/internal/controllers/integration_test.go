@@ -45,6 +45,7 @@ type world struct {
 	routes []controllers.RouteInfo
 	game   *services.Game
 	access *services.Access
+	auth   *services.Auth
 	comp   models.Competition
 	stage  models.Stage
 	teams  []models.Team
@@ -61,8 +62,9 @@ func newWorld(t *testing.T) *world {
 	access := services.NewAccess(store, nil)
 	r := gin.New()
 	r.Use(middleware.RequestID(), middleware.Recovery(), middleware.BodyLimit(middleware.DefaultBodyLimit))
-	routes := controllers.Register(r.Group("/api/v1"), controllers.Deps{Game: game, Access: access, Limiter: middleware.NewLimiter(nil)})
-	w := &world{t: t, r: r, routes: routes, game: game, access: access, opts: map[uuid.UUID][]models.Option{}, expl: map[uuid.UUID]string{}}
+	auth := newAuthSvc(t, nil)
+	routes := controllers.Register(r.Group("/api/v1"), controllers.Deps{Game: game, Access: access, Auth: auth, Limiter: middleware.NewLimiter(nil)})
+	w := &world{t: t, r: r, routes: routes, game: game, access: access, auth: auth, opts: map[uuid.UUID][]models.Option{}, expl: map[uuid.UUID]string{}}
 
 	w.comp = models.Competition{Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"}, Status: models.CompetitionReady,
 		ContentLocales: models.StringArray{"tr", "en"}, DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true}

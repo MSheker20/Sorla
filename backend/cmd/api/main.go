@@ -3,7 +3,9 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -140,7 +142,18 @@ func run() error {
 		game = services.NewGame(services.GameOptions{Store: store, AnswerGrace: time.Duration(cfg.AnswerGraceMS) * time.Millisecond,
 			Notifier: notifier})
 		defer game.Close()
-		deps = &controllers.Deps{Game: game, Access: services.NewAccess(store, nil), Limiter: middleware.NewLimiter(nil),
+		secret := cfg.JWTSecret
+		if secret == "" {
+			// Yalnızca geliştirme (config üretimde zorunlu kılar): süreç başına rastgele sır; yeniden
+			// başlatınca tüm admin oturumları düşer.
+			secret = ephemeralSecret()
+			slog.Warn("JWT_SECRET tanımlı değil; geçici sır kullanılıyor (oturumlar yeniden başlatmada düşer)")
+		}
+		auth, aerr := services.NewAuth(services.AuthOptions{Store: store, Secret: secret})
+		if aerr != nil {
+			return fmt.Errorf("auth: %w", aerr)
+		}
+		deps = &controllers.Deps{Game: game, Access: services.NewAccess(store, nil), Auth: auth, Limiter: middleware.NewLimiter(nil),
 			HostConnected: notifier.HostConnected}
 		if !initDB(ctx, gdb, game) {
 			go retryInitDB(ctx, gdb, game)
@@ -188,4 +201,13 @@ func run() error {
 	}
 	slog.Info("api stopped")
 	return nil
+}
+
+// ephemeralSecret 32 baytlık rastgele geliştirme sırrı üretir.
+func ephemeralSecret() string {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		panic(fmt.Sprintf("crypto/rand: %v", err)) // işletim sistemi rastgelelik kaynağı yoksa güvenle devam edilemez
+	}
+	return base64.RawURLEncoding.EncodeToString(b)
 }

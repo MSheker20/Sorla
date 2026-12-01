@@ -97,7 +97,8 @@ func Load(getenv func(string) string) (Config, error) {
 	switch {
 	case cfg.AppEnv == EnvProduction && cfg.JWTSecret == "":
 		errs = append(errs, errors.New("JWT_SECRET production ortamında zorunlu"))
-	case cfg.AppEnv == EnvProduction && len(cfg.JWTSecret) < minJWTSecretLen:
+	case cfg.JWTSecret != "" && len(cfg.JWTSecret) < minJWTSecretLen:
+		// Her ortamda: kısa sır tanımlıysa kabul edilmez (boş olan yalnızca geliştirmede geçici sır alır).
 		errs = append(errs, fmt.Errorf("JWT_SECRET en az %d bayt olmalı", minJWTSecretLen))
 	case cfg.JWTSecret == "":
 		cfg.Warnings = append(cfg.Warnings, "JWT_SECRET tanımlı değil; yalnızca geliştirme için kabul edilir")

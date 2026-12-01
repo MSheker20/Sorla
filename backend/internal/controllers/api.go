@@ -14,6 +14,7 @@ import (
 // Auth rota kimlik türü etiketleri (RouteInfo.Auth).
 const (
 	AuthPublic  = "public"
+	AuthAdmin   = "admin"
 	AuthHost    = "host"
 	AuthPlayer  = "player"
 	AuthDisplay = "display"
@@ -21,8 +22,10 @@ const (
 
 // Deps HTTP katmanının bağımlılıklarıdır (yapıcıyla enjekte; global durum yok).
 type Deps struct {
-	Game    *services.Game
-	Access  *services.Access
+	Game   *services.Game
+	Access *services.Access
+	// Auth yönetici kimlik servisi; nil ise admin uçları kaydedilmez.
+	Auth    *services.Auth
 	Limiter *middleware.Limiter
 	// HostConnected oturumun host SSE bağlantısı olup olmadığını söyler (parça 3'te hub bağlanır);
 	// nil ise her zaman true döner.
@@ -59,6 +62,7 @@ func Register(api *gin.RouterGroup, d Deps) []RouteInfo {
 	}
 	reg := &registrar{}
 	st := &stateBuilder{game: d.Game, hostConnected: d.HostConnected}
+	registerAdmin(api, reg, d)
 	registerHost(api, reg, d, st)
 	registerPlay(api, reg, d, st)
 	registerDisplay(api, reg, d, st)
@@ -69,7 +73,7 @@ func Register(api *gin.RouterGroup, d Deps) []RouteInfo {
 // yanıtlar (sistem uçları etkilenmez).
 func RegisterUnavailable(api *gin.RouterGroup) {
 	h := func(c *gin.Context) { RespondError(c, http.StatusServiceUnavailable, "db_unavailable") }
-	for _, p := range []string{"/host", "/play", "/display", "/teams"} {
+	for _, p := range []string{"/host", "/play", "/display", "/teams", "/auth", "/me", "/admin"} {
 		api.Any(p+"/*path", h)
 	}
 }

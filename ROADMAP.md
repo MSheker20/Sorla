@@ -111,8 +111,8 @@ flowchart LR
 **Kapsam:** Yönetici hesabı (e-posta + şifre, JWT), host PIN'i, yetki katmanları; içerik stüdyosu (yarışma/etap/grup/soru CRUD, soru CSV içe aktarma); yarışma yaşam döngüsü ve dışa aktarma; etaplar arası geçiş kuralları. Tek kiracı: tüm yöneticiler tüm yarışmaları görür ve düzenler (K1).
 
 **Yapılacaklar**
-- [ ] Auth: giriş (`POST /auth/login`, bcrypt, JWT 12 saat; claim'ler `sub,tv,iat,exp`, rol claim'i yok), roller `admin`/`host`/`player` (+ `display` istemci türü) ve her ucun gereken kimliği açıkça istemesi (`TestEveryRouteDeclaresAuth`); host PIN'i ile host oturumu (6–8 hane, 5 hatada 15 dk kilit, 423)
-- [ ] Yönetici hesapları: **açık kayıt yok**; ilk yönetici `cmd/seed` ile, diğerleri `POST /admin/users` (liste/silme, `last_admin` ve `cannot_delete_self` kuralları); şifre değiştirme (`PUT /me/password`), tüm oturumları iptal (`POST /me/sessions/revoke-all`, `tv` artar)
+- [x] Auth: giriş (`POST /auth/login`, bcrypt, JWT 12 saat; claim'ler `sub,tv,iat,exp`, rol claim'i yok), roller `admin`/`host`/`player` (+ `display` istemci türü) ve her ucun gereken kimliği açıkça istemesi (`TestEveryRouteDeclaresAuth`); host PIN'i ile host oturumu (6–8 hane, 5 hatada 15 dk kilit, 423)
+- [x] Yönetici hesapları: **açık kayıt yok**; ilk yönetici `cmd/seed` ile, diğerleri `POST /admin/users` (liste/silme, `last_admin` ve `cannot_delete_self` kuralları); şifre değiştirme (`PUT /me/password`), tüm oturumları iptal (`POST /me/sessions/revoke-all`, `tv` artar)
 - [ ] Stüdyo CRUD: yarışma, etap, grup (2–20), soru cümlesi (≤280) + isteğe bağlı metin/pasaj `passage` (şiir, paragraf; ≤600, satır sonları korunur) + şıklar (≤140; çoktan seçmeli, tek doğru şık; tip yapısı genişletilebilir), sıralama (sürükle-bırak veya yukarı/aşağı); içerik tablolarında sert silme + 409
 - [ ] Yarışma yaşam döngüsü: readiness (`GET /competitions/:id/readiness`), `ready` / `draft` / `finish` / `archive` / `unarchive`, silmede `confirm_title`, açık oturumu `abort` (admin, `confirm: "ABORT"`)
 - [ ] Yarışma kopyalama / prova: `POST /api/v1/competitions/:id/clone` (ad "… (prova)"; kopyada oturum/cevap/puan yoktur, soru-etap-grup-tema kopyalanır); kopya yarışma silme akışıyla silinir
@@ -124,10 +124,10 @@ flowchart LR
 
 **Kabul kriterleri**
 - [ ] Seed ile oluşturulan yönetici giriş yapar, ikinci bir yönetici ekler, sıfırdan yarışma kurar (2 etap, 4 grup → ilk 2 grup finale), CSV ile 20 soru yükler ve host olarak baştan sona oynatır; her iki yönetici de yarışmayı görür/düzenler
-- [ ] Tokensız veya yanlış rolde her uç 401/403 verir (otomatik rol matrisi testi)
+- [x] Tokensız veya yanlış rolde her uç 401/403 verir (otomatik rol matrisi testi)
 - [ ] Beraberlik (`tie_resolution`), etapta tüm grupların elenmesi, puan taşıma kapalı/açık senaryoları testlidir
 - [ ] Bozuk içe aktarma dosyası hiçbir kayıt bırakmaz ve satır numaralı hata döner
-- [ ] Host PIN'i yanlış girilince oran sınırı/kilit devreye girer (5 hatada 15 dk, 423)
+- [x] Host PIN'i yanlış girilince oran sınırı/kilit devreye girer (5 hatada 15 dk, 423)
 - [ ] `results.csv`, `answers.csv`, `score-events.csv` ve `export.json` indirilir; `=`/`+`/`-`/`@` ile başlayan hücreler `'` önekiyle kaçırılır (test)
 - [ ] Prova kopyası alınır, kopyada oturum/cevap/puan yoktur ve kopya silinebilir
 

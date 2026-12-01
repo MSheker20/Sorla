@@ -116,6 +116,13 @@ func (l *Limiter) Failure(key string, window time.Duration, max int, blockFor ti
 	return false
 }
 
+// Reset anahtarın başarısızlık kaydını temizler (başarılı girişten sonra).
+func (l *Limiter) Reset(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.fails, key)
+}
+
 func (l *Limiter) sweepLocked(now time.Time) {
 	if now.Sub(l.lastSweep) < sweepEvery {
 		return
