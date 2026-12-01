@@ -1,0 +1,147 @@
+# Sorla — Geliştirme Günlüğü (DEVLOG)
+
+> Bu dosya **ne yaptığımızı** ve **neden öyle yaptığımızı** kayıt altında tutar.
+> Kullanım: Her anlamlı adım veya karar sonrası **en üste** yeni bir girdi eklenir (en yeni en üstte). Tarih biçimi `YYYY-MM-DD`.
+> Girdi düzeni: **Yapılanlar**, varsa **Kararlar**, gerekiyorsa **Açık konular**.
+
+---
+
+## 2026-12-01 — Faz 1 parça 5: eskilerin giderilmesi
+
+**Yapılanlar**
+- Backend: play/display `session.time_limit_ms`; üst düzey `stage` (play: ad/sıra/adet; display: + advance_count, carry_in, is_last, tie_pending); `GET /host/competition` (**uygulanmamıştı**, etap başlatma buna bağlıydı); `finalize` eşitlik kararı şartnamedeki `{advancing_team_ids}` nesnesine uydu; PIN ekranı temayı döner. 409 `already_answered` gövdesinde `option_id` üst düzeydedir (PC §4.7 güncellendi).
+- Frontend: `lib/theme.ts` (token/font allowlist'li tema), host ayar/düzeltme/kısayollar/cevap silme, display etap şeridi + kesme çizgisi + podyum + QR (`qrcode-generator`) + tema sesleri, errors.json tamamlandı, SSE yeniden bağlanma PC §7.4'e (0,5→8 sn) çekildi.
+- Playwright e2e (`npm --prefix frontend run test:e2e`, test-db tmpfs, 4 bağlam: host/display/2 grup): tam akış + cevap sızıntısı denetimi (DOM, state yanıtları, SSE) + ikinci cevap reddi + PIN kilidi (423). Frontend kapsamı %85,6 (ifade). Backend services %81,8.
+
+**Kararlar**
+- Token deposu sessionStorage, rol başına tek kayıt (PC §9.3/§9.4 güncellendi): paylaşımlı okul bilgisayarı riski.
+
+**Açık konular**
+- Display varsayılan "Damga" ses paketi (Web Audio) ve "Başlat" katmanı yok; yalnız temada yüklü sesler çalar. Grup başına yazdırılabilir QR kartı yok (ROADMAP Faz 1, kutu açık). `teams[]` host overview'da `number` yok. HostState içerik dili listesi yok (set_locale diller çıkarımla).
+- Düşük kapsamlı dosyalar: PlayLive, StageStart, StageResults, ScorePanel, App.
+- `docker compose up` + seed ile 10 dk kriteri ve "CLAUDE.md Komutlar" kutusu doğrulanmadı.
+
+---
+
+## 2026-12-01 — Faz 1 parça 4: istemci katmanı ve üç ekran
+
+**Yapılanlar**
+- Backend: `session.players_disabled` artık lobi/skor tablosunda da play'e gider; `my_answer.accepted_at` eklendi; PC display `teams[].answered` satırı koda uyduruldu; **eksik kalmış `GET /host/competitions/:id/public` uygulandı** (PIN ekranı başlığı; tema sonraya). Sızıntı izin listesi testi güncellendi (players_off lobby/aborted ayrı liste). `go test ./... -race` temiz.
+- Frontend: `api/` (zarf, hata kodu, rol bazlı sessionStorage), `lib/sse.ts` (fetch+ReadableStream, her `changed`'da refetch, geri çekilme, `revoked`), `useLiveState`/`useCountdown`; `components/team/*` (10 şekil × solid/ring damga); display, host, play ekranları ve TR/EN çeviriler. tsc, eslint, 153 Vitest, build temiz.
+- Tarayıcıda doğrulandı: host PIN girişi ve panel, display `#k=` (skorlar host ile aynı: 30/30/0), play `#c=` (375px), host "etabı yeniden aç" → play yenilemeden güncellendi (SSE).
+
+**Sapmalar / açık konular**
+- Token deposu rol başına tek `sorla.session.<role>` (sessionStorage); PC §9.3/§9.4 (localStorage, yarışma başına anahtar) güncellenmeli. SSE yeniden bağlanma 1s→30s (PC §7.4: 0,5→8s) — şartname ile hizalanmalı.
+- Display: DTO'da `time_limit_ms`, etap/ilerleme bilgisi, tema sesleri yok; QR yok. Play: özel tema uygulanmadı; `ApiError` gövdeyi taşımıyor (`already_answered` option_id). Host: klavye kısayolları, void/rekey/set_locale/set_players_enabled UI'ı yok.
+- Play ajanı `errors.json`'da `game_paused`, `team_not_in_stage`, `request_id_reused` eksik bıraktı.
+- Doğrulanmadı: tam oyun akışı arayüzden baştan sona (question_shown→reveal), Playwright, frontend kapsam yüzdesi, çoklu tarayıcı/ses.
+
+---
+
+## 2026-12-01 — Faz 1 parça 3: SSE hub, kapsamlı sızıntı/süre/yarış testleri
+
+**Yapıldı (iki opus ajanı, ben doğruladım):** `internal/realtime` (bellek içi hub; yalnız `changed {"v":rev}` ve `revoked`; cevap kabulleri 150 ms'de birleşir, durum geçişleri anında gider; 20 sn ping, 10 dk akış ömrü, belirteç başına 3 ve genel akış sınırı (503 `stream_limit`), yavaş istemci kapatılır, hub bloklanmaz, kapanışta tüm akışlar kapanır), `controllers/sse.go` (`/host/game/events`, `/display/events`, `/play/events`), iptal kancası + her ping'de belirteç yeniden kontrolü, `host_connected` gerçek (host akışı varken ya da kopuştan sonra 15 sn), `cmd/api` bağlaması. Testler: sızıntı L1 (durum başına izin listesi `testdata/leak_allowlist.json` ile birebir), L2–L4, L5 (SSE ham baytları), L6, L7 (log taraması), L8 (rota kapsamı); süre (deadline, +grace, +1 ms, istemci saati yok sayılır, tembel kapanış, pause/add_time); yarış (çift gönderim, çift tıklama, E6, E8).
+
+**Doğrulama (bu oturumda, ajanlar çalışmıyorken tek başıma):** `go vet`, `gofmt`, `go test ./... -race -count=1 -cover` temiz. Kapsam: services %83,1, repository %88,7, middleware %91,3, dto %100, models %84,8, controllers %78,5, realtime %79,7. **Mutasyon denemesi tekrarlandı:** `dto/play.go`'ya reveal öncesi dolan `correct_option_id` eklenince `TestLeakAllowlistAndValues` kırıldı; dosya yedekten geri yüklendi, `diff` birebir aynı, testler yeniden geçti. **Canlı SSE denemesi:** üç akış doğru başlıklarla açıldı, bağlanınca güncel `v` geldi, `end_stage` üç akışa `changed v=26` düşürdü, display anahtarı iptal edilince display akışı `revoked` alıp kapandı; gövdelerde yalnız `v` ve `reason`.
+
+**Bulgular (üretim koduna dokunulmadı, karar bekleyenler):**
+1. Servis `Notifier` imzası "geçiş mi, cevap mı" bilgisini taşımadığından hub bunu oturum satırından okuyarak çıkarıyor; ender durumda geçiş bildirimi en fazla 150 ms gecikebilir. Temiz çözüm: imzaya `versionChanged` eklemek.
+2. `host_connected` değişimi `changed` olarak aynı `v` ile gelir: istemciler her `changed`'de durumu çekmeli, `v` eşitse atlamamalı (ekran işinde uygulanacak).
+3. PC §5.1 tablosu display `teams[].answered` için `question_shown` ve `revealed`'da ✔ diyor, §8.11 yalnız `answering/paused/locked` diyor; kod `question_shown`'da vermiyor, `revealed`'da veriyor (izin listesi koda uyuyor). Şartname netleştirilmeli.
+4. PC §8.10 `my_answer.accepted_at` var, `dto.PlayAnswer`'da yok (eksik alan, sızıntı değil).
+5. `session.players_disabled`, görünür soru olmayan durumlarda (lobby, scoreboard, aborted) play yanıtında yok; lobide oyuncu girişinin kapalı olduğu play istemcisine bildirilmiyor.
+6. `reveal`, `answering` durumundan çağrılınca örtük bir `close` geçişi de yazıyor: `version` +2.
+7. Kontrol eden L5 etiketli SSE testleri ile 3b'nin L8 rota testi aynı test şemasını paylaşıyor; ajanlar paralel çalışınca kararsızlık oluşuyor (tek başına temiz).
+8. `controllers` testleri `-race` ile ~65 sn (bcrypt sabit maliyeti test için enjekte edilemiyor).
+
+**Açık (Faz 1):** QR kartı çıktısı, admin JWT, frontend ekranları (display/host/play) ve Playwright, frontend kapsamı ≥ %70, `docker compose up` + seed ile 10 dakikada ayağa kalkma kriteri, kabul kriteri 1 (3 grup oyunu display'de doğru skorla; backend tarafı canlı doğrulandı, ekran yok).
+
+**Sonraki:** parça 4: display/host/play ekranları ve istemci katmanı (API + fetch/ReadableStream SSE), önce bulgu 3–5'in kararı.
+
+## 2026-12-01 — Faz 1 parça 2: HTTP katmanı, rol bazlı DTO'lar, kimlik, seed
+
+**Yapıldı (sonnet ve haiku ajanları, ben doğruladım):** `internal/dto` (`PlayState`, `DisplayState`, `HostState`; doğru cevap alanları reveal öncesi anahtar olarak bile yok, çift kapı), `middleware` (rol katmanı, hız sınırlayıcı, `MapError`, `NoStore`), `controllers` (host: PIN girişi, `actions/:action`, cevap giriş/override/silme, puan düzeltme, geri alma, kod döndürme, cihazlar, display anahtarları; play: join/state/answers/session; display: state), `services/access.go` + `directory.go`, `repository/access.go`, `cmd/api` bağlaması (`Migrate`, `RecoverTimers`, graceful `Close`, DB gecikmeli açılış), `cmd/seed` (idempotent demo, üretimde demo reddi, ilk yönetici oluşturma). SSE uçları yok (parça 3).
+
+**Doğrulama (bu oturumda çalıştırıldı):** `go vet`, `gofmt`, `go test ./... -race -count=1` temiz, gerçek PostgreSQL 19 ile. **Canlı uçtan uca deneme:** seed ile demo yarışma, gerçek API süreci, host PIN girişi (yanlış PIN 401), 3 grup kodla katıldı, 3 soru baştan sona oynandı: skorlar 30/30/0, aynı grubun ikinci cevabı 409 `already_answered`, her aşamada (soru gösterildi, süre işliyor, kilitli) play ve display yanıtlarında doğru cevap/açıklama alanı yok, reveal sonrası görünüyor; cevaplar `rev`'i artırıp `version`'ı artırmıyor.
+
+**Sapmalar ve kararlar:** Başka rolün belirteci 403 `forbidden` (PC §8.1 401 `wrong_token_type` diyordu; 403 anlamsal olarak doğru, PC güncellenecek). `rotate-code` geçici olarak host'a kodu döndürüyor (PC: yalnızca admin; Faz 2'de admin gelince host'tan kalkacak). `already_answered` gövdesi `option_id` taşıyor. `host_connected` hub olmadığı için hep `true` (parça 3). `x/crypto` artık doğrudan bağımlılık (`go mod tidy`).
+
+**Açık:** services kapsamı %80,2'den **%67,0**'a düştü (yeni `access.go`/`directory.go` az test edilmiş) ve repository %17: eşik ≥ %80 parça 3'te sağlanmalı. SSE hub, kapsamlı sızıntı testi (L1 izin listesi, L7 log taraması), süre testleri, QR kartı çıktısı, `revoked` olayı, admin JWT, frontend ekranları.
+
+**Sonraki:** parça 3 (SSE hub, sızıntı/süre/yarış testleri, kapsam), parça 4 (display/host/play ekranları).
+
+## 2026-12-01 — Faz 1 parça 1: modeller, durum makinesi, servis (HTTP yok)
+
+**Yapıldı (opus ajanı, ben doğruladım):** `backend/internal/{models,repository,services}`: 18 varlık (PC §3), `Migrate` (AutoMigrate + CHECK, kısmi indeks, FK, `ScoreEvent` değişmezlik tetikleyicisi: güncelleme, silme ve boşaltma engelli, silme yalnızca purge bayrağıyla), `Clock` + sahte saat, oturum başına zamanlayıcı haritası, tüm host eylemleri, `request_id` idempotency, iyimser kilit, cevap servisi (ilk cevap kesin, pencere = deadline + `ANSWER_GRACE_MS`), `scoring.Rule` + `fixed@1`, puan olayları (reveal, manual, reversal, carry_in), eşitlik kuralı, `HostView` ile ayrı `PublicView` (doğru cevap tek kapıdan: `revealVisible`).
+
+**Doğrulama (bu oturumda çalıştırıldı):** `go vet` ve `go test ./... -race -count=1` temiz, gerçek PostgreSQL 19 (test-db) ile; services satır kapsamı %80,2. Anahtar testler tek tek koşuldu: `TestAnswersDoNotBreakHostOptimisticLock`, `TestRevMonotonicUnderConcurrentAnswers`, `TestConcurrentRevealVersusAnswer`, `TestConcurrentDoubleSubmitSingleRow` geçti.
+
+**Karar (S27):** Cevap kabulü her seferinde `version` artırınca, cevaplar akarken host'un close/reveal/skip eylemleri sürekli `version_conflict` alacaktı (şartname hatası). İki sayaç: `version` yalnızca host kilidi için, `rev` SSE ve tazelik için (her değişiklikte). Şartname (§3.11, §7, S27) ve kod buna göre güncellendi.
+
+**Şartnameden küçük sapmalar (kodda bırakıldı):** `pkg/scoring` yerine `services/scoring`, `pkg/i18ntext` yerine `models.LocalizedText` (ileride taşınabilir); `system_deadline` koşulu `now > deadline+grace`; `score_events` için boşaltma da engelli; reversal idempotency için `score_adjustment`/`score_reversal` geçiş satırları.
+
+**Açık:** HTTP katmanı ve rol bazlı DTO'lar, `cmd/api`'nin `models.Migrate`, `NewGame`, `RecoverTimers`, `Game.Close()` çağırması, SSE hub, kapsamlı sızıntı entegrasyon testi (servis düzeyinde L1–L4 benzeri kontroller var), repository kapsamı düşük (%22).
+
+**Sonraki:** parça 2 (HTTP uçları, DTO'lar, geçici host PIN, seed), parça 3 (SSE hub, sızıntı/süre/yarış testleri), parça 4 (ekranlar).
+
+## 2026-12-01 — Faz 0 iskelesi kuruldu
+
+**Yapıldı:** `go.work` + `backend/` (Gin, slog, config, `/health`, `/health/ready`, `/api/v1/version`, zarf yardımcıları, middleware, testler), `frontend/` (Vite 8, React 19.3, Tailwind v4, React Router 8, TanStack Query, i18next 27 TR/EN, tokenlar yalnızca `src/index.css`, rota yer tutucuları, Vitest), `docker-compose.yml` (`db`, `test-db`, `api`, `web`), iki Dockerfile, nginx şablonu, `.env.example` dosyaları, `git init` (commit yok).
+
+**Doğrulandı (bu oturumda, komutlar çalıştırıldı):**
+- Backend: `go vet`, `go test ./... -race -count=1`, `go build ./...` temiz. API, compose'taki Postgres'e bağlı çalıştırıldı: `/health` 200, `/health/ready` 200, `/api/v1/version` 200, bilinmeyen yol `not_found` 404.
+- Frontend: `npm test -- --run` 18/18, `npm run lint`, `npm run build` temiz; dev sunucusu sayfayı sunuyor, backend kapalıyken `/health` proxy'si 502 veriyor (beklenen).
+- Docker: `docker compose --profile app build` ile api ve web imajları derlendi; temiz `down` + `up -d --wait` sonrası üç servis sağlıklı. nginx üzerinden `/`, `/health`, `/health/ready`, `/api/v1/version` 200; `/api/v1/dev/reset` 404; CSP, Referrer-Policy, Permissions-Policy, COOP, nosniff başlıkları geliyor.
+- `postgres:19-alpine`: `PG_VERSION=19.0`, `PGDATA=/var/lib/postgresql/19/docker`, volume `/var/lib/postgresql` (compose buna göre).
+- `.env` Git dışında (`git check-ignore`), yalnızca `.env.example` dosyaları görünüyor.
+
+**Sapmalar ve bulgular:**
+- TypeScript 7.0.2 yerine **6.0.3**: `typescript-eslint` 8.74.0 TS 7'yi desteklemiyor (peer `<6.1.0`, ESLint çöküyor). Proje TS 7.0.2 ile de derleniyor, engel yalnızca lint aracı. Takip: typescript-eslint#10940; destek gelince tek satırlık yükseltme.
+- İlk `compose up` denemesinde `api` kalkmadı: imaj `APP_ENV=production` ile geliyor ve production'da `JWT_SECRET` zorunlu (doğru davranış). Yerel compose'a `APP_ENV: ${APP_ENV:-development}` eklendi. `api` çökerken oluşan `web`, `api` adını çözemeyip yeniden başlama döngüsüne girmişti; `api` düzelince `--force-recreate` ile toparlandı. Temiz başlangıçta sorun yok.
+- `/uploads` klasörü için uid 65532 (api) ve uid 101 (nginx) okuma izni çalışan API ile henüz doğrulanmadı (medya yükleme fazında).
+- Playwright kurulmadı (`test:e2e` yalnızca mesaj basıyor). `cmd/seed` boş iskele. `.env` dosyası okunmuyor (ortam değişkenleri süreçten gelir).
+- Wordmark'taki "o" damga halkası ve `latin-ext` font preload'u sonraki faza kaldı; arayüz tarayıcıda görsel olarak kontrol edilmedi.
+- ROADMAP Faz 0 kabul kutularından "CLAUDE.md Komutlar birebir çalışıyor" işaretsiz: `npm test` etkileşimli terminalde izleme modunda açılır, seed boş.
+
+**Sonraki:** Faz 1 (çalışan dikey dilim). Önerilen sıra: modeller + durum makinesi (opus), sonra HTTP uçları ve seed (sonnet), sonra SSE ve sızıntı/süre/yarış testleri (opus), en son ekranlar.
+
+## 2026-11-30 — Dokümanlar yazıldı ve hizalandı
+
+**Yapılanlar**
+- Teknik şartname (`docs/PROJECT_CONTEXT.md`), kodlama kuralları (`docs/CODING_RULES.md`), tasarım (`docs/DESIGN.md`), yol haritası (`ROADMAP.md`) ve dağıtım rehberi (`docs/DEPLOY.md`) yazıldı.
+- Çapraz inceleme yapıldı: dokümanlar arası 50 bulgu çıkarıldı; şartname kaynak doğru kabul edilerek diğer dokümanlar ona hizalandı (uç adları, durum adları, hata zarfı, env adları, güvenlik başlıkları, medya sunumu, SSE sözleşmesi).
+- DEPLOY.md: `web` konteynerine `/uploads` (salt okunur) ve `location /uploads` başlıkları, env tablosu PC/CODING_RULES adlarına çevrildi, healthcheck `/health` + `/health/ready` + `/api/v1/version`, nginx gerçek SSE yolları ve PC güvenlik başlıkları. ROADMAP.md: fazlar şartnamenin iş paketleriyle tamamlandı (host eylemleri, DisplayKey, grup kodu/QR kartı, yaşam döngüsü, clone, dışa aktarma, admin kullanıcı yönetimi, medya kütüphanesi), kapsam eşikleri eklendi.
+
+**Kararlar**
+- **K1 (S02):** Tüm yöneticiler tüm yarışmaları görür ve düzenler (tek kiracı); sahiplik yok.
+- **K2 (S05):** İlk cevap kesindir; ikinci gönderim 409 `already_answered`. Cevap değiştirme/geri alma yok.
+- **K3:** Prova modu = yarışmayı kopyalamak (`POST /api/v1/competitions/:id/clone`, ad "… (prova)"). `is_rehearsal`, tek tıkla sıfırlama, bot istemci ve özel prova oturumu yok; puan günlüğü değişmezliği korunur.
+- **K4:** Ses yalnızca display istemcisinde çalar; play/host ses indirmez.
+- Varsayılanlar korundu: tek doğru şık (S03), şık karıştırma yok (S04), sıralama önbelleği yok (S07), alan bazlı hata yok (S10), sızmış şifre listesi yok (S11), sessionStorage Bearer (S13), ses için yalnızca bayt imzası + boyut (S15), dil dışıysa `en` (S16), tek ses dosyası (S17), CSV Europe/Istanbul (S18), çekilen grup geri alınmaz (S19), `ready` diski denetlemez (S20), alt grup yok (S21), seyirci ekranı yok (S22). Soru CSV içe aktarma Faz 2'de (xlsx yok); yarışma JSON içe aktarma ilk sürümde yok (S12).
+- İçerik dili modeli (JSONB `LocalizedText`) ve host PIN saklama (bcrypt) kesinleşti. S23: ilk üretim dağıtımından önce baseline sürümlü migration'a geçilir.
+
+**Açık konular**
+- S06 (kesinleşmiş etabı yeniden açma): PC varsayılanı (hayır) kalır; üretim öncesi gözden geçirilecek.
+- S08/S09 (eşitlik bozucu, ayrı eşitlik turu): PC varsayılanı kalır; Faz 2 eşitlik testlerinden önce teyit edilecek.
+- Distroless imajda `cmd/seed` ve `api -healthcheck` bayrağı: PC'de yok; DEPLOY.md Bölüm 14'te açık karar.
+- HSTS'in kısa `max-age` ile başlama stratejisi (DEPLOY.md Bölüm 8 ve 14).
+- Sunucu (ilkbyte) ayrıntıları, TLS/proxy seçimi, yedek hedefi: DEPLOY.md Bölüm 14.
+- Tüm kodlama ve doğrulama işleri Faz 0'da başlamamıştır.
+
+---
+
+## 2026-11-30 — Proje başlatıldı
+
+**Yapılanlar**
+- Proje başlatıldı; ilk iş dokümantasyon. Bu dosya ve `docs/BACKLOG.md` oluşturuldu.
+- Ayrıntılı kararlar ve kurallar `CLAUDE.md` içinde; teknik şartname `docs/PROJECT_CONTEXT.md` ve tasarım `docs/DESIGN.md` bu adımdan sonra yazıldı.
+
+**Kararlar**
+- **Yığın:** Backend Go + Gin + GORM + PostgreSQL 19; frontend React 19 + Vite 8.
+- **Gerçek zamanlı:** SSE (hafif olaylar), hub bellek içi, API tek replica.
+- **Dağıtım:** ilkbyte VPS üzerinde `sorla.msheker.dev` adresinde.
+- **Tasarım:** TV yarışması klişelerinden uzak, özgün görsel kimlik.
+- **Çalışma düzeni:** Yalnızca Claude; bağımsız işler paralel alt ajanlarla yürütülür. CovertGift'ten kopyalanan skill, agent ve komutlar kullanılır; dokümantasyon için context7 MCP bağlanır.
+
+**Açık konular**
+- Şartname, kodlama kuralları, tasarım, yol haritası ve dağıtım dokümanları aynı gün yazıldı (bkz. üstteki girdi); kod henüz yok.
