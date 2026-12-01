@@ -1,0 +1,6 @@
+{
+  "enabledPlugins": {
+    "ecc@ecc": false,
+    "antigravity@antigravity-for-claude-code": false
+  }
+}

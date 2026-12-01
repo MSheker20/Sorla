@@ -1,0 +1,112 @@
+# Sorla geliştirme compose dosyası (üretim taslağı: docs/DEPLOY.md §6, ayrı dosya).
+#   Yalnızca DB:           docker compose up -d db
+#   Test DB (tmpfs):       docker compose --profile test up -d --wait test-db
+#   Tüm uygulama:          docker compose --profile app up -d --build   -> http://localhost:8081
+# Parolalar yalnızca YEREL geliştirme yer tutucusudur; gerçek değerler .env'e (git'te değil) yazılır.
+name: sorla
+
+services:
+  db:
+    image: postgres:19-alpine
+    container_name: sorla-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sorla}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sorla_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-sorla}
+    ports:
+      # Yalnızca loopback; üretimde db dışarı açılmaz.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # PG 18+ imajında PGDATA=/var/lib/postgresql/19/docker ve VOLUME /var/lib/postgresql
+      # (docker image inspect ile doğrulandı). /var/lib/postgresql/data KULLANILMAZ.
+      - sorla_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    networks: [internal]
+
+  # Yalnızca entegrasyon testleri için: ayrı, geçici (tmpfs) veritabanı. Gerçek veriye dokunmaz.
+  test-db:
+    image: postgres:19-alpine
+    container_name: sorla-test-db
+    profiles: ["test"]
+    environment:
+      POSTGRES_USER: sorla
+      POSTGRES_PASSWORD: sorla_test
+      POSTGRES_DB: sorla_test
+    ports:
+      - "127.0.0.1:55432:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sorla -d sorla_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    networks: [internal]
+
+  # API dışarıya port açmaz; yalnızca web (nginx) üzerinden erişilir.
+  # Ayarlar backend/.env'den (isteğe bağlı) okunur; DATABASE_URL compose ağına göre ezilir.
+  # Distroless imajda healthcheck aracı yoktur ve api'de -healthcheck bayrağı tanımlı değildir
+  # (DEPLOY §14 madde 14): canlılık web üzerinden /health ile izlenir.
+  api:
+    build:
+      context: ./backend
+      args:
+        VERSION: ${API_TAG:-dev}
+    image: sorla-api:${API_TAG:-dev}
+    container_name: sorla-api
+    profiles: ["app"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      PORT: "8080"
+      # Bu compose yerel/geliştirme içindir. İmaj varsayılanı production'dır ve orada JWT_SECRET zorunludur
+      # (config bunu doğru şekilde reddeder). Üretim compose'u Faz 5'te ayrı yazılır (DEPLOY.md §6).
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgres://${POSTGRES_USER:-sorla}:${POSTGRES_PASSWORD:-sorla_dev}@db:5432/${POSTGRES_DB:-sorla}?sslmode=disable
+      UPLOAD_DIR: /uploads
+    volumes:
+      - sorla_uploads:/uploads
+    networks: [internal]
+
+  web:
+    build:
+      context: ./frontend
+    image: sorla-web:${WEB_TAG:-dev}
+    container_name: sorla-web
+    profiles: ["app"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      API_TARGET: http://api:8080
+    volumes:
+      # Medya, API'nin yazdığı volume'ün salt okunur görünümüdür (nginx /uploads/).
+      - sorla_uploads:/uploads:ro
+    ports:
+      - "${WEB_BIND:-8081}:5173"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5173/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    networks: [internal]
+
+networks:
+  internal: {}
+
+volumes:
+  sorla_pgdata:
+  sorla_uploads:

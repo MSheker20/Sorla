@@ -1,0 +1,13 @@
+.git
+.claude
+.env
+.env.*
+!.env.example
+docs
+graphify-out
+node_modules
+**/node_modules
+**/dist
+**/coverage
+uploads
+*.md
