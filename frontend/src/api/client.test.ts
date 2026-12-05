@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { apiRequest, ApiError, decodeEnvelope, playJoin } from './client'
-import { clearSession, consumeHashParam, getToken, setSession } from './session'
+import { clearSession, consumeHashParam, getSession, getToken, setSession } from './session'
 
 function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -78,13 +78,14 @@ describe('apiRequest', () => {
       'fetch',
       vi.fn().mockResolvedValue(
         jsonResponse(
-          { success: true, data: { player_token: 'spk_t', team: { id: 't' }, competition: { id: 'c9', title: 'x' } } },
+          { success: true, data: { player_token: 'spk_t', team: { id: 't' }, game: { id: 'c9', title: 'x' } } },
           { status: 201 },
         ),
       ),
     )
-    await playJoin('ab12-cd34')
+    await playJoin({ code: 'ab12-cd34' })
     expect(getToken('play')).toBe('spk_t')
+    expect(getSession('play')?.gameId).toBe('c9')
     expect(sessionStorage.getItem('sorla.session.play')).toContain('spk_t')
     expect(localStorage.length).toBe(0)
   })

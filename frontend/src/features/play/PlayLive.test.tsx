@@ -79,10 +79,9 @@ function answeringState(): PlayState {
       sq_id: 'sq1',
       ordinal: 1,
       total: 5,
-      text: { text: 'Q?', locale: 'en' },
       options: [
-        { id: 'o1', label: 'A', text: { text: 'One', locale: 'en' } },
-        { id: 'o2', label: 'B', text: { text: 'Two', locale: 'en' } },
+        { id: 'o1', label: 'A' },
+        { id: 'o2', label: 'B' },
       ],
       can_answer: true,
     },

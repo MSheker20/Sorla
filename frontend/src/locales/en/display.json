@@ -19,7 +19,8 @@
     "slots": "Teams",
     "connected_one": "{{connected}} / {{count}} team connected",
     "connected_other": "{{connected}} / {{count}} teams connected",
-    "qr_label": "QR code for the join page"
+    "qr_label": "QR code for the join page",
+    "pin_label": "Game PIN"
   },
   "state": {
     "ready": "Ready",
@@ -80,7 +81,7 @@
   },
   "lost": {
     "title": "No session found for this screen",
-    "hint": "An admin must create a new hall-screen link in the studio."
+    "hint": "The host must press \"Open display\" again to create a new link."
   },
   "problem": {
     "title": "Something went wrong",
@@ -133,5 +134,6 @@
     "revealed": "Answer revealed. Correct option: {{label}}",
     "revealed_plain": "Answer revealed",
     "lobby": "Join screen"
-  }
+  },
+  "pin_chip": "PIN {{pin}}"
 }

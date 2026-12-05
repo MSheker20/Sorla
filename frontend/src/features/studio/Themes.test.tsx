@@ -66,6 +66,25 @@ describe('tema ekranı', () => {
     expect(screen.getByText('Rapor için altı rengi de geçerli #RRGGBB olarak girin.')).toBeInTheDocument()
   })
 
+  it('galeri: sekiz şablon kartı; şablon seçilince adı ve renkleri yeni temaya kopyalanır, POST ile kaydedilir', async () => {
+    const calls = setup({ 'POST /themes': () => makeTheme('t9', 'Mürekkep') })
+    const user = userEvent.setup()
+    renderStudio('/studio/themes')
+    expect(await screen.findAllByRole('img', { name: /^Önizleme: / })).toHaveLength(8)
+    await user.click(screen.getByRole('button', { name: 'Şablonu kullan: Mürekkep' }))
+    expect(screen.getByLabelText(/Tema adı/)).toHaveValue('Mürekkep')
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === 'POST')).toBe(true)
+    })
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      name: 'Mürekkep',
+      colors: { background: '#14110d', surface: '#221d17', text: '#f3ecdc', primary: '#e0894f', on_primary: '#14110d', accent: '#e0894f' },
+      font_family: 'system',
+      assets: {},
+    })
+  })
+
   it('geçerli tema küçük harfli renklerle POST edilir; canlı önizleme izole kalır', async () => {
     const calls = setup({ 'POST /themes': () => makeTheme('t9', 'Deneme') })
     const user = userEvent.setup()

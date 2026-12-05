@@ -2,6 +2,8 @@ import { useState, type CSSProperties, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { DisplayOption, DisplayState, DisplayTeam } from '@/api/types'
+import { OptionShape } from '@/components/OptionTile'
+import { optionPos } from '@/components/optionPos'
 import { TeamMark } from '@/components/team/TeamMark'
 
 import { FitToHeight } from './FitToHeight'
@@ -223,7 +225,7 @@ function QuestionImage({ url }: { url: string }): JSX.Element {
   const [failed, setFailed] = useState(false)
   return (
     <div data-testid="question-image"
-      className="flex h-[27rem] w-[36rem] shrink-0 items-center justify-center overflow-hidden rounded-2 border-[length:var(--bw-2)] border-ink bg-paper-2">
+      className="flex h-[27rem] max-h-[40vh] w-[36rem] max-w-[40vw] shrink-0 items-center justify-center overflow-hidden rounded-2 border-[length:var(--bw-2)] border-ink bg-paper-2">
       {failed ? (
         <span className="d-slot flex size-full items-center justify-center p-4 text-center font-mono text-d-meta text-ink-muted">
           {t('image_failed')}
@@ -333,8 +335,12 @@ function OptionCard({
       <div className="flex flex-1 items-center gap-5">
         <span
           aria-hidden="true"
-          className="flex size-[4.5rem] shrink-0 items-center justify-center rounded-1 border-[length:var(--bw-2)] border-current font-mono text-d-option leading-none font-semibold"
+          data-opt={verdict === undefined ? String(optionPos(index)) : undefined}
+          className={`flex h-[4.5rem] shrink-0 items-center justify-center gap-2 rounded-1 border-[length:var(--bw-2)] border-current px-3 font-mono text-d-option leading-none font-semibold ${
+            verdict === undefined ? 'bg-opt text-opt-on' : ''
+          }`}
         >
+          {verdict === undefined && <OptionShape index={index} size="2.5rem" />}
           {verdict === 'correct' ? '✓' : verdict === 'wrong' ? '✕' : option.label}
         </span>
         <span className="sr-only">{option.label}</span>

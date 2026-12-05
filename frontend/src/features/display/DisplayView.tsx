@@ -113,6 +113,8 @@ function DisplayScene({ state, connected, receivedAt }: DisplayViewProps): JSX.E
   const center = [stageLabel, questionLabel].filter((part) => part !== undefined).join(' · ') || undefined
   const showSoundUnlock = sounds.blocked && !(view === 'question' && audio.blocked)
   const answered = state.teams.filter((team) => team.answered === true).length
+  // Lobi dışında küçük PIN çipi: geç gelenler katılım için PIN'e bakabilir (lobide büyük PIN var).
+  const showPin = view !== 'lobby' && view !== 'empty'
   const showProgress = view === 'question' && status !== 'question_shown' && status !== 'revealed'
 
   return (
@@ -127,11 +129,18 @@ function DisplayScene({ state, connected, receivedAt }: DisplayViewProps): JSX.E
           logoUrl={themeLogoUrl(state.theme) ?? undefined}
           center={center}
           right={
-            showProgress ? (
-              <span className="font-mono text-d-meta font-semibold tabular-nums">
-                {t('answers.count', { answered, total: state.teams.length })}
-              </span>
-            ) : undefined
+            <>
+              {showPin && state.join !== undefined && (
+                <span data-testid="pin-chip" className="d-chip font-mono text-d-meta tabular-nums">
+                  {t('pin_chip', { pin: state.join.pin })}
+                </span>
+              )}
+              {showProgress && (
+                <span className="font-mono text-d-meta font-semibold tabular-nums">
+                  {t('answers.count', { answered, total: state.teams.length })}
+                </span>
+              )}
+            </>
           }
         />
         {view === 'question' && (

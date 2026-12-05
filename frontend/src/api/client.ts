@@ -1,12 +1,14 @@
 import { clearSession, getToken, setSession, type AnyRole } from './session'
 import type {
   ApiEnvelope,
+  DisplayClaimResponse,
   DisplayState,
   HostActionResponse,
   HostAnswerResponse,
   HostState,
   PlayAnswerResponse,
   PlayJoinResponse,
+  PlayPinResponse,
   PlayState,
   ScoreEvent,
 } from './types'
@@ -267,15 +269,25 @@ export function newRequestId(): string {
 
 // ---- Play (PC §8.10) ----
 
-/** Grup koduyla katılır; token oturuma yazılır. Kod normalleştirmesi sunucudadır. */
-export async function playJoin(code: string, label?: string, signal?: AbortSignal): Promise<PlayJoinResponse> {
-  const body: { code: string; label?: string } = { code }
-  if (label !== undefined && label !== '') body.label = label
+export type PlayJoinInput = { code: string; label?: string } | { pin: string; teamName: string; label?: string }
+
+/** Hazır grup kodu (`code`) ya da açık giriş (`pin` + `teamName`) ile katılır; token ve oyun kimliği oturuma yazılır. */
+export async function playJoin(input: PlayJoinInput, signal?: AbortSignal): Promise<PlayJoinResponse> {
+  const body: Record<string, string> =
+    'code' in input ? { code: input.code } : { pin: input.pin, team_name: input.teamName }
+  if (input.label !== undefined && input.label !== '') body.label = input.label
   const opts: RequestOptions = { method: 'POST', body }
   if (signal) opts.signal = signal
   const res = await apiRequest<PlayJoinResponse>('/play/join', opts)
-  setSession('play', res.player_token, res.competition.id)
+  setSession('play', res.player_token, res.game.id)
   return res
+}
+
+/** Açık giriş PIN'ini doğrular (ad sormadan önce); yanıt oyun başlığı ve temasıdır. */
+export function playPin(pin: string, signal?: AbortSignal): Promise<PlayPinResponse> {
+  const opts: RequestOptions = { method: 'POST', body: { pin } }
+  if (signal) opts.signal = signal
+  return apiRequest<PlayPinResponse>('/play/pin', opts)
 }
 
 export function getPlayState(lang?: string, signal?: AbortSignal): Promise<PlayState> {
@@ -304,13 +316,15 @@ export async function playLeave(): Promise<void> {
 // ---- Display (PC §8.11) ----
 
 /**
- * Display anahtarı (`#k=`) Bearer token'dır; ayrı bağlanma ucu yoktur. Doğrulamak için durum çekilir.
- * Anahtar yalnız 401'de silinir (apiRequest): geçici hatada silinirse F5 sonrası adres çubuğunda da
- * olmadığından ekran kalıcı olarak "oturum bulunamadı"ya düşer.
+ * Tek kullanımlık display biletini (`#t=`) display token'ına çevirir ve oturuma yazar (PC §8.11, §9.3).
+ * Token yalnız 401'de silinir (apiRequest): geçici hatada silinirse F5 sonrası kalıcı "oturum yok"a düşerdi.
  */
-export function displayConnect(key: string, signal?: AbortSignal): Promise<DisplayState> {
-  setSession('display', key)
-  return getDisplayState(signal)
+export async function displayClaim(ticket: string, signal?: AbortSignal): Promise<DisplayClaimResponse> {
+  const opts: RequestOptions = { method: 'POST', body: { ticket } }
+  if (signal) opts.signal = signal
+  const res = await apiRequest<DisplayClaimResponse>('/display/claim', opts)
+  setSession('display', res.display_token, res.game_id)
+  return res
 }
 
 export function getDisplayState(signal?: AbortSignal): Promise<DisplayState> {

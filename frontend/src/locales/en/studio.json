@@ -457,6 +457,23 @@
         "k5": "K5 · Projection: background lightness (≥ 0.92 or ≤ 0.22)",
         "k6": "K6 · Projection: background chroma ≤ 0.04, primary chroma ≤ 0.20"
       }
+    },
+    "templates": "Ready-made templates",
+    "templates_help": "Pick a template; its colors are copied into a new theme and the template itself never changes.",
+    "template_use": "Use template: {{name}}",
+    "template_card": "Preview: {{name}}",
+    "advanced": "Advanced",
+    "advanced_help": "Other colors, the contrast report and sound slots.",
+    "basic": "Basic settings",
+    "template": {
+      "paper": "Paper",
+      "ink": "Ink",
+      "chalkboard": "Chalkboard",
+      "notebook": "Notebook",
+      "sand": "Sand",
+      "night": "Night",
+      "mint": "Mint",
+      "brick": "Brick"
     }
   },
   "quizzes": {

@@ -13,6 +13,7 @@ import { state, team } from './fixtures'
 const REVOKE_STREAM = 'event: revoked\ndata: {"reason":"revoked"}\n\n'
 
 interface Mock {
+  claimStatus?: number
   stateStatus: number
   events: 'open' | 'revoked'
   calls: string[]
@@ -30,6 +31,12 @@ function installFetch(mock: Mock): void {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
       const auth = new Headers(init?.headers).get('Authorization')
       mock.calls.push(`${url}|${auth ?? ''}`)
+      if (url.endsWith('/display/claim')) {
+        if (mock.claimStatus !== undefined && mock.claimStatus !== 201) return Promise.resolve(envelope(mock.claimStatus, 'invalid_ticket'))
+        return Promise.resolve(
+          new Response(JSON.stringify({ success: true, data: { display_token: 'sdk_new', game_id: 'g1' } }), { status: 201 }),
+        )
+      }
       if (url.endsWith('/display/events')) {
         if (mock.events === 'revoked') return Promise.resolve(new Response(REVOKE_STREAM, { status: 200 }))
         return Promise.resolve(new Response(new ReadableStream(), { status: 200 }))
@@ -62,6 +69,8 @@ describe('DisplayPage bağlantısı', () => {
   beforeEach(() => {
     mock = { stateStatus: 200, events: 'open', calls: [] }
     clearSession('display')
+    clearSession('host')
+    clearSession('admin')
     window.history.replaceState(null, '', '/display')
   })
   afterEach(() => {
@@ -77,24 +86,31 @@ describe('DisplayPage bağlantısı', () => {
     expect(mock.calls).toEqual([])
   })
 
-  it('geçersiz anahtarda (401) oturum bulunamadı gösterir ve anahtarı saklamaz', async () => {
-    mock.stateStatus = 401
+  it('geçersiz biletle (invalid_ticket) oturum bulunamadı gösterir, bileti adresten siler ve token yazmaz', async () => {
+    mock.claimStatus = 401
     installFetch(mock)
-    window.history.replaceState(null, '', '/display#k=bad-key')
+    window.history.replaceState(null, '', '/display#t=bad-ticket')
     renderPage()
     expect(await screen.findByRole('heading', { level: 1, name: 'Bu ekran için oturum bulunamadı' })).toBeInTheDocument()
+    expect(screen.getByText(/Ekranı aç/)).toBeInTheDocument()
     expect(getToken('display')).toBeNull()
     expect(window.location.hash).toBe('')
   })
 
-  it('geçerli anahtarla bağlanır, anahtarı adresten siler ve lobiyi çizer', async () => {
+  it('geçerli biletle claim eder, bileti adresten siler, host/admin kaydını temizler ve lobiyi çizer', async () => {
     installFetch(mock)
-    window.history.replaceState(null, '', '/display#k=good-key')
+    setSession('host', 'shk_leak', 'g0')
+    setSession('admin', 'adm_leak')
+    window.history.replaceState(null, '', '/display#t=good-ticket')
     renderPage()
     expect(await screen.findByRole('heading', { level: 1, name: 'Katılmak için' })).toBeInTheDocument()
     expect(screen.getByText('1 / 2 grup bağlandı')).toBeInTheDocument()
     expect(window.location.hash).toBe('')
-    expect(mock.calls[0]).toContain('Bearer good-key')
+    expect(mock.calls[0]).toContain('/display/claim')
+    expect(mock.calls.some((c) => c.includes('Bearer sdk_new'))).toBe(true)
+    expect(getToken('display')).toBe('sdk_new')
+    expect(sessionStorage.getItem('sorla.session.host')).toBeNull()
+    expect(sessionStorage.getItem('sorla.session.admin')).toBeNull()
   })
 
   it('canlı akışta revoked gelirse oturum bulunamadı ekranına düşer', async () => {
@@ -109,12 +125,12 @@ describe('DisplayPage bağlantısı', () => {
   it('sunucu hatasında teknik ayrıntı göstermeden sorun ekranı çıkar', async () => {
     mock.stateStatus = 500
     installFetch(mock)
-    window.history.replaceState(null, '', '/display#k=k1')
+    window.history.replaceState(null, '', '/display#t=t1')
     renderPage()
     expect(await screen.findByRole('heading', { level: 1, name: 'Bir sorun oluştu' })).toBeInTheDocument()
     expect(screen.queryByText(/internal_error/)).not.toBeInTheDocument()
-    // Geçici hatada anahtar saklanır: F5 sonrası adres çubuğunda olmasa da ekran bağlanabilir.
-    expect(getToken('display')).toBe('k1')
+    // Geçici hatada token saklanır: F5 sonrası adres çubuğunda bilet olmasa da ekran bağlanabilir.
+    expect(getToken('display')).toBe('sdk_new')
   })
 
   it('akış açıkken durum çekimi hata alırsa yedek yoklamayla kendini toparlar', async () => {

@@ -7,7 +7,19 @@
     "submit": "Katıl",
     "submitting": "Katılınıyor…",
     "joining": "Gruba katılınıyor…",
-    "invalid_hint": "Kodu kontrol et ya da karttaki QR'ı yeniden tara."
+    "invalid_hint": "Kodu kontrol et ya da karttaki QR'ı yeniden tara.",
+    "pin_heading": "Oyun PIN'ini gir",
+    "pin_label": "Oyun PIN'i",
+    "pin_hint": "Ekrandaki 6 haneli PIN'i yaz ya da QR'ı tara.",
+    "pin_submit": "Devam",
+    "name_heading": "Grup adını yaz",
+    "name_label": "Grup adı",
+    "name_hint": "Ekranda bu ad görünür.",
+    "name_title": "Oyun: {{title}}",
+    "use_code": "Grup kartım var",
+    "use_pin": "Oyun PIN'i ile katıl",
+    "retry_after_one": "{{count}} saniye sonra tekrar deneyin.",
+    "retry_after_other": "{{count}} saniye sonra tekrar deneyin."
   },
   "revoked": {
     "title": "Bu cihazın oturumu sonlandırıldı.",

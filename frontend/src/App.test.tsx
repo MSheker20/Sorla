@@ -29,7 +29,7 @@ describe('App rotaları', () => {
 
   it('"/play" anahtarsız katılım ekranını çizer', async () => {
     await renderAppAt('/play')
-    expect(await screen.findByRole('button', { name: /katıl/i })).toBeInTheDocument()
+    expect(await screen.findByLabelText(/PIN/)).toBeInTheDocument()
   })
 
   it('"/display" anahtarsız oturum bulunamadı ekranını çizer', async () => {

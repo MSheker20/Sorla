@@ -6,23 +6,29 @@ import { isApiError } from '@/api/client'
 import type { StudioTheme } from '@/api/types'
 import { isHexColor } from '@/lib/theme'
 
-import { COLOR_KEYS } from './contrastLogic'
+import { COLOR_KEYS, type RawColors } from './contrastLogic'
 import { ConfirmInline } from './ConfirmInline'
 import { errorText, studioText } from './errorText'
+import { emptyThemeValues } from './themeLogic'
 import { mediaErrorText } from './mediaHooks'
 import { deleteTheme, listThemes, studioKeys } from './studioApi'
 import { ThemeEditor } from './ThemeEditor'
+import { THEME_TEMPLATES, type ThemeTemplate } from './themeTemplates'
 import { useToast } from './toastContext'
 import { btnPrimary, btnSecondary, errorCls, helpCls, panelCls } from './ui'
 
-type Editing = { kind: 'new' } | { kind: 'edit'; id: string } | null
+type Editing = { kind: 'new'; template?: ThemeTemplate } | { kind: 'edit'; id: string } | null
 
 /** Rota: /studio/themes — tema kütüphanesi: liste, oluştur/düzenle, sil. */
 export default function ThemesPage(): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const qc = useQueryClient()
   const notify = useToast()
-  const query = useQuery({ queryKey: studioKeys.themes(), queryFn: listThemes, retry: false })
+  const query = useQuery({
+    queryKey: studioKeys.themes(),
+    queryFn: listThemes,
+    retry: false,
+  })
   const [editing, setEditing] = useState<Editing>(null)
   const addRef = useRef<HTMLButtonElement>(null)
 
@@ -60,9 +66,54 @@ export default function ThemesPage(): JSX.Element {
       </div>
       <p className={helpCls}>{t('theme.intro')}</p>
 
-      {editing?.kind === 'new' && <ThemeEditor onDone={closeEditor} onCancel={closeEditor} />}
+      {editing?.kind === 'new' && (
+        <ThemeEditor
+          key={editing.template?.id ?? 'blank'}
+          {...(editing.template === undefined
+            ? {}
+            : {
+                initial: {
+                  ...emptyThemeValues(),
+                  name: studioText(i18n, `theme.template.${editing.template.id}`),
+                  colors: { ...editing.template.colors },
+                },
+              })}
+          onDone={closeEditor}
+          onCancel={closeEditor}
+        />
+      )}
       {editing?.kind === 'edit' && editTheme !== undefined && (
         <ThemeEditor key={editTheme.id} theme={editTheme} onDone={closeEditor} onCancel={closeEditor} />
+      )}
+
+      {editing === null && (
+        <section aria-labelledby="theme-templates" className="flex flex-col gap-3">
+          <h2 id="theme-templates" className="text-lg font-bold">
+            {t('theme.templates')}
+          </h2>
+          <p className={helpCls}>{t('theme.templates_help')}</p>
+          <ul className="grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-4">
+            {THEME_TEMPLATES.map((tpl) => {
+              const name = studioText(i18n, `theme.template.${tpl.id}`)
+              return (
+                <li key={tpl.id} className={`${panelCls} flex flex-col gap-3`}>
+                  <TemplatePreview colors={tpl.colors} label={t('theme.template_card', { name })} />
+                  <p className="font-semibold">{name}</p>
+                  <button
+                    type="button"
+                    className={btnSecondary}
+                    aria-label={t('theme.template_use', { name })}
+                    onClick={() => {
+                      setEditing({ kind: 'new', template: tpl })
+                    }}
+                  >
+                    {t('theme.add')}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
       )}
 
       {query.isPending && (
@@ -93,7 +144,11 @@ export default function ThemesPage(): JSX.Element {
                 {COLOR_KEYS.map((k) => {
                   const hex = th.colors[k]
                   return typeof hex === 'string' && isHexColor(hex) ? (
-                    <span key={k} className="size-5 rounded-1 border-(length:--bw-1) border-line" style={{ backgroundColor: hex }} />
+                    <span
+                      key={k}
+                      className="size-5 rounded-1 border-(length:--bw-1) border-line"
+                      style={{ backgroundColor: hex }}
+                    />
                   ) : null
                 })}
               </div>
@@ -136,6 +191,33 @@ export default function ThemesPage(): JSX.Element {
           </p>
         )}
       </div>
+    </div>
+  )
+}
+
+/** Şablon kartı küçük önizlemesi: zemin, yüzey, metin ve birincil düğme. Şablon hex verisidir; token dışı renk burada serbesttir. */
+function TemplatePreview({ colors, label }: { colors: RawColors; label: string }): JSX.Element {
+  return (
+    <div
+      role="img"
+      aria-label={label}
+      className="flex aspect-video flex-col justify-between rounded-2 border-(length:--bw-1) border-line p-3"
+      style={{ backgroundColor: colors.background, color: colors.text }}
+    >
+      <p className="text-lg leading-none font-extrabold">Aa</p>
+      <div className="rounded-1 px-2 py-1 text-xs" style={{ backgroundColor: colors.surface }}>
+        ▲ ◆ ● ■
+      </div>
+      <span
+        className="self-start rounded-1 px-2 py-0.5 text-xs font-bold"
+        style={{
+          backgroundColor: colors.primary,
+          color: colors.on_primary,
+          outline: `2px solid ${colors.accent}`,
+        }}
+      >
+        OK
+      </span>
     </div>
   )
 }

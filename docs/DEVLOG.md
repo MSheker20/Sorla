@@ -6,6 +6,15 @@
 
 ---
 
+## 2026-12-05 — Faz 4.5 P5: Display bileti, play PIN girişi, tema galerisi
+
+**Yapılanlar:** Display `/display#t=` biletini `POST /display/claim` ile tüketir (hash istekten önce silinir; kendi `sessionStorage`'ındaki host/admin oturumları önce temizlenir); eski `#k=` anahtar yolu ve `displayConnect` silindi. Lobi: açık girişte büyük PIN + `join.url` QR kartı (20 rem, ≤ %30 genişlik, ≤ %45 yükseklik), lobi dışında PIN çipi; soru görseli ≤ %40 yükseklik kutusunda. Şık etiketi play ile ortak `components/OptionTile` + `optionPos` (harf + renk + şekil). Play: PIN → grup adı → katıl ya da grup kodu; `#p=`/`#c=` QR bağlantıları; `team_name_taken`, `invalid_pin`, 429 `Retry-After` mesajı; `PlayQuestion`/`PlayOption` tiplerinde metin/medya alanı yok. Stüdyo tema galerisi: 8 şablon (Kâğıt, Mürekkep, Kara tahta, Defter, Kum, Gece, Nane, Tuğla), temel ayarlar + "Gelişmiş". `?` haritası display ve play'de.
+**Doğrulama:** tsc, lint, Vitest 465 (48 dosya); şablonların S1–S3 ve K4–K6'yı geçtiği birim testi. Ajan: sonnet; sonuç ana oturumda doğrulandı. Gerçek tarayıcıda denenmedi.
+**Bilerek bırakılan:** `POST /play/pin` yanıtındaki temanın ad adımında uygulanması, editörde serbest "Zemin" temel ayarı ve "Projeksiyonda önizle"; şablon önizlemesi gerçek display bileşeni değil, renk örnekleri.
+**Açık konular:** display claim 429 dışındaki her 4xx'i `invalid_ticket` sayar. Küçük pencerede QR kartı ölçeklenmez, kırpılır (P6 ekran görüntüsü testinde bakılacak).
+
+---
+
 ## 2026-12-05 — Faz 4.5 P4: Host yeni oyun API'sine geçti
 
 **Yapılanlar:** `hostApi` ve host tipleri `/host/game`, `/host/sessions`, `/host/pairing-tickets`, `/host/display-tickets`, `/host/display-sessions`, `/host/game/teams` uçlarına taşındı; rota `/host/:gameId`, oturum alanı `gameId`. Yeni: `/host/pair` (bilet `#t=`'den okunur, istekten önce silinir), "Telefonu bağla" QR diyaloğu (Q), "Ekranı aç" (W; pencere tıklamada eşzamanlı açılır, devralınan `sessionStorage`'dan oturumlar silinir, `opener` kesilir, sonra bilet alınıp yönlendirilir; engellenirse bağlantı/kopyala), bağlı kumanda/ekran çipleri ve çıkarma, `applied:false`/`version_conflict` için hata ekranı yerine 3 sn'lik "Zaten yapıldı" notu, açık giriş lobisinde PIN ve grup "Çıkar", telefon sekmeleri. Ortak `Dialog`, `ShortcutHelp` + `shortcutMap` (`?`; host ve stüdyoda bağlı). Silinen: host PIN'i girişi, display anahtarları, host kart ekranı.

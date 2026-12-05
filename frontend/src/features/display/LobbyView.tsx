@@ -24,8 +24,10 @@ export function LobbyView({ state, empty, stage = null, logoUrl }: LobbyViewProp
   const teams = sortByNumber(state.teams)
   const connected = teams.filter((team) => team.connected === true).length
   const address = `${window.location.host}/play`
-  // Grup kodları gruba özeldir; display kodları almaz. QR yalnız genel katılım sayfasına gider.
-  const joinUrl = `${window.location.origin}/play`
+  // Açık girişte sunucu QR adresini ve PIN'i verir (`/play#p=<PIN>`); hazır gruplarda grup kodları
+  // gruba özeldir, display kodları almaz: QR yalnız genel katılım sayfasına gider.
+  const pin = state.join?.pin ?? null
+  const joinUrl = state.join?.url ?? `${window.location.origin}/play`
   // Çok grupta yuvalar küçülür: 20 grup iki satıra sığar, alt bilgi güvenli alandan taşmaz.
   const dense = teams.length > 12
 
@@ -45,21 +47,32 @@ export function LobbyView({ state, empty, stage = null, logoUrl }: LobbyViewProp
 
       {!empty && (
         <div className="flex flex-wrap items-end gap-x-[6rem] gap-y-6">
-          <p className="font-mono text-[5rem] leading-none font-semibold break-all">{address}</p>
+          {pin !== null ? (
+            <div>
+              <p className="font-mono text-d-meta text-ink-muted uppercase">{t('lobby.pin_label')}</p>
+              <p data-testid="game-pin" className="font-mono text-[9rem] leading-none font-semibold tracking-widest">
+                {pin}
+              </p>
+            </div>
+          ) : (
+            <p className="font-mono text-[5rem] leading-none font-semibold break-all">{address}</p>
+          )}
           {/* Sabit QR kartı (DESIGN §5.1.1): QR 20 rem; kart ≤ %30 genişlik / %45 yükseklik, ekran büyüse de oran aynı. */}
           <div
             data-testid="qr-card"
-            className="flex max-w-[30vw] shrink-0 flex-col items-center gap-3 rounded-2 border-[length:var(--bw-2)] border-ink bg-paper-2 p-4"
+            className="flex max-h-[45vh] max-w-[30vw] shrink-0 flex-col items-center gap-3 overflow-hidden rounded-2 border-[length:var(--bw-2)] border-ink bg-paper-2 p-4"
           >
             <QrCode value={joinUrl} label={t('lobby.qr_label')} className="size-[20rem]" />
             <p className="font-mono text-[2rem] leading-none break-all">{address}</p>
           </div>
-          <div>
-            <p className="font-mono text-d-meta text-ink-muted uppercase">{t('lobby.code_label')}</p>
-            <p className="font-mono text-[4rem] leading-none font-semibold">
-              ABCD-EFGH <span className="d-chip align-middle text-[1.75rem]">{t('lobby.code_example')}</span>
-            </p>
-          </div>
+          {pin === null && (
+            <div>
+              <p className="font-mono text-d-meta text-ink-muted uppercase">{t('lobby.code_label')}</p>
+              <p className="font-mono text-[4rem] leading-none font-semibold">
+                ABCD-EFGH <span className="d-chip align-middle text-[1.75rem]">{t('lobby.code_example')}</span>
+              </p>
+            </div>
+          )}
         </div>
       )}
 

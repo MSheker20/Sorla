@@ -28,7 +28,7 @@ function wrap(ui: JSX.Element, lang: string): JSX.Element {
 }
 
 /** Oturum dili `tr`; soru metni `en`'de var, şık B yalnızca `tr`'de (sunucu varsayılana düşürdü). */
-function state(available: string[], textLocale = 'en'): PlayState {
+function state(available: string[]): PlayState {
   return {
     server_now: '2026-12-01T10:00:00Z',
     team: { id: 't1', number: 1, name: { text: 'Blue', locale: 'en' }, color: 'team-1', shape: 'circle', fill: 'solid' },
@@ -48,10 +48,9 @@ function state(available: string[], textLocale = 'en'): PlayState {
       sq_id: 'sq1',
       ordinal: 1,
       total: 3,
-      text: textLocale === 'en' ? { text: 'Where?', locale: 'en' } : { text: 'Nerede?', locale: 'tr' },
       options: [
-        { id: 'o1', label: 'A', text: { text: 'Istanbul', locale: 'en' } },
-        { id: 'o2', label: 'B', text: { text: 'Edirne', locale: 'tr' } },
+        { id: 'o1', label: 'A' },
+        { id: 'o2', label: 'B' },
       ],
       can_answer: false,
     },

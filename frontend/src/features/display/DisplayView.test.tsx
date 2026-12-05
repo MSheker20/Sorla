@@ -141,6 +141,8 @@ describe('soru durumları', () => {
     expect(box.className).toContain('h-[27rem]')
     expect(box.className).toContain('w-[36rem]')
     expect(box.className).toContain('overflow-hidden')
+    expect(box.className).toContain('max-h-[40vh]')
+    expect(box.className).toContain('max-w-[40vw]')
     expect(container.querySelector('img')?.className).toContain('object-contain')
     expect(container.querySelector<HTMLElement>('ul.d-options')?.style.getPropertyValue('--d-opt-row')).toBe('9.5rem')
   })

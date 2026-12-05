@@ -7,7 +7,19 @@
     "submit": "Join",
     "submitting": "Joining…",
     "joining": "Joining your team…",
-    "invalid_hint": "Check the code or scan the QR on your card again."
+    "invalid_hint": "Check the code or scan the QR on your card again.",
+    "pin_heading": "Enter the game PIN",
+    "pin_label": "Game PIN",
+    "pin_hint": "Type the 6-digit PIN on the screen or scan the QR.",
+    "pin_submit": "Continue",
+    "name_heading": "Choose a team name",
+    "name_label": "Team name",
+    "name_hint": "This name is shown on the screen.",
+    "name_title": "Game: {{title}}",
+    "use_code": "I have a team card",
+    "use_pin": "Join with a game PIN",
+    "retry_after_one": "Try again in {{count}} second.",
+    "retry_after_other": "Try again in {{count}} seconds."
   },
   "revoked": {
     "title": "This device's session has ended.",

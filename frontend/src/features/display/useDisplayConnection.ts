@@ -1,14 +1,12 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 
-import { displayConnect, isApiError } from '@/api/client'
-import { liveKeys } from '@/api/queryKeys'
-import { consumeHashParam, getToken } from '@/api/session'
+import { displayClaim, isApiError } from '@/api/client'
+import { clearSession, consumeHashParam, getToken } from '@/api/session'
 
 /**
- * - `connecting`: anahtar doğrulanıyor
+ * - `connecting`: bilet token'a çevriliyor
  * - `ready`: oturum var, canlı durum çekilebilir
- * - `lost`: anahtar yok ya da geçersiz/iptal (401)
+ * - `lost`: bilet/oturum yok ya da geçersiz (`invalid_ticket`, 401)
  * - `error`: sunucuya ulaşılamadı; periyodik yeniden denenir
  */
 export type ConnectionPhase = 'connecting' | 'ready' | 'lost' | 'error'
@@ -16,58 +14,60 @@ export type ConnectionPhase = 'connecting' | 'ready' | 'lost' | 'error'
 export const RETRY_MS = 3_000
 
 /**
- * `#k=` anahtarını alır (adres çubuğundan siler) ve doğrular. Anahtar yoksa önceki sekme oturumu
- * (sessionStorage) kullanılır; o da yoksa `lost`. İlk doğrulama yanıtı sorgu önbelleğine yazılır.
+ * `#t=` biletini alır (istekten önce adres çubuğundan siler) ve `POST /display/claim` ile token'a çevirir.
+ * Bilet yoksa önceki sekme oturumu (sessionStorage) kullanılır; o da yoksa `lost`. Display salt okunurdur:
+ * `window.open` ile devralınmış olabilecek host/admin kayıtları ilk iş silinir (PC §9.3, derinlemesine savunma).
  */
 export function useDisplayConnection(): ConnectionPhase {
-  const queryClient = useQueryClient()
   const [phase, setPhase] = useState<ConnectionPhase>('connecting')
   const alive = useRef(false)
   const started = useRef(false)
   const attempting = useRef(false)
-  const keyRef = useRef<string | null>(null)
+  const ticketRef = useRef<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => {
     alive.current = true
-    // StrictMode'da efekt iki kez çalışır; anahtar ilkinde adres çubuğundan silinir, bu yüzden saklanır.
+    // StrictMode'da efekt iki kez çalışır; bilet ilkinde adres çubuğundan silinir, bu yüzden saklanır.
     if (!started.current) {
       started.current = true
-      keyRef.current = consumeHashParam('k')
+      clearSession('host')
+      clearSession('admin')
+      ticketRef.current = consumeHashParam('t')
     }
-    const key = keyRef.current
+    const ticket = ticketRef.current
 
-    const attempt = async (k: string): Promise<void> => {
+    const attempt = async (tk: string): Promise<void> => {
       try {
-        const data = await displayConnect(k)
-        queryClient.setQueryData(liveKeys.display(), data)
+        await displayClaim(tk)
         if (alive.current) setPhase('ready')
       } catch (err) {
         if (!alive.current) return
-        if (isApiError(err) && err.status === 401) {
+        // 4xx: bilet tek kullanımlık ve tüketilmiş/geçersiz; yeniden denemek anlamsız.
+        if (isApiError(err) && err.status >= 400 && err.status < 500 && err.status !== 429) {
           setPhase('lost')
           return
         }
         setPhase('error')
         timer.current = setTimeout(() => {
-          void attempt(k)
+          void attempt(tk)
         }, RETRY_MS)
       }
     }
 
-    if (key === null) {
+    if (ticket === null) {
       timer.current = setTimeout(() => {
         setPhase(getToken('display') !== null ? 'ready' : 'lost')
       }, 0)
     } else if (!attempting.current) {
       attempting.current = true
-      void attempt(key)
+      void attempt(ticket)
     }
     return () => {
       alive.current = false
       clearTimeout(timer.current)
     }
-  }, [queryClient])
+  }, [])
 
   return phase
 }

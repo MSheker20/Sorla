@@ -5,7 +5,7 @@ import type { PlayOption, PlayQuestion, PlayState, Uuid } from '@/api/types'
 import { useCountdown } from '@/hooks/useLiveState'
 
 import { translateError } from './errors'
-import { OptionTile } from './OptionTile'
+import { OptionTile } from '@/components/OptionTile'
 import { useAnswerSubmit } from './useAnswerSubmit'
 
 const WARN_MS = 5_000

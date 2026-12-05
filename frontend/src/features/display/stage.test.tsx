@@ -167,6 +167,24 @@ describe('lobi QR', () => {
   })
 })
 
+describe('açık giriş PIN', () => {
+  const join = { pin: '482913', url: 'https://sorla.example/play#p=482913' }
+
+  it('lobide büyük PIN gösterir ve QR kartı ≤ %45 yükseklik taşır', () => {
+    renderView({ ...state({ status: 'lobby', teams: [team(1, { connected: true })] }), join })
+    expect(screen.getByTestId('game-pin')).toHaveTextContent('482913')
+    expect(screen.getByTestId('qr-card').className).toContain('max-h-[45vh]')
+    expect(screen.queryByTestId('pin-chip')).not.toBeInTheDocument()
+  })
+
+  it('lobi dışında küçük PIN çipi gösterir; hazır gruplarda PIN yoktur', () => {
+    renderView({ ...state({ status: 'scoreboard' }), join })
+    expect(screen.getByTestId('pin-chip')).toHaveTextContent('PIN 482913')
+    renderView(state({ status: 'lobby', teams: [team(1, { connected: true })] }))
+    expect(screen.queryByTestId('game-pin')).not.toBeInTheDocument()
+  })
+})
+
 describe('offline sayacı', () => {
   beforeEach(() => {
     vi.useFakeTimers()

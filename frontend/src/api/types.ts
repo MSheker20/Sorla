@@ -70,25 +70,25 @@ export interface PlaySession {
   time_limit_ms: number | null
 }
 
+/** Play şıkkı yalnız kimlik + harf taşır; metin/medya alanı yoktur (K3, PC §5.1). */
 export interface PlayOption {
   id: Uuid
   label: string
-  text: Text
 }
 
 export interface PlayQuestion {
   sq_id: Uuid
   ordinal: number
   total: number
-  text: Text
-  passage?: Text
-  image_url?: string
   options: PlayOption[]
   can_answer: boolean
   /** Yalnızca revealed. */
   correct_option_id?: Uuid
-  /** Yalnızca revealed. */
-  explanation?: Text
+}
+
+export interface PlayGame {
+  title: Text
+  join_mode: JoinMode
 }
 
 export interface PlayAnswer {
@@ -101,6 +101,7 @@ export interface PlayAnswer {
 export interface PlayState {
   server_now: Timestamp
   team: PlayTeam
+  game?: PlayGame
   session: PlaySession | null
   stage?: PlayStage
   question?: PlayQuestion
@@ -127,7 +128,20 @@ export interface PlayJoinResponse {
     fill: string
     logo_url?: string
   }
-  competition: { id: Uuid; title: Text | LocalizedText | string }
+  game: { id: Uuid; title: Text | LocalizedText | string }
+}
+
+/** `POST /play/pin` yanıtı: oyun kimliği, başlık ve tema (ad sormadan önce temayı uygulamak için). */
+export interface PlayPinResponse {
+  game_id: Uuid
+  title: Text | string
+  theme?: Theme
+}
+
+/** `POST /display/claim` yanıtı. */
+export interface DisplayClaimResponse {
+  display_token: string
+  game_id: Uuid
 }
 
 // ---- Display ----
@@ -196,9 +210,16 @@ export interface DisplayTeam {
   question_delta?: number
 }
 
+/** Açık girişte lobi QR kartı ve köşe PIN çipi (PC §8.11). */
+export interface DisplayJoin {
+  pin: string
+  url: string
+}
+
 export interface DisplayState {
   server_now: Timestamp
   session: DisplaySession | null
+  join?: DisplayJoin
   stage?: DisplayStage
   question?: DisplayQuestion
   teams: DisplayTeam[]

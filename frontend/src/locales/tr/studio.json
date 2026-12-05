@@ -457,6 +457,23 @@
         "k5": "K5 · Projeksiyon: zemin açıklığı (≥ 0,92 ya da ≤ 0,22)",
         "k6": "K6 · Projeksiyon: zemin kroması ≤ 0,04, birincil kroması ≤ 0,20"
       }
+    },
+    "templates": "Hazır şablonlar",
+    "templates_help": "Bir şablon seçin; renkleri yeni bir temaya kopyalanır, şablonun kendisi değişmez.",
+    "template_use": "Şablonu kullan: {{name}}",
+    "template_card": "Önizleme: {{name}}",
+    "advanced": "Gelişmiş",
+    "advanced_help": "Diğer renkler, kontrast raporu ve ses yuvaları.",
+    "basic": "Temel ayarlar",
+    "template": {
+      "paper": "Kâğıt",
+      "ink": "Mürekkep",
+      "chalkboard": "Kara tahta",
+      "notebook": "Defter",
+      "sand": "Kum",
+      "night": "Gece",
+      "mint": "Nane",
+      "brick": "Tuğla"
     }
   },
   "quizzes": {

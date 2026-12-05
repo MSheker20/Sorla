@@ -6,7 +6,7 @@ import { isApiError } from '@/api/client'
 import type { ContrastFailure, StudioTheme } from '@/api/types'
 import { isHexColor } from '@/lib/theme'
 
-import { COLOR_KEYS, type ColorKey } from './contrastLogic'
+import { COLOR_KEYS, contrastRatio, type ColorKey } from './contrastLogic'
 import { errorText, studioText } from './errorText'
 import { MediaPicker } from './MediaParts'
 import { createTheme, patchTheme, studioKeys } from './studioApi'
@@ -35,17 +35,21 @@ import { btnPrimary, btnSecondary, errorCls, helpCls, inputCls, labelCls, panelC
 interface ThemeEditorProps {
   /** Yoksa yeni tema. */
   theme?: StudioTheme
+  /** Yeni tema için başlangıç değerleri (şablon kopyası); yoksa Kâğıt varsayılanı. */
+  initial?: ThemeFormValues
   onDone: (saved: StudioTheme) => void
   onCancel: () => void
 }
 
 /** Tema düzenleyici (DESIGN §4): ad, altı renk, yazı tipi, logo ve ses yuvaları, canlı önizleme, kontrast raporu. */
-export function ThemeEditor({ theme, onDone, onCancel }: ThemeEditorProps): JSX.Element {
+export function ThemeEditor({ theme, initial, onDone, onCancel }: ThemeEditorProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const uid = useId()
   const qc = useQueryClient()
   const notify = useToast()
-  const [values, setValues] = useState<ThemeFormValues>(() => (theme === undefined ? emptyThemeValues() : themeValues(theme)))
+  const [values, setValues] = useState<ThemeFormValues>(() =>
+    theme === undefined ? (initial ?? emptyThemeValues()) : themeValues(theme),
+  )
   const [errors, setErrors] = useState<ThemeErrors>({})
   const submitting = useRef(false)
   const { dirty } = useDirty(values)
@@ -57,15 +61,32 @@ export function ThemeEditor({ theme, onDone, onCancel }: ThemeEditorProps): JSX.
   const setColor = (key: ColorKey, hex: string): void => {
     setValues((v) => ({ ...v, colors: { ...v.colors, [key]: hex } }))
   }
+  /** Birincil renk değişince `on_primary`, zemin/metin arasından en yüksek kontrastlıdır (DESIGN §4.1). */
+  const setPrimary = (hex: string): void => {
+    setValues((v) => {
+      const colors = { ...v.colors, primary: hex }
+      if (isHexColor(hex) && isHexColor(v.colors.background) && isHexColor(v.colors.text)) {
+        colors.on_primary =
+          contrastRatio(v.colors.background, hex) >= contrastRatio(v.colors.text, hex)
+            ? v.colors.background
+            : v.colors.text
+      }
+      return { ...v, colors }
+    })
+  }
   const setAsset = (slot: string, id: string | null, url: string): void => {
     setValues((v) => {
       const rest = Object.fromEntries(Object.entries(v.assets).filter(([k]) => k !== slot))
-      return { ...v, assets: id === null ? rest : { ...rest, [slot]: { id, url } } }
+      return {
+        ...v,
+        assets: id === null ? rest : { ...rest, [slot]: { id, url } },
+      }
     })
   }
 
   const save = useMutation({
-    mutationFn: (v: ThemeFormValues) => (theme === undefined ? createTheme(themePayload(v)) : patchTheme(theme.id, themePayload(v))),
+    mutationFn: (v: ThemeFormValues) =>
+      theme === undefined ? createTheme(themePayload(v)) : patchTheme(theme.id, themePayload(v)),
     onSuccess: async (saved) => {
       notify(t('theme.saved'))
       await qc.invalidateQueries({ queryKey: studioKeys.themes() })
@@ -122,28 +143,15 @@ export function ThemeEditor({ theme, onDone, onCancel }: ThemeEditorProps): JSX.
         </p>
       </div>
 
-      <fieldset className="flex flex-col gap-3">
-        <legend className={labelCls}>{t('theme.colors')}</legend>
-        <p className={helpCls}>{t('theme.colors_help')}</p>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {COLOR_KEYS.map((key) => (
-            <ColorField
-              key={key}
-              id={`${uid}-c-${key}`}
-              name={dyn(`theme.color.${key}`)}
-              help={dyn(`theme.color_help.${key}`)}
-              value={values.colors[key]}
-              error={fieldErr(`color.${key}`)}
-              onChange={(hex) => {
-                setColor(key, hex)
-              }}
-            />
-          ))}
-        </div>
-      </fieldset>
-
       <div className="grid gap-6 lg:grid-cols-2">
-        <ContrastReport colors={values.colors} onApply={setColor} />
+        <ColorField
+          id={`${uid}-c-primary`}
+          name={dyn('theme.color.primary')}
+          help={dyn('theme.color_help.primary')}
+          value={values.colors.primary}
+          error={fieldErr('color.primary')}
+          onChange={setPrimary}
+        />
         <ThemePreview theme={preview} />
       </div>
 
@@ -158,7 +166,9 @@ export function ThemeEditor({ theme, onDone, onCancel }: ThemeEditorProps): JSX.
             className={`${inputCls} max-w-xs`}
             value={values.fontFamily}
             onChange={(e) => {
-              patch({ fontFamily: FONT_FAMILIES.find((f) => f === e.target.value) ?? 'system' })
+              patch({
+                fontFamily: FONT_FAMILIES.find((f) => f === e.target.value) ?? 'system',
+              })
             }}
           >
             {FONT_FAMILIES.map((f) => (
@@ -174,7 +184,9 @@ export function ThemeEditor({ theme, onDone, onCancel }: ThemeEditorProps): JSX.
             {FONT_SLOTS.map((slot) => (
               <SlotPicker key={slot} slot={slot} values={values} onSet={setAsset} />
             ))}
-            {errors.font_regular !== undefined && <p className={errorCls}>{dyn(`theme.error.${errors.font_regular}`)}</p>}
+            {errors.font_regular !== undefined && (
+              <p className={errorCls}>{dyn(`theme.error.${errors.font_regular}`)}</p>
+            )}
           </div>
         )}
       </fieldset>
@@ -189,15 +201,45 @@ export function ThemeEditor({ theme, onDone, onCancel }: ThemeEditorProps): JSX.
         </div>
       </fieldset>
 
-      <fieldset className="flex flex-col gap-3">
-        <legend className={labelCls}>{t('theme.sounds')}</legend>
-        <p className={helpCls}>{t('theme.sounds_help')}</p>
-        <div className="grid gap-3 md:grid-cols-2">
-          {SOUND_SLOTS.map((slot) => (
-            <SlotPicker key={slot} slot={slot} values={values} onSet={setAsset} removeLabel={t('theme.sound_default')} />
-          ))}
-        </div>
-      </fieldset>
+      <details className="flex flex-col gap-4">
+        <summary className="min-h-11 cursor-pointer font-bold">{t('theme.advanced')}</summary>
+        <p className={helpCls}>{t('theme.advanced_help')}</p>
+        <fieldset className="mt-3 flex flex-col gap-3">
+          <legend className={labelCls}>{t('theme.colors')}</legend>
+          <p className={helpCls}>{t('theme.colors_help')}</p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {COLOR_KEYS.filter((key) => key !== 'primary').map((key) => (
+              <ColorField
+                key={key}
+                id={`${uid}-c-${key}`}
+                name={dyn(`theme.color.${key}`)}
+                help={dyn(`theme.color_help.${key}`)}
+                value={values.colors[key]}
+                error={fieldErr(`color.${key}`)}
+                onChange={(hex) => {
+                  setColor(key, hex)
+                }}
+              />
+            ))}
+          </div>
+        </fieldset>
+        <ContrastReport colors={values.colors} onApply={setColor} />
+        <fieldset className="flex flex-col gap-3">
+          <legend className={labelCls}>{t('theme.sounds')}</legend>
+          <p className={helpCls}>{t('theme.sounds_help')}</p>
+          <div className="grid gap-3 md:grid-cols-2">
+            {SOUND_SLOTS.map((slot) => (
+              <SlotPicker
+                key={slot}
+                slot={slot}
+                values={values}
+                onSet={setAsset}
+                removeLabel={t('theme.sound_default')}
+              />
+            ))}
+          </div>
+        </fieldset>
+      </details>
 
       <div aria-live="assertive" className="flex flex-col gap-2">
         {Object.keys(errors).length > 0 && (

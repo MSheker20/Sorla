@@ -19,7 +19,8 @@
     "slots": "Gruplar",
     "connected_one": "{{connected}} / {{count}} grup bağlandı",
     "connected_other": "{{connected}} / {{count}} grup bağlandı",
-    "qr_label": "Katılım sayfası için QR kodu"
+    "qr_label": "Katılım sayfası için QR kodu",
+    "pin_label": "Oyun PIN'i"
   },
   "state": {
     "ready": "Hazır",
@@ -80,7 +81,7 @@
   },
   "lost": {
     "title": "Bu ekran için oturum bulunamadı",
-    "hint": "Yönetici, stüdyodan yeni bir salon ekranı bağlantısı oluşturmalı."
+    "hint": "Host, \"Ekranı aç\" düğmesine yeniden basarak yeni bir bağlantı üretmeli."
   },
   "problem": {
     "title": "Bir sorun oluştu",
@@ -133,5 +134,6 @@
     "revealed": "Cevap açıldı. Doğru şık: {{label}}",
     "revealed_plain": "Cevap açıldı",
     "lobby": "Katılım ekranı"
-  }
+  },
+  "pin_chip": "PIN {{pin}}"
 }

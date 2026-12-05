@@ -13,14 +13,15 @@ import { formatCode, normalizeCode } from './code'
 import { JoinScreen } from './JoinScreen'
 import { PlayScreen } from './PlayScreen'
 
-const { playJoinMock, postAnswerMock } = vi.hoisted(() => ({
+const { playJoinMock, playPinMock, postAnswerMock } = vi.hoisted(() => ({
   playJoinMock: vi.fn(),
+  playPinMock: vi.fn(),
   postAnswerMock: vi.fn(),
 }))
 
 vi.mock('@/api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/client')>()
-  return { ...actual, playJoin: playJoinMock, postPlayAnswer: postAnswerMock }
+  return { ...actual, playJoin: playJoinMock, playPin: playPinMock, postPlayAnswer: postAnswerMock }
 })
 
 function wrap(ui: JSX.Element): JSX.Element {
@@ -71,10 +72,9 @@ function makeState(
       sq_id: 'sq1',
       ordinal: 2,
       total: 5,
-      text: { text: 'Where was the first press?', locale: 'en' },
       options: [
-        { id: 'o1', label: 'A', text: { text: 'Istanbul', locale: 'en' } },
-        { id: 'o2', label: 'B', text: { text: 'Edirne', locale: 'en' } },
+        { id: 'o1', label: 'A' },
+        { id: 'o2', label: 'B' },
       ],
       can_answer: status === 'answering',
     },
@@ -117,6 +117,7 @@ function renderScreen(state: PlayState, offline = false): void {
 
 beforeEach(() => {
   playJoinMock.mockReset()
+  playPinMock.mockReset()
   postAnswerMock.mockReset()
 })
 
@@ -134,21 +135,19 @@ describe('kod girişi', () => {
     playJoinMock.mockResolvedValue({})
     const user = userEvent.setup()
     render(wrap(<JoinScreen />))
+    await user.click(screen.getByRole('button', { name: 'I have a team card' }))
     const input = screen.getByLabelText('Team code')
     expect(screen.getByRole('button', { name: 'Join' })).toBeDisabled()
     await user.type(input, 'ab12-cd34')
     expect(input).toHaveValue('AB12-CD34')
     await user.click(screen.getByRole('button', { name: 'Join' }))
     expect(playJoinMock).toHaveBeenCalledTimes(1)
-    expect(playJoinMock).toHaveBeenCalledWith('AB12CD34')
+    expect(playJoinMock).toHaveBeenCalledWith({ code: 'AB12CD34' })
   })
 
   it('geçersiz kodu errors.<kod> ile gösterir', async () => {
     playJoinMock.mockRejectedValue(new ApiError('invalid_code', 404))
-    const user = userEvent.setup()
-    render(wrap(<JoinScreen />))
-    await user.type(screen.getByLabelText('Team code'), 'ZZZZ9999')
-    await user.click(screen.getByRole('button', { name: 'Join' }))
+    render(wrap(<JoinScreen initialCode="ZZZZ9999" />))
     const alert = await screen.findByRole('alert')
     expect(within(alert).getByText(/not valid|invalid/i)).toBeInTheDocument()
     expect(within(alert).getByText(/scan the QR/i)).toBeInTheDocument()
@@ -158,14 +157,73 @@ describe('kod girişi', () => {
     playJoinMock.mockResolvedValue({})
     render(wrap(<JoinScreen initialCode="ab12-cd34" />))
     await waitFor(() => {
-      expect(playJoinMock).toHaveBeenCalledWith('AB12CD34')
+      expect(playJoinMock).toHaveBeenCalledWith({ code: 'AB12CD34' })
     })
+  })
+})
+
+describe('PIN ile açık giriş', () => {
+  it('PIN doğrulanır, grup adı sorulur ve playJoin pin + team_name ile çağrılır', async () => {
+    playPinMock.mockResolvedValue({ game_id: 'g1', title: 'Quiz night' })
+    playJoinMock.mockResolvedValue({})
+    const onJoined = vi.fn()
+    const user = userEvent.setup()
+    render(wrap(<JoinScreen onJoined={onJoined} />))
+    const pin = screen.getByLabelText('Game PIN')
+    expect(pin).toHaveAttribute('inputmode', 'numeric')
+    await user.type(pin, '12a3456')
+    expect(pin).toHaveValue('123456')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(playPinMock).toHaveBeenCalledWith('123456')
+    const name = await screen.findByLabelText('Team name')
+    expect(name).toHaveFocus()
+    await user.type(name, '  Blue Eagles ')
+    await user.click(screen.getByRole('button', { name: 'Join' }))
+    expect(playJoinMock).toHaveBeenCalledWith({ pin: '123456', teamName: 'Blue Eagles' })
+    await waitFor(() => {
+      expect(onJoined).toHaveBeenCalled()
+    })
+  })
+
+  it('#p= ile gelen PIN otomatik doğrulanıp ad adımına geçer', async () => {
+    playPinMock.mockResolvedValue({ game_id: 'g1', title: 'Quiz night' })
+    render(wrap(<JoinScreen initialPin="654321" />))
+    expect(await screen.findByLabelText('Team name')).toBeInTheDocument()
+    expect(playPinMock).toHaveBeenCalledWith('654321')
+  })
+
+  it('team_name_taken hatasında ad adımında kalır ve çevrilmiş metni gösterir', async () => {
+    playPinMock.mockResolvedValue({ game_id: 'g1', title: 'Quiz night' })
+    playJoinMock.mockRejectedValue(new ApiError('team_name_taken', 409))
+    const user = userEvent.setup()
+    render(wrap(<JoinScreen initialPin="123456" />))
+    await user.type(await screen.findByLabelText('Team name'), 'Blue')
+    await user.click(screen.getByRole('button', { name: 'Join' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('That team name is taken.')
+    expect(screen.getByLabelText('Team name')).toBeInTheDocument()
+  })
+
+  it('invalid_pin 429 Retry-After süresini gösterir', async () => {
+    playPinMock.mockRejectedValue(new ApiError('rate_limited', 429, 30))
+    const user = userEvent.setup()
+    render(wrap(<JoinScreen />))
+    await user.type(screen.getByLabelText('Game PIN'), '111111')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 30 seconds.')
   })
 })
 
 describe('play şık düğmeleri (DESIGN §3.1.5)', () => {
   it('soru, pasaj ve şık metinleri render edilmez; düğmeler harf + şekil taşır', () => {
-    renderScreen(makeState())
+    // Sunucu hatayla metin gönderse bile play bunları çizmez (K3 savunması).
+    const hostile = makeState()
+    const q = hostile.question as unknown as Record<string, unknown>
+    q.text = { text: 'Where was the first press?', locale: 'en' }
+    q.options = [
+      { id: 'o1', label: 'A', text: { text: 'Istanbul', locale: 'en' } },
+      { id: 'o2', label: 'B', text: { text: 'Edirne', locale: 'en' } },
+    ]
+    renderScreen(hostile)
     expect(screen.queryByText('Where was the first press?')).toBeNull()
     expect(screen.queryByText('Istanbul')).toBeNull()
     expect(screen.queryByText('Edirne')).toBeNull()
@@ -445,7 +503,7 @@ describe('PlayPage #c= kodu', () => {
     window.history.replaceState(null, '', '/play#c=ab12-cd34')
     render(wrap(<PlayPage />))
     await waitFor(() => {
-      expect(playJoinMock).toHaveBeenCalledWith('AB12CD34')
+      expect(playJoinMock).toHaveBeenCalledWith({ code: 'AB12CD34' })
     })
     expect(window.location.hash).toBe('')
     expect(await screen.findByRole('alert')).toBeInTheDocument()
