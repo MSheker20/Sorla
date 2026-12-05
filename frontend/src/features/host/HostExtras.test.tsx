@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { I18nextProvider } from 'react-i18next'
 import { MemoryRouter, Route, Routes } from 'react-router'
@@ -9,26 +9,27 @@ import * as client from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
 import type { HostState } from '@/api/types'
 import { createI18n, LANGUAGE_STORAGE_KEY } from '@/i18n'
-import { clearTheme } from '@/lib/theme'
 import HostPage from '@/routes/HostPage'
 
-import { COMP_ID, makeQuestion, makeState, makeTeam } from './hostFixtures'
+import { GAME_ID, makeGameOverview, makeQuestion, makeState, makeTeam } from './hostFixtures'
+import * as hostApiModule from './hostApi'
 import { shortcutFor } from './hostLogic'
 
 vi.mock('@/api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/client')>()
   return {
     ...actual,
-    getHostPublic: vi.fn(),
-    hostLogin: vi.fn(),
     hostLogout: vi.fn(),
     getHostState: vi.fn(),
-    getHostCompetition: vi.fn(),
     getHostScoreEvents: vi.fn(),
     hostAction: vi.fn(),
     hostSubmitAnswer: vi.fn(),
     hostDeleteAnswer: vi.fn(),
   }
+})
+vi.mock('./hostApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./hostApi')>()
+  return { ...actual, getHostGame: vi.fn() }
 })
 vi.mock('@/lib/sse', () => ({
   startSse: (opts: { onOpen?: () => void }) => {
@@ -38,6 +39,7 @@ vi.mock('@/lib/sse', () => ({
 }))
 
 const api = vi.mocked(client)
+const hostApi = vi.mocked(hostApiModule)
 
 function renderHost(): void {
   localStorage.setItem(LANGUAGE_STORAGE_KEY, 'tr')
@@ -45,9 +47,9 @@ function renderHost(): void {
   render(
     <I18nextProvider i18n={createI18n()}>
       <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={[`/host/${COMP_ID}`]}>
+        <MemoryRouter initialEntries={[`/host/${GAME_ID}`]}>
           <Routes>
-            <Route path="host/:competitionId" element={<HostPage />} />
+            <Route path="host/:gameId" element={<HostPage />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>
@@ -56,7 +58,7 @@ function renderHost(): void {
 }
 
 function signIn(state: HostState): void {
-  setSession('host', 'shk_test', COMP_ID)
+  setSession('host', 'shk_test', GAME_ID)
   api.getHostState.mockResolvedValue(state)
 }
 
@@ -65,48 +67,11 @@ const revealedQuestion = makeQuestion({ status: 'revealed' })
 beforeEach(() => {
   vi.clearAllMocks()
   clearSession('host')
-  api.getHostPublic.mockResolvedValue({ title: 'Okullar Yarışması', theme: null, host_pin_set: true })
   api.getHostScoreEvents.mockResolvedValue([])
-  api.getHostCompetition.mockResolvedValue({ competition: { id: COMP_ID }, stages: [], teams: [] })
+  hostApi.getHostGame.mockResolvedValue(makeGameOverview())
 })
 afterEach(() => {
   clearSession('host')
-  clearTheme()
-})
-
-describe('PIN ekranı teması', () => {
-  it('public yanıttaki temayı uygular, logoyu gösterir ve panele geçince kaldırır', async () => {
-    api.getHostPublic.mockResolvedValue({
-      title: 'Okullar',
-      host_pin_set: true,
-      theme: {
-        colors: { background: '#f4efe6', surface: '#e8e0d0', text: '#1a1a1a', primary: '#b3261e', on_primary: '#ffffff', accent: '#006a6a' },
-        font_family: 'system_ui',
-        assets: { logo: '/uploads/logo.png' },
-      },
-    })
-    const { unmount } = (() => {
-      localStorage.setItem(LANGUAGE_STORAGE_KEY, 'tr')
-      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      return render(
-        <I18nextProvider i18n={createI18n()}>
-          <QueryClientProvider client={qc}>
-            <MemoryRouter initialEntries={[`/host/${COMP_ID}`]}>
-              <Routes>
-                <Route path="host/:competitionId" element={<HostPage />} />
-              </Routes>
-            </MemoryRouter>
-          </QueryClientProvider>
-        </I18nextProvider>,
-      )
-    })()
-    await waitFor(() => {
-      expect(document.getElementById('theme-overrides')?.textContent).toContain('--c-paper:#f4efe6')
-    })
-    expect(document.querySelector('img[src="/uploads/logo.png"]')).not.toBeNull()
-    unmount()
-    expect(document.getElementById('theme-overrides')).toBeNull()
-  })
 })
 
 describe('oturum ayarları', () => {

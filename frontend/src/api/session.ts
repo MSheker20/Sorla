@@ -8,8 +8,8 @@ export type AnyRole = SessionRole | AdminRole
 
 export interface StoredSession {
   token: string
-  /** Yarışma kimliği (play/host); display'de boş. */
-  competitionId: string | null
+  /** Oyun kimliği (play/host); display'de boş. */
+  gameId: string | null
 }
 
 const KEY_PREFIX = 'sorla.session.'
@@ -23,7 +23,7 @@ function storageKey(role: AnyRole): string {
 function isStored(value: unknown): value is StoredSession {
   if (typeof value !== 'object' || value === null) return false
   const rec = value as Record<string, unknown>
-  return typeof rec.token === 'string' && (rec.competitionId === null || typeof rec.competitionId === 'string')
+  return typeof rec.token === 'string' && (rec.gameId === null || typeof rec.gameId === 'string')
 }
 
 export function getSession(role: AnyRole): StoredSession | null {
@@ -47,8 +47,8 @@ export function getToken(role: AnyRole): string | null {
   return getSession(role)?.token ?? null
 }
 
-export function setSession(role: AnyRole, token: string, competitionId: string | null = null): void {
-  const value: StoredSession = { token, competitionId }
+export function setSession(role: AnyRole, token: string, gameId: string | null = null): void {
+  const value: StoredSession = { token, gameId }
   memory.set(role, value)
   try {
     sessionStorage.setItem(storageKey(role), JSON.stringify(value))
@@ -56,6 +56,16 @@ export function setSession(role: AnyRole, token: string, competitionId: string |
     // Depolama yazılamadı: oturum yalnızca bellekte yaşar.
   }
   notify(role)
+}
+
+/** Verilen depodan tüm Sorla oturum kayıtlarını siler (host'un açtığı display penceresinin kopya depoyu temizlemesi için). */
+export function purgeSessions(storage: Storage): void {
+  const keys: string[] = []
+  for (let i = 0; i < storage.length; i += 1) {
+    const k = storage.key(i)
+    if (k !== null && k.startsWith(KEY_PREFIX)) keys.push(k)
+  }
+  for (const k of keys) storage.removeItem(k)
 }
 
 export function clearSession(role: AnyRole): void {

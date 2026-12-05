@@ -23,12 +23,12 @@ export const routes: RouteObject[] = [
         lazy: async () => ({ Component: (await import('./DisplayPage')).default }),
       },
       {
-        path: 'host/:competitionId',
-        lazy: async () => ({ Component: (await import('./HostPage')).default }),
+        path: 'host/pair',
+        lazy: async () => ({ Component: (await import('./HostPairPage')).default }),
       },
       {
-        path: 'host/:competitionId/cards',
-        lazy: async () => ({ Component: (await import('./CardsPage')).default }),
+        path: 'host/:gameId',
+        lazy: async () => ({ Component: (await import('./HostPage')).default }),
       },
       {
         path: 'play',

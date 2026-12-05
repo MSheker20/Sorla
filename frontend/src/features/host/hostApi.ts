@@ -1,5 +1,16 @@
 import { apiRequest, newRequestId } from '@/api/client'
-import type { HostAnswerResponse } from '@/api/types'
+import { setSession } from '@/api/session'
+import type {
+  DisplaySessionInfo,
+  DisplayTicket,
+  HostAnswerResponse,
+  HostDeviceInfo,
+  HostGameOverview,
+  HostPairResponse,
+  PairingTicket,
+} from '@/api/types'
+
+const enc = encodeURIComponent
 
 /** Host cevap düzeltmesi (override; PC §4.7, §8.9). `revealed` öncesi, neden zorunlu. */
 export function hostOverrideAnswer(
@@ -7,18 +18,72 @@ export function hostOverrideAnswer(
   input: { sqId: string; teamId: string; optionId: string; reason: string },
   requestId: string = newRequestId(),
 ): Promise<HostAnswerResponse> {
-  return apiRequest<HostAnswerResponse>(
-    `/host/game/${encodeURIComponent(sessionId)}/answers/${encodeURIComponent(input.teamId)}`,
-    {
-      method: 'PUT',
-      auth: 'host',
-      body: { sq_id: input.sqId, option_id: input.optionId, reason: input.reason, request_id: requestId },
-    },
-  )
+  return apiRequest<HostAnswerResponse>(`/host/game/${enc(sessionId)}/answers/${enc(input.teamId)}`, {
+    method: 'PUT',
+    auth: 'host',
+    body: { sq_id: input.sqId, option_id: input.optionId, reason: input.reason, request_id: requestId },
+  })
+}
+
+/** GET /host/game: oyun başlığı, etaplar, gruplar (PC §8.9). */
+export function getHostGame(signal?: AbortSignal): Promise<HostGameOverview> {
+  return apiRequest<HostGameOverview>('/host/game', signal ? { auth: 'host', signal } : { auth: 'host' })
+}
+
+/** Telefon eşleştirme (PC §8.8): bileti host token'ına çevirir ve oturuma yazar. Bilet yalnız gövdede gider. */
+export async function hostPair(ticket: string, label: string): Promise<HostPairResponse> {
+  const res = await apiRequest<HostPairResponse>('/host/pair', { method: 'POST', body: { ticket, label } })
+  setSession('host', res.host_token, res.game_id)
+  return res
+}
+
+/** Admin oturumu olan cihazda "Stüdyodan devam et": oyun için yeni host oturumu açar (PC §3.15). */
+export async function hostContinueFromAdmin(gameId: string): Promise<void> {
+  const res = await apiRequest<{ host_token: string }>(`/games/${enc(gameId)}/host-sessions`, {
+    method: 'POST',
+    auth: 'admin',
+    body: {},
+  })
+  setSession('host', res.host_token, gameId)
+}
+
+export function createPairingTicket(): Promise<PairingTicket> {
+  return apiRequest<PairingTicket>('/host/pairing-tickets', { method: 'POST', auth: 'host', body: {} })
+}
+
+export function createDisplayTicket(label?: string): Promise<DisplayTicket> {
+  return apiRequest<DisplayTicket>('/host/display-tickets', {
+    method: 'POST',
+    auth: 'host',
+    body: label !== undefined && label !== '' ? { label } : {},
+  })
+}
+
+export function listHostSessions(): Promise<HostDeviceInfo[]> {
+  return apiRequest<HostDeviceInfo[]>('/host/sessions', { auth: 'host' })
+}
+
+export function revokeHostSession(id: string): Promise<Record<string, never>> {
+  return apiRequest<Record<string, never>>(`/host/sessions/${enc(id)}`, { method: 'DELETE', auth: 'host' })
+}
+
+export function listDisplaySessions(): Promise<DisplaySessionInfo[]> {
+  return apiRequest<DisplaySessionInfo[]>('/host/display-sessions', { auth: 'host' })
+}
+
+export function revokeDisplaySession(id: string): Promise<Record<string, never>> {
+  return apiRequest<Record<string, never>>(`/host/display-sessions/${enc(id)}`, { method: 'DELETE', auth: 'host' })
+}
+
+/** Grubu oyundan çıkarır (açık giriş lobisi; PC §8.4). */
+export function hostRemoveTeam(teamId: string): Promise<{ deleted: boolean }> {
+  return apiRequest<{ deleted: boolean }>(`/host/game/teams/${enc(teamId)}`, { method: 'DELETE', auth: 'host' })
 }
 
 /** Host sorgu anahtarları (CODING_RULES 7.3). */
 export const hostKeys = {
-  publicInfo: (competitionId: string) => ['host', 'public', competitionId] as const,
+  game: () => ['host', 'game'] as const,
+  sessions: () => ['host', 'sessions'] as const,
+  displays: () => ['host', 'display-sessions'] as const,
   scoreEvents: (sessionId: string, rev: number) => ['host', 'score-events', sessionId, rev] as const,
 }

@@ -12,9 +12,12 @@ function hostState(status: string, hasNext = true): HostState {
   return {
     server_now: '2026-01-01T00:00:00Z',
     session: { id: 's', stage_id: 'st', status, version: 1, rev: 1, content_locale: 'tr', players_enabled: true, deadline_at: null, remaining_ms: null, host_connected: true, last_transition: null },
+    game: { id: 'g', join_mode: 'teams', status: 'open' },
+    host_devices: [],
+    display_connected: true,
     teams: [],
     option_counts: {},
-    ...(hasNext ? { next_question: { question_id: 'q2', text: { tr: 'x' }, correct_option_id: null } } : {}),
+    ...(hasNext ? { next_question: { game_question_id: 'q2', text: { tr: 'x' }, correct_option_id: null } } : {}),
   }
 }
 

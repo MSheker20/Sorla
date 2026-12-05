@@ -11,20 +11,28 @@ import type { HostState } from '@/api/types'
 import { createI18n, LANGUAGE_STORAGE_KEY } from '@/i18n'
 import HostPage from '@/routes/HostPage'
 
-import { COMP_ID, makeState, makeTeam } from './hostFixtures'
+import { GAME_ID, makeGameOverview, makeState, makeTeam } from './hostFixtures'
+import * as hostApiModule from './hostApi'
 
 vi.mock('@/api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/client')>()
   return {
     ...actual,
-    getHostPublic: vi.fn(),
-    hostLogin: vi.fn(),
     hostLogout: vi.fn(),
     getHostState: vi.fn(),
-    getHostCompetition: vi.fn(),
     getHostScoreEvents: vi.fn(),
     hostAction: vi.fn(),
     hostSubmitAnswer: vi.fn(),
+  }
+})
+vi.mock('./hostApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./hostApi')>()
+  return {
+    ...actual,
+    getHostGame: vi.fn(),
+    createDisplayTicket: vi.fn(),
+    hostRemoveTeam: vi.fn(),
+    hostContinueFromAdmin: vi.fn(),
   }
 })
 vi.mock('@/lib/sse', () => ({
@@ -35,6 +43,7 @@ vi.mock('@/lib/sse', () => ({
 }))
 
 const api = vi.mocked(client)
+const hostApi = vi.mocked(hostApiModule)
 
 function renderHost() {
   localStorage.setItem(LANGUAGE_STORAGE_KEY, 'tr')
@@ -42,9 +51,9 @@ function renderHost() {
   render(
     <I18nextProvider i18n={createI18n()}>
       <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={[`/host/${COMP_ID}`]}>
+        <MemoryRouter initialEntries={[`/host/${GAME_ID}`]}>
           <Routes>
-            <Route path="host/:competitionId" element={<HostPage />} />
+            <Route path="host/:gameId" element={<HostPage />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>
@@ -54,68 +63,140 @@ function renderHost() {
 }
 
 function signIn(state: HostState): void {
-  setSession('host', 'shk_test', COMP_ID)
+  setSession('host', 'shk_test', GAME_ID)
   api.getHostState.mockResolvedValue(state)
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
   clearSession('host')
-  api.getHostPublic.mockResolvedValue({ title: 'Okullar Yarışması', theme: null, host_pin_set: true })
   api.getHostScoreEvents.mockResolvedValue([])
-  api.getHostCompetition.mockResolvedValue({ competition: { id: COMP_ID }, stages: [], teams: [] })
+  hostApi.getHostGame.mockResolvedValue(makeGameOverview())
 })
 afterEach(() => {
   clearSession('host')
   vi.useRealTimers()
 })
 
-describe('PIN girişi', () => {
-  it('oturum yoksa PIN formu çıkar; 6 haneden azında Giriş kapalıdır', async () => {
-    const user = userEvent.setup()
+describe('yetki', () => {
+  it('oturum yoksa giriş alanı olmayan "yetki yok" ekranı çıkar', async () => {
     renderHost()
-    const submit = await screen.findByRole('button', { name: 'Giriş' })
-    expect(submit).toBeDisabled()
-    await user.type(screen.getByLabelText('Sunucu PIN\'i'), '12ab34')
-    expect(screen.getByLabelText('Sunucu PIN\'i')).toHaveValue('1234')
-    expect(submit).toBeDisabled()
-    await user.type(screen.getByLabelText('Sunucu PIN\'i'), '56')
-    expect(submit).toBeEnabled()
+    expect(await screen.findByRole('heading', { name: 'Bu cihazın kumanda yetkisi yok' })).toBeInTheDocument()
+    expect(screen.queryByLabelText(/PIN/)).toBeNull()
   })
 
-  it('hatalı PIN hata kodunu çevirir ve alanı temizler', async () => {
-    const user = userEvent.setup()
-    api.hostLogin.mockRejectedValue(new client.ApiError('invalid_pin', 401))
+  it('başka oyunun host oturumu bu oyun için geçerli sayılmaz', async () => {
+    setSession('host', 'shk_other', 'baska-oyun')
     renderHost()
-    await user.type(await screen.findByLabelText('Sunucu PIN\'i'), '482913')
-    await user.click(screen.getByRole('button', { name: 'Giriş' }))
-    expect(await screen.findByText('PIN hatalı.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Sunucu PIN\'i')).toHaveValue('')
+    expect(await screen.findByRole('heading', { name: 'Bu cihazın kumanda yetkisi yok' })).toBeInTheDocument()
   })
 
-  it('423 pin_locked kalan süreyi gösterir ve formu kilitler', async () => {
+  it('admin oturumu varsa "Stüdyodan devam et" yeni host oturumu açar', async () => {
     const user = userEvent.setup()
-    api.hostLogin.mockRejectedValue(new client.ApiError('pin_locked', 423, 872))
-    renderHost()
-    await user.type(await screen.findByLabelText('Sunucu PIN\'i'), '482913')
-    await user.click(screen.getByRole('button', { name: 'Giriş' }))
-    expect(await screen.findByText(/Kalan süre 14:32/)).toBeInTheDocument()
-    await user.type(screen.getByLabelText('Sunucu PIN\'i'), '482913')
-    expect(screen.getByRole('button', { name: 'Giriş' })).toBeDisabled()
-  })
-
-  it('başarılı girişte panele geçer ve token oturumdadır', async () => {
-    const user = userEvent.setup()
-    api.hostLogin.mockImplementation((id) => {
+    setSession('admin', 'adm_t')
+    hostApi.hostContinueFromAdmin.mockImplementation((id) => {
       setSession('host', 'shk_new', id)
-      return Promise.resolve({ host_token: 'shk_new', expires_at: '2027-01-01T00:00:00Z' })
+      return Promise.resolve()
     })
     api.getHostState.mockResolvedValue(makeState('lobby'))
     renderHost()
-    await user.type(await screen.findByLabelText('Sunucu PIN\'i'), '482913')
-    await user.click(screen.getByRole('button', { name: 'Giriş' }))
+    await user.click(await screen.findByRole('button', { name: 'Stüdyodan devam et' }))
+    expect(hostApi.hostContinueFromAdmin).toHaveBeenCalledWith(GAME_ID)
     expect(await screen.findByRole('button', { name: 'Soruyu göster' })).toBeInTheDocument()
     expect(getToken('host')).toBe('shk_new')
+    clearSession('admin')
+  })
+})
+
+describe('Ekranı aç', () => {
+  const url = 'https://sorla.example/display#t=tkt'
+  const ticket = { ticket: 'tkt', display_url: url, expires_at: new Date(Date.now() + 300_000).toISOString() }
+
+  it('window.open tıklamada eşzamanlı çağrılır; pencere display adresine yönlenir ve oturum kopyası silinir', async () => {
+    const user = userEvent.setup()
+    signIn(makeState('lobby'))
+    const popup = { closed: false, opener: {}, location: { replace: vi.fn() }, sessionStorage: window.sessionStorage }
+    const open = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window)
+    hostApi.createDisplayTicket.mockResolvedValue(ticket)
+    renderHost()
+    await user.click(await screen.findByRole('button', { name: /Ekranı aç/ }))
+    expect(open).toHaveBeenCalledWith('about:blank', 'sorla-display')
+    await waitFor(() => {
+      expect(popup.location.replace).toHaveBeenCalledWith(url)
+    })
+    expect(popup.opener).toBeNull()
+    expect(sessionStorage.getItem('sorla.session.host')).toBeNull()
+    open.mockRestore()
+  })
+
+  it('pencere engellenirse bağlantı ve "Bağlantıyı kopyala" gösterilir', async () => {
+    const user = userEvent.setup()
+    signIn(makeState('lobby'))
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(writeText)
+    hostApi.createDisplayTicket.mockResolvedValue(ticket)
+    renderHost()
+    await user.click(await screen.findByRole('button', { name: /Ekranı aç/ }))
+    expect(await screen.findByText(/Açılır pencere engellendi/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Bağlantıyı aç' })).toHaveAttribute('href', url)
+    await user.click(screen.getByRole('button', { name: 'Bağlantıyı kopyala' }))
+    expect(writeText).toHaveBeenCalledWith(url)
+    open.mockRestore()
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('çakışma', () => {
+  it('applied:false hata değil "Zaten yapıldı" bilgi notudur ve durum güncellenir', async () => {
+    const user = userEvent.setup()
+    signIn(makeState('answering'))
+    api.hostAction.mockResolvedValue({
+      applied: false,
+      last_transition: { action: 'close', at: '2026-12-01T10:00:02Z', host_session_label: 'Telefon' },
+      state: makeState('locked'),
+    })
+    renderHost()
+    await user.click(await screen.findByRole('button', { name: 'Kilitle' }))
+    expect(await screen.findByText('Zaten yapıldı · Telefon')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(await screen.findByRole('button', { name: 'Cevabı aç (basılı tut)' })).toBeInTheDocument()
+  })
+})
+
+describe('açık giriş lobisi', () => {
+  it('PIN görünür; "Çıkar" onaydan sonra DELETE çağırır', async () => {
+    const user = userEvent.setup()
+    const open = makeState('lobby')
+    signIn({ ...open, game: { id: GAME_ID, join_mode: 'open', status: 'open', pin: '482913' }, teams: [makeTeam(1, { name: { tr: 'Kartallar' } })] })
+    hostApi.hostRemoveTeam.mockResolvedValue({ deleted: true })
+    renderHost()
+    expect(await screen.findByTestId('game-pin')).toHaveTextContent('482913')
+    await user.click(screen.getByRole('button', { name: 'Çıkar' }))
+    expect(hostApi.hostRemoveTeam).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Evet, çıkar' }))
+    expect(hostApi.hostRemoveTeam).toHaveBeenCalledWith('team-id-1')
+  })
+
+  it('hazır gruplar modunda "Çıkar" yoktur', async () => {
+    signIn(makeState('lobby'))
+    renderHost()
+    await screen.findByRole('button', { name: 'Soruyu göster' })
+    expect(screen.queryByRole('button', { name: 'Çıkar' })).toBeNull()
+  })
+})
+
+describe('kısayol haritası', () => {
+  it('? diyaloğu açar, Esc kapatır ve odak geri döner', async () => {
+    const user = userEvent.setup()
+    signIn(makeState('lobby'))
+    renderHost()
+    await screen.findByRole('button', { name: 'Soruyu göster' })
+    await user.keyboard('?')
+    const dialog = await screen.findByRole('dialog', { name: 'Klavye kısayolları' })
+    expect(within(dialog).getByText('Ekranı aç (display penceresi)')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
 
@@ -173,7 +254,7 @@ describe('panel', () => {
     const before = api.getHostState.mock.calls.length
     api.getHostState.mockResolvedValue(makeState('locked'))
     await user.click(screen.getByRole('button', { name: 'Kilitle' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('başka bir cihazdan değişti')
+    expect(await screen.findByText(/başka bir cihazdan değişti/)).toBeInTheDocument()
     await waitFor(() => {
       expect(api.getHostState.mock.calls.length).toBeGreaterThan(before)
     })

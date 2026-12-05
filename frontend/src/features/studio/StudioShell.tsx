@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet } from 'react-router'
 
 import { LanguageSwitch } from '@/components/LanguageSwitch'
+import { ShortcutHelp } from '@/components/ShortcutHelp'
 
 import { getMe, studioKeys } from './studioApi'
 import { ToastProvider } from './Toast'
@@ -34,6 +35,7 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
 
   return (
     <ToastProvider>
+      <ShortcutHelp context="studio" />
       <div className="min-h-dvh bg-paper text-ink lg:flex">
         <a
           href="#studio-main"

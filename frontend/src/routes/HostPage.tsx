@@ -2,20 +2,20 @@ import { useSyncExternalStore, type JSX } from 'react'
 import { useParams } from 'react-router'
 
 import { getSession, subscribeSession } from '@/api/session'
-import { HostLogin } from '@/features/host/HostLogin'
+import { HostNoAccess } from '@/features/host/HostNoAccess'
 import { HostPanel } from '@/features/host/HostPanel'
 import { useScreenChrome } from '@/hooks/useScreenChrome'
 
-/** Rota: /host/:competitionId — oturum yoksa PIN formu, varsa host paneli. */
+/** Rota: /host/:gameId — bu oyun için host oturumu varsa panel, yoksa "yetki yok" ekranı. */
 export default function HostPage(): JSX.Element {
   useScreenChrome('host', 'ink')
-  const { competitionId = '' } = useParams()
+  const { gameId = '' } = useParams()
   const signedIn = useSyncExternalStore(
     (onChange) => subscribeSession(onChange),
     () => {
       const s = getSession('host')
-      return s !== null && s.competitionId === competitionId
+      return s !== null && s.gameId === gameId
     },
   )
-  return signedIn ? <HostPanel key={competitionId} competitionId={competitionId} /> : <HostLogin competitionId={competitionId} />
+  return signedIn ? <HostPanel key={gameId} gameId={gameId} /> : <HostNoAccess gameId={gameId} />
 }

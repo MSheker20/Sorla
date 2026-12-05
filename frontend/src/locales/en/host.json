@@ -2,22 +2,9 @@
   "title": "Host desk",
   "skip_to_main": "Skip to main content",
   "logout": "Sign out",
-  "login": {
-    "title": "Host sign-in",
-    "pin_label": "Host PIN",
-    "pin_help": "6 to 8 digits.",
-    "submit": "Sign in",
-    "submitting": "Signing in…",
-    "locked": "Too many wrong attempts. Time left {{time}}",
-    "pin_not_set": "No host PIN is set for this competition; set one in the studio."
-  },
   "connection": {
     "online": "● Connected",
     "reconnecting": "▲ Reconnecting…"
-  },
-  "notice": {
-    "conflict": "The state changed from another device. The screen was refreshed; repeat the action if needed.",
-    "dismiss": "Dismiss"
   },
   "status": {
     "loading": "Loading…",
@@ -107,7 +94,12 @@
     "answer_count": "Answers: {{answered}} / {{total}}",
     "change": "Change",
     "enter": "Enter answer",
-    "players_enter": "The team enters its own answer"
+    "players_enter": "The team enters its own answer",
+    "remove": "Remove",
+    "remove_yes": "Yes, remove",
+    "remove_confirm": "Remove {{name}} from the game?",
+    "waiting": "Teams are joining with the PIN…",
+    "count": "{{count}} / {{max}} teams"
   },
   "score": {
     "label": "Scores",
@@ -185,44 +177,6 @@
     "add_time": "+{{n}} s",
     "none": "Reveal, skip and abort have no shortcut."
   },
-  "cards": {
-    "link": "Team cards",
-    "title": "Team cards",
-    "back": "Back to panel",
-    "print": "Print",
-    "hint": "Each card belongs to one team and is a secret code: hand it only to that team. Choose A6 paper when printing (2 cards per page).",
-    "loading": "Loading cards",
-    "empty": "No teams yet.",
-    "team_no": "Team {{n}}",
-    "code_label": "Team code",
-    "qr_label": "Join QR code for {{name}}",
-    "instruction": "Scan the QR code with your phone, or go to {{host}}/play and enter the code."
-  },
-  "display_keys": {
-    "title": "Display screen",
-    "hint": "Open the projection screen from here. Each key authorizes one screen; a revoked screen loses its connection.",
-    "label_field": "Label (optional)",
-    "create": "Create new key",
-    "creating": "Creating…",
-    "once_warning": "This address will not be shown again. Copy it now or open it on the display screen.",
-    "url_label": "Display address",
-    "qr_label": "Display address QR code",
-    "copy": "Copy",
-    "copied": "Address copied to clipboard.",
-    "copy_failed": "Could not copy; select the address and copy it manually.",
-    "open": "Open in new tab",
-    "hide": "Hide address",
-    "list_label": "Display keys",
-    "empty": "No keys yet.",
-    "unnamed": "Unnamed key",
-    "created": "Created: {{time}}",
-    "never_used": "Never used",
-    "last_seen": "Last used: {{time}}",
-    "revoke": "Revoke",
-    "confirm_revoke": "Revoke this key? The connected display screen will stop.",
-    "revoke_yes": "Yes, revoke",
-    "revoke_no": "Cancel"
-  },
   "display_now": {
     "label": "Display now",
     "next": "Next",
@@ -240,5 +194,86 @@
     "remaining_one": "{{count}} second left",
     "remaining_other": "{{count}} seconds left",
     "time_up": "Time is up"
+  },
+  "studio_back": "Back to studio",
+  "notice": {
+    "already": "Already done",
+    "already_by": "Already done · {{by}}",
+    "changed": "The state changed from another device. The screen was refreshed.",
+    "dismiss": "Dismiss"
+  },
+  "no_access": {
+    "title": "This device has no control access",
+    "invalid_ticket": "The pairing link is invalid, already used or expired",
+    "phone_hint": "On a phone: pair again with \"Connect phone\" on the host screen of the computer.",
+    "admin_hint": "Your admin session is open: you can take control again from this device.",
+    "continue": "Continue from studio",
+    "studio": "Go to studio"
+  },
+  "indicators": {
+    "display_on": "▣ Display ●",
+    "display_off": "▣ Display not connected",
+    "controllers_one": "Other controllers: {{count}}",
+    "controllers_other": "Other controllers: {{count}}"
+  },
+  "display": {
+    "open": "Open display",
+    "blocked": "The pop-up was blocked. Open the link in this tab or copy it to another device.",
+    "open_link": "Open link",
+    "copy_link": "Copy link",
+    "copied": "Link copied.",
+    "copy_failed": "Could not copy; open the link manually.",
+    "expires_label": "Link validity",
+    "expired": "Expired"
+  },
+  "pair": {
+    "open": "Connect phone",
+    "title": "Connect phone",
+    "hint": "Scan the QR with your phone camera; the phone will run this game together with you.",
+    "qr_label": "Phone pairing QR code",
+    "expires_in": "Time left {{time}}",
+    "expired": "Expired",
+    "regenerate": "Refresh",
+    "close": "Close",
+    "warning": "Scan this QR only with your own phone; do not mirror this screen.",
+    "paired": "Phone connected.",
+    "connecting": "Connecting…",
+    "device_label": "Phone"
+  },
+  "controllers": {
+    "title": "Connected controllers and displays",
+    "hosts": "Controllers",
+    "displays": "Displays",
+    "unnamed": "Unnamed device",
+    "unnamed_display": "Display",
+    "connected": "connected",
+    "offline": "offline",
+    "self": "This device",
+    "remove": "Remove",
+    "remove_yes": "Yes, remove",
+    "remove_host_confirm": "Remove this controller?",
+    "remove_display_confirm": "Remove this display?",
+    "no_displays": "No display connected."
+  },
+  "lobby": {
+    "pin_label": "Game PIN",
+    "qr_note": "The QR code is shown on the display"
+  },
+  "tabs": {
+    "label": "Sections",
+    "question": "Question",
+    "teams": "Teams",
+    "fix": "Fix"
+  },
+  "cards": {
+    "title": "Team cards",
+    "print": "Print",
+    "hint": "Each card belongs to one team and is a secret code: hand it only to that team. Choose A6 paper when printing (2 cards per page).",
+    "loading": "Loading cards",
+    "empty": "No teams yet.",
+    "team_no": "Team {{n}}",
+    "code_label": "Team code",
+    "qr_label": "Join QR code for {{name}}",
+    "instruction": "Scan the QR code with your phone, or go to {{host}}/play and enter the code."
   }
 }

@@ -1,6 +1,6 @@
-import type { HostQuestion, HostState, HostTeam } from '@/api/types'
+import type { HostGameOverview, HostQuestion, HostState, HostTeam } from '@/api/types'
 
-export const COMP_ID = '11111111-1111-4111-8111-111111111111'
+export const GAME_ID = '11111111-1111-4111-8111-111111111111'
 
 export function makeTeam(n: number, over: Partial<HostTeam> = {}): HostTeam {
   return {
@@ -23,7 +23,7 @@ export function makeTeam(n: number, over: Partial<HostTeam> = {}): HostTeam {
 export function makeQuestion(over: Partial<HostQuestion> = {}): HostQuestion {
   return {
     sq_id: 'sq-1',
-    question_id: 'q-1',
+    game_question_id: 'q-1',
     ordinal: 1,
     total: 3,
     status: 'shown',
@@ -46,6 +46,9 @@ export function makeQuestion(over: Partial<HostQuestion> = {}): HostQuestion {
 export function makeState(status: string, over: Partial<HostState> = {}): HostState {
   return {
     server_now: '2026-12-01T10:00:00.000Z',
+    game: { id: GAME_ID, join_mode: 'teams', status: 'open' },
+    host_devices: [{ id: 'hs-self', label: 'Bilgisayar', origin: 'admin', connected: true, is_self: true }],
+    display_connected: true,
     session: {
       id: 'sess-1',
       stage_id: 'stage-1',
@@ -60,9 +63,27 @@ export function makeState(status: string, over: Partial<HostState> = {}): HostSt
       last_transition: null,
     },
     question: status === 'lobby' ? undefined : makeQuestion(),
-    next_question: { question_id: 'q-2', text: { tr: 'Sonraki', en: 'Next' }, correct_option_id: null },
+    next_question: { game_question_id: 'q-2', text: { tr: 'Sonraki', en: 'Next' }, correct_option_id: null },
     teams: [makeTeam(1), makeTeam(2)],
     option_counts: {},
+    ...over,
+  }
+}
+
+export function makeGameOverview(over: Partial<HostGameOverview> = {}): HostGameOverview {
+  return {
+    game: {
+      id: GAME_ID,
+      title: 'Okullar Yarışması',
+      join_mode: 'teams',
+      status: 'open',
+      default_locale: 'tr',
+      content_locales: ['tr', 'en'],
+      answer_mode: 'players',
+    },
+    stages: [],
+    teams: [],
+    open_session_id: null,
     ...over,
   }
 }

@@ -4,5 +4,4 @@ export const liveKeys = {
   playAll: () => ['play', 'state'] as const,
   display: () => ['display', 'state'] as const,
   host: () => ['host', 'state'] as const,
-  hostCompetition: () => ['host', 'competition'] as const,
 }

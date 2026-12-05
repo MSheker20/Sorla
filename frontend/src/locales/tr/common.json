@@ -24,5 +24,43 @@
   },
   "actions": {
     "go_home": "Ana sayfaya dön"
+  },
+  "shortcuts": {
+    "title": "Klavye kısayolları",
+    "close": "Kapat",
+    "keys": {
+      "space": "Boşluk"
+    },
+    "group": {
+      "global": "Her ekran",
+      "studio": "Stüdyo",
+      "host": "Host",
+      "display": "Display",
+      "play": "Play"
+    },
+    "rows": {
+      "help": "Kısayol haritası",
+      "close": "Diyaloğu ya da paneli kapat",
+      "studio_nav": "Quizler / Temalar / Hesap",
+      "studio_search": "Aramaya odaklan",
+      "studio_new": "Yeni quiz",
+      "studio_play": "Odaktaki quiz'i oyna",
+      "editor_add": "Seçili sorunun arkasına yeni soru",
+      "editor_move_focus": "Önceki / sonraki soru",
+      "editor_duplicate": "Soruyu çoğalt",
+      "editor_correct": "A–F şıkkını doğru işaretle",
+      "editor_save": "Hemen kaydet",
+      "host_primary": "Birincil eylem",
+      "host_actions": "Eylem kısayolları (düğmelerin üstünde yazar)",
+      "host_reveal": "Cevabı aç (basılı tut)",
+      "host_team_answer": "Grubu seç, sonra şıkkı işaretle",
+      "host_delete_answer": "Seçili grubun cevabını sil",
+      "host_open_display": "Ekranı aç (display penceresi)",
+      "host_pair": "Telefonu bağla (eşleştirme QR'ı)",
+      "host_studio": "Stüdyoya dön",
+      "display_fullscreen": "Tam ekran aç/kapat",
+      "display_start": "Başlat katmanını geç",
+      "play_option": "İlgili şık (yalnız süre akarken)"
+    }
   }
 }

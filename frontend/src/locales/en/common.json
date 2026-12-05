@@ -24,5 +24,43 @@
   },
   "actions": {
     "go_home": "Back to home"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "close": "Close",
+    "keys": {
+      "space": "Space"
+    },
+    "group": {
+      "global": "Every screen",
+      "studio": "Studio",
+      "host": "Host",
+      "display": "Display",
+      "play": "Play"
+    },
+    "rows": {
+      "help": "Shortcut map",
+      "close": "Close dialog or panel",
+      "studio_nav": "Quizzes / Themes / Account",
+      "studio_search": "Focus search",
+      "studio_new": "New quiz",
+      "studio_play": "Play the focused quiz",
+      "editor_add": "New question after the selected one",
+      "editor_move_focus": "Previous / next question",
+      "editor_duplicate": "Duplicate question",
+      "editor_correct": "Mark option A–F as correct",
+      "editor_save": "Save now",
+      "host_primary": "Primary action",
+      "host_actions": "Action shortcuts (shown on the buttons)",
+      "host_reveal": "Reveal answer (hold)",
+      "host_team_answer": "Select team, then mark option",
+      "host_delete_answer": "Delete the selected team's answer",
+      "host_open_display": "Open display (display window)",
+      "host_pair": "Connect phone (pairing QR)",
+      "host_studio": "Back to studio",
+      "display_fullscreen": "Toggle fullscreen",
+      "display_start": "Dismiss the start overlay",
+      "play_option": "Matching option (only while answering)"
+    }
   }
 }

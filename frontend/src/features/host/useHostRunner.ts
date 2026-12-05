@@ -4,7 +4,8 @@ import { useCallback, useRef, useState } from 'react'
 import { hostAction, isApiError, newRequestId } from '@/api/client'
 import { liveKeys } from '@/api/queryKeys'
 
-export type HostNotice = { kind: 'error'; code: string } | { kind: 'conflict' }
+/** `conflict`: bilgi notu (hata değil); `already`: aynı eylem başka cihazdan yapılmış (applied:false); `by` o cihazın adı. */
+export type HostNotice = { kind: 'error'; code: string } | { kind: 'conflict'; already: boolean; by: string | null }
 
 export interface HostRunner {
   /** Uçuştaki işin anahtarı; null = boşta. Boşta değilken tüm düğmeler devre dışıdır. */
@@ -52,7 +53,7 @@ export function useHostRunner(): HostRunner {
         if (code === 'network_error') retryIds.current.set(key, requestId)
         else retryIds.current.delete(key)
         if (REFETCH_CODES.has(code)) await queryClient.invalidateQueries({ queryKey: liveKeys.host() })
-        setNotice(code === 'version_conflict' ? { kind: 'conflict' } : { kind: 'error', code })
+        setNotice(code === 'version_conflict' ? { kind: 'conflict', already: false, by: null } : { kind: 'error', code })
         return false
       } finally {
         lock.current = false
@@ -66,8 +67,9 @@ export function useHostRunner(): HostRunner {
     (sessionId: string, action: string, fromVersion: number, params: Record<string, unknown> = {}) =>
       run(`${action}@${String(fromVersion)}:${JSON.stringify(params)}`, async (requestId) => {
         const res = await hostAction(sessionId, action, fromVersion, params, requestId)
-        // applied=false (başka cihaz aynı geçişi yapmış) sessizce güncel durumu gösterir.
+        // applied=false: başka cihaz aynı geçişi yapmış; hata değil, bilgi notu (DESIGN §5.2 Çakışma).
         queryClient.setQueryData(liveKeys.host(), res.state)
+        if (!res.applied) setNotice({ kind: 'conflict', already: true, by: res.last_transition?.host_session_label ?? null })
       }),
     [run, queryClient],
   )

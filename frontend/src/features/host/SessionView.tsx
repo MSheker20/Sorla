@@ -15,7 +15,10 @@ import { SettingsPanel } from './SettingsPanel'
 import { StageResults } from './StageResults'
 import { TeamList } from './TeamList'
 import type { HostRunner } from './useHostRunner'
-import { headingCls, panelCls } from './ui'
+import { btnPrimary, btnSecondary, headingCls, panelCls } from './ui'
+
+const TABS = ['question', 'teams', 'fix'] as const
+type Tab = (typeof TABS)[number]
 
 interface SessionViewProps {
   state: HostState
@@ -29,6 +32,7 @@ interface SessionViewProps {
 export function SessionView({ state, receivedAt, locales, runner, connected }: SessionViewProps): JSX.Element | null {
   const { t } = useTranslation('host')
   const [tieSelection, setTieSelection] = useState<string[]>([])
+  const [tab, setTab] = useState<Tab>('question')
   const session = state.session
   const remaining = useCountdown(session?.status === 'answering' ? session.remaining_ms : null, receivedAt)
   if (session === null) return null
@@ -39,9 +43,39 @@ export function SessionView({ state, receivedAt, locales, runner, connected }: S
   const tie = state.results?.tie ?? null
   const question = state.question
 
+  // Telefon (< lg): sekmeli tek sütun; masaüstünde hepsi görünür (DESIGN §5.2).
+  const show = (name: Tab): string => (tab === name ? '' : 'max-lg:hidden')
+  const pin = session.status === 'lobby' ? state.game.pin : undefined
+
   return (
     <div className="grid gap-5 lg:grid-cols-12">
+      <div role="tablist" aria-label={t('tabs.label')} className="flex gap-2 lg:hidden">
+        {TABS.map((name) => (
+          <button
+            key={name}
+            type="button"
+            role="tab"
+            aria-selected={tab === name}
+            className={`${tab === name ? btnPrimary : btnSecondary} flex-1`}
+            onClick={() => {
+              setTab(name)
+            }}
+          >
+            {t(`tabs.${name}`)}
+          </button>
+        ))}
+      </div>
       <div className="flex flex-col gap-4 lg:col-span-8">
+        <div className={`flex flex-col gap-4 ${show('question')}`}>
+        {pin !== undefined && (
+          <section aria-label={t('lobby.pin_label')} className={`${panelCls} flex flex-wrap items-baseline gap-4`}>
+            <span className="text-sm font-semibold text-ink-muted">{t('lobby.pin_label')}</span>
+            <span data-testid="game-pin" className="font-mono text-3xl font-bold tracking-widest">
+              {pin}
+            </span>
+            <span className="text-sm text-ink-muted">{t('lobby.qr_note')}</span>
+          </section>
+        )}
         {question !== undefined && (
           <QuestionPreview
             key={`${question.sq_id}:${session.status}`}
@@ -85,6 +119,8 @@ export function SessionView({ state, receivedAt, locales, runner, connected }: S
             }}
           />
         )}
+        </div>
+        <div className={`flex flex-col gap-4 ${show('fix')}`}>
         <ScorePanel state={state} locales={locales} runner={runner} connected={connected} />
         <SettingsPanel state={state} runner={runner} connected={connected} />
         {question !== undefined && canCorrectQuestion(state) && (
@@ -98,8 +134,9 @@ export function SessionView({ state, receivedAt, locales, runner, connected }: S
           />
         )}
         <AbortConfirm state={state} runner={runner} connected={connected} />
+        </div>
       </div>
-      <div className="lg:col-span-4">
+      <div className={`lg:col-span-4 ${show('teams')}`}>
         <TeamList state={state} locales={locales} runner={runner} connected={connected} />
       </div>
     </div>

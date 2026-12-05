@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { apiRequest, ApiError, decodeEnvelope, hostLogin, playJoin } from './client'
+import { apiRequest, ApiError, decodeEnvelope, playJoin } from './client'
 import { clearSession, consumeHashParam, getToken, setSession } from './session'
 
 function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
@@ -87,12 +87,6 @@ describe('apiRequest', () => {
     expect(getToken('play')).toBe('spk_t')
     expect(sessionStorage.getItem('sorla.session.play')).toContain('spk_t')
     expect(localStorage.length).toBe(0)
-  })
-
-  it('hostLogin başarısızsa token yazmaz', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ success: false, error: 'invalid_pin' }, { status: 401 })))
-    await expect(hostLogin('c1', '000000')).rejects.toMatchObject({ code: 'invalid_pin' })
-    expect(getToken('host')).toBeNull()
   })
 })
 

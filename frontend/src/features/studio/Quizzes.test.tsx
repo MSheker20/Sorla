@@ -65,7 +65,7 @@ describe('quiz kütüphanesi', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/host/g1')
     })
-    expect(getSession('host')).toEqual({ token: 'shk_abc', competitionId: 'g1' })
+    expect(getSession('host')).toEqual({ token: 'shk_abc', gameId: 'g1' })
   })
 })
 
@@ -98,7 +98,7 @@ describe('Oyna diyaloğu', () => {
     expect(body.request_id).toMatch(/^[0-9a-f-]{36}$/)
     expect(body.stages).toBeUndefined()
     expect(body.team_ids).toBeUndefined()
-    expect(getSession('host')).toEqual({ token: 'shk_new', competitionId: 'g9' })
+    expect(getSession('host')).toEqual({ token: 'shk_new', gameId: 'g9' })
   })
 
   it('hazır gruplar: seçilen gruplar ve etap planı gönderilir; plan hatası Başlat’ı kapatır', async () => {

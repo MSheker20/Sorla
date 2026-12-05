@@ -2,9 +2,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { getHostCompetition, hostStartSession } from '@/api/client'
+import { hostStartSession } from '@/api/client'
 import { liveKeys } from '@/api/queryKeys'
 
+import { getHostGame, hostKeys } from './hostApi'
 import { resolveTitle } from './hostLogic'
 import type { HostRunner } from './useHostRunner'
 import { btnPrimary, headingCls, panelCls } from './ui'
@@ -22,8 +23,8 @@ export function StageStart({ runner, connected, locales, lastStatus }: StageStar
   const { t } = useTranslation('host')
   const queryClient = useQueryClient()
   const competition = useQuery({
-    queryKey: liveKeys.hostCompetition(),
-    queryFn: ({ signal }) => getHostCompetition(signal),
+    queryKey: hostKeys.game(),
+    queryFn: ({ signal }) => getHostGame(signal),
     retry: false,
   })
 
@@ -31,7 +32,7 @@ export function StageStart({ runner, connected, locales, lastStatus }: StageStar
     void runner.run(`start:${stageId}`, async (requestId) => {
       const next = await hostStartSession(stageId, requestId)
       queryClient.setQueryData(liveKeys.host(), next)
-      void queryClient.invalidateQueries({ queryKey: liveKeys.hostCompetition() })
+      void queryClient.invalidateQueries({ queryKey: hostKeys.game() })
     })
   }
 

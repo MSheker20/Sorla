@@ -6,6 +6,15 @@
 
 ---
 
+## 2026-12-05 — Faz 4.5 P4: Host yeni oyun API'sine geçti
+
+**Yapılanlar:** `hostApi` ve host tipleri `/host/game`, `/host/sessions`, `/host/pairing-tickets`, `/host/display-tickets`, `/host/display-sessions`, `/host/game/teams` uçlarına taşındı; rota `/host/:gameId`, oturum alanı `gameId`. Yeni: `/host/pair` (bilet `#t=`'den okunur, istekten önce silinir), "Telefonu bağla" QR diyaloğu (Q), "Ekranı aç" (W; pencere tıklamada eşzamanlı açılır, devralınan `sessionStorage`'dan oturumlar silinir, `opener` kesilir, sonra bilet alınıp yönlendirilir; engellenirse bağlantı/kopyala), bağlı kumanda/ekran çipleri ve çıkarma, `applied:false`/`version_conflict` için hata ekranı yerine 3 sn'lik "Zaten yapıldı" notu, açık giriş lobisinde PIN ve grup "Çıkar", telefon sekmeleri. Ortak `Dialog`, `ShortcutHelp` + `shortcutMap` (`?`; host ve stüdyoda bağlı). Silinen: host PIN'i girişi, display anahtarları, host kart ekranı.
+**Doğrulama:** tsc, lint, Vitest 449 (47 dosya). Ajan: sonnet; sonuç ana oturumda doğrulandı. Gerçek tarayıcıda denenmedi.
+**Bilerek bırakılan:** host'ta etap grubu düzenleme/çekme ve "Eylemler" menüsü, `D`/`M`/`Z`/`1–9`/`Delete` kısayolları (ROADMAP'e "P4 kalanı" olarak yazıldı).
+**Açık konular:** display hâlâ eski `#k=` akışında; "Ekranı aç" P5'te `/display/claim` gelene kadar oturum açamaz. Play katılımı eski API'de (P5). Backend: `HostState.host_devices` `last_seen_at` taşımıyor (`/host/sessions` taşıyor).
+
+---
+
 ## 2026-12-05 — Faz 4.5 P3: Stüdyo yeni Quiz/Oyun API'sine geçti
 
 **Yapılanlar:** `studioApi` ve stüdyo tipleri `/quizzes`, `/games`, `/quiz-teams`, `/quizzes/:id/questions` uçlarına taşındı. Yeni sayfalar: quiz kartları (arama, açık oyun rozeti), quiz oluşturma, Kahoot tarzı editör (soru şeridi sürükle-bırak + yukarı/aşağı, slayt, sağ ayarlar, 800 ms otomatik kayıt, `MediaPicker` ile satır içi görsel/ses), hazır gruplar + yazdırılabilir kart, oyun geçmişi/sonuçlar/CSV, quiz ayarları (JSON dışa aktarma, `confirm_title` ile silme). "Oyna" diyaloğu: mod, grup seçimi, etap planı, hazırlık sorunları; `request_id` ile açar, host token'ı `setSession('host')` ile `/host/:gameId`'e aktarır; 409 `game_open` → açık oyuna git. Silinen ölü kod: AdminsPage, host PIN'i, display anahtarı, yaşam döngüsü, competition/stage sayfaları ve testleri.

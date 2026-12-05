@@ -2,22 +2,9 @@
   "title": "Sunucu masası",
   "skip_to_main": "Ana içeriğe geç",
   "logout": "Çıkış",
-  "login": {
-    "title": "Sunucu girişi",
-    "pin_label": "Sunucu PIN'i",
-    "pin_help": "6–8 haneli rakam.",
-    "submit": "Giriş",
-    "submitting": "Giriş yapılıyor…",
-    "locked": "Çok fazla hatalı deneme. Kalan süre {{time}}",
-    "pin_not_set": "Bu yarışma için host PIN'i belirlenmemiş; stüdyodan belirleyin."
-  },
   "connection": {
     "online": "● Bağlı",
     "reconnecting": "▲ Yeniden bağlanıyor…"
-  },
-  "notice": {
-    "conflict": "Durum başka bir cihazdan değişti. Ekran güncellendi; işlemi gerekirse yeniden yapın.",
-    "dismiss": "Kapat"
   },
   "status": {
     "loading": "Yükleniyor…",
@@ -107,7 +94,12 @@
     "answer_count": "Cevap sayısı: {{answered}} / {{total}}",
     "change": "Değiştir",
     "enter": "Cevap gir",
-    "players_enter": "Cevabı grup girer"
+    "players_enter": "Cevabı grup girer",
+    "remove": "Çıkar",
+    "remove_yes": "Evet, çıkar",
+    "remove_confirm": "{{name}} oyundan çıkarılsın mı?",
+    "waiting": "Gruplar PIN ile katılıyor…",
+    "count": "{{count}} / {{max}} grup"
   },
   "score": {
     "label": "Puanlar",
@@ -185,44 +177,6 @@
     "add_time": "+{{n}} sn",
     "none": "Cevabı aç, atla ve iptal için kısayol yoktur."
   },
-  "cards": {
-    "link": "Grup kartları",
-    "title": "Grup kartları",
-    "back": "Panele dön",
-    "print": "Yazdır",
-    "hint": "Her kart bir gruba aittir ve gizli koddur: yalnız ilgili gruba verin. Yazdırırken A6 kâğıdı seçin (sayfa başına 2 kart).",
-    "loading": "Kartlar yükleniyor",
-    "empty": "Henüz grup yok.",
-    "team_no": "Grup {{n}}",
-    "code_label": "Grup kodu",
-    "qr_label": "{{name}} için katılım QR kodu",
-    "instruction": "Telefonunuzla QR kodu okutun ya da {{host}}/play adresine gidip kodu girin."
-  },
-  "display_keys": {
-    "title": "Display ekranı",
-    "hint": "Projeksiyon ekranını bu bölümden açın. Her anahtar bir ekranı yetkilendirir; iptal edilen ekran bağlantıyı kaybeder.",
-    "label_field": "Etiket (isteğe bağlı)",
-    "create": "Yeni anahtar oluştur",
-    "creating": "Oluşturuluyor…",
-    "once_warning": "Bu adres bir daha gösterilmez. Şimdi kopyalayın ya da display ekranında açın.",
-    "url_label": "Display adresi",
-    "qr_label": "Display adresi QR kodu",
-    "copy": "Kopyala",
-    "copied": "Adres panoya kopyalandı.",
-    "copy_failed": "Kopyalanamadı; adresi elle seçip kopyalayın.",
-    "open": "Yeni sekmede aç",
-    "hide": "Adresi gizle",
-    "list_label": "Display anahtarları",
-    "empty": "Henüz anahtar yok.",
-    "unnamed": "Adsız anahtar",
-    "created": "Oluşturulma: {{time}}",
-    "never_used": "Hiç kullanılmadı",
-    "last_seen": "Son kullanım: {{time}}",
-    "revoke": "İptal et",
-    "confirm_revoke": "Bu anahtar iptal edilsin mi? Bağlı display ekranı kapanır.",
-    "revoke_yes": "Evet, iptal et",
-    "revoke_no": "Vazgeç"
-  },
   "display_now": {
     "label": "Display şu an",
     "next": "İlerleyince",
@@ -240,5 +194,86 @@
     "remaining_one": "{{count}} saniye kaldı",
     "remaining_other": "{{count}} saniye kaldı",
     "time_up": "Süre doldu"
+  },
+  "studio_back": "Stüdyoya dön",
+  "notice": {
+    "already": "Zaten yapıldı",
+    "already_by": "Zaten yapıldı · {{by}}",
+    "changed": "Durum başka bir cihazdan değişti. Ekran güncellendi.",
+    "dismiss": "Kapat"
+  },
+  "no_access": {
+    "title": "Bu cihazın kumanda yetkisi yok",
+    "invalid_ticket": "Eşleştirme bağlantısı geçersiz, kullanılmış ya da süresi dolmuş",
+    "phone_hint": "Telefonda: bilgisayardaki host ekranından «Telefonu bağla» ile yeniden eşleyin.",
+    "admin_hint": "Yönetici oturumunuz açık: bu cihazı yeniden kumanda yapabilirsiniz.",
+    "continue": "Stüdyodan devam et",
+    "studio": "Stüdyoya git"
+  },
+  "indicators": {
+    "display_on": "▣ Ekran ●",
+    "display_off": "▣ Ekran bağlı değil",
+    "controllers_one": "Diğer kumanda: {{count}}",
+    "controllers_other": "Diğer kumanda: {{count}}"
+  },
+  "display": {
+    "open": "Ekranı aç",
+    "blocked": "Açılır pencere engellendi. Bağlantıyı bu sekmede açın ya da başka cihaza kopyalayın.",
+    "open_link": "Bağlantıyı aç",
+    "copy_link": "Bağlantıyı kopyala",
+    "copied": "Bağlantı kopyalandı.",
+    "copy_failed": "Kopyalanamadı; bağlantıyı elle açın.",
+    "expires_label": "Bağlantının geçerlilik süresi",
+    "expired": "Süresi doldu"
+  },
+  "pair": {
+    "open": "Telefonu bağla",
+    "title": "Telefonu bağla",
+    "hint": "Telefonunuzun kamerasıyla QR'ı okutun; telefon bu oyunu sizinle birlikte yönetir.",
+    "qr_label": "Telefon eşleştirme QR kodu",
+    "expires_in": "Kalan süre {{time}}",
+    "expired": "Süresi doldu",
+    "regenerate": "Yenile",
+    "close": "Kapat",
+    "warning": "Bu QR'ı yalnızca kendi telefonunuzla tarayın; ekranı yansıtmayın.",
+    "paired": "Telefon bağlandı.",
+    "connecting": "Bağlanıyor…",
+    "device_label": "Telefon"
+  },
+  "controllers": {
+    "title": "Bağlı kumandalar ve ekranlar",
+    "hosts": "Kumandalar",
+    "displays": "Ekranlar",
+    "unnamed": "Adsız cihaz",
+    "unnamed_display": "Display",
+    "connected": "bağlı",
+    "offline": "bağlı değil",
+    "self": "Bu cihaz",
+    "remove": "Çıkar",
+    "remove_yes": "Evet, çıkar",
+    "remove_host_confirm": "Bu kumanda çıkarılsın mı?",
+    "remove_display_confirm": "Bu ekran çıkarılsın mı?",
+    "no_displays": "Bağlı ekran yok."
+  },
+  "lobby": {
+    "pin_label": "Oyun PIN'i",
+    "qr_note": "Ekranda QR gösteriliyor"
+  },
+  "tabs": {
+    "label": "Bölümler",
+    "question": "Soru",
+    "teams": "Gruplar",
+    "fix": "Düzelt"
+  },
+  "cards": {
+    "title": "Grup kartları",
+    "print": "Yazdır",
+    "hint": "Her kart bir gruba aittir ve gizli koddur: yalnız ilgili gruba verin. Yazdırırken A6 kâğıdı seçin (sayfa başına 2 kart).",
+    "loading": "Kartlar yükleniyor",
+    "empty": "Henüz grup yok.",
+    "team_no": "Grup {{n}}",
+    "code_label": "Grup kodu",
+    "qr_label": "{{name}} için katılım QR kodu",
+    "instruction": "Telefonunuzla QR kodu okutun ya da {{host}}/play adresine gidip kodu girin."
   }
 }

@@ -213,6 +213,8 @@ export interface HostTransition {
   action: string
   at: Timestamp
   actor_type?: string
+  /** Eylemi yapan host cihazının adı (çakışma notu için). */
+  host_session_label?: string
 }
 
 export interface HostSession {
@@ -242,7 +244,7 @@ export interface HostOption {
 
 export interface HostQuestion {
   sq_id: Uuid
-  question_id: Uuid
+  game_question_id: Uuid
   ordinal: number
   total: number
   status: string
@@ -259,7 +261,7 @@ export interface HostQuestion {
 }
 
 export interface HostNext {
-  question_id: Uuid
+  game_question_id: Uuid
   text: LocalizedText
   correct_option_id: Uuid | null
 }
@@ -305,8 +307,29 @@ export interface HostResults {
   tie: HostTie | null
 }
 
+/** HostState.game: PIN ve katılım adresi yalnız açık girişte ve oyun açıkken gelir. */
+export interface HostGame {
+  id: Uuid
+  join_mode: JoinMode
+  status: GameStatus
+  pin?: string
+  join_url?: string
+}
+
+/** Oyunun geçerli host cihazlarından biri (`is_self`: bu cihaz). */
+export interface HostDevice {
+  id: Uuid
+  label: string
+  origin: string
+  connected: boolean
+  is_self: boolean
+}
+
 export interface HostState {
   server_now: Timestamp
+  game: HostGame
+  host_devices: HostDevice[]
+  display_connected: boolean
   session: HostSession | null
   question?: HostQuestion
   next_question?: HostNext
@@ -317,7 +340,9 @@ export interface HostState {
 }
 
 export interface HostActionResponse {
+  /** false: eylem zaten yapılmıştı (başka cihaz); hata değildir. */
   applied: boolean
+  last_transition?: HostTransition | null
   state: HostState
 }
 
@@ -344,31 +369,61 @@ export interface ScoreEvent {
   created_at: Timestamp
 }
 
-export interface HostLoginResponse {
-  host_token: string
-  expires_at: Timestamp
-}
-
-/** GET /host/competitions/:id/public (PIN ekranı). */
-export interface HostPublicInfo {
-  title: Text | LocalizedText | string
-  theme: Theme | null
-  host_pin_set: boolean
-}
-
-/** GET /host/competition (PC §8.9 özeti). Ayrıntılı şekil host özelliği yazılırken daraltılır. */
-export interface HostCompetition {
-  competition: { id: Uuid } & Record<string, unknown>
+/** GET /host/game (PC §8.9): etap listesi ve grup özeti; metinler varsayılan dile çözülmüş gelir. */
+export interface HostGameOverview {
+  game: {
+    id: Uuid
+    title: Text | string
+    join_mode: JoinMode
+    status: GameStatus
+    default_locale: Locale
+    content_locales: Locale[]
+    answer_mode: AnswerMode
+    pin?: string
+    join_url?: string
+  }
   stages: {
     id: Uuid
-    title: Text | LocalizedText | string
+    title: Text | string
     status: string
     advance_count: number | null
     carry_points: boolean
     question_count: number
   }[]
-  teams: HostTeam[]
-  open_session_id?: Uuid
+  teams: { id: Uuid; number: number; name: Text | string; color: string; shape: string; fill: string; logo_url?: string }[]
+  open_session_id: Uuid | null
+}
+
+/** POST /host/pair. */
+export interface HostPairResponse {
+  host_token: string
+  expires_at: Timestamp
+  game_id: Uuid
+}
+
+/** POST /host/pairing-tickets. */
+export interface PairingTicket {
+  ticket: string
+  pair_url: string
+  expires_at: Timestamp
+}
+
+/** POST /host/display-tickets. */
+export interface DisplayTicket {
+  ticket: string
+  display_url: string
+  expires_at: Timestamp
+}
+
+export interface HostDeviceInfo extends HostDevice {
+  last_seen_at: Timestamp
+}
+
+export interface DisplaySessionInfo {
+  id: Uuid
+  label: string | null
+  connected: boolean
+  last_seen_at: Timestamp | null
 }
 
 /** GET /host/team-cards (PC §8.9): yazdırma kartı verisi. `join_code` yalnız kart sayfasında gösterilir. */
@@ -380,22 +435,6 @@ export interface HostTeamCard {
   shape: string
   fill: string
   join_code: string
-}
-
-// ---- Display anahtarları (PC §8.9) ----
-
-export interface DisplayKeyInfo {
-  id: Uuid
-  label: string | null
-  created_at: string
-  last_seen_at: string | null
-}
-
-/** Ham `key` yalnız oluşturma yanıtında döner; saklanmaz. */
-export interface DisplayKeyCreated {
-  id: Uuid
-  key: string
-  display_url: string
 }
 
 // ---- Zarf ----

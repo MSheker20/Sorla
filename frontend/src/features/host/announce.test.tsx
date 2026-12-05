@@ -9,7 +9,7 @@ import type { HostState } from '@/api/types'
 import type { LiveState } from '@/hooks/useLiveState'
 import { createI18n, LANGUAGE_STORAGE_KEY } from '@/i18n'
 
-import { COMP_ID, makeState } from './hostFixtures'
+import { GAME_ID, makeState } from './hostFixtures'
 import { hostAnnouncement } from './announce'
 import { HostPanel } from './HostPanel'
 
@@ -18,13 +18,15 @@ vi.mock('@/hooks/useLiveState', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/hooks/useLiveState')>()
   return { ...actual, useHostState: useHostStateMock }
 })
+vi.mock('./hostApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./hostApi')>()
+  return { ...actual, getHostGame: vi.fn().mockResolvedValue({ game: { title: 'T' }, stages: [], teams: [], open_session_id: null }) }
+})
 vi.mock('@/api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/client')>()
   return {
     ...actual,
-    getHostPublic: vi.fn().mockResolvedValue({ title: 'T', theme: null, host_pin_set: true }),
     getHostScoreEvents: vi.fn().mockResolvedValue([]),
-    getHostCompetition: vi.fn().mockResolvedValue({ competition: { id: 'c' }, stages: [], teams: [] }),
     hostLogout: vi.fn(),
   }
 })
@@ -39,7 +41,7 @@ function ui(): JSX.Element {
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter>
-          <HostPanel competitionId={COMP_ID} />
+          <HostPanel gameId={GAME_ID} />
         </MemoryRouter>
       </QueryClientProvider>
     </I18nextProvider>

@@ -28,7 +28,7 @@ function ShortcutHints({ state }: { state: HostState }): JSX.Element {
   if (shortcutFor(state, 's') !== null) items.push({ key: 'S', label: t('shortcuts.scoreboard') })
   if (shortcutFor(state, 't') !== null) items.push({ key: 'T', label: t('shortcuts.add_time', { n: SHORTCUT_ADD_SECONDS }) })
   return (
-    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted" data-testid="shortcut-hints">
+    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted max-lg:hidden" data-testid="shortcut-hints">
       <span className="font-semibold">{t('shortcuts.label')}:</span>
       {items.map((i) => (
         <span key={i.key}>
@@ -110,7 +110,8 @@ export function ControlBar({ state, runner, connected, tieSelection, tieSlots }:
   const render = (c: ControlSpec): JSX.Element => {
     const reason = reasonFor(c.id)
     const disabled = busy || reason !== undefined
-    const cls = c.primary ? btnPrimary : btnSecondary
+    // Telefonda birincil eylem tam genişlik, 64 px, en üstte (başparmak bölgesi).
+    const cls = c.primary ? `${btnPrimary} max-lg:order-first max-lg:min-h-16 max-lg:w-full` : btnSecondary
     const label = t(`controls.${c.id}`)
     if (c.id === 'reveal') {
       return (

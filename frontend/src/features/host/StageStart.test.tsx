@@ -6,19 +6,26 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as client from '@/api/client'
 import { liveKeys } from '@/api/queryKeys'
+import * as hostApiModule from './hostApi'
+import type { HostGameOverview } from '@/api/types'
 import { createI18n, LANGUAGE_STORAGE_KEY } from '@/i18n'
 
-import { COMP_ID, makeState } from './hostFixtures'
+import { makeGameOverview, makeState } from './hostFixtures'
 import { StageStart } from './StageStart'
 import type { HostRunner } from './useHostRunner'
 
 vi.mock('@/api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/client')>()
-  return { ...actual, getHostCompetition: vi.fn(), hostStartSession: vi.fn() }
+  return { ...actual, hostStartSession: vi.fn() }
+})
+vi.mock('./hostApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./hostApi')>()
+  return { ...actual, getHostGame: vi.fn() }
 })
 const api = vi.mocked(client)
+const hostApi = vi.mocked(hostApiModule)
 
-function stage(id: string, over: Partial<Awaited<ReturnType<typeof client.getHostCompetition>>['stages'][number]> = {}) {
+function stage(id: string, over: Partial<HostGameOverview['stages'][number]> = {}) {
   return { id, title: `Etap ${id}`, status: 'pending', advance_count: null, carry_points: false, question_count: 5, ...over }
 }
 
@@ -52,7 +59,7 @@ function setup(props: { connected?: boolean; lastStatus?: string | null; runner?
 
 beforeEach(() => {
   vi.clearAllMocks()
-  api.getHostCompetition.mockResolvedValue({ competition: { id: COMP_ID }, stages: [stage('a'), stage('b', { status: 'live' }), stage('c', { question_count: 0 })], teams: [] })
+  hostApi.getHostGame.mockResolvedValue(makeGameOverview({ stages: [stage('a'), stage('b', { status: 'live' }), stage('c', { question_count: 0 })] }))
 })
 
 describe('StageStart', () => {
@@ -87,7 +94,7 @@ describe('StageStart', () => {
   })
 
   it('yükleme hatası uyarı olarak gösterilir; önceki oturum bilgisi çipi çıkar', async () => {
-    api.getHostCompetition.mockRejectedValue(new Error('x'))
+    hostApi.getHostGame.mockRejectedValue(new Error('x'))
     setup({ lastStatus: 'aborted' })
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.getByText('Önceki oturum iptal edildi.')).toBeInTheDocument()

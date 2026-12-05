@@ -1,15 +1,9 @@
 import { clearSession, getToken, setSession, type AnyRole } from './session'
 import type {
   ApiEnvelope,
-  DisplayKeyCreated,
-  DisplayKeyInfo,
   DisplayState,
   HostActionResponse,
   HostAnswerResponse,
-  HostCompetition,
-  HostTeamCard,
-  HostLoginResponse,
-  HostPublicInfo,
   HostState,
   PlayAnswerResponse,
   PlayJoinResponse,
@@ -325,22 +319,7 @@ export function getDisplayState(signal?: AbortSignal): Promise<DisplayState> {
   return apiRequest<DisplayState>('/display/state', opts)
 }
 
-// ---- Host (PC §8.8, §8.9) ----
-
-export function getHostPublic(competitionId: string, signal?: AbortSignal): Promise<HostPublicInfo> {
-  const opts: RequestOptions = {}
-  if (signal) opts.signal = signal
-  return apiRequest<HostPublicInfo>(`/host/competitions/${encodeURIComponent(competitionId)}/public`, opts)
-}
-
-/** PIN ile host oturumu açar; token oturuma yazılır. 423 `pin_locked` için ApiError.retryAfterSec. */
-export async function hostLogin(competitionId: string, pin: string, label?: string): Promise<HostLoginResponse> {
-  const body: { competition_id: string; pin: string; label?: string } = { competition_id: competitionId, pin }
-  if (label !== undefined && label !== '') body.label = label
-  const res = await apiRequest<HostLoginResponse>('/host/sessions', { method: 'POST', body })
-  setSession('host', res.host_token, competitionId)
-  return res
-}
+// ---- Host (PC §8.8, §8.9); oturum/bilet/cihaz uçları features/host/hostApi.ts'te ----
 
 export async function hostLogout(): Promise<void> {
   try {
@@ -348,18 +327,6 @@ export async function hostLogout(): Promise<void> {
   } finally {
     clearSession('host')
   }
-}
-
-export function getHostCompetition(signal?: AbortSignal): Promise<HostCompetition> {
-  const opts: RequestOptions = { auth: 'host' }
-  if (signal) opts.signal = signal
-  return apiRequest<HostCompetition>('/host/competition', opts)
-}
-
-export function getHostTeamCards(signal?: AbortSignal): Promise<HostTeamCard[]> {
-  const opts: RequestOptions = { auth: 'host' }
-  if (signal) opts.signal = signal
-  return apiRequest<HostTeamCard[]>('/host/team-cards', opts)
 }
 
 export function getHostState(signal?: AbortSignal): Promise<HostState> {
@@ -449,23 +416,4 @@ export function getHostScoreEvents(sessionId: string, signal?: AbortSignal): Pro
   const opts: RequestOptions = { auth: 'host' }
   if (signal) opts.signal = signal
   return apiRequest<ScoreEvent[]>(`/host/game/${encodeURIComponent(sessionId)}/score-events`, opts)
-}
-
-// ---- Host display anahtarları (PC §8.9) ----
-
-export function listDisplayKeys(): Promise<DisplayKeyInfo[]> {
-  return apiRequest<DisplayKeyInfo[]>('/host/display-keys', { auth: 'host' })
-}
-
-export function createDisplayKey(label?: string): Promise<DisplayKeyCreated> {
-  const body: { label?: string } = {}
-  if (label !== undefined && label !== '') body.label = label
-  return apiRequest<DisplayKeyCreated>('/host/display-keys', { method: 'POST', auth: 'host', body })
-}
-
-export function revokeDisplayKey(keyId: string): Promise<Record<string, never>> {
-  return apiRequest<Record<string, never>>(`/host/display-keys/${encodeURIComponent(keyId)}`, {
-    method: 'DELETE',
-    auth: 'host',
-  })
 }

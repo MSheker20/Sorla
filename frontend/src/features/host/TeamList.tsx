@@ -1,13 +1,19 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { liveKeys } from '@/api/queryKeys'
 import type { HostState, HostTeam } from '@/api/types'
 import { TeamBadge } from '@/components/team/TeamBadge'
 
 import { AnswerEditor } from './AnswerEditor'
+import { ConfirmRemove } from './Controllers'
+import { hostRemoveTeam } from './hostApi'
 import { canEditAnswers, pickText } from './hostLogic'
 import type { HostRunner } from './useHostRunner'
 import { btnSecondary } from './ui'
+
+const MAX_TEAMS = 20
 
 interface TeamListProps {
   state: HostState
@@ -19,10 +25,19 @@ interface TeamListProps {
 /** Sağ bölge: gruplar, bağlantı, cevap durumu (host seçimi görür), puan ve cevap girişi. */
 export function TeamList({ state, locales, runner, connected }: TeamListProps): JSX.Element {
   const { t } = useTranslation('host')
+  const queryClient = useQueryClient()
   const [editing, setEditing] = useState<string | null>(null)
   const session = state.session
   const question = state.question
   const lobby = session?.status === 'lobby'
+  // Açık girişte (uygunsuz ad vb.) grup çıkarma: lobide görünür, onaylı (PC §3.6).
+  const removable = lobby && state.game.join_mode === 'open'
+  const remove = (id: string): void => {
+    void runner.run(`remove:${id}`, async () => {
+      await hostRemoveTeam(id)
+      await queryClient.invalidateQueries({ queryKey: liveKeys.host() })
+    })
+  }
   const answered = state.teams.filter((tm) => tm.answer !== null).length
   const editable = session !== null && question !== undefined && canEditAnswers(session.status)
 
@@ -42,7 +57,7 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
           const canEdit = editable && connected && (hasAnswer || canNew)
           return (
             <li key={team.id} className="rounded-1 border-(length:--bw-1) border-line px-3 py-1">
-              <div className="flex min-h-[2.75rem] items-center gap-3">
+              <div className="flex min-h-[2.75rem] flex-wrap items-center gap-3">
                 <TeamBadge
                   team={team}
                   name={pickText(team.name, locales)}
@@ -59,6 +74,17 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
                   </span>
                 )}
                 <span className="w-12 shrink-0 text-right font-mono font-bold tabular-nums">{team.total}</span>
+                {removable && (
+                  <ConfirmRemove
+                    label={t('teams.remove')}
+                    confirmLabel={t('teams.remove_yes')}
+                    message={t('teams.remove_confirm', { name: pickText(team.name, locales) })}
+                    disabled={!connected || runner.pending !== null}
+                    onConfirm={() => {
+                      remove(team.id)
+                    }}
+                  />
+                )}
                 {editable && (
                   <button
                     type="button"
@@ -91,6 +117,14 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
           )
         })}
       </ul>
+      {removable && state.teams.length === 0 && (
+        <p role="status" className="text-ink-muted">
+          {t('teams.waiting')}
+        </p>
+      )}
+      {removable && (
+        <p className="font-mono text-sm text-ink-muted">{t('teams.count', { count: state.teams.length, max: MAX_TEAMS })}</p>
+      )}
       {question !== undefined && (
         <p className="font-mono text-sm text-ink-muted">
           {t('teams.answer_count', { answered, total: state.teams.length })}
