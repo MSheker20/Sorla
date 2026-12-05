@@ -6,40 +6,40 @@ import { isApiError } from '@/api/client'
 import type { Locale } from '@/api/types'
 
 import { errorText, studioText } from './errorText'
+import { MediaPicker } from './MediaParts'
 import { listThemes, studioKeys } from './studioApi'
 import { useToast } from './toastContext'
 import { UnsavedGuard } from './UnsavedChanges'
 import { useDirty } from './useUnsavedChanges'
 import {
   ANSWER_MODES,
+  JOIN_MODES,
   CONTENT_LOCALES,
   MAX_DESCRIPTION,
   MAX_TITLE,
   effectiveDefault,
   runeCount,
   validateForm,
-  type CompetitionFormValues,
+  type QuizFormValues,
   type FieldErrors,
   type FieldKey,
 } from './studioLogic'
 import { btnPrimary, errorCls, helpCls, inputCls, labelCls } from './ui'
 
-interface CompetitionFormProps {
-  initial: CompetitionFormValues
+interface QuizFormProps {
+  initial: QuizFormValues
   submitLabel: string
-  /** `live` iken içerik dilleri, varsayılan dil ve cevap modu değişemez (PC §8.3). */
-  lockStructure: boolean
   /** Kayıt çağrısı; sunucu hata kodunu ApiError olarak fırlatır. Başarıda çözülür. */
-  onSubmit: (values: CompetitionFormValues) => Promise<void>
+  onSubmit: (values: QuizFormValues) => Promise<void>
   /** Başarı sonrası kısa bildirim metni (örn. "Kaydedildi"). */
   successText?: string
 }
 
-/** Oluştur ve ayarlar için ortak form. Doğrulama istemcide ve sunucu kodlarıyla yapılır. */
-export function CompetitionForm({ initial, submitLabel, lockStructure, onSubmit, successText }: CompetitionFormProps): JSX.Element {
+/** Quiz oluştur ve ayarlar için ortak form. Doğrulama istemcide ve sunucu kodlarıyla yapılır. */
+export function QuizForm({ initial, submitLabel, onSubmit, successText }: QuizFormProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const uid = useId()
-  const [values, setValues] = useState<CompetitionFormValues>(initial)
+  const [values, setValues] = useState<QuizFormValues>(initial)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [serverError, setServerError] = useState<string | null>(null)
   const notify = useToast()
@@ -50,7 +50,7 @@ export function CompetitionForm({ initial, submitLabel, lockStructure, onSubmit,
 
   const dyn = (key: string, opts?: Record<string, unknown>): string => studioText(i18n, key, opts)
   const def = effectiveDefault(values)
-  const update = (patch: Partial<CompetitionFormValues>): void => {
+  const update = (patch: Partial<QuizFormValues>): void => {
     setValues((v) => ({ ...v, ...patch }))
   }
   const toggleLocale = (loc: Locale, on: boolean): void => {
@@ -103,7 +103,6 @@ export function CompetitionForm({ initial, submitLabel, lockStructure, onSubmit,
               <input
                 type="checkbox"
                 checked={values.contentLocales.includes(loc)}
-                disabled={lockStructure}
                 className="size-5 accent-accent"
                 onChange={(e) => {
                   toggleLocale(loc, e.target.checked)
@@ -114,7 +113,7 @@ export function CompetitionForm({ initial, submitLabel, lockStructure, onSubmit,
           ))}
         </div>
         <p id={`${uid}-locales-help`} className={helpCls}>
-          {lockStructure ? t('form.locked_live') : t('form.content_locales_help')}
+          {t('form.content_locales_help')}
         </p>
         {errText('locales') !== null && <p className={errorCls}>{errText('locales')}</p>}
       </fieldset>
@@ -127,7 +126,6 @@ export function CompetitionForm({ initial, submitLabel, lockStructure, onSubmit,
           id={`${uid}-default`}
           className={`${inputCls} max-w-xs`}
           value={def}
-          disabled={lockStructure}
           onChange={(e) => {
             update({ defaultLocale: e.target.value })
           }}
@@ -205,7 +203,6 @@ export function CompetitionForm({ initial, submitLabel, lockStructure, onSubmit,
           id={`${uid}-mode`}
           className={`${inputCls} max-w-xs`}
           value={values.answerMode}
-          disabled={lockStructure}
           aria-describedby={`${uid}-mode-help`}
           onChange={(e) => {
             const mode = ANSWER_MODES.find((m) => m === e.target.value)
@@ -221,6 +218,26 @@ export function CompetitionForm({ initial, submitLabel, lockStructure, onSubmit,
         <p id={`${uid}-mode-help`} className={helpCls}>
           {dyn(`answer_mode_help.${values.answerMode}`)}
         </p>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <label htmlFor={`${uid}-join`} className={labelCls}>
+          {t('form.join_mode')}
+        </label>
+        <select
+          id={`${uid}-join`}
+          className={`${inputCls} max-w-xs`}
+          value={values.joinMode}
+          onChange={(e) => {
+            update({ joinMode: e.target.value === 'teams' ? 'teams' : 'open' })
+          }}
+        >
+          {JOIN_MODES.map((m) => (
+            <option key={m} value={m}>
+              {dyn(`play.mode.${m}`)}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="flex flex-col gap-2">
@@ -251,6 +268,15 @@ export function CompetitionForm({ initial, submitLabel, lockStructure, onSubmit,
           {themes.isError ? t('form.theme_load_failed') : t('form.theme_help')}
         </p>
       </div>
+
+      <MediaPicker
+        kind="image"
+        label={t('form.cover')}
+        value={values.coverAssetId}
+        onChange={(id) => {
+          update({ coverAssetId: id })
+        }}
+      />
 
       <label className="flex min-h-10 items-center gap-2 text-md">
         <input

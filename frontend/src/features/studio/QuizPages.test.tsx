@@ -1,0 +1,235 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import * as client from '@/api/client'
+import { ApiError } from '@/api/client'
+import { clearSession, setSession } from '@/api/session'
+
+import { ME, QUIZ_ID, makeQuestion, makeQuiz, makeTeam, mockApi, renderStudio, type Call } from './studioTestUtils'
+
+vi.mock('@/api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/client')>()
+  return { ...actual, apiRequest: vi.fn(), apiUpload: vi.fn(), apiDownload: vi.fn(), saveBlob: vi.fn() }
+})
+
+const Q = `/quizzes/${QUIZ_ID}`
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  setSession('admin', 'tok')
+})
+afterEach(() => {
+  clearSession('admin')
+})
+
+describe('quiz oluşturma', () => {
+  it('başlık varsayılan dilde zorunlu; geçerli formda POST /quizzes ve editöre gider', async () => {
+    const calls = mockApi({
+      'GET /me': () => ME,
+      'GET /themes': () => [],
+      'GET /media': () => ({ items: [], next_cursor: null }),
+      'POST /quizzes': () => makeQuiz({ id: 'new1' }),
+      'GET /quizzes/new1': () => makeQuiz({ id: 'new1' }),
+      'GET /quizzes/new1/questions': () => [],
+    })
+    const user = userEvent.setup()
+    const { router } = renderStudio('/studio/quizzes/new')
+    await user.click(await screen.findByRole('button', { name: 'Oluştur' }))
+    expect(await screen.findByText('Formdaki hataları düzeltin.')).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    await user.type(screen.getByLabelText(/Başlık \(Türkçe\)/), 'Yeni quiz')
+    await user.click(screen.getByRole('button', { name: 'Oluştur' }))
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/studio/quizzes/new1')
+    })
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ title: { tr: 'Yeni quiz' }, default_join_mode: 'open', theme_id: null, cover_asset_id: null })
+  })
+})
+
+describe('hazır gruplar', () => {
+  const teamApi = (extra: Record<string, (c: Call) => unknown> = {}): Call[] =>
+    mockApi({
+      'GET /me': () => ME,
+      [`GET ${Q}`]: () => makeQuiz(),
+      [`GET ${Q}/teams`]: () => [makeTeam('t1', 'Kartallar', { join_code: 'abcd2345' }), makeTeam('t2', 'Kediler', { position: 1, join_code: 'mnpq3456' })],
+      ...extra,
+    })
+
+  it('kodu ABCD-2345 biçiminde listeler; kodu yenileme onay ister', async () => {
+    let code = 'abcd2345'
+    const calls = teamApi({
+      [`GET ${Q}/teams`]: () => [makeTeam('t1', 'Kartallar', { join_code: code }), makeTeam('t2', 'Kediler', { position: 1, join_code: 'mnpq3456' })],
+      'POST /quiz-teams/t1/rotate-code': () => {
+        code = 'wxyz9876'
+        return { join_code: code }
+      },
+    })
+    const user = userEvent.setup()
+    renderStudio(`/studio/quizzes/${QUIZ_ID}/teams`)
+    expect(await screen.findByText('ABCD-2345')).toBeInTheDocument()
+    const item = screen.getByRole('heading', { name: 'Kartallar' }).closest('li') as HTMLElement
+    await user.click(within(item).getByRole('button', { name: 'Kodu yenile' }))
+    expect(calls.some((c) => c.path.endsWith('rotate-code'))).toBe(false)
+    await user.click(within(item).getByRole('button', { name: 'Evet, yenile' }))
+    expect(await screen.findByText('WXYZ-9876')).toBeInTheDocument()
+  })
+
+  it('grup ekleme otomatik kimlikle POST /quizzes/:id/teams gönderir', async () => {
+    const calls = teamApi({ [`POST ${Q}/teams`]: () => makeTeam('t3', 'Aslanlar') })
+    const user = userEvent.setup()
+    renderStudio(`/studio/quizzes/${QUIZ_ID}/teams`)
+    await user.click(await screen.findByRole('button', { name: 'Grup ekle' }))
+    await user.type(screen.getByLabelText(/Grup adı \(Türkçe\)/), 'Aslanlar')
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === 'POST')).toBe(true)
+    })
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ name: { tr: 'Aslanlar' } })
+  })
+
+  it('sıralama tam grup listesini PUT eder', async () => {
+    const calls = teamApi({ [`PUT ${Q}/teams/order`]: () => [] })
+    const user = userEvent.setup()
+    renderStudio(`/studio/quizzes/${QUIZ_ID}/teams`)
+    await user.click(await screen.findByRole('button', { name: 'Kartallar grubunu aşağı taşı'.replace('Kartallar grubunu aşağı taşı', 'Kartallar grubunu aşağı taşı') }))
+    await waitFor(() => {
+      expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ team_ids: ['t2', 't1'] })
+    })
+  })
+
+  it('kart sayfası her grup için kod taşıyan kart çizer', async () => {
+    teamApi()
+    renderStudio(`/studio/quizzes/${QUIZ_ID}/teams/cards`)
+    expect(await screen.findAllByTestId('team-card')).toHaveLength(2)
+    expect(screen.getAllByTestId('card-code')[0]).toHaveTextContent('ABCD-2345')
+  })
+})
+
+describe('oyun geçmişi ve sonuçlar', () => {
+  const GAME = { id: 'g1', join_mode: 'teams', status: 'finished', started_at: '2026-12-01T10:00:00Z', finished_at: '2026-12-01T11:00:00Z', team_count: 2, stage_count: 1, winner: { name: { tr: 'Kartallar' } } }
+
+  it('listeler; sonuçlar sıralama tablosunu ve CSV indirmelerini gösterir', async () => {
+    mockApi({
+      'GET /me': () => ME,
+      [`GET ${Q}`]: () => makeQuiz(),
+      [`GET ${Q}/games`]: () => [GAME],
+      'GET /games/g1/results': () => ({
+        stages: [{ stage_id: 's1', position: 1, title: { tr: 'Final' }, status: 'completed', tie_resolution: null, ranking: [{ team_id: 't1', name: { tr: 'Kartallar' }, total: 30, correct_count: 3, rank: 1, status: 'active' }] }],
+      }),
+      'GET /games/g1/sessions': () => [{ id: 'se1', stage_id: 's1', status: 'finished', started_at: '2026-12-01T10:00:00Z', ended_at: null, question_count: 3 }],
+    })
+    vi.mocked(client.apiDownload).mockResolvedValue({ blob: new Blob(['x']), filename: 'sorla-g1-results.csv' })
+    const user = userEvent.setup()
+    renderStudio(`/studio/quizzes/${QUIZ_ID}/games`)
+    expect(await screen.findByText('Kazanan: Kartallar')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Sonuçlar ve indirmeler/ }))
+    const table = await screen.findByRole('table', { name: 'Final sıralaması' })
+    expect(within(table).getByText('Kartallar')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sonuçlar (CSV)' }))
+    await waitFor(() => {
+      expect(client.apiDownload).toHaveBeenCalledWith('/games/g1/results.csv', { auth: 'admin' })
+    })
+    await user.click(await screen.findByRole('button', { name: 'Final oturumu: cevaplar (CSV)' }))
+    await waitFor(() => {
+      expect(client.apiDownload).toHaveBeenCalledWith('/sessions/se1/answers.csv', { auth: 'admin' })
+    })
+  })
+
+  it('açık oyun: host oturumları listelenir ve çıkarılır; bitir onay ister', async () => {
+    const calls = mockApi({
+      'GET /me': () => ME,
+      [`GET ${Q}`]: () => makeQuiz({ open_game_id: 'g2' }),
+      [`GET ${Q}/games`]: () => [{ ...GAME, id: 'g2', status: 'open', finished_at: null, winner: null }],
+      'GET /games/g2/results': () => ({ stages: [] }),
+      'GET /games/g2/sessions': () => [],
+      'GET /games/g2/host-sessions': () => [{ id: 'h1', label: null, origin: 'pair', created_at: '', last_seen_at: '2026-12-01T10:00:00Z', expires_at: '', connected: true }],
+      'DELETE /games/g2/host-sessions/h1': () => ({}),
+      'POST /games/g2/finish': () => ({}),
+    })
+    const user = userEvent.setup()
+    renderStudio(`/studio/quizzes/${QUIZ_ID}/games`)
+    await user.click(await screen.findByRole('button', { name: /Sonuçlar ve indirmeler/ }))
+    await user.click(await screen.findByRole('button', { name: 'Telefon host oturumunu çıkar' }))
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === 'DELETE' && c.path === '/games/g2/host-sessions/h1')).toBe(true)
+    })
+    await user.click(screen.getByRole('button', { name: 'Bitir' }))
+    expect(calls.some((c) => c.path === '/games/g2/finish')).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Evet, bitir' }))
+    await waitFor(() => {
+      expect(calls.some((c) => c.path === '/games/g2/finish')).toBe(true)
+    })
+  })
+
+  it('oturum açıkken bitirme session_open hatasını çevirir', async () => {
+    mockApi({
+      'GET /me': () => ME,
+      [`GET ${Q}`]: () => makeQuiz({ open_game_id: 'g2' }),
+      [`GET ${Q}/games`]: () => [{ ...GAME, id: 'g2', status: 'open', finished_at: null, winner: null }],
+      'POST /games/g2/finish': () => {
+        throw new ApiError('session_open', 409)
+      },
+    })
+    const user = userEvent.setup()
+    renderStudio(`/studio/quizzes/${QUIZ_ID}/games`)
+    await user.click(await screen.findByRole('button', { name: 'Bitir' }))
+    await user.click(screen.getByRole('button', { name: 'Evet, bitir' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+  })
+})
+
+describe('quiz ayarları', () => {
+  it('silme başlık yazdırır; eşleşince DELETE confirm_title ile gider ve kütüphaneye döner', async () => {
+    const calls = mockApi({
+      'GET /me': () => ME,
+      'GET /themes': () => [],
+      'GET /media': () => ({ items: [], next_cursor: null }),
+      [`GET ${Q}`]: () => makeQuiz(),
+      [`DELETE ${Q}`]: () => ({}),
+      'GET /quizzes': () => ({ items: [], next_cursor: null }),
+    })
+    const user = userEvent.setup()
+    const { router } = renderStudio(`/studio/quizzes/${QUIZ_ID}/settings`)
+    const input = await screen.findByLabelText('Onaylamak için quiz başlığını yazın: Okullar Quizi')
+    const del = screen.getByRole('button', { name: 'Kalıcı olarak sil' })
+    expect(del).toBeDisabled()
+    await user.type(input, 'Okullar Quizi')
+    await user.click(del)
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/studio/quizzes')
+    })
+    expect(calls.find((c) => c.method === 'DELETE')?.body).toEqual({ confirm_title: 'Okullar Quizi' })
+  })
+
+  it('açık oyunu olan quiz silinemez (alan kapalı)', async () => {
+    mockApi({
+      'GET /me': () => ME,
+      'GET /themes': () => [],
+      'GET /media': () => ({ items: [], next_cursor: null }),
+      [`GET ${Q}`]: () => makeQuiz({ open_game_id: 'g1' }),
+    })
+    renderStudio(`/studio/quizzes/${QUIZ_ID}/settings`)
+    expect(await screen.findByLabelText(/Onaylamak için quiz başlığını yazın/)).toBeDisabled()
+  })
+})
+
+describe('CSV içe aktarma', () => {
+  it('önizleme quiz uçuna yüklenir ve rapor gösterilir', async () => {
+    mockApi({
+      'GET /me': () => ME,
+      [`GET ${Q}`]: () => makeQuiz(),
+      [`GET ${Q}/questions`]: () => [makeQuestion('q1', 'Soru')],
+    })
+    vi.mocked(client.apiUpload).mockResolvedValue({ valid_count: 2, error_count: 0, errors: [] })
+    const user = userEvent.setup()
+    renderStudio(`/studio/quizzes/${QUIZ_ID}`)
+    await user.click(await screen.findByRole('button', { name: "CSV'den içe aktar" }))
+    await user.upload(screen.getByLabelText('CSV dosyası'), new File(['a'], 'sorular.csv', { type: 'text/csv' }))
+    await user.click(screen.getByRole('button', { name: 'Önizle' }))
+    await waitFor(() => {
+      expect(client.apiUpload).toHaveBeenCalledWith(`${Q}/questions/import`, expect.any(FormData), { auth: 'admin', query: { mode: 'preview' } })
+    })
+    expect(await screen.findByText('Hata yok: 2 soru içe aktarılabilir.')).toBeInTheDocument()
+  })
+})

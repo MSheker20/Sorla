@@ -398,31 +398,6 @@ export interface DisplayKeyCreated {
   display_url: string
 }
 
-// ---- Stüdyo: oturumlar, host oturumları, cihazlar (PC §8.3, §8.4, §8.8) ----
-
-export interface SessionSummary {
-  id: Uuid
-  stage_id: Uuid
-  status: string
-  started_at: Timestamp
-  ended_at: Timestamp | null
-  question_count: number
-}
-
-export interface HostSessionInfo {
-  id: Uuid
-  label: string | null
-  created_at: Timestamp
-  last_seen_at: Timestamp
-  expires_at: Timestamp
-}
-
-export interface TeamDevice {
-  id: Uuid
-  label: string | null
-  last_seen_at: Timestamp
-}
-
 // ---- Zarf ----
 
 export interface ApiSuccess<T> {
@@ -438,7 +413,6 @@ export type ApiEnvelope<T> = ApiSuccess<T> | ApiFailure
 // ---- Stüdyo / yönetici (backend/internal/controllers/{admin,studio_dto}.go) ----
 
 export type AnswerMode = 'players' | 'host' | 'both'
-export type CompetitionStatus = 'draft' | 'ready' | 'live' | 'finished' | 'archived'
 
 export interface AdminUser {
   id: Uuid
@@ -460,53 +434,62 @@ export interface AdminTokenResponse {
   expires_at: Timestamp
 }
 
-export interface CompetitionListItem {
+// ---- Quiz (PC §8.3) ----
+
+export type JoinMode = 'open' | 'teams'
+
+export interface QuizListItem {
   id: Uuid
   title: LocalizedText
-  status: CompetitionStatus
-  updated_at: Timestamp
-  stage_count: number
+  cover_url: string | null
+  question_count: number
   team_count: number
+  last_played_at: Timestamp | null
+  open_game_id: Uuid | null
+  updated_at: Timestamp
 }
 
-export interface CompetitionPage {
-  items: CompetitionListItem[]
+export interface QuizPage {
+  items: QuizListItem[]
   next_cursor: string | null
 }
 
-export interface Competition {
+export interface Quiz {
   id: Uuid
   title: LocalizedText
   description: LocalizedText
-  status: CompetitionStatus
   content_locales: Locale[]
   default_locale: Locale
   answer_mode: AnswerMode
   players_enabled: boolean
+  default_join_mode: JoinMode
   theme_id: Uuid | null
-  host_pin_set: boolean
-  host_pin_set_at: Timestamp | null
-  created_by: Uuid | null
+  cover_asset_id: Uuid | null
+  question_count: number
+  team_count: number
+  open_game_id: Uuid | null
+  last_played_at: Timestamp | null
+  missing_default_count: number
   created_at: Timestamp
   updated_at: Timestamp
-  /** Yalnız PATCH yanıtında. */
-  missing_default_count?: number
 }
 
-export interface CompetitionInput {
-  /** `null` yerleşik temaya döner; yalnız değişince gönderilir. */
-  theme_id?: Uuid | null
+export interface QuizInput {
   title: LocalizedText
   description?: LocalizedText
   content_locales: Locale[]
   default_locale: Locale
   answer_mode?: AnswerMode
   players_enabled?: boolean
+  default_join_mode?: JoinMode
+  /** PATCH'te `null` temayı (yerleşik), `cover_asset_id: null` kapağı temizler. */
+  theme_id?: Uuid | null
+  cover_asset_id?: Uuid | null
 }
 
-export type CompetitionPatchInput = Partial<CompetitionInput>
+export type QuizPatchInput = Partial<QuizInput>
 
-export type ReadinessRefType = 'competition' | 'stage' | 'team' | 'question' | 'option'
+export type ReadinessRefType = 'quiz' | 'question' | 'option' | 'team'
 
 export interface ReadinessIssue {
   code: string
@@ -521,43 +504,13 @@ export interface ReadinessReport {
   warnings: ReadinessIssue[]
 }
 
-// ---- Stüdyo içerik: etap, grup, soru (backend/internal/controllers/studio_dto.go) ----
+// ---- Hazır gruplar ve sorular (PC §8.4, §8.5) ----
 
-export type StageStatus = 'pending' | 'live' | 'completed'
-
-export interface Stage {
+/** Yönetici ucundaki hazır grup: `join_code` yalnız stüdyoda görünür (PC §3.6). */
+export interface QuizTeam {
   id: Uuid
-  competition_id: Uuid
+  quiz_id: Uuid
   position: number
-  title: LocalizedText
-  /** null: yarışmadan miras. */
-  answer_mode: AnswerMode | null
-  scoring_rule: string
-  /** null: bu etaptan ilerleme yok. */
-  advance_count: number | null
-  carry_points: boolean
-  status: StageStatus
-  completed_at: Timestamp | null
-  question_count: number
-  team_count: number
-  created_at: Timestamp
-  updated_at: Timestamp
-}
-
-export interface StageInput {
-  title: LocalizedText
-  answer_mode?: AnswerMode | null
-  scoring_rule?: string
-  advance_count?: number | null
-  carry_points?: boolean
-}
-
-export type StagePatchInput = Partial<StageInput>
-
-/** Yönetici ucundaki grup: `join_code` yalnız stüdyoda görünür (PC §3.6). */
-export interface Team {
-  id: Uuid
-  competition_id: Uuid
   name: LocalizedText
   color: string
   shape: string
@@ -565,8 +518,6 @@ export interface Team {
   logo_asset_id: Uuid | null
   join_code: string
   join_code_rotated_at: Timestamp
-  /** Yalnız `GET /competitions/:id/teams` ve grup yazma yanıtlarında. */
-  device_count?: number
   created_at: Timestamp
   updated_at: Timestamp
 }
@@ -580,31 +531,6 @@ export interface TeamInput {
 
 export type TeamPatchInput = Partial<TeamInput>
 
-export type StageTeamStatus = 'active' | 'withdrawn' | 'advanced' | 'eliminated'
-
-export interface StageTeam {
-  id: Uuid
-  stage_id: Uuid
-  team_id: Uuid
-  position: number
-  status: StageTeamStatus
-  entry: 'manual' | 'advanced'
-  final_rank: number | null
-  team: Team
-}
-
-/** POST /stages/:id/teams/:teamId/withdraw yanıtı: dar DTO (join_code/logo yok; PC §8.4). */
-export interface StageTeamWithdrawn {
-  id: Uuid
-  stage_id: Uuid
-  team_id: Uuid
-  position: number
-  status: StageTeamStatus
-  withdrawn_at: Timestamp | null
-  withdraw_reason: string | null
-  withdrawn_by: string | null
-}
-
 export interface QuestionOption {
   id: Uuid
   position: number
@@ -616,7 +542,7 @@ export interface QuestionOption {
 
 export interface Question {
   id: Uuid
-  stage_id: Uuid
+  quiz_id: Uuid
   position: number
   type: string
   text: LocalizedText
@@ -627,7 +553,6 @@ export interface Question {
   answer_mode: AnswerMode | null
   audio_asset_id: Uuid | null
   image_asset_id: Uuid | null
-  played: boolean
   options: QuestionOption[]
   created_at: Timestamp
   updated_at: Timestamp
@@ -652,6 +577,106 @@ export interface QuestionInput {
   audio_asset_id?: Uuid | null
   image_asset_id?: Uuid | null
   options: QuestionOptionInput[]
+  /** Yalnız POST: verilirse o sorunun hemen arkasına eklenir. */
+  after_question_id?: Uuid
+}
+
+// ---- Oyun (PC §8.3) ----
+
+export type GameStatus = 'open' | 'finished'
+
+export interface GameListItem {
+  id: Uuid
+  join_mode: JoinMode
+  status: GameStatus
+  started_at: Timestamp
+  finished_at: Timestamp | null
+  team_count: number
+  stage_count: number
+  winner: { name: LocalizedText } | null
+}
+
+export interface Game {
+  id: Uuid
+  quiz_id: Uuid
+  join_mode: JoinMode
+  status: GameStatus
+  pin: string | null
+  title: LocalizedText
+  started_at: Timestamp
+  finished_at: Timestamp | null
+}
+
+/** Etap planı satırı (Oyna diyaloğu, PC §3.5). */
+export interface StagePlanInput {
+  title: LocalizedText
+  question_count: number
+  advance_count?: number | null
+  carry_points?: boolean
+}
+
+export interface OpenGameInput {
+  join_mode: JoinMode
+  stages?: StagePlanInput[]
+  team_ids?: Uuid[]
+  host_label?: string
+  request_id: string
+}
+
+/** `host_token` yalnız ilk yanıtta döner; aynı `request_id` tekrarında null. */
+export interface OpenGameResult {
+  game: Game
+  host_token: string | null
+  host_expires_at: Timestamp
+}
+
+export interface GameStageInfo {
+  id: Uuid
+  position: number
+  title: LocalizedText
+  status: string
+  advance_count: number | null
+  carry_points: boolean
+  question_count: number
+}
+
+/** GET /games/:id (PC §8.3). */
+export interface GameDetail {
+  id: Uuid
+  quiz_id: Uuid
+  join_mode: JoinMode
+  status: GameStatus
+  pin: string | null
+  title: LocalizedText
+  stages: GameStageInfo[]
+  team_count: number
+  started_at: Timestamp
+  finished_at: Timestamp | null
+  open_session_id: Uuid | null
+}
+
+export interface HostSessionCreated {
+  host_token: string
+  expires_at: Timestamp
+}
+
+export interface HostSessionInfo {
+  id: Uuid
+  label: string | null
+  origin: string
+  created_at: Timestamp
+  last_seen_at: Timestamp
+  expires_at: Timestamp
+  connected: boolean
+}
+
+export interface SessionSummary {
+  id: Uuid
+  stage_id: Uuid
+  status: string
+  started_at: Timestamp
+  ended_at: Timestamp | null
+  question_count: number
 }
 
 // ---- Soru CSV içe aktarma ve sonuçlar (PC §8.5, §8.12) ----
@@ -690,7 +715,7 @@ export interface StageResult {
   tie_resolution: unknown
 }
 
-export interface CompetitionResults {
+export interface GameResults {
   stages: StageResult[]
 }
 

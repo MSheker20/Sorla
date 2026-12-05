@@ -1,0 +1,175 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { ApiError } from '@/api/client'
+import { clearSession, setSession } from '@/api/session'
+import type { MediaAsset, Question } from '@/api/types'
+
+import { ME, QUIZ_ID, makeMedia, makeQuestion, makeQuiz, mockApi, renderStudio, type Call } from './studioTestUtils'
+
+vi.mock('@/api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/client')>()
+  return { ...actual, apiRequest: vi.fn(), apiUpload: vi.fn(), apiDownload: vi.fn(), saveBlob: vi.fn() }
+})
+
+const URL = `/studio/quizzes/${QUIZ_ID}`
+let questions: Question[]
+let media: MediaAsset[]
+
+function setup(extra: Record<string, (c: Call) => unknown> = {}): Call[] {
+  return mockApi({
+    'GET /me': () => ME,
+    [`GET /quizzes/${QUIZ_ID}`]: () => makeQuiz({ question_count: questions.length }),
+    [`GET /quizzes/${QUIZ_ID}/questions`]: () => questions,
+    'GET /media': () => ({ items: media, next_cursor: null }),
+    ...extra,
+  })
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  setSession('admin', 'tok')
+  questions = [makeQuestion('q1', 'Başkent?', { position: 0 }), makeQuestion('q2', 'Nehir?', { position: 1 }), makeQuestion('q3', 'Dağ?', { position: 2 })]
+  media = [makeMedia('img-1', 'image', 'Logo'), makeMedia('aud-1', 'audio', 'Gong')]
+})
+afterEach(() => {
+  clearSession('admin')
+})
+
+const strip = (): HTMLElement => screen.getByRole('list', { name: 'Sorular' })
+
+describe('quiz editörü', () => {
+  it('soru şeridini gösterir; ilk soru seçili açılır; eksik varsayılan metin ⚠ alır', async () => {
+    questions = [makeQuestion('q1', 'Başkent?'), makeQuestion('q2', '')]
+    setup()
+    renderStudio(URL)
+    expect(await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')).toHaveValue('Başkent?')
+    const items = within(strip()).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(within(items[1] as HTMLElement).getByRole('img', { name: 'Eksik soru' })).toBeInTheDocument()
+    expect(within(items[0] as HTMLElement).queryByRole('img', { name: 'Eksik soru' })).not.toBeInTheDocument()
+  })
+
+  it('"Şimdi kaydet" PUT gönderir; medya kimlikleri ve şık kimlikleri geri gider', async () => {
+    const calls = setup({ 'PUT /questions/q1': () => questions[0] })
+    const user = userEvent.setup()
+    renderStudio(URL)
+    const text = await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')
+    await user.type(text, ' Evet')
+    await user.click(screen.getByRole('button', { name: 'Seç: Soru sesi' }))
+    await user.click(await screen.findByRole('button', { name: 'Dosyayı seç: Gong' }))
+    await user.click(screen.getByRole('button', { name: 'Şimdi kaydet' }))
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === 'PUT')).toBe(true)
+    })
+    const body = calls.find((c) => c.method === 'PUT')?.body as { text: { tr: string }; audio_asset_id: string; options: { id: string; is_correct: boolean }[] }
+    expect(body.text.tr).toBe('Başkent? Evet')
+    expect(body.audio_asset_id).toBe('aud-1')
+    expect(body.options.map((o) => o.id)).toEqual(['o1', 'o2'])
+    expect(body.options.map((o) => o.is_correct)).toEqual([false, true])
+  })
+
+  it('başka soruya geçince bekleyen değişiklik otomatik yazılır (PUT)', async () => {
+    const calls = setup({ 'PUT /questions/q1': () => questions[0] })
+    const user = userEvent.setup()
+    renderStudio(URL)
+    await user.type(await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)'), '!')
+    await user.click(screen.getByRole('button', { name: /2\. soru: Nehir\?/ }))
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === 'PUT' && c.path === '/questions/q1')).toBe(true)
+    })
+    expect(await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')).toHaveValue('Nehir?')
+  })
+
+  it('geçersiz (boş) metin kaydedilmez ve uyarı gösterilir', async () => {
+    const calls = setup()
+    const user = userEvent.setup()
+    renderStudio(URL)
+    const text = await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')
+    await user.clear(text)
+    expect(screen.getByText('Kayıt için eksik alanları tamamlayın')).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+  })
+
+  it('kayıt hatası "Kaydedilemedi" ve yeniden dene gösterir', async () => {
+    setup({
+      'PUT /questions/q1': () => {
+        throw new ApiError('option_count', 400)
+      },
+    })
+    const user = userEvent.setup()
+    renderStudio(URL)
+    await user.type(await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)'), '!')
+    await user.click(screen.getByRole('button', { name: 'Şimdi kaydet' }))
+    expect(await screen.findByText('Kaydedilemedi')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Yeniden dene' })).toBeInTheDocument()
+  })
+
+  it('yukarı/aşağı düğmeleri tam sıra listesiyle PUT /order gönderir', async () => {
+    const calls = setup({ [`PUT /quizzes/${QUIZ_ID}/questions/order`]: () => [questions[1], questions[0], questions[2]] })
+    const user = userEvent.setup()
+    renderStudio(URL)
+    await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')
+    await user.click(screen.getByRole('button', { name: '1. soruyu aşağı taşı' }))
+    await waitFor(() => {
+      expect(calls.find((c) => c.path.endsWith('/order'))?.body).toEqual({ question_ids: ['q2', 'q1', 'q3'] })
+    })
+    expect(screen.getByRole('button', { name: '1. soruyu yukarı taşı' })).toBeDisabled()
+  })
+
+  it('sürükle-bırak sırayı değiştirir', async () => {
+    const calls = setup({ [`PUT /quizzes/${QUIZ_ID}/questions/order`]: () => questions })
+    renderStudio(URL)
+    await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')
+    const items = within(strip()).getAllByRole('listitem')
+    const data: Record<string, string> = {}
+    const dataTransfer = { effectAllowed: '', setData: (k: string, v: string) => (data[k] = v), getData: (k: string) => data[k] ?? '' }
+    const { fireEvent } = await import('@testing-library/react')
+    fireEvent.dragStart(items[2] as HTMLElement, { dataTransfer })
+    fireEvent.dragOver(items[0] as HTMLElement, { dataTransfer })
+    fireEvent.drop(items[0] as HTMLElement, { dataTransfer })
+    await waitFor(() => {
+      expect(calls.find((c) => c.path.endsWith('/order'))?.body).toEqual({ question_ids: ['q3', 'q1', 'q2'] })
+    })
+  })
+
+  it('yeni soru geçerli olunca after_question_id ile POST edilir', async () => {
+    const created = makeQuestion('q9', 'Yeni soru?')
+    const calls = setup({ [`POST /quizzes/${QUIZ_ID}/questions`]: () => created })
+    const user = userEvent.setup()
+    renderStudio(URL)
+    await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')
+    await user.click(screen.getByRole('button', { name: 'Soru ekle' }))
+    await user.type(screen.getByLabelText('Soru metni (Türkçe) (zorunlu)'), 'Yeni soru?')
+    await user.type(screen.getByLabelText('Şık A (Türkçe) (zorunlu)'), 'Bir')
+    await user.type(screen.getByLabelText('Şık B (Türkçe) (zorunlu)'), 'İki')
+    await user.click(screen.getByRole('button', { name: 'Şimdi kaydet' }))
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === 'POST')).toBe(true)
+    })
+    const body = calls.find((c) => c.method === 'POST')?.body as { after_question_id: string; text: { tr: string }; options: { is_correct: boolean }[] }
+    expect(body.after_question_id).toBe('q1')
+    expect(body.text.tr).toBe('Yeni soru?')
+    expect(body.options.filter((o) => o.is_correct)).toHaveLength(1)
+  })
+
+  it('soru silme onay ister ve DELETE gönderir', async () => {
+    const calls = setup({ 'DELETE /questions/q1': () => ({}) })
+    const user = userEvent.setup()
+    renderStudio(URL)
+    await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')
+    await user.click(screen.getByRole('button', { name: 'Sil' }))
+    await user.click(screen.getByRole('button', { name: 'Evet, sil' }))
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === 'DELETE' && c.path === '/questions/q1')).toBe(true)
+    })
+  })
+
+  it('açık oyun varsa bilgi bandı gösterilir', async () => {
+    setup({ [`GET /quizzes/${QUIZ_ID}`]: () => makeQuiz({ open_game_id: 'g1' }) })
+    renderStudio(URL)
+    expect(await screen.findByText(/açık bir oyunu var/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Devam' })).toBeInTheDocument()
+  })
+})

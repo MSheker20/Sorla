@@ -59,8 +59,8 @@ describe('çoğul biçimleri', () => {
       ['host:question.points', '1 point', '2 points'],
       ['host:reasons.tie_incomplete', 'Pick exactly 1 team from the tie.', 'Pick exactly 2 teams from the tie.'],
       ['studio:import.commit', 'Import (1 question)', 'Import (2 questions)'],
-      ['studio:theme.usage', 'Used by 1 competition', 'Used by 2 competitions'],
-      ['studio:readiness.problems_title', '1 problem blocks the competition from being ready', '2 problems block the competition from being ready'],
+      ['studio:theme.usage', 'Used by 1 quiz', 'Used by 2 quizzes'],
+      ['studio:readiness.problems_title', '1 problem blocks the game from opening', '2 problems block the game from opening'],
     ]
     for (const [key, one, other] of cases) {
       expect(tr(key, { count: 1 }), key).toBe(one)

@@ -1,0 +1,308 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useRef, useState, type JSX, type KeyboardEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { isApiError } from '@/api/client'
+import type { Question, Quiz } from '@/api/types'
+
+import { ConfirmInline } from './ConfirmInline'
+import { moveId, moveTo, truncate } from './contentLogic'
+import { ErrorAlert } from './ErrorAlert'
+import { errorText } from './errorText'
+import { ImportPanel } from './ImportPanel'
+import { QuestionEditor } from './QuestionEditor'
+import { QuizFrame } from './QuizFrame'
+import { deleteQuestion, duplicateQuestion, invalidateContent, listQuestions, reorderQuestions, studioKeys } from './studioApi'
+import { resolveText } from './studioLogic'
+import { useToast } from './toastContext'
+import { btnPrimary, btnSecondary, errorCls, helpCls, panelCls } from './ui'
+
+/** Rota: /studio/quizzes/:quizId — Kahoot tarzı editör (soru şeridi + slayt + ayarlar; DESIGN §5.4). */
+export default function QuizEditorPage(): JSX.Element {
+  return <QuizFrame wide>{(q) => <EditorView quiz={q} />}</QuizFrame>
+}
+
+/** `id` boşsa kaydedilmemiş yeni soru taslağı; `key` editörün kimliğidir (ilk kayıtta sökülmemesi için sabit kalır). */
+interface Selection {
+  key: string
+  id: string | null
+  afterId?: string
+}
+
+let draftSeq = 0
+
+function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
+  const { t, i18n } = useTranslation('studio')
+  const qc = useQueryClient()
+  const notify = useToast()
+  const query = useQuery({ queryKey: studioKeys.questions(quiz.id), queryFn: () => listQuestions(quiz.id), retry: false })
+  const [sel, setSel] = useState<Selection | null>(null)
+  const [importing, setImporting] = useState(false)
+  const [announce, setAnnounce] = useState('')
+  const dragId = useRef<string | null>(null)
+  const questions = query.data ?? []
+  const def = quiz.default_locale
+  const textOf = (q: Question): string => resolveText(q.text, [i18n.language, def]) || t('question.untitled')
+  const first = questions[0]
+  const current: Selection | null = sel ?? (first !== undefined ? { key: first.id, id: first.id } : null)
+  const currentQuestion = current !== null && current.id !== null ? questions.find((q) => q.id === current.id) : undefined
+  const index = currentQuestion !== undefined ? questions.indexOf(currentQuestion) : -1
+
+  const reorder = useMutation({
+    mutationFn: (ids: string[]) => reorderQuestions(quiz.id, ids),
+    onSuccess: async (rows) => {
+      qc.setQueryData(studioKeys.questions(quiz.id), rows)
+      await invalidateContent(qc, quiz.id, [])
+    },
+    onError: async () => {
+      await qc.invalidateQueries({ queryKey: studioKeys.questions(quiz.id) })
+    },
+  })
+  const duplicate = useMutation({
+    mutationFn: (q: Question) => duplicateQuestion(q.id),
+    onSuccess: async (copy) => {
+      notify(t('question.duplicated'))
+      await invalidateContent(qc, quiz.id, [studioKeys.questions(quiz.id)])
+      setSel({ key: copy.id, id: copy.id })
+    },
+  })
+  const remove = useMutation({
+    mutationFn: (q: Question) => deleteQuestion(q.id),
+    onSuccess: async (_r, q) => {
+      notify(t('question.deleted'))
+      const i = questions.findIndex((x) => x.id === q.id)
+      const next = questions[i + 1] ?? questions[i - 1]
+      setSel(next !== undefined ? { key: next.id, id: next.id } : null)
+      await invalidateContent(qc, quiz.id, [studioKeys.questions(quiz.id)])
+    },
+    onError: async () => {
+      await qc.invalidateQueries({ queryKey: studioKeys.questions(quiz.id) })
+    },
+  })
+  const busy = reorder.isPending || duplicate.isPending || remove.isPending
+
+  const select = (q: Question): void => {
+    setSel({ key: q.id, id: q.id })
+  }
+  const addAfter = (): void => {
+    draftSeq += 1
+    setSel({ key: `draft-${String(draftSeq)}`, id: null, ...(currentQuestion !== undefined ? { afterId: currentQuestion.id } : {}) })
+  }
+  const apply = (next: string[] | null, id: string): void => {
+    if (next === null || reorder.isPending) return
+    setAnnounce(t('question.moved', { position: next.indexOf(id) + 1, total: next.length }))
+    reorder.mutate(next)
+  }
+  const move = (q: Question, dir: -1 | 1): void => {
+    apply(
+      moveId(
+        questions.map((x) => x.id),
+        q.id,
+        dir,
+      ),
+      q.id,
+    )
+  }
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault()
+      addAfter()
+    } else if (e.altKey && (e.code === 'ArrowUp' || e.code === 'ArrowDown') && currentQuestion !== undefined) {
+      e.preventDefault()
+      const dir = e.code === 'ArrowUp' ? -1 : 1
+      if (e.shiftKey) move(currentQuestion, dir)
+      else {
+        const other = questions[index + dir]
+        if (other !== undefined) select(other)
+      }
+    } else if (e.altKey && e.code === 'KeyD' && currentQuestion !== undefined && !busy) {
+      e.preventDefault()
+      duplicate.mutate(currentQuestion)
+    }
+  }
+
+  if (query.isPending) {
+    return (
+      <p role="status" className="text-ink-muted">
+        {t('status.loading')}
+      </p>
+    )
+  }
+  if (query.isError) {
+    return (
+      <div role="alert" className="flex flex-col items-start gap-3">
+        <p className={errorCls}>{errorText(i18n, isApiError(query.error) ? query.error.code : 'unknown')}</p>
+        <button
+          type="button"
+          className={btnSecondary}
+          onClick={() => {
+            void query.refetch()
+          }}
+        >
+          {t('status.retry')}
+        </button>
+      </div>
+    )
+  }
+
+  const warn = (q: Question): boolean => (q.text[def] ?? '').trim() === '' || q.options.some((o) => (o.text[def] ?? '').trim() === '')
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]" onKeyDown={onKeyDown}>
+      <div aria-live="polite" className="sr-only">
+        {announce}
+      </div>
+      <div className="flex min-w-0 flex-col gap-3">
+        <ErrorAlert error={reorder.error ?? duplicate.error ?? remove.error} />
+        <ol aria-label={t('question.list')} className="flex max-h-[70dvh] flex-col gap-2 overflow-y-auto">
+          {questions.map((q, i) => (
+            <li
+              key={q.id}
+              draggable
+              className={`flex items-stretch gap-1 rounded-2 border-(length:--bw-2) bg-paper ${current?.id === q.id ? 'border-ink' : 'border-line'}`}
+              onDragStart={(e) => {
+                dragId.current = q.id
+                e.dataTransfer.effectAllowed = 'move'
+              }}
+              onDragOver={(e) => {
+                e.preventDefault()
+              }}
+              onDrop={(e) => {
+                e.preventDefault()
+                const id = dragId.current
+                dragId.current = null
+                if (id !== null)
+                  apply(
+                    moveTo(
+                      questions.map((x) => x.id),
+                      id,
+                      i,
+                    ),
+                    id,
+                  )
+              }}
+            >
+              <button
+                type="button"
+                className="flex min-h-14 min-w-0 flex-1 flex-col items-start gap-1 rounded-1 p-2 text-left hover:bg-paper-2"
+                aria-current={current?.id === q.id ? 'true' : undefined}
+                aria-label={t('editor.strip_item', { n: i + 1, text: textOf(q) })}
+                onClick={() => {
+                  select(q)
+                }}
+              >
+                <span className="font-mono text-xs font-bold text-ink-muted">
+                  {i + 1}
+                  {warn(q) && (
+                    <span className="ml-2 text-warn" role="img" aria-label={t('editor.incomplete')}>
+                      ⚠
+                    </span>
+                  )}
+                </span>
+                <span className="w-full text-sm font-semibold break-words">{truncate(textOf(q), 60)}</span>
+              </button>
+              <div className="flex flex-col justify-center">
+                <button
+                  type="button"
+                  className="min-h-7 min-w-8 rounded-1 text-sm hover:bg-paper-2 disabled:opacity-40"
+                  disabled={i === 0 || busy}
+                  aria-label={t('question.move_up', { n: i + 1 })}
+                  onClick={() => {
+                    move(q, -1)
+                  }}
+                >
+                  <span aria-hidden="true">↑</span>
+                </button>
+                <button
+                  type="button"
+                  className="min-h-7 min-w-8 rounded-1 text-sm hover:bg-paper-2 disabled:opacity-40"
+                  disabled={i === questions.length - 1 || busy}
+                  aria-label={t('question.move_down', { n: i + 1 })}
+                  onClick={() => {
+                    move(q, 1)
+                  }}
+                >
+                  <span aria-hidden="true">↓</span>
+                </button>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <div className="flex flex-col gap-2">
+          <button type="button" className={btnPrimary} aria-keyshortcuts="Control+Enter" onClick={addAfter}>
+            {t('question.add')}
+          </button>
+          <button
+            type="button"
+            className={btnSecondary}
+            aria-expanded={importing}
+            onClick={() => {
+              setImporting((v) => !v)
+            }}
+          >
+            {t('import.open')}
+          </button>
+        </div>
+        <p className={helpCls}>{t('editor.keys_hint')}</p>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-5">
+        {importing && (
+          <ImportPanel
+            quiz={quiz}
+            onClose={() => {
+              setImporting(false)
+            }}
+          />
+        )}
+        {current !== null && (current.id === null || currentQuestion !== undefined) ? (
+          <QuestionEditor
+            key={current.key}
+            quiz={quiz}
+            {...(currentQuestion !== undefined ? { question: currentQuestion } : {})}
+            {...(current.afterId !== undefined ? { afterId: current.afterId } : {})}
+            onSaved={(saved, created) => {
+              if (created) setSel((s) => (s?.key === current.key ? { key: current.key, id: saved.id } : s))
+            }}
+            actions={({ dirty }) => (
+              <>
+                <button
+                  type="button"
+                  className={btnSecondary}
+                  disabled={busy || dirty || currentQuestion === undefined}
+                  aria-keyshortcuts="Alt+D"
+                  onClick={() => {
+                    if (currentQuestion !== undefined) duplicate.mutate(currentQuestion)
+                  }}
+                >
+                  {t('question.duplicate')}
+                </button>
+                <ConfirmInline
+                  label={t('editor.delete')}
+                  message={t('question.delete_confirm', { n: index + 1 })}
+                  confirmLabel={t('question.delete_yes')}
+                  pending={remove.isPending}
+                  disabled={currentQuestion === undefined}
+                  onConfirm={() => {
+                    if (currentQuestion !== undefined) remove.mutate(currentQuestion)
+                  }}
+                />
+              </>
+            )}
+          />
+        ) : (
+          <div className={`${panelCls} flex max-w-2xl flex-col gap-3`}>
+            <p className="font-semibold">{t('question.empty_title')}</p>
+            <p className={helpCls}>{t('question.empty_help')}</p>
+            <div>
+              <button type="button" className={btnPrimary} onClick={addAfter}>
+                {t('question.add')}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

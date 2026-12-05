@@ -3,7 +3,7 @@ import { useId, useRef, useState, type ChangeEvent, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
-import type { Competition, ImportErrorRow, ImportReport, Stage } from '@/api/types'
+import type { ImportErrorRow, ImportReport, Quiz } from '@/api/types'
 
 import { errorText } from './errorText'
 import { checkImportFile, IMPORT_MAX_BYTES } from './importLogic'
@@ -45,16 +45,8 @@ function ErrorTable({ errors }: { errors: ImportErrorRow[] }): JSX.Element {
   )
 }
 
-/** Etap için CSV içe aktarma: dosya seç → önizle → (hata yoksa) içe aktar. */
-export function ImportPanel({
-  competition: c,
-  stage,
-  onClose,
-}: {
-  competition: Competition
-  stage: Stage
-  onClose: () => void
-}): JSX.Element {
+/** Quiz için CSV içe aktarma: dosya seç → önizle → (hata yoksa) içe aktar. */
+export function ImportPanel({ quiz, onClose }: { quiz: Quiz; onClose: () => void }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const qc = useQueryClient()
   const uid = useId()
@@ -103,13 +95,13 @@ export function ImportPanel({
         if (kind === 'preview') {
           setDone(null)
           setRejected(false)
-          setReport(await importQuestions(stage.id, file, 'preview'))
+          setReport(await importQuestions(quiz.id, file, 'preview'))
         } else {
-          const res = await importQuestions(stage.id, file, 'commit')
+          const res = await importQuestions(quiz.id, file, 'commit')
           setReport(res)
           setRejected(false)
           setDone(res.imported_count ?? res.valid_count)
-          await invalidateContent(qc, c.id, [studioKeys.questions(stage.id), studioKeys.stages(c.id)])
+          await invalidateContent(qc, quiz.id, [studioKeys.questions(quiz.id)])
         }
       }
     } catch (err) {

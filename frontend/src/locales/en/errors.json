@@ -95,5 +95,17 @@
   "media_in_use": "This file is in use and cannot be deleted.",
   "storage_full": "Storage is full.",
   "image_too_large_dimensions": "The image dimensions are outside the allowed range.",
-  "corrupt_file": "The file is corrupt or cannot be read."
+  "corrupt_file": "The file is corrupt or cannot be read.",
+  "game_open": "This quiz already has an open game.",
+  "game_finished": "This game has finished.",
+  "quiz_not_ready": "The quiz is not ready to open a game; fix the readiness problems.",
+  "stages_not_allowed": "A stage plan cannot be used with open join.",
+  "advance_without_next_stage": "The last stage cannot advance teams.",
+  "team_already_in_game": "This team is already in the game.",
+  "team_name_taken": "That team name is taken.",
+  "game_full": "The game is full.",
+  "game_not_joinable": "This game cannot be joined right now.",
+  "no_open_game": "There is no open game.",
+  "team_not_in_game": "The team is not in this game.",
+  "invalid_ticket": "The link is invalid or has expired."
 }

@@ -3,7 +3,7 @@ import { useRef, useState, type JSX, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
-import type { Competition, Team } from '@/api/types'
+import type { Quiz, QuizTeam } from '@/api/types'
 
 import {
   MAX_TEAM_NAME,
@@ -23,20 +23,20 @@ import { createTeam, invalidateContent, patchTeam, studioKeys } from './studioAp
 import { btnPrimary, btnSecondary, errorCls } from './ui'
 
 interface TeamFormProps {
-  competition: Competition
+  quiz: Quiz
   /** Yoksa yeni grup oluşturulur. */
-  team?: Team
+  team?: QuizTeam
   existingCount: number
-  onDone: (saved: Team) => void
+  onDone: (saved: QuizTeam) => void
   onCancel: () => void
 }
 
-/** Grup oluştur/düzenle: ad (çok dilli) ve kimlik (renk + şekil + dolgu). Logo bu parçada yoktur. */
-export function TeamForm({ competition, team, existingCount, onDone, onCancel }: TeamFormProps): JSX.Element {
+/** Grup oluştur/düzenle: ad (çok dilli) ve kimlik (renk + şekil + dolgu). Logo bu parçada yoktur (grup kartında kimlik damgası kullanılır). */
+export function TeamForm({ quiz, team, existingCount, onDone, onCancel }: TeamFormProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const qc = useQueryClient()
-  const locales = competition.content_locales
-  const def = competition.default_locale
+  const locales = quiz.content_locales
+  const def = quiz.default_locale
   const [values, setValues] = useState<TeamFormValues>(() => teamValues(team, existingCount))
   const [errors, setErrors] = useState<Errors>({})
   const submitting = useRef(false)
@@ -44,9 +44,9 @@ export function TeamForm({ competition, team, existingCount, onDone, onCancel }:
 
   const save = useMutation({
     mutationFn: (v: TeamFormValues) =>
-      team === undefined ? createTeam(competition.id, teamCreatePayload(v, locales)) : patchTeam(team.id, teamPatchPayload(v, locales, team)),
+      team === undefined ? createTeam(quiz.id, teamCreatePayload(v, locales)) : patchTeam(team.id, teamPatchPayload(v, locales, team)),
     onSuccess: async (saved) => {
-      await invalidateContent(qc, competition.id, [studioKeys.teams(competition.id), ['studio', 'stage-teams']])
+      await invalidateContent(qc, quiz.id, [studioKeys.teams(quiz.id)])
       onDone(saved)
     },
     onSettled: () => {

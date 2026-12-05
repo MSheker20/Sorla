@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
-import type { MediaAsset, Question, StudioTheme } from '@/api/types'
+import type { MediaAsset, StudioTheme } from '@/api/types'
 
-import { COMP_ID, ME, accessDefaults, makeCompetition, makeMedia, makeQuestion, makeStage, makeTheme, mockApi, renderStudio, type Call } from './studioTestUtils'
+import { ME, QUIZ_ID, makeMedia, makeQuiz, makeTheme, mockApi, renderStudio, type Call } from './studioTestUtils'
 
 vi.mock('@/api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/client')>()
@@ -49,7 +49,7 @@ describe('tema ekranı', () => {
     renderStudio('/studio/themes')
     const list = await screen.findByRole('list', { name: 'Tema listesi' })
     expect(within(list).getByText('Okul teması')).toBeInTheDocument()
-    expect(within(list).getByText(/2 yarışmada kullanılıyor/)).toBeInTheDocument()
+    expect(within(list).getByText(/2 quiz’de kullanılıyor/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Temalar' })).toBeInTheDocument()
   })
 
@@ -168,24 +168,18 @@ describe('tema ekranı', () => {
     const item = (await screen.findByText('Okul teması')).closest('li') as HTMLElement
     await user.click(within(item).getByRole('button', { name: 'Sil' }))
     await user.click(within(item).getByRole('button', { name: 'Evet, sil' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Bu tema 2 yarışmada kullanılıyor')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Bu tema 2 quiz’de kullanılıyor')
   })
 })
 
-describe('yarışma ayarlarında tema seçimi', () => {
-  const URL = `/studio/competitions/${COMP_ID}`
-  const comp = (): Record<string, (c: Call) => unknown> => ({
-    [`GET /competitions/${COMP_ID}`]: () => makeCompetition({ theme_id: 't1' }),
-    [`GET /competitions/${COMP_ID}/readiness`]: () => ({ ready: true, problems: [], warnings: [] }),
-    [`GET /competitions/${COMP_ID}/results`]: () => ({ stages: [] }),
-    ...accessDefaults(),
+describe('quiz ayarlarında tema seçimi', () => {
+  const URL = `/studio/quizzes/${QUIZ_ID}/settings`
+  const quizApi = (): Record<string, (c: Call) => unknown> => ({
+    [`GET /quizzes/${QUIZ_ID}`]: () => makeQuiz({ theme_id: 't1' }),
   })
 
-  it('seçili tema gösterilir; yalnız değişince theme_id gönderilir, varsayılana dönüş null yollar', async () => {
-    const calls = setup({
-      ...comp(),
-      [`PATCH /competitions/${COMP_ID}`]: (c) => makeCompetition({ theme_id: (c.body as { theme_id?: string | null }).theme_id ?? 't1' }),
-    })
+  it('seçili tema gösterilir; varsayılana dönüş theme_id: null yollar', async () => {
+    const calls = setup({ ...quizApi(), [`PATCH /quizzes/${QUIZ_ID}`]: () => makeQuiz() })
     const user = userEvent.setup()
     renderStudio(URL)
     const select = await screen.findByLabelText<HTMLSelectElement>('Tema')
@@ -193,20 +187,16 @@ describe('yarışma ayarlarında tema seçimi', () => {
       expect(within(select).getByRole('option', { name: 'Okul teması' })).toBeInTheDocument()
     })
     expect(select.value).toBe('t1')
-    // Değişiklik yok: gövdede theme_id yok.
-    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
-    await screen.findByText('Kaydedildi.')
-    expect(calls.filter((c) => c.method === 'PATCH')[0]?.body).not.toHaveProperty('theme_id')
     await user.selectOptions(select, '')
     await user.click(screen.getByRole('button', { name: 'Kaydet' }))
     await waitFor(() => {
-      expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(2)
+      expect(calls.some((c) => c.method === 'PATCH')).toBe(true)
     })
-    expect(calls.filter((c) => c.method === 'PATCH')[1]?.body).toHaveProperty('theme_id', null)
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toHaveProperty('theme_id', null)
   })
 
-  it('başka temaya geçiş theme_id ile gönderilir (aynı tema birden çok yarışmada seçilebilir)', async () => {
-    const calls = setup({ ...comp(), [`PATCH /competitions/${COMP_ID}`]: () => makeCompetition({ theme_id: 't2' }) })
+  it('başka temaya geçiş theme_id ile gönderilir (aynı tema birden çok quiz’de seçilebilir)', async () => {
+    const calls = setup({ ...quizApi(), [`PATCH /quizzes/${QUIZ_ID}`]: () => makeQuiz({ theme_id: 't2' }) })
     const user = userEvent.setup()
     renderStudio(URL)
     const select = await screen.findByLabelText('Tema')
@@ -219,65 +209,5 @@ describe('yarışma ayarlarında tema seçimi', () => {
       expect(calls.some((c) => c.method === 'PATCH')).toBe(true)
     })
     expect(calls.find((c) => c.method === 'PATCH')?.body).toHaveProperty('theme_id', 't2')
-  })
-})
-
-describe('soru editöründe ses ve görsel', () => {
-  const URL = `/studio/competitions/${COMP_ID}/questions?stage=stage-1`
-  let questions: Question[]
-
-  it('şık sesi kaldırılır, soru sesi ve görseli eklenir; PUT yük gövdesi kimlikleri taşır', async () => {
-    questions = [makeQuestion('q1', 'Soru')]
-    const calls = setup({
-      [`GET /competitions/${COMP_ID}`]: () => makeCompetition(),
-      [`GET /competitions/${COMP_ID}/stages`]: () => [makeStage('stage-1', 'Eleme')],
-      'GET /stages/stage-1/questions': () => questions,
-      'PUT /questions/q1': () => questions[0],
-    })
-    const user = userEvent.setup()
-    renderStudio(URL)
-    await user.click(await screen.findByRole('button', { name: '1. soruyu düzenle' }))
-    // Mevcut şık sesi önizlenir (denetimli oynatıcı); play/host'a ses yolu yok, yalnız stüdyo.
-    const optB = screen.getByRole('group', { name: 'B şıkkının sesi' })
-    await waitFor(() => {
-      expect(optB.querySelector('audio[controls]')).not.toBeNull()
-    })
-    await user.click(within(optB).getByRole('button', { name: 'Kaldır: B şıkkının sesi' }))
-    expect(within(optB).getByText('Seçilmedi.')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Seç: Soru sesi' }))
-    await user.click(await screen.findByRole('button', { name: 'Dosyayı seç: Zil' }))
-    await user.click(screen.getByRole('button', { name: 'Seç: Soru görseli' }))
-    await user.click(await screen.findByRole('button', { name: 'Dosyayı seç: Logo' }))
-    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
-    await waitFor(() => {
-      expect(calls.some((c) => c.method === 'PUT')).toBe(true)
-    })
-    const body = calls.find((c) => c.method === 'PUT')?.body as { audio_asset_id: string; image_asset_id: string; options: { audio_asset_id: string | null }[] }
-    expect(body.audio_asset_id).toBe('aud-2')
-    expect(body.image_asset_id).toBe('img-1')
-    expect(body.options.map((o) => o.audio_asset_id)).toEqual([null, null])
-  })
-
-  it('soru sesi kaldırılınca null gönderilir', async () => {
-    questions = [makeQuestion('q1', 'Soru', { audio_asset_id: 'aud-1' })]
-    const calls = setup({
-      [`GET /competitions/${COMP_ID}`]: () => makeCompetition(),
-      [`GET /competitions/${COMP_ID}/stages`]: () => [makeStage('stage-1', 'Eleme')],
-      'GET /stages/stage-1/questions': () => questions,
-      'PUT /questions/q1': () => questions[0],
-    })
-    const user = userEvent.setup()
-    renderStudio(URL)
-    await user.click(await screen.findByRole('button', { name: '1. soruyu düzenle' }))
-    await user.click(screen.getByRole('button', { name: 'Kaldır: Soru sesi' }))
-    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
-    await waitFor(() => {
-      expect(calls.some((c) => c.method === 'PUT')).toBe(true)
-    })
-    const body = calls.find((c) => c.method === 'PUT')?.body as { audio_asset_id: string | null; options: { audio_asset_id: string | null }[] }
-    expect(body.audio_asset_id).toBeNull()
-    // Dokunulmayan şık sesi geri gönderilir (gönder-geri).
-    expect(body.options[1]?.audio_asset_id).toBe('aud-1')
   })
 })

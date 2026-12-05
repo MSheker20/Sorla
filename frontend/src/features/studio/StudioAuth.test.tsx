@@ -34,13 +34,13 @@ describe('stüdyo girişi', () => {
     const calls = mockApi({
       'POST /auth/login': () => ({ token: 'jwt.secret.token', expires_at: '2026-12-01T00:00:00Z', user: ME }),
       'GET /me': () => ME,
-      'GET /competitions': () => LIST,
+      'GET /quizzes': () => LIST,
     })
     const user = userEvent.setup()
-    renderStudio('/studio/competitions')
+    renderStudio('/studio/quizzes')
     expect(await screen.findByRole('heading', { name: 'Stüdyo girişi' })).toBeInTheDocument()
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
-    expect(calls.some((c) => c.path === '/competitions')).toBe(false)
+    expect(calls.some((c) => c.path === '/quizzes')).toBe(false)
 
     await fillAndSubmit(user)
 
@@ -99,18 +99,18 @@ describe('stüdyo girişi', () => {
 })
 
 describe('oturum ve yönlendirme', () => {
-  it('oturumla /studio yarışmalara yönlenir', async () => {
-    mockApi({ 'GET /me': () => ME, 'GET /competitions': () => LIST })
+  it('oturumla /studio quizlere yönlenir', async () => {
+    mockApi({ 'GET /me': () => ME, 'GET /quizzes': () => LIST })
     setSession('admin', 'tok')
     const { router } = renderStudio('/studio')
-    expect(await screen.findByRole('heading', { name: 'Yarışmalar' })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/studio/competitions')
+    expect(await screen.findByRole('heading', { name: 'Quizler' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/studio/quizzes')
   })
 
   it('oturum kendiliğinden kapanınca (401) giriş ve "oturum sona erdi" bildirimi çıkar', async () => {
-    mockApi({ 'GET /me': () => ME, 'GET /competitions': () => LIST })
+    mockApi({ 'GET /me': () => ME, 'GET /quizzes': () => LIST })
     setSession('admin', 'tok')
-    renderStudio('/studio/competitions')
+    renderStudio('/studio/quizzes')
     await screen.findByRole('link', { name: 'Bahar Yarışması' })
     act(() => {
       clearSession('admin') // apiRequest 401'de bunu yapar
@@ -120,10 +120,10 @@ describe('oturum ve yönlendirme', () => {
   })
 
   it('çıkış oturumu siler ve bildirim göstermeden girişe döner', async () => {
-    mockApi({ 'GET /me': () => ME, 'GET /competitions': () => LIST })
+    mockApi({ 'GET /me': () => ME, 'GET /quizzes': () => LIST })
     setSession('admin', 'tok')
     const user = userEvent.setup()
-    renderStudio('/studio/competitions')
+    renderStudio('/studio/quizzes')
     await user.click(await screen.findByRole('button', { name: 'Çıkış' }))
     expect(await screen.findByRole('heading', { name: 'Stüdyo girişi' })).toBeInTheDocument()
     expect(getToken('admin')).toBeNull()

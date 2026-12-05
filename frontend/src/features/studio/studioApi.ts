@@ -6,55 +6,48 @@ import type {
   AdminLoginResponse,
   AdminTokenResponse,
   AdminUser,
-  Competition,
-  CompetitionInput,
-  CompetitionPage,
-  CompetitionPatchInput,
-  CompetitionResults,
-  CompetitionStatus,
-  DisplayKeyCreated,
-  DisplayKeyInfo,
+  Game,
+  GameDetail,
+  GameListItem,
+  GameResults,
+  HostSessionCreated,
   HostSessionInfo,
   ImportReport,
+  JoinMode,
   MediaAsset,
   MediaKind,
   MediaPage,
+  OpenGameInput,
+  OpenGameResult,
   Question,
   QuestionInput,
+  Quiz,
+  QuizInput,
+  QuizPage,
+  QuizPatchInput,
+  QuizTeam,
   ReadinessReport,
   SessionSummary,
-  Stage,
-  StageInput,
-  StagePatchInput,
-  StageTeam,
-  StageTeamWithdrawn,
   StudioTheme,
-  Team,
-  TeamDevice,
   TeamInput,
   TeamPatchInput,
   ThemeInput,
 } from '@/api/types'
 
-/** Stüdyo sorgu anahtarları (CODING_RULES 7.3). */
 export const studioKeys = {
   me: () => ['studio', 'me'] as const,
-  competitions: () => ['studio', 'competitions'] as const,
-  competitionLists: () => ['studio', 'competitions', 'list'] as const,
-  competitionList: (status: string) => ['studio', 'competitions', 'list', status] as const,
-  competition: (id: string) => ['studio', 'competitions', 'detail', id] as const,
-  readiness: (id: string) => ['studio', 'competitions', 'readiness', id] as const,
-  stages: (competitionId: string) => ['studio', 'stages', competitionId] as const,
+  quizzes: () => ['studio', 'quizzes'] as const,
+  quizList: (q: string) => ['studio', 'quizzes', 'list', q] as const,
+  quiz: (id: string) => ['studio', 'quizzes', 'detail', id] as const,
+  readiness: (id: string, joinMode: JoinMode) => ['studio', 'quizzes', 'readiness', id, joinMode] as const,
+  games: (quizId: string) => ['studio', 'games', quizId] as const,
+  game: (id: string) => ['studio', 'game', id] as const,
+  sessions: (gameId: string) => ['studio', 'sessions', gameId] as const,
+  hostSessions: (gameId: string) => ['studio', 'host-sessions', gameId] as const,
+  results: (gameId: string) => ['studio', 'results', gameId] as const,
   scoringRules: () => ['studio', 'scoring-rules'] as const,
-  teams: (competitionId: string) => ['studio', 'teams', competitionId] as const,
-  stageTeams: (stageId: string) => ['studio', 'stage-teams', stageId] as const,
-  questions: (stageId: string) => ['studio', 'questions', stageId] as const,
-  results: (competitionId: string) => ['studio', 'results', competitionId] as const,
-  admins: () => ['studio', 'admins'] as const,
-  sessions: (competitionId: string) => ['studio', 'sessions', competitionId] as const,
-  displayKeys: (competitionId: string) => ['studio', 'display-keys', competitionId] as const,
-  hostSessions: (competitionId: string) => ['studio', 'host-sessions', competitionId] as const,
-  devices: (teamId: string) => ['studio', 'devices', teamId] as const,
+  teams: (quizId: string) => ['studio', 'teams', quizId] as const,
+  questions: (quizId: string) => ['studio', 'questions', quizId] as const,
   media: () => ['studio', 'media'] as const,
   mediaList: (kind: MediaKind | '') => ['studio', 'media', 'list', kind] as const,
   themes: () => ['studio', 'themes'] as const,
@@ -95,227 +88,181 @@ export async function revokeAllSessions(): Promise<void> {
   setSession('admin', res.token)
 }
 
-// ---- Yarışma (PC §8.3) ----
-
-export function listCompetitions(opts: { status?: string; cursor?: string | null; limit?: number }): Promise<CompetitionPage> {
-  const query: Record<string, string | number | undefined> = { limit: opts.limit ?? 20 }
-  if (opts.status !== undefined && opts.status !== '') query.status = opts.status
-  if (opts.cursor !== undefined && opts.cursor !== null) query.cursor = opts.cursor
-  return apiRequest<CompetitionPage>('/competitions', { auth: 'admin', query })
-}
-
-export function getCompetition(id: string): Promise<Competition> {
-  return apiRequest<Competition>(`/competitions/${encodeURIComponent(id)}`, { auth: 'admin' })
-}
-
-export function createCompetition(input: CompetitionInput): Promise<Competition> {
-  return apiRequest<Competition>('/competitions', { method: 'POST', auth: 'admin', body: input })
-}
-
-export function patchCompetition(id: string, patch: CompetitionPatchInput): Promise<Competition> {
-  return apiRequest<Competition>(`/competitions/${encodeURIComponent(id)}`, { method: 'PATCH', auth: 'admin', body: patch })
-}
-
-export function deleteCompetition(id: string, confirmTitle: string): Promise<Record<string, never>> {
-  return apiRequest<Record<string, never>>(`/competitions/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-    auth: 'admin',
-    body: { confirm_title: confirmTitle },
-  })
-}
-
-export function getReadiness(id: string): Promise<ReadinessReport> {
-  return apiRequest<ReadinessReport>(`/competitions/${encodeURIComponent(id)}/readiness`, { auth: 'admin' })
-}
-
-export type LifecycleAction = 'ready' | 'draft' | 'finish' | 'archive' | 'unarchive'
-
-export function runLifecycle(id: string, action: LifecycleAction): Promise<Competition> {
-  return apiRequest<Competition>(`/competitions/${encodeURIComponent(id)}/${action}`, { method: 'POST', auth: 'admin' })
-}
-
-export function cloneCompetition(id: string): Promise<Competition> {
-  return apiRequest<Competition>(`/competitions/${encodeURIComponent(id)}/clone`, { method: 'POST', auth: 'admin' })
-}
-
-export function abortSession(id: string): Promise<Record<string, never>> {
-  return apiRequest<Record<string, never>>(`/competitions/${encodeURIComponent(id)}/sessions/current/abort`, {
-    method: 'POST',
-    auth: 'admin',
-    body: { confirm: 'ABORT' },
-  })
-}
-
-/** PIN yalnız gönderilir; yanıtta `{host_pin_set: true}` dışında PIN dönmez ve saklanmaz. */
-export function setHostPin(id: string, pin: string): Promise<{ host_pin_set: boolean }> {
-  return apiRequest<{ host_pin_set: boolean }>(`/competitions/${encodeURIComponent(id)}/host-pin`, {
-    method: 'PUT',
-    auth: 'admin',
-    body: { pin },
-  })
-}
-
-export function clearHostPin(id: string): Promise<Record<string, never>> {
-  return apiRequest<Record<string, never>>(`/competitions/${encodeURIComponent(id)}/host-pin`, {
-    method: 'DELETE',
-    auth: 'admin',
-  })
-}
-
-// ---- Durum → geçerli yaşam döngüsü eylemleri (PC §3.3 tablosu) ----
-
-/** Verilen durumda sunucunun kabul edeceği eylemler. `live`'da finish kabul edilir (açık oturum yoksa). */
-export function lifecycleActionsFor(status: CompetitionStatus): LifecycleAction[] {
-  switch (status) {
-    case 'draft':
-      return ['ready']
-    case 'ready':
-      return ['draft']
-    case 'live':
-      return ['finish']
-    case 'finished':
-      return ['archive']
-    case 'archived':
-      return ['unarchive']
-    default: {
-      const never: never = status
-      return never
-    }
-  }
-}
-
-// ---- Etap (PC §8.4) ----
-
 const enc = encodeURIComponent
+type Empty = Record<string, never>
 
-export function listStages(competitionId: string): Promise<Stage[]> {
-  return apiRequest<Stage[]>(`/competitions/${enc(competitionId)}/stages`, { auth: 'admin' })
+// ---- Quiz (PC §8.3) ----
+
+export const QUIZ_PAGE_SIZE = 24
+
+export function listQuizzes(opts: { q?: string; cursor?: string | null; limit?: number }): Promise<QuizPage> {
+  const query: Record<string, string | number | undefined> = { limit: opts.limit ?? QUIZ_PAGE_SIZE }
+  if (opts.q !== undefined && opts.q.trim() !== '') query.q = opts.q.trim()
+  if (opts.cursor !== undefined && opts.cursor !== null) query.cursor = opts.cursor
+  return apiRequest<QuizPage>('/quizzes', { auth: 'admin', query })
 }
 
-export function createStage(competitionId: string, input: StageInput): Promise<Stage> {
-  return apiRequest<Stage>(`/competitions/${enc(competitionId)}/stages`, { method: 'POST', auth: 'admin', body: input })
+export function getQuiz(id: string): Promise<Quiz> {
+  return apiRequest<Quiz>(`/quizzes/${enc(id)}`, { auth: 'admin' })
 }
 
-export function patchStage(id: string, patch: StagePatchInput): Promise<Stage> {
-  return apiRequest<Stage>(`/stages/${enc(id)}`, { method: 'PATCH', auth: 'admin', body: patch })
+export function createQuiz(input: QuizInput): Promise<Quiz> {
+  return apiRequest<Quiz>('/quizzes', { method: 'POST', auth: 'admin', body: input })
 }
 
-export function deleteStage(id: string): Promise<Record<string, never>> {
-  return apiRequest<Record<string, never>>(`/stages/${enc(id)}`, { method: 'DELETE', auth: 'admin' })
+export function patchQuiz(id: string, patch: QuizPatchInput): Promise<Quiz> {
+  return apiRequest<Quiz>(`/quizzes/${enc(id)}`, { method: 'PATCH', auth: 'admin', body: patch })
 }
 
-export function reorderStages(competitionId: string, stageIds: string[]): Promise<Stage[]> {
-  return apiRequest<Stage[]>(`/competitions/${enc(competitionId)}/stages/order`, {
-    method: 'PUT',
-    auth: 'admin',
-    body: { stage_ids: stageIds },
-  })
+export function deleteQuiz(id: string, confirmTitle: string): Promise<Empty> {
+  return apiRequest<Empty>(`/quizzes/${enc(id)}`, { method: 'DELETE', auth: 'admin', body: { confirm_title: confirmTitle } })
+}
+
+export function getReadiness(id: string, joinMode: JoinMode): Promise<ReadinessReport> {
+  return apiRequest<ReadinessReport>(`/quizzes/${enc(id)}/readiness`, { auth: 'admin', query: { join_mode: joinMode } })
 }
 
 export function getScoringRules(): Promise<string[]> {
   return apiRequest<string[]>('/scoring-rules', { auth: 'admin' })
 }
 
-// ---- Grup (PC §8.4). `join_code` yalnız ekranda gösterilir; loglanmaz. ----
+// ---- Oyun (PC §8.3) ----
 
-export function listTeams(competitionId: string): Promise<Team[]> {
-  return apiRequest<Team[]>(`/competitions/${enc(competitionId)}/teams`, { auth: 'admin' })
+export function listGames(quizId: string): Promise<GameListItem[]> {
+  return apiRequest<GameListItem[]>(`/quizzes/${enc(quizId)}/games`, { auth: 'admin' })
 }
 
-export function createTeam(competitionId: string, input: TeamInput): Promise<Team> {
-  return apiRequest<Team>(`/competitions/${enc(competitionId)}/teams`, { method: 'POST', auth: 'admin', body: input })
+/** `host_token` yalnız ilk yanıtta döner; çağıran onu host oturumuna yazar, başka yere yazmaz. */
+export function openGame(quizId: string, input: OpenGameInput): Promise<OpenGameResult> {
+  return apiRequest<OpenGameResult>(`/quizzes/${enc(quizId)}/games`, { method: 'POST', auth: 'admin', body: input })
 }
 
-export function patchTeam(id: string, patch: TeamPatchInput): Promise<Team> {
-  return apiRequest<Team>(`/teams/${enc(id)}`, { method: 'PATCH', auth: 'admin', body: patch })
+export function getGame(gameId: string): Promise<GameDetail> {
+  return apiRequest<GameDetail>(`/games/${enc(gameId)}`, { auth: 'admin' })
 }
 
-export function deleteTeam(id: string): Promise<Record<string, never>> {
-  return apiRequest<Record<string, never>>(`/teams/${enc(id)}`, { method: 'DELETE', auth: 'admin' })
+/**
+ * Host token'ı host oturumuna yazar (PC §9.3) ve host rotasını döndürür. `token` yoksa (tekrar
+ * isteği ya da "Devam") admin isteğiyle yeni host oturumu açılır. Token yalnız oturum deposuna girer.
+ */
+export async function handOffToHost(gameId: string, token: string | null): Promise<string> {
+  const host = token ?? (await createHostSession(gameId)).host_token
+  setSession('host', host, gameId)
+  return `/host/${enc(gameId)}`
+}
+
+export function createHostSession(gameId: string, label?: string): Promise<HostSessionCreated> {
+  return apiRequest<HostSessionCreated>(`/games/${enc(gameId)}/host-sessions`, {
+    method: 'POST',
+    auth: 'admin',
+    body: label !== undefined && label !== '' ? { label } : {},
+  })
+}
+
+export function listHostSessions(gameId: string): Promise<HostSessionInfo[]> {
+  return apiRequest<HostSessionInfo[]>(`/games/${enc(gameId)}/host-sessions`, { auth: 'admin' })
+}
+
+export function revokeHostSession(gameId: string, hostSessionId: string): Promise<Empty> {
+  return apiRequest<Empty>(`/games/${enc(gameId)}/host-sessions/${enc(hostSessionId)}`, { method: 'DELETE', auth: 'admin' })
+}
+
+export function finishGame(gameId: string): Promise<Game> {
+  return apiRequest<Game>(`/games/${enc(gameId)}/finish`, { method: 'POST', auth: 'admin' })
+}
+
+export function abortSession(gameId: string): Promise<Empty> {
+  return apiRequest<Empty>(`/games/${enc(gameId)}/sessions/current/abort`, { method: 'POST', auth: 'admin', body: { confirm: 'ABORT' } })
+}
+
+export function deleteGame(gameId: string): Promise<Empty> {
+  return apiRequest<Empty>(`/games/${enc(gameId)}`, { method: 'DELETE', auth: 'admin', body: { confirm: 'DELETE' } })
+}
+
+export function listSessions(gameId: string): Promise<SessionSummary[]> {
+  return apiRequest<SessionSummary[]>(`/games/${enc(gameId)}/sessions`, { auth: 'admin' })
+}
+
+export function getResults(gameId: string): Promise<GameResults> {
+  return apiRequest<GameResults>(`/games/${enc(gameId)}/results`, { auth: 'admin' })
+}
+
+// ---- Hazır gruplar (PC §8.4). `join_code` yalnız ekranda gösterilir; loglanmaz. ----
+
+export function listTeams(quizId: string): Promise<QuizTeam[]> {
+  return apiRequest<QuizTeam[]>(`/quizzes/${enc(quizId)}/teams`, { auth: 'admin' })
+}
+
+export function createTeam(quizId: string, input: TeamInput): Promise<QuizTeam> {
+  return apiRequest<QuizTeam>(`/quizzes/${enc(quizId)}/teams`, { method: 'POST', auth: 'admin', body: input })
+}
+
+export function patchTeam(id: string, patch: TeamPatchInput): Promise<QuizTeam> {
+  return apiRequest<QuizTeam>(`/quiz-teams/${enc(id)}`, { method: 'PATCH', auth: 'admin', body: patch })
+}
+
+export function deleteTeam(id: string): Promise<Empty> {
+  return apiRequest<Empty>(`/quiz-teams/${enc(id)}`, { method: 'DELETE', auth: 'admin' })
+}
+
+export function reorderTeams(quizId: string, teamIds: string[]): Promise<QuizTeam[]> {
+  return apiRequest<QuizTeam[]>(`/quizzes/${enc(quizId)}/teams/order`, { method: 'PUT', auth: 'admin', body: { team_ids: teamIds } })
 }
 
 export function rotateTeamCode(id: string): Promise<{ join_code: string }> {
-  return apiRequest<{ join_code: string }>(`/teams/${enc(id)}/rotate-code`, { method: 'POST', auth: 'admin' })
-}
-
-export function listStageTeams(stageId: string): Promise<StageTeam[]> {
-  return apiRequest<StageTeam[]>(`/stages/${enc(stageId)}/teams`, { auth: 'admin' })
-}
-
-export function setStageTeams(stageId: string, teamIds: string[]): Promise<StageTeam[]> {
-  return apiRequest<StageTeam[]>(`/stages/${enc(stageId)}/teams`, { method: 'PUT', auth: 'admin', body: { team_ids: teamIds } })
-}
-
-export function withdrawTeam(stageId: string, teamId: string, reason: string): Promise<StageTeamWithdrawn> {
-  return apiRequest<StageTeamWithdrawn>(`/stages/${enc(stageId)}/teams/${enc(teamId)}/withdraw`, {
-    method: 'POST',
-    auth: 'admin',
-    body: { reason },
-  })
+  return apiRequest<{ join_code: string }>(`/quiz-teams/${enc(id)}/rotate-code`, { method: 'POST', auth: 'admin' })
 }
 
 // ---- Soru (PC §8.5) ----
 
-export function listQuestions(stageId: string): Promise<Question[]> {
-  return apiRequest<Question[]>(`/stages/${enc(stageId)}/questions`, { auth: 'admin' })
+export function listQuestions(quizId: string): Promise<Question[]> {
+  return apiRequest<Question[]>(`/quizzes/${enc(quizId)}/questions`, { auth: 'admin' })
 }
 
-export function createQuestion(stageId: string, input: QuestionInput): Promise<Question> {
-  return apiRequest<Question>(`/stages/${enc(stageId)}/questions`, { method: 'POST', auth: 'admin', body: input })
+export function createQuestion(quizId: string, input: QuestionInput): Promise<Question> {
+  return apiRequest<Question>(`/quizzes/${enc(quizId)}/questions`, { method: 'POST', auth: 'admin', body: input })
 }
 
 export function updateQuestion(id: string, input: QuestionInput): Promise<Question> {
   return apiRequest<Question>(`/questions/${enc(id)}`, { method: 'PUT', auth: 'admin', body: input })
 }
 
-export function deleteQuestion(id: string): Promise<Record<string, never>> {
-  return apiRequest<Record<string, never>>(`/questions/${enc(id)}`, { method: 'DELETE', auth: 'admin' })
+export function deleteQuestion(id: string): Promise<Empty> {
+  return apiRequest<Empty>(`/questions/${enc(id)}`, { method: 'DELETE', auth: 'admin' })
 }
 
-export function reorderQuestions(stageId: string, questionIds: string[]): Promise<Question[]> {
-  return apiRequest<Question[]>(`/stages/${enc(stageId)}/questions/order`, {
+export function reorderQuestions(quizId: string, questionIds: string[]): Promise<Question[]> {
+  return apiRequest<Question[]>(`/quizzes/${enc(quizId)}/questions/order`, {
     method: 'PUT',
     auth: 'admin',
     body: { question_ids: questionIds },
   })
 }
 
-/** `targetStageId` verilirse kopya o etabın sonuna eklenir (aynı yarışma); yoksa kendi etabına. */
-export function duplicateQuestion(id: string, targetStageId?: string): Promise<Question> {
-  return apiRequest<Question>(`/questions/${enc(id)}/duplicate`, {
-    method: 'POST',
-    auth: 'admin',
-    body: targetStageId !== undefined ? { target_stage_id: targetStageId } : {},
-  })
+export function duplicateQuestion(id: string): Promise<Question> {
+  return apiRequest<Question>(`/questions/${enc(id)}/duplicate`, { method: 'POST', auth: 'admin' })
 }
 
-/**
- * İçerik değişince (etap/grup/soru) ilgili sorguları tazeler: hazırlık raporu ve yarışma (içerik
- * değişince `ready` taslağa düşebilir) ile listelerdeki sayılar da etkilenir.
- */
-export async function invalidateContent(qc: QueryClient, competitionId: string, keys: readonly (readonly unknown[])[]): Promise<void> {
+/** İçerik değişince quiz sayaçları (soru/grup), hazırlık raporu ve liste kartları tazelenir. */
+export async function invalidateContent(qc: QueryClient, quizId: string, keys: readonly (readonly unknown[])[]): Promise<void> {
   await Promise.all([
     ...keys.map((queryKey) => qc.invalidateQueries({ queryKey })),
-    qc.invalidateQueries({ queryKey: studioKeys.competition(competitionId) }),
-    qc.invalidateQueries({ queryKey: studioKeys.readiness(competitionId) }),
-    qc.invalidateQueries({ queryKey: studioKeys.competitionLists() }),
+    qc.invalidateQueries({ queryKey: studioKeys.quiz(quizId) }),
+    qc.invalidateQueries({ queryKey: ['studio', 'quizzes', 'readiness', quizId] }),
+    qc.invalidateQueries({ queryKey: ['studio', 'quizzes', 'list'] }),
   ])
 }
 
 // ---- Soru CSV içe aktarma (PC §8.5) ----
 
 /** Dosya yalnız bu çağrıda okunur/gönderilir; içeriği hiçbir yere yazılmaz. 422 `import_invalid` ApiError.details taşır. */
-export function importQuestions(stageId: string, file: File, mode: 'preview' | 'commit'): Promise<ImportReport> {
+export function importQuestions(quizId: string, file: File, mode: 'preview' | 'commit'): Promise<ImportReport> {
   const form = new FormData()
   form.append('file', file, file.name)
-  return apiUpload<ImportReport>(`/stages/${enc(stageId)}/questions/import`, form, { auth: 'admin', query: { mode } })
+  return apiUpload<ImportReport>(`/quizzes/${enc(quizId)}/questions/import`, form, { auth: 'admin', query: { mode } })
 }
 
-// ---- Sonuçlar ve indirmeler (PC §8.12) ----
-
-export function getResults(competitionId: string): Promise<CompetitionResults> {
-  return apiRequest<CompetitionResults>(`/competitions/${enc(competitionId)}/results`, { auth: 'admin' })
-}
+// ---- İndirmeler (PC §8.12) ----
 
 /** Kimlikli indirme: fetch → blob → geçici adres. Dosya adı sunucu başlığından, yoksa `fallback`. */
 export async function downloadFile(path: string, fallback: string): Promise<void> {
@@ -324,73 +271,11 @@ export async function downloadFile(path: string, fallback: string): Promise<void
 }
 
 export const downloadImportTemplate = (): Promise<void> => downloadFile('/questions/import-template.csv', 'sorla-question-template.csv')
-export const downloadResultsCsv = (competitionId: string): Promise<void> =>
-  downloadFile(`/competitions/${enc(competitionId)}/results.csv`, 'sorla-results.csv')
-export const downloadExportJson = (competitionId: string): Promise<void> =>
-  downloadFile(`/competitions/${enc(competitionId)}/export.json`, 'sorla-export.json')
+export const downloadResultsCsv = (gameId: string): Promise<void> => downloadFile(`/games/${enc(gameId)}/results.csv`, 'sorla-results.csv')
+export const downloadExportJson = (quizId: string): Promise<void> => downloadFile(`/quizzes/${enc(quizId)}/export.json`, 'sorla-export.json')
 export const downloadAnswersCsv = (sessionId: string): Promise<void> => downloadFile(`/sessions/${enc(sessionId)}/answers.csv`, 'sorla-answers.csv')
 export const downloadScoreEventsCsv = (sessionId: string): Promise<void> =>
   downloadFile(`/sessions/${enc(sessionId)}/score-events.csv`, 'sorla-score-events.csv')
-
-// ---- Yönetici hesapları (PC §8.2) ----
-
-export function listAdminUsers(): Promise<AdminUser[]> {
-  return apiRequest<AdminUser[]>('/admin/users', { auth: 'admin' })
-}
-
-/** Parola yalnız bu istekte gönderilir; saklanmaz, loglanmaz. */
-export function createAdminUser(input: { name: string; email: string; password: string }): Promise<AdminUser> {
-  return apiRequest<AdminUser>('/admin/users', { method: 'POST', auth: 'admin', body: input })
-}
-
-export function deleteAdminUser(id: string): Promise<Record<string, never>> {
-  return apiRequest<Record<string, never>>(`/admin/users/${enc(id)}`, { method: 'DELETE', auth: 'admin' })
-}
-
-// ---- Oturumlar, erişim, cihazlar (PC §8.3, §8.4, §8.8) ----
-
-export function listSessions(competitionId: string): Promise<SessionSummary[]> {
-  return apiRequest<SessionSummary[]>(`/competitions/${enc(competitionId)}/sessions`, { auth: 'admin' })
-}
-
-export function listDisplayKeys(competitionId: string): Promise<DisplayKeyInfo[]> {
-  return apiRequest<DisplayKeyInfo[]>(`/competitions/${enc(competitionId)}/display-keys`, { auth: 'admin' })
-}
-
-/** Ham anahtar ve adres yalnız bu yanıtta döner; çağıran bellekte tutar, hiçbir yere yazmaz. */
-export function createDisplayKey(competitionId: string, label: string): Promise<DisplayKeyCreated> {
-  return apiRequest<DisplayKeyCreated>(`/competitions/${enc(competitionId)}/display-keys`, {
-    method: 'POST',
-    auth: 'admin',
-    body: { label },
-  })
-}
-
-export function revokeDisplayKey(competitionId: string, keyId: string): Promise<Record<string, never>> {
-  return apiRequest<Record<string, never>>(`/competitions/${enc(competitionId)}/display-keys/${enc(keyId)}`, {
-    method: 'DELETE',
-    auth: 'admin',
-  })
-}
-
-export function listHostSessions(competitionId: string): Promise<HostSessionInfo[]> {
-  return apiRequest<HostSessionInfo[]>(`/competitions/${enc(competitionId)}/host-sessions`, { auth: 'admin' })
-}
-
-export function revokeHostSession(competitionId: string, hostSessionId: string): Promise<Record<string, never>> {
-  return apiRequest<Record<string, never>>(`/competitions/${enc(competitionId)}/host-sessions/${enc(hostSessionId)}`, {
-    method: 'DELETE',
-    auth: 'admin',
-  })
-}
-
-export function listTeamDevices(teamId: string): Promise<TeamDevice[]> {
-  return apiRequest<TeamDevice[]>(`/teams/${enc(teamId)}/devices`, { auth: 'admin' })
-}
-
-export function revokeTeamDevice(teamId: string, deviceId: string): Promise<Record<string, never>> {
-  return apiRequest<Record<string, never>>(`/teams/${enc(teamId)}/devices/${enc(deviceId)}`, { method: 'DELETE', auth: 'admin' })
-}
 
 // ---- Medya kütüphanesi (PC §8.6) ----
 

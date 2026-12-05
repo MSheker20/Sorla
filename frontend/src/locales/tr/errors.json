@@ -95,5 +95,17 @@
   "media_in_use": "Bu dosya kullanımda olduğu için silinemez.",
   "storage_full": "Depolama alanı dolu.",
   "image_too_large_dimensions": "Görsel boyutları izin verilen sınırı aşıyor ya da çok küçük.",
-  "corrupt_file": "Dosya bozuk ya da okunamıyor."
+  "corrupt_file": "Dosya bozuk ya da okunamıyor.",
+  "game_open": "Bu quiz’in zaten açık bir oyunu var.",
+  "game_finished": "Bu oyun bitti.",
+  "quiz_not_ready": "Quiz oyun açmaya hazır değil; hazırlık sorunlarını giderin.",
+  "stages_not_allowed": "Açık girişte etap planı kullanılamaz.",
+  "advance_without_next_stage": "Son etapta ilerleme olamaz.",
+  "team_already_in_game": "Bu grup oyunda zaten var.",
+  "team_name_taken": "Bu grup adı alınmış.",
+  "game_full": "Oyun dolu.",
+  "game_not_joinable": "Bu oyuna şu an katılınamıyor.",
+  "no_open_game": "Açık oyun yok.",
+  "team_not_in_game": "Grup bu oyunda değil.",
+  "invalid_ticket": "Bağlantı geçersiz ya da süresi dolmuş."
 }

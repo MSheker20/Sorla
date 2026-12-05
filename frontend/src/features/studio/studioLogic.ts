@@ -1,10 +1,10 @@
-import type { AnswerMode, Competition, LocalizedText, Locale } from '@/api/types'
+import type { AnswerMode, JoinMode, LocalizedText, Locale, Quiz, QuizInput } from '@/api/types'
 
 export const CONTENT_LOCALES: readonly Locale[] = ['tr', 'en']
 export const ANSWER_MODES: readonly AnswerMode[] = ['players', 'host', 'both']
+export const JOIN_MODES: readonly JoinMode[] = ['open', 'teams']
 export const MAX_TITLE = 80
 export const MAX_DESCRIPTION = 1000
-export const PIN_PATTERN = /^\d{6,8}$/
 
 /** Rune sayısı (sunucu sınırı rune'dur; UTF-16 uzunluğu değil). */
 export function runeCount(s: string): number {
@@ -22,36 +22,50 @@ export function resolveText(text: LocalizedText | null | undefined, prefer: read
   return ''
 }
 
-export interface CompetitionFormValues {
+export interface QuizFormValues {
   title: Record<string, string>
   description: Record<string, string>
   contentLocales: Locale[]
   defaultLocale: Locale
   answerMode: AnswerMode
   playersEnabled: boolean
+  joinMode: JoinMode
   /** Boş = yerleşik tema. */
   themeId: string
+  coverAssetId: string | null
 }
 
-export function emptyFormValues(uiLocale: string): CompetitionFormValues {
+export function emptyFormValues(uiLocale: string): QuizFormValues {
   const loc = uiLocale === 'en' ? 'en' : 'tr'
-  return { title: {}, description: {}, contentLocales: [loc], defaultLocale: loc, answerMode: 'players', playersEnabled: true, themeId: '' }
+  return {
+    title: {},
+    description: {},
+    contentLocales: [loc],
+    defaultLocale: loc,
+    answerMode: 'players',
+    playersEnabled: true,
+    joinMode: 'open',
+    themeId: '',
+    coverAssetId: null,
+  }
 }
 
-export function valuesFromCompetition(c: Competition): CompetitionFormValues {
+export function valuesFromQuiz(q: Quiz): QuizFormValues {
   return {
-    title: { ...c.title },
-    description: { ...c.description },
-    contentLocales: [...c.content_locales],
-    defaultLocale: c.default_locale,
-    answerMode: c.answer_mode,
-    playersEnabled: c.players_enabled,
-    themeId: c.theme_id ?? '',
+    title: { ...q.title },
+    description: { ...q.description },
+    contentLocales: [...q.content_locales],
+    defaultLocale: q.default_locale,
+    answerMode: q.answer_mode,
+    playersEnabled: q.players_enabled,
+    joinMode: q.default_join_mode,
+    themeId: q.theme_id ?? '',
+    coverAssetId: q.cover_asset_id,
   }
 }
 
 /** Seçili diller içinde geçerli varsayılan dil (türetilir; state'e konmaz). */
-export function effectiveDefault(values: CompetitionFormValues): Locale {
+export function effectiveDefault(values: QuizFormValues): Locale {
   if (values.contentLocales.includes(values.defaultLocale)) return values.defaultLocale
   return values.contentLocales[0] ?? values.defaultLocale
 }
@@ -70,7 +84,7 @@ export function pick(map: Record<string, string>, locales: readonly string[]): L
 }
 
 /** Sunucu kurallarının istemci aynası (PC §3.1): varsayılan dilde başlık zorunlu, uzunluk sınırları. */
-export function validateForm(values: CompetitionFormValues): FieldErrors {
+export function validateForm(values: QuizFormValues): FieldErrors {
   const errors: FieldErrors = {}
   if (values.contentLocales.length < 1) {
     errors.locales = 'no_locale'
@@ -85,35 +99,22 @@ export function validateForm(values: CompetitionFormValues): FieldErrors {
   return errors
 }
 
-export interface CompetitionPayload {
-  title: LocalizedText
-  description: LocalizedText
-  content_locales?: Locale[]
-  default_locale?: Locale
-  answer_mode?: AnswerMode
-  players_enabled: boolean
-  theme_id?: string | null
-}
-
-/** İstek gövdesi: seçili olmayan dillerin metinleri atılır (sunucu `unsupported_locale` verir). */
-export function toPayload(values: CompetitionFormValues, opts: { lockStructure: boolean; initialThemeId?: string }): CompetitionPayload {
-  const body: CompetitionPayload = {
+/** İstek gövdesi: seçili olmayan dillerin metinleri atılır (sunucu `unsupported_locale` verir). `null` tema/kapak temizler. */
+export function toPayload(values: QuizFormValues): QuizInput {
+  return {
     title: pick(values.title, values.contentLocales),
     description: pick(values.description, values.contentLocales),
-    players_enabled: values.playersEnabled,
-  }
-  // Tema yalnız değişince gönderilir; yerleşik temaya dönüş açıkça null'dır.
-  if (values.themeId !== (opts.initialThemeId ?? '')) body.theme_id = values.themeId === '' ? null : values.themeId
-  if (opts.lockStructure) return body
-  return {
-    ...body,
     content_locales: [...values.contentLocales],
     default_locale: effectiveDefault(values),
     answer_mode: values.answerMode,
+    players_enabled: values.playersEnabled,
+    default_join_mode: values.joinMode,
+    theme_id: values.themeId === '' ? null : values.themeId,
+    cover_asset_id: values.coverAssetId,
   }
 }
 
 /** Silme onayı için sunucunun beklediği başlık: varsayılan dilde kırpılmış tam metin. */
-export function confirmTitleOf(c: Competition): string {
-  return (c.title[c.default_locale] ?? '').trim()
+export function confirmTitleOf(q: Quiz): string {
+  return (q.title[q.default_locale] ?? '').trim()
 }

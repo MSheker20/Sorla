@@ -6,6 +6,15 @@
 
 ---
 
+## 2026-12-05 — Faz 4.5 P3: Stüdyo yeni Quiz/Oyun API'sine geçti
+
+**Yapılanlar:** `studioApi` ve stüdyo tipleri `/quizzes`, `/games`, `/quiz-teams`, `/quizzes/:id/questions` uçlarına taşındı. Yeni sayfalar: quiz kartları (arama, açık oyun rozeti), quiz oluşturma, Kahoot tarzı editör (soru şeridi sürükle-bırak + yukarı/aşağı, slayt, sağ ayarlar, 800 ms otomatik kayıt, `MediaPicker` ile satır içi görsel/ses), hazır gruplar + yazdırılabilir kart, oyun geçmişi/sonuçlar/CSV, quiz ayarları (JSON dışa aktarma, `confirm_title` ile silme). "Oyna" diyaloğu: mod, grup seçimi, etap planı, hazırlık sorunları; `request_id` ile açar, host token'ı `setSession('host')` ile `/host/:gameId`'e aktarır; 409 `game_open` → açık oyuna git. Silinen ölü kod: AdminsPage, host PIN'i, display anahtarı, yaşam döngüsü, competition/stage sayfaları ve testleri.
+**Doğrulama:** tsc, lint, Vitest 450 (48 dosya). Ajan: sonnet; sonuç ana oturumda doğrulandı.
+**Bilerek bırakılan:** başlıkta satır içi başlık düzenleme, slayta dosya bırakma, soru silmede "Geri al" bildirimi (satır içi onay var), `?` kısayol haritası (P4), grup sıralamada sürükle-bırak ve grup logosu yükleme, temalı slayt önizlemesi, oturum iptal arayüzü; geçersiz sorudan ayrılınca değişiklik kaydedilmez (uyarı gösterilir).
+**Açık konular:** `/host/:gameId` eski HostPanel'i çalıştırıyor ve P4'e kadar çalışmaz (rota parametresi hâlâ `competitionId`). e2e ve `seed-competition.ts` eski rotalarda kalıyor (P6). `GET /quizzes/:id` `missing_default_count` da döndürüyor; şartnamede yalnız PATCH için yazıyor.
+
+---
+
 ## 2026-12-05 — Display kararlılığı ("bazen çalışmıyor")
 
 Dış denetim raporunun (agy, salt okuma) display bulgularından kodda doğrulanan üçü düzeltildi:

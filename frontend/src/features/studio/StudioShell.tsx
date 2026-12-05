@@ -13,10 +13,9 @@ const NAV_ITEM =
   'flex min-h-11 items-center rounded-2 border-(length:--bw-2) border-transparent px-3 text-sm font-bold text-ink hover:bg-paper-2 aria-[current=page]:border-ink aria-[current=page]:bg-ink aria-[current=page]:text-paper'
 
 const NAV_LINKS = [
-  ['competitions', '/studio/competitions'],
+  ['quizzes', '/studio/quizzes'],
   ['themes', '/studio/themes'],
   ['media', '/studio/media'],
-  ['admins', '/studio/admins'],
   ['account', '/studio/account'],
 ] as const
 
@@ -42,7 +41,7 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
         >
           {t('skip_to_main')}
         </a>
-        <aside className="sticky top-0 z-(--z-sticky) flex shrink-0 flex-col gap-3 border-b-2 border-ink bg-paper-2 p-3 lg:h-dvh lg:w-60 lg:gap-5 lg:overflow-y-auto lg:border-r-2 lg:border-b-0 lg:p-4">
+        <aside className="sticky top-0 z-(--z-sticky) flex shrink-0 flex-col gap-3 border-b-2 border-ink bg-paper-2 p-3 lg:h-dvh lg:w-60 lg:gap-5 lg:overflow-y-auto lg:border-r-2 lg:border-b-0 lg:p-4 print:hidden">
           <p className="font-mono text-lg font-bold">{t('app_name')}</p>
           <nav aria-label={t('nav.label')} className="flex flex-wrap gap-1 lg:flex-1 lg:flex-col">
             {NAV_LINKS.map(([key, to]) => (
@@ -67,7 +66,7 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
           </div>
         </aside>
         <main id="studio-main" tabIndex={-1} className="min-w-0 flex-1 p-5 focus:outline-none lg:p-8">
-          <div className="mx-auto w-full max-w-5xl">
+          <div className="mx-auto w-full max-w-7xl">
             <Outlet />
           </div>
         </main>

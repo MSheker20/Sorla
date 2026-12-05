@@ -9,11 +9,12 @@ import {
   newOption,
   questionPayload,
   questionValues,
-  stagePayload,
-  stageValues,
+  newPlanRow,
+  planPayload,
+  type PlanRow,
   suggestIdentity,
   validateQuestion,
-  validateStage,
+  validatePlan,
 } from './contentLogic'
 
 describe('moveId', () => {
@@ -35,21 +36,27 @@ describe('suggestIdentity (PC §3.6)', () => {
   })
 })
 
-describe('etap doğrulama ve yük', () => {
-  it('ilerleme sayısı 1–20 tam sayı olmalı; kapalıyken denetlenmez', () => {
-    const v = stageValues(undefined, 'fixed')
-    v.title = { tr: 'Etap' }
-    expect(validateStage(v, ['tr'], 'tr')).toEqual({})
-    expect(validateStage({ ...v, advance: true, advanceCount: '0' }, ['tr'], 'tr')).toEqual({ advance: 'out_of_range' })
-    expect(validateStage({ ...v, advance: true, advanceCount: '21' }, ['tr'], 'tr')).toEqual({ advance: 'out_of_range' })
-    expect(validateStage({ ...v, advance: true, advanceCount: '2.5' }, ['tr'], 'tr')).toEqual({ advance: 'not_integer' })
-    expect(validateStage({ ...v, advance: false, advanceCount: 'x' }, ['tr'], 'tr')).toEqual({})
+describe('etap planı (PC §3.5)', () => {
+  const row = (over: Partial<PlanRow> = {}): PlanRow => ({ ...newPlanRow(5), title: { tr: 'Etap' }, ...over })
+
+  it('başlık, soru sayısı ve dilim toplamı denetlenir', () => {
+    const a = row()
+    const b = row()
+    expect(validatePlan([a, b], ['tr'], 'tr', 10)).toEqual({})
+    expect(validatePlan([a, b], ['tr'], 'tr', 9)).toEqual({ [b.key]: 'sum_exceeds' })
+    expect(validatePlan([row({ title: {} })], ['tr'], 'tr', 10)).toMatchObject({})
+    expect(Object.values(validatePlan([row({ title: {} })], ['tr'], 'tr', 10))).toEqual(['title_required'])
+    expect(Object.values(validatePlan([row({ questionCount: '0' })], ['tr'], 'tr', 10))).toEqual(['count_invalid'])
   })
 
-  it('carry_points ilerleme kapalıyken false; patch miras için null gönderir', () => {
-    const v = { ...stageValues(undefined, 'fixed'), title: { tr: ' Etap ', en: '' }, carry: true }
-    expect(stagePayload(v, ['tr', 'en'], 'create')).toEqual({ title: { tr: 'Etap' }, scoring_rule: 'fixed', advance_count: null, carry_points: false })
-    expect(stagePayload(v, ['tr'], 'patch').answer_mode).toBeNull()
+  it('ilerleme son etapta yasak; geçerli planda yük taşınır', () => {
+    const a = row({ advanceCount: '2', carry: true })
+    const b = row({ advanceCount: '1' })
+    expect(validatePlan([a, b], ['tr'], 'tr', 10)).toEqual({ [b.key]: 'advance_last' })
+    expect(planPayload([a, row()], ['tr'])).toEqual([
+      { title: { tr: 'Etap' }, question_count: 5, advance_count: 2, carry_points: true },
+      { title: { tr: 'Etap' }, question_count: 5, advance_count: null, carry_points: false },
+    ])
   })
 })
 
@@ -101,20 +108,19 @@ describe('katılım kodu biçimi', () => {
 
 describe('hata kodu çevirileri (PC §8.4–8.5)', () => {
   const CODES = [
+    'game_open',
+    'game_finished',
+    'quiz_not_ready',
+    'stages_not_allowed',
     'stage_limit',
-    'stage_not_pending',
-    'stage_has_sessions',
+    'advance_without_next_stage',
     'order_mismatch',
-    'competition_live',
+    'session_open',
+    'confirmation_mismatch',
     'team_limit',
     'team_color_taken',
     'team_shape_taken',
-    'team_has_history',
-    'stage_not_editable',
-    'stage_team_limit',
-    'stage_finalized',
     'question_limit',
-    'question_already_played',
     'exactly_one_correct_required',
     'option_count',
     'missing_default_locale',
