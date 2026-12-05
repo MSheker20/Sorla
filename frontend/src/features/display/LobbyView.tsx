@@ -46,11 +46,14 @@ export function LobbyView({ state, empty, stage = null, logoUrl }: LobbyViewProp
       {!empty && (
         <div className="flex flex-wrap items-end gap-x-[6rem] gap-y-6">
           <p className="font-mono text-[5rem] leading-none font-semibold break-all">{address}</p>
-          <QrCode
-            value={joinUrl}
-            label={t('lobby.qr_label')}
-            className="size-[13rem] shrink-0 border-[length:var(--bw-2)] border-ink"
-          />
+          {/* Sabit QR kartı (DESIGN §5.1.1): QR 20 rem; kart ≤ %30 genişlik / %45 yükseklik, ekran büyüse de oran aynı. */}
+          <div
+            data-testid="qr-card"
+            className="flex max-w-[30vw] shrink-0 flex-col items-center gap-3 rounded-2 border-[length:var(--bw-2)] border-ink bg-paper-2 p-4"
+          >
+            <QrCode value={joinUrl} label={t('lobby.qr_label')} className="size-[20rem]" />
+            <p className="font-mono text-[2rem] leading-none break-all">{address}</p>
+          </div>
           <div>
             <p className="font-mono text-d-meta text-ink-muted uppercase">{t('lobby.code_label')}</p>
             <p className="font-mono text-[4rem] leading-none font-semibold">

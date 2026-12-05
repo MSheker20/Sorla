@@ -1,4 +1,4 @@
-import { useState, type JSX } from 'react'
+import { useState, type CSSProperties, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { DisplayOption, DisplayState, DisplayTeam } from '@/api/types'
@@ -146,6 +146,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio }
               counts={counts}
               totalPicks={totalPicks}
               singleColumn={hasPassage}
+              hasImage={question.image_url !== undefined && question.image_url !== ''}
               lang={i18n.language}
             />
 
@@ -221,7 +222,8 @@ function QuestionImage({ url }: { url: string }): JSX.Element {
   const { t } = useTranslation('display')
   const [failed, setFailed] = useState(false)
   return (
-    <div className="flex h-[20rem] w-[30rem] shrink-0 items-center justify-center overflow-hidden rounded-2 border-[length:var(--bw-2)] border-ink bg-paper-2">
+    <div data-testid="question-image"
+      className="flex h-[27rem] w-[36rem] shrink-0 items-center justify-center overflow-hidden rounded-2 border-[length:var(--bw-2)] border-ink bg-paper-2">
       {failed ? (
         <span className="d-slot flex size-full items-center justify-center p-4 text-center font-mono text-d-meta text-ink-muted">
           {t('image_failed')}
@@ -249,11 +251,13 @@ interface OptionGridProps {
   counts: Record<string, number>
   totalPicks: number
   singleColumn: boolean
+  /** Görselli soruda şık satırı 9.5 rem (152 px): DESIGN §5.1.2. */
+  hasImage: boolean
   lang: string
 }
 
 function OptionGrid(props: OptionGridProps): JSX.Element {
-  const { options, singleColumn } = props
+  const { options, singleColumn, hasImage } = props
   const n = options.length
   const columns = singleColumn || n <= 2 ? 1 : 2
   const rows = Math.max(1, Math.ceil(n / columns))
@@ -261,6 +265,7 @@ function OptionGrid(props: OptionGridProps): JSX.Element {
     <ul
       className="d-options grid list-none gap-5 p-0"
       style={{
+        ...(hasImage ? ({ '--d-opt-row': '9.5rem' } as CSSProperties) : {}),
         gridTemplateColumns: `repeat(${String(columns)}, minmax(0, 1fr))`,
         // Satır en az --d-opt-row, içerik uzunsa büyür (metin kırpılmaz); 4:3 gibi uzun ekranda taban büyür (display.css).
         gridTemplateRows: `repeat(${String(rows)}, minmax(var(--d-opt-row), auto))`,

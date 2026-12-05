@@ -158,6 +158,13 @@ describe('lobi QR', () => {
     const qr = screen.getByRole('img', { name: 'Katılım sayfası için QR kodu' })
     expect(qr.querySelector('path')?.getAttribute('d')).toMatch(/^M\d/)
   })
+
+  it('QR sabit kartta: 20 rem kare, kart ≤ %30 genişlik', () => {
+    renderView(state({ status: 'lobby', teams: [team(1, { connected: true })] }))
+    const qr = screen.getByRole('img', { name: 'Katılım sayfası için QR kodu' })
+    expect(qr.getAttribute('class')).toContain('size-[20rem]')
+    expect(screen.getByTestId('qr-card').className).toContain('max-w-[30vw]')
+  })
 })
 
 describe('offline sayacı', () => {

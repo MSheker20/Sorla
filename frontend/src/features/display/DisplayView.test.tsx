@@ -44,7 +44,7 @@ describe('lobi ve boş durum', () => {
     )
     expect(screen.getByRole('heading', { level: 1, name: 'Katılmak için' })).toBeInTheDocument()
     expect(screen.getByText('2 / 3 grup bağlandı')).toBeInTheDocument()
-    expect(screen.getByText(`${window.location.host}/play`)).toBeInTheDocument()
+    expect(screen.getAllByText(`${window.location.host}/play`)).toHaveLength(2) // büyük adres + QR kartı altyazısı
     const slots = within(screen.getByRole('list', { name: 'Gruplar' })).getAllByRole('listitem')
     expect(slots.map((li) => li.dataset.connected)).toEqual(['true', 'false', 'true'])
   })
@@ -131,6 +131,18 @@ describe('soru durumları', () => {
     const heading = screen.getByRole('heading', { level: 1 })
     expect(heading.textContent).toBe(long.trim())
     expect(heading.className).not.toContain('text-d-question')
+  })
+
+  it('soru görseli sabit kutuda: boyut görselden bağımsız, img contain, şık satırı 9.5 rem', () => {
+    const { container } = renderView(
+      state({ status: 'question_shown', question: question({ image_url: '/uploads/logo.png' }) }),
+    )
+    const box = screen.getByTestId('question-image')
+    expect(box.className).toContain('h-[27rem]')
+    expect(box.className).toContain('w-[36rem]')
+    expect(box.className).toContain('overflow-hidden')
+    expect(container.querySelector('img')?.className).toContain('object-contain')
+    expect(container.querySelector<HTMLElement>('ul.d-options')?.style.getPropertyValue('--d-opt-row')).toBe('9.5rem')
   })
 
   it('görsel yüklenemezse yer tutucu gösterir, soru etkilenmez', async () => {
