@@ -8,6 +8,7 @@ import type {
   HostGameOverview,
   HostPairResponse,
   PairingTicket,
+  StageTeam,
 } from '@/api/types'
 
 const enc = encodeURIComponent
@@ -80,9 +81,28 @@ export function hostRemoveTeam(teamId: string): Promise<{ deleted: boolean }> {
   return apiRequest<{ deleted: boolean }>(`/host/game/teams/${enc(teamId)}`, { method: 'DELETE', auth: 'host' })
 }
 
+export function getStageTeams(stageId: string, signal?: AbortSignal): Promise<StageTeam[]> {
+  return apiRequest<StageTeam[]>(`/host/game/stages/${enc(stageId)}/teams`, signal ? { auth: 'host', signal } : { auth: 'host' })
+}
+
+/** Etap gruplarını yazar: `pending` etapta tam değiştirme, açık oturumda yalnız ekleme (PC §8.4). */
+export function putStageTeams(stageId: string, teamIds: string[]): Promise<StageTeam[]> {
+  return apiRequest<StageTeam[]>(`/host/game/stages/${enc(stageId)}/teams`, { method: 'PUT', auth: 'host', body: { team_ids: teamIds } })
+}
+
+/** Grubu etaptan çeker; neden 1–200 karakter (PC §8.4). */
+export function withdrawStageTeam(stageId: string, teamId: string, reason: string): Promise<unknown> {
+  return apiRequest<unknown>(`/host/game/stages/${enc(stageId)}/teams/${enc(teamId)}/withdraw`, {
+    method: 'POST',
+    auth: 'host',
+    body: { reason },
+  })
+}
+
 /** Host sorgu anahtarları (CODING_RULES 7.3). */
 export const hostKeys = {
   game: () => ['host', 'game'] as const,
+  stageTeams: (stageId: string) => ['host', 'stage-teams', stageId] as const,
   sessions: () => ['host', 'sessions'] as const,
   displays: () => ['host', 'display-sessions'] as const,
   scoreEvents: (sessionId: string, rev: number) => ['host', 'score-events', sessionId, rev] as const,

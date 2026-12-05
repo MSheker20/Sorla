@@ -1,10 +1,9 @@
-import type { JSX } from 'react'
+import { useEffect, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { HostState } from '@/api/types'
-import { hostContentLocales } from '@/lib/contentLocale'
 
-import { canSetLocale, canSetPlayersEnabled, contentLocalesOf } from './hostLogic'
+import { canSetLocale, canSetPlayersEnabled, isInteractiveTarget, isPlainKey, localeOptions, nextLocale } from './hostLogic'
 import type { HostRunner } from './useHostRunner'
 import { inputCls, panelCls, headingCls } from './ui'
 
@@ -17,14 +16,42 @@ function languageName(code: string, ui: string): string {
 }
 
 /** Oturum ayarları: yarışmacı ekranı anahtarı (`set_players_enabled`) ve içerik dili (`set_locale`). */
-export function SettingsPanel({ state, runner, connected }: { state: HostState; runner: HostRunner; connected: boolean }): JSX.Element | null {
+export function SettingsPanel({
+  state,
+  runner,
+  connected,
+}: {
+  state: HostState
+  runner: HostRunner
+  connected: boolean
+}): JSX.Element | null {
   const { t, i18n } = useTranslation('host')
   const session = state.session
+  // Seçenekler yarışmanın içerik dilleridir; metinde eksik çeviri olsa da (sunucu varsayılana düşer).
+  const locales = localeOptions(state)
+  const showLocale = session !== null && canSetLocale(session.status) && locales.length > 1
+  const idle = !connected || runner.pending !== null
+  const sessionId = session?.id
+  const version = session?.version
+  const current = session?.content_locale
+  const runAction = runner.runAction
+  const localeKey = locales.join(',')
+  // D: içerik dilini sıradakine geçirir (DESIGN §5.2). Cevap penceresinde `set_locale` kapalıdır, A–F şık harfleriyle çakışmaz.
+  useEffect(() => {
+    if (!showLocale || idle || sessionId === undefined || version === undefined || current === undefined) return undefined
+    const next = nextLocale(localeKey.split(','), current)
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.code !== 'KeyD' || !isPlainKey(e) || isInteractiveTarget(e.target) || next === null) return
+      e.preventDefault()
+      void runAction(sessionId, 'set_locale', version, { locale: next })
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [showLocale, idle, sessionId, version, current, localeKey, runAction])
   if (session === null) return null
   const showPlayers = canSetPlayersEnabled(session.status)
-  // Seçenekler yarışmanın içerik dilleridir; metinde eksik çeviri olsa da (sunucu varsayılana düşer).
-  const locales = hostContentLocales(session, contentLocalesOf(state))
-  const showLocale = canSetLocale(session.status) && locales.length > 1
   if (!showPlayers && !showLocale) return null
   const disabled = !connected || runner.pending !== null
 

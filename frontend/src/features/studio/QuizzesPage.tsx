@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useEffect, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 
 import { isApiError } from '@/api/client'
 import type { QuizListItem } from '@/api/types'
@@ -11,7 +11,7 @@ import { errorText } from './errorText'
 import { formatRelative } from './formatDate'
 import { PlayActions } from './PlayActions'
 import { listQuizzes, QUIZ_PAGE_SIZE, studioKeys } from './studioApi'
-import { resolveText } from './studioLogic'
+import { isTypingTarget, resolveText } from './studioLogic'
 import { btnPrimary, btnSecondary, inputCls, labelCls, linkCls } from './ui'
 
 function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
@@ -21,7 +21,7 @@ function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
   const played = item.last_played_at === null ? null : formatRelative(i18n.language, item.last_played_at)
   const base = `/studio/quizzes/${item.id}`
   return (
-    <li className="flex flex-col overflow-hidden rounded-2 border-(length:--bw-2) border-ink bg-paper shadow-(--shadow-stamp)">
+    <li data-quiz-card className="flex flex-col overflow-hidden rounded-2 border-(length:--bw-2) border-ink bg-paper shadow-(--shadow-stamp)">
       <div className="grid aspect-[16/10] place-items-center bg-paper-2 text-4xl font-extrabold text-ink-muted">
         {cover !== null ? <img src={cover} alt="" className="size-full object-cover" loading="lazy" /> : <span aria-hidden="true">{Array.from(title)[0] ?? '?'}</span>}
       </div>
@@ -74,6 +74,27 @@ export default function QuizzesPage(): JSX.Element {
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
   const [input, setInput] = useState(q)
+  const navigate = useNavigate()
+
+  // `/` aramaya odaklanır, `N` yeni quiz, `P` odaktaki kartın "Oyna"/"Devam" düğmesini tetikler (DESIGN §5.5).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return
+      if (e.key === '/') {
+        e.preventDefault()
+        document.getElementById('quiz-search')?.focus()
+      } else if (e.code === 'KeyN' && !e.shiftKey) {
+        e.preventDefault()
+        void navigate('/studio/quizzes/new')
+      } else if (e.code === 'KeyP' && !e.shiftKey && e.target instanceof HTMLElement) {
+        e.target.closest('[data-quiz-card]')?.querySelector<HTMLButtonElement>('button[data-play]')?.click()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [navigate])
 
   // Yazma durunca aranır (300 ms); adres çubuğundaki `q` kaynaktır.
   useEffect(() => {
@@ -102,7 +123,7 @@ export default function QuizzesPage(): JSX.Element {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-extrabold">{t('quizzes.title')}</h1>
-        <Link to="/studio/quizzes/new" className={btnPrimary}>
+        <Link to="/studio/quizzes/new" className={btnPrimary} aria-keyshortcuts="N">
           {t('quizzes.create')}
         </Link>
       </div>
@@ -114,6 +135,7 @@ export default function QuizzesPage(): JSX.Element {
         <input
           id="quiz-search"
           type="search"
+          aria-keyshortcuts="/"
           className={inputCls}
           value={input}
           autoComplete="off"

@@ -7,6 +7,8 @@ import { HoldButton } from './HoldButton'
 import {
   availableControls,
   canAddTime,
+  canSetLocale,
+  localeOptions,
   isInteractiveTarget,
   MAX_EXTENSION_SEC,
   SHORTCUT_ADD_SECONDS,
@@ -27,6 +29,10 @@ function ShortcutHints({ state }: { state: HostState }): JSX.Element {
   if (shortcutFor(state, 'n') !== null) items.push({ key: 'N', label: t('shortcuts.next') })
   if (shortcutFor(state, 's') !== null) items.push({ key: 'S', label: t('shortcuts.scoreboard') })
   if (shortcutFor(state, 't') !== null) items.push({ key: 'T', label: t('shortcuts.add_time', { n: SHORTCUT_ADD_SECONDS }) })
+  if (state.session !== null && canSetLocale(state.session.status) && localeOptions(state).length > 1) {
+    items.push({ key: 'D', label: t('shortcuts.locale') })
+  }
+  items.push({ key: 'M', label: t('shortcuts.score') }, { key: 'Z', label: t('shortcuts.undo') })
   return (
     <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted max-lg:hidden" data-testid="shortcut-hints">
       <span className="font-semibold">{t('shortcuts.label')}:</span>

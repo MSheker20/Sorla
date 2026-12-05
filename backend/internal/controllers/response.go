@@ -1,6 +1,8 @@
 package controllers
 
 import (
+	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 
@@ -33,6 +35,12 @@ func RespondError(c *gin.Context, status int, code string) {
 // RespondInternal beklenmeyen hatayı istek kimliğiyle loglar; istemciye yalnızca
 // 500 internal_error döner (ayrıntı sızmaz).
 func RespondInternal(c *gin.Context, err error) {
+	// İstemci isteği bıraktıysa (sekme kapandı, yeniden bağlanma) bu sunucu hatası değildir: 499 (nginx geleneği), debug log.
+	if errors.Is(err, context.Canceled) && c.Request.Context().Err() != nil {
+		slog.DebugContext(c.Request.Context(), "client canceled", "request_id", c.Writer.Header().Get(requestIDHeader), "path", c.Request.URL.Path)
+		c.AbortWithStatus(499)
+		return
+	}
 	slog.ErrorContext(c.Request.Context(), "internal error",
 		"request_id", c.Writer.Header().Get(requestIDHeader),
 		"method", c.Request.Method,

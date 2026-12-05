@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState, type JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { liveKeys } from '@/api/queryKeys'
@@ -8,8 +8,10 @@ import { TeamBadge } from '@/components/team/TeamBadge'
 
 import { AnswerEditor } from './AnswerEditor'
 import { ConfirmRemove } from './Controllers'
+import { hostSubmitAnswer } from '@/api/client'
+
 import { hostRemoveTeam } from './hostApi'
-import { canEditAnswers, pickText } from './hostLogic'
+import { canEditAnswers, isInteractiveTarget, isPlainKey, optionLabelOfKey, pickText, teamIndexOfKey } from './hostLogic'
 import type { HostRunner } from './useHostRunner'
 import { btnSecondary } from './ui'
 
@@ -26,7 +28,10 @@ interface TeamListProps {
 export function TeamList({ state, locales, runner, connected }: TeamListProps): JSX.Element {
   const { t } = useTranslation('host')
   const queryClient = useQueryClient()
+  // Klavyeyle seçili grup (1–9, 0); cevap penceresinde `set_locale` kapalı olduğundan D ile çakışmaz.
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
+  const [keyed, setKeyed] = useState<{ option?: string } | null>(null)
   const session = state.session
   const question = state.question
   const lobby = session?.status === 'lobby'
@@ -40,6 +45,49 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
   }
   const answered = state.teams.filter((tm) => tm.answer !== null).length
   const editable = session !== null && question !== undefined && canEditAnswers(session.status)
+
+  // Host-cevap kısayolları (DESIGN §5.5): 1–9/0 grubu seçer, A–F şıkkı işaretler, Delete cevabı siler.
+  // Cevabı olan grupta neden gerektiği için düzenleyici açılır; boş grupta cevap doğrudan gider.
+  const idle = connected && runner.pending === null
+  const runnerRun = runner.run
+  useEffect(() => {
+    if (!editable) return undefined
+    const onKey = (e: KeyboardEvent): void => {
+      if (!isPlainKey(e) || isInteractiveTarget(e.target)) return
+      const idx = teamIndexOfKey(e.code)
+      const picked = state.teams.find((x) => x.id === selectedId)
+      if (idx !== null) {
+        const tm = state.teams[idx]
+        if (tm === undefined) return
+        e.preventDefault()
+        setSelectedId(tm.id)
+        return
+      }
+      if (picked === undefined || !idle) return
+      const label = optionLabelOfKey(e.code)
+      const opt = label === null ? undefined : question.options.find((o) => o.label === label)
+      if (e.key === 'Delete' && picked.answer !== null) {
+        e.preventDefault()
+        setKeyed({})
+        setEditing(picked.id)
+      } else if (opt !== undefined) {
+        e.preventDefault()
+        setSelectedId(null)
+        if (picked.answer !== null) {
+          setKeyed({ option: opt.id })
+          setEditing(picked.id)
+        } else if (question.answer_mode !== 'players') {
+          void runnerRun(`answer:${picked.id}:${opt.id}`, async (requestId) => {
+            await hostSubmitAnswer(session.id, { sqId: question.sq_id, teamId: picked.id, optionId: opt.id }, requestId)
+          })
+        }
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [editable, idle, state.teams, selectedId, session, question, runnerRun])
 
   const optionLabel = (team: HostTeam): string | null => {
     const id = team.answer?.option_id
@@ -56,7 +104,11 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
           const canNew = !hasAnswer && !playersOnly
           const canEdit = editable && connected && (hasAnswer || canNew)
           return (
-            <li key={team.id} className="rounded-1 border-(length:--bw-1) border-line px-3 py-1">
+            <li
+              key={team.id}
+              aria-current={selectedId === team.id ? 'true' : undefined}
+              className={`rounded-1 border-(length:--bw-1) px-3 py-1 ${selectedId === team.id ? 'border-ink bg-paper-2' : 'border-line'}`}
+            >
               <div className="flex min-h-[2.75rem] flex-wrap items-center gap-3">
                 <TeamBadge
                   team={team}
@@ -93,6 +145,7 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
                     aria-expanded={editing === team.id}
                     title={playersOnly && !hasAnswer ? t('teams.players_enter') : undefined}
                     onClick={() => {
+                      setKeyed(null)
                       setEditing(editing === team.id ? null : team.id)
                     }}
                   >
@@ -102,14 +155,17 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
               </div>
               {editing === team.id && session !== null && question !== undefined && (
                 <AnswerEditor
-                  key={`${team.id}:${team.answer?.option_id ?? ''}`}
+                  key={`${team.id}:${team.answer?.option_id ?? ''}:${keyed?.option ?? ''}:${String(keyed !== null)}`}
                   session={session}
                   question={question}
                   team={team}
                   locales={locales}
                   runner={runner}
+                  {...(keyed?.option !== undefined ? { initialOption: keyed.option } : {})}
+                  focusReason={keyed !== null}
                   onClose={() => {
                     setEditing(null)
+                    setKeyed(null)
                   }}
                 />
               )}
@@ -124,6 +180,9 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
       )}
       {removable && (
         <p className="font-mono text-sm text-ink-muted">{t('teams.count', { count: state.teams.length, max: MAX_TEAMS })}</p>
+      )}
+      {editable && question.answer_mode !== 'players' && (
+        <p className="text-sm text-ink-muted max-lg:hidden">{t('teams.select_hint')}</p>
       )}
       {question !== undefined && (
         <p className="font-mono text-sm text-ink-muted">

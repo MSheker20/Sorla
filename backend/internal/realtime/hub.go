@@ -249,8 +249,10 @@ func (h *Hub) Subscribe(req SubscribeRequest) (*Subscriber, int64, error) {
 			}
 			// Host geldi: display/play host_connected'ı tazelesin (PC §4.9 "anında true").
 			h.broadcastLocked(c, Event{Kind: KindChanged, V: c.lastV}, s)
+			return s, c.lastV, nil
 		}
 	}
+	h.notifyHostsLocked(c, s)
 	return s, c.lastV, nil
 }
 
@@ -274,6 +276,9 @@ func (h *Hub) dropLocked(s *Subscriber) {
 		return
 	}
 	delete(c.subs, s)
+	if !h.closed {
+		h.notifyHostsLocked(c, s)
+	}
 	if s.role == RoleHost {
 		c.hosts--
 		if c.hosts == 0 && !h.closed {
@@ -306,6 +311,25 @@ func (h *Hub) hostGraceExpired(comp uuid.UUID, gen uint64) {
 		h.broadcastLocked(c, Event{Kind: KindChanged, V: c.lastV}, nil)
 	}
 	h.gcLocked(comp, c)
+}
+
+// notifyHostsLocked host/display akışı gelip gidince diğer host akışlarına `changed` gönderir:
+// HostState.display_connected ve host_devices[].connected yalnızca bağlantıdan türer, sürüm değişmez.
+// Player akışları bu olayı tetiklemez (grup listesi zaten durum değişikliğiyle yayılır).
+func (h *Hub) notifyHostsLocked(c *channel, changed *Subscriber) {
+	if changed.role != RoleDisplay && changed.role != RoleHost {
+		return
+	}
+	for s := range c.subs {
+		if s == changed || s.role != RoleHost || s.closed {
+			continue
+		}
+		select {
+		case s.ch <- Event{Kind: KindChanged, V: c.lastV}:
+		default:
+			h.dropLocked(s)
+		}
+	}
 }
 
 // broadcastLocked olayı kanaldaki abonelere bloklamadan iletir; arabelleği dolu abone kapatılır.

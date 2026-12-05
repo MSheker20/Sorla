@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useNavigate } from 'react-router'
 
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { ShortcutHelp } from '@/components/ShortcutHelp'
@@ -20,10 +20,28 @@ const NAV_LINKS = [
   ['account', '/studio/account'],
 ] as const
 
+const NAV_KEYS: Record<string, string> = { KeyQ: '/studio/quizzes', KeyT: '/studio/themes', KeyH: '/studio/account' }
+const NAV_SHORTCUT: Record<string, string> = { quizzes: 'Alt+Q', themes: 'Alt+T', account: 'Alt+H' }
+
 /** Kabuk (DESIGN §5.4): sol kenar menüsü (dar ekranda üstte, yapışkan) + ortalanmış içerik. */
 export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element {
   const { t } = useTranslation('studio')
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  // Alt+Q / Alt+T / Alt+H: Quizler / Temalar / Hesap (DESIGN §5.5); alan odaktayken de çalışır.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat) return
+      const to = NAV_KEYS[e.code]
+      if (to === undefined) return
+      e.preventDefault()
+      void navigate(to)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [navigate])
   // Oturum kapanınca (kabuk sökülünce) stüdyo verisi önbellekte kalmaz.
   useEffect(
     () => () => {
@@ -47,7 +65,7 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
           <p className="font-mono text-lg font-bold">{t('app_name')}</p>
           <nav aria-label={t('nav.label')} className="flex flex-wrap gap-1 lg:flex-1 lg:flex-col">
             {NAV_LINKS.map(([key, to]) => (
-              <NavLink key={key} to={to} className={NAV_ITEM}>
+              <NavLink key={key} to={to} className={NAV_ITEM} {...(NAV_SHORTCUT[key] !== undefined ? { 'aria-keyshortcuts': NAV_SHORTCUT[key] } : {})}>
                 {t(`nav.${key}`)}
               </NavLink>
             ))}

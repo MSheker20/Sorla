@@ -22,14 +22,13 @@
 //	export APP_ENV=development PORT=18090 JWT_SECRET=load-local-dev-placeholder-secret-0123456789
 //	export LOG_LEVEL=warn
 //	cd backend
-//	SEED_ADMIN_EMAIL=load-admin@example.test SEED_ADMIN_PASSWORD=load-local-admin-pass-0123 \
-//	  go run ./cmd/seed --teams 20 --questions 10 --pin <6 haneli PIN>      # çıktıdan yarışma id'si
+//	SEED_ADMIN_EMAIL=load-admin@example.test SEED_ADMIN_PASSWORD=load-local-admin-pass-0123 go run ./cmd/seed
 //	go run ./cmd/api &                                                     # ayrı terminalde
-//	LOAD_PIN=<PIN> go run ./test/load -competition <id> -api http://127.0.0.1:18090
+//	LOAD_ADMIN_PASSWORD=load-local-admin-pass-0123 go run ./test/load -admin load-admin@example.test -api http://127.0.0.1:18090
 //
-// Demo yarışmanın 10 sorusu tek çalıştırmada tüketilir (oturum etap sonunda kalır). Tekrar ölçüm için
-// sorla_load veritabanı silinip yeniden oluşturulur (DROP DATABASE sorla_load; yalnız bu veritabanı)
-// ve seed yeniden çalıştırılır. Çıkış kodu: 0 başarılı; 1 kabul ölçütü ya da doğrulama başarısız.
+// Her çalıştırma yeni bir quiz (rounds soru) ve açık girişli yeni bir oyun açar; gruplar PIN + grup adıyla
+// katılır (Faz 5 prova senaryosu), display host'un biletiyle bağlanır. Her çalıştırma kendi quiz'ini açtığından veritabanını
+// yeniden kurmak gerekmez. Çıkış kodu: 0 başarılı; 1 kabul ölçütü ya da doğrulama başarısız.
 package main
 
 import (
@@ -98,8 +97,8 @@ type player struct {
 
 type config struct {
 	base           string
-	competition    string
-	pin            string
+	adminEmail     string
+	adminPassword  string
 	teams          int
 	rounds         int
 	reconnectRound int
@@ -117,7 +116,8 @@ type runner struct {
 	dispSSE *sseConn
 	stalled *sseConn
 	players []*player
-	keyID   string
+	admin   *api
+	gameID  string
 	session sessionDTO
 
 	answerLat  series
@@ -135,7 +135,7 @@ type runner struct {
 func main() {
 	var cfg config
 	flag.StringVar(&cfg.base, "api", "http://127.0.0.1:18090", "test API kök adresi")
-	flag.StringVar(&cfg.competition, "competition", "", "yarışma id'si (seed çıktısı)")
+	flag.StringVar(&cfg.adminEmail, "admin", "", "yönetici e-postası (seed'deki)")
 	flag.IntVar(&cfg.teams, "teams", 20, "eşzamanlı grup sayısı (yarışmada en az bu kadar grup olmalı)")
 	flag.IntVar(&cfg.rounds, "rounds", 10, "en fazla tur (soru) sayısı")
 	flag.IntVar(&cfg.reconnectRound, "reconnect-round", 2, "SSE kopup bağlanma senaryosunun turu (0: kapalı)")
@@ -145,9 +145,9 @@ func main() {
 	flag.DurationVar(&cfg.timeout, "timeout", 10*time.Second, "tek bekleme için üst sınır")
 	flag.Parse()
 	cfg.base = strings.TrimRight(cfg.base, "/")
-	cfg.pin = os.Getenv("LOAD_PIN") // PIN komut satırına/geçmişe yazılmaz
-	if cfg.competition == "" || cfg.pin == "" {
-		fmt.Fprintln(os.Stderr, "load: -competition ve LOAD_PIN ortam değişkeni gerekli (dosya başındaki kullanım notuna bakın)")
+	cfg.adminPassword = os.Getenv("LOAD_ADMIN_PASSWORD") // şifre komut satırına/geçmişe yazılmaz
+	if cfg.adminEmail == "" || cfg.adminPassword == "" {
+		fmt.Fprintln(os.Stderr, "load: -admin ve LOAD_ADMIN_PASSWORD ortam değişkeni gerekli (dosya başındaki kullanım notuna bakın)")
 		os.Exit(2)
 	}
 	r := &runner{cfg: cfg, errs: map[string]int{}}
@@ -226,32 +226,63 @@ func (r *runner) setup() error {
 	defer cancel()
 	pub := &api{base: r.cfg.base + "/api/v1", client: newClient()}
 	var login struct {
+		Token string `json:"token"`
+	}
+	if _, err := pub.do(ctx, "POST", "/auth/login", map[string]any{"email": r.cfg.adminEmail, "password": r.cfg.adminPassword}, &login); err != nil {
+		return fmt.Errorf("yönetici girişi: %w", err)
+	}
+	r.admin = &api{base: pub.base, token: login.Token, client: newClient()}
+	en := func(v string) map[string]string { return map[string]string{"en": v} }
+	var quiz struct {
+		ID string `json:"id"`
+	}
+	if _, err := r.admin.do(ctx, "POST", "/quizzes", map[string]any{"title": en("load-test"), "content_locales": []string{"en"}, "default_locale": "en"}, &quiz); err != nil {
+		return fmt.Errorf("quiz: %w", err)
+	}
+	for i := 1; i <= r.cfg.rounds; i++ {
+		opts := []map[string]any{}
+		for j, l := range []string{"A", "B", "C", "D"} {
+			opts = append(opts, map[string]any{"text": en(fmt.Sprintf("option %d%s", i, l)), "is_correct": j == 0})
+		}
+		if _, err := r.admin.do(ctx, "POST", "/quizzes/"+quiz.ID+"/questions", map[string]any{"text": en(fmt.Sprintf("question %d", i)), "time_limit_sec": 60, "options": opts}, nil); err != nil {
+			return fmt.Errorf("soru %d: %w", i, err)
+		}
+	}
+	var opened struct {
+		Game struct {
+			ID string `json:"id"`
+		} `json:"game"`
 		HostToken string `json:"host_token"`
 	}
-	if _, err := pub.do(ctx, "POST", "/host/sessions", map[string]any{"competition_id": r.cfg.competition, "pin": r.cfg.pin, "label": "load-test"}, &login); err != nil {
-		return fmt.Errorf("host girişi: %w", err)
+	if _, err := r.admin.do(ctx, "POST", "/quizzes/"+quiz.ID+"/games", map[string]any{"join_mode": "open", "request_id": newRequestID()}, &opened); err != nil {
+		return fmt.Errorf("oyun açma: %w", err)
 	}
-	r.host = &api{base: pub.base, token: login.HostToken, client: newClient()}
+	r.gameID = opened.Game.ID
+	r.host = &api{base: pub.base, token: opened.HostToken, client: newClient()}
+	var game struct {
+		PIN string `json:"pin"`
+	}
+	if _, err := r.admin.do(ctx, "GET", "/games/"+r.gameID, nil, &game); err != nil {
+		return fmt.Errorf("oyun: %w", err)
+	}
 
-	var cards []struct {
-		ID       string `json:"id"`
-		JoinCode string `json:"join_code"`
+	var ticket struct {
+		URL string `json:"display_url"`
 	}
-	if _, err := r.host.do(ctx, "GET", "/host/team-cards", nil, &cards); err != nil {
-		return fmt.Errorf("grup kartları: %w", err)
+	if _, err := r.host.do(ctx, "POST", "/host/display-tickets", map[string]any{"label": "load-test"}, &ticket); err != nil {
+		return fmt.Errorf("display bileti: %w", err)
 	}
-	if len(cards) < r.cfg.teams {
-		return fmt.Errorf("yarışmada %d grup var, %d gerekli", len(cards), r.cfg.teams)
+	_, t, ok := strings.Cut(ticket.URL, "#t=")
+	if !ok {
+		return fmt.Errorf("display bileti adresi beklenmedik biçimde")
 	}
-	var key struct {
-		ID  string `json:"id"`
-		Key string `json:"key"`
+	var claim struct {
+		Token string `json:"display_token"`
 	}
-	if _, err := r.host.do(ctx, "POST", "/host/display-keys", map[string]any{"label": "load-test"}, &key); err != nil {
-		return fmt.Errorf("display anahtarı: %w", err)
+	if _, err := pub.do(ctx, "POST", "/display/claim", map[string]any{"ticket": t}, &claim); err != nil {
+		return fmt.Errorf("display bağlama: %w", err)
 	}
-	r.keyID = key.ID
-	r.display = &api{base: pub.base, token: key.Key, client: newClient()}
+	r.display = &api{base: pub.base, token: claim.Token, client: newClient()}
 
 	for i := 0; i < r.cfg.teams; i++ {
 		var joined struct {
@@ -260,7 +291,7 @@ func (r *runner) setup() error {
 				ID string `json:"id"`
 			} `json:"team"`
 		}
-		if _, err := pub.do(ctx, "POST", "/play/join", map[string]any{"code": cards[i].JoinCode, "label": fmt.Sprintf("load-%02d", i+1)}, &joined); err != nil {
+		if _, err := pub.do(ctx, "POST", "/play/join", map[string]any{"pin": game.PIN, "team_name": fmt.Sprintf("load-%02d", i+1)}, &joined); err != nil {
 			return fmt.Errorf("grup %d katılım: %w", i+1, err)
 		}
 		r.players = append(r.players, &player{idx: i, teamID: joined.Team.ID,
@@ -313,28 +344,7 @@ func (r *runner) setup() error {
 		return fmt.Errorf("host durumu: %w", err)
 	}
 	if hs.Session == nil || terminal(hs.Session.Status) {
-		var comp struct {
-			Stages []struct {
-				ID     string `json:"id"`
-				Status string `json:"status"`
-			} `json:"stages"`
-		}
-		if _, err := r.host.do(ctx, "GET", "/host/competition", nil, &comp); err != nil {
-			return fmt.Errorf("yarışma: %w", err)
-		}
-		stage := ""
-		for _, s := range comp.Stages {
-			if s.Status == "pending" {
-				stage = s.ID
-				break
-			}
-		}
-		if stage == "" {
-			return errors.New("bekleyen etap yok: sorla_load veritabanını yeniden oluşturup seed'i çalıştırın")
-		}
-		if _, err := r.host.do(ctx, "POST", "/host/game/sessions", map[string]any{"stage_id": stage, "request_id": newRequestID()}, &hs); err != nil {
-			return fmt.Errorf("oturum açma: %w", err)
-		}
+		return errors.New("yeni oyunun lobi oturumu yok")
 	}
 	r.session = *hs.Session
 	fmt.Printf("hazır: %d grup, 1 display, 1 host; oturum %s (%s, rev %d)\n", len(r.players), r.session.ID, r.session.Status, r.session.Rev)
@@ -651,11 +661,6 @@ func (r *runner) cleanup() {
 		}
 	}
 	if r.host != nil {
-		if r.keyID != "" {
-			if _, err := r.host.do(ctx, "DELETE", "/host/display-keys/"+r.keyID, nil, nil); err != nil {
-				fmt.Fprintln(os.Stderr, "temizlik: display anahtarı:", err)
-			}
-		}
 		if _, err := r.host.do(ctx, "DELETE", "/host/sessions/current", nil, nil); err != nil {
 			fmt.Fprintln(os.Stderr, "temizlik: host oturumu:", err)
 		}

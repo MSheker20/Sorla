@@ -2,7 +2,9 @@ package controllers
 
 import (
 	"bytes"
+	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -50,4 +52,21 @@ func TestRespondInternalHidesDetail(t *testing.T) {
 	assert.NotContains(t, w.Body.String(), "secret")
 	assert.Contains(t, logs.String(), "secret sql detail")
 	assert.Contains(t, logs.String(), "rid-1")
+}
+
+func TestRespondInternalClientCanceled(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	c.Request = httptest.NewRequest(http.MethodGet, "/x", nil).WithContext(ctx)
+	RespondInternal(c, fmt.Errorf("query: %w", context.Canceled))
+	assert.Equal(t, 499, c.Writer.Status())
+
+	rec = httptest.NewRecorder()
+	c, _ = gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest(http.MethodGet, "/x", nil)
+	RespondInternal(c, context.Canceled) // istek canlıyken iptal hatası gerçek iç hatadır
+	assert.Equal(t, http.StatusInternalServerError, rec.Code)
 }

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type SyntheticEvent, type JSX } from 'react'
+import { useEffect, useState, type SyntheticEvent, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { getHostScoreEvents, hostScoreAdjust, hostScoreReverse } from '@/api/client'
@@ -7,7 +7,7 @@ import type { HostState, ScoreEvent } from '@/api/types'
 import { liveKeys } from '@/api/queryKeys'
 
 import { hostKeys } from './hostApi'
-import { pickText } from './hostLogic'
+import { isInteractiveTarget, isPlainKey, pickText } from './hostLogic'
 import type { HostRunner } from './useHostRunner'
 import { btnPrimary, btnSecondary, headingCls, inputCls, panelCls } from './ui'
 
@@ -44,10 +44,33 @@ export function ScorePanel({ state, locales, runner, connected }: ScorePanelProp
     placeholderData: keepPreviousData,
     retry: false,
   })
+  // Son geri alınabilir olay (Z): ters kayıt henüz yazılmamış, kendisi ters kayıt değil.
+  const reversedIds = new Set((events.data ?? []).map((e) => e.reverses_event_id).filter((id): id is string => id !== null))
+  const lastReversible = [...(events.data ?? [])].reverse().find((e) => e.kind !== 'reversal' && !reversedIds.has(e.id))?.id
+  const open = session !== null && session.status !== 'finished'
+  // M: manuel puan formuna odaklanır; Z: son olayın ters kayıt formunu açar (DESIGN §5.2).
+  useEffect(() => {
+    if (!open) return undefined
+    const onKey = (e: KeyboardEvent): void => {
+      if (!isPlainKey(e) || isInteractiveTarget(e.target)) return
+      if (e.code === 'KeyM') {
+        e.preventDefault()
+        document.getElementById('adj-team')?.focus()
+      } else if (e.code === 'KeyZ' && lastReversible !== undefined) {
+        e.preventDefault()
+        setReversing(lastReversible)
+        setReverseReason('')
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open, lastReversible])
   if (session === null) return null
 
   const finalized = session.status === 'finished'
-  const reversed = new Set((events.data ?? []).map((e) => e.reverses_event_id).filter((id): id is string => id !== null))
+  const reversed = reversedIds
   const teamName = (id: string): string => {
     const tm = state.teams.find((x) => x.id === id)
     return tm ? pickText(tm.name, locales) : id
@@ -138,6 +161,7 @@ export function ScorePanel({ state, locales, runner, connected }: ScorePanelProp
                       <input
                         id={`rev-${ev.id}`}
                         className={inputCls}
+                        autoFocus
                         maxLength={200}
                         value={reverseReason}
                         onChange={(e) => {

@@ -62,6 +62,7 @@ export function PlayActions({ quizId, openGameId, shortcut = false, name, classN
     <>
       <button
         type="button"
+        data-play
         className={className}
         disabled={pending}
         {...(shortcut ? { 'aria-keyshortcuts': 'Alt+P' } : {})}

@@ -390,6 +390,18 @@ export interface ScoreEvent {
   created_at: Timestamp
 }
 
+/** GET/PUT /host/game/stages/:id/teams satırı (PC §8.4). */
+export interface StageTeam {
+  id: Uuid
+  stage_id: Uuid
+  team_id: Uuid
+  position: number
+  status: string
+  entry: string
+  final_rank: number | null
+  team: { id: Uuid; name: LocalizedText; color: string; shape: string; fill: string }
+}
+
 /** GET /host/game (PC §8.9): etap listesi ve grup özeti; metinler varsayılan dile çözülmüş gelir. */
 export interface HostGameOverview {
   game: {

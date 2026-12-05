@@ -1,4 +1,5 @@
-import type { HostState, LocalizedText, Text } from '@/api/types'
+import { hostContentLocales } from '@/lib/contentLocale'
+import type { HostState, LocalizedText, StageTeam, Text } from '@/api/types'
 
 /** Host'un tetikleyebildiği durum geçişleri (PC §4.3). Parametreli yardımcı eylemler (add_time vb.) ayrıdır. */
 export type ControlId =
@@ -240,4 +241,57 @@ export function screenAfter(id: ControlId): DisplayScreenId | null {
     case 'abort':
       return null
   }
+}
+
+/** `set_locale` seçenekleri: yarışmanın içerik dilleri (eksik çeviri olsa da sunucu varsayılana düşer). */
+export function localeOptions(state: HostState): string[] {
+  return state.session === null ? [] : hostContentLocales(state.session, contentLocalesOf(state))
+}
+
+/** Sıradaki dil (D kısayolu): listede dairesel ilerler. */
+export function nextLocale(options: readonly string[], current: string): string | null {
+  if (options.length < 2) return null
+  return options[(options.indexOf(current) + 1) % options.length] ?? null
+}
+
+/** Rakam tuşu → grup sırası (1–9 → 0–8, 0 → 9); değilse null. Üst sıra ve sayısal tuş takımı. */
+export function teamIndexOfKey(code: string): number | null {
+  const m = /^(?:Digit|Numpad)(\d)$/.exec(code)
+  if (m === null) return null
+  const n = Number(m[1])
+  return n === 0 ? 9 : n - 1
+}
+
+/** A–F harf tuşu → şık etiketi; değilse null. */
+export function optionLabelOfKey(code: string): string | null {
+  return /^Key[A-F]$/.test(code) ? code.slice(3) : null
+}
+
+/** Değiştiricisiz tuş basışı mı (Ctrl/⌘/Alt/Shift yok, tekrar değil). */
+export function isPlainKey(e: KeyboardEvent): boolean {
+  return !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
+}
+
+// ---- Etap grupları (PC §8.4) ----
+
+export const MAX_STAGE_TEAMS = 20
+
+/** `replace`: `pending` etapta tam değiştirme; `append`: açık oturumda lobby/revealed/scoreboard iken yalnız ekleme. */
+export type StageEditMode = 'replace' | 'append' | 'none'
+
+export function stageEditMode(stage: { id: string; status: string }, session: HostState['session']): StageEditMode {
+  if (stage.status === 'pending') return 'replace'
+  const open = session !== null && session.stage_id === stage.id && canSetPlayersEnabled(session.status)
+  return open ? 'append' : 'none'
+}
+
+/**
+ * PUT gövdesi: çekilmiş kayıtlar listede olamaz; `advanced` kayıtlar ve (append'de) mevcutlar kalır;
+ * yeni işaretliler oyun sırasıyla sona eklenir.
+ */
+export function nextStageTeamIds(rows: StageTeam[], gameTeamIds: readonly string[], checked: ReadonlySet<string>, mode: StageEditMode): string[] {
+  const live = rows.filter((r) => r.status !== 'withdrawn').sort((a, b) => a.position - b.position)
+  const keep = live.filter((r) => mode === 'append' || r.entry === 'advanced' || checked.has(r.team_id)).map((r) => r.team_id)
+  const known = new Set(rows.map((r) => r.team_id))
+  return [...keep, ...gameTeamIds.filter((id) => checked.has(id) && !known.has(id))]
 }

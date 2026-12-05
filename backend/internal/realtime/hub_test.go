@@ -308,3 +308,33 @@ func TestNoGoroutineLeakAfterConnectDisconnectCycles(t *testing.T) {
 	}
 	assert.LessOrEqual(t, runtime.NumGoroutine(), base, "goroutine sızıntısı")
 }
+
+// Display/ikinci kumanda gelip gidince host'un display_connected ve host_devices göstergesi tazelenir;
+// player akışı host'a olay düşürmez, display'e de bağlantı olayı gitmez.
+func TestHostNotifiedOnDisplayAndHostConnections(t *testing.T) {
+	h := realtime.NewHub(realtime.Config{})
+	defer h.Close()
+	comp := uuid.New()
+	host := sub(t, h, comp, realtime.RoleHost, "h:1")
+
+	disp := sub(t, h, comp, realtime.RoleDisplay, "d:1")
+	ev, ok := next(t, host, time.Second)
+	require.True(t, ok)
+	assert.Equal(t, realtime.KindChanged, ev.Kind)
+
+	phone := sub(t, h, comp, realtime.RoleHost, "h:2")
+	_, ok = next(t, host, time.Second)
+	require.True(t, ok, "ikinci kumanda geldi")
+	none(t, disp, 50*time.Millisecond)
+
+	player := sub(t, h, comp, realtime.RolePlayer, "p:1")
+	none(t, host, 50*time.Millisecond)
+	h.Unsubscribe(player)
+	none(t, host, 50*time.Millisecond)
+
+	h.Unsubscribe(disp)
+	_, ok = next(t, host, time.Second)
+	require.True(t, ok, "display ayrıldı")
+	_, ok = next(t, phone, time.Second)
+	require.True(t, ok, "telefon da tazelenir")
+}

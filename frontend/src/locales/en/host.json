@@ -99,7 +99,8 @@
     "remove_yes": "Yes, remove",
     "remove_confirm": "Remove {{name}} from the game?",
     "waiting": "Teams are joining with the PIN…",
-    "count": "{{count}} / {{max}} teams"
+    "count": "{{count}} / {{max}} teams",
+    "select_hint": "1–9, 0: pick team · A–F: mark option · Delete: delete answer"
   },
   "score": {
     "label": "Scores",
@@ -175,7 +176,10 @@
     "next": "next question",
     "scoreboard": "scoreboard",
     "add_time": "+{{n}} s",
-    "none": "Reveal, skip and abort have no shortcut."
+    "none": "Reveal, skip and abort have no shortcut.",
+    "locale": "language",
+    "score": "score",
+    "undo": "undo"
   },
   "display_now": {
     "label": "Display now",
@@ -275,5 +279,33 @@
     "code_label": "Team code",
     "qr_label": "Join QR code for {{name}}",
     "instruction": "Scan the QR code with your phone, or go to {{host}}/play and enter the code."
+  },
+  "actions": {
+    "label": "Actions",
+    "stage_teams": "Stage teams…",
+    "withdraw": "Withdraw team from stage…",
+    "remove_team": "Remove team from game…"
+  },
+  "stage_teams": {
+    "title": "Stage teams",
+    "stage": "Stage",
+    "teams": "Teams",
+    "mode_replace": "This stage has not started: the team list can be changed freely.",
+    "mode_append": "Stage is open: teams can only be added; existing teams stay.",
+    "mode_none": "This stage's teams can no longer be changed.",
+    "withdrawn": "withdrawn",
+    "advanced": "from previous stage",
+    "count_one": "{{count}} / {{max}} team",
+    "count_other": "{{count}} / {{max}} teams",
+    "save": "Save"
+  },
+  "withdraw": {
+    "title": "Withdraw team from stage",
+    "team": "Team",
+    "reason": "Reason (required, up to 200 characters)",
+    "submit": "Withdraw"
+  },
+  "remove_team": {
+    "title": "Remove team from game"
   }
 }

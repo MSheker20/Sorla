@@ -16,13 +16,16 @@ interface AnswerEditorProps {
   locales: readonly string[]
   runner: HostRunner
   onClose: () => void
+  /** Klavyeden açıldıysa (A–F / Delete): ön seçili şık ve gerekçe alanına odak. */
+  initialOption?: string
+  focusReason?: boolean
 }
 
 /** Grup başına şık seçimi. Mevcut cevap varsa override (neden zorunlu), yoksa yeni cevap. */
-export function AnswerEditor({ session, question, team, locales, runner, onClose }: AnswerEditorProps): JSX.Element {
+export function AnswerEditor({ session, question, team, locales, runner, onClose, initialOption, focusReason = false }: AnswerEditorProps): JSX.Element {
   const { t } = useTranslation('host')
   const existing = team.answer
-  const [optionId, setOptionId] = useState(existing?.option_id ?? '')
+  const [optionId, setOptionId] = useState(initialOption ?? existing?.option_id ?? '')
   const [reason, setReason] = useState('')
   const overriding = existing !== null
   const reasonOk = !overriding || (reason.trim().length >= 1 && reason.length <= 200)
@@ -86,6 +89,7 @@ export function AnswerEditor({ session, question, team, locales, runner, onClose
           <input
             id={`${fieldName}-reason`}
             className={inputCls}
+            autoFocus={focusReason}
             maxLength={200}
             value={reason}
             onChange={(e) => {

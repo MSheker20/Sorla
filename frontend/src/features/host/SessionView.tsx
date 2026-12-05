@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { HostState } from '@/api/types'
 import { useCountdown } from '@/hooks/useLiveState'
 
+import { ActionsMenu } from './ActionsMenu'
 import { AbortConfirm } from './AbortConfirm'
 import { ControlBar } from './ControlBar'
 import { CorrectionPanel } from './CorrectionPanel'
@@ -108,6 +109,7 @@ export function SessionView({ state, receivedAt, locales, runner, connected }: S
             tieSelection={tie === null ? null : tieSelection}
             tieSlots={tie === null ? null : tie.slots}
           />
+          <ActionsMenu state={state} locales={locales} connected={connected} disabled={runner.pending !== null} />
         </section>
         {session.status === 'stage_results' && (
           <StageResults

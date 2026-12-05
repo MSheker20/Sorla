@@ -99,7 +99,8 @@
     "remove_yes": "Evet, çıkar",
     "remove_confirm": "{{name}} oyundan çıkarılsın mı?",
     "waiting": "Gruplar PIN ile katılıyor…",
-    "count": "{{count}} / {{max}} grup"
+    "count": "{{count}} / {{max}} grup",
+    "select_hint": "1–9, 0: grup seç · A–F: şık işaretle · Delete: cevabı sil"
   },
   "score": {
     "label": "Puanlar",
@@ -175,7 +176,10 @@
     "next": "sonraki soru",
     "scoreboard": "puan tablosu",
     "add_time": "+{{n}} sn",
-    "none": "Cevabı aç, atla ve iptal için kısayol yoktur."
+    "none": "Cevabı aç, atla ve iptal için kısayol yoktur.",
+    "locale": "dil",
+    "score": "puan",
+    "undo": "geri al"
   },
   "display_now": {
     "label": "Display şu an",
@@ -275,5 +279,33 @@
     "code_label": "Grup kodu",
     "qr_label": "{{name}} için katılım QR kodu",
     "instruction": "Telefonunuzla QR kodu okutun ya da {{host}}/play adresine gidip kodu girin."
+  },
+  "actions": {
+    "label": "Eylemler",
+    "stage_teams": "Etap grupları…",
+    "withdraw": "Grubu etaptan çek…",
+    "remove_team": "Grubu oyundan çıkar…"
+  },
+  "stage_teams": {
+    "title": "Etap grupları",
+    "stage": "Etap",
+    "teams": "Gruplar",
+    "mode_replace": "Bu etap henüz başlamadı: grup listesi serbestçe değiştirilebilir.",
+    "mode_append": "Etap açık: yalnız grup eklenebilir; mevcut gruplar kalır.",
+    "mode_none": "Bu etabın grupları artık değiştirilemez.",
+    "withdrawn": "çekildi",
+    "advanced": "önceki etaptan",
+    "count_one": "{{count}} / {{max}} grup",
+    "count_other": "{{count}} / {{max}} grup",
+    "save": "Kaydet"
+  },
+  "withdraw": {
+    "title": "Grubu etaptan çek",
+    "team": "Grup",
+    "reason": "Neden (zorunlu, en çok 200 karakter)",
+    "submit": "Çek"
+  },
+  "remove_team": {
+    "title": "Grubu oyundan çıkar"
   }
 }

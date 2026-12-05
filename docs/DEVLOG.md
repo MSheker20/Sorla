@@ -6,6 +6,16 @@
 
 ---
 
+## 2026-12-05 — Faz 4.5 kapanışı: host artığı, bağlantı olayları, ölçümler
+
+**Backend (ana oturum):** hub, display ya da başka bir host akışı gelip gidince diğer host akışlarına `changed` gönderir ("Ekran bağlı" ve kumanda çipleri anında tazelenir; player akışları host'a olay düşürmez). İstemcinin bıraktığı istek (`context.Canceled` + istek bağlamı bitmiş) artık 500/ERROR değil 499 + debug log. Yük testi aracı (`test/load`) yeni modele taşındı: yönetici girişi, her çalıştırmada yeni quiz + açık girişli oyun, display bileti, PIN + grup adıyla katılım.
+**Frontend (sonnet):** host "Eylemler ▾" menüsü (ARIA menü düğmesi; etap grupları: `pending` etapta tam değiştirme, açık oturumda yalnız ekleme; gerekçeli çekme; oyundan çıkarma), host kısayolları `D` `M` `Z` `1–9`/`A–F` `Delete`, stüdyo `N` `P` `/` Alt+Q/T/H (yazı alanında ve diyalogda yok sayılır).
+**Ölçüm:** yük testi 20 grup × 10 tur, yerel ikili + Docker Postgres: cevap POST p50 10,4 / **p95 14,6** / p99 15,8 ms, hata 0, SSE kopma-toparlanma doğrulandı. Lighthouse `/play` (3 koşu): performans 0,95–1, erişilebilirlik 1, en iyi uygulamalar 0,96, LCP ≤ 2,87 sn, CLS 0, toplam 286 KB.
+**Doğrulama:** `go test -race -p 1 ./...`, vet, gofmt; tsc, lint, Vitest 483, e2e 14/14.
+**Açık konular (Faz 5'i engellemez):** haritadaki host tuşları `P` `O` `X` `E` `G` `F` `+` bağlı değil, `T` haritadan farklı; host'a hazır grup ve kalan soru listesi veren uç yok (sonradan grup ekleme ve "Soru seç" eksik); stüdyo kartlarında ok/Enter gezintisi yok.
+
+---
+
 ## 2026-12-05 — Faz 4.5 P6: Uçtan uca doğrulama
 
 **Backend (opus):** kabul kriterleri testlerle eşlendi; eksikler eklendi: açık giriş modunda L1–L4/L7 (`TestLeakOpenMode`, `open_mode` izin listesi), ortak denetleyicide açık L2b taraması, açık modda SSE (L5) + host'un lobide grup çıkarması, L8 rota kapsamı tüm play/display yöntemlerine genişletildi (`TestLeakEntryBodies`), IP başına 60 istek/dk ve 10 dk kilit bitişi, sistem geneli uyarı logu, display biletinin 5 dk ömrü, bir kumandanın diğerini çıkarması, `math/rand` yasağı. **Düzeltme (ana oturum):** sistem geneli PIN uyarısı 300. hatada yazılıyordu; PC "300'ün üstü" der → eşik 301, test sınırı tam denetler.
