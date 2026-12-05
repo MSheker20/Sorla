@@ -2,12 +2,10 @@ import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { PlayOption, PlayQuestion, PlayState, Uuid } from '@/api/types'
-import { TeamMark } from '@/components/team/TeamMark'
 import { useCountdown } from '@/hooks/useLiveState'
-import { currentLanguage } from '@/i18n'
-import { isTranslationMissing, playContentLang } from '@/lib/contentLocale'
 
 import { translateError } from './errors'
+import { OptionTile } from './OptionTile'
 import { useAnswerSubmit } from './useAnswerSubmit'
 
 const WARN_MS = 5_000
@@ -72,9 +70,11 @@ export function QuestionPanel({
   const myOptionId = serverAnswer?.option_id ?? localAnswer?.optionId ?? null
   const hasAnswer = myOptionId !== null
   const revealed = status === 'revealed'
-  // Sunucu eksik çeviride varsayılan dile düşer; çözülen dil istenenden farklıysa rozet gösterilir (PC §3.1).
-  const contentLang = playContentLang(currentLanguage(i18n), state.available_locales, session?.content_locale)
-  const noTranslation = isTranslationMissing(question.text, contentLang)
+  const myIndex = question.options.findIndex((o) => o.id === myOptionId)
+  const myOption = question.options[myIndex]
+  const correctIndex = question.options.findIndex((o) => o.id === question.correct_option_id)
+  const correctOption = question.options[correctIndex]
+  const isRight = revealed && (serverAnswer?.correct ?? (hasAnswer && myOptionId === question.correct_option_id))
 
   const timeLeft = remaining === null || remaining > 0
   const interactive =
@@ -116,7 +116,6 @@ export function QuestionPanel({
   const ratio = remaining === null || total <= 0 ? 0 : Math.min(1, remaining / total)
 
   const delta = state.my_delta
-  const ownCorrect = serverAnswer?.correct
 
   return (
     <div className="flex flex-1 flex-col gap-4">
@@ -154,107 +153,86 @@ export function QuestionPanel({
         </p>
       )}
 
-      {revealed && (
+      <p className="text-sm text-ink-muted">
+        {t('question.progress', { ordinal: question.ordinal, total: question.total })}
+        {!hasAnswer && !revealed && ` · ${t('question.read_on_screen')}`}
+      </p>
+
+      {revealed ? (
         <section
-          aria-label={t('result.correct')}
-          className={`border-ink p-3 font-bold ${ownCorrect === true ? 'bg-paper-2' : 'bg-paper'}`}
+          aria-label={t('result.title')}
+          className="flex flex-1 flex-col items-center justify-center gap-4 border-ink bg-paper-2 p-4 text-center"
           style={{ borderWidth: 'var(--bw-2)' }}
         >
+          <p className="text-3xl font-extrabold">
+            {isRight ? (
+              <>
+                <span aria-hidden="true">✓ </span>
+                {t('result.correct')}
+              </>
+            ) : hasAnswer ? (
+              <>
+                <span aria-hidden="true">✕ </span>
+                {t('result.wrong')}
+              </>
+            ) : null}
+          </p>
           {delta !== undefined && delta !== 0 ? (
             <p className="text-3xl font-extrabold tabular-nums">
-              {t('result.delta', {
-                value: delta > 0 ? `+${String(delta)}` : `−${String(Math.abs(delta))}`,
-              })}
+              {t('result.delta', { value: delta > 0 ? `+${String(delta)}` : `−${String(Math.abs(delta))}` })}
             </p>
           ) : (
             <p className="text-lg">{t('result.no_points')}</p>
           )}
+          {!isRight && correctOption !== undefined && (
+            <>
+              <p className="text-lg font-bold">{t('result.correct_is', { letter: correctOption.label })}</p>
+              <div className="size-30">
+                <OptionTile index={correctIndex} letter={correctOption.label} />
+              </div>
+            </>
+          )}
         </section>
-      )}
-
-      <section className="flex flex-col gap-1">
-        <p className="text-sm text-ink-muted">
-          {t('question.progress', {
-            ordinal: question.ordinal,
-            total: question.total,
+      ) : hasAnswer && myOption !== undefined ? (
+        <section
+          aria-label={t('option.submitted', { letter: myOption.label })}
+          className="flex flex-1 flex-col items-center justify-center gap-4"
+        >
+          <div className="relative size-48 border-ink" style={{ borderWidth: 'var(--bw-2)' }}>
+            <OptionTile index={myIndex} letter={myOption.label} />
+          </div>
+          <p className="text-xl font-bold">{t('option.submitted', { letter: myOption.label })}</p>
+        </section>
+      ) : (
+        <div
+          role="group"
+          aria-label={t('option.group')}
+          className="grid min-h-0 flex-1 grid-cols-2 gap-3"
+          style={{ gridAutoRows: 'minmax(7.5rem, 1fr)' }}
+        >
+          {question.options.map((option, index) => {
+            const disabled = !interactive
+            const last = index === question.options.length - 1
+            const wide = question.options.length === 2 || (last && question.options.length % 2 === 1)
+            return (
+              <button
+                key={option.id}
+                type="button"
+                aria-label={t('option.name', { letter: option.label })}
+                aria-pressed={false}
+                aria-disabled={disabled}
+                onClick={() => {
+                  pick(option)
+                }}
+                className={`min-h-[7.5rem] min-w-11 overflow-hidden rounded-2 p-0 active:brightness-90 ${
+                  wide ? 'col-span-2' : ''
+                } ${disabled ? 'opacity-50' : ''}`}
+              >
+                <OptionTile index={index} letter={option.label} />
+              </button>
+            )
           })}
-        </p>
-        {noTranslation && (
-          <p className="self-start border-(length:--bw-1) border-line px-2 py-0.5 text-sm text-ink-muted">
-            {t('question.no_translation')}
-          </p>
-        )}
-        {question.passage !== undefined && (
-          <p className="text-md-play" lang={question.passage.locale}>
-            {question.passage.text}
-          </p>
-        )}
-        <h2 className="max-h-[40dvh] overflow-y-auto text-lg font-bold" lang={question.text.locale}>
-          {question.text.text}
-        </h2>
-      </section>
-
-      <div role="group" aria-label={t('option.group')} className="flex flex-col gap-3">
-        {question.options.map((option) => {
-          const selected = option.id === myOptionId
-          const isCorrect = revealed && question.correct_option_id === option.id
-          const isWrongOwn = revealed && selected && question.correct_option_id !== option.id
-          const disabled = !interactive
-          let borderClass = 'border-line'
-          if (isCorrect) borderClass = 'border-ok'
-          else if (isWrongOwn) borderClass = 'border-bad'
-          else if (selected) borderClass = 'border-ink'
-          const thick = selected || isCorrect
-          return (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={selected}
-              aria-disabled={disabled}
-              onClick={() => {
-                pick(option)
-              }}
-              className={`flex min-h-[4.5rem] w-full items-center gap-3 rounded-2 px-3 py-2 text-left text-lg ${borderClass} ${
-                disabled ? 'bg-paper-2' : 'bg-paper active:bg-paper-2'
-              } ${selected ? 'font-bold' : ''}`}
-              style={{ borderWidth: thick ? 'var(--bw-3)' : 'var(--bw-2)' }}
-            >
-              <span className="flex size-10 shrink-0 items-center justify-center font-mono text-xl font-bold">
-                {selected ? (
-                  <TeamMark team={state.team} size="2.25rem" />
-                ) : (
-                  <span aria-hidden="true">{option.label}</span>
-                )}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="sr-only">{`${option.label}. `}</span>
-                <span lang={option.text.locale}>{option.text.text}</span>
-                {selected && !revealed && <span className="sr-only">{`. ${t('option.selected')}`}</span>}
-                {isCorrect && <span className="sr-only">{`. ${t('option.correct')}`}</span>}
-                {isWrongOwn && <span className="sr-only">{`. ${t('option.wrong')}`}</span>}
-              </span>
-              {isCorrect && (
-                <span className="shrink-0 bg-ink px-2 py-1 text-sm font-extrabold text-paper">
-                  <span aria-hidden="true">✓ </span>
-                  {t('result.correct')}
-                </span>
-              )}
-              {isWrongOwn && (
-                <span className="shrink-0 px-2 py-1 text-sm font-extrabold underline decoration-wavy">
-                  <span aria-hidden="true">✕ </span>
-                  {t('result.wrong')}
-                </span>
-              )}
-            </button>
-          )
-        })}
-      </div>
-
-      {revealed && question.explanation !== undefined && (
-        <section className="bg-paper-2 p-3">
-          <h3 className="text-sm font-bold">{t('question.explanation')}</h3>
-          <p lang={question.explanation.locale}>{question.explanation.text}</p>
-        </section>
+        </div>
       )}
 
       <div className="min-h-[3rem]">

@@ -215,6 +215,32 @@
     --g-color: light-dark(oklch(0.46 var(--g-c) var(--g-h)), oklch(0.66 var(--g-c) var(--g-h)));
   }
 
+  /* Şık kimliği (DESIGN §3.1.5): A–F = team-4,3,2,1,9,8 tonları; harf/şekil/renk birlikte taşınır. */
+  [data-opt='0'] {
+    --opt-color: light-dark(oklch(0.5 0.15 240), oklch(0.72 0.15 240));
+    --opt-on: light-dark(oklch(0.97 0.012 85), oklch(0.19 0.012 70));
+  }
+  [data-opt='1'] {
+    --opt-color: light-dark(oklch(0.5 0.15 48), oklch(0.72 0.15 48));
+    --opt-on: light-dark(oklch(0.97 0.012 85), oklch(0.19 0.012 70));
+  }
+  [data-opt='2'] {
+    --opt-color: light-dark(oklch(0.5 0.15 167), oklch(0.72 0.15 167));
+    --opt-on: light-dark(oklch(0.97 0.012 85), oklch(0.19 0.012 70));
+  }
+  [data-opt='3'] {
+    --opt-color: light-dark(oklch(0.5 0.15 335), oklch(0.72 0.15 335));
+    --opt-on: light-dark(oklch(0.97 0.012 85), oklch(0.19 0.012 70));
+  }
+  [data-opt='4'] {
+    --opt-color: light-dark(oklch(0.5 0.15 268), oklch(0.72 0.15 268));
+    --opt-on: light-dark(oklch(0.97 0.012 85), oklch(0.19 0.012 70));
+  }
+  [data-opt='5'] {
+    --opt-color: light-dark(oklch(0.5 0.15 76), oklch(0.72 0.15 76));
+    --opt-on: light-dark(oklch(0.97 0.012 85), oklch(0.19 0.012 70));
+  }
+
   /* Display (projeksiyon): ölçek viewport'la büyür */
   html[data-screen='display'] {
     font-size: calc(100vw / 120);
@@ -266,6 +292,8 @@
   --color-warn: var(--c-warn);
   --color-focus: var(--c-focus);
   --color-group: var(--g-color);
+  --color-opt: var(--opt-color);
+  --color-opt-on: var(--opt-on);
   --color-transparent: transparent;
   --color-current: currentColor;
 

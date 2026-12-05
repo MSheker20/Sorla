@@ -84,29 +84,16 @@ describe('play içerik dili (?lang=)', () => {
     const { rerender } = render(wrap(<PlayLive onRevoked={vi.fn()} />, 'en'))
     usePlayStateMock.mockReturnValue(live(undefined))
     rerender(wrap(<PlayLive onRevoked={vi.fn()} />, 'en'))
-    expect(screen.getByRole('heading', { name: 'Where?' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Option A' })).toBeInTheDocument()
   })
 })
 
-describe('eksik çeviri (varsayılan dile düşme)', () => {
-  it('çözülen dili lang özniteliğiyle işaretler', () => {
+describe('metinsiz play', () => {
+  it('çevirisi ne olursa olsun soru/şık metni gösterilmez', () => {
     render(wrap(<PlayScreen state={state(['tr', 'en'])} offline={false} receivedAt={Date.now()} />, 'en'))
-    expect(screen.getByRole('heading', { name: 'Where?' })).toHaveAttribute('lang', 'en')
-    expect(screen.getByText('Edirne')).toHaveAttribute('lang', 'tr')
-  })
-
-  it('soru metni istenen dilde yoksa "çeviri yok" rozeti gösterir', () => {
-    render(wrap(<PlayScreen state={state(['tr', 'en'], 'tr')} offline={false} receivedAt={Date.now()} />, 'en'))
-    expect(screen.getByText('Not available in your language')).toBeInTheDocument()
-  })
-
-  it('soru istenen dildeyse rozet yok', () => {
-    render(wrap(<PlayScreen state={state(['tr', 'en'])} offline={false} receivedAt={Date.now()} />, 'en'))
-    expect(screen.queryByText('Not available in your language')).toBeNull()
-  })
-
-  it('arayüz dili içerik dili değilse oturum dili esas alınır; rozet yok', () => {
-    render(wrap(<PlayScreen state={state(['tr'], 'tr')} offline={false} receivedAt={Date.now()} />, 'en'))
-    expect(screen.queryByText('Not available in your language')).toBeNull()
+    for (const text of ['Where?', 'Istanbul', 'Edirne', 'Not available in your language']) {
+      expect(screen.queryByText(text)).toBeNull()
+    }
+    expect(screen.getByRole('button', { name: 'Option B' })).toBeInTheDocument()
   })
 })

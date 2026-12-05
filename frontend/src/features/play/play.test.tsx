@@ -163,6 +163,22 @@ describe('kod girişi', () => {
   })
 })
 
+describe('play şık düğmeleri (DESIGN §3.1.5)', () => {
+  it('soru, pasaj ve şık metinleri render edilmez; düğmeler harf + şekil taşır', () => {
+    renderScreen(makeState())
+    expect(screen.queryByText('Where was the first press?')).toBeNull()
+    expect(screen.queryByText('Istanbul')).toBeNull()
+    expect(screen.queryByText('Edirne')).toBeNull()
+    const [a, b] = optionButtons()
+    expect(a).toHaveAccessibleName('Option A')
+    expect(b).toHaveAccessibleName('Option B')
+    expect(a?.querySelector('svg')).not.toBeNull()
+    expect(a).toHaveTextContent('A')
+    expect(a?.querySelector('[data-opt="0"]')).not.toBeNull()
+    expect(b?.querySelector('[data-opt="1"]')).not.toBeNull()
+  })
+})
+
 describe('durum ekranları', () => {
   it('lobi: soru bekleniyor, takım kimliği ve puan görünür', () => {
     renderScreen(makeState({ status: 'lobby', question: undefined }))
@@ -177,13 +193,13 @@ describe('durum ekranları', () => {
     for (const b of optionButtons()) expect(b).toHaveAttribute('aria-disabled', 'true')
   })
 
-  it('cevaplama: şıklar etkin, en az 72 px hedef, sayaç görünür', () => {
+  it('cevaplama: şıklar etkin, en az 120 px hedef, sayaç görünür', () => {
     renderScreen(makeState())
     const buttons = optionButtons()
     expect(buttons).toHaveLength(2)
     for (const b of buttons) {
       expect(b).toHaveAttribute('aria-disabled', 'false')
-      expect(b.className).toContain('min-h-[4.5rem]')
+      expect(b.className).toContain('min-h-[7.5rem]')
     }
     expect(screen.getByRole('timer')).toHaveTextContent('0:20')
   })
@@ -194,10 +210,8 @@ describe('durum ekranları', () => {
         my_answer: { option_id: 'o2', accepted_at: '2026-12-01T10:00:05Z' },
       }),
     )
-    const [a, b] = optionButtons()
-    expect(a).toHaveAttribute('aria-pressed', 'false')
-    expect(b).toHaveAttribute('aria-pressed', 'true')
-    expect(a).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.queryByRole('group', { name: 'Answer options' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'B sent, locked in' })).toBeInTheDocument()
     expect(screen.getByText('Your answer is received and locked')).toBeInTheDocument()
     expect(screen.queryByText(/change|undo/i)).not.toBeInTheDocument()
   })
@@ -215,7 +229,7 @@ describe('durum ekranları', () => {
         my_answer: { option_id: 'o1', accepted_at: 'x' },
       }),
     )
-    expect(optionButtons()[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('region', { name: 'A sent, locked in' })).toBeInTheDocument()
     expect(screen.queryByText('Time is up. Waiting for the result')).not.toBeInTheDocument()
     expect(screen.getByText('Your answer is received and locked')).toBeInTheDocument()
   })
@@ -233,7 +247,8 @@ describe('durum ekranları', () => {
     })
     if (base.question) base.question.correct_option_id = 'o1'
     renderScreen(base)
-    expect(screen.getByText('CORRECT')).toBeInTheDocument()
+    expect(screen.queryByText('CORRECT')).not.toBeInTheDocument()
+    expect(screen.getByText('Correct answer: A')).toBeInTheDocument()
     expect(screen.getByText('Wrong')).toBeInTheDocument()
     expect(screen.getByText('No points on this question')).toBeInTheDocument()
   })
@@ -343,8 +358,8 @@ describe('cevap gönderimi', () => {
     expect(await screen.findByText('Sending…')).toBeInTheDocument()
     resolve({ option_id: 'o1', accepted_at: '2026-12-01T10:00:05Z' })
     expect(await screen.findByText('Your answer is received and locked')).toBeInTheDocument()
-    expect(optionButtons()[0]).toHaveAttribute('aria-pressed', 'true')
-    await user.click(optionButtons()[1] as HTMLElement)
+    expect(screen.getByRole('region', { name: 'A sent, locked in' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Answer options' })).toBeNull()
     expect(postAnswerMock).toHaveBeenCalledTimes(1)
   })
 
@@ -382,9 +397,7 @@ describe('cevap gönderimi', () => {
     renderScreen(makeState())
     await user.click(optionButtons()[0] as HTMLElement)
     expect(await screen.findByText("Your team's answer came from another device")).toBeInTheDocument()
-    const [a, b] = optionButtons()
-    expect(a).toHaveAttribute('aria-pressed', 'false')
-    expect(b).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('region', { name: 'B sent, locked in' })).toBeInTheDocument()
   })
 
   it('ağ hatasında aynı request_id ile yeniden dener', async () => {

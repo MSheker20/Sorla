@@ -27,17 +27,15 @@
   },
   "question": {
     "progress": "Question {{ordinal}} / {{total}}",
-    "explanation": "Explanation",
-    "no_translation": "Not available in your language"
+    "read_on_screen": "Read the question on the screen"
   },
   "timer": {
     "label": "Time left"
   },
   "option": {
     "group": "Answer options",
-    "selected": "Your answer",
-    "correct": "Correct answer",
-    "wrong": "Your wrong answer"
+    "name": "Option {{letter}}",
+    "submitted": "{{letter}} sent, locked in"
   },
   "banner": {
     "sending": "Sending…",
@@ -50,7 +48,9 @@
     "correct": "CORRECT",
     "wrong": "Wrong",
     "delta": "{{value}} pts",
-    "no_points": "No points on this question"
+    "no_points": "No points on this question",
+    "correct_is": "Correct answer: {{letter}}",
+    "title": "Result"
   },
   "rank": {
     "label": "Your rank",

@@ -27,17 +27,15 @@
   },
   "question": {
     "progress": "Soru {{ordinal}} / {{total}}",
-    "explanation": "Açıklama",
-    "no_translation": "Dilinizde çevirisi yok"
+    "read_on_screen": "Soruyu ekrandan oku"
   },
   "timer": {
     "label": "Kalan süre"
   },
   "option": {
     "group": "Cevap şıkları",
-    "selected": "Seçtiğin cevap",
-    "correct": "Doğru cevap",
-    "wrong": "Yanlış cevabın"
+    "name": "Şık {{letter}}",
+    "submitted": "{{letter}} gönderildi, kilitlendi"
   },
   "banner": {
     "sending": "Gönderiliyor…",
@@ -50,7 +48,9 @@
     "correct": "DOĞRU",
     "wrong": "Yanlış",
     "delta": "{{value}} puan",
-    "no_points": "Bu soruda puan yok"
+    "no_points": "Bu soruda puan yok",
+    "correct_is": "Doğru cevap: {{letter}}",
+    "title": "Sonuç"
   },
   "rank": {
     "label": "Sıran",
