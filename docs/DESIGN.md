@@ -1,6 +1,6 @@
 # Sorla — Görsel Kimlik ve Tasarım Dokümanı
 
-Sürüm 1.1 · 2026-11-30 · Kapsam: display, host, play, studio · Diller: TR, EN
+Sürüm 1.2 · 2026-12-05 · Kapsam: display, host, play, studio · Diller: TR, EN
 
 Bu belge görsel kimliğin tek kaynağıdır. Frontend yalnızca buradaki tokenları ve bileşenleri kullanır; bileşende sabit renk, sabit piksel yazı boyu veya sabit süre yazılmaz. Durum adları `docs/PROJECT_CONTEXT.md` §4.1'deki durum makinesiyle birebirdir (`lobby`, `question_shown`, `answering`, `paused`, `locked`, `revealed`, `scoreboard`, `stage_results`, `finished`, `aborted`); yeni sunucu durumu tanımlanmaz. Bu belgedeki "görünüm adları" (ör. `closing`, `stage`, `offline`) sunucu durumu değil, istemci türetmesidir ve bölüm 5.0 tablosunda PC durumlarına bağlanır. Veri sözleşmesi (alan adları, hata kodları, sınırlar) PC'dedir; çelişkide PC kazanır. Yalnızca şunlar DS otoritesindedir ve PC bunlara uyar: grup şekil/dolgu/renk kimlikleri (bölüm 3.1.4), ses yuvaları (bölüm 7.1), yerleşik yazı tipi anahtarları ve tema → CSS token eşlemesi (bölüm 3.2, 4.2).
 
@@ -17,7 +17,7 @@ Sorla'nın dünyasında her şey bir posta nesnesidir:
 | Oyundaki şey | Görsel karşılığı |
 |---|---|
 | Grup | Bir **pul**: delikli (perfore) kenarlı, kendi rengi, kendi şekli, numarası |
-| Yarışma/etap | Bir **albüm sayfası**; grupların pulları sayfaya yapıştırılır |
+| Oyun/etap | Bir **albüm sayfası**; grupların pulları sayfaya yapıştırılır |
 | Şık (A, B, C, D) | Bir **etiket**: sol kenarında harf pulu olan, köşesi kesik kâğıt şerit |
 | Cevap vermek | Pulu şıkka **damgalamak** (kısa, ağır bir "tok") |
 | Doğru/yanlış açılışı | Posta **iptal damgası**: dairesel mühür + dalgalı iptal çizgileri |
@@ -141,7 +141,7 @@ Bir grubun kimliği üç bağımsız ipucudur: **şekil**, **numara**, **renk**.
 Dolgu anahtarı (`Team.fill`): `solid` (dolu) | `ring` (halka).
 
 - **Kimlik üçlüsü** = renk anahtarı `Team.color` (`team-1` … `team-20`) + şekil `Team.shape` (yukarıdaki 10 anahtar) + dolgu `Team.fill`. Bu anahtar kümeleri DS otoritesidir; PC'nin CHECK listeleri bunlara göre tutulur. Serbest hex yoktur.
-- **Varsayılan eşleme** (studio yeni gruba sıradaki boş kimliği verir; i = 0 tabanlı kimlik sırası): renk `team-(i+1)`, şekil = `i mod 10`, dolgu = `i < 10 ? solid : ring`. Studio kimlik seçicisi renk ve şekil+dolguyu ayrı ayrı seçtirebilir; aynı yarışmada çift tekrar kuralı PC §3.6'dadır.
+- **Varsayılan eşleme** (studio yeni gruba sıradaki boş kimliği verir; i = 0 tabanlı kimlik sırası): renk `team-(i+1)`, şekil = `i mod 10`, dolgu = `i < 10 ? solid : ring`. Studio kimlik seçicisi renk ve şekil+dolguyu ayrı ayrı seçtirebilir; aynı quiz'de çift tekrar kuralı PC §3.6'dadır.
 - **Grup numarası** renk veya şekil sırasından değil `StageTeam.position` değerinden gelir (etap içi sıra, 1…20); aynı grup başka etapta başka numara alabilir. Şekil + renk kimliği etaplar arası sabittir.
 - `ring` = aynı şeklin içi pul zemini rengiyle oyulmuş hali; kontur kalınlığı şeklin %22'si.
 - Şekiller 24×24 viewBox üstünde tasarlanır, SVG `<symbol>` olarak tek sprite'ta tutulur (`#shape-0 … #shape-9`).
@@ -210,6 +210,24 @@ Yazılım üretim kuralını kullanır (tablo çıktı örneğidir, kaynak deği
   ```
   (Üretimde `mask-*` ön eksiz kullanılır; `-webkit-` yalnızca eski WebKit için.)
 - İç: şekil sembolü (pulun %46'sı) + numara (sağ alt köşe, mono, `--t-stamp-no`). Gölge: `--shadow-stamp`.
+
+#### 3.1.5 Şık kimlikleri: harf + renk + şekil (play düğmeleri ve display şık etiketleri)
+
+Play ekranında soru ve şık metni yoktur (PC §5, karar K5); oyuncu şıkkı display'de okur, telefonda aynı **kimliği** taşıyan düğmeye basar. Bu yüzden her şık konumunun sabit bir kimliği vardır ve display'deki şık etiketinin harf pulu ile play düğmesi birebir aynı harf + renk + şekli gösterir.
+
+| Konum | Harf | Renk anahtarı (grup paletinden, bölüm 3.1.4) | Şekil | CSS |
+|---|---|---|---|---|
+| 0 | A | `team-4` (mavi) | ▲ `triangle` | `data-opt="0"` |
+| 1 | B | `team-3` (turuncu) | ◆ `diamond` | `data-opt="1"` |
+| 2 | C | `team-2` (yeşil) | ● `circle` | `data-opt="2"` |
+| 3 | D | `team-1` (pembe-mor) | ■ `square` | `data-opt="3"` |
+| 4 | E | `team-9` (açık mavi-mor) | ★ `star` | `data-opt="4"` |
+| 5 | F | `team-8` (kahve) | ✚ `plus` | `data-opt="5"` |
+
+- Kimlik üç ipucudur: **harf** (birincil, her zaman yazılır), **şekil** (renk körlüğü güvencesi), **renk** (yardımcı). Renk tek başına anlam taşımaz (ilke 3).
+- Renk değerleri grup paletinin aynı `groupTokens()` üreticisinden gelir (yeni ham renk yok); `--opt-color`, `--opt-on` değişkenleri `data-opt` ile yazılır. İlk iki şık mavi/turuncu çiftidir (en yaygın renk körlüğü türlerinde ayrışır).
+- Kahoot'un kırmızı/mavi/sarı/yeşil paleti ve sırası **kopyalanmaz**; şık şekilleri delikli pul içinde, düz kâğıt üstünde çizilir.
+- Şıkkı seçen grupların gösterildiği yerde (display `revealed`) grup pulları şık kimliğinden ayrı tutulur: şık kimliği etiketin solunda büyük, grup pulları satırın altında küçüktür (bölüm 5.1.5).
 
 ### 3.2 Tipografi
 
@@ -405,9 +423,19 @@ Tailwind v4 eşlemesi (`@theme inline { --color-paper: var(--c-paper); --color-i
 
 ## 4. Tema sistemi
 
-### 4.1 Yönetici ne değiştirebilir, ne değiştiremez
+### 4.1 Tema galerisi ve yönetici ne değiştirebilir
 
-Tema, yarışmalardan bağımsız ve yeniden kullanılabilir bir `Theme` kaydıdır (PC §3.4); yarışma `theme_id` ile bir tema seçer, NULL ise yerleşik Sorla teması (bu belge) geçerlidir. "Değiştirebilir" sütunu PC'deki alanlarla sınırlıdır.
+Tema, quiz'lerden bağımsız ve yeniden kullanılabilir bir `Theme` kaydıdır (PC §3.4); quiz `theme_id` ile bir tema seçer, NULL ise yerleşik Sorla teması (bu belge) geçerlidir. Oyun, açıldığı andaki quiz temasını kullanır.
+
+**Galeri + birkaç ayar (stüdyo "Temalar" ekranı, bölüm 5.4):** yönetici çoğu zaman renk alanlarıyla uğraşmaz. Ekran iki katmanlıdır:
+
+1. **Galeri:** 8 hazır şablon kartı (her kart gerçek display lobi + soru bileşeninin küçük önizlemesi). Şablonlar istemcide tanımlıdır; her şablon S1–S3 ve K4–K6 eşiklerini geçmek zorundadır (birim testi şablon listesini doğrular): Kâğıt (varsayılan), Mürekkep, Kara tahta (koyu yeşil-gri zemin), Defter (açık mavi çizgili hissi veren düz açık zemin), Kum, Gece (koyu), Nane, Tuğla. Bir şablon seçilince yeni bir `Theme` kaydı olarak kopyalanır; şablonun kendisi değişmez.
+2. **Birkaç ayar** (seçilen temanın düzenleyicisinde, her biri canlı önizlemeyle):
+   - **Ana renk** (`primary`; `on_primary` istemci tarafından `paper`/`ink` arasından en yüksek kontrastla önerilir) · **Zemin** (şablonun açık/koyu zemini; serbest renk "Gelişmiş" altında) · **Zemin görseli** (`background_image`, sürükle-bırak) · **Logo** (`logo`, sürükle-bırak) · **Yazı tipi** (`font_family`: yerleşik anahtar ya da yüklenen `woff2`).
+   - **Gelişmiş** (katlanmış bölüm): altı renk anahtarının hex alanları, 13 ses yuvası (bölüm 7.4), kontrast raporu (bölüm 4.3).
+3. **Önizleme:** sağ panelde gerçek display bileşenleri (lobi, soru, cevap açıldı) 16:9 ölçekli; "Projeksiyonda önizle" yeni pencerede 1920×1080 tam ekran açar. Önizlemede örnek metin değil, seçili quiz'in ilk sorusu kullanılır (quiz'den gelindiyse).
+
+Kayıt verisi değişmez: galeri ve "birkaç ayar" yalnız arayüz katmanıdır, sunucuya yine PC §3.4'teki altı renk, `font_family` ve varlıklar gider. "Değiştirebilir" tablosu bu alanlarla sınırlıdır.
 
 | Değiştirebilir (whitelist) | Aralık / seçenek | Etki |
 |---|---|---|
@@ -482,45 +510,58 @@ Sunucu durumları `PROJECT_CONTEXT.md` §4.1'dedir ve tek kaynaktır. Tablo her 
 
 | PC durumu | Display | Host | Play | Bölüm |
 |---|---|---|---|---|
-| (açık oturum yok) | "Yarışma henüz başlamadı" boş lobi | etap seçimi + "Oturum aç" (`create_session`) | kod girişi, ya da kimlik şeridi + "Soru bekleniyor" | 5.1.9, 5.2, 5.3 |
-| `lobby` | etap girişi + lobi (adres, katılan pullar) | grup bağlantı durumları, "İlk soruyu göster" | "Soru bekleniyor" | 5.1.1 |
-| `question_shown` | soru + şıklar, halka dolu, "HAZIR" | önizleme (perdeli doğru şık), "Süreyi başlat" | soru + şıklar devre dışı, "Süre başlamadı" | 5.1.2 |
-| `answering` | halka azalır; `remaining_ms ≤ 5000` = **görünüm `closing`** | sayaç, canlı cevap listesi | şıklar etkin | 5.1.2, 5.1.3 |
-| `paused` | halka donar, "DURAKLATILDI" | "Sürdür" | şıklar devre dışı, "Duraklatıldı" | 5.1.3 |
+| (açık oturum yok: etaplar arası ya da `abort` sonrası; oyun açılışı ilk oturumu `lobby`'de açar) | "Sonraki etap bekleniyor" boş lobi | sıradaki etap + "Oturum aç" (`POST /host/game/sessions`) | PIN/kod girişi, ya da kimlik şeridi + "Soru bekleniyor" | 5.1.9, 5.2, 5.3 |
+| `lobby` | etap girişi + lobi (QR kartı, açık girişte PIN; katılan pullar) | grup bağlantı durumları (açık girişte "Çıkar"), "İlk soruyu göster" | "Soru bekleniyor" | 5.1.1 |
+| `question_shown` | soru + şıklar, halka dolu, "HAZIR" | önizleme (perdeli doğru şık), "Süreyi başlat" | "Ekrana bakın" + şık düğmeleri (yalnız harf/renk/şekil) devre dışı, "Süre başlamadı" | 5.1.2 |
+| `answering` | halka azalır; `remaining_ms ≤ 5000` = **görünüm `closing`** | sayaç, canlı cevap listesi | şık düğmeleri etkin | 5.1.2, 5.1.3 |
+| `paused` | halka donar, "DURAKLATILDI" | "Sürdür" | şık düğmeleri devre dışı, "Duraklatıldı" | 5.1.3 |
 | `locked` | "SÜRE DOLDU / KİLİTLENDİ" | "Cevabı aç (basılı tut)" | kilitli, kendi cevabın işaretli | 5.1.4 |
 | `revealed` | doğru/yanlış damgaları, seçen gruplar | puan olayları, düzeltme | sonuç şeridi (+puan) | 5.1.5 |
 | `scoreboard` | puan tablosu | "Sonraki soru" / "Etabı bitir" | sıran ve puanın | 5.1.6 |
 | `stage_results` | etap sıralaması; eşitlikte "karar bekleniyor" | "Etabı kesinleştir" + eşitlik paneli | "Etap bitti, sonuç bekleniyor" | 5.1.7 |
-| `finished` | etap kapanışı (ilerleyenler); son etapsa final | sonraki etap için oturum aç | etap sonucu + sıran | 5.1.8 |
+| `finished` | etap kapanışı (ilerleyenler); son etapsa final | sonraki etap için oturum aç; son etapsa "Oyun bitti" | etap sonucu + sıran | 5.1.8 |
 | `aborted` | "Oturum sonlandırıldı" | "Yeni oturum aç" | "Oturum sonlandırıldı" | 5.1.9 |
 
 **İstemci türetmeleri (yeni sunucu durumu değildir):**
 - `closing` = `answering` ve `remaining_ms ≤ 5000`.
-- **Etap girişi/logo ekranı** = yeni etabın oturumu `lobby`'ye girerken display'in lobi görünümü ve geçiş animasyonu (bölüm 5.1.1, 5.1.8). **Yarışma finali** = `finished` durumu ve etabın son etap olması (bölüm 5.1.8).
+- **Etap girişi/logo ekranı** = yeni etabın oturumu `lobby`'ye girerken display'in lobi görünümü ve geçiş animasyonu (bölüm 5.1.1, 5.1.8). **Oyun finali** = `finished` durumu ve etabın son etap olması (bölüm 5.1.8).
 - `offline` = istemcinin kendi gerçek zamanlı akışının kopması (bölüm 5.1.9).
 - `host_connected: false` göstergesi = display ve play yanıtındaki alan (bölüm 5.1.9, 5.3).
-- `players_disabled` = play yanıtında soru içeriği yerine gelen alan (bölüm 5.3).
+- `players_disabled` = play yanıtında şık düğmeleri yerine gelen alan (play soru ve şık metni hiç almaz, PC §5) (bölüm 5.3).
 
 Bölüm 5.1–5.3'te geçen "ekran adları" (bekleme, soru, kilitli…) yukarıdaki durumların tasarım karşılığıdır.
 
 ### 5.1 DISPLAY (projeksiyon, 16:9; 1920×1080 tabanlı)
 
-Genel kural: tek ana mesaj, 80 px yatay ve 56 px dikey güvenli alan, kenar ızgarası 12 sütun. Zemin düz `paper`; arka plan deseni yalnız "iptal çizgileri" ve yalnız lobi/etap girişi ve final ekranında (bölüm 5.1.1, 5.1.8). Üst şerit sabit: sol = yarışma logosu levhası (yükseklik 4.5 rem), orta = "Etap 2 · Soru 7/12" mono 2.5 rem, sağ = grup cevap ilerlemesi (soru ekranında).
+Genel kural: tek ana mesaj, 80 px yatay ve 56 px dikey güvenli alan, kenar ızgarası 12 sütun. Zemin düz `paper`; arka plan deseni yalnız "iptal çizgileri" ve yalnız lobi/etap girişi ve final ekranında (bölüm 5.1.1, 5.1.8). Üst şerit sabit: sol = okul/kurum logosu levhası (yükseklik 4.5 rem), orta = "Etap 2 · Soru 7/12" mono 2.5 rem, sağ = grup cevap ilerlemesi (soru ekranında).
 
 #### 5.1.1 Etap girişi ve lobi (`lobby`)
 
-Lobi aynı zamanda etabın giriş ekranıdır. **Tek bir "yarışma kodu" yoktur:** her grubun kendi 8 karakterli kodu vardır (`ABCD-EFGH`; basılı karttan veya karttaki QR'dan gelir, bölüm 5.4 "Grup kartı"). Display gerçek kodları göstermez (PC §5.1); yalnızca katılım adresini ve kodun biçimini anlatır. Host ekranında da kod gösterilmez.
+Lobi aynı zamanda etabın giriş ekranıdır. İçeriği katılım moduna göre değişir (PC §3.3):
 
 ```
+AÇIK GİRİŞ (join_mode = open)
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ [LOGO LEVHASI]                                                           │
-│  ETAP 1                  (mono 6rem, accent-2)                           │
-│  Eleme Turu              (etap adı, --d-title)                           │
-│                                                                          │
-│   KATILMAK İÇİN                      ┌────────────┐   KARTINDAKİ KOD     │
-│   sorla.msheker.dev/play             │  [ QR ]    │   ABCD-EFGH          │
-│   (mono 5rem)                        │  /play     │   (biçim örneği)     │
-│                                      └────────────┘                      │
+│ [LOGO LEVHASI]                                     ┌──────────────────┐  │
+│  Quiz adı                (--d-title)               │  [  QR  ]        │  │
+│                                                    │  20 rem kare     │  │
+│  KATILMAK İÇİN                                      │  sorla.msheker   │  │
+│  sorla.msheker.dev/play   (mono 3.5rem)            │  .dev/play       │  │
+│  PIN  482 913             (mono 7rem, accent-2)    └──────────────────┘  │
+│                                                     QR kartı (sabit)      │
+│  ┌─┐┌─┐┌─┐┌─┐  ← katılan gruplar: pul + ad, katıldıkça damgalanır          │
+│  │●││■││▲││◆│     Mavi Kartallar · Yeşil Vadi · …                        │
+│  └─┘└─┘└─┘└─┘                                                             │
+│   7 grup katıldı                                                         │
+└──────────────────────────────────────────────────────────────────────────┘
+
+HAZIR GRUPLAR (join_mode = teams)
+┌──────────────────────────────────────────────────────────────────────────┐
+│ [LOGO LEVHASI]                                     ┌──────────────────┐  │
+│  ETAP 1                  (mono 6rem, accent-2)     │  [  QR  ]        │  │
+│  Eleme Turu              (etap adı, --d-title)     │  /play           │  │
+│  KATILMAK İÇİN: sorla.msheker.dev/play             └──────────────────┘  │
+│  Kartındaki kodu gir · ÖRNEK ABCD-EFGH                                   │
 │  ┌─┐┌─┐┌─┐┌─┐┌┄┐┌┄┐┌┄┐┌┄┐   ← etabın grupları: bağlananın pulu damgalı,    │
 │  │●││■││▲││◆││ ││ ││ ││ │     henüz bağlanmayan kesikli taslak            │
 │  └─┘└─┘└─┘└─┘└┄┘└┄┘└┄┘└┄┘                                                 │
@@ -528,10 +569,12 @@ Lobi aynı zamanda etabın giriş ekranıdır. **Tek bir "yarışma kodu" yoktur
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Adres** `sorla.msheker.dev/play` mono 5 rem. **QR** yalnızca bu adresi taşır (kod içermez; grup başına QR basılı kartta bulunur), en az 20 rem kare, sessiz alan 2 modül. "ABCD-EFGH" statik bir biçim örneğidir (gerçek kod değil; "ÖRNEK" mono 2.5 rem etiketiyle).
-- **Pullar:** etabın `StageTeam` listesindeki her grup için bir yuva (sıra `StageTeam.position`). Bağlanan grubun pulu yuvaya **damgalanır** (280 ms, bölüm 6) ve `join` sesi çalar (bölüm 7). Henüz bağlanmayan grup kesikli (`--c-line`, 0.125 rem) perfore taslak olarak görünür (adı yazılmaz). Sayaç "N / M grup bağlandı" (M = etabın aktif grup sayısı).
-- Logo levhası bölüm 9.4; logo yoksa yarışma adı levhada yazılır. Etap numarası `--c-accent-2`.
+- **QR kartı (sabit boyut):** sağ üstte `surface` zeminli kart; QR **tam 20 rem kare** (1080p'de 320 px; ekran ne kadar büyük olursa olsun aynı oran), sessiz alan 2 modül, altında mono 2 rem adres. Kart ekranın en çok %30 genişliğini ve %45 yüksekliğini kaplar; hiçbir durumda lobiyi dolduracak kadar büyümez. Açık girişte QR `https://sorla.msheker.dev/play#p=<PIN>` taşır (taranınca PIN dolu gelir, oyuncu yalnız grup adını yazar); hazır modda yalnız `/play` adresini taşır (kod içermez; grup başına QR basılı kartta bulunur, bölüm 5.4 "Grup kartı").
+- **Açık giriş:** PIN mono 7 rem, `--c-accent-2`, üç haneden sonra ince boşlukla (`482 913`); adres mono 3.5 rem. Katılan her grup için pul + ad (`GroupTag`) sırayla damgalanır (280 ms) ve `join` sesi çalar; ad 24 karaktere kadar tek satır. Önceden yuva yoktur; 20 gruba kadar 4 sütun × 5 satır, sayaç "N grup katıldı". Host bir grubu çıkarınca pulu kâğıt kayması ile (220 ms) kalkar; ses yok.
+- **Hazır gruplar:** gerçek kod gösterilmez (PC §5.1); "ABCD-EFGH" statik bir biçim örneğidir ("ÖRNEK" mono 2.5 rem etiketiyle). Etabın `StageTeam` listesindeki her grup için bir yuva (sıra `StageTeam.position`); bağlanan grubun pulu yuvaya **damgalanır** (280 ms, bölüm 6) ve `join` sesi çalar; henüz bağlanmayan grup kesikli (`--c-line`, 0.125 rem) perfore taslak olarak görünür (adı yazılmaz). Sayaç "N / M grup bağlandı".
+- Logo levhası bölüm 9.4; logo yoksa quiz adı levhada yazılır. Etap numarası `--c-accent-2`; açık girişte etap numarası yazılmaz (tek tur).
 - **Zemin:** düz `paper`. Temada `background_image` varsa yalnızca lobi ve final ekranında zemin olarak girer, üstüne düz `paper` örtü (%85 opaklık, gradyan yok) biner; soru, süre, puan ekranlarında görsel kullanılmaz. Etap girişinde üst ve alt güvenli-alan bandında dalgalı iptal çizgileri bulunur (5 çizgi, 0.25 rem, `--c-line`, gerçek SVG deseni).
+- **Lobi dışında PIN:** açık girişte geç katılım mümkün olduğu için (PC E44) soru, puan ve kilit ekranlarının üst şeridinde, yanıt sayacının solunda küçük "PIN 482 913" mono çipi (2.5 rem) durur; QR yalnız lobidedir.
 - Ağ sorunu varsa: `offline` katmanı (bölüm 5.1.9).
 
 #### 5.1.2 Soru (`question_shown`, `answering`)
@@ -557,9 +600,10 @@ Lobi aynı zamanda etabın giriş ekranıdır. **Tek bir "yarışma kodu" yoktur
 ```
 
 Alanlar (1920×1080):
-- **Soru bloğu:** x 80→1440, y 168→488 (en çok 320 px yükseklik); metin `--d-question`, `font-stretch` otomatik 118 → 100 → 78 (bölüm 8.6). Soru görseli varsa soru bloğunun sağına 480×320'lik "çerçeveli fotoğraf pulu" olarak girer; altyazı eklenmez.
+- **Soru bloğu:** x 80→1440, y 168→488 (en çok 320 px yükseklik); metin `--d-question`, `font-stretch` otomatik 118 → 100 → 78 (bölüm 8.6).
+- **Soru görseli (sabit kutu):** görsel varsa yerleşim değişir ve **kutu boyutu görselden bağımsızdır**: soru metni x 80→832, y 168→600; görsel kutusu x 864→1440, y 168→600 (**576×432 = 1080 yüksekliğin %40'ı; hiçbir durumda aşılmaz**), `object-fit: contain`, boşluk `paper-2` ile doldurulur (letterbox), kırpma ve büyütme yok, ince `ink` çerçeve ("çerçeveli fotoğraf pulu"); altyazı eklenmez. Şıklar 2×2 kalır, yükseklikleri 152 px'e iner (y 624→776 ve 792→944); süre halkası yerinde kalır. Kutu CSS'te oranla tanımlanır (`height: 40vh`, `aspect-ratio: 4/3`, `max-width` soru bloğu sınırı), 1080p dışı ekranlarda da aynı oranı korur. Studio görselin yönünü/çözünürlüğünü uyarır ama kutu değişmez.
 - **Süre halkası:** sağ üst, 320×320 (20 rem). Dairesel çizgi kalınlığı 1.5 rem. Ortada sayaç `--d-hero` değil, 9 rem mono; 100 sn üstü süreler `m:ss` biçimindedir (6 rem).
-- **Şıklar:** 2×2 ızgara, her biri 840×200; etiket = `clip-path` ile kesik köşeli şerit; sol 200 px harf pulu (A–D (en çok F), `--d-option`, mono 600), sağ metin alanı. Şık sayısı 2 → tek sütun iki satır; 3 → 2+1 (üçüncüsü tam genişlik), 4 → 2×2; 5–6 → 2×3.
+- **Şıklar:** 2×2 ızgara, her biri 840×200; etiket = `clip-path` ile kesik köşeli şerit; sol 200 px harf pulu: şık kimliğinin rengi ve şekli + harf (A–D, en çok F; `--d-option`, mono 600; bölüm 3.1.5; play düğmeleriyle birebir aynı kimlik), sağ metin alanı. Şık sayısı 2 → tek sütun iki satır; 3 → 2+1 (üçüncüsü tam genişlik), 4 → 2×2; 5–6 → 2×3.
 - **Cevap ilerlemesi şeridi:** alt, 20 yuvaya kadar; grup başına tek yuva (pul küçültülmüş 3 rem), cevap veren grubun pulu yuvaya oturur. **Hangi şıkkı seçtiği gösterilmez.** Yuva sayısı > 12 ise iki satır. Sağ üstte aynı bilgi sayı olarak ("14 / 20 yanıt").
 - Soru metni/şık yazı tipi sığmazsa kademeli küçülme (bölüm 8.6) ve studio uyarısı vardır; gösterim sırasında yatay veya dikey taşma olmaz.
 - `question_shown`: halka dolu, `ink` rengi; üstte "HAZIR" damga çipi (mono 2.5 rem); cevap ilerlemesi şeridi boş (cevap kabul edilmiyor). `answering`: halka `--c-accent` ile azalır (sunucu `deadline_at` / `remaining_ms` değerinden hesaplanan kalan oran, `linear`); `add_time` süreyi uzatınca halka yeni orana animasyonsuz sıçrar (ilke 9). Sorunun sesi (varsa) display'de `question_shown`'a girişte bir kez çalar (bölüm 7).
@@ -668,7 +712,7 @@ Sıralama hesaplanmış, etap henüz kesinleşmemiştir.
 
 1. **Etap kapanışı** (`finished`, sonraki etap var): sıralama bölüm 5.1.7 düzeninde kesinleşmiş halde, eşitlik çipi olmadan. Geçen X pul "yeni albüm sayfasına" damgalanır (60 ms arayla; X ≤ 20 → en çok 1.2 s). Host sonraki etabın oturumunu açana dek ekranda kalır (otomatik geçiş yok). Ses: `stage`.
 2. **Etap girişi** (yeni etabın oturumu `lobby`'ye girince): lobi ekranı (bölüm 5.1.1) yaprak çevirme ile gelir; eski içerik yukarı 100% kayar ve yeni sayfa aşağıdan girer, 1100 ms (`--dur-stage`). Ses: `stage`.
-3. **Yarışma finali** (`finished` ve etap son etap): podyum.
+3. **Oyun finali** (`finished` ve etap son etap): podyum.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
@@ -694,20 +738,21 @@ Sıralama hesaplanmış, etap henüz kesinleşmemiştir.
 
 - **Bağlantı koptu (display'in kendi akışı):** son durum **solarak** (opaklık 0.55) kalır, tepede tam genişlik bant: `--c-warn` zemin, mono 3 rem, "BAĞLANTI KOPTU · YENİDEN DENENİYOR" + sayaç ("deneme 3"). Bant yükseklikten 7 rem yer kaplar, içerik altına itilmez (katman); `offline` sesi bir kez çalar. Doğru cevap hiçbir koşulda bu katmanda gösterilmez. Bağlantı gelince sunucudan tam durum çekilir (olaylar yalnız `changed` taşır), bant 220 ms'de kapanır.
 - **Host bağlantısı yok (`host_connected: false`):** PC'ye göre host akışı 0'a düştükten 15 sn sonra alan `false` olur. Display küçük, içeriği örtmeyen bir gösterge çizer: alt orta, `surface` zeminli çip, `--c-warn` kenarlık, mono 2.5 rem, "Sunucu bağlantısı bekleniyor" + duraklat benzeri bekleme simgesi (dönen animasyon yok). Ses yok. Süre ve durum **değişmez** (süre sunucuda işler); alan `true` olunca gösterge anında kalkar. Bu, display'in kendi bağlantı kopmasından ayrı bir göstergedir.
-- **Oturum iptal edildi (`aborted`, son durum):** tam ekran `paper`; ortada 8 rem daire içinde "✕" iptal damgası (−4° eğik) ve altında "OTURUM SONLANDIRILDI" (`--d-title`), `--d-meta` satırında "Yarışma devam etmek için host'u bekliyor". Puan/sıralama gösterilmez (iptal edilen oturumun puanı hiçbir sıralamaya katılmaz, PC §4.3). Ses yok. Host yeni oturum açınca display lobiye döner.
+- **Oturum iptal edildi (`aborted`, son durum):** tam ekran `paper`; ortada 8 rem daire içinde "✕" iptal damgası (−4° eğik) ve altında "OTURUM SONLANDIRILDI" (`--d-title`), `--d-meta` satırında "Oyunun devamı için host bekleniyor". Puan/sıralama gösterilmez (iptal edilen oturumun puanı hiçbir sıralamaya katılmaz, PC §4.3). Ses yok. Host yeni oturum açınca display lobiye döner.
 - **Sunucu hatası (sunum duruyor):** tam ekran `paper`, ortada 8 rem "!" pulu + iki satır açıklama: ne oldu, host'a ne yapılacak ("Yönetici ekranını kontrol edin"). Teknik ayrıntı gösterilmez (iç hata istemciye gitmez; kural `CLAUDE.md`).
 - **Yükleniyor:** pul iskeleti: aynı yerleşim, yazı yerine `paper-2` blokları; kayan/parlayan iskelet yok (durağan). 3 s'den uzun sürerse bandı göster.
-- **Boş:** açık oturum yok ("Yarışma henüz başlamadı") = lobi yerleşimi, pul yuvaları boş.
-- **Yetki:** display anahtarı geçersiz ya da iptal edilmişse (`revoked` olayı dahil) tam ekran: "Bu ekran için oturum bulunamadı" + yönetici için "studio'dan yeni display bağlantısı oluşturun" yönergesi.
+- **Boş:** açık oturum yok (etaplar arası ya da `abort` sonrası: "Sonraki etap bekleniyor") = lobi yerleşimi, pul yuvaları boş.
+- **Oyun bitti (`game_finished`):** son etabın final ekranı kalır; oyun `finished` olduktan sonra display yeniden yüklenirse düz "Oyun bitti" ekranı (PIN çipi yok).
+- **Yetki:** display bileti geçersiz, kullanılmış ya da süresi dolmuşsa (`invalid_ticket`; bilet tek kullanımlık, 5 dk) ya da display oturumu iptal edilmişse (`revoked` olayı dahil) tam ekran: "Bu ekran bağlı değil" + "Host ekranında **Ekranı aç** (W) ile yeniden açın" yönergesi. Anahtar girme alanı yoktur. Sayfa yenilemede bilet yeniden gerekmez; `sorla.session.display` içindeki display token'ı kullanılır (PC §9.3).
 - **Kısmi:** soru görseli yüklenmediyse görsel alanı kesikli çerçeveli pul + "görsel yüklenemedi" mono; soru ve şıklar etkilenmez.
 
-### 5.2 HOST (sunucu/yönetmen masası; masaüstü, klavye öncelikli; ≥ 1024 px)
+### 5.2 HOST (sunucu/yönetmen masası; bilgisayar klavye öncelikli ≥ 1024 px, telefon dikey ≥ 360 px)
 
-Adres `/host/:competitionId`; giriş host PIN'i ile (aşağıda). Mürekkep teması (yerleşik) sabit. **Host'ta ses yoktur** (ses yalnız display'de, bölüm 7). Yoğunluk yüksek; 44 px hedef tabanı. Yazı `--t-sm`..`--t-xl`.
+Adres `/host/:gameId`. **PIN yoktur:** host oturumu yönetici girişinden türetilir (studio "Oyna" ya da "Devam"; PC §3.15) ya da bilgisayardaki host ekranının "Telefonu bağla" QR'ıyla (`/host/pair#t=<bilet>`) telefonda açılır (PC §9.3). Bilgisayar ve telefon **aynı anda** bağlı olabilir ve eşit yetkilidir (karar K4). Mürekkep teması (yerleşik) sabit. **Host'ta ses yoktur** (ses yalnız display'de, bölüm 7). Yoğunluk yüksek; 44 px hedef tabanı. Yazı `--t-sm`..`--t-xl`.
 
 ```
 ┌ Üst çubuk ───────────────────────────────────────────────────────────────────────┐
-│ Sorla · Okullar Arası Bilgi Yarışması   Etap 2 ▸ Soru 7/12   [TR|EN]   ● Bağlı    │
+│ Sorla · Okullar Arası Bilgi Yarışması  Etap 2 ▸ Soru 7/12  [TR|EN]  ▣ Ekran ● ☐ Telefon ●  [Ekranı aç W] [Telefonu bağla Q] ● Bağlı │
 ├ Sol (8 sütun): AKIŞ ─────────────────────────┬ Sağ (4 sütun): GRUPLAR ────────────┤
 │ ┌ Şu anki soru (önizleme; doğru şık PERDELİ) ─┐│ [●] Mavi Kartallar ✓ B   120       │
 │ │ Osmanlı'da ilk matbaa…                      ││ [■] Yeşil Vadi     ✓ A   110       │
@@ -722,6 +767,14 @@ Adres `/host/:competitionId`; giriş host PIN'i ile (aşağıda). Mürekkep tema
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
+**Üst çubuk bağlantı göstergeleri:** `▣ Ekran` = `display_connected` (bağlı değilse `warn` çip "Ekran bağlı değil" ve yanında "Ekranı aç"); `☐ Telefon` / `▭ Bilgisayar` = `host_devices` içindeki diğer kumandalar (`is_self` olan gösterilmez); tıklanınca `ControllerList` açılır: cihaz adı, köken (`admin`/`pairing`), bağlı mı, "Çıkar" (`DELETE /host/sessions/:hsId`, onay ister).
+- **"Ekranı aç" (W):** tıklama olayında eşzamanlı `window.open('about:blank', 'sorla-display')`, ardından `POST /host/display-tickets` ve pencereye `location.replace(display_url)` (PC §9.3). Pencere engellenirse aynı yerde "Açılır pencere engellendi" notu + "Bağlantıyı aç" ve "Bağlantıyı kopyala" düğmeleri (başka cihazdaki display için de bu yol; bilet 5 dk geçerli, kalan süre mono gösterilir). Anahtar alanı yoktur.
+- **"Telefonu bağla" (Q):** `PairingQrDialog`: `POST /host/pairing-tickets` ile 2 dk'lık tek kullanımlık QR (20 rem, sessiz alan 2 modül) + kalan süre; QR yalnız diyalog açıkken çizilir, süre dolunca soluklaşır ve "Yenile" çıkar. Telefon bağlanınca diyalog kendiliğinden kapanır ve "Telefon bağlandı" bilgi notu gelir. Altında "Bu QR'ı yalnızca kendi telefonunuzla tarayın; ekranı yansıtmayın" uyarısı.
+
+**Telefon düzeni (< 1024 px):** tek sütun. Üstte ince durum şeridi (etap/soru, sayaç, bağlantı); ortada **birincil eylem** tam genişlik 64 px düğme (alt başparmak bölgesine sabit), üstünde ikincil eylemler yatay kaydırılabilir çip sırası; perdeli önizleme ve gruplar sekmeli ("Soru" | "Gruplar" | "Düzelt"). "Cevabı aç" telefonda da 0.6 sn basılı tutma ister. Telefonda klavye kısayolu ve "Ekranı aç" yoktur (display bilgisayarda açılır); "Telefonu bağla" yalnız bilgisayarda görünür.
+
+**Çakışma (iki kumanda):** aynı eylem iki cihazdan gelirse ikincisi `applied: false` alır; `version_conflict` da aynı muameleyi görür. Arayüz **hata ekranı, diyalog ya da kırmızı hata göstermez**: birincil düğmenin üstünde 3 sn'lik `info` notu ("Zaten yapıldı · Telefon", "Durum diğer cihazdan değişti") ve durum yenilenir; eylem otomatik tekrarlanmaz (PC §4.4, E8). Not `aria-live="polite"` ile duyurulur.
+
 **Ana kural:** her an **tek bir birincil eylem** vardır (büyük, `--c-accent` dolgulu, sağda); durum makinesinin önerilen sonraki geçişidir (tablo aşağıda). Diğer geçerli eylemler ikincil (çerçeveli); geçersiz olanlar `disabled` ve nedeni `title`/yazıda ("Önce süre başlamalı"). `Boşluk` daima birincil eylemi tetikler. **Yalnızca "Cevabı aç" (`reveal`) basılı 0.6 sn tutma ister** (tutma halkası düğme üstünde dolar): görüntüye gidip geri alınamayan tek eylemdir ve anti-spoiler açısından kritiktir. `end_stage` geri alınabildiği (`reopen_stage` var) için tutma istemez; `finalize` PC'ye göre kesinleştirir (S06: kesinleşmiş etabı yeniden açma ilk sürümde yok) ve onay diyalogu ister.
 
 **Cevap modu ve oyuncu girişi:** etkin cevap modu soru gösterilince dondurulur (PC §4.6); host onu soru sırasında değiştiremez, üst satırda salt okunur çip olarak görür. Host yalnızca **oyuncu girişini** `set_players_enabled` ile açıp kapatabilir (`lobby`, `revealed`, `scoreboard` durumlarında; etkisi sonraki gösterilen sorudan başlar). Süre azaltma yoktur; süre yalnızca `add_time` ile uzar (5–120 sn; soru başına toplam ek süre ≤ 300 sn, kalan sayaç "Ek süre 40/300 sn" gösterilir; aşılırsa `time_extension_limit`).
@@ -732,8 +785,8 @@ Adres `/host/:competitionId`; giriş host PIN'i ile (aşağıda). Mürekkep tema
 
 | PC durumu | Birincil | İkincil / menü |
 |---|---|---|
-| (oturum yok) | "Oturum aç" (`create_session`, etap seçilir) | — |
-| `lobby` | "İlk soruyu göster" (`show_question`, N) | oyuncu girişi, dil, `abort` |
+| (oturum yok) | sıradaki etap için "Oturum aç" (`POST /host/game/sessions`) | "Stüdyoya dön" |
+| `lobby` | "İlk soruyu göster" (`show_question`, N) | oyuncu girişi, dil, grup çıkarma (açık girişte), `abort` |
 | `question_shown` | "Süreyi başlat" (`start_timer`, T) | `skip` (X), dil, `abort` |
 | `answering` | "Kilitle" (`close`, L) | `pause` (P), `add_time` (+), `reveal` (R, tut), `skip`, cevap girişi/override |
 | `paused` | "Sürdür" (`resume`, P) | `add_time`, `close` (L), `reveal`, `skip`, cevap girişi |
@@ -741,14 +794,14 @@ Adres `/host/:competitionId`; giriş host PIN'i ile (aşağıda). Mürekkep tema
 | `revealed` | "Puan tablosu" (`show_scoreboard`, S) | "Sonraki soru" (N), "Etabı bitir" (E), Düzelt (rekey, void, puan), oyuncu girişi, dil |
 | `scoreboard` | "Sonraki soru" (`show_question`, N) | "Etabı bitir" (E), Düzelt, oyuncu girişi, dil |
 | `stage_results` | "Etabı kesinleştir" (`finalize`, F) | "Etabı yeniden aç" (`reopen_stage`, G), eşitlik paneli, Düzelt, dil |
-| `finished` | sonraki etap için "Oturum aç" (`create_session`); son etapsa "Yarışma bitti" | — |
-| `aborted` | "Yeni oturum aç" (`create_session`) | — |
+| `finished` | sonraki etap için "Oturum aç" (`POST /host/game/sessions`); son etapsa "Oyun bitti" + "Sonuçları gör" (studio oyun geçmişi) | — |
+| `aborted` | "Yeni oturum aç" (`POST /host/game/sessions`) | — |
 
 **Her PC eylemi için UI yeri (PC §4.3, §8.9):**
 
 | Eylem | UI yeri | Kısayol | Onay / not |
 |---|---|---|---|
-| `create_session` | oturum yokken etap listesi, "Oturum aç" | — | koşullar sağlanmazsa `not_enough_teams`, `session_open` vb. satır içi hata |
+| `create_session` | ilk etapta oyun açılışında otomatik; sonra oturum yokken etap listesi, "Oturum aç" | — | koşullar sağlanmazsa `not_enough_teams`, `session_open` vb. satır içi hata |
 | `show_question` | ControlBar; "Soru seç" açılırı `question_id` verir (yedek/eşitlik sorusu) | N | `no_questions_left` hatası |
 | `start_timer` | ControlBar | T | — |
 | `pause` / `resume` | ControlBar (tek düğme, duruma göre) | P | `too_late_to_pause` |
@@ -771,13 +824,16 @@ Adres `/host/:competitionId`; giriş host PIN'i ile (aşağıda). Mürekkep tema
 | Cevap yazma (mod `host`/`both`) | grup satırında şık seçici (A–F radyo) | `1–9,0` grup, sonra `A–F` | mod `players` ise devre dışı: "Cevabı grup girer" (`answer_mode_forbids_host`) |
 | Cevap değiştirme / silme (override, delete) | grup satırında "Değiştir" / "Sil" | Delete | yalnız `revealed` öncesi; neden zorunlu (`already_revealed`) |
 | Manuel puan | Düzelt paneli "Puan ekle/çıkar": grup, `delta` (−10000…10000, ≠ 0), neden (1–200) | M | `stage_finalized` |
+| Grup çıkarma | grup satırı "Çıkar" (açık girişte lobide belirgin; hazır modda Eylemler menüsünde) | — | onay; geçmişi olan grup silinmez, etapta `withdrawn` olur (PC §3.6, `DELETE /host/game/teams/:teamId`) |
+| Ekranı aç / telefonu bağla | üst çubuk | W / Q | yukarıda |
 | Puan olayını geri alma (reverse) | puan olayları listesi satırı "Geri al (ters kayıt)", neden zorunlu; satır silinmez, yeni olay eklenir | Z (son olay) | `already_reversed`, `cannot_reverse_reversal` |
 
-**Klavye kısayolları:** `Boşluk` birincil · `T` süreyi başlat · `P` duraklat/sürdür · `+` süre ekle · `L` kilitle · `O` süreyi yeniden aç · `R` cevabı aç (basılı tut) · `S` puan tablosu · `N` sonraki soru · `X` soruyu atla · `E` **etabı bitir (`end_stage`)** · `G` etabı yeniden aç (`reopen_stage`) · `F` etabı kesinleştir (`finalize`) · `D` içerik dili · `M` manuel puan · `Z` son puan olayını geri al · `1–9,0` ilgili sıradaki grubu seç, `A–F` şıkkı işaretle (host-cevap modunda) · `Delete` seçili grubun cevabını sil · `?` kısayol listesi · `Esc` diyaloğu kapat. Kısayollar giriş alanı odakta iken devre dışıdır; her kısayol düğme üstünde mono çip olarak görünür; ekran okuyucuya `aria-keyshortcuts` verilir. Kısayolu olmayan eylemler (`void_question`, `rekey`, `abort`) Eylemler menüsündedir.
+**Klavye kısayolları:** tam liste bölüm 5.5'teki tek haritadadır (`?` ile açılır); yukarıdaki tablo eylem ↔ tuş eşlemesini verir. `E` **etabı bitir (`end_stage`)**, `W` ekranı aç, `Q` telefonu bağla, `Alt+S` stüdyoya dön. Değiştiricisiz kısayollar giriş alanı odakta iken devre dışıdır; her kısayol düğme üstünde mono çip olarak görünür; ekran okuyucuya `aria-keyshortcuts` verilir. Kısayolu olmayan eylemler (`void_question`, `rekey`, `abort`) Eylemler menüsündedir.
 
 **Durumlar (host):**
-- **Oturum yok / etap seçimi:** `GET /host/competition` ile etap listesi (durum, soru sayısı); koşul sağlayan etap için "Oturum aç".
-- **Lobi:** sağ listede gruplar ve bağlantı durumları (`connected_devices`); **katılım kodu gösterilmez** (kodlar yalnız admin/studio'dadır). Birincil "İlk soruyu göster".
+- **Oturum yok / etap seçimi:** `GET /host/game` ile etap listesi (durum, soru sayısı); koşul sağlayan etap için "Oturum aç". Oyun açılışında ilk etabın oturumu zaten `lobby`'dedir; bu görünüm yalnız etaplar arası ve `abort` sonrası görülür.
+- **Lobi (hazır gruplar):** sağ listede etabın grupları ve bağlantı durumları (`connected_devices`); **katılım kodu gösterilmez** (kodlar yalnız studio'dadır). Birincil "İlk soruyu göster".
+- **Lobi (açık giriş):** sol üstte PIN (mono 3xl) ve "Ekranda QR gösteriliyor" notu; sağ listede katılan gruplar katılış sırasıyla (pul + ad + bağlı mı), her satırda "Çıkar" (uygunsuz ad için; onaylı, PC §3.6). Liste boşken "Gruplar PIN ile katılıyor…" bekleme metni; sayaç "N / 20". Açık girişte soru sırasında da geç katılım olabilir (PC E44); yeni grup listeye `info` notuyla eklenir.
 - **Soru hazır:** önizleme (perdeli doğru şık). Süre ayarı yoktur; yalnız birincil "Süreyi başlat".
 - **Süre akıyor:** sayaç (mono 3xl) + ilerleme çubuğu; cevap veren gruplar sağ listede ✓ ve seçtikleri şık **canlı** görünür (host görebilir; display/play göremez). Host-cevap modunda grup satırında şık seçici.
 - **Süre doluyor:** sayaç `warn` + "5 sn" metni; birincil değişmez.
@@ -785,88 +841,150 @@ Adres `/host/:competitionId`; giriş host PIN'i ile (aşağıda). Mürekkep tema
 - **Kilitli:** birincil "Cevabı aç (R, basılı tut)"; geç cevap yazımı (host) açık.
 - **Cevap açıldı:** puan olayları listesi (grup başına +puan), Düzelt paneli (anahtar değiştir, soruyu iptal et, manuel puan, ters kayıt). Birincil "Puan tablosu (S)".
 - **Etap sonucu:** sıralama + eşitlik paneli (varsa) + "Etabı kesinleştir (F)" / "Etabı yeniden aç (G)".
-- **Hata/bağlantı:** üst çubukta `● Bağlı` → `▲ Yeniden bağlanıyor…` / `✕ Bağlantı yok`; **eylem düğmeleri bağlantı yokken devre dışı** (nedeniyle birlikte). Sunucu reddederse hata kodu `errors.<kod>` anahtarıyla çevrilip satır içi gösterilir: 409 `invalid_transition` → "Bu adım şu an geçerli değil", 409 `version_conflict` → "Durum başka bir cihazdan değişti" (durum yeniden çekilir, eylem otomatik tekrarlanmaz), `applied: false` yanıtı sessizce güncel durumu gösterir. Aynı `request_id` ile yeniden gönderim güvenlidir (PC §4.4).
+- **Hata/bağlantı:** üst çubukta `● Bağlı` → `▲ Yeniden bağlanıyor…` / `✕ Bağlantı yok`; **eylem düğmeleri bağlantı yokken devre dışı** (nedeniyle birlikte). Sunucu reddederse hata kodu `errors.<kod>` anahtarıyla çevrilip satır içi gösterilir (ör. 409 `invalid_transition` → "Bu adım şu an geçerli değil"). `version_conflict` ve `applied: false` hata değildir; yukarıdaki "Çakışma" bilgi notuyla gösterilir. Aynı `request_id` ile yeniden gönderim güvenlidir (PC §4.4).
 - **Yükleme:** iskelet satırlar; **boş:** "Bu etapta soru yok" + studio bağlantısı.
-- **Yetki (PIN):** PIN diyalogu `OtpInput`, **6–8 hane**, `inputmode="numeric"`, maskeli; uzunluk sabit değildir, "Giriş" düğmesi ve `Enter` ile gönderilir. **5 hatalı denemede 15 dakika kilit** (423): "Çok fazla hatalı deneme. Kalan süre 14:32" (geri sayım yerel görsel; karar sunucudadır). `host_pin_not_set` (409): "Bu yarışma için host PIN'i belirlenmemiş; studio'dan belirleyin."
+- **Yetki:** host token'ı yoksa ya da geçersizse (`revoked`: başka cihazdan çıkarıldı, oyun bitti) tam ekran "Bu cihazın kumanda yetkisi yok": admin oturumu olan bilgisayarda "Stüdyodan devam et" düğmesi (yeni host oturumu açar), telefonda "Bilgisayardaki host ekranından **Telefonu bağla** ile yeniden eşleyin". Eşleştirme sayfası (`/host/pair`) bilet geçersiz/kullanılmış/süresi dolmuşsa (`invalid_ticket`) aynı yönergeyi verir; giriş alanı yoktur.
 - Hepsi için "son olay" günlüğü (altta, salt okunur, son 5 olay) host'a ne olduğunu gösterir (`last_transition`, otomatik kapanış dahil).
 
 ### 5.3 PLAY (grubun telefon/tablet cevap ekranı; dikey, 360×640'tan itibaren)
 
-Adres `/play#c=<kod>` (kod fragment'ta; sunucuya gitmez). Düz, büyük hedefli. **Hangi şıkkın doğru olduğu cevap açılana dek gösterilmez; hata durumlarında bile.** `data-theme` sistem tercihi (özel tema varsa tema). **Play'de ses yoktur** (K4); yalnızca isteğe bağlı titreşim.
+Adresler: `/play` (PIN ya da kod girişi), `/play#p=<PIN>` (display lobisindeki QR), `/play#c=<kod>` (grup kartı QR'ı); PIN ve kod fragment'tadır, sunucuya gitmez. Düz, büyük hedefli. **Soru metni ve şık metinleri telefonda yoktur** (PC §5, karar K5): oyuncu soruyu ve şıkları display'de okur, telefonda yalnız şık kimliği düğmelerine (harf + renk + şekil, bölüm 3.1.5) basar. **Hangi şıkkın doğru olduğu cevap açılana dek gösterilmez; hata durumlarında bile.** `data-theme` sistem tercihi (özel tema varsa tema). **Play'de ses yoktur**; yalnızca isteğe bağlı titreşim.
 
 ```
 ┌───────────────────────┐
 │[●]Mavi Kartallar  120 │  ← kimlik şeridi (pul 2.5rem, ad, puan) sabit üstte
 │━━━━━━━━━━━━░░░░  0:21 │  ← süre çubuğu (6px) + mono sayaç
-├───────────────────────┤
-│ Soru 7 / 12           │
-│ Osmanlı'da ilk matbaa │
-│ hangi şehirde kuruldu?│  (--t-lg, 3–6 satır, kaydırılabilir bölge)
-├───────────────────────┤
-│┌───┐                  │
-││ A │ İstanbul         │  72–96 px yüksek şıklar, tam genişlik, 12px aralık
-│└───┘                  │
-│┌───┐                  │
-││ B │ Edirne           │
-│└───┘                  │
-│┌───┐                  │
-││ C │ İzmir            │
-│└───┘                  │
-│┌───┐                  │
-││ D │ Bursa            │
-│└───┘                  │
-└───────────────────────┘
+│ Soru 7 / 12           │  ← yalnız sıra; soru metni yok
+├───────────┬───────────┤
+│  ▲        │  ◆        │
+│           │           │   2×2 ızgara; her düğme ekranın kalan
+│     A     │     B     │   yüksekliğini paylaşır (min 120 px)
+│  (mavi)   │ (turuncu) │   harf mono 4rem, şekil sol üstte 2.5rem
+├───────────┼───────────┤
+│  ●        │  ■        │
+│     C     │     D     │
+│  (yeşil)  │  (pembe)  │
+└───────────┴───────────┘
 ```
 
-- **Hedefler:** şık yüksekliği min 72 px (en çok 4 şıkta ~96 px; çok uzun şık metni 2–3 satıra büyür, kaydırma şık listesinde olur, kimlik şeridi ve süre sabit kalır). Ekran 640 px'ten kısaysa soru bölgesi katlanır ("Soruyu göster/gizle"). Kimlik şeridindeki numara `StageTeam.position`'dır.
-- **Etkileşim:** dokun = **damga** (dolu pul harf yerine grubun pulu şıkkın solunda belirir, `--dur-stamp`, titreşim 20 ms `navigator.vibrate`). Kazara dokunmaya karşı ikinci onay **yoktur** (süre baskısı). **Geri alma ve değiştirme yoktur:** ilk kabul edilen cevap kesindir (PC §4.7; ikinci gönderim 409 `already_answered`); şık gönderilir gönderilmez grup için kilitlenir.
+- **Düğme düzeni:** 2 şık → üst üste iki tam genişlik düğme; 3 → 2+1 (üçüncüsü tam genişlik); 4 → 2×2; 5–6 → 2×3. Düğmeler kimlik şeridi ve süre çubuğunun altındaki alanı tamamen doldurur; en küçük düğme 120 px yükseklik, 44 px'in çok üstünde. Düğme içi: kenarı perfore pul dolgusu `--opt-color`, sol üstte şekil, ortada harf (`--opt-on`, ≥ 4.5 : 1). `aria-label` "A şıkkı" / "Option A"; metin olmadığı için ekran okuyucu kullanıcısına "Soruyu ekranda okuyun" yönergesi lobide bir kez söylenir.
+- **Kimlik şeridindeki numara** `StageTeam.position + 1`'dir.
+- **Etkileşim:** dokun = **damga** (seçilen düğmenin üstüne grubun pulu iner, `--dur-stamp`, titreşim 20 ms `navigator.vibrate`). Kazara dokunmaya karşı ikinci onay **yoktur** (süre baskısı). **Geri alma ve değiştirme yoktur:** ilk kabul edilen cevap kesindir (PC §4.7; ikinci gönderim 409 `already_answered`).
 - **Durumlar:**
-  - **Katılım (kod girişi):** 8 karakterli tek alan (`ABCD-EFGH`; tire görüntüde otomatik eklenir, girişte tire/boşluk yok sayılır, harfler büyütülür; `autocapitalize="characters"`, `autocomplete="off"`, `autocorrect="off"`). Kartın QR'ı `/play#c=<kod>` bağlantısıyla açar: alan dolu gelir ve katılım otomatik denenir. Hata satır içi ve `errors.<kod>` ile çevrilir ("Kod bulunamadı"; çok denemede 429 "Çok fazla deneme, biraz bekleyin"); geçersiz kod → QR'ı yeniden taramak için yönerge. Belirteç yalnızca bu cihazda tutulur; kaybolursa kod yeniden girilir.
-  - **`lobby`, `scoreboard`:** "Soru bekleniyor" + durağan damga halkası; `scoreboard`'da sıran ve puanın kartı ("3. / 12", puan).
-  - **`question_shown`:** şıklar görünür fakat devre dışı (`aria-disabled`, kilit simgesi yok), üstte "Süre başlamadı" çipi.
-  - **`answering`:** şıklar etkin. Süre çubuğu soldan sağa azalır. Son 5 sn: çubuk `warn`, sayaç 1.2× büyür ve her saniye damga vuruşu; titreşim yok (rahatsız etmesin).
-  - **`paused`:** şıklar devre dışı, "Duraklatıldı" çipi (eğik değil); süre çubuğu ve sayaç donar. Süre sürünce şıklar yeniden etkinleşir (cevap daha önce verilmişse kilitli kalır).
-  - **Cevap gönderildi:** seçilen şık `--bw-3` kontur + grubun pulu; diğerleri `paper-2`; alt bantta "Cevabın alındı ve kilitlendi" (**"Değiştir" yok**). Gönderim sırasında satır içi "gönderiliyor…"; ağ hatasında **aynı `request_id` ile otomatik tekrar** (en çok 3, 1 sn arayla; PC §4.4 idempotent). Reddedilirse hata kodu çevrilir: 409 `answer_window_closed` → "Süre dolmuştu, cevap sayılmadı"; 409 `game_paused` → "Süre duraklatıldı"; 409 `question_not_current` → durum yenilenir; 409 `already_answered` → "Grubun cevabı başka cihazdan alındı" ve yanıttaki kendi `option_id`'n işaretlenir; 409 `answer_mode_forbids_players` → "Bu soruyu host giriyor"; 403 `team_not_in_stage` → "Grubun bu etapta yarışmıyor".
-  - **Mod `host` (oyuncu girişi açık ama etkin mod host):** soru ve şıklar görünür, şıklar devre dışı, çip "Cevabı host giriyor".
-  - **`players_disabled` (host oyuncu girişini kapattı):** yanıtta soru içeriği yoktur (`{"players_disabled": true}`). Ekran: kimlik şeridi + ortada tek kart "Cevap girişi kapalı. Cevapları host alıyor." + altında sıran ve puanın kartı. Soru metni, şık ve süre çubuğu çizilmez.
-  - **`locked`:** şıklar kilit simgeli; alt bant "Süre doldu. Sonuç bekleniyor"; kendi cevabın işaretli kalır.
-  - **`revealed`:** doğru şık ✓ ve "DOĞRU" damgası; kendi şıkkın yanlışsa ✕ + desen; üstte sonuç şeridi: "+10 puan" veya "Bu soruda puan yok". Renk + simge + metin.
-  - **`stage_results`:** "Etap bitti. Sonuç bekleniyor" + sıran (kesinleşmedi notu). **`finished`:** etap sonucu kartı: sıran ve puan. **`aborted`:** "Oturum sonlandırıldı" (puan gösterilmez).
-  - **Host bağlantısı yok (`host_connected: false`):** üstte ince, bloklamayan şerit "Host bağlantısı bekleniyor" (`--c-paper-2`, `--c-warn` kenarlık). Şıklar ve süre **etkilenmez** (süre sunucuda işler); alan `true` olunca şerit kalkar.
-  - **Bağlantı koptu (cihazın kendi akışı):** üstte sabit bant (`--c-warn` zemin, `--c-ink` yazı ≥ 4.5), şıklar devre dışı; bağlantı gelince bant kapanır ve durum sunucudan yeniden çekilir. Cevap gönderimi sırasında kopmuşsa kesin durum sunucudan sorgulanır ve gösterilir; pencere dışıysa reddedilir ve açıkça söylenir.
-  - **Cihaz iptal edildi (`revoked` olayı: grup kodu yenilendi ya da cihaz kaldırıldı):** "Bu cihazın oturumu sonlandırıldı. Yeni kodu girin." + katılım ekranı.
-- Yatay (landscape) telefonlarda: 2 sütunlu şıklar; kimlik şeridi tek satıra sıkışır.
-- Tablet (≥ 768): içerik 600 px ortada kolon; şık yazısı `--t-xl`.
+  - **Giriş — PIN (açık giriş):** tek alan, 6 rakam (`inputmode="numeric"`, `autocomplete="off"`, üç haneden sonra görsel boşluk). "Devam" → `POST /play/pin`; geçerliyse quiz adı ve tema gelir, **grup adı** ekranına geçilir. QR'dan gelindiyse PIN dolu ve doğrulanmış gelir, doğrudan ad ekranı açılır.
+  - **Giriş — grup adı (açık giriş):** tek alan, 1–24 karakter, canlı sayaç ("12/24"); "Katıl" → `POST /play/join {pin, team_name}`. Hatalar satır içi: `team_name_taken` → "Bu ad alınmış, başka bir ad deneyin"; `game_full` → "Oyun dolu (20 grup)"; `game_not_joinable` → "Bu oyuna şu an katılınamıyor"; çok denemede 429 → "Çok fazla deneme, biraz bekleyin". Katılınca kimlik şeridinde otomatik atanmış pul görünür.
+  - **Giriş — kod (hazır gruplar):** 8 karakterli tek alan (`ABCD-EFGH`; tire görüntüde otomatik eklenir, girişte tire/boşluk yok sayılır, harfler büyütülür; `autocapitalize="characters"`, `autocomplete="off"`, `autocorrect="off"`). Kartın QR'ı `/play#c=<kod>` ile açar: alan dolu gelir ve katılım otomatik denenir. `/play` ekranı tek alanla başlar: 6 rakam yazılırsa PIN, harf içeren 8 karakter yazılırsa kod akışına geçer. Hata satır içi ve `errors.<kod>` ile çevrilir ("Kod bulunamadı", `no_open_game` → "Bu grubun şu an açık bir oyunu yok").
+  - **`lobby`, `scoreboard`:** "Ekrana bakın" + durağan damga halkası; `scoreboard`'da sıran ve puanın kartı ("3. / 12", puan).
+  - **`question_shown`:** düğmeler görünür fakat devre dışı (`aria-disabled`, soluk, kilit simgesi yok), üstte "Soruyu ekrandan okuyun · Süre başlamadı" çipi.
+  - **`answering`:** düğmeler etkin. Süre çubuğu soldan sağa azalır. Son 5 sn: çubuk `warn`, sayaç 1.2× büyür ve her saniye damga vuruşu; titreşim yok.
+  - **`paused`:** düğmeler devre dışı, "Duraklatıldı" çipi (eğik değil); süre çubuğu ve sayaç donar.
+  - **Cevap gönderildi:** ekran tek büyük kart olur: seçilen kimlik (harf + şekil + renk) ve "B gönderildi" (**"Değiştir" yok**). Gönderim sırasında "gönderiliyor…"; ağ hatasında **aynı `request_id` ile otomatik tekrar** (en çok 3, 1 sn arayla; PC §4.4). Reddedilirse hata kodu çevrilir: 409 `answer_window_closed` → "Süre dolmuştu, cevap sayılmadı"; 409 `game_paused` → "Süre duraklatıldı"; 409 `question_not_current` → durum yenilenir; 409 `already_answered` → "Grubun cevabı başka cihazdan alındı" ve yanıttaki kendi `option_id`'n gösterilir; 409 `answer_mode_forbids_players` → "Bu soruyu host giriyor"; 403 `team_not_in_stage` → "Grubun bu etapta yarışmıyor".
+  - **Mod `host` (oyuncu girişi açık ama etkin mod host):** düğmeler devre dışı, çip "Cevabı host giriyor".
+  - **`players_disabled`:** yanıtta şık listesi yoktur (`{"players_disabled": true}`). Kimlik şeridi + ortada tek kart "Cevap girişi kapalı. Cevapları host alıyor." + sıran ve puanın kartı.
+  - **`locked`:** düğmeler kilit simgeli; alt bant "Süre doldu. Sonuç ekranda"; kendi cevabın işaretli kalır.
+  - **`revealed`:** tam ekran sonuç kartı: doğruysa ✓ + "DOĞRU" damgası + "+10 puan"; yanlışsa ✕ + desen + "Doğru cevap: C" (yalnız harf ve kimlik; metin yok); cevapsızsa "Cevap vermedin". Renk + simge + metin.
+  - **`stage_results`:** "Etap bitti. Sonuç bekleniyor" + sıran (kesinleşmedi notu). **`finished`:** sıran ve puan. **`aborted`:** "Oturum sonlandırıldı" (puan gösterilmez).
+  - **Host bağlantısı yok (`host_connected: false`):** üstte ince, bloklamayan şerit "Host bağlantısı bekleniyor" (`--c-paper-2`, `--c-warn` kenarlık). Düğmeler ve süre **etkilenmez**.
+  - **Bağlantı koptu (cihazın kendi akışı):** üstte sabit bant (`--c-warn` zemin, `--c-ink` yazı ≥ 4.5), düğmeler devre dışı; bağlantı gelince bant kapanır ve durum sunucudan yeniden çekilir.
+  - **Cihaz iptal edildi (`revoked`: grup çıkarıldı, kod yenilendi ya da cihaz kaldırıldı):** "Bu cihazın oturumu sonlandırıldı." + giriş ekranı.
+- Yatay (landscape) telefonlarda: düğmeler tek satırda yan yana (2–4) ya da 3×2; kimlik şeridi tek satıra sıkışır.
+- Tablet (≥ 768): düğme ızgarası 600 px ortada kolon.
+- **Klavye:** `A`–`F` ilgili düğmeye basar (yalnız `answering`'de); harici klavyeli tablet ve erişilebilirlik için (bölüm 5.5).
 
 ### 5.4 STUDIO (yönetici düzenleyici; masaüstü ≥ 1280, kullanılabilir 1024'e dek)
 
-Dizgi masası: sol gezinme (240 px), orta içerik, sağ "özellikler/önizleme" paneli (360 px). Yoğun, sakin, `--t-sm`/`--t-md`.
+Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + slayt editörü**. Yoğun ama sakin, `--t-sm`/`--t-md`. Stüdyo kromu yerleşik temadadır (bölüm 4.2); quiz teması yalnız önizlemelerde görünür.
 
-```
-┌ üst: Sorla Studio · [yarışma adı ▾] · TR | EN · [Önizle] [Yayınla] ────┐
-├ Gezinme ──────┬ Orta ─────────────────────────────┬ Sağ ──────────────┤
-│ Yarışmalar    │ Soru listesi (sürükle-sırala)     │ Canlı önizleme    │
-│  Etaplar      │ ┌─ 7 ─ Osmanlı'da ilk matbaa… ──┐ │ [display|play]    │
-│  Sorular      │ │ A İstanbul ★  B Edirne  …     │ │ ┌─────────────┐   │
-│  Tema         │ └───────────────────────────────┘ │ │ 16:9 küçük  │   │
-│  Logolar      │ + Soru ekle                       │ └─────────────┘   │
-│  Sesler       │ Soru formu: metin TR | EN, şıklar,│ Sığma uyarıları   │
-│  Gruplar      │ doğru şık, süre, puan, ses, görsel│ Kontrast raporu   │
-│  Ayarlar      │                                   │                   │
-└───────────────┴───────────────────────────────────┴───────────────────┘
-```
+**Kabuk:** sol menü (232 px, daraltılınca 64 px simge şeridi): Sorla işareti, **Quizler**, **Temalar**, **Hesap**; altta dil seçici (TR | EN) ve çıkış. Üst çubuk bağlama göre: kütüphanede arama + "Yeni quiz"; editörde quiz adı (yerinde düzenlenir), kayıt durumu ("Kaydedildi" / "Kaydediliyor…"), "Önizle", birincil **"Oyna"**.
 
-Ana ekranlar:
-- **Soru düzenleyici:** TR/EN sekmeleri (`content_locales` içinden; eksik çeviri sekmede ● ile işaretli, `default_locale` zorunlu, `ready` doğrulamasında hata olur); soru metni (karakter sayacı: 120 üstü sarı "uzun", 220 üstü turuncu "çok uzun", 280 üstü kırmızı "display'de sığmayabilir"; **PC sert sınırı soru 280, şık 140** (§3.1; eski 500/200 değeri geçersizdir, uyarı kademeleri 120/220 olarak kalır)); şıklar listesi (2–6), tek doğru şık radyosu, soruya ve her şıka en çok **bir** ses dosyası ve görsel; **görüntüleme sığması önizlemesi**: display ve play için gerçek bileşenler, TR ve EN yan yana.
-- **Tema:** kayıtlı temalar listesi (yeniden kullanılabilir), tema düzenleyici: altı renk (hex + seçici), yazı tipi anahtarı, varlıklar (logo, arka plan görseli, yazı tipi dosyaları, 13 ses yuvası); kontrast raporu (S1–S3 zorunlu, K1–K12 öneriler, "öneri düzelt"; bölüm 4.3); yarışmaya tema atama (`theme_id`); "projeksiyon önizleme" düğmesi gerçek display bileşenini 1280×720 ve 1920×1080 oranında gösterir. Bir tema `live` yarışmaya bağlıyken de düzenlenebilir (logo düzeltmek gerçek ihtiyaçtır; PC §3.4).
-- **Gruplar:** kimlik seçici (20 kimlik: renk anahtarı + şekil + dolgu, serbest renk yok), ad (TR/EN), logo, grup kodu ve **kod yenileme** (`rotate-code`; "Bu grubun cihazları çıkarılır" uyarısı), cihaz listesi/iptali, grup kartı çıktısı (aşağıda).
-- **Grup kartı (yazdırma):** A6 yatay, düz beyaz zemin, tek yüz: solda büyük pul (şekil + renk + `StageTeam.position` numarası, 3 cm), grup adı (Archivo 800), altında kod `ABCD-EFGH` (IBM Plex Mono 600, en az 24 pt), sağda `/play#c=<kod>` QR'ı (en az 3 cm, sessiz alan 2 modül) ve alt satırda "sorla.msheker.dev/play". Kartta yalnızca bu grubun kodu bulunur; yazıcıda renk kaybolsa da şekil + numara okunur.
-- **Display anahtarı:** "Display bağlantısı oluştur / iptal et" kartı (`/display#k=<anahtar>`, bağlantıyı kopyala); iptal edilen anahtardaki display "oturum bulunamadı" ekranına düşer (bölüm 5.1.9). **Host PIN:** 6–8 hane belirleme alanı (PIN geri okunmaz).
-- **Logo:** tek yükleme (PNG/JPEG/WebP ≤ 5 MiB; SVG ve varyant yok), levha önizlemesi, otomatik levha seçimi (K11) sonucu.
-- **Sesler:** 13 yuvalık tablo (bölüm 7.1): ad, durum (varsayılan/yüklü), ▶ dinle, yükle, sıfırla; yükleme doğrulama mesajı satır içi (biçim/boyut).
-- **Yaşam döngüsü:** "Hazırla" (`ready`; başarısızsa 422 `competition_not_ready` ve ayrıntılı `readiness` listesi satır satır gösterilir), "Taslağa al", "Bitir", "Arşivle"; **"Kopyala"** (`clone`, ad "… (prova)": prova modu = yarışma kopyası); kalıcı silme: yarışma başlığını yazdırma onayı (`confirm_title`).
-- **Durumlar:** yükleme (iskelet), boş (örnek "İlk yarışmanı oluştur" tek eylemli boş durum), hata (alan altı hata, form düzeyi özet `aria-live="assertive"`; hata kodları `errors.<kod>`), kısmi (yüklenemeyen görsel ✕ kesikli çerçeve), başarı (toast: 4 sn, "Kaydedildi"), yetki (oturum bitti: "Oturumunuz sona erdi, tekrar giriş yapın" + giriş formu; yapılan değişiklik yerelde kalır).
-- Kayıt modeli: açık "Kaydet" (kaydedilmemiş değişiklikte çıkış uyarısı); silme = en az yıkıcı seçenek (arşiv).
+**Quizler (kütüphane):**
+```
+┌ Menü ─────┬ Quizler ─────────────────────────────── [Ara…]  [+ Yeni quiz] ┐
+│ ◉ Quizler │ ┌───────────┐ ┌───────────┐ ┌───────────┐ ┌───────────┐        │
+│ ○ Temalar │ │ [kapak]   │ │ [kapak]   │ │ [kapak]   │ │ [kapak]   │        │
+│ ○ Hesap   │ │ Osmanlı.. │ │ Fen 7     │ │ İngilizce │ │ Bilmece   │        │
+│           │ │ 24 soru   │ │ 12 soru   │ │ 30 soru   │ │ 8 soru    │        │
+│           │ │ 3 gün önce│ │ hiç       │ │ ● AÇIK OYUN│ │ dün       │        │
+│           │ │ [▶ Oyna] ⋯│ │ [▶ Oyna] ⋯│ │ [Devam] ⋯ │ │ [▶ Oyna] ⋯│        │
+│           │ └───────────┘ └───────────┘ └───────────┘ └───────────┘        │
+└───────────┴──────────────────────────────────────────────────────────────┘
+```
+- **Quiz kartı:** 16:10 kapak (quiz `cover_asset_id`, yoksa ilk sorunun görseli, o da yoksa tema `primary` düz zemin + quiz adının baş harfi), ad (2 satır, ellipsis), soru sayısı, son oynanma (göreli tarih, `Intl.RelativeTimeFormat`) ya da "Hiç oynanmadı"; açık oyunu varsa `--c-warn` kenarlıklı "AÇIK OYUN" çipi ve birincil düğme "Devam" (host paneline gider). Kartın tamamı editöre gider; "Oyna" tek tıkla oyun başlatma diyaloğunu açar. `⋯` menüsü: Düzenle, Geçmiş oyunlar, Dışa aktar (JSON), Sil (`confirm_title` diyalogu).
+- Izgara 4 sütun (≥ 1440), 3 (≥ 1024); kartlar eşit yükseklik. Boş durum: tek eylemli "İlk quiz'ini oluştur".
+
+**Oyun başlatma diyaloğu ("Oyna"):** iki büyük seçim kartı: **Açık giriş** ("Oyuncular PIN ile girer, grup adını kendileri yazar") ve **Hazır gruplar** ("Basılı kartlarla; isteğe bağlı çok etaplı"). Hazır gruplar seçilince: grup listesi (işaretli, varsayılan tümü) ve "Etap planı" bölümü (varsayılan tek etap; "Etap ekle" ile satır: ad, soru sayısı, ilk X geçer, puan taşı; dilim toplamı soru sayısını aşarsa satır içi hata; PC §3.5). Önceki oyunun planı ve modu önceden doldurulur. Hazırlık sorunları (`readiness`) diyalogda satır satır listelenir ve "Başlat"ı kapatır. "Başlat" → oyun açılır, aynı pencerede host paneli gelir (PC §8.3).
+
+**Quiz editörü (Kahoot tarzı slayt editörü):**
+```
+┌ Üst: ← Quizler · [Quiz adı_____] · Kaydedildi ✓ · [Önizle] [▶ Oyna] ───────────────┐
+├ Soru şeritleri (220) ┬ Slayt (esnek, 16:9) ──────────────────────┬ Ayarlar (320) ───┤
+│ ┌ 1 ───────────────┐ │ ┌──────────────────────────────────────┐ │ Süre      [20 sn▾]│
+│ │ [küçük slayt]    │ │ │ Sorunuzu yazın…        (soru metni)  │ │ Puan      [10   ]│
+│ └──────────────────┘ │ │                                      │ │ Cevap modu        │
+│ ┌ 2 ◉ seçili ──────┐ │ │   ┌──────────────────────────────┐   │ │ (●) Gruplar       │
+│ │ [küçük slayt]    │ │ │   │  Görseli sürükle bırak       │   │ │ ( ) Host  ( ) İkisi│
+│ └──────────────────┘ │ │   │  ya da tıkla · ♪ ses ekle    │   │ │ Metin/pasaj  [+]  │
+│ ┌ 3 ⚠ ─────────────┐ │ │   └──────────────────────────────┘   │ │ Açıklama     [+]  │
+│ │ [küçük slayt]    │ │ │ ┌▲ A ──────────┐ ┌◆ B ──────────┐     │ │ Dil  TR | EN ●    │
+│ └──────────────────┘ │ │ │ Şık metni  ✓ │ │ Şık metni  ○ │     │ │ ───────────────── │
+│ [+ Soru ekle]        │ │ └──────────────┘ └──────────────┘     │ │ Sığma: display ✓  │
+│ [CSV içe aktar]      │ │ ┌● C ──────────┐ ┌■ D ──────────┐     │ │ [Çoğalt] [Sil]    │
+│                      │ │ └──────────────┘ └──────────────┘     │ │                   │
+└──────────────────────┴──────────────────────────────────────────┴───────────────────┘
+```
+- **Soru şeritleri (sol):** her soru küçük bir slayt önizlemesi (numara, ilk satır, görsel küçük resmi); sürükle-bırak ile sıralanır (bırakınca `PUT /quizzes/:id/questions/order`); klavyeyle `Alt+↑/↓` taşır. Eksik/hatalı soru ⚠ ile işaretlenir (ör. varsayılan dilde metin yok). Altta "+ Soru ekle" (seçili sorunun arkasına) ve "CSV içe aktar" (önizlemeli diyalog, PC §8.5).
+- **Slayt (orta):** sorunun display'de nasıl görüneceğinin düzenlenebilir hâli; display ile aynı yerleşim oranları ve şık kimlikleri (bölüm 3.1.5). Soru metni doğrudan slayt üstünde yazılır (karakter sayacı: 120 üstü "uzun", 220 üstü "çok uzun", 280 sert sınır; PC §3.1). Şıklar slayt üstünde 2×2 kartlar; her kartta metin alanı, "doğru" işaretçisi (tek seçim, radyo semantiği), şık sesi için ♪ düğmesi; "Şık ekle" 6'ya, "kaldır" 2'ye kadar.
+- **Satır içi medya:** görsel alanına dosya **sürükle-bırak** ya da tıkla-seç; yükleme slayt üstünde ilerleme çubuğuyla anında `POST /media`'ya gider ve dönen kimlik soruya bağlanır (ayrı medya sayfasına gidilmez). Görsel slayt üstünde display'deki sabit görsel kutusunda (`object-fit: contain`, bölüm 5.1.2) görünür; "Değiştir", "Kaldır". Ses: ♪ düğmesi ya da ses dosyasını slayta bırakmak soru sesini bağlar; ▶ dinle. Doğrulama hataları (biçim, boyut, `unsupported_media_type`, `file_too_large`) bırakılan yerde satır içi gösterilir. Önceden yüklenmiş medya için "Kütüphaneden seç" küçük bağlantısı (son yüklenenler, `GET /media`).
+- **Ayarlar (sağ):** süre (5–300; hazır değerler 10/20/30/60/90/120 + serbest), puan (1–10000), cevap modu (miras alınan değer gri yazılır), metin/pasaj ve açıklama alanları (açılır), içerik dili sekmesi (`content_locales`; eksik çeviri ●), sığma uyarıları (display için gerçek bileşenle ölçülür; play'de metin olmadığından play sığması yoktur), "Çoğalt", "Sil".
+- **Kayıt modeli:** otomatik kayıt; değişiklik 800 ms durunca ya da soru şeridi değişince `PUT` gönderilir; üst çubukta durum. Ağ hatasında "Kaydedilemedi · Yeniden dene" ve değişiklik yerelde tutulur; sayfadan çıkarken kaydedilmemiş değişiklik varsa uyarı. Açık oyunu olan quiz'de üstte bilgi bandı: "Bu quiz'in açık bir oyunu var; değişiklikler o oyunu etkilemez."
+- **Quiz ayarları** (üst çubukta quiz adının yanındaki ⚙): açıklama, içerik dilleri ve varsayılan dil, varsayılan cevap modu, oyuncu girişi, varsayılan katılım modu, tema seçimi (galeri küçük kartları), kapak görseli (sürükle-bırak), **Hazır gruplar** sekmesi (aşağıda).
+
+**Hazır gruplar (quiz ayarları içinde):** kimlik seçici (20 kimlik: renk anahtarı + şekil + dolgu, serbest renk yok), ad (TR/EN), logo (sürükle-bırak), giriş kodu ve **kod yenileme** (`rotate-code`; "Açık oyundaki cihazlar çıkarılır" uyarısı), sürükle-bırak sıralama, "Kartları yazdır".
+- **Grup kartı (yazdırma):** A6 yatay, düz beyaz zemin, tek yüz: solda büyük pul (şekil + renk + sıra numarası, 3 cm), grup adı (Archivo 800), altında kod `ABCD-EFGH` (IBM Plex Mono 600, en az 24 pt), sağda `/play#c=<kod>` QR'ı (en az 3 cm, sessiz alan 2 modül) ve alt satırda "sorla.msheker.dev/play". Kartta yalnızca bu grubun kodu bulunur; yazıcıda renk kaybolsa da şekil + numara okunur. Kart quiz'e aittir ve her oyunda yeniden kullanılır.
+
+**Geçmiş oyunlar (quiz `⋯` → Geçmiş oyunlar):** tablo: tarih, mod, grup sayısı, kazanan, durum (açık/bitti); satırda "Sonuçlar" (sıralama + CSV indirme: sonuçlar, cevaplar, puan olayları), açık oyunda "Host paneline git" ve "Bitir", bitmiş oyunda "Sil" (`confirm: "DELETE"`).
+
+**Temalar:** galeri + birkaç ayar + gelişmiş (bölüm 4.1); kontrast raporu (S1–S3 zorunlu, K1–K12 öneriler, "öneri düzelt"; bölüm 4.3); "Projeksiyonda önizle". Bir tema açık oyunda kullanılırken de düzenlenebilir (PC §3.4).
+
+**Hesap:** ad, e-posta (salt okunur), arayüz dili, şifre değiştir (mevcut + yeni ×2; PC §8.2 kuralları satır içi), "Tüm oturumları kapat" (onay diyalogu; açık oyunların host cihazları da çıkar).
+
+- **Durumlar:** yükleme (iskelet), boş (tek eylemli boş durum), hata (alan altı hata, form düzeyi özet `aria-live="assertive"`; hata kodları `errors.<kod>`), kısmi (yüklenemeyen görsel ✕ kesikli çerçeve), başarı (kayıt durumu üst çubukta; toast yalnız silme/dışa aktarma gibi tek seferlik eylemlerde, 4 sn), yetki (oturum bitti: "Oturumunuz sona erdi, tekrar giriş yapın" + giriş formu; yapılan değişiklik yerelde kalır).
+- Silme = en az yıkıcı seçenek önce (soru silme 5 sn "Geri al" toast'u ile; quiz silme başlık yazdırma onayı).
+
+### 5.5 Klavye kısayol haritası (tüm ekranlar)
+
+Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) **o ekranın bölümü üstte**, diğerleri katlanmış gösterilir. Kurallar: **değiştiricisiz** kısayollar metin alanı odaktayken devre dışıdır (`Esc` hariç); `Ctrl`/`⌘`/`Alt`'lı kısayollar alan odaktayken de çalışır (editörde yazarken) ve tarayıcının yerleşik kısayollarıyla çakışmayacak şekilde seçilmiştir (`Ctrl+D`, `Ctrl+P`, `Ctrl+1…9` kullanılmaz); eşleşme `KeyboardEvent.code` ile yapılır (macOS'ta `Alt` özel karakter üretse de çalışır); her kısayol ilgili düğmede mono çip olarak görünür ve `aria-keyshortcuts` ile bildirilir; macOS'ta `Ctrl` yerine `⌘` gösterilir.
+
+| Bağlam | Tuş | Eylem |
+|---|---|---|
+| Her ekran | `?` | Kısayol haritası |
+| Her ekran | `Esc` | Diyaloğu/paneli kapat |
+| Stüdyo | `Alt+Q` / `Alt+T` / `Alt+H` | Quizler / Temalar / Hesap |
+| Stüdyo · Quizler | `/` | Aramaya odaklan |
+| Stüdyo · Quizler | `N` | Yeni quiz |
+| Stüdyo · Quizler | `←↑→↓`, `Enter` | Kartlar arasında gezin, editörü aç |
+| Stüdyo · Quizler | `P` | Odaktaki quiz'i oyna (Oyna diyaloğu) |
+| Stüdyo · Editör | `Ctrl+Enter` | Seçili sorunun arkasına yeni soru |
+| Stüdyo · Editör | `Alt+↑` / `Alt+↓` | Önceki / sonraki soru şeridi |
+| Stüdyo · Editör | `Alt+Shift+↑/↓` | Seçili soruyu yukarı / aşağı taşı |
+| Stüdyo · Editör | `Alt+D` | Soruyu çoğalt |
+| Stüdyo · Editör | `Alt+1` … `Alt+6` | A–F şıkkını doğru işaretle |
+| Stüdyo · Editör | `Ctrl+S` | Hemen kaydet (otomatik kayıt zaten var) |
+| Stüdyo · Editör | `Alt+P` | Oyna diyaloğu |
+| Oyna diyaloğu | `1` / `2` | Açık giriş / Hazır gruplar |
+| Oyna diyaloğu | `Enter` | Başlat |
+| Host | `Boşluk` | Birincil eylem |
+| Host | `T` `P` `+` `L` `O` `R`(basılı) `S` `N` `X` `E` `G` `F` `D` `M` `Z` | Bölüm 5.2 eylem tablosundaki kısayollar |
+| Host | `1–9`, `0`, sonra `A–F` | Grubu seç, şıkkı işaretle (host-cevap modu) |
+| Host | `Delete` | Seçili grubun cevabını sil |
+| Host | `W` | Ekranı aç (display penceresi) |
+| Host | `Q` | Telefonu bağla (eşleştirme QR'ı) |
+| Host | `Alt+S` | Stüdyoya dön (aynı sekmede; oyun sürer, kütüphanedeki "Devam" ile geri dönülür; admin oturumu olmayan cihazda, ör. eşleşmiş telefonda, yoktur) |
+| Display | `F` | Tam ekran aç/kapat |
+| Display | `Boşluk` / `Enter` | "Başlat" katmanını geç (ses kilidi) |
+| Play | `A`–`F` | İlgili şık düğmesi (yalnız `answering`) |
+
+**Ekranlar arası geçiş:** stüdyo → host: "Oyna"/"Devam" (aynı sekme). Host → display: `W` (ikinci pencere, PC §9.3). Host → stüdyo: `Alt+S`. Hiçbir geçiş yalnız fareyle yapılabilir olarak bırakılmaz.
 
 ---
 
@@ -925,7 +1043,7 @@ Ana ekranlar:
 | Yanlış | `wrong` | `revealed`'a giriş ve hiçbir grup doğru bilmedi | tek alçak "thud" 110 Hz 180 ms + hafif 100 Hz'e kayma; **kötü/alaycı ton yok**, buzzer yok | 220 ms |
 | Puan tablosu | `board` | `scoreboard` ve `stage_results`'a giriş | 5 hızlı daktilo tıkı (50 ms aralık) | 260 ms |
 | Etap geçişi | `stage` | etap kapanışı ve etap girişi (yaprak çevirme) | 400 ms yüksek geçiren gürültü süpürmesi (800→3000 Hz) + damga tokunu bitişte | 700 ms |
-| Final | `final` | yarışma finali podyumu | üç damga (3., 2., 1.) 523, 659, 784 Hz tok vuruş; 1.'de 784 Hz'in ortasında 4 sn'lik sönüm; gerçek müzik yok | 3.8 s |
+| Final | `final` | oyun finali podyumu | üç damga (3., 2., 1.) 523, 659, 784 Hz tok vuruş; 1.'de 784 Hz'in ortasında 4 sn'lik sönüm; gerçek müzik yok | 3.8 s |
 | Bağlantı koptu | `offline` | display'in kendi akışı koptu, bant belirdi (bir kez) | iki düşük bip 440 → 330 Hz | 300 ms |
 
 `paused`, `aborted` ve `host_connected: false` için ses yoktur.
@@ -996,11 +1114,11 @@ Varsayım: sınıf/salon projeksiyonu, görüntü genişliği **2.4 m** (1920 pi
 
 ### 8.6 Metin uzunluğuna dayanıklılık (TR/EN)
 - Tasarım kapasitesi: İngilizce metne göre **+40%** genişleme, kırpmasız.
-- Soru cümlesi kademesi (display, 1920 tabanı): ≤ 70 karakter `5.5 rem` → ≤ 120: `4.75 rem` → ≤ 180: `4 rem` (`wdth` 118→100) → ≤ 220: `3.75 rem` (`wdth` 78 yoğun) → 221–280: `3.75 rem` taban, soru bloğu tam genişlik (görsel varsa alt satıra iner). **PC sınırı 280'dir (soru cümlesi), yani sığma garantisiyle aynıdır; hiçbir koşulda 3.75 rem altına düşülmez.**
-- **Metin/pasaj düzeni (`passage` doluysa; şiir, paragraf, alıntı; PC sınırı 600 rune, §3.8):** display soru ekranı iki sütuna bölünür: sol %55 **metin paneli** (kâğıt kart, `white-space: pre-line`, satır sonları korunur), sağ %45 şıklar tek sütun alt alta. Soru cümlesi üstte tam genişlikte, bu düzende en çok `3.75 rem`. Panel yazı kademesi: ≤ 200 karakter `3.25 rem` → ≤ 400: `2.75 rem` → 401–600: `2.5 rem` taban (40 px, ikincil metin mutlak tabanı); **600 karakter sığma garantisinin üst sınırıdır**, taşma yoktur. Görsel varsa panelin üstünde küçük kart olarak durur ve panel yükseklik kazanmak için o kadar kısalır; 400 karakteri aşan metinde görsel ve metin birlikte yoksa uyarı (studio) çıkar. Şiirde satırlar kırılmaz, uzun satır 2'ye sarılır ve girintiyle devam eder. Play (telefon): metin soru cümlesinin altında açık kart (varsayılan açık, "Metni gizle" ile katlanır); şıklar kartın altında. Host: tam metin her zaman görünür. Studio: `passage` alanında karakter sayacı (600) ve "satır sonları korunur" notu, display önizlemesi.
+- Soru cümlesi kademesi (display, 1920 tabanı): ≤ 70 karakter `5.5 rem` → ≤ 120: `4.75 rem` → ≤ 180: `4 rem` (`wdth` 118→100) → ≤ 220: `3.75 rem` (`wdth` 78 yoğun) → 221–280: `3.75 rem` taban, soru bloğu tam genişlik. Görsel varsa soru metni 752 px genişliğe daralır (bölüm 5.1.2) ve kademe bir adım erken başlar; görsel kutusu hiçbir uzunlukta büyümez ya da yer değiştirmez. **PC sınırı 280'dir (soru cümlesi), yani sığma garantisiyle aynıdır; hiçbir koşulda 3.75 rem altına düşülmez.**
+- **Metin/pasaj düzeni (`passage` doluysa; şiir, paragraf, alıntı; PC sınırı 600 rune, §3.8):** display soru ekranı iki sütuna bölünür: sol %55 **metin paneli** (kâğıt kart, `white-space: pre-line`, satır sonları korunur), sağ %45 şıklar tek sütun alt alta. Soru cümlesi üstte tam genişlikte, bu düzende en çok `3.75 rem`. Panel yazı kademesi: ≤ 200 karakter `3.25 rem` → ≤ 400: `2.75 rem` → 401–600: `2.5 rem` taban (40 px, ikincil metin mutlak tabanı); **600 karakter sığma garantisinin üst sınırıdır**, taşma yoktur. Görsel varsa panelin üstünde küçük kart olarak durur ve panel yükseklik kazanmak için o kadar kısalır; 400 karakteri aşan metinde görsel ve metin birlikte yoksa uyarı (studio) çıkar. Şiirde satırlar kırılmaz, uzun satır 2'ye sarılır ve girintiyle devam eder. Play (telefon): metin yoktur (PC §5, K5); oyuncu metni display'de okur. Host: tam metin her zaman görünür. Studio: `passage` alanında karakter sayacı (600) ve "satır sonları korunur" notu, display önizlemesi.
 - Şık: ≤ 40 karakter 2 sütun; 41–90 karakter tek satıra 2–3 satır wrap (yükseklik büyür, satır 3'ü geçmez); > 90 karakter `3.5 rem` + `wdth 78`; PC sınırı **140**'tır (şık), yani sığma garantisiyle aynıdır. Metin/pasaj düzeninde şıklar sağ sütunda olduğu için `3 rem` tabanı geçerlidir.
 - Düğmeler `min-width` ile, `width` ile değil; 2 satıra sarmaya izin verilir, `white-space: nowrap` yalnız sayaç/numarada.
-- Play şık metni: 4 satıra dek büyür; kimlik şeridinde grup adı `text-overflow: ellipsis` (en çok 24 karakter) ama tam ad `title`/`aria-label`'de.
+- Play'de şık metni yoktur (yalnız harf + renk + şekil düğmeleri, bölüm 3.1.5); kimlik şeridinde grup adı `text-overflow: ellipsis` (en çok 24 karakter) ama tam ad `title`/`aria-label`'de.
 - Pseudo-yerelleştirme testi: i18n test bayrağı tüm metne %40 uzunluk ekler (`İİİ` içeren), Playwright ile 4 ekranda taşma ve kesilme denetimi.
 - Sıralama/büyük küçük harf: TR yerel (`localeCompare('tr')`); mono sayaçta yerel ondalık yok (tamsayı).
 
@@ -1008,7 +1126,7 @@ Varsayım: sınıf/salon projeksiyonu, görüntü genişliği **2.4 m** (1920 pi
 - Zoom: play ve studio %200'e dek düzen bozulmadan; metin yeniden boyutlandırılabilir (rem).
 - Renk körlüğü: bölüm 3.1.4 testleri; "yüksek kontrast" ayarı (host/play): kontur `--bw-2`→`--bw-3`, desenli yanlış şık yoğunluğu ×2.
 - Dil: `lang` değişince `html[lang]` güncellenir; metinler ICU çoğul/biçim kullanır.
-- Zaman sınırı: yarışma süresi sunucu kuralıdır; erişilebilirlik için host `add_time` (5–120 sn, soru başına toplam ≤ 300 sn) ile süre uzatabilir. Soru/etap başına önceden tanımlı "ek süre" ayarı ileride (PC'de karşılığı yok).
+- Zaman sınırı: soru süresi sunucu kuralıdır; erişilebilirlik için host `add_time` (5–120 sn, soru başına toplam ≤ 300 sn) ile süre uzatabilir. Soru/etap başına önceden tanımlı "ek süre" ayarı ileride (PC'de karşılığı yok).
 
 ---
 
@@ -1038,15 +1156,15 @@ Rozet SVG iskeleti (çizgiler `currentColor`; 64×64):
 - Yasak: eğme/döndürme (yalnız damga durumunda −4°), gölge ve gradyan, sıkıştırma/uzatma, konturlama, `Sorla`'yı büyük harfle yazma ("SORLA" yazılmaz), yazı tipini değiştirme, başka renkli halka, mor/lacivert-altın kombinasyonları.
 - Dil: wordmark çevrilmez.
 
-### 9.3 Sorla markası mı, yarışma markası mı
-- **Yarışma/okul logosu** (yöneticinin): display üst şeridinde ve etap/final ekranında ana marka; Sorla wordmark küçük ve sessiz (alt köşe, 24 px yükseklik, `ink-muted`) "Sorla ile" bağlamında (kapatma ayarı ileride, PC'de yok).
+### 9.3 Sorla markası mı, quiz/okul markası mı
+- **Okul/kurum logosu** (yöneticinin, temanın `logo` varlığı): display üst şeridinde ve etap/final ekranında ana marka; Sorla wordmark küçük ve sessiz (alt köşe, 24 px yükseklik, `ink-muted`) "Sorla ile" bağlamında (kapatma ayarı ileride, PC'de yok).
 - Host/studio/play uygulama krom'unda Sorla işareti kullanılır.
 
 ### 9.4 Yönetici logo yüklemesi
 - **Tek logo** (`logo` tema varlığı), varyant yok. PNG, JPEG veya WebP; ≤ **5 MiB**; tercihen ≥ 512 px genişlik. **SVG kabul edilmez** (415; PC §9.6). Sunucu doğrulaması bayt imzası + boyut + rastgele dosya adı.
 - Levha: istemci logonun ortalama parlaklığına göre levhayı `background`/`text` arasından seçer (K11); saydam PNG'de ya da ayrım yetersizse levha `surface` renginde kalır. Açık/koyu/tek renkli varyant yoktur.
 - Oran: yatay logo en çok 6:1, dikey/kare logo yüksekliğe sığdırılır; **kenar boşluğu** logonun %10'u; çarpıtma yok.
-- Yedek: logo yüklenmediyse yarışma adı Archivo 800 `wdth 118` ile levhada gösterilir.
+- Yedek: logo yüklenmediyse oyunun adı (quiz başlığının açılıştaki kopyası) Archivo 800 `wdth 118` ile levhada gösterilir.
 
 ---
 
@@ -1071,29 +1189,31 @@ Frontend'in `src/components` altında kuracağı bileşenler. Hepsi yalnızca to
 
 **Oyun**
 25. `TimerRing` (display) · 26. `TimerBar` (play) · 27. `TimerReadout` (host) — hepsi tek `useServerCountdown(deadline)` hook'u kullanır
-28. `QuestionBlock` (metin, kademe, görsel) · 29. `FitText` (uzunluğa göre `font-size/wdth` kademesi, ölçüm ile; yalnız belirtilen kademeler)
-30. `OptionTag` (etiket şerit; durumlar: idle, selected, locked, correct, wrong, disabled) · 31. `OptionGrid` (2–6 şık düzeni)
+28. `QuestionBlock` (metin, kademe, sabit görsel kutusu: `object-fit: contain`, ≤ %40 yükseklik, bölüm 5.1.2) · 29. `FitText` (uzunluğa göre `font-size/wdth` kademesi, ölçüm ile; yalnız belirtilen kademeler)
+30. `OptionTag` (display etiket şeridi; harf pulu şık kimliği rengi/şekliyle; durumlar: idle, selected, locked, correct, wrong, disabled) · 30a. `OptionIdentity` (harf + renk + şekil; `data-opt`, bölüm 3.1.5; `OptionTag` ve `AnswerButton` ortak kullanır) · 31. `OptionGrid` (2–6 şık düzeni)
 32. `RevealMark` (✓/✕, desen) · 33. `VerdictStamp` (DOĞRU, SÜRE DOLDU, KİLİTLENDİ)
 34. `PickedByRow` (şıkkı seçen pullar) · 35. `ScoreDelta` (+10 çipi, ▲2 sıra farkı)
 36. `ScoreboardList` (FLIP, tek/iki sütun, geçiş çizgisi) · 37. `Podium`
-38. `StageCard` (etap girişi/kapanışı; istemci türetmesi) · 39. `LobbyJoinCard` (adres + kod biçimi örneği + `/play` QR'ı; gerçek kod yok) · 40. `QRCode` (sessiz alan ve yeterli büyüklük)
+38. `StageCard` (etap girişi/kapanışı; istemci türetmesi) · 39. `LobbyJoinCard` (iki mod: açık girişte PIN + `/play#p=<PIN>` QR'ı; hazır modda adres + kod biçimi örneği + `/play` QR'ı, gerçek kod yok; sabit 20 rem QR, bölüm 5.1.1) + `PinChip` (lobi dışı köşe çipi) · 40. `QRCode` (sessiz alan ve yeterli büyüklük)
 
 **Host**
 41. `ControlBar` (birincil + ikincil eylem, devre dışı nedeni) · 42. `ShortcutHint` + `ShortcutHelp` (`?` paneli) · 43. `HoldButton`
 44. `GroupStatusList` (20 satır, ✓, seçim görünürlüğü yalnız host) · 45. `ManualAnswerPicker` (host-cevap modu)
-46. `EventLog` · 47. `ConnectionIndicator` · 48. `PinDialog` (6–8 hane, 423 kilit mesajı) · 49. `PlayersToggle` (`set_players_enabled`; etkin cevap modu salt okunur çip)
+46. `EventLog` · 47. `ConnectionIndicator` · 48. `PairingQrDialog` ("Telefonu bağla": 2 dk QR, kalan süre, yenile) · 49. `PlayersToggle` (`set_players_enabled`; etkin cevap modu salt okunur çip)
+49a. `OpenDisplayButton` ("Ekranı aç": eşzamanlı `window.open`, engellenince bağlantı/kopyala yedeği) · 49b. `ControllerList` (bağlı kumandalar + display göstergesi, "Çıkar") · 49c. `ConflictNote` ("Zaten yapıldı · Telefon" bilgi notu; hata değil) · 49d. `HostPhoneLayout` (telefon düzeni, sekmeler, sabit birincil düğme) · 49e. `JoinedTeamsList` (açık giriş lobisi, "Çıkar")
 
 **Play**
-50. `JoinForm` (grup kodu) · 51. `IdentityBar` (pul + ad + puan) · 52. `PlayOption` (72 px, damga) · 53. `SubmitStatusBar` · 54. `ResultSheet` · 55. `ConnectionBanner`
+50. `JoinForm` (tek alan: 6 rakam = PIN, 8 karakter = grup kodu; PIN sonrası grup adı adımı, 24 karakter sayacı) · 51. `IdentityBar` (pul + ad + puan) · 52. `AnswerButton` (harf + şekil + renk, metin yok; 2–6 düğme ızgarası, damga) · 53. `SubmitStatusBar` · 54. `ResultSheet` · 55. `ConnectionBanner` · 55a. `LookAtScreenHint` ("Ekrana bakın")
 
 **Studio**
-56. `StudioShell` (gezinme + paneller) · 57. `QuestionEditor` (TR/EN sekmeli, karakter sayacı) · 58. `OptionEditor` (2–6, doğru şık)
-59. `FitPreview` (gerçek bileşenlerle display/play, TR/EN yan yana) · 60. `ThemeEditor` · 61. `ContrastReport` (S1–S3 zorunlu + K1–K12 öneriler) · 62. `GroupIdentityPicker` (renk anahtarı + şekil + dolgu)
-63. `LogoUploader` · 64. `SoundSlotTable` + `AudioPreview` · 65. `FileDropzone` (tür/boyut doğrulama mesajları)
+56. `StudioShell` (sol menü: Quizler, Temalar, Hesap; bölüm 5.4) · 56a. `QuizCard` (kapak, soru sayısı, son oyun, "Oyna"/"Devam") · 56b. `PlayDialog` (Açık giriş / Hazır gruplar, grup seçimi, etap planı, hazırlık sorunları)
+57. `SlideEditor` (Kahoot tarzı tek soru düzenleyici, otomatik kayıt; TR/EN sekmeli, karakter sayacı) · 57a. `QuestionStrip` (sol soru şeridi; sürükle-bırak sıralama, klavye ile taşıma) · 57b. `InlineMediaDrop` (görsel/ses doğrudan soru alanına bırakılır) · 58. `OptionEditor` (2–6, doğru şık; şık kimliği renkleriyle)
+59. `FitPreview` (gerçek bileşenlerle display/play, TR/EN yan yana) · 60. `ThemeGallery` (hazır şablonlar + birkaç ayar) + `ThemeEditor` ("Gelişmiş" bölümü) · 61. `ContrastReport` (S1–S3 zorunlu + K1–K12 öneriler) · 62. `GroupIdentityPicker` (renk anahtarı + şekil + dolgu)
+63. `LogoUploader` · 64. `SoundSlotTable` + `AudioPreview` · 65. `FileDropzone` (tür/boyut doğrulama mesajları) · 65a. `GameHistoryList` (oyun geçmişi, sonuçlar, CSV)
 
 **PC hizalaması için eklenenler**
 71. `PausedBadge` (display/play "DURAKLATILDI") · 72. `TieNotice` (display eşitlik) + `TieResolutionPanel` (host) · 73. `HostLinkNotice` (`host_connected:false`) · 74. `AbortedView` · 75. `PlayersDisabledView` (play) · 76. `StartOverlay` (display "Başlat" katmanı)
-77. `HostActionMenu` + `ReasonDialog` (skip, void, rekey, override/delete, reverse) · 78. `ScoreAdjustDialog` (manuel puan) · 79. `GroupCodeCard` (yazdırma kartı) · 80. `DisplayKeyCard` (display bağlantısı oluştur/iptal)
+77. `HostActionMenu` + `ReasonDialog` (skip, void, rekey, override/delete, reverse) · 78. `ScoreAdjustDialog` (manuel puan) · 79. `GroupCodeCard` (hazır grup yazdırma kartı, `/play#c=<kod>` QR'ı)
 
 **Altyapı (görünmez)**
 66. `ThemeProvider` (`data-theme`, `data-screen`, tema → token eşlemesi, istemci türetmeleri) · 67. `MotionProvider` (`data-motion`, azaltılmış hareket) · 68. `AudioProvider` (Web Audio, yalnız display, `version` ile kopya önleme) · 69. `groupTokens()` üretici (bölüm 3.1.4), `contrast()` ve `autoFix()` yardımcıları (bölüm 4.3; `autoFix` yalnız studio önerisi) · 70. `useServerClock` (sunucu zaman damgası farkı)

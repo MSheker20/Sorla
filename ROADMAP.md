@@ -2,7 +2,7 @@
 
 > Referans: [CLAUDE.md](./CLAUDE.md), [docs/PROJECT_CONTEXT.md](./docs/PROJECT_CONTEXT.md) (teknik şartname, kısaca PC; bölümlere başlıkla atıf yapılır; "Açık Sorular" S-tablosu karar kaynağıdır), [docs/CODING_RULES.md](./docs/CODING_RULES.md), [docs/DESIGN.md](./docs/DESIGN.md), [docs/DEPLOY.md](./docs/DEPLOY.md).
 > İlerledikçe kutucukları `[x]` yap. Her fazın sonunda **Kabul kriterleri** sağlanmadan sonraki faza geçme (Faz 3 ve Faz 4, bağımlılıkları izin verdiği ölçüde Faz 2 ile örtüşebilir; bkz. bağımlılık satırları).
-> Durum: **Faz 0 başlamadı** (kod yok; yalnızca CLAUDE.md ve dokümanlar). İlk sürüm = Faz 1–5; Faz 6 sonrasıdır (PC başlığıyla aynı).
+> Durum (2026-12-05): **Faz 0, 1, 3 ve 4 tamamlandı; Faz 2'nin bir kabul kriteri Faz 4.5'e devredildi.** Sıradaki: **Faz 4.5 — Yeniden tasarım** (P1 şartname yazıldı; P2–P6 bekliyor). İlk sürüm = Faz 1–5 (Faz 4.5 dahil); Faz 6 sonrasıdır (PC başlığıyla aynı).
 > Model önerileri CLAUDE.md "Çalışma düzeni" bölümüne göredir: **opus** mimari/eşzamanlılık/güvenlik, **sonnet** standart uygulama/ekran/test/doküman, **haiku** mekanik işler.
 
 ```mermaid
@@ -12,7 +12,8 @@ flowchart LR
     F2 --> F3["Faz 3: Tema + geçişler"]
     F2 --> F4["Faz 4: i18n + a11y + performans"]
     F3 --> F4
-    F4 --> F5["Faz 5: Dağıtım + yedek + prova akışı"]
+    F4 --> F45["Faz 4.5: Yeniden tasarım (Quiz/Oyun, açık giriş)"]
+    F45 --> F5["Faz 5: Dağıtım + yedek + izleme"]
     F5 --> F6["Faz 6: Eklentiler (sonrası)"]
 ```
 
@@ -59,6 +60,8 @@ flowchart LR
 ---
 
 ## Faz 1 — Çalışan Dikey Dilim
+
+> Faz 4.5 bu fazdaki `Competition`/`Stage`/`Team` modellerini Quiz/Oyun modeliyle, `DisplayKey`'i display biletiyle ve `/host/:competitionId` adresini `/host/:gameId` ile değiştirir. Aşağıdaki işaretli maddeler bu fazda yapılanı kaydeder; güncel sözleşme PC'dedir.
 
 **Kapsam:** Tek etaplı, n gruplu bir oyunun uçtan uca çalışması. Yönetici kimliği yok (geliştirme seed'i ve geçici host PIN'i ile). Durum makinesi (PC "Oyun Durum Makinesi" durumları: lobby/question_shown/answering/paused/locked/revealed/scoreboard/stage_results/finished/aborted), display/host/play ekranları, SSE, cevap sızıntısı ve süre testleri; şartnamenin oyun içi iş paketlerinin tamamı (host eylemleri, cevap override, puan düzeltme/geri alma, eşitlik kararı).
 
@@ -108,6 +111,8 @@ flowchart LR
 
 ## Faz 2 — Yönetici Kimliği, Stüdyo, Çok Etaplı İlerleme
 
+> Faz 4.5 bu fazın şu parçalarını yeni modelle değiştirir: host PIN'i, çoklu yönetici ve `/admin/users`, yarışma yaşam döngüsü, clone/prova, display anahtarı. Aşağıdaki işaretli maddeler bu fazda yapılanı kaydeder; güncel sözleşme PC'dedir.
+
 **Kapsam:** Yönetici hesabı (e-posta + şifre, JWT), host PIN'i, yetki katmanları; içerik stüdyosu (yarışma/etap/grup/soru CRUD, soru CSV içe aktarma); yarışma yaşam döngüsü ve dışa aktarma; etaplar arası geçiş kuralları. Tek kiracı: tüm yöneticiler tüm yarışmaları görür ve düzenler (K1).
 
 **Yapılacaklar**
@@ -123,7 +128,7 @@ flowchart LR
 - [x] Testler: rol matrisi (her uç gereken rolü ister), CSV içe aktarma (bozuk dosya, aşırı büyük, formül/CSV enjeksiyonu), **CSV dışa aktarma formül enjeksiyonu**, geçiş kuralı birim testleri (beraberlik dahil), clone (oturum/cevap/puan kopyalanmaz), yaşam döngüsü durum geçişleri
 
 **Kabul kriterleri**
-- [ ] Seed ile oluşturulan yönetici giriş yapar, ikinci bir yönetici ekler, sıfırdan yarışma kurar (2 etap, 4 grup → ilk 2 grup finale), CSV ile 20 soru yükler ve host olarak baştan sona oynatır; her iki yönetici de yarışmayı görür/düzenler
+- [ ] _Faz 4.5'e devredildi:_ tek yönetici sıfırdan quiz kurar, CSV ile 20 soru yükler ve hazır gruplarla çok etaplı (2 etap, 4 grup → ilk 2 grup finale) bir oyunu baştan sona oynatır (Faz 4.5 kabul kriteri 1)
 - [x] Tokensız veya yanlış rolde her uç 401/403 verir (otomatik rol matrisi testi)
 - [x] Beraberlik (`tie_resolution`), etapta tüm grupların elenmesi, puan taşıma kapalı/açık senaryoları testlidir
 - [x] Bozuk içe aktarma dosyası hiçbir kayıt bırakmaz ve satır numaralı hata döner
@@ -219,9 +224,52 @@ flowchart LR
 
 ---
 
-## Faz 5 — Dağıtım, Yedekleme, İzleme, Prova Akışı
+## Faz 4.5 — Yeniden Tasarım (Quiz/Oyun, Açık Giriş, Çift Kumanda)
 
-**Kapsam:** ilkbyte VPS üzerinde `docker compose` ile canlıya alma, `https://sorla.msheker.dev`, yedek/geri yükleme, izleme ve yarışma öncesi **prova akışı** (prova = yarışmanın kopyası, K3). Ayrıntılı kurulum: [docs/DEPLOY.md](./docs/DEPLOY.md).
+**Kapsam:** [docs/REDESIGN.md](./docs/REDESIGN.md) kararları (K1–K5) ve P1–P6 adımları. İçerik (**Quiz**) ile canlı oynatma (**Oyun**) ayrılır; oyun açılınca sorular anlık kopyalanır. İki katılım modu: **açık giriş** (6 haneli oyun PIN'i/QR + grup adı, tek etap) ve **hazır gruplar** (basılı kod, isteğe bağlı çok etap). Tek yönetici hesabı; host PIN'i, clone/prova, display anahtarı ve yönetici kullanıcı yönetimi kaldırılır. Host bilgisayar ve telefonda aynı anda; "Ekranı aç" anahtarsız. Play'de soru/şık metni yoktur (yalnız harf + renk + şekil düğmeleri). Üretimde veri olmadığı için veri göçü yoktur (PC S31); geliştirme seed'i yeni modele yeniden yazılır. Faz 5, bu fazın kabul kriterleri sağlanmadan başlamaz.
+
+**Yapılacaklar**
+- [x] **P1 — Şartname:** PC (Quiz/Game varlıkları ve anlık kopya, iki mod, tek yönetici, host oturumu/telefon eşleştirme/display bileti, oyun PIN'i kaba kuvvet koruması, K5 sızıntı kuralları ve L1–L9 + L2b testleri, API ve S28–S40) ve DESIGN.md (stüdyo kabuğu ve Kahoot tarzı editör, tema galerisi, şık kimlikleri, display QR/görsel kutusu, host telefon düzeni ve çakışma notu, play harf düğmeleri, tek klavye haritası) güncellendi; ana oturumda doğrulanıp commit edilir
+- [ ] **P2 — Backend:** `Quiz` + `Game` (+ `GameStage`, `GameTeam`, `GameQuestion`, `GameOption`) modelleri; `POST /quizzes/:id/games` tek transaction (kilit sırası quiz → game → stage → session; anlık kopya, ilk oturum `lobby`, host token); açık giriş (`/play/pin`, `/play/join` PIN + grup adı, ad benzersizliği, 20 grup sınırı, host grup çıkarma); oyun PIN'i üretimi ve IP başına hız sınırı/kilit; `AccessTicket` (display 5 dk, host_pair 2 dk; tek kullanım, hash) + `DisplaySession`; `HostSession.origin`, oyun başına ≤ 3 host oturumu, `host_devices`/`display_connected`; `applied: false` + `last_transition`; tek yönetici (`users_single_row` indeksi, `cmd/seed -reset-admin-password`). Ölü kod silinir: host PIN'i, `HostPINAttempt`, `/admin/users`, clone, yarışma yaşam döngüsü, `DisplayKey`. `PlayState` soru tipinde metin/görsel alanı tanımsız (derleme zamanı koruması)
+- [ ] **P3 — Stüdyo:** sol menü kabuğu (Quizler, Temalar, Hesap), quiz kartları, "Oyna" diyaloğu (mod seçimi, grup seçimi, etap planı, hazırlık sorunları), Kahoot tarzı editör (soru şeridi sürükle-bırak, slayt önizleme, sağ ayarlar, otomatik kayıt, satır içi görsel/ses yükleme; mevcut `MediaUploader` yeniden kullanılır), hazır gruplar ve grup kartı, oyun geçmişi ve sonuçlar. `AdminsPage` silinir
+- [ ] **P4 — Host:** `/host/:gameId` duyarlı arayüz (bilgisayar + telefon), "Ekranı aç" (eşzamanlı `window.open` + display bileti, engellenince bağlantı/kopyala), "Telefonu bağla" QR diyaloğu ve `/host/pair`, bağlı kumanda/ekran göstergeleri ve çıkarma, çakışmada bilgi notu (hata ekranı yok), açık giriş lobisinde grup listesi ve "Çıkar", tüm ekranlarda `?` ile açılan tek kısayol haritası
+- [ ] **P5 — Tema ve display:** tema galerisi (hazır şablonlar S1–S3 ve K4–K6'yı birim testle geçer) + birkaç ayar + "Gelişmiş"; display lobisinde sabit 20 rem QR kartı (≤ %30 genişlik, ≤ %45 yükseklik) ve açık girişte PIN, lobi dışında PIN çipi; soru görseli sabit kutuda (`object-fit: contain`, ≤ %40 yükseklik); şık etiketlerinde harf + renk + şekil; play'de harf düğmeleri, PIN → grup adı ve kod akışları, "Ekrana bakın"
+- [ ] **P6 — Uçtan uca doğrulama:** iki mod için e2e, sızıntı testleri, hız sınırı testleri, çift kumanda testi; ardından Faz 5
+- [ ] Testler: L1–L9 ve L2b (play yanıt ve SSE gövdelerinde soru/şık metni yok; doğru cevap `revealed` öncesi play/display'e gitmez), anlık kopya (oyun açıldıktan sonra quiz düzenlemesi oyunu değiştirmez), PIN benzersizliği ve oyun bitince PIN'in boşalması, bilet tek kullanımı ve ömrü, `version_conflict`/`applied: false` iki kumanda yarışı (E8), tek yönetici kısıtı, rol matrisi (`TestEveryRouteDeclaresAuth`) yeni uçlarla
+- [ ] Dokümanlar: CLAUDE.md "Karar özeti" ve "Kritik kurallar" yeni modele göre güncellenir (host PIN'i, çoklu yönetici, prova = clone, "Yarışma → etaplar" ifadeleri); DEVLOG girdisi
+
+**Kabul kriterleri**
+- [ ] **Hazır gruplar:** tek yönetici sıfırdan quiz kurar, CSV ile 20 soru yükler, 4 hazır grup ve 2 etaplı plan (ilk 2 grup finale) ile oyunu açar ve baştan sona oynatır (e2e)
+- [ ] **Açık giriş:** oyuncular display QR'ı ya da PIN ile girip grup adı yazar; aynı ad ikinci kez reddedilir (`team_name_taken`); host lobide bir grubu çıkarır; oyun tek etapta biter; oyun bitince PIN geçersizdir (e2e)
+- [ ] **Sızıntı:** L1–L9 ve L2b yeşil; play hiçbir yanıtta, SSE olayında ya da logda soru/şık metni almaz; doğru cevap `reveal` öncesi play/display'e gitmez
+- [ ] **PIN koruması:** IP başına dakikada 60 istek sınırı ve 10 dakikada 50 hatalı denemede 10 dakika kilit testle doğrulanır (429); sistem genelinde dakikada 300 hatalı deneme üstü uyarı logu yazılır; PIN `crypto/rand` ile üretilir
+- [ ] **Çift kumanda:** bilgisayar ve eşleşmiş telefon aynı oyunu aynı anda yönetir; aynı eylem iki cihazdan gelince ikincisi hata ekranı değil "Zaten yapıldı" notu görür; eşleştirme QR'ı tek kullanımlıktır ve 2 dk sonra geçersizdir; bir cihaz diğerini çıkarabilir
+- [ ] **Ekranı aç:** host "Ekranı aç" (W) ile display'i anahtar girmeden ikinci pencerede açar; display penceresinin `sessionStorage`'ında host token'ı kalmaz; bilet ikinci kez kullanılamaz
+- [ ] **Display düzeni:** lobide QR kartı 1080p ve 4K'da aynı oranda (≤ %30 genişlik, ≤ %45 yükseklik); dikey, yatay ve çok küçük görsel sabit kutuda taşmadan gösterilir (Playwright ekran görüntüsü)
+- [ ] **Klavye:** her ekranda `?` aynı haritayı açar; stüdyo → host → display → stüdyo geçişleri yalnız klavyeyle yapılır
+- [ ] **Tek yönetici:** ikinci yönetici oluşturulamaz (veritabanı kısıtı + uç yok); `cmd/seed -reset-admin-password` şifreyi sıfırlar
+- [ ] TR/EN anahtar eşitliği, axe (ciddi/kritik ihlal yok) ve Faz 4 performans bütçeleri yeni ekranlarda korunur
+
+**Bağımlılık:** Faz 4. P2 → (P3, P4, P5 paralel) → P6. **Tahmini risk:** yüksek (şema yeniden kurulumu, sızıntı yüzeyinin yeniden doğrulanması, açık giriş kaba kuvvet yüzeyi, iki kumanda eşzamanlılığı).
+
+**İş paketleri**
+| Paket | Dosya sahipliği | Model |
+|---|---|---|
+| A. Şartname (P1) | `docs/PROJECT_CONTEXT.md`, `docs/DESIGN.md`, `ROADMAP.md` | opus |
+| B. Modeller, oyun açılışı ve anlık kopya | `backend/internal/{models,repository}/**`, `backend/internal/services/{game,quiz}*` | opus |
+| C. Açık giriş, PIN, hız sınırı, biletler, host oturumları | `backend/internal/services/{auth,join,ticket,host_session}*`, `backend/internal/middleware/**`, `backend/pkg/tokens/**` | opus |
+| D. HTTP uçları, DTO'lar, ölü kod temizliği | `backend/internal/{controllers,dto}/**`, `backend/cmd/**` | sonnet (sızıntı DTO'ları opus incelemesiyle) |
+| E. Stüdyo (P3) | `frontend/src/features/studio/**` | sonnet |
+| F. Host (P4) | `frontend/src/features/host/**` | sonnet |
+| G. Display + play + tema (P5) | `frontend/src/features/{display,play,theme}/**` | sonnet |
+| H. Ortak API/SSE tipleri ve çeviriler (tek sahip) | `frontend/src/api/**`, `frontend/src/locales/**` | sonnet |
+| I. E2E ve sızıntı/hız sınırı testleri (P6) | `frontend/e2e/**`, `backend/**/*_test.go` (B–D'ye ait olmayanlar) | sonnet; sızıntı ve eşzamanlılık testleri opus |
+
+---
+
+## Faz 5 — Dağıtım, Yedekleme, İzleme, Prova
+
+**Kapsam:** ilkbyte VPS üzerinde `docker compose` ile canlıya alma, `https://sorla.msheker.dev`, yedek/geri yükleme, izleme ve etkinlik öncesi **prova** (prova = aynı quiz'le oynanan normal bir oyun, PC S24). Ayrıntılı kurulum: [docs/DEPLOY.md](./docs/DEPLOY.md).
 
 **Yapılacaklar**
 - [ ] Üretim imajları: `backend/Dockerfile` (çok aşamalı, distroless/nonroot, Go 1.27.4), `frontend/Dockerfile` (Node 26 LTS alpine derleme + `nginx-unprivileged:1.31-alpine`), `nginx.conf.template` (gerçek SSE yolları, gzip yalnızca statik, `^/api/v1/media$` için 12m gövde sınırı, `/uploads` sunumu, dev uçları 404, PC güvenlik başlıkları)
@@ -230,10 +278,10 @@ flowchart LR
 - [ ] Yedekleme: `pg_dump` zamanlaması, `uploads` yedeği, sunucu dışına kopya, **geri yükleme testi**
 - [ ] İzleme: dış sağlık kontrolü (`/health/ready`; canlılık `/health`, sürüm `/api/v1/version`), disk/bellek uyarısı, log döndürme (`json-file` max-size), API slog JSON
 - [ ] **Sürümlü migration:** ilk üretim dağıtımından **önce** mevcut şemadan baseline migration üretilir, AutoMigrate üretimde kapatılır (karar verildi, bkz. Açık Kararlar)
-- [ ] **Prova akışı:** prova = yarışmanın kopyası (`POST /api/v1/competitions/:id/clone`, Faz 2); prova kopyası gerçek ekipmanla oynanır ve yarışma silme akışıyla silinir. `is_rehearsal`, tek tıkla sıfırlama, bot istemci ve özel prova oturumu yoktur; puan günlüğü değişmezliği korunur
+- [ ] **Prova:** etkinlikten önce aynı quiz gerçek ekipmanla (projeksiyon, okul ağı, telefonlar) normal bir oyun olarak oynanır; prova oyunu sonra silinir ya da geçmişte kalır (PC S24). Kopyalama, `is_rehearsal`, tek tıkla sıfırlama, bot istemci ve özel prova oturumu yoktur; puan günlüğü değişmezliği korunur
 - [ ] **Seed kuralı:** demo veri üretimde reddedilir; ilk yönetici oluşturma (`SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD`) izinlidir; distroless imajda seed'in çalıştırılma biçimi DEPLOY.md açık kararıdır
 - [ ] Sürüm yükseltme ve geri alma prosedürü denenir (imaj etiketi + şema geri uyumluluğu)
-- [ ] Yarışma günü kontrol listesi (DEPLOY.md) bir prova günüyle doğrulanır
+- [ ] Etkinlik günü kontrol listesi (DEPLOY.md) bir prova günüyle doğrulanır
 
 **Kabul kriterleri**
 - [ ] `https://sorla.msheker.dev` HTTPS ile açılır; `/health` ve `/health/ready` 200; `/api/v1/version` beklenen commit; HTTP → HTTPS yönlenir
@@ -241,9 +289,9 @@ flowchart LR
 - [ ] Akış 10 dakikada sunucu tarafından kapanır ve istemci ≥ 3 yeniden bağlanma turunda sağlıklı kalır (durum doğru, ping 20 sn, proxy zaman aşımı kaynaklı kopma yok); gzip `text/event-stream`'e uygulanmaz
 - [ ] Yedekten **ayrı bir ortamda** geri yükleme yapıldı; satır sayıları eşleşti; uploads açıldı
 - [ ] Bir imaj yükseltmesi ve bir geri alma, canlı veriyi bozmadan denendi
-- [ ] Prova akışı: yarışmanın kopyası 20 grupla (Faz 4 yük testi aracı) baştan sona oynandı; kopya silindi ve gerçek yarışmada oturum/cevap/puan yok
+- [ ] Prova: üretimde bir quiz 20 grupla (Faz 4 yük testi aracı) açık giriş modunda baştan sona oynandı; prova oyunu silindi ve aynı quiz'in sonraki oyununda önceki oyunun oturum/cevap/puanı görünmüyor
 
-**Bağımlılık:** Faz 4 (en azından Faz 2 sonrası erken staging mümkün; ilkbyte ayrıntıları bilinmediği için Faz 2 sırasında bir ön kurulum denemesi önerilir). **Tahmini risk:** orta (ilkbyte ortamı bilinmiyor: root erişimi, Docker kurulumu, port/güvenlik duvarı, IPv6, yedek depolama; bkz. DEPLOY.md karar noktaları).
+**Bağımlılık:** Faz 4.5 (en azından Faz 2 sonrası erken staging mümkün; ilkbyte ayrıntıları bilinmediği için Faz 2 sırasında bir ön kurulum denemesi önerilir). **Tahmini risk:** orta (ilkbyte ortamı bilinmiyor: root erişimi, Docker kurulumu, port/güvenlik duvarı, IPv6, yedek depolama; bkz. DEPLOY.md karar noktaları).
 
 **İş paketleri**
 | Paket | Dosya sahipliği | Model |
@@ -251,7 +299,7 @@ flowchart LR
 | A. Dockerfile'lar + nginx | `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf.template`, `.dockerignore` | sonnet |
 | B. Compose prod + env | `docker-compose.prod.yml`, `.env.example` | sonnet |
 | C. Yedek/geri yükleme betikleri | `ops/backup/**` | sonnet |
-| D. Prova akışı doğrulaması (clone + e2e) | `frontend/e2e/rehearsal*` | sonnet |
+| D. Prova doğrulaması (normal oyun + silme, e2e) | `frontend/e2e/rehearsal*` | sonnet |
 | E. Baseline migration ve AutoMigrate kapatma | `backend/migrations/**` (konum kodlama sırasında kesinleşir; Faz 1 AutoMigrate şemasından üretilir) | opus |
 | F. Dağıtım dokümanı güncelleme | `docs/DEPLOY.md` | sonnet |
 
@@ -265,7 +313,7 @@ flowchart LR
 - [ ] Puan kuralı eklentileri (mevcut eklenti arayüzüyle): eksi puan (yanlış cevap), hız bonusu (sunucu zamanına göre), **çift puan joker**; **puan olayları değişmez log** kuralı korunur
 - [ ] Yeni soru tipleri: doğru/yanlış, eşleştirme, sıralama, sayısal tahmin, görselde nokta; tip yapısı şema ve arayüzde genişletilebilir
 - [ ] Sonuç dışa aktarma Excel/PDF biçimleri, katılım sertifikası (CSV ve JSON dışa aktarma ilk sürümde, Faz 2)
-- [ ] Yarışma şablonları ve geçmiş yarışma arama; yarışma JSON içe aktarma (S12; ilk sürümde yok)
+- [ ] Quiz şablonları ve quiz/oyun geçmişinde arama; quiz JSON içe aktarma (S12; ilk sürümde yok)
 - [ ] Birden çok API replika gerekirse PostgreSQL LISTEN/NOTIFY ile SSE (şu an tek replika kısıtı)
 - [ ] Turnuva/bracket görünümü, sponsor ekranları (canlı seyirci ekranı ilk sürümde yok: S22)
 
@@ -289,11 +337,11 @@ flowchart LR
 | **AutoMigrate riski** | Sessiz şema kayması, `NOT NULL`/unique eklerken mevcut veride hata, sütun silmez, eşzamanlı başlatmada yarış | Tek replika ve başlangıçta çalıştırma; her şema değişikliğinden önce yedek; `CHECK`/kısıtlar için elle SQL gerekebilir. Yukarıdaki geçiş kararıyla ilk üretim dağıtımından önce sona erer |
 | **TLS / reverse proxy seçimi** | (1) host'ta Caddy (otomatik Let's Encrypt) → konteynerdeki nginx; (2) host nginx + certbot; (3) konteyner içi proxy (Caddy/Traefik konteyneri) + TLS; (4) CDN/proxy önde (Cloudflare turuncu bulut) | ilkbyte sunucu ayrıntılarına (80/443 serbest mi, root erişimi, mevcut servisler) bağlı; Faz 2 sırasında ön kurulumla netleşir. Ayrıntılı karşılaştırma [docs/DEPLOY.md](./docs/DEPLOY.md) |
 | **İçerik dili veri modeli** | — | **KARARLI:** JSONB `LocalizedText` (`{"tr": "...", "en": "..."}`); Faz 1 şemasında baştan vardır (PC "Çok dilli içerik modeli") |
-| **Host PIN saklama** | — | **KARARLI:** bcrypt (cost 10), pepper yok; 6–8 hane, 5 hatada 15 dk kilit (423) (PC "Host PIN") |
+| **Host yetkisi ve oyun PIN'i** | — | **KARARLI (Faz 4.5):** host PIN'i yoktur; host oturumu admin girişinden ya da tek kullanımlık telefon eşleştirme biletinden türetilir (PC "Host oturumu, telefon eşleştirme ve display biletleri"). Oyun PIN'i 6 hane, `crypto/rand`, açık oyunlar arasında benzersiz; IP başına hız sınırı ve kilit (PC "Grup kodu ve oyun PIN'i", "Hız sınırlama") |
 | **SSE yeniden bağlanma** | — | **KARARLI:** bağlanınca tam durum çekme; `Last-Event-ID` okunmaz, olay geçmişi tutulmaz (PC "Yeniden bağlanma ve kaçırılan olaylar"). Faz 4'te yük ölçümü yalnızca eşikleri ayarlar |
 | **Kesinleşmiş etabı yeniden açma (S06)** | PC varsayılanı: hayır | **Üretim öncesi gözden geçirilecek** açık karar; varsayılan korunur |
 | **Eşitlik bozucu (S08/S09)** | PC varsayılanı: puan → doğru sayısı → host kararı; ayrı eşitlik turu yok | Varsayılan korunur; **Faz 2 eşitlik testlerinden önce teyit edilecek** |
 | **Seed ikilisi distroless imajda** | ikinci ikili / ayrı imaj / api alt komutu | Açık; DEPLOY.md Bölüm 14; `api -healthcheck` bayrağı ile birlikte karara bağlanır (ikisi de PC'ye işlenmedi) |
 | **Çok replika** | Tek replika vs LISTEN/NOTIFY | Tek replika (CLAUDE.md); yalnızca Faz 6'da ihtiyaç doğarsa |
-| **Yük sınırı ve oran sınırlama** | Proxy düzeyi (`limit_req`) vs uygulama düzeyi | Faz 2'de PIN/giriş için uygulama düzeyi (PC "Hız sınırlama"); Faz 5'te proxy düzeyi genel sınır |
+| **Yük sınırı ve oran sınırlama** | Proxy düzeyi (`limit_req`) vs uygulama düzeyi | Giriş, grup kodu ve oyun PIN'i için uygulama düzeyi (Faz 2, Faz 4.5; PC "Hız sınırlama"); Faz 5'te proxy düzeyi genel sınır |
 | **Yedek hedefi** | VPS dışı depolama (S3 uyumlu, başka sunucu, yerel makineye `rsync`) | Faz 5'te; ilkbyte ek depolama sunup sunmadığına bağlı |
