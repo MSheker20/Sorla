@@ -1,6 +1,8 @@
 # Sorla — Claude Code Notları
 
-Sorla: okullar ve topluluklar için, canlı sunulan çok gruplu çoktan seçmeli bilgi yarışması platformu. Üç ekran birlikte çalışır: **display** (projeksiyon), **host** (sunucu/yönetmen), **play** (grup cevap ekranı). İçerik, tema ve logolar yönetici tarafından düzenlenir.
+Sorla: okullar ve topluluklar için, canlı sunulan çok gruplu çoktan seçmeli bilgi yarışması platformu (Kahoot tarzı). Dört ekran birlikte çalışır: **studio** (içerik), **display** (projeksiyon), **host** (sunucu/yönetmen; PC ve telefon), **play** (grup cevap ekranı). İçerik, tema ve logolar yönetici tarafından düzenlenir.
+
+Yeniden tasarım kararları (K1–K5) ve adımlar: `docs/REDESIGN.md`.
 
 Oturuma başlamadan önce oku:
 - `docs/PROJECT_CONTEXT.md` — teknik şartname (varlıklar, durum makinesi, API ve SSE sözleşmesi, iş kuralları)
@@ -18,29 +20,32 @@ Oturuma başlamadan önce oku:
 - **Diller:** TR ve EN. Site tarayıcı/sistem dilinde açılır; soru içeriği de çok dilli girilebilir.
 
 ## Karar özeti
-- Yarışma → etaplar → her etapta N grup aynı anda yarışır. Etaptan sonrakine geçiş kuralı etap başına ayarlanır (ilk X grup; puan taşıma açık/kapalı). Grup sayısı sabit değil (2–20).
+- **Quiz ≠ Oyun.** Quiz içeriktir (sorular, medya, tema, varsayılanlar, opsiyonel hazır gruplar); hiç bitmez, her zaman düzenlenir. Her "Oyna" yeni bir **oyun** (`Game`) açar; sorular oyuna **anlık kopya** olarak dondurulur. Oturum, cevap, puan ve sonuçlar oyuna aittir.
+- Katılım modu oyun açılırken seçilir: **açık giriş** (`open`: oyun PIN'i/QR + grup adı, tek tur) veya **hazır gruplar** (`teams`: grup kartı kodu/QR; opsiyonel çok etaplı eleme, etap başına ilk X grup ve puan taşıma ayarı). Grup sayısı 2–20.
 - Soru tipi şimdilik **çoktan seçmeli**; soruya ve şıklara **ses** eklenebilir. Tip yapısı genişletilebilir tutulur.
 - Puanlama: doğru cevap = sabit puan. Puan kuralları eklenti arayüzüyle yazılır (eksi puan, hız bonusu sonra).
-- Cevap modu (yarışma/etap/soru bazında): `players` | `host` | `both`. Yarışmacı ekranını yönetici kapatabilir. Opsiyonel; varsayılanı yönetici belirler.
-- Kimlik: yönetici hesabı (e-posta + şifre, JWT); host paneli için ek PIN; yarışmacılar hesapsız, grup kodu/QR ile girer.
+- Cevap modu (quiz/etap/soru bazında): `players` | `host` | `both`. Yarışmacı ekranını yönetici kapatabilir. Opsiyonel; varsayılanı yönetici belirler.
+- Kimlik: **tek** yönetici hesabı (e-posta + şifre, JWT; `users_single_row`). Host PIN'i yoktur: host oturumu oyunu açan admin isteğiyle ya da host ekranındaki tek kullanımlık eşleştirme QR'ı (telefon) ile açılır; PC ve telefon aynı anda host olabilir, çakışmayı `from_version` çözer. Display, host'un "Ekranı aç" ile ürettiği tek kullanımlık biletle anahtar girmeden açılır. Yarışmacılar hesapsız girer.
 - Görsel kimlik **özgün** olacak. TV yarışması klişelerinden (lacivert/altın, altıgen şıklar, spot ışığı) kaçınılır. Yön `docs/DESIGN.md`'de.
 - Şema değişiklikleri geliştirmede GORM `AutoMigrate` (CovertGift gibi). İlk üretim dağıtımından önce baseline sürümlü migration'a geçilir (ROADMAP).
-- Yönetici hesapları tek kiracıdır: tüm yöneticiler tüm yarışmaları görür. Açık kayıt yoktur; ilk yönetici `cmd/seed` ile, diğerleri yönetici tarafından eklenir.
+- Açık kayıt ve yönetici ekleme yoktur; hesap `cmd/seed` ile oluşur, şifre stüdyodan değişir.
 - Grup cevabı ilk gönderimde kesindir (değiştirilemez). Pencere dışı cevap reddedilir; sunucu küçük bir tolerans (`ANSWER_GRACE_MS`, varsayılan 250) uygular.
 - Ses yalnızca display ekranında çalar; play ve host ses indirmez.
-- Prova = yarışmayı kopyalamak (`clone`); ayrı bir prova modu/şeması yoktur.
+- Prova = normal bir oyun; kopyalama (`clone`) ve ayrı prova modu yoktur.
+- Play ekranında soru ve şık metni yoktur; yalnız harf + renk + şekil düğmeleri (A/B/C/D…).
 - Açık sorular ve her birinin varsayılanı `docs/PROJECT_CONTEXT.md` sonundaki S-tablosundadır. Dokümanlar çelişirse şartname (`PROJECT_CONTEXT.md`) kazanır.
 
 ## Kritik kurallar
-- **Cevap sızıntısı yasağı (Anti-Spoiler karşılığı):** Doğru cevap, host "cevabı aç" demeden `play` ve `display` istemcilerine hiçbir yanıtta, SSE olayında veya log çıktısında gönderilmez. Sunucuda yapılır, arayüzde gizlemekle yetinilmez. Entegrasyon testiyle korunur.
+- **Cevap sızıntısı yasağı (Anti-Spoiler karşılığı):** Doğru cevap, host "cevabı aç" demeden `play` ve `display` istemcilerine hiçbir yanıtta, SSE olayında veya log çıktısında gönderilmez. `play` ise hiçbir durumda soru/şık metni ya da soru medyası almaz. Sunucuda yapılır, arayüzde gizlemekle yetinilmez. Entegrasyon testiyle korunur (L2b dahil).
 - **Süre sunucu saatine göre:** Geri sayım ve cevap kabul penceresi sunucu zaman damgalarıyla belirlenir; istemci saati hiçbir karara girmez. Pencere dışı cevap reddedilir.
 - **Oyun durumu tek yerde:** Durum makinesi sunucudadır; geçişler yalnızca host uçlarından, geçerli önceki durumla yapılır. Çift gönderim ve yarış durumları idempotent ele alınır.
-- **Yetki katmanları:** `admin` (yönetici JWT) > `host` (PIN ile açılan oturum) > `player` (grup kodu). Her uç gereken rolü açıkça ister.
+- **Yetki katmanları:** `admin` (yönetici JWT) > `host` (oyun başına host token) > `player` (grup token'ı); `display` salt okunur istemcidir. Her uç gereken rolü açıkça ister; oyun kontrol uçları admin JWT kabul etmez.
+- **Bilet, PIN ve kodlar** URL'nin `#` parçasında taşınır, tek kullanımlık biletler hash'lenerek saklanır; PIN/kod/bilet uçlarında hız sınırı vardır.
 - **Puan olayları değişmez log'dur:** Puan düzeltme ve geri alma yeni olay ekler; satır silinmez/güncellenmez.
 - **Dosya yükleme:** ses/görsel/logo için tür, boyut ve içerik doğrulaması, rastgele dosya adı, yol gezinmesi engeli. Yüklemeler `/uploads` volume'ünde.
 - **Yanıt formatı:** `{"success": true, "data": ...}` veya `{"success": false, "error": "<kararlı_snake_case_kod>"}`. `error` bir kod'dur; arayüz `errors.<kod>` anahtarıyla TR/EN metne çevirir. İstisna: `/health*` ve CSV uçları zarfsızdır. İç hata istemciye değil loga gider (`RespondInternal`).
 - **Hata kontrolü** açıkça yapılır (`if err != nil`). Çeviri anahtarları TR ve EN'de birlikte eklenir.
-- `.env`, `JWT_SECRET`, yönetici şifreleri ve host PIN'leri commit edilmez.
+- `.env`, `JWT_SECRET`, yönetici şifresi, biletler ve token'lar commit edilmez.
 
 ## Komutlar (iskele kurulunca geçerli olacak)
 - DB: `docker compose up -d`
@@ -66,7 +71,7 @@ Oturuma başlamadan önce oku:
 - **Frontend testleri:** `react-testing`, `e2e-testing`; canlı doğrulama `browser-qa`
 - **Backend (Go):** `golang-patterns`, `backend-patterns`, `error-handling`, `api-design`, `golang-testing`
 - **Şema/sorgu/index:** `postgres-patterns`, `database-migrations`
-- **Güvenlik yüzeyleri (auth, yükleme, PIN, kod girişi):** `security-review`
+- **Güvenlik yüzeyleri (auth, yükleme, oyun PIN'i, kod girişi, biletler):** `security-review`
 - **Yeni özellik/bug fix:** `tdd-workflow`; **büyük değişiklik sonrası:** `verification-loop`
 - **Docker/dağıtım:** `docker-patterns`, `deployment-patterns`
 - **Çeviri anahtarları:** `i18n-sync`
