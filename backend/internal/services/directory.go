@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"errors"
-	"sort"
 	"strings"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
@@ -38,14 +37,17 @@ type ThemeInfo struct {
 	Assets     map[string]uuid.UUID
 }
 
-// Directory oturumun grup, tema ve yarışma bilgisidir.
+// Directory oturumun grup, tema ve oyun bilgisidir.
 type Directory struct {
-	CompetitionID    uuid.UUID
-	CompetitionTitle models.LocalizedText
-	DefaultLocale    string
-	ContentLocales   []string
-	Teams            []TeamInfo // StageTeam sırasıyla
-	Theme            *ThemeInfo // yoksa nil
+	GameID         uuid.UUID
+	Title          models.LocalizedText
+	JoinMode       string
+	Status         string // oyun durumu: open | finished
+	PIN            string // yalnız açık girişte ve oyun açıkken
+	DefaultLocale  string
+	ContentLocales []string
+	Teams          []TeamInfo // StageTeam sırasıyla
+	Theme          *ThemeInfo // yoksa nil
 }
 
 // MediaIDs rehberin gerektirdiği medya kimliklerini döner; includeSounds false ise ses
@@ -68,15 +70,18 @@ func (d *Directory) MediaIDs(includeSounds bool) []uuid.UUID {
 	return ids
 }
 
-// Directory yarışmanın rehberini üretir. stageID uuid.Nil ise (oturum yok) grup listesi boştur.
-func (g *Game) Directory(ctx context.Context, competitionID, stageID uuid.UUID) (*Directory, error) {
+// Directory oyunun rehberini üretir. stageID uuid.Nil ise (oturum yok) grup listesi boştur.
+func (g *Game) Directory(ctx context.Context, gameID, stageID uuid.UUID) (*Directory, error) {
 	r := g.store.Repo(ctx)
-	comp, err := r.FindCompetition(competitionID)
+	comp, err := r.FindGame(gameID)
 	if err != nil {
 		return nil, mapRepoErr(err)
 	}
-	d := &Directory{CompetitionID: comp.ID, CompetitionTitle: comp.Title, DefaultLocale: comp.DefaultLocale,
+	d := &Directory{GameID: comp.ID, Title: comp.Title, JoinMode: comp.JoinMode, Status: comp.Status, DefaultLocale: comp.DefaultLocale,
 		ContentLocales: []string(comp.ContentLocales)}
+	if comp.PIN != nil {
+		d.PIN = *comp.PIN
+	}
 	var sts []models.StageTeam
 	if stageID != uuid.Nil {
 		if sts, err = r.ListStageTeams(stageID); err != nil {
@@ -91,7 +96,7 @@ func (g *Game) Directory(ctx context.Context, competitionID, stageID uuid.UUID) 
 	if err != nil {
 		return nil, err
 	}
-	byID := map[uuid.UUID]models.Team{}
+	byID := map[uuid.UUID]models.GameTeam{}
 	for _, t := range teams {
 		byID[t.ID] = t
 	}
@@ -184,18 +189,18 @@ func (v *HostView) MediaIDs() []uuid.UUID {
 	return nil
 }
 
-// SessionCompetitionID oturumun yarışmasını döner (host kapsam kontrolü; tembel kapanış yapmaz).
-func (g *Game) SessionCompetitionID(ctx context.Context, sessionID uuid.UUID) (uuid.UUID, error) {
+// SessionGameID oturumun oyununu döner (host kapsam kontrolü; tembel kapanış yapmaz).
+func (g *Game) SessionGameID(ctx context.Context, sessionID uuid.UUID) (uuid.UUID, error) {
 	s, err := g.store.Repo(ctx).FindSession(sessionID)
 	if err != nil {
 		return uuid.Nil, mapRepoErr(err)
 	}
-	return s.CompetitionID, nil
+	return s.GameID, nil
 }
 
 // OpenSession yarışmanın açık oturumunu döner; yoksa (nil, nil).
-func (g *Game) OpenSession(ctx context.Context, competitionID uuid.UUID) (*models.GameSession, error) {
-	s, err := g.store.Repo(ctx).FindOpenSession(competitionID)
+func (g *Game) OpenSession(ctx context.Context, gameID uuid.UUID) (*models.GameSession, error) {
+	s, err := g.store.Repo(ctx).FindOpenSession(gameID)
 	if errors.Is(err, repository.ErrNotFound) {
 		return nil, nil
 	}
@@ -203,8 +208,8 @@ func (g *Game) OpenSession(ctx context.Context, competitionID uuid.UUID) (*model
 }
 
 // LatestSession yarışmanın en son oturumunu (açık, bitmiş ya da iptal) döner; yoksa (nil, nil).
-func (g *Game) LatestSession(ctx context.Context, competitionID uuid.UUID) (*models.GameSession, error) {
-	s, err := g.store.Repo(ctx).FindLatestSession(competitionID)
+func (g *Game) LatestSession(ctx context.Context, gameID uuid.UUID) (*models.GameSession, error) {
+	s, err := g.store.Repo(ctx).FindLatestSession(gameID)
 	if errors.Is(err, repository.ErrNotFound) {
 		return nil, nil
 	}
@@ -263,7 +268,7 @@ func (g *Game) TeamInfo(ctx context.Context, teamID uuid.UUID) (*TeamInfo, error
 
 // QuestionCount etaptaki toplam soru sayısını döner.
 func (g *Game) QuestionCount(ctx context.Context, stageID uuid.UUID) (int64, error) {
-	return g.store.Repo(ctx).CountQuestions(stageID)
+	return g.store.Repo(ctx).CountGameQuestions(stageID)
 }
 
 // OverviewStage host özetindeki etap satırı.
@@ -276,42 +281,42 @@ type OverviewStage struct {
 	QuestionCount int64
 }
 
-// Overview host'un yarışma özeti (PC §8.9). Doğru cevap, PIN ve grup kodu içermez.
+// Overview host'un oyun özeti (PC §8.9). Doğru cevap ve grup kodu içermez.
 type Overview struct {
-	Competition   models.Competition
+	Game          models.Game
 	Stages        []OverviewStage
-	Teams         []models.Team
+	Teams         []models.GameTeam
 	Numbers       map[uuid.UUID]int // grup → görünür numara (teamNumbers)
 	OpenSessionID *uuid.UUID
 }
 
-// CompetitionOverview yarışmanın etap, grup ve açık oturum özetini döner.
-func (g *Game) CompetitionOverview(ctx context.Context, competitionID uuid.UUID) (*Overview, error) {
+// GameOverview oyunun etap, grup ve açık oturum özetini döner.
+func (g *Game) GameOverview(ctx context.Context, gameID uuid.UUID) (*Overview, error) {
 	r := g.store.Repo(ctx)
-	comp, err := r.FindCompetition(competitionID)
+	comp, err := r.FindGame(gameID)
 	if err != nil {
 		return nil, mapRepoErr(err)
 	}
-	o := &Overview{Competition: *comp}
-	stages, err := r.ListStages(competitionID)
+	o := &Overview{Game: *comp}
+	stages, err := r.ListStages(gameID)
 	if err != nil {
 		return nil, err
 	}
 	for _, st := range stages {
-		n, err := r.CountQuestions(st.ID)
+		n, err := r.CountGameQuestions(st.ID)
 		if err != nil {
 			return nil, err
 		}
 		o.Stages = append(o.Stages, OverviewStage{ID: st.ID, Title: st.Title, Status: st.Status,
 			AdvanceCount: st.AdvanceCount, CarryPoints: st.CarryPoints, QuestionCount: n})
 	}
-	if o.Teams, err = r.ListCompetitionTeams(competitionID); err != nil {
+	if o.Teams, err = r.ListGameTeams(gameID); err != nil {
 		return nil, err
 	}
 	if o.Numbers, err = teamNumbers(r, stages, o.Teams); err != nil {
 		return nil, err
 	}
-	open, err := r.FindOpenSession(competitionID)
+	open, err := r.FindOpenSession(gameID)
 	if err != nil && !errors.Is(err, repository.ErrNotFound) {
 		return nil, err
 	}
@@ -323,7 +328,7 @@ func (g *Game) CompetitionOverview(ctx context.Context, competitionID uuid.UUID)
 
 // teamNumbers gruplara görünür numara verir: ilk etabın StageTeam.position + 1; ilk etapta
 // olmayan gruplar oluşturulma sırasındaki sıralarıyla (teams zaten o sırada gelir).
-func teamNumbers(r *repository.Repo, stages []models.Stage, teams []models.Team) (map[uuid.UUID]int, error) {
+func teamNumbers(r *repository.Repo, stages []models.GameStage, teams []models.GameTeam) (map[uuid.UUID]int, error) {
 	out := make(map[uuid.UUID]int, len(teams))
 	if len(stages) > 0 {
 		sts, err := r.ListStageTeams(stages[0].ID)
@@ -339,39 +344,5 @@ func teamNumbers(r *repository.Repo, stages []models.Stage, teams []models.Team)
 			out[t.ID] = i + 1
 		}
 	}
-	return out, nil
-}
-
-// TeamCard yazdırma kartı: grup kimliği ve katılım kodu (yalnızca host ucu; PC §8.9).
-type TeamCard struct {
-	Team     models.Team
-	Number   int
-	JoinCode string
-}
-
-// TeamCards yarışmanın tüm gruplarını katılım kodlarıyla, numara sırasıyla döner. Kod yalnızca
-// çağıran yanıta yazılır; loglanmaz.
-func (g *Game) TeamCards(ctx context.Context, competitionID uuid.UUID) ([]TeamCard, error) {
-	r := g.store.Repo(ctx)
-	if _, err := r.FindCompetition(competitionID); err != nil {
-		return nil, mapRepoErr(err)
-	}
-	stages, err := r.ListStages(competitionID)
-	if err != nil {
-		return nil, err
-	}
-	teams, err := r.ListCompetitionTeams(competitionID)
-	if err != nil {
-		return nil, err
-	}
-	nums, err := teamNumbers(r, stages, teams)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]TeamCard, 0, len(teams))
-	for _, t := range teams {
-		out = append(out, TeamCard{Team: t, Number: nums[t.ID], JoinCode: t.JoinCode})
-	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Number < out[j].Number })
 	return out, nil
 }

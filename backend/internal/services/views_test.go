@@ -99,7 +99,8 @@ func TestLeakGateRevealedAndAfter(t *testing.T) {
 	require.False(t, *pv.OwnAnswer.Correct)
 	require.Nil(t, pv.TeamChoices, "play başka grupların seçimini görmez")
 	require.Empty(t, pv.AnsweredTeamIDs)
-	require.Equal(t, "en", pv.Question.Text.Locale)
+	require.Equal(t, ResolvedText{}, pv.Question.Text, "play soru metni almaz")
+	require.Nil(t, pv.Question.Reveal.Explanation, "play açıklama almaz")
 
 	// scoreboard: soru içeriği ve doğru cevap yeniden kapanır.
 	e.must(ActionShowScoreboard)

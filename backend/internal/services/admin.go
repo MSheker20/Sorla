@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"net/mail"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -25,9 +24,6 @@ var (
 	ErrAccountLocked      = newErr("account_locked")
 	ErrWrongPassword      = newErr("wrong_password")
 	ErrWeakPassword       = newErr("weak_password")
-	ErrEmailTaken         = newErr("email_taken")
-	ErrLastAdmin          = newErr("last_admin")
-	ErrCannotDeleteSelf   = newErr("cannot_delete_self")
 )
 
 const (
@@ -77,6 +73,8 @@ type AuthOptions struct {
 	Secret string
 	// BcryptCost 0 ise AdminBcryptCost; yalnızca testler düşürür.
 	BcryptCost int
+	// Revoker "tüm oturumları kapat"ta iptal edilen host akışlarına `revoked` gönderir; boşsa no-op.
+	Revoker Revoker
 }
 
 // Auth yönetici kimlik servisidir.
@@ -86,6 +84,7 @@ type Auth struct {
 	secret    []byte
 	cost      int
 	dummyHash []byte
+	revoker   Revoker
 }
 
 // NewAuth Auth üretir. Sır en az 32 bayt olmalıdır; sahte hash (kullanıcı yokken sabit-süreli
@@ -109,7 +108,10 @@ func NewAuth(o AuthOptions) (*Auth, error) {
 	if err != nil {
 		return nil, fmt.Errorf("dummy hash: %w", err)
 	}
-	return &Auth{store: o.Store, clock: o.Clock, secret: []byte(o.Secret), cost: cost, dummyHash: dummy}, nil
+	if o.Revoker == nil {
+		o.Revoker = nopRevoker{}
+	}
+	return &Auth{store: o.Store, clock: o.Clock, secret: []byte(o.Secret), cost: cost, dummyHash: dummy, revoker: o.Revoker}, nil
 }
 
 // NormalizeEmail e-postayı kırpıp küçük harfe çevirir.
@@ -218,66 +220,6 @@ func (a *Auth) Me(ctx context.Context, id uuid.UUID) (*models.User, error) {
 	return u, nil
 }
 
-// ListUsers tüm yöneticileri döner.
-func (a *Auth) ListUsers(ctx context.Context) ([]models.User, error) {
-	return a.store.Repo(ctx).ListUsers()
-}
-
-// CreateUser yeni yönetici ekler (açık kayıt yoktur; yalnızca admin ucundan çağrılır).
-func (a *Auth) CreateUser(ctx context.Context, email, name, password string) (*models.User, error) {
-	email = NormalizeEmail(email)
-	name = strings.TrimSpace(name)
-	addr, err := mail.ParseAddress(email)
-	if err != nil || addr.Address != email || len(email) > emailMaxLen {
-		return nil, ErrValidation
-	}
-	if n := utf8.RuneCountInString(name); n < 1 || n > nameMaxRunes {
-		return nil, ErrValidation
-	}
-	if err := ValidatePassword(password); err != nil {
-		return nil, err
-	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), a.cost)
-	if err != nil {
-		return nil, fmt.Errorf("hash password: %w", err)
-	}
-	u := &models.User{Email: email, Name: name, PasswordHash: string(hash), TokenVersion: 1}
-	if err := a.store.Repo(ctx).CreateUser(u); err != nil {
-		if repository.IsUniqueViolation(err, "users_email_key") {
-			return nil, ErrEmailTaken
-		}
-		return nil, fmt.Errorf("create user: %w", err)
-	}
-	return u, nil
-}
-
-// DeleteUser yöneticiyi siler. Kendini silemez; son yönetici silinemez. Tüm satırlar kilitlenir,
-// böylece iki eşzamanlı silme son yöneticiyi birlikte kaldıramaz.
-func (a *Auth) DeleteUser(ctx context.Context, actor, id uuid.UUID) error {
-	if actor == id {
-		return ErrCannotDeleteSelf
-	}
-	return a.store.InTx(ctx, func(r *repository.Repo) error {
-		n, err := r.LockAllUserIDs()
-		if err != nil {
-			return err
-		}
-		if _, err := r.FindUserByID(id); err != nil {
-			if errors.Is(err, repository.ErrNotFound) {
-				return ErrNotFound
-			}
-			return fmt.Errorf("find user: %w", err)
-		}
-		if n <= 1 {
-			return ErrLastAdmin
-		}
-		if err := r.DeleteUser(id); err != nil {
-			return fmt.Errorf("delete user: %w", err)
-		}
-		return nil
-	})
-}
-
 // ChangePassword eski parolayı doğrular, yenisini yazar ve token_version'ı artırır (eski tokenlar
 // geçersiz); yeni sürümle taze bir belirteç döner.
 func (a *Auth) ChangePassword(ctx context.Context, id uuid.UUID, current, next string) (AdminToken, error) {
@@ -309,14 +251,28 @@ func (a *Auth) ChangePassword(ctx context.Context, id uuid.UUID, current, next s
 	return a.issue(id, tv)
 }
 
-// RevokeAll token_version'ı artırır: tüm eski belirteçler geçersiz olur; taze belirteç döner.
+// RevokeAll token_version'ı artırır (tüm eski belirteçler geçersiz) ve açık oyunların tüm host
+// oturumlarını iptal eder (PC §8.2); taze belirteç döner.
 func (a *Auth) RevokeAll(ctx context.Context, id uuid.UUID) (AdminToken, error) {
-	tv, err := a.store.Repo(ctx).BumpTokenVersion(id, a.clock.Now())
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return AdminToken{}, ErrUnauthorized
+	var tv int
+	var hosts []models.HostSession
+	err := a.store.InTx(ctx, func(r *repository.Repo) error {
+		now := a.clock.Now()
+		var err error
+		if tv, err = r.BumpTokenVersion(id, now); err != nil {
+			if errors.Is(err, repository.ErrNotFound) {
+				return ErrUnauthorized
+			}
+			return err
 		}
+		hosts, err = r.RevokeOpenGamesHostSessions(now)
+		return err
+	})
+	if err != nil {
 		return AdminToken{}, err
+	}
+	for _, h := range hosts {
+		a.revoker.RevokeHostSession(h.ID)
 	}
 	return a.issue(id, tv)
 }

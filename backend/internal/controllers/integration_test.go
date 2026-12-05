@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"sort"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -38,9 +39,8 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-const testPIN = "483915"
-
-// world tek yarışmalık test dünyasıdır: 3 gruplu, 3 soruluk, tek etaplı.
+// world tek oyunluk test dünyasıdır: 3 gruplu, 3 soruluk, tek etaplı hazır grup oyunu (oturum açık
+// değil; testler POST /host/game/sessions ile açar).
 type world struct {
 	t      *testing.T
 	r      *gin.Engine
@@ -48,62 +48,95 @@ type world struct {
 	game   *services.Game
 	access *services.Access
 	auth   *services.Auth
-	comp   models.Competition
-	stage  models.Stage
-	teams  []models.Team
-	qs     []models.Question
-	opts   map[uuid.UUID][]models.Option // soru → şıklar; [0] doğru
-	expl   map[uuid.UUID]string          // soru → açıklama metni
+	studio *services.Studio
+	quiz   models.Quiz
+	gm     models.Game
+	stage  models.GameStage
+	teams  []models.GameTeam
+	qteams []models.QuizTeam
+	codes  []string // grup → giriş kodu
+	qs     []models.GameQuestion
+	opts   map[uuid.UUID][]models.GameOption // soru → şıklar; [0] doğru
+	expl   map[uuid.UUID]string              // soru → açıklama metni
 
 	// Hız sınırlayıcının sanal saati: fastLimit açıksa her istek saati 100 ms ilerletir (uzun senaryolar).
 	skew      atomic.Int64
 	fastLimit bool
 }
 
+// newRouter world için tüm uçları kurar.
+func (w *world) mount(store *repository.Store, clock services.Clock, limiter *middleware.Limiter, requestLog bool) {
+	game := services.NewGame(services.GameOptions{Store: store, Clock: clock, AnswerGrace: testGraceMS * time.Millisecond})
+	w.t.Cleanup(game.Close)
+	access := services.NewAccess(store, clock)
+	r := gin.New()
+	r.Use(middleware.RequestID())
+	if requestLog {
+		r.Use(middleware.RequestLog())
+	}
+	r.Use(middleware.Recovery(), middleware.BodyLimit(middleware.DefaultBodyLimit))
+	auth := newAuthSvc(w.t, clock)
+	studio := services.NewStudio(services.StudioOptions{Store: store, Clock: clock, Access: access, Game: game})
+	w.routes = controllers.Register(r.Group("/api/v1"), controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio,
+		Limiter: limiter, PublicOrigin: "https://sorla.test"})
+	w.r, w.game, w.access, w.auth, w.studio = r, game, access, auth, studio
+}
+
+// seedGame quiz'i ve oyun kopyasını (etap, grup, soru, şık) doğrudan DB'ye yazar.
+func (w *world) seedGame(quiz models.Quiz) {
+	w.t.Helper()
+	w.quiz = quiz
+	w.create(&w.quiz)
+	w.gm = models.Game{QuizID: w.quiz.ID, JoinMode: models.JoinTeams, Status: models.GameOpen, Title: quiz.Title,
+		ContentLocales: quiz.ContentLocales, DefaultLocale: quiz.DefaultLocale, AnswerMode: quiz.AnswerMode,
+		PlayersEnabled: quiz.PlayersEnabled, ThemeID: quiz.ThemeID, StartedAt: time.Now().UTC()}
+	w.create(&w.gm)
+	w.stage = models.GameStage{GameID: w.gm.ID, Position: 0, Title: models.LocalizedText{"tr": "Etap 1"}}
+	w.create(&w.stage)
+}
+
+// addTeam hazır grubu ve oyundaki kopyasını yazar ve etaba ekler.
+func (w *world) addTeam(i int, name models.LocalizedText, logo *uuid.UUID) {
+	w.t.Helper()
+	shapes := []string{"circle", "square", "triangle", "diamond", "plus", "star"}
+	code, err := services.GenerateJoinCode()
+	require.NoError(w.t, err)
+	qt := models.QuizTeam{QuizID: w.quiz.ID, Position: int16(i), Name: name, Color: fmt.Sprintf("team-%d", i+1), Shape: shapes[i%6],
+		JoinCode: code, LogoAssetID: logo}
+	w.create(&qt)
+	tm := models.GameTeam{GameID: w.gm.ID, QuizTeamID: &qt.ID, Name: name, Color: qt.Color, Shape: qt.Shape, LogoAssetID: logo}
+	w.create(&tm)
+	w.create(&models.StageTeam{StageID: w.stage.ID, TeamID: tm.ID, Position: int16(i)})
+	w.qteams = append(w.qteams, qt)
+	w.teams = append(w.teams, tm)
+	w.codes = append(w.codes, code)
+}
+
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	store := repository.New(testDB)
-	game := services.NewGame(services.GameOptions{Store: store, AnswerGrace: 250 * time.Millisecond})
-	t.Cleanup(game.Close)
-	access := services.NewAccess(store, nil)
-	r := gin.New()
-	r.Use(middleware.RequestID(), middleware.Recovery(), middleware.BodyLimit(middleware.DefaultBodyLimit))
-	w := &world{t: t, opts: map[uuid.UUID][]models.Option{}, expl: map[uuid.UUID]string{}}
+	w := &world{t: t, opts: map[uuid.UUID][]models.GameOption{}, expl: map[uuid.UUID]string{}}
 	limiter := middleware.NewLimiter(func() time.Time { return time.Now().Add(time.Duration(w.skew.Load())) })
-	auth := newAuthSvc(t, nil)
-	studio := services.NewStudio(services.StudioOptions{Store: store, Access: access})
-	routes := controllers.Register(r.Group("/api/v1"), controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio, Limiter: limiter})
-	w.r, w.routes, w.game, w.access, w.auth = r, routes, game, access, auth
+	w.mount(repository.New(testDB), nil, limiter, false)
 
-	w.comp = models.Competition{Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"}, Status: models.CompetitionReady,
-		ContentLocales: models.StringArray{"tr", "en"}, DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true}
-	w.create(&w.comp)
-	require.NoError(t, access.SetHostPIN(t.Context(), w.comp.ID, testPIN))
-	w.stage = models.Stage{CompetitionID: w.comp.ID, Position: 0, Title: models.LocalizedText{"tr": "Etap 1"}}
-	w.create(&w.stage)
+	w.seedGame(models.Quiz{Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"},
+		ContentLocales: models.StringArray{"tr", "en"}, DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true,
+		DefaultJoinMode: models.JoinTeams})
 	for j := 0; j < 3; j++ {
 		expl := "GIZLI-ACIKLAMA-" + uuid.NewString()
-		q := models.Question{StageID: w.stage.ID, Position: int16(j), TimeLimitSec: 20, Points: 10,
+		q := models.GameQuestion{GameID: w.gm.ID, StageID: w.stage.ID, Position: int16(j), TimeLimitSec: 20, Points: 10,
 			Text:        models.LocalizedText{"tr": fmt.Sprintf("SORU-METNI-%d", j+1), "en": fmt.Sprintf("QUESTION-TEXT-%d", j+1)},
 			Explanation: models.LocalizedText{"tr": expl}}
 		w.create(&q)
 		w.qs = append(w.qs, q)
 		w.expl[q.ID] = expl
 		for k := 0; k < 3; k++ {
-			o := models.Option{QuestionID: q.ID, Position: int16(k), Text: models.LocalizedText{"tr": fmt.Sprintf("Şık %d", k)}, IsCorrect: k == 0}
+			o := models.GameOption{GameQuestionID: q.ID, Position: int16(k), Text: models.LocalizedText{"tr": fmt.Sprintf("Şık %d", k)}, IsCorrect: k == 0}
 			w.create(&o)
 			w.opts[q.ID] = append(w.opts[q.ID], o)
 		}
 	}
-	shapes := []string{"circle", "square", "triangle"}
 	for i := 0; i < 3; i++ {
-		code, err := services.GenerateJoinCode()
-		require.NoError(t, err)
-		tm := models.Team{CompetitionID: w.comp.ID, Name: models.LocalizedText{"tr": fmt.Sprintf("Grup %d", i+1)},
-			Color: fmt.Sprintf("team-%d", i+1), Shape: shapes[i], JoinCode: code}
-		w.create(&tm)
-		w.teams = append(w.teams, tm)
-		w.create(&models.StageTeam{StageID: w.stage.ID, TeamID: tm.ID, Position: int16(i)})
+		w.addTeam(i, models.LocalizedText{"tr": fmt.Sprintf("Grup %d", i+1)}, nil)
 	}
 	return w
 }
@@ -167,28 +200,57 @@ func errCode(t *testing.T, rec *httptest.ResponseRecorder, wantStatus int, wantC
 	require.Equal(t, wantCode, m["error"], rec.Body.String())
 }
 
+// hostLogin oyuna yeni host oturumu açar (stüdyonun "Host paneline git" eylemi).
 func (w *world) hostLogin() string {
 	w.t.Helper()
-	d := data(w.t, w.call(http.MethodPost, "/host/sessions", "", obj{"competition_id": w.comp.ID, "pin": testPIN, "label": "tablet"}), http.StatusCreated)
-	tok, _ := d["host_token"].(string)
-	require.True(w.t, strings.HasPrefix(tok, "shk_"))
-	return tok
+	res, err := w.access.CreateHostSession(w.t.Context(), w.gm.ID, "tablet", services.Client{})
+	require.NoError(w.t, err)
+	require.True(w.t, strings.HasPrefix(res.Token, "shk_"))
+	return res.Token
+}
+
+// adminToken tek yönetici hesabını yeniden kurar ve admin JWT'si döner.
+func (w *world) adminToken() string {
+	w.t.Helper()
+	resetUsers(w.t)
+	u := makeAdmin(w.t, uniqueEmail("w"), adminPass)
+	res, err := w.auth.Login(w.t.Context(), u.Email, adminPass)
+	require.NoError(w.t, err)
+	return res.Token
+}
+
+// otherGameHost başka bir quiz'in açık oyununa host oturumu açar.
+func (w *world) otherGameHost() string {
+	w.t.Helper()
+	q := models.Quiz{Title: models.LocalizedText{"tr": "Diğer"}, ContentLocales: models.StringArray{"tr"}, DefaultLocale: "tr",
+		AnswerMode: models.ModePlayers, PlayersEnabled: true, DefaultJoinMode: models.JoinTeams}
+	w.create(&q)
+	g := models.Game{QuizID: q.ID, JoinMode: models.JoinTeams, Status: models.GameOpen, Title: q.Title, ContentLocales: q.ContentLocales,
+		DefaultLocale: "tr", AnswerMode: q.AnswerMode, PlayersEnabled: true, StartedAt: time.Now().UTC()}
+	w.create(&g)
+	res, err := w.access.CreateHostSession(w.t.Context(), g.ID, "x", services.Client{})
+	require.NoError(w.t, err)
+	return res.Token
 }
 
 func (w *world) join(team int) string {
 	w.t.Helper()
-	d := data(w.t, w.call(http.MethodPost, "/play/join", "", obj{"code": w.teams[team].JoinCode}), http.StatusCreated)
+	d := data(w.t, w.call(http.MethodPost, "/play/join", "", obj{"code": w.codes[team]}), http.StatusCreated)
 	tok, _ := d["player_token"].(string)
 	require.True(w.t, strings.HasPrefix(tok, "spk_"))
 	return tok
 }
 
+// displayKey host'tan display bileti alır ve bileti display oturumuna çevirir.
 func (w *world) displayKey(host string) string {
 	w.t.Helper()
-	d := data(w.t, w.call(http.MethodPost, "/host/display-keys", host, obj{"label": "projektor"}), http.StatusCreated)
-	key, _ := d["key"].(string)
+	d := data(w.t, w.call(http.MethodPost, "/host/display-tickets", host, obj{"label": "projektor"}), http.StatusCreated)
+	ticket, _ := d["ticket"].(string)
+	require.True(w.t, strings.HasPrefix(ticket, "stk_"))
+	require.True(w.t, strings.HasSuffix(d["display_url"].(string), "/display#t="+ticket))
+	c := data(w.t, w.call(http.MethodPost, "/display/claim", "", obj{"ticket": ticket}), http.StatusCreated)
+	key, _ := c["display_token"].(string)
 	require.True(w.t, strings.HasPrefix(key, "sdk_"))
-	require.Contains(w.t, d["display_url"], "/display#k="+key)
 	return key
 }
 
@@ -452,13 +514,8 @@ func TestRoleEnforcement(t *testing.T) {
 	errCode(t, w.call(http.MethodGet, "/play/state", host, nil), http.StatusForbidden, "forbidden")
 	errCode(t, w.call(http.MethodGet, "/display/state", player, nil), http.StatusForbidden, "forbidden")
 
-	// Başka yarışmanın host'u bu oturuma 404 görür (varlık sızdırılmaz).
-	other := models.Competition{Title: models.LocalizedText{"tr": "Diğer"}, Status: models.CompetitionReady,
-		ContentLocales: models.StringArray{"tr"}, DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true}
-	w.create(&other)
-	require.NoError(t, w.access.SetHostPIN(t.Context(), other.ID, "739154"))
-	d := data(t, w.call(http.MethodPost, "/host/sessions", "", obj{"competition_id": other.ID, "pin": "739154"}), http.StatusCreated)
-	otherHost := d["host_token"].(string)
+	// Başka oyunun host'u bu oturuma 404 görür (varlık sızdırılmaz).
+	otherHost := w.otherGameHost()
 	errCode(t, w.call(http.MethodGet, "/host/game/"+g.sid+"/score-events", otherHost, nil), http.StatusNotFound, "not_found")
 	errCode(t, g.withHost(otherHost).actWith("show_question", g.version, uuid.NewString(), nil), http.StatusNotFound, "not_found")
 	// Aynı yarışmanın host'u görür.
@@ -471,7 +528,8 @@ func TestRoleEnforcement(t *testing.T) {
 			continue
 		}
 		path := strings.NewReplacer(":sid", uuid.NewString(), ":teamId", uuid.NewString(), ":id", uuid.NewString(),
-			":deviceId", uuid.NewString(), ":eventId", uuid.NewString(), ":keyId", uuid.NewString(), ":action", "close").Replace(ri.Path)
+			":deviceId", uuid.NewString(), ":eventId", uuid.NewString(), ":hsId", uuid.NewString(), ":stageId", uuid.NewString(),
+			":action", "close").Replace(ri.Path)
 		req := httptest.NewRequest(ri.Method, path, strings.NewReader("{}"))
 		rec := httptest.NewRecorder()
 		w.r.ServeHTTP(rec, req)
@@ -599,7 +657,8 @@ func TestNoLeakBeforeReveal(t *testing.T) {
 	pr := data(t, w.call(http.MethodGet, "/play/state", player, nil), http.StatusOK)
 	dr := data(t, w.call(http.MethodGet, "/display/state", display, nil), http.StatusOK)
 	assert.Equal(t, correctID, pr["question"].(obj)["correct_option_id"])
-	assert.Equal(t, expl, pr["question"].(obj)["explanation"].(obj)["text"])
+	assert.NotContains(t, pr["question"].(obj), "explanation", "play açıklama almaz (K3)")
+	assert.NotContains(t, fmtJSON(t, pr), expl)
 	assert.Equal(t, correctID, dr["question"].(obj)["correct_option_id"])
 	assert.Equal(t, true, pr["my_answer"].(obj)["correct"])
 	assert.Equal(t, 10.0, pr["my_delta"])
@@ -624,55 +683,18 @@ func TestNoLeakBeforeReveal(t *testing.T) {
 	}
 }
 
-// (vii) PIN kilidi ---------------------------------------------------------------------
-
-func TestHostPINLockout(t *testing.T) {
-	w := newWorld(t)
-	wrong := func() *httptest.ResponseRecorder {
-		return w.call(http.MethodPost, "/host/sessions", "", obj{"competition_id": w.comp.ID, "pin": "111222"})
-	}
-	for i := 0; i < 4; i++ {
-		errCode(t, wrong(), http.StatusUnauthorized, "invalid_pin")
-	}
-	rec := wrong() // 5. hatalı deneme kilidi açar
-	errCode(t, rec, http.StatusLocked, "pin_locked")
-	assert.NotEmpty(t, rec.Header().Get("Retry-After"))
-	// Kilit süresince doğru PIN de 423.
-	rec = w.call(http.MethodPost, "/host/sessions", "", obj{"competition_id": w.comp.ID, "pin": testPIN})
-	errCode(t, rec, http.StatusLocked, "pin_locked")
-	assert.NotEmpty(t, rec.Header().Get("Retry-After"))
-
-	// Admin PIN'i yeniden belirleyince kilit kalkar.
-	require.NoError(t, w.access.SetHostPIN(t.Context(), w.comp.ID, testPIN))
-	w.hostLogin()
-}
-
-func TestHostLoginValidation(t *testing.T) {
-	w := newWorld(t)
-	for _, pin := range []string{"12345", "123456789", "12a456", ""} {
-		errCode(t, w.call(http.MethodPost, "/host/sessions", "", obj{"competition_id": w.comp.ID, "pin": pin}), http.StatusBadRequest, "validation_failed")
-	}
-	errCode(t, w.call(http.MethodPost, "/host/sessions", "", obj{"competition_id": uuid.NewString(), "pin": "483915"}), http.StatusUnauthorized, "invalid_pin")
-	errCode(t, w.call(http.MethodPost, "/host/sessions", "", `{"competition_id":"`+w.comp.ID.String()+`","pin":"483915","extra":1}`), http.StatusBadRequest, "validation_failed")
-	// PIN belirlenmemiş yarışma.
-	nopin := models.Competition{Title: models.LocalizedText{"tr": "x"}, Status: models.CompetitionReady, ContentLocales: models.StringArray{"tr"},
-		DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true}
-	w.create(&nopin)
-	errCode(t, w.call(http.MethodPost, "/host/sessions", "", obj{"competition_id": nopin.ID, "pin": "483915"}), http.StatusConflict, "host_pin_not_set")
-}
-
 // katılım, cihazlar, kod döndürme, display anahtarı -------------------------------------
 
 func TestJoinDevicesAndRotate(t *testing.T) {
 	w := newWorld(t)
 	host := w.hostLogin()
-	code := w.teams[0].JoinCode
+	code := w.codes[0]
 
 	// Küçük harf, tire ve boşluk yok sayılır.
 	lower := strings.ToLower(code[:4] + "-" + code[4:])
 	d := data(t, w.call(http.MethodPost, "/play/join", "", obj{"code": " " + lower + " "}), http.StatusCreated)
 	assert.Equal(t, w.teams[0].ID.String(), d["team"].(obj)["id"])
-	assert.Equal(t, w.comp.ID.String(), d["competition"].(obj)["id"])
+	assert.Equal(t, w.gm.ID.String(), d["game"].(obj)["id"])
 	assert.NotContains(t, fmt.Sprint(d), code, "yanıt kodu geri vermemeli")
 
 	// Biçimsiz, bilinmeyen kod: aynı 404 invalid_code.
@@ -687,7 +709,7 @@ func TestJoinDevicesAndRotate(t *testing.T) {
 	errCode(t, w.call(http.MethodPost, "/play/join", "", obj{"code": code}), http.StatusConflict, "team_device_limit")
 
 	// Host cihaz listesini görür ve bir cihazı iptal eder.
-	list := w.call(http.MethodGet, "/teams/"+w.teams[0].ID.String()+"/devices", host, nil)
+	list := w.call(http.MethodGet, "/host/game/teams/"+w.teams[0].ID.String()+"/devices", host, nil)
 	require.Equal(t, http.StatusOK, list.Code)
 	var env struct {
 		Data []obj `json:"data"`
@@ -696,15 +718,16 @@ func TestJoinDevicesAndRotate(t *testing.T) {
 	require.Len(t, env.Data, 5)
 	assert.NotContains(t, list.Body.String(), "token")
 	revoked := env.Data[0]["id"].(string)
-	data(t, w.call(http.MethodDelete, "/teams/"+w.teams[0].ID.String()+"/devices/"+revoked, host, nil), http.StatusOK)
-	errCode(t, w.call(http.MethodDelete, "/teams/"+w.teams[0].ID.String()+"/devices/"+revoked, host, nil), http.StatusNotFound, "not_found")
-	// Başka yarışmanın grubu: 404.
-	errCode(t, w.call(http.MethodGet, "/teams/"+uuid.NewString()+"/devices", host, nil), http.StatusNotFound, "not_found")
+	data(t, w.call(http.MethodDelete, "/host/game/teams/"+w.teams[0].ID.String()+"/devices/"+revoked, host, nil), http.StatusOK)
+	errCode(t, w.call(http.MethodDelete, "/host/game/teams/"+w.teams[0].ID.String()+"/devices/"+revoked, host, nil), http.StatusNotFound, "not_found")
+	// Başka oyunun grubu: 404.
+	errCode(t, w.call(http.MethodGet, "/host/game/teams/"+uuid.NewString()+"/devices", host, nil), http.StatusNotFound, "not_found")
 
-	// Kod döndürme: eski kod geçersiz, cihazlar iptal.
+	// Kod döndürme (yalnız admin): eski kod geçersiz, cihazlar iptal.
 	p := w.join(0)
 	data(t, w.call(http.MethodGet, "/play/state", p, nil), http.StatusOK)
-	rot := data(t, w.call(http.MethodPost, "/host/teams/"+w.teams[0].ID.String()+"/rotate-code", host, nil), http.StatusOK)
+	errCode(t, w.call(http.MethodPost, "/quiz-teams/"+w.qteams[0].ID.String()+"/rotate-code", host, nil), http.StatusForbidden, "forbidden")
+	rot := data(t, w.call(http.MethodPost, "/quiz-teams/"+w.qteams[0].ID.String()+"/rotate-code", w.adminToken(), nil), http.StatusOK)
 	newCode, _ := rot["join_code"].(string)
 	require.Len(t, newCode, 8)
 	assert.NotEqual(t, code, newCode)
@@ -728,47 +751,55 @@ func TestJoinFailureBlock(t *testing.T) {
 		errCode(t, w.call(http.MethodPost, "/play/join", "", obj{"code": "ZZZZZZZZ"}), http.StatusNotFound, "invalid_code")
 	}
 	// 20 başarısız denemeden sonra IP 429 alır; doğru kod da.
-	rec := w.call(http.MethodPost, "/play/join", "", obj{"code": w.teams[0].JoinCode})
+	rec := w.call(http.MethodPost, "/play/join", "", obj{"code": w.codes[0]})
 	errCode(t, rec, http.StatusTooManyRequests, "rate_limited")
 	assert.NotEmpty(t, rec.Header().Get("Retry-After"))
 	// Engelleme loglanır ama istemci IP'si (kişisel veri) loga yazılmaz.
 	logs := buf.String()
-	assert.Contains(t, logs, "join code attempts blocked")
+	assert.Contains(t, logs, "join attempts blocked")
 	assert.NotContains(t, logs, "192.0.2.1", "istemci IP'si loglanmamalı")
 	assert.NotContains(t, logs, `"ip"`)
 }
 
-func TestDisplayKeyLifecycle(t *testing.T) {
+func TestDisplaySessionLifecycle(t *testing.T) {
 	w := newWorld(t)
 	host := w.hostLogin()
 	var keys []string
 	for i := 0; i < 5; i++ {
 		keys = append(keys, w.displayKey(host))
 	}
-	errCode(t, w.call(http.MethodPost, "/host/display-keys", host, nil), http.StatusConflict, "display_key_limit")
+	// Bilet tek kullanımlıktır.
+	d := data(t, w.call(http.MethodPost, "/host/display-tickets", host, obj{}), http.StatusCreated)
+	ticket := d["ticket"].(string)
+	sixth := data(t, w.call(http.MethodPost, "/display/claim", "", obj{"ticket": ticket}), http.StatusCreated)["display_token"].(string)
+	errCode(t, w.call(http.MethodPost, "/display/claim", "", obj{"ticket": ticket}), http.StatusUnauthorized, "invalid_ticket")
+	errCode(t, w.call(http.MethodPost, "/display/claim", "", obj{"ticket": "stk_nope"}), http.StatusUnauthorized, "invalid_ticket")
+	// 6. display en eski oturumu düşürür (sınır 5).
+	errCode(t, w.call(http.MethodGet, "/display/state", keys[0], nil), http.StatusUnauthorized, "unauthorized")
 
-	st := data(t, w.call(http.MethodGet, "/display/state", keys[0], nil), http.StatusOK)
+	st := data(t, w.call(http.MethodGet, "/display/state", keys[1], nil), http.StatusOK)
 	assert.Nil(t, st["session"])
-	assert.Len(t, st["teams"], 0)
 
-	list := w.call(http.MethodGet, "/host/display-keys", host, nil)
+	list := w.call(http.MethodGet, "/host/display-sessions", host, nil)
 	require.Equal(t, http.StatusOK, list.Code)
-	assert.NotContains(t, list.Body.String(), keys[0], "ham anahtar yalnızca oluşturma yanıtında döner")
+	assert.NotContains(t, list.Body.String(), keys[1], "ham belirteç listede dönmez")
 	var env struct {
 		Data []obj `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(list.Body.Bytes(), &env))
 	require.Len(t, env.Data, 5)
 
-	data(t, w.call(http.MethodDelete, "/host/display-keys/"+env.Data[0]["id"].(string), host, nil), http.StatusOK)
-	revokedCount := 0
-	for _, k := range keys {
-		if w.call(http.MethodGet, "/display/state", k, nil).Code == http.StatusUnauthorized {
-			revokedCount++
+	data(t, w.call(http.MethodDelete, "/host/display-sessions/"+env.Data[0]["id"].(string), host, nil), http.StatusOK)
+	errCode(t, w.call(http.MethodDelete, "/host/display-sessions/"+uuid.NewString(), host, nil), http.StatusNotFound, "not_found")
+	alive := 0
+	for _, k := range append(keys[1:], sixth) {
+		if w.call(http.MethodGet, "/display/state", k, nil).Code == http.StatusOK {
+			alive++
 		}
 	}
-	assert.Equal(t, 1, revokedCount)
-	w.displayKey(host) // yer açıldı
+	assert.Equal(t, 4, alive)
+	// Başka oyunun host'u bu display'i iptal edemez.
+	errCode(t, w.call(http.MethodDelete, "/host/display-sessions/"+env.Data[1]["id"].(string), w.otherGameHost(), nil), http.StatusNotFound, "not_found")
 }
 
 func TestHostLogout(t *testing.T) {
@@ -789,7 +820,7 @@ func TestHostSessionLimitRevokesOldest(t *testing.T) {
 	time.Sleep(5 * time.Millisecond)
 	w.hostLogin() // 4. oturum: last_seen'i en eski olan iptal edilir
 	var active int64
-	require.NoError(t, testDB.Model(&models.HostSession{}).Where("competition_id = ? AND revoked_at IS NULL", w.comp.ID).Count(&active).Error)
+	require.NoError(t, testDB.Model(&models.HostSession{}).Where("game_id = ? AND revoked_at IS NULL", w.gm.ID).Count(&active).Error)
 	assert.EqualValues(t, 3, active)
 }
 
@@ -800,7 +831,7 @@ func TestHostAnswerAndScoreEndpoints(t *testing.T) {
 	host := w.hostLogin()
 	g := w.startGame(host)
 	// Etkin mod 'both' olsun diye yarışma modunu değiştir.
-	require.NoError(t, testDB.Model(&models.Competition{}).Where("id = ?", w.comp.ID).Update("answer_mode", models.ModeBoth).Error)
+	require.NoError(t, testDB.Model(&models.Game{}).Where("id = ?", w.gm.ID).Update("answer_mode", models.ModeBoth).Error)
 	g.act("show_question", nil)
 	st := g.act("start_timer", nil)
 	sq, correct, wrong := g.sqID(st), g.correctOption(st), g.wrongOption(st)
@@ -864,13 +895,16 @@ func TestPlayStateBeforeSessionAndLang(t *testing.T) {
 	g.act("show_question", nil)
 	tr := data(t, w.call(http.MethodGet, "/play/state?lang=en", p, nil), http.StatusOK)
 	q := tr["question"].(obj)
-	assert.Equal(t, obj{"text": "QUESTION-TEXT-1", "locale": "en"}, q["text"])
 	assert.Equal(t, false, q["can_answer"], "start_timer'dan önce cevap verilemez")
 	opt := q["options"].([]any)[0].(obj)
 	assert.Equal(t, "A", opt["label"])
-	// Şık metni en çevirisi yok: varsayılan dile düşer ve locale bunu söyler.
-	assert.Equal(t, obj{"text": "Şık 0", "locale": "tr"}, opt["text"])
-	assert.NotContains(t, q, "image_url")
+	// L2b: play soru/şık metni ve medya almaz; yalnız harf.
+	assert.Equal(t, []string{"id", "label"}, keysOf(opt))
+	for _, k := range []string{"text", "image_url", "audio_url", "passage", "explanation"} {
+		assert.NotContains(t, q, k)
+	}
+	assert.NotContains(t, fmtJSON(t, tr), "QUESTION-TEXT")
+	assert.NotContains(t, fmtJSON(t, tr), "SORU-METNI")
 
 	g.act("start_timer", nil)
 	st = data(t, w.call(http.MethodGet, "/play/state", p, nil), http.StatusOK)
@@ -878,4 +912,20 @@ func TestPlayStateBeforeSessionAndLang(t *testing.T) {
 	assert.NotNil(t, st["session"].(obj)["remaining_ms"])
 	assert.Contains(t, st["session"], "version")
 	assert.Contains(t, st["session"], "rev")
+}
+
+func keysOf(m obj) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func fmtJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	require.NoError(t, err)
+	return string(b)
 }

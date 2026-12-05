@@ -75,7 +75,7 @@ func PlayerFrom(c *gin.Context) *services.PlayerPrincipal {
 	return p
 }
 
-// DisplayFrom RequireDisplay sonrası doğrulanmış display anahtarını döner.
+// DisplayFrom RequireDisplay sonrası doğrulanmış display oturumunu döner.
 func DisplayFrom(c *gin.Context) *services.DisplayPrincipal {
 	v, _ := c.Get(ctxDisplay)
 	p, _ := v.(*services.DisplayPrincipal)
@@ -92,7 +92,7 @@ func PrincipalID(c *gin.Context) string {
 	case PlayerFrom(c) != nil:
 		return "p:" + PlayerFrom(c).DeviceID.String()
 	case DisplayFrom(c) != nil:
-		return "d:" + DisplayFrom(c).KeyID.String()
+		return "d:" + DisplayFrom(c).SessionID.String()
 	}
 	return ""
 }
@@ -166,7 +166,7 @@ func RequirePlayer(a Authenticator) gin.HandlerFunc {
 	}
 }
 
-// RequireDisplay display anahtarı ister.
+// RequireDisplay display oturum belirteci ister.
 func RequireDisplay(a Authenticator) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authenticate(c, "display", func(t string) (any, error) { return a.AuthenticateDisplay(c.Request.Context(), t) }, ctxDisplay)
@@ -207,23 +207,16 @@ var statusByCode = map[string]int{
 	"unknown_action":               http.StatusBadRequest,
 	"invalid_request_id":           http.StatusBadRequest,
 	"unsupported_locale":           http.StatusBadRequest,
-	"weak_pin":                     http.StatusBadRequest,
 	"unauthorized":                 http.StatusUnauthorized,
-	"invalid_pin":                  http.StatusUnauthorized,
 	"forbidden":                    http.StatusForbidden,
 	"invalid_credentials":          http.StatusUnauthorized,
 	"account_locked":               http.StatusLocked,
 	"wrong_password":               http.StatusBadRequest,
 	"weak_password":                http.StatusBadRequest,
-	"email_taken":                  http.StatusConflict,
-	"last_admin":                   http.StatusConflict,
-	"cannot_delete_self":           http.StatusConflict,
 	"not_revealed":                 http.StatusForbidden, // iç kapı hatası; controllers.Fail istemciye `forbidden` döner
 	"team_not_in_stage":            http.StatusForbidden,
 	"not_found":                    http.StatusNotFound,
 	"invalid_code":                 http.StatusNotFound,
-	"competition_not_ready":        http.StatusUnprocessableEntity,
-	"pin_locked":                   http.StatusLocked,
 	"invalid_transition":           http.StatusConflict,
 	"version_conflict":             http.StatusConflict,
 	"too_late_to_pause":            http.StatusConflict,
@@ -249,10 +242,7 @@ var statusByCode = map[string]int{
 	"stage_finalized":              http.StatusConflict,
 	"already_reversed":             http.StatusConflict,
 	"cannot_reverse_reversal":      http.StatusConflict,
-	"host_pin_not_set":             http.StatusConflict,
 	"team_device_limit":            http.StatusConflict,
-	"competition_closed":           http.StatusConflict,
-	"display_key_limit":            http.StatusConflict,
 	"missing_default_locale":       http.StatusBadRequest,
 	"confirmation_mismatch":        http.StatusBadRequest,
 	"order_mismatch":               http.StatusBadRequest,
@@ -263,17 +253,13 @@ var statusByCode = map[string]int{
 	"theme_contrast_too_low":       http.StatusBadRequest,
 	"theme_name_taken":             http.StatusConflict,
 	"theme_in_use":                 http.StatusConflict,
-	"competition_live":             http.StatusConflict,
-	"stage_limit":                  http.StatusConflict,
-	"stage_has_sessions":           http.StatusConflict,
+	"stage_limit":                  http.StatusBadRequest,
 	"team_limit":                   http.StatusConflict,
-	"team_has_history":             http.StatusConflict,
 	"team_color_taken":             http.StatusConflict,
 	"team_shape_taken":             http.StatusConflict,
 	"stage_not_editable":           http.StatusConflict,
 	"question_limit":               http.StatusConflict,
 	"invalid_status":               http.StatusConflict,
-	"competition_has_sessions":     http.StatusConflict,
 	"no_open_session":              http.StatusNotFound,
 	"file_missing":                 http.StatusBadRequest,
 	"file_too_large":               http.StatusRequestEntityTooLarge,
@@ -283,6 +269,20 @@ var statusByCode = map[string]int{
 	"media_in_use":                 http.StatusConflict,
 	"storage_full":                 http.StatusInsufficientStorage,
 	"import_invalid":               http.StatusUnprocessableEntity,
+	// Quiz/oyun ve giriş (PC §8.3, §8.8, §8.10).
+	"game_open":                  http.StatusConflict,
+	"game_finished":              http.StatusConflict,
+	"quiz_not_ready":             http.StatusUnprocessableEntity,
+	"stages_not_allowed":         http.StatusBadRequest,
+	"advance_without_next_stage": http.StatusBadRequest,
+	"team_already_in_game":       http.StatusConflict,
+	"invalid_ticket":             http.StatusUnauthorized,
+	"invalid_pin":                http.StatusNotFound,
+	"team_name_taken":            http.StatusConflict,
+	"game_full":                  http.StatusConflict,
+	"game_not_joinable":          http.StatusConflict,
+	"no_open_game":               http.StatusConflict,
+	"team_not_in_game":           http.StatusConflict,
 }
 
 // IsDBUnavailable hatanın veritabanına ulaşılamamasından kaynaklanıp kaynaklanmadığını döner.

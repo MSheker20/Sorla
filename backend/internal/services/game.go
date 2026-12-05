@@ -262,7 +262,7 @@ func (t *txn) hostID() *uuid.UUID { return t.actor.ID }
 
 // CreateSessionRequest create_session eylemi (PC §4.3, §8.9).
 type CreateSessionRequest struct {
-	CompetitionID uuid.UUID // host token'ının yarışması
+	GameID        uuid.UUID // host token'ının oyunu
 	StageID       uuid.UUID
 	RequestID     uuid.UUID
 	HostSessionID *uuid.UUID
@@ -278,7 +278,7 @@ func (g *Game) CreateSession(ctx context.Context, req CreateSessionRequest) (*mo
 	replayed := false
 	err := g.store.InTx(ctx, func(r *repository.Repo) error {
 		out, replayed = nil, false // InTx yeniden denerse önceki tur taşınmaz
-		comp, err := r.LockCompetition(req.CompetitionID)
+		game, err := r.LockGame(req.GameID)
 		if err != nil {
 			return mapRepoErr(err)
 		}
@@ -287,7 +287,7 @@ func (g *Game) CreateSession(ctx context.Context, req CreateSessionRequest) (*mo
 			if err != nil {
 				return err
 			}
-			if s.CompetitionID != comp.ID {
+			if s.GameID != game.ID {
 				return ErrRequestIDReused
 			}
 			out, replayed = s, true
@@ -295,93 +295,8 @@ func (g *Game) CreateSession(ctx context.Context, req CreateSessionRequest) (*mo
 		} else if !errors.Is(err, repository.ErrNotFound) {
 			return err
 		}
-		if comp.Status != models.CompetitionReady && comp.Status != models.CompetitionLive {
-			return ErrCompetitionNotReady
-		}
-		stage, err := r.LockStage(req.StageID)
-		if err != nil {
-			return mapRepoErr(err)
-		}
-		if stage.CompetitionID != comp.ID {
-			return ErrNotFound
-		}
-		if _, err := r.FindOpenSession(comp.ID); err == nil {
-			return ErrSessionOpen
-		} else if !errors.Is(err, repository.ErrNotFound) {
-			return err
-		}
-		if stage.Status != models.StagePending {
-			return ErrStageNotPending
-		}
-		var prev *models.Stage
-		if stage.Position > 0 {
-			p, err := r.FindStageByPosition(comp.ID, stage.Position-1)
-			if err != nil && !errors.Is(err, repository.ErrNotFound) {
-				return err
-			}
-			if err == nil {
-				if p.Status != models.StageCompleted {
-					return ErrPreviousStageIncomplete
-				}
-				prev = p
-			}
-		}
-		sts, err := r.ListStageTeams(stage.ID)
-		if err != nil {
-			return err
-		}
-		active := 0
-		for _, st := range sts {
-			if st.Status == models.StageTeamActive {
-				active++
-			}
-		}
-		if active < 2 {
-			return ErrNotEnoughTeams
-		}
-		now := g.clock.Now()
-		s := &models.GameSession{
-			CompetitionID:        comp.ID,
-			StageID:              stage.ID,
-			Status:               models.StatusLobby,
-			Version:              1,
-			Rev:                  1,
-			ContentLocale:        comp.DefaultLocale,
-			PlayersEnabled:       comp.PlayersEnabled,
-			StartedAt:            now,
-			CreatedByHostSession: req.HostSessionID,
-			CreatedAt:            now,
-			UpdatedAt:            now,
-		}
-		if err := r.CreateSession(s); err != nil {
-			if repository.IsUniqueViolation(err, models.ConstraintSessionOnePerComp) {
-				return ErrSessionOpen
-			}
-			return fmt.Errorf("create session: %w", err)
-		}
-		actor := Actor{Type: models.ActorHost, ID: req.HostSessionID}
-		rid := req.RequestID
-		tr := models.SessionTransition{SessionID: s.ID, VersionAfter: s.Version, Action: "create_session",
-			FromStatus: "none", ToStatus: models.StatusLobby, ActorType: &actor.Type, ActorID: actor.ID,
-			RequestID: &rid, CreatedAt: now}
-		if err := r.InsertTransition(&tr); err != nil {
-			return fmt.Errorf("insert transition: %w", err)
-		}
-		if err := r.UpdateStage(stage.ID, map[string]any{"status": models.StageLive, "updated_at": now}); err != nil {
-			return err
-		}
-		if comp.Status != models.CompetitionLive {
-			if err := r.SetCompetitionStatus(comp.ID, models.CompetitionLive, now); err != nil {
-				return err
-			}
-		}
-		if prev != nil {
-			if err := g.writeCarryIn(r, prev, stage, s, sts, now); err != nil {
-				return err
-			}
-		}
-		out = s
-		return nil
+		out, err = g.createSessionTx(r, game, req.StageID, req.RequestID, models.ActorHost, req.HostSessionID)
+		return err
 	})
 	if err != nil {
 		return nil, false, err
@@ -392,9 +307,95 @@ func (g *Game) CreateSession(ctx context.Context, req CreateSessionRequest) (*mo
 	return out, replayed, nil
 }
 
+// createSessionTx create_session yan etkilerini uygular; çağıran oyun satırını kilitlemiştir
+// (kilit sırası oyun → etap → oturum). Oyun açılışı da aynı yolu kullanır (actor = system).
+func (g *Game) createSessionTx(r *repository.Repo, game *models.Game, stageID, requestID uuid.UUID, actorType string, hostSessionID *uuid.UUID) (*models.GameSession, error) {
+	if game.Status != models.GameOpen {
+		return nil, ErrGameFinished
+	}
+	stage, err := r.LockStage(stageID)
+	if err != nil {
+		return nil, mapRepoErr(err)
+	}
+	if stage.GameID != game.ID {
+		return nil, ErrNotFound
+	}
+	if _, err := r.FindOpenSession(game.ID); err == nil {
+		return nil, ErrSessionOpen
+	} else if !errors.Is(err, repository.ErrNotFound) {
+		return nil, err
+	}
+	if stage.Status != models.StagePending {
+		return nil, ErrStageNotPending
+	}
+	var prev *models.GameStage
+	if stage.Position > 0 {
+		p, err := r.FindStageByPosition(game.ID, stage.Position-1)
+		if err != nil && !errors.Is(err, repository.ErrNotFound) {
+			return nil, err
+		}
+		if err == nil {
+			if p.Status != models.StageCompleted {
+				return nil, ErrPreviousStageIncomplete
+			}
+			prev = p
+		}
+	}
+	sts, err := r.ListStageTeams(stage.ID)
+	if err != nil {
+		return nil, err
+	}
+	active := 0
+	for _, st := range sts {
+		if st.Status == models.StageTeamActive {
+			active++
+		}
+	}
+	// Açık girişte lobi 0 grupla açılır; gruplar katıldıkça eklenir (PC §4.3).
+	if game.JoinMode == models.JoinTeams && active < 2 {
+		return nil, ErrNotEnoughTeams
+	}
+	now := g.clock.Now()
+	s := &models.GameSession{
+		GameID:               game.ID,
+		StageID:              stage.ID,
+		Status:               models.StatusLobby,
+		Version:              1,
+		Rev:                  1,
+		ContentLocale:        game.DefaultLocale,
+		PlayersEnabled:       game.PlayersEnabled,
+		StartedAt:            now,
+		CreatedByHostSession: hostSessionID,
+		CreatedAt:            now,
+		UpdatedAt:            now,
+	}
+	if err := r.CreateSession(s); err != nil {
+		if repository.IsUniqueViolation(err, models.ConstraintSessionOnePerGame) {
+			return nil, ErrSessionOpen
+		}
+		return nil, fmt.Errorf("create session: %w", err)
+	}
+	rid := requestID
+	tr := models.SessionTransition{SessionID: s.ID, VersionAfter: s.Version, Action: "create_session",
+		FromStatus: "none", ToStatus: models.StatusLobby, ActorType: &actorType, ActorID: hostSessionID,
+		RequestID: &rid, CreatedAt: now}
+	if err := r.InsertTransition(&tr); err != nil {
+		return nil, fmt.Errorf("insert transition: %w", err)
+	}
+	if err := r.UpdateStage(stage.ID, map[string]any{"status": models.StageLive, "updated_at": now}); err != nil {
+		return nil, err
+	}
+	if prev != nil {
+		if err := g.writeCarryIn(r, prev, stage, s, sts, now); err != nil {
+			return nil, err
+		}
+	}
+	return s, nil
+}
+
 // writeCarryIn PC §6.5: önceki etapta ilerleyen her gruba, önceki etap toplamı kadar
 // carry_in olayı yazar. Anahtar etap bazlıdır; yeniden açılışta tekrar yazılmaz.
-func (g *Game) writeCarryIn(r *repository.Repo, prev, stage *models.Stage, s *models.GameSession, sts []models.StageTeam, now time.Time) error {
+func (g *Game) writeCarryIn(r *repository.Repo, prev, stage *models.GameStage, s *models.GameSession, sts []models.StageTeam, now time.Time) error {
 	if !prev.CarryPoints || prev.AdvanceCount == nil {
 		return nil
 	}

@@ -222,6 +222,12 @@ func (lc *leakChecker) check(p phase) {
 			}
 			require.NotNil(t, m.Data.Question, label)
 			assert.Equal(t, correct, m.Data.Question.Correct, label)
+			if aud == "play" {
+				// K3: play açıklama ve hiçbir soru metni almaz (reveal sonrasında da).
+				assert.Nil(t, m.Data.Question.Explanation, label)
+				assert.Empty(t, containsAny(body, rw.secret[q.ID]), label)
+				continue
+			}
 			require.NotNil(t, m.Data.Question.Explanation, label)
 			assert.Equal(t, rw.secret[q.ID][0], m.Data.Question.Explanation.Text, label)
 		}

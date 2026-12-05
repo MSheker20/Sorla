@@ -38,7 +38,6 @@ var (
 	ErrStageNotPending          = newErr("stage_not_pending")
 	ErrPreviousStageIncomplete  = newErr("previous_stage_incomplete")
 	ErrNotEnoughTeams           = newErr("not_enough_teams")
-	ErrCompetitionNotReady      = newErr("competition_not_ready")
 	ErrAlreadyAnswered          = newErr("already_answered")
 	ErrAnswerWindowClosed       = newErr("answer_window_closed")
 	ErrGamePaused               = newErr("game_paused")
@@ -55,13 +54,10 @@ var (
 
 	// Stüdyo içerik hataları (PC §8.3–§8.5).
 	ErrMissingDefaultLocale = newErr("missing_default_locale")
-	ErrCompetitionLive      = newErr("competition_live")
 	ErrConfirmationMismatch = newErr("confirmation_mismatch")
 	ErrStageLimit           = newErr("stage_limit")
-	ErrStageHasSessions     = newErr("stage_has_sessions")
 	ErrOrderMismatch        = newErr("order_mismatch")
 	ErrTeamLimit            = newErr("team_limit")
-	ErrTeamHasHistory       = newErr("team_has_history")
 	ErrTeamColorTaken       = newErr("team_color_taken")
 	ErrTeamShapeTaken       = newErr("team_shape_taken")
 	ErrStageTeamLimit       = newErr("stage_team_limit")
@@ -78,9 +74,23 @@ var (
 	ErrImportInvalid        = newErr("import_invalid")
 
 	// Yaşam döngüsü hataları (PC §3.3, §8.3).
-	ErrInvalidStatus          = newErr("invalid_status")
-	ErrCompetitionHasSessions = newErr("competition_has_sessions")
-	ErrNoOpenSession          = newErr("no_open_session")
+	ErrInvalidStatus = newErr("invalid_status")
+	ErrNoOpenSession = newErr("no_open_session")
+
+	// Quiz/oyun ve giriş hataları (PC §3.3, §8.3, §8.8, §8.10).
+	ErrGameOpen           = newErr("game_open")
+	ErrGameFinished       = newErr("game_finished")
+	ErrQuizNotReady       = newErr("quiz_not_ready")
+	ErrStagesNotAllowed   = newErr("stages_not_allowed")
+	ErrAdvanceWithoutNext = newErr("advance_without_next_stage")
+	ErrTeamAlreadyInGame  = newErr("team_already_in_game")
+	ErrInvalidTicket      = newErr("invalid_ticket")
+	ErrInvalidPIN         = newErr("invalid_pin")
+	ErrTeamNameTaken      = newErr("team_name_taken")
+	ErrGameFull           = newErr("game_full")
+	ErrGameNotJoinable    = newErr("game_not_joinable")
+	ErrNoOpenGame         = newErr("no_open_game")
+	ErrTeamNotInGame      = newErr("team_not_in_game")
 	// ErrNotRevealed iç kapı hatasıdır: doğru cevap reveal öncesi play/display'e verilmez.
 	// PC §8.1'de karşılığı yoktur; controller bunu istemciye 403 `forbidden` olarak çevirmelidir.
 	ErrNotRevealed = newErr("not_revealed")
@@ -97,6 +107,16 @@ func (e *AlreadyAnsweredError) Error() string { return ErrAlreadyAnswered.Code }
 // Is errors.Is(err, ErrAlreadyAnswered) eşleşmesini sağlar.
 func (e *AlreadyAnsweredError) Is(target error) bool { return target == ErrAlreadyAnswered }
 
+// GameOpenError quiz'in zaten açık bir oyunu olduğunu ve o oyunun kimliğini taşır (409 game_open, E49).
+type GameOpenError struct {
+	GameID uuid.UUID
+}
+
+func (e *GameOpenError) Error() string { return ErrGameOpen.Code }
+
+// Is errors.Is(err, ErrGameOpen) eşleşmesini sağlar.
+func (e *GameOpenError) Is(target error) bool { return target == ErrGameOpen }
+
 // Code err'in kararlı kodunu döner; iş kuralı hatası değilse boş döner. PostgreSQL ölü kilit
 // (40P01) ve serileştirme (40001) hataları — InTx yeniden denemeleri tükendiyse — burada, tek yerde
 // `version_conflict` koduna eşlenir (409; istemci durumu yenileyip yeniden dener, 500 dönmez).
@@ -104,6 +124,10 @@ func Code(err error) string {
 	var ae *AlreadyAnsweredError
 	if errors.As(err, &ae) {
 		return ErrAlreadyAnswered.Code
+	}
+	var ge *GameOpenError
+	if errors.As(err, &ge) {
+		return ErrGameOpen.Code
 	}
 	var e *Error
 	if errors.As(err, &e) {

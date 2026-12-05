@@ -25,24 +25,6 @@ func Respond(c *gin.Context, status int, data any) {
 	c.JSON(status, successEnvelope{Success: true, Data: data})
 }
 
-// contentEnvelope içerik düzenleme uçlarının başarı zarfıdır: data'nın yanında yarışmanın düzenleme
-// sonrası durumu (PC §3.3: `ready` yarışma içerik değişince `draft`'a düşer; istemci bunu ayrıca
-// sormadan görür).
-type contentEnvelope struct {
-	Success     bool             `json:"success"`
-	Data        any              `json:"data"`
-	Competition competitionState `json:"competition"`
-}
-
-type competitionState struct {
-	Status string `json:"status"`
-}
-
-// RespondContent başarı zarfını yarışma durumuyla yazar: {"success":true,"data":...,"competition":{"status":...}}.
-func RespondContent(c *gin.Context, status int, data any, competitionStatus string) {
-	c.JSON(status, contentEnvelope{Success: true, Data: data, Competition: competitionState{Status: competitionStatus}})
-}
-
 // RespondError hata zarfını yazar; code kararlı bir snake_case koddur (insan metni değil).
 func RespondError(c *gin.Context, status int, code string) {
 	c.JSON(status, errorEnvelope{Success: false, Error: code})

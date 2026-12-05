@@ -23,17 +23,17 @@ func TestSessionCacheClearedWhenLastSubscriberLeaves(t *testing.T) {
 	h := NewHub(Config{Coalesce: time.Hour})
 	defer h.Close()
 	comp, sid := uuid.New(), uuid.New()
-	s, _, err := h.Subscribe(SubscribeRequest{CompetitionID: comp, Role: RoleDisplay, Key: "d:1"})
+	s, _, err := h.Subscribe(SubscribeRequest{GameID: comp, Role: RoleDisplay, Key: "d:1"})
 	require.NoError(t, err)
 
 	h.SessionChanged(comp, sid, 1, 1)
-	_, ok := h.SessionCompetition(sid)
+	_, ok := h.SessionGame(sid)
 	require.True(t, ok)
 	require.Equal(t, 1, cachedSessions(h))
 
 	h.Unsubscribe(s)
 	assert.Equal(t, 0, cachedSessions(h), "son abone ayrılınca oturum önbelleği temizlenmeli")
-	_, ok = h.SessionCompetition(sid)
+	_, ok = h.SessionGame(sid)
 	assert.False(t, ok)
 }
 
@@ -41,7 +41,7 @@ func TestSessionCacheKeptWhilePendingWindowThenCleared(t *testing.T) {
 	h := NewHub(Config{Coalesce: time.Hour})
 	defer h.Close()
 	comp, sid := uuid.New(), uuid.New()
-	s, _, err := h.Subscribe(SubscribeRequest{CompetitionID: comp, Role: RoleDisplay, Key: "d:1"})
+	s, _, err := h.Subscribe(SubscribeRequest{GameID: comp, Role: RoleDisplay, Key: "d:1"})
 	require.NoError(t, err)
 	h.SessionChanged(comp, sid, 1, 1)
 	h.SessionChanged(comp, sid, 2, 1) // pencere açık
@@ -59,7 +59,7 @@ func TestSessionCacheKeptDuringHostGraceThenCleared(t *testing.T) {
 	h := NewHub(Config{HostGrace: time.Hour})
 	defer h.Close()
 	comp, sid := uuid.New(), uuid.New()
-	host, _, err := h.Subscribe(SubscribeRequest{CompetitionID: comp, Role: RoleHost, Key: "h:1"})
+	host, _, err := h.Subscribe(SubscribeRequest{GameID: comp, Role: RoleHost, Key: "h:1"})
 	require.NoError(t, err)
 	h.SessionChanged(comp, sid, 1, 1)
 	h.Unsubscribe(host)
@@ -78,7 +78,7 @@ func TestStaleHostGraceAfterRecreateKeepsNewSessionCache(t *testing.T) {
 	h := NewHub(Config{HostGrace: time.Hour})
 	defer h.Close()
 	comp, sid := uuid.New(), uuid.New()
-	host, _, err := h.Subscribe(SubscribeRequest{CompetitionID: comp, Role: RoleHost, Key: "h:1"})
+	host, _, err := h.Subscribe(SubscribeRequest{GameID: comp, Role: RoleHost, Key: "h:1"})
 	require.NoError(t, err)
 	h.Unsubscribe(host)
 	h.mu.Lock()
@@ -86,7 +86,7 @@ func TestStaleHostGraceAfterRecreateKeepsNewSessionCache(t *testing.T) {
 	h.mu.Unlock()
 	h.hostGraceExpired(comp, staleGen) // kanal silinir
 
-	disp, _, err := h.Subscribe(SubscribeRequest{CompetitionID: comp, Role: RoleDisplay, Key: "d:1"})
+	disp, _, err := h.Subscribe(SubscribeRequest{GameID: comp, Role: RoleDisplay, Key: "d:1"})
 	require.NoError(t, err)
 	h.SessionChanged(comp, sid, 1, 1)
 	drain(disp)
@@ -112,10 +112,10 @@ func TestRememberSessionCachedOnlyWithChannel(t *testing.T) {
 	h := NewHub(Config{})
 	defer h.Close()
 	comp, sid := uuid.New(), uuid.New()
-	s, _, err := h.Subscribe(SubscribeRequest{CompetitionID: comp, Role: RolePlayer, Key: "p:1"})
+	s, _, err := h.Subscribe(SubscribeRequest{GameID: comp, Role: RolePlayer, Key: "p:1"})
 	require.NoError(t, err)
 	h.RememberSession(sid, comp)
-	got, ok := h.SessionCompetition(sid)
+	got, ok := h.SessionGame(sid)
 	require.True(t, ok)
 	assert.Equal(t, comp, got)
 	h.Unsubscribe(s)
@@ -134,7 +134,7 @@ func TestSessionCacheDrainsAfterConcurrentChurn(t *testing.T) {
 			defer wg.Done()
 			for i := 0; i < 100; i++ {
 				comp := comps[(g+i)%len(comps)]
-				s, _, err := h.Subscribe(SubscribeRequest{CompetitionID: comp, Role: Role(i%3 + 1), Key: uuid.NewString()})
+				s, _, err := h.Subscribe(SubscribeRequest{GameID: comp, Role: Role(i%3 + 1), Key: uuid.NewString()})
 				if err != nil {
 					return
 				}
@@ -142,7 +142,7 @@ func TestSessionCacheDrainsAfterConcurrentChurn(t *testing.T) {
 				h.SessionChanged(comp, sid, int64(i), int64(i/5))
 				h.SessionChanged(comp, sid, int64(i+1), int64(i/5))
 				h.RememberSession(uuid.New(), comp)
-				_, _ = h.SessionCompetition(sid)
+				_, _ = h.SessionGame(sid)
 				h.HostConnected(comp)
 				h.Unsubscribe(s)
 			}

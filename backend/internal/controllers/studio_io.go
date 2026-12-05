@@ -24,12 +24,12 @@ func registerStudioIO(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.Handle
 	s := &studioController{d: d}
 	add := func(method, path string, h gin.HandlerFunc) { reg.add(g, method, path, AuthAdmin, lim, h) }
 
-	add(http.MethodPost, "/stages/:id/questions/import", s.importQuestions)
+	add(http.MethodPost, "/quizzes/:id/questions/import", s.importQuestions)
 	add(http.MethodGet, "/questions/import-template.csv", s.importTemplate)
 
-	add(http.MethodGet, "/competitions/:id/results", s.results)
-	add(http.MethodGet, "/competitions/:id/results.csv", s.resultsCSV)
-	add(http.MethodGet, "/competitions/:id/export.json", s.exportJSON)
+	add(http.MethodGet, "/games/:id/results", s.results)
+	add(http.MethodGet, "/games/:id/results.csv", s.resultsCSV)
+	add(http.MethodGet, "/quizzes/:id/export.json", s.exportJSON)
 	add(http.MethodGet, "/sessions/:id/answers.csv", s.answersCSV)
 	add(http.MethodGet, "/sessions/:id/score-events.csv", s.scoreEventsCSV)
 }
@@ -135,7 +135,7 @@ func (s *studioController) importQuestions(c *gin.Context) {
 	if mode == "commit" {
 		n := len(res.Imported)
 		rep.ImportedCount, rep.QuestionIDs = &n, res.Imported
-		RespondContent(c, http.StatusCreated, rep, res.CompetitionStatus)
+		Respond(c, http.StatusCreated, rep)
 		return
 	}
 	Respond(c, http.StatusOK, rep)
@@ -204,7 +204,7 @@ func (s *studioController) results(c *gin.Context) {
 	if !ok {
 		return
 	}
-	res, err := s.d.Studio.CompetitionResults(c.Request.Context(), id)
+	res, err := s.d.Studio.GameResults(c.Request.Context(), id)
 	if err != nil {
 		Fail(c, err)
 		return
@@ -229,7 +229,7 @@ func (s *studioController) resultsCSV(c *gin.Context) {
 	if !ok {
 		return
 	}
-	res, err := s.d.Studio.CompetitionResults(c.Request.Context(), id)
+	res, err := s.d.Studio.GameResults(c.Request.Context(), id)
 	if err != nil {
 		Fail(c, err)
 		return
@@ -242,7 +242,7 @@ func (s *studioController) exportJSON(c *gin.Context) {
 	if !ok {
 		return
 	}
-	exp, err := s.d.Studio.ExportCompetition(c.Request.Context(), id)
+	exp, err := s.d.Studio.ExportQuiz(c.Request.Context(), id)
 	if err != nil {
 		Fail(c, err)
 		return

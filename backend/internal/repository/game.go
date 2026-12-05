@@ -51,10 +51,10 @@ func (r *Repo) FindSession(id uuid.UUID) (*models.GameSession, error) {
 	return &s, nil
 }
 
-// FindOpenSession yarışmanın açık (finished/aborted olmayan) oturumunu döner.
-func (r *Repo) FindOpenSession(competitionID uuid.UUID) (*models.GameSession, error) {
+// FindOpenSession oyunun açık (finished/aborted olmayan) oturumunu döner.
+func (r *Repo) FindOpenSession(gameID uuid.UUID) (*models.GameSession, error) {
 	var s models.GameSession
-	err := r.db.Where("competition_id = ? AND status NOT IN ?", competitionID,
+	err := r.db.Where("game_id = ? AND status NOT IN ?", gameID,
 		[]string{models.StatusFinished, models.StatusAborted}).Take(&s).Error
 	if err != nil {
 		return nil, notFound(err)
@@ -382,87 +382,86 @@ func (r *Repo) QuestionDeltas(sqID uuid.UUID) (map[uuid.UUID]int, error) {
 	return toMap(rows), nil
 }
 
-// ---- içerik
+// ---- oyun ve oyun içeriği (kopya)
 
-// FindCompetition yarışmayı döner.
-func (r *Repo) FindCompetition(id uuid.UUID) (*models.Competition, error) {
-	var c models.Competition
-	if err := r.db.Where("id = ?", id).Take(&c).Error; err != nil {
+// FindGame oyunu döner.
+func (r *Repo) FindGame(id uuid.UUID) (*models.Game, error) {
+	var g models.Game
+	if err := r.db.Where("id = ?", id).Take(&g).Error; err != nil {
 		return nil, notFound(err)
 	}
-	return &c, nil
+	return &g, nil
 }
 
-// LockCompetition yarışma satırını FOR NO KEY UPDATE ile kilitler (oturum açma ve içerik düzenleme
-// serileştirmesi). NO KEY UPDATE kilitleyicileri birbirini yine dışlar; ama alt tablolara satır
-// eklerken FK denetiminin aldığı KEY SHARE kilidiyle çakışmaz (gereksiz ölü kilit kenarı yok).
-// Kilit sırası (PC §4.4): yarışma → etap → oturum.
-func (r *Repo) LockCompetition(id uuid.UUID) (*models.Competition, error) {
-	var c models.Competition
-	if err := r.db.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Where("id = ?", id).Take(&c).Error; err != nil {
+// LockGame oyun satırını FOR NO KEY UPDATE ile kilitler. NO KEY UPDATE kilitleyicileri birbirini
+// dışlar ama alt tablolara satır eklerken FK denetiminin aldığı KEY SHARE kilidiyle çakışmaz.
+// Kilit sırası (PC §4.4): quiz → oyun → etap → oturum.
+func (r *Repo) LockGame(id uuid.UUID) (*models.Game, error) {
+	var g models.Game
+	if err := r.db.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Where("id = ?", id).Take(&g).Error; err != nil {
 		return nil, notFound(err)
 	}
-	return &c, nil
+	return &g, nil
 }
 
-// SetCompetitionStatus yarışma durumunu yazar.
-func (r *Repo) SetCompetitionStatus(id uuid.UUID, status string, now time.Time) error {
-	return r.db.Model(&models.Competition{}).Where("id = ?", id).
-		Updates(map[string]any{"status": status, "updated_at": now}).Error
+// FinishGame oyunu bitirir ve PIN'i serbest bırakır (PC §3.3).
+func (r *Repo) FinishGame(id uuid.UUID, now time.Time) error {
+	return r.db.Model(&models.Game{}).Where("id = ? AND status = ?", id, models.GameOpen).
+		Updates(map[string]any{"status": models.GameFinished, "pin": nil, "finished_at": now, "updated_at": now}).Error
 }
 
 // FindStage etabı döner.
-func (r *Repo) FindStage(id uuid.UUID) (*models.Stage, error) {
-	var s models.Stage
+func (r *Repo) FindStage(id uuid.UUID) (*models.GameStage, error) {
+	var s models.GameStage
 	if err := r.db.Where("id = ?", id).Take(&s).Error; err != nil {
 		return nil, notFound(err)
 	}
 	return &s, nil
 }
 
-// LockStage etap satırını FOR NO KEY UPDATE ile kilitler (PC §3.7; FK KEY SHARE ile çakışmaz, bkz.
-// LockCompetition). Çağıran önce yarışmayı kilitlemiş olmalıdır (kilit sırası, PC §4.4).
-func (r *Repo) LockStage(id uuid.UUID) (*models.Stage, error) {
-	var s models.Stage
+// LockStage etap satırını FOR NO KEY UPDATE ile kilitler (PC §3.7). Çağıran önce oyunu kilitlemiş
+// olmalıdır (kilit sırası, PC §4.4).
+func (r *Repo) LockStage(id uuid.UUID) (*models.GameStage, error) {
+	var s models.GameStage
 	if err := r.db.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Where("id = ?", id).Take(&s).Error; err != nil {
 		return nil, notFound(err)
 	}
 	return &s, nil
 }
 
-// FindStageByPosition yarışmada verilen konumdaki etabı döner.
-func (r *Repo) FindStageByPosition(competitionID uuid.UUID, position int16) (*models.Stage, error) {
-	var s models.Stage
-	if err := r.db.Where("competition_id = ? AND position = ?", competitionID, position).Take(&s).Error; err != nil {
+// FindStageByPosition oyunda verilen konumdaki etabı döner.
+func (r *Repo) FindStageByPosition(gameID uuid.UUID, position int16) (*models.GameStage, error) {
+	var s models.GameStage
+	if err := r.db.Where("game_id = ? AND position = ?", gameID, position).Take(&s).Error; err != nil {
 		return nil, notFound(err)
 	}
 	return &s, nil
 }
 
-// ListStages yarışmanın etaplarını konum sırasıyla döner.
-func (r *Repo) ListStages(competitionID uuid.UUID) ([]models.Stage, error) {
-	var out []models.Stage
-	err := r.db.Where("competition_id = ?", competitionID).Order("position").Limit(100).Find(&out).Error
+// ListStages oyunun etaplarını konum sırasıyla döner.
+func (r *Repo) ListStages(gameID uuid.UUID) ([]models.GameStage, error) {
+	var out []models.GameStage
+	err := r.db.Where("game_id = ?", gameID).Order("position").Limit(100).Find(&out).Error
 	return out, err
 }
 
-// ListCompetitionTeams yarışmanın tüm gruplarını oluşturulma sırasıyla döner.
-func (r *Repo) ListCompetitionTeams(competitionID uuid.UUID) ([]models.Team, error) {
-	var out []models.Team
-	err := r.db.Where("competition_id = ?", competitionID).Order("created_at, id").Limit(100).Find(&out).Error
+// ListGameTeams oyunun tüm gruplarını oluşturulma sırasıyla döner.
+func (r *Repo) ListGameTeams(gameID uuid.UUID) ([]models.GameTeam, error) {
+	var out []models.GameTeam
+	err := r.db.Where("game_id = ?", gameID).Order("created_at, id").Limit(100).Find(&out).Error
 	return out, err
 }
 
-// CountStages yarışmadaki etap sayısını döner.
-func (r *Repo) CountStages(competitionID uuid.UUID) (int64, error) {
+// CountStages oyundaki etap sayısını döner.
+func (r *Repo) CountStages(gameID uuid.UUID) (int64, error) {
 	var n int64
-	err := r.db.Model(&models.Stage{}).Where("competition_id = ?", competitionID).Count(&n).Error
+	err := r.db.Model(&models.GameStage{}).Where("game_id = ?", gameID).Count(&n).Error
 	return n, err
 }
 
 // UpdateStage etap alanlarını yazar.
 func (r *Repo) UpdateStage(id uuid.UUID, fields map[string]any) error {
-	return r.db.Model(&models.Stage{}).Where("id = ?", id).Updates(fields).Error
+	return r.db.Model(&models.GameStage{}).Where("id = ?", id).Updates(fields).Error
 }
 
 // ListStageTeams etabın grup kayıtlarını konum sırasıyla döner.
@@ -499,57 +498,57 @@ ON CONFLICT (stage_id, team_id) DO NOTHING`, stageID, teamID, entry, now, now, s
 	return res.RowsAffected == 1, nil
 }
 
-// ListQuestions etabın sorularını konum sırasıyla döner.
-func (r *Repo) ListQuestions(stageID uuid.UUID) ([]models.Question, error) {
-	var out []models.Question
+// ListGameQuestions etabın soru kopyalarını konum sırasıyla döner.
+func (r *Repo) ListGameQuestions(stageID uuid.UUID) ([]models.GameQuestion, error) {
+	var out []models.GameQuestion
 	if err := r.db.Where("stage_id = ?", stageID).Order("position").Limit(1000).Find(&out).Error; err != nil {
-		return nil, fmt.Errorf("list questions: %w", err)
+		return nil, fmt.Errorf("list game questions: %w", err)
 	}
 	return out, nil
 }
 
-// CountQuestions etaptaki soru sayısını döner.
-func (r *Repo) CountQuestions(stageID uuid.UUID) (int64, error) {
+// CountGameQuestions etaptaki soru sayısını döner.
+func (r *Repo) CountGameQuestions(stageID uuid.UUID) (int64, error) {
 	var n int64
-	err := r.db.Model(&models.Question{}).Where("stage_id = ?", stageID).Count(&n).Error
+	err := r.db.Model(&models.GameQuestion{}).Where("stage_id = ?", stageID).Count(&n).Error
 	return n, err
 }
 
-// FindQuestion soruyu döner.
-func (r *Repo) FindQuestion(id uuid.UUID) (*models.Question, error) {
-	var q models.Question
+// FindGameQuestion soru kopyasını döner.
+func (r *Repo) FindGameQuestion(id uuid.UUID) (*models.GameQuestion, error) {
+	var q models.GameQuestion
 	if err := r.db.Where("id = ?", id).Take(&q).Error; err != nil {
 		return nil, notFound(err)
 	}
 	return &q, nil
 }
 
-// ListOptions sorunun şıklarını konum sırasıyla döner.
-func (r *Repo) ListOptions(questionID uuid.UUID) ([]models.Option, error) {
-	var out []models.Option
-	if err := r.db.Where("question_id = ?", questionID).Order("position").Limit(6).Find(&out).Error; err != nil {
-		return nil, fmt.Errorf("list options: %w", err)
+// ListGameOptions soru kopyasının şıklarını konum sırasıyla döner.
+func (r *Repo) ListGameOptions(gameQuestionID uuid.UUID) ([]models.GameOption, error) {
+	var out []models.GameOption
+	if err := r.db.Where("game_question_id = ?", gameQuestionID).Order("position").Limit(6).Find(&out).Error; err != nil {
+		return nil, fmt.Errorf("list game options: %w", err)
 	}
 	return out, nil
 }
 
-// FindOption şıkkı döner.
-func (r *Repo) FindOption(id uuid.UUID) (*models.Option, error) {
-	var o models.Option
+// FindGameOption şık kopyasını döner.
+func (r *Repo) FindGameOption(id uuid.UUID) (*models.GameOption, error) {
+	var o models.GameOption
 	if err := r.db.Where("id = ?", id).Take(&o).Error; err != nil {
 		return nil, notFound(err)
 	}
 	return &o, nil
 }
 
-// SetCorrectOption sorunun doğru şıkkını değiştirir (önce hepsi false; kısmi benzersiz indeks).
-func (r *Repo) SetCorrectOption(questionID, optionID uuid.UUID, now time.Time) error {
-	err := r.db.Model(&models.Option{}).Where("question_id = ? AND is_correct", questionID).
+// SetCorrectGameOption soru kopyasının doğru şıkkını değiştirir (rekey; önce hepsi false).
+func (r *Repo) SetCorrectGameOption(gameQuestionID, optionID uuid.UUID, now time.Time) error {
+	err := r.db.Model(&models.GameOption{}).Where("game_question_id = ? AND is_correct", gameQuestionID).
 		Updates(map[string]any{"is_correct": false, "updated_at": now}).Error
 	if err != nil {
 		return fmt.Errorf("clear correct option: %w", err)
 	}
-	res := r.db.Model(&models.Option{}).Where("id = ? AND question_id = ?", optionID, questionID).
+	res := r.db.Model(&models.GameOption{}).Where("id = ? AND game_question_id = ?", optionID, gameQuestionID).
 		Updates(map[string]any{"is_correct": true, "updated_at": now})
 	if res.Error != nil {
 		return fmt.Errorf("set correct option: %w", res.Error)
@@ -560,21 +559,35 @@ func (r *Repo) SetCorrectOption(questionID, optionID uuid.UUID, now time.Time) e
 	return nil
 }
 
-// PurgeCompetition yarışmayı ve tüm oyun verisini CASCADE ile siler. Yalnızca bir
+// purgeGames verilen koşuldaki oyunları ve tüm oyun verisini CASCADE ile siler. Yalnızca bir
 // transaction içinde çağrılmalıdır: `SET LOCAL sorla.allow_purge = 'on'` puan olayı
 // tetikleyicisinin silmeye izin vermesini sağlar (PC §3.14, §3.19).
-func (r *Repo) PurgeCompetition(id uuid.UUID) error {
+func (r *Repo) purgeGames(where string, id uuid.UUID) error {
 	if err := r.db.Exec(`SET LOCAL sorla.allow_purge = 'on'`).Error; err != nil {
 		return fmt.Errorf("enable purge: %w", err)
 	}
 	// Oturumlar önce silinir: cevaplar/puan olayları grup ve şıklara RESTRICT FK ile bağlıdır; tek
 	// CASCADE zincirinde silme sırası belirsiz olduğundan bağımlı oyun verisi açıkça önce gider.
-	if err := r.db.Where("competition_id = ?", id).Delete(&models.GameSession{}).Error; err != nil {
+	if err := r.db.Exec(`DELETE FROM game_sessions WHERE game_id IN (SELECT id FROM games WHERE `+where+`)`, id).Error; err != nil {
 		return fmt.Errorf("purge sessions: %w", err)
 	}
-	res := r.db.Where("id = ?", id).Delete(&models.Competition{})
+	if err := r.db.Exec(`DELETE FROM games WHERE `+where, id).Error; err != nil {
+		return fmt.Errorf("purge games: %w", err)
+	}
+	return nil
+}
+
+// PurgeGame oyunu tüm verisiyle siler.
+func (r *Repo) PurgeGame(id uuid.UUID) error { return r.purgeGames("id = ?", id) }
+
+// PurgeQuiz quiz'i geçmiş oyunlarıyla birlikte siler.
+func (r *Repo) PurgeQuiz(id uuid.UUID) error {
+	if err := r.purgeGames("quiz_id = ?", id); err != nil {
+		return err
+	}
+	res := r.db.Where("id = ?", id).Delete(&models.Quiz{})
 	if res.Error != nil {
-		return fmt.Errorf("purge competition: %w", res.Error)
+		return fmt.Errorf("purge quiz: %w", res.Error)
 	}
 	if res.RowsAffected != 1 {
 		return ErrNotFound

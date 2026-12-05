@@ -76,12 +76,12 @@ func TestHostStateAlwaysCarriesAnswerButNoAudio(t *testing.T) {
 			ContentLocale: "tr", PlayersEnabled: true, DeadlineAt: &deadline},
 		RemainingMS:    &rem,
 		LastTransition: &models.SessionTransition{Action: "system_deadline", ActorType: &actor, CreatedAt: now},
-		Question: &services.HostQuestion{SQID: sqID, QuestionID: qID, Ordinal: 2, Status: models.SQRevealed, AnswerMode: models.ModeBoth,
+		Question: &services.HostQuestion{SQID: sqID, GameQuestionID: qID, Ordinal: 2, Status: models.SQRevealed, AnswerMode: models.ModeBoth,
 			Points: 10, TimeLimitSec: 20, Text: models.LocalizedText{"tr": "Soru"}, Explanation: models.LocalizedText{"tr": "Açıklama"},
 			ImageAssetID: &f.img, CorrectOptionID: f.correct, ExtensionSecondsUsed: 15,
 			Options: []services.HostOption{{ID: f.correct, Position: 0, Text: models.LocalizedText{"tr": "Doğru"}, IsCorrect: true},
 				{ID: f.wrong, Position: 1, Text: models.LocalizedText{"tr": "Yanlış"}}}},
-		NextQuestion: &services.HostNextQuestion{QuestionID: nextID, Text: models.LocalizedText{"tr": "Sonraki"}, CorrectOptionID: &f.wrong},
+		NextQuestion: &services.HostNextQuestion{GameQuestionID: nextID, Text: models.LocalizedText{"tr": "Sonraki"}, CorrectOptionID: &f.wrong},
 		Teams: []services.HostTeamRow{{TeamID: f.team1, Total: 20, QuestionDelta: 10, Rank: 1,
 			Answer: &models.Answer{OptionID: f.correct, Source: models.SourcePlayer, AcceptedAt: now, ResponseMS: &rms}}},
 		OptionCounts: map[uuid.UUID]int{f.correct: 1},
@@ -222,7 +222,6 @@ func TestPlayStateGatesAndLocale(t *testing.T) {
 	assert.True(t, ans.Question.CanAnswer)
 	assert.Nil(t, ans.MyAnswer.Correct)
 	assert.Nil(t, ans.MyDelta)
-	assert.Equal(t, "/uploads/im/img", ans.Question.ImageURL)
 	require.Len(t, ans.Scoreboard, 2)
 	raw, err := json.Marshal(ans)
 	require.NoError(t, err)

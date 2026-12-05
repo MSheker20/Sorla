@@ -51,7 +51,7 @@ func TestNotifierSessionChangedUsesFinder(t *testing.T) {
 	defer h.Close()
 	comp := uuid.New()
 	sid := uuid.New()
-	f := &fakeFinder{s: &models.GameSession{ID: sid, CompetitionID: comp, Rev: 9, Version: 1}}
+	f := &fakeFinder{s: &models.GameSession{ID: sid, GameID: comp, Rev: 9, Version: 1}}
 	n := realtime.NewNotifier(h, f)
 	s := sub(t, h, comp, realtime.RoleDisplay, "d:x")
 
@@ -74,7 +74,7 @@ func TestNotifierHostConnectedFallsBackToFinder(t *testing.T) {
 	time.Sleep(5 * time.Millisecond) // açılış toleransı geçsin
 	comp := uuid.New()
 	sid := uuid.New()
-	f := &fakeFinder{s: &models.GameSession{ID: sid, CompetitionID: comp}}
+	f := &fakeFinder{s: &models.GameSession{ID: sid, GameID: comp}}
 	n := realtime.NewNotifier(h, f)
 
 	assert.False(t, n.HostConnected(sid))

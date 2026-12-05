@@ -19,7 +19,7 @@ func TestModelHelpers(t *testing.T) {
 	assert.True(t, models.GameSession{Status: models.StatusAborted}.IsTerminal())
 	assert.False(t, models.GameSession{Status: models.StatusRevealed}.IsTerminal())
 	assert.Equal(t, "session_questions", models.SessionQuestion{}.TableName())
-	assert.Len(t, models.All(), 19)
+	assert.Len(t, models.All(), 23)
 
 	var j models.JSON
 	require.NoError(t, j.Scan(nil))

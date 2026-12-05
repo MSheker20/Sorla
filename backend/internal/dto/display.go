@@ -78,11 +78,18 @@ type DisplayTeam struct {
 type DisplayState struct {
 	ServerNow    time.Time        `json:"server_now"`
 	Session      *DisplaySession  `json:"session"`
+	Join         *DisplayJoin     `json:"join,omitempty"`
 	Stage        *DisplayStage    `json:"stage,omitempty"`
 	Question     *DisplayQuestion `json:"question,omitempty"`
 	Teams        []DisplayTeam    `json:"teams"`
 	OptionCounts map[string]int   `json:"option_counts,omitempty"`
 	Theme        *Theme           `json:"theme,omitempty"`
+}
+
+// DisplayJoin açık girişte lobi QR kartı ve köşe kartı içindir (PC §8.11).
+type DisplayJoin struct {
+	PIN string `json:"pin"`
+	URL string `json:"url"`
 }
 
 // DisplayInput DisplayState üretimi için servis çıktılarıdır.
@@ -92,11 +99,16 @@ type DisplayInput struct {
 	Dir           *services.Directory
 	Media         map[uuid.UUID]string
 	HostConnected bool
+	// PublicOrigin katılım adresinin kökü (ör. https://sorla.msheker.dev).
+	PublicOrigin string
 }
 
 // NewDisplayState PC §5.1 Display sütunlarına göre DisplayState üretir.
 func NewDisplayState(in DisplayInput) *DisplayState {
 	st := &DisplayState{ServerNow: in.Now, Teams: []DisplayTeam{}, Theme: buildTheme(in.Dir, in.Media, true)}
+	if in.Dir.JoinMode == models.JoinOpen && in.Dir.PIN != "" {
+		st.Join = &DisplayJoin{PIN: in.Dir.PIN, URL: JoinURL(in.PublicOrigin, in.Dir.PIN)}
+	}
 	if in.View == nil {
 		return st
 	}

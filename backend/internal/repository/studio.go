@@ -10,38 +10,198 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// Bu dosya stüdyo içerik CRUD'unun sorgularıdır (PC §8.3–§8.5). İş kuralı içermez.
+// Bu dosya stüdyo içerik CRUD'unun ve oyun açılış kopyasının sorgularıdır (PC §8.3–§8.5). İş kuralı içermez.
 
-// ---- yarışma
+// ---- quiz
 
-// CompetitionListRow liste satırıdır: yarışma + etap/grup sayıları.
-type CompetitionListRow struct {
-	models.Competition `gorm:"embedded"`
-	StageCount         int
-	TeamCount          int
+// QuizListRow liste satırıdır: quiz + soru/hazır grup sayıları, açık oyun, son oynanma ve kapak medyası
+// (quiz kapağı, yoksa ilk görselli sorunun görseli).
+type QuizListRow struct {
+	models.Quiz   `gorm:"embedded"`
+	QuestionCount int
+	TeamCount     int
+	OpenGameID    *uuid.UUID
+	LastPlayedAt  *time.Time
+	CoverMediaID  *uuid.UUID
 }
 
-// ListCompetitions yarışmaları updated_at DESC, id DESC sırasıyla döner. afterTime/afterID verilirse
-// o (updated_at, id) çiftinden sonraki satırlar gelir (imleç).
-func (r *Repo) ListCompetitions(status string, afterTime *time.Time, afterID *uuid.UUID, limit int) ([]CompetitionListRow, error) {
-	q := r.db.Model(&models.Competition{}).Select(`competitions.*,
-(SELECT count(*) FROM stages s WHERE s.competition_id = competitions.id) AS stage_count,
-(SELECT count(*) FROM teams t WHERE t.competition_id = competitions.id) AS team_count`)
-	if status != "" {
-		q = q.Where("competitions.status = ?", status)
+const quizListSelect = `quizzes.*,
+(SELECT count(*) FROM questions q WHERE q.quiz_id = quizzes.id) AS question_count,
+(SELECT count(*) FROM quiz_teams t WHERE t.quiz_id = quizzes.id) AS team_count,
+(SELECT g.id FROM games g WHERE g.quiz_id = quizzes.id AND g.status = 'open') AS open_game_id,
+(SELECT max(g.started_at) FROM games g WHERE g.quiz_id = quizzes.id) AS last_played_at,
+COALESCE(quizzes.cover_asset_id, (SELECT q.image_asset_id FROM questions q WHERE q.quiz_id = quizzes.id
+  AND q.image_asset_id IS NOT NULL ORDER BY q.position LIMIT 1)) AS cover_media_id`
+
+// ListQuizzes quiz'leri updated_at DESC, id DESC sırasıyla döner. search boş değilse başlığın
+// herhangi bir dildeki değerinde büyük/küçük harf duyarsız arar. afterTime/afterID verilirse o
+// (updated_at, id) çiftinden sonraki satırlar gelir (imleç).
+func (r *Repo) ListQuizzes(search string, afterTime *time.Time, afterID *uuid.UUID, limit int) ([]QuizListRow, error) {
+	q := r.db.Model(&models.Quiz{}).Select(quizListSelect)
+	if search != "" {
+		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(search) + "%"
+		q = q.Where("EXISTS (SELECT 1 FROM jsonb_each_text(quizzes.title) t WHERE t.value ILIKE ?)", like)
 	}
 	if afterTime != nil && afterID != nil {
-		q = q.Where("(competitions.updated_at, competitions.id) < (?, ?)", *afterTime, *afterID)
+		q = q.Where("(quizzes.updated_at, quizzes.id) < (?, ?)", *afterTime, *afterID)
 	}
-	var out []CompetitionListRow
-	if err := q.Order("competitions.updated_at DESC, competitions.id DESC").Limit(limit).Scan(&out).Error; err != nil {
-		return nil, fmt.Errorf("list competitions: %w", err)
+	var out []QuizListRow
+	if err := q.Order("quizzes.updated_at DESC, quizzes.id DESC").Limit(limit).Scan(&out).Error; err != nil {
+		return nil, fmt.Errorf("list quizzes: %w", err)
 	}
 	return out, nil
 }
 
-// CreateCompetition yarışmayı yazar.
-func (r *Repo) CreateCompetition(c *models.Competition) error { return r.db.Create(c).Error }
+// FindQuizRow tek quiz'i liste satırı alanlarıyla döner.
+func (r *Repo) FindQuizRow(id uuid.UUID) (*QuizListRow, error) {
+	var out []QuizListRow
+	if err := r.db.Model(&models.Quiz{}).Select(quizListSelect).Where("quizzes.id = ?", id).Limit(1).Scan(&out).Error; err != nil {
+		return nil, fmt.Errorf("find quiz row: %w", err)
+	}
+	if len(out) == 0 {
+		return nil, ErrNotFound
+	}
+	return &out[0], nil
+}
+
+// GameListRow oyun geçmişi satırıdır (PC §8.3 GET /quizzes/:id/games).
+type GameListRow struct {
+	models.Game `gorm:"embedded"`
+	TeamCount   int
+	StageCount  int
+	WinnerName  models.LocalizedText `gorm:"type:jsonb"`
+}
+
+// ListGameRows quiz'in oyunlarını started_at azalan sırada (en çok 500) grup/etap sayısı ve
+// (son etapta final_rank = 1 olan) kazanan adıyla döner.
+func (r *Repo) ListGameRows(quizID uuid.UUID) ([]GameListRow, error) {
+	var out []GameListRow
+	err := r.db.Model(&models.Game{}).Select(`games.*,
+(SELECT count(*) FROM game_teams t WHERE t.game_id = games.id) AS team_count,
+(SELECT count(*) FROM game_stages s WHERE s.game_id = games.id) AS stage_count,
+(SELECT t.name FROM stage_teams st JOIN game_stages s ON s.id = st.stage_id JOIN game_teams t ON t.id = st.team_id
+  WHERE s.game_id = games.id AND st.final_rank = 1 ORDER BY s.position DESC, st.position LIMIT 1) AS winner_name`).
+		Where("games.quiz_id = ?", quizID).Order("games.started_at DESC, games.id DESC").Limit(500).Scan(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("list games: %w", err)
+	}
+	return out, nil
+}
+
+// CreateQuiz quiz'i yazar.
+func (r *Repo) CreateQuiz(q *models.Quiz) error { return r.db.Create(q).Error }
+
+// FindQuiz quiz'i döner.
+func (r *Repo) FindQuiz(id uuid.UUID) (*models.Quiz, error) {
+	var q models.Quiz
+	if err := r.db.Where("id = ?", id).Take(&q).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &q, nil
+}
+
+// LockQuiz quiz satırını FOR NO KEY UPDATE ile kilitler (içerik düzenleme ve oyun açılışı
+// serileştirmesi; kilit sırası quiz → oyun → etap → oturum, PC §4.4).
+func (r *Repo) LockQuiz(id uuid.UUID) (*models.Quiz, error) {
+	var q models.Quiz
+	if err := r.db.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Where("id = ?", id).Take(&q).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &q, nil
+}
+
+// UpdateQuiz quiz alanlarını yazar.
+func (r *Repo) UpdateQuiz(id uuid.UUID, fields map[string]any) error {
+	return r.db.Model(&models.Quiz{}).Where("id = ?", id).Updates(fields).Error
+}
+
+// TouchQuiz içerik değişince updated_at'i ilerletir.
+func (r *Repo) TouchQuiz(id uuid.UUID, now time.Time) error {
+	return r.db.Model(&models.Quiz{}).Where("id = ?", id).Update("updated_at", now).Error
+}
+
+// FindOpenGameOfQuiz quiz'in açık oyununu döner.
+func (r *Repo) FindOpenGameOfQuiz(quizID uuid.UUID) (*models.Game, error) {
+	var g models.Game
+	if err := r.db.Where("quiz_id = ? AND status = ?", quizID, models.GameOpen).Take(&g).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &g, nil
+}
+
+// CreateGame oyunu yazar (açık oyun/PIN çakışması IsUniqueViolation ile ayırt edilir).
+func (r *Repo) CreateGame(g *models.Game) error { return r.db.Create(g).Error }
+
+// CreateRows satırları toplu yazar (oyun kopyası).
+func CreateRows[T any](r *Repo, rows []T) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	if err := r.db.CreateInBatches(&rows, 500).Error; err != nil {
+		return fmt.Errorf("create rows: %w", err)
+	}
+	return nil
+}
+
+// ListQuizQuestions quiz'in sorularını konum sırasıyla döner (≤ 200).
+func (r *Repo) ListQuizQuestions(quizID uuid.UUID) ([]models.Question, error) {
+	var out []models.Question
+	if err := r.db.Where("quiz_id = ?", quizID).Order("position").Limit(1000).Find(&out).Error; err != nil {
+		return nil, fmt.Errorf("list questions: %w", err)
+	}
+	return out, nil
+}
+
+// CountQuizQuestions quiz'deki soru sayısını döner.
+func (r *Repo) CountQuizQuestions(quizID uuid.UUID) (int64, error) {
+	var n int64
+	err := r.db.Model(&models.Question{}).Where("quiz_id = ?", quizID).Count(&n).Error
+	return n, err
+}
+
+// FindQuestion soruyu döner.
+func (r *Repo) FindQuestion(id uuid.UUID) (*models.Question, error) {
+	var q models.Question
+	if err := r.db.Where("id = ?", id).Take(&q).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &q, nil
+}
+
+// ListQuizTeams quiz'in hazır gruplarını konum sırasıyla döner.
+func (r *Repo) ListQuizTeams(quizID uuid.UUID) ([]models.QuizTeam, error) {
+	var out []models.QuizTeam
+	if err := r.db.Where("quiz_id = ?", quizID).Order("position").Limit(100).Find(&out).Error; err != nil {
+		return nil, fmt.Errorf("list quiz teams: %w", err)
+	}
+	return out, nil
+}
+
+// FindQuizTeam hazır grubu döner.
+func (r *Repo) FindQuizTeam(id uuid.UUID) (*models.QuizTeam, error) {
+	var t models.QuizTeam
+	if err := r.db.Where("id = ?", id).Take(&t).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &t, nil
+}
+
+// MissingDefaultCount varsayılan dilde zorunlu metni boş olan kayıtların sayısıdır
+// (quiz başlığı, hazır grup adı, soru metni, şık metni; PC §3.1).
+func (r *Repo) MissingDefaultCount(quizID uuid.UUID, locale string) (int, error) {
+	var n int
+	err := r.db.Raw(`SELECT
+ (SELECT count(*) FROM quizzes c WHERE c.id = ? AND coalesce(btrim(c.title ->> ?::text), '') = '')
++(SELECT count(*) FROM quiz_teams t WHERE t.quiz_id = ? AND coalesce(btrim(t.name ->> ?::text), '') = '')
++(SELECT count(*) FROM questions q WHERE q.quiz_id = ? AND coalesce(btrim(q.text ->> ?::text), '') = '')
++(SELECT count(*) FROM options o JOIN questions q ON q.id = o.question_id
+    WHERE q.quiz_id = ? AND coalesce(btrim(o.text ->> ?::text), '') = '')`,
+		quizID, locale, quizID, locale, quizID, locale, quizID, locale).Scan(&n).Error
+	if err != nil {
+		return 0, fmt.Errorf("missing default count: %w", err)
+	}
+	return n, nil
+}
 
 // ThemeExists tema kaydı var mı.
 func (r *Repo) ThemeExists(id uuid.UUID) (bool, error) {
@@ -50,25 +210,6 @@ func (r *Repo) ThemeExists(id uuid.UUID) (bool, error) {
 		return false, fmt.Errorf("theme exists: %w", err)
 	}
 	return n > 0, nil
-}
-
-// MissingDefaultCount varsayılan dilde zorunlu metni boş olan kayıtların sayısıdır
-// (yarışma başlığı, etap başlığı, grup adı, soru metni, şık metni; PC §3.1).
-func (r *Repo) MissingDefaultCount(competitionID uuid.UUID, locale string) (int, error) {
-	var n int
-	err := r.db.Raw(`SELECT
- (SELECT count(*) FROM competitions c WHERE c.id = ? AND coalesce(btrim(c.title ->> ?::text), '') = '')
-+(SELECT count(*) FROM stages s WHERE s.competition_id = ? AND coalesce(btrim(s.title ->> ?::text), '') = '')
-+(SELECT count(*) FROM teams t WHERE t.competition_id = ? AND coalesce(btrim(t.name ->> ?::text), '') = '')
-+(SELECT count(*) FROM questions q JOIN stages s ON s.id = q.stage_id
-    WHERE s.competition_id = ? AND coalesce(btrim(q.text ->> ?::text), '') = '')
-+(SELECT count(*) FROM options o JOIN questions q ON q.id = o.question_id JOIN stages s ON s.id = q.stage_id
-    WHERE s.competition_id = ? AND coalesce(btrim(o.text ->> ?::text), '') = '')`,
-		competitionID, locale, competitionID, locale, competitionID, locale, competitionID, locale, competitionID, locale).Scan(&n).Error
-	if err != nil {
-		return 0, fmt.Errorf("missing default count: %w", err)
-	}
-	return n, nil
 }
 
 // ---- medya
@@ -92,77 +233,49 @@ func (r *Repo) MediaKinds(ids []uuid.UUID) (map[uuid.UUID]string, error) {
 	return out, nil
 }
 
-// ---- etap
-
-// StageListRow etap + soru/grup sayılarıdır.
-type StageListRow struct {
-	models.Stage  `gorm:"embedded"`
-	QuestionCount int
-	TeamCount     int
-}
-
-// ListStagesWithCounts yarışmanın etaplarını konum sırasıyla sayılarla döner.
-func (r *Repo) ListStagesWithCounts(competitionID uuid.UUID) ([]StageListRow, error) {
-	var out []StageListRow
-	err := r.db.Model(&models.Stage{}).Select(`stages.*,
-(SELECT count(*) FROM questions q WHERE q.stage_id = stages.id) AS question_count,
-(SELECT count(*) FROM stage_teams st WHERE st.stage_id = stages.id) AS team_count`).
-		Where("stages.competition_id = ?", competitionID).Order("stages.position").Limit(100).Scan(&out).Error
-	if err != nil {
-		return nil, fmt.Errorf("list stages: %w", err)
-	}
-	return out, nil
-}
-
-// CreateStage etabı yazar.
-func (r *Repo) CreateStage(s *models.Stage) error { return r.db.Create(s).Error }
-
-// DeleteStage etabı siler (sorular, şıklar ve etap grupları CASCADE).
-func (r *Repo) DeleteStage(id uuid.UUID) error {
-	return r.db.Where("id = ?", id).Delete(&models.Stage{}).Error
-}
-
-// CountSessionsByStage etabın tüm oturumlarını (durumdan bağımsız) sayar.
-func (r *Repo) CountSessionsByStage(stageID uuid.UUID) (int64, error) {
-	var n int64
-	err := r.db.Model(&models.GameSession{}).Where("stage_id = ?", stageID).Count(&n).Error
-	return n, err
-}
-
-// FindOpenSessionOfStage etabın açık (finished/aborted olmayan) oturumunu döner.
-func (r *Repo) FindOpenSessionOfStage(stageID uuid.UUID) (*models.GameSession, error) {
-	var s models.GameSession
-	err := r.db.Where("stage_id = ? AND status NOT IN ('finished','aborted')", stageID).Take(&s).Error
-	if err != nil {
-		return nil, notFound(err)
-	}
-	return &s, nil
-}
-
-// SetStagePositions etapların konumlarını ids sırasına göre yazar (0'dan). Benzersiz indeksin
-// ara durumda çakışmaması için önce hepsi negatife alınır.
-func (r *Repo) SetStagePositions(competitionID uuid.UUID, ids []uuid.UUID) error {
-	if err := r.db.Exec(`UPDATE stages SET position = -position - 1 WHERE competition_id = ?`, competitionID).Error; err != nil {
-		return fmt.Errorf("stage positions phase 1: %w", err)
-	}
-	return r.writePositions("stages", ids)
-}
-
 // ---- grup
 
-// CreateTeam grubu yazar (join_code çakışması IsUniqueViolation ile ayırt edilir).
-func (r *Repo) CreateTeam(t *models.Team) error { return r.db.Create(t).Error }
+// CreateQuizTeam hazır grubu yazar (join_code çakışması IsUniqueViolation ile ayırt edilir).
+func (r *Repo) CreateQuizTeam(t *models.QuizTeam) error { return r.db.Create(t).Error }
 
-// CountTeams yarışmadaki grup sayısını döner.
-func (r *Repo) CountTeams(competitionID uuid.UUID) (int64, error) {
+// UpdateQuizTeam hazır grup alanlarını yazar.
+func (r *Repo) UpdateQuizTeam(id uuid.UUID, fields map[string]any) error {
+	return r.db.Model(&models.QuizTeam{}).Where("id = ?", id).Updates(fields).Error
+}
+
+// DeleteQuizTeam hazır grubu siler (oyun kopyalarının bağı SET NULL).
+func (r *Repo) DeleteQuizTeam(id uuid.UUID) error {
+	return r.db.Where("id = ?", id).Delete(&models.QuizTeam{}).Error
+}
+
+// NextQuizTeamPosition quiz'de sıradaki boş grup konumunu döner.
+func (r *Repo) NextQuizTeamPosition(quizID uuid.UUID) (int16, error) {
+	var n int
+	err := r.db.Raw(`SELECT COALESCE(MAX(position) + 1, 0) FROM quiz_teams WHERE quiz_id = ?`, quizID).Scan(&n).Error
+	return int16(n), err
+}
+
+// SetQuizTeamPositions hazır grupların konumlarını ids sırasına göre yazar (0'dan).
+func (r *Repo) SetQuizTeamPositions(quizID uuid.UUID, ids []uuid.UUID) error {
+	if err := r.db.Exec(`UPDATE quiz_teams SET position = -position - 1 WHERE quiz_id = ?`, quizID).Error; err != nil {
+		return fmt.Errorf("team positions phase 1: %w", err)
+	}
+	return r.writePositions("quiz_teams", ids)
+}
+
+// CreateGameTeam oyun grubunu yazar (ad çakışması IsUniqueViolation ile ayırt edilir).
+func (r *Repo) CreateGameTeam(t *models.GameTeam) error { return r.db.Create(t).Error }
+
+// CountGameTeams oyundaki grup sayısını döner.
+func (r *Repo) CountGameTeams(gameID uuid.UUID) (int64, error) {
 	var n int64
-	err := r.db.Model(&models.Team{}).Where("competition_id = ?", competitionID).Count(&n).Error
+	err := r.db.Model(&models.GameTeam{}).Where("game_id = ?", gameID).Count(&n).Error
 	return n, err
 }
 
-// DeleteTeam grubu siler (etap kayıtları ve cihazlar CASCADE).
-func (r *Repo) DeleteTeam(id uuid.UUID) error {
-	return r.db.Where("id = ?", id).Delete(&models.Team{}).Error
+// DeleteGameTeam oyun grubunu siler (etap kayıtları ve cihazlar CASCADE).
+func (r *Repo) DeleteGameTeam(id uuid.UUID) error {
+	return r.db.Where("id = ?", id).Delete(&models.GameTeam{}).Error
 }
 
 // TeamHistoryCount grubun cevap ve puan olayı kayıtlarının toplamını döner.
@@ -188,7 +301,7 @@ func (r *Repo) LockStages(ids []uuid.UUID) error {
 		return nil
 	}
 	var locked []uuid.UUID
-	err := r.db.Model(&models.Stage{}).Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).
+	err := r.db.Model(&models.GameStage{}).Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).
 		Where("id IN ?", ids).Order("id").Pluck("id", &locked).Error
 	if err != nil {
 		return fmt.Errorf("lock stages: %w", err)
@@ -241,13 +354,6 @@ func (r *Repo) DeleteStageTeams(ids []uuid.UUID) error {
 
 // ---- soru
 
-// QuestionListRow bir sorunun şıkları ve oynanmışlık bilgisidir.
-type QuestionListRow struct {
-	Question models.Question
-	Options  []models.Option
-	Played   bool
-}
-
 // ListOptionsByQuestions soruların şıklarını (soru, konum) sırasıyla toplu döner.
 func (r *Repo) ListOptionsByQuestions(ids []uuid.UUID) (map[uuid.UUID][]models.Option, error) {
 	out := map[uuid.UUID][]models.Option{}
@@ -264,40 +370,13 @@ func (r *Repo) ListOptionsByQuestions(ids []uuid.UUID) (map[uuid.UUID][]models.O
 	return out, nil
 }
 
-// PlayedQuestions verilen sorulardan herhangi bir oturumda SessionQuestion kaydı olanları döner.
-func (r *Repo) PlayedQuestions(ids []uuid.UUID) (map[uuid.UUID]bool, error) {
-	out := map[uuid.UUID]bool{}
-	if len(ids) == 0 {
-		return out, nil
-	}
-	var played []uuid.UUID
-	if err := r.db.Model(&models.SessionQuestion{}).Where("question_id IN ?", ids).Distinct().Pluck("question_id", &played).Error; err != nil {
-		return nil, fmt.Errorf("played questions: %w", err)
-	}
-	for _, id := range played {
-		out[id] = true
-	}
-	return out, nil
-}
-
-// LockQuestion soru satırını FOR UPDATE ile kilitler (düzenleme/silme ile gösterim yarışı).
+// LockQuestion soru satırını FOR UPDATE ile kilitler.
 func (r *Repo) LockQuestion(id uuid.UUID) (*models.Question, error) {
 	var q models.Question
 	if err := r.db.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).Take(&q).Error; err != nil {
 		return nil, notFound(err)
 	}
 	return &q, nil
-}
-
-// LockQuestionShare soru satırını FOR SHARE ile kilitler: oturum soruyu gösterirken (snapshot)
-// yönetici düzenlemesi ile serileştirilir.
-func (r *Repo) LockQuestionShare(id uuid.UUID) error {
-	var ids []uuid.UUID
-	err := r.db.Model(&models.Question{}).Clauses(clause.Locking{Strength: "SHARE"}).Where("id = ?", id).Pluck("id", &ids).Error
-	if err != nil {
-		return fmt.Errorf("lock question share: %w", err)
-	}
-	return nil
 }
 
 // CreateQuestion soruyu yazar.
@@ -313,16 +392,24 @@ func (r *Repo) DeleteQuestion(id uuid.UUID) error {
 	return r.db.Where("id = ?", id).Delete(&models.Question{}).Error
 }
 
-// NextQuestionPosition etapta sıradaki boş konumu döner.
-func (r *Repo) NextQuestionPosition(stageID uuid.UUID) (int16, error) {
+// NextQuestionPosition quiz'de sıradaki boş konumu döner.
+func (r *Repo) NextQuestionPosition(quizID uuid.UUID) (int16, error) {
 	var n int
-	err := r.db.Raw(`SELECT COALESCE(MAX(position) + 1, 0) FROM questions WHERE stage_id = ?`, stageID).Scan(&n).Error
+	err := r.db.Raw(`SELECT COALESCE(MAX(position) + 1, 0) FROM questions WHERE quiz_id = ?`, quizID).Scan(&n).Error
 	return int16(n), err
 }
 
-// SetQuestionPositions etap sorularının konumlarını ids sırasına göre yazar (0'dan).
-func (r *Repo) SetQuestionPositions(stageID uuid.UUID, ids []uuid.UUID) error {
-	if err := r.db.Exec(`UPDATE questions SET position = -position - 1 WHERE stage_id = ?`, stageID).Error; err != nil {
+// ShiftQuestionsAfter verilen konumdan sonraki soruları bir kaydırır (araya ekleme).
+func (r *Repo) ShiftQuestionsAfter(quizID uuid.UUID, pos int16) error {
+	if err := r.db.Exec(`UPDATE questions SET position = -position - 2 WHERE quiz_id = ? AND position > ?`, quizID, pos).Error; err != nil {
+		return fmt.Errorf("shift questions phase 1: %w", err)
+	}
+	return r.db.Exec(`UPDATE questions SET position = -position - 1 WHERE quiz_id = ? AND position < 0`, quizID).Error
+}
+
+// SetQuestionPositions quiz sorularının konumlarını ids sırasına göre yazar (0'dan).
+func (r *Repo) SetQuestionPositions(quizID uuid.UUID, ids []uuid.UUID) error {
+	if err := r.db.Exec(`UPDATE questions SET position = -position - 1 WHERE quiz_id = ?`, quizID).Error; err != nil {
 		return fmt.Errorf("question positions phase 1: %w", err)
 	}
 	return r.writePositions("questions", ids)
@@ -364,4 +451,22 @@ func (r *Repo) writePositions(table string, ids []uuid.UUID) error {
 		return fmt.Errorf("write %s positions: %w", table, err)
 	}
 	return nil
+}
+
+// LockQuizTeam hazır grup satırını FOR UPDATE ile kilitler (kodla katılım ve kod döndürme serileşir).
+func (r *Repo) LockQuizTeam(id uuid.UUID) (*models.QuizTeam, error) {
+	var t models.QuizTeam
+	if err := r.db.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).Take(&t).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &t, nil
+}
+
+// FindOpenGameByPIN PIN'i verilen açık oyunu döner (PIN yalnız açık oyunlarda doludur).
+func (r *Repo) FindOpenGameByPIN(pin string) (*models.Game, error) {
+	var g models.Game
+	if err := r.db.Where("pin = ? AND status = ?", pin, models.GameOpen).Take(&g).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &g, nil
 }

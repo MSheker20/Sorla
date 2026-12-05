@@ -47,11 +47,12 @@ func TestMigrateIdempotent(t *testing.T) {
 }
 
 type fixture struct {
-	comp    models.Competition
-	stage   models.Stage
-	team    models.Team
-	q       models.Question
-	opts    []models.Option
+	quiz    models.Quiz
+	game    models.Game
+	stage   models.GameStage
+	team    models.GameTeam
+	q       models.GameQuestion
+	opts    []models.GameOption
 	session models.GameSession
 	sq      models.SessionQuestion
 }
@@ -59,24 +60,26 @@ type fixture struct {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	f := &fixture{}
-	f.comp = models.Competition{Title: models.LocalizedText{"tr": "Yarışma"}, Status: models.CompetitionLive, PlayersEnabled: true}
-	require.NoError(t, testDB.Create(&f.comp).Error)
-	f.stage = models.Stage{CompetitionID: f.comp.ID, Position: 0, Title: models.LocalizedText{"tr": "Etap"}}
+	f.quiz = models.Quiz{Title: models.LocalizedText{"tr": "Quiz"}, PlayersEnabled: true}
+	require.NoError(t, testDB.Create(&f.quiz).Error)
+	f.game = models.Game{QuizID: f.quiz.ID, JoinMode: models.JoinTeams, Title: f.quiz.Title, ContentLocales: models.StringArray{"tr"},
+		DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true, StartedAt: time.Now().UTC()}
+	require.NoError(t, testDB.Create(&f.game).Error)
+	f.stage = models.GameStage{GameID: f.game.ID, Position: 0, Title: models.LocalizedText{"tr": "Etap"}}
 	require.NoError(t, testDB.Create(&f.stage).Error)
-	f.team = models.Team{CompetitionID: f.comp.ID, Name: models.LocalizedText{"tr": "A"}, Color: "team-1", Shape: "circle",
-		JoinCode: uuid.NewString()[:8]}
+	f.team = models.GameTeam{GameID: f.game.ID, Name: models.LocalizedText{"tr": "A"}, Color: "team-1", Shape: "circle"}
 	require.NoError(t, testDB.Create(&f.team).Error)
-	f.q = models.Question{StageID: f.stage.ID, Position: 0, Text: models.LocalizedText{"tr": "Soru?"}}
+	f.q = models.GameQuestion{GameID: f.game.ID, StageID: f.stage.ID, Position: 0, Text: models.LocalizedText{"tr": "Soru?"}}
 	require.NoError(t, testDB.Create(&f.q).Error)
 	for i := 0; i < 2; i++ {
-		o := models.Option{QuestionID: f.q.ID, Position: int16(i), Text: models.LocalizedText{"tr": fmt.Sprintf("Ş%d", i)}, IsCorrect: i == 0}
+		o := models.GameOption{GameQuestionID: f.q.ID, Position: int16(i), Text: models.LocalizedText{"tr": fmt.Sprintf("Ş%d", i)}, IsCorrect: i == 0}
 		require.NoError(t, testDB.Create(&o).Error)
 		f.opts = append(f.opts, o)
 	}
 	now := time.Now().UTC()
-	f.session = models.GameSession{CompetitionID: f.comp.ID, StageID: f.stage.ID, ContentLocale: "tr", PlayersEnabled: true, Status: models.StatusRevealed}
+	f.session = models.GameSession{GameID: f.game.ID, StageID: f.stage.ID, ContentLocale: "tr", PlayersEnabled: true, Status: models.StatusRevealed}
 	require.NoError(t, testDB.Create(&f.session).Error)
-	f.sq = models.SessionQuestion{SessionID: f.session.ID, QuestionID: f.q.ID, Ordinal: 1, Status: models.SQRevealed,
+	f.sq = models.SessionQuestion{SessionID: f.session.ID, GameQuestionID: f.q.ID, Ordinal: 1, Status: models.SQRevealed,
 		AnswerMode: models.ModePlayers, Points: 10, CorrectOptionID: f.opts[0].ID, ScoringRule: "fixed", ShownAt: now}
 	require.NoError(t, testDB.Create(&f.sq).Error)
 	return f
@@ -91,43 +94,70 @@ func (f *fixture) event(t *testing.T, key string, delta int) models.ScoreEvent {
 	return e
 }
 
-func TestCompetitionDefaultsAndPlayersEnabledFalse(t *testing.T) {
-	c := models.Competition{Title: models.LocalizedText{"tr": "X"}, PlayersEnabled: false}
+func TestQuizDefaultsAndPlayersEnabledFalse(t *testing.T) {
+	c := models.Quiz{Title: models.LocalizedText{"tr": "X"}, PlayersEnabled: false}
 	require.NoError(t, testDB.Create(&c).Error)
-	var got models.Competition
+	var got models.Quiz
 	require.NoError(t, testDB.Where("id = ?", c.ID).Take(&got).Error)
 	require.False(t, got.PlayersEnabled, "false yazılabilmeli")
-	require.Equal(t, models.CompetitionDraft, got.Status)
+	require.Equal(t, models.JoinOpen, got.DefaultJoinMode)
 	require.Equal(t, models.StringArray{"tr"}, got.ContentLocales)
 	require.Equal(t, "tr", got.DefaultLocale)
 
 	// DB varsayılanı true.
 	var id uuid.UUID
-	require.NoError(t, testDB.Raw(`INSERT INTO competitions (title) VALUES ('{"tr":"Y"}') RETURNING id`).Row().Scan(&id))
-	var got2 models.Competition
+	require.NoError(t, testDB.Raw(`INSERT INTO quizzes (title) VALUES ('{"tr":"Y"}') RETURNING id`).Row().Scan(&id))
+	var got2 models.Quiz
 	require.NoError(t, testDB.Where("id = ?", id).Take(&got2).Error)
 	require.True(t, got2.PlayersEnabled)
 }
 
 func TestCheckConstraints(t *testing.T) {
 	bad := []string{
-		`INSERT INTO competitions (title, status) VALUES ('{"tr":"x"}', 'bogus')`,
-		`INSERT INTO competitions (title, content_locales, default_locale) VALUES ('{"tr":"x"}', '{tr}', 'en')`,
-		`INSERT INTO competitions (title, content_locales) VALUES ('{"tr":"x"}', '{tr,de}')`,
-		`INSERT INTO competitions (title, answer_mode) VALUES ('{"tr":"x"}', 'all')`,
+		`INSERT INTO quizzes (title, default_join_mode) VALUES ('{"tr":"x"}', 'bogus')`,
+		`INSERT INTO quizzes (title, content_locales, default_locale) VALUES ('{"tr":"x"}', '{tr}', 'en')`,
+		`INSERT INTO quizzes (title, content_locales) VALUES ('{"tr":"x"}', '{tr,de}')`,
+		`INSERT INTO quizzes (title, answer_mode) VALUES ('{"tr":"x"}', 'all')`,
 	}
 	for _, q := range bad {
 		require.Error(t, testDB.Exec(q).Error, q)
 	}
 	f := newFixture(t)
-	require.Error(t, testDB.Exec(`UPDATE questions SET time_limit_sec = 4 WHERE id = ?`, f.q.ID).Error)
-	require.Error(t, testDB.Exec(`UPDATE questions SET points = 0 WHERE id = ?`, f.q.ID).Error)
+	q := models.Question{QuizID: f.quiz.ID, Position: 0, Text: models.LocalizedText{"tr": "S"}}
+	require.NoError(t, testDB.Create(&q).Error)
+	require.Error(t, testDB.Exec(`UPDATE questions SET time_limit_sec = 4 WHERE id = ?`, q.ID).Error)
+	require.Error(t, testDB.Exec(`UPDATE questions SET points = 0 WHERE id = ?`, q.ID).Error)
 	// Tam bir doğru şık: ikinci doğru şık kısmi benzersiz indeksle reddedilir.
-	require.Error(t, testDB.Exec(`UPDATE options SET is_correct = true WHERE id = ?`, f.opts[1].ID).Error)
-	// Bir yarışmada en fazla bir açık oturum.
-	s2 := models.GameSession{CompetitionID: f.comp.ID, StageID: f.stage.ID, ContentLocale: "tr", PlayersEnabled: true}
+	require.Error(t, testDB.Exec(`UPDATE game_options SET is_correct = true WHERE id = ?`, f.opts[1].ID).Error)
+	// Bir oyunda en fazla bir açık oturum.
+	s2 := models.GameSession{GameID: f.game.ID, StageID: f.stage.ID, ContentLocale: "tr", PlayersEnabled: true}
 	err := testDB.Create(&s2).Error
-	require.True(t, IsUniqueViolation(err, models.ConstraintSessionOnePerComp), "%v", err)
+	require.True(t, IsUniqueViolation(err, models.ConstraintSessionOnePerGame), "%v", err)
+	// Bir quiz'in en fazla bir açık oyunu; açık oyun PIN'i benzersiz.
+	g2 := f.game
+	g2.ID = uuid.Nil
+	err = testDB.Create(&g2).Error
+	require.True(t, IsUniqueViolation(err, models.ConstraintGameOpenPerQuiz), "%v", err)
+	openGame := func(pin string) (models.Game, error) {
+		q := models.Quiz{Title: models.LocalizedText{"tr": "Q"}, PlayersEnabled: true}
+		require.NoError(t, testDB.Create(&q).Error)
+		g := models.Game{QuizID: q.ID, JoinMode: models.JoinOpen, PIN: &pin, Title: q.Title, ContentLocales: models.StringArray{"tr"},
+			DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true, StartedAt: time.Now().UTC()}
+		return g, testDB.Create(&g).Error
+	}
+	pin := "4829" + fmt.Sprintf("%02d", time.Now().UnixNano()%100)
+	g1, err := openGame(pin)
+	require.NoError(t, err)
+	_, err = openGame(pin)
+	require.True(t, IsUniqueViolation(err, models.ConstraintGamePIN), "%v", err)
+	// teams modunda PIN olamaz; açık oyunda PIN 6 hane olmalı.
+	require.Error(t, testDB.Model(&models.Game{}).Where("id = ?", f.game.ID).Update("pin", "123456").Error)
+	_, err = openGame("12345")
+	require.Error(t, err)
+	// Bitmiş oyunun PIN'i serbest kalır.
+	require.NoError(t, testDB.Model(&models.Game{}).Where("id = ?", g1.ID).Updates(map[string]any{"status": models.GameFinished, "finished_at": time.Now()}).Error)
+	_, err = openGame(pin)
+	require.NoError(t, err)
 	// delta 0 yasak.
 	sq := f.sq.ID
 	e := models.ScoreEvent{SessionID: f.session.ID, StageID: f.stage.ID, TeamID: f.team.ID, SQID: &sq, Kind: models.ScoreKindAnswer,
@@ -190,11 +220,11 @@ func TestScoreEventsImmutable(t *testing.T) {
 	require.NoError(t, testDB.Raw(`SELECT delta FROM score_events WHERE id = ?`, e.ID).Scan(&delta).Error)
 	require.Equal(t, 10, delta)
 
-	// Yarışma silme (bayrakla) CASCADE ile olayları da siler; bayraksız silme reddedilir.
-	err = testDB.Exec(`DELETE FROM competitions WHERE id = ?`, f.comp.ID).Error
+	// Oyun silme (bayrakla) CASCADE ile olayları da siler; bayraksız silme reddedilir.
+	err = testDB.Exec(`DELETE FROM games WHERE id = ?`, f.game.ID).Error
 	require.Error(t, err)
 	store := New(testDB)
-	require.NoError(t, store.InTx(context.Background(), func(r *Repo) error { return r.PurgeCompetition(f.comp.ID) }))
+	require.NoError(t, store.InTx(context.Background(), func(r *Repo) error { return r.PurgeQuiz(f.quiz.ID) }))
 	var n int64
 	require.NoError(t, testDB.Model(&models.ScoreEvent{}).Where("id = ?", e.ID).Count(&n).Error)
 	require.Zero(t, n)

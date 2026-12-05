@@ -452,9 +452,9 @@ func TestMediaLibraryListLabelDelete(t *testing.T) {
 	// Kullanımda: soru görseli + grup logosu + şık sesi → 409 media_in_use + usage_count.
 	imgID := uuid.MustParse(img["id"].(string))
 	sndID := uuid.MustParse(snd["id"].(string))
-	require.NoError(t, testDB.Model(&models.Question{}).Where("id = ?", e.qs[0].ID).Update("image_asset_id", imgID).Error)
-	require.NoError(t, testDB.Model(&models.Team{}).Where("id = ?", e.teams[0].ID).Update("logo_asset_id", imgID).Error)
-	require.NoError(t, testDB.Model(&models.Option{}).Where("id = ?", e.opts[e.qs[0].ID][1].ID).Update("audio_asset_id", sndID).Error)
+	require.NoError(t, testDB.Model(&models.GameQuestion{}).Where("id = ?", e.qs[0].ID).Update("image_asset_id", imgID).Error)
+	require.NoError(t, testDB.Model(&models.QuizTeam{}).Where("id = ?", e.qteams[0].ID).Update("logo_asset_id", imgID).Error)
+	require.NoError(t, testDB.Model(&models.GameOption{}).Where("id = ?", e.opts[e.qs[0].ID][1].ID).Update("audio_asset_id", sndID).Error)
 	theme := models.Theme{Name: "Tema " + uuid.NewString()[:8], Colors: models.JSON(`{}`)}
 	require.NoError(t, testDB.Create(&theme).Error)
 	require.NoError(t, testDB.Create(&models.ThemeAsset{ThemeID: theme.ID, Kind: "logo", MediaAssetID: imgID}).Error)
@@ -490,7 +490,11 @@ func resetMedia(t *testing.T) {
 	for _, stmt := range []string{
 		"UPDATE questions SET audio_asset_id = NULL, image_asset_id = NULL",
 		"UPDATE options SET audio_asset_id = NULL",
-		"UPDATE teams SET logo_asset_id = NULL",
+		"UPDATE quiz_teams SET logo_asset_id = NULL",
+		"UPDATE game_teams SET logo_asset_id = NULL",
+		"UPDATE quizzes SET cover_asset_id = NULL",
+		"UPDATE game_questions SET audio_asset_id = NULL, image_asset_id = NULL",
+		"UPDATE game_options SET audio_asset_id = NULL",
 		"DELETE FROM theme_assets",
 		"DELETE FROM media_assets",
 	} {
@@ -543,7 +547,7 @@ func TestMediaURLInDisplayStateOnly(t *testing.T) {
 	e := newMediaEnv(t)
 	snd := data(t, e.file("q.mp3", mp3(1024)), 201)
 	sndID := uuid.MustParse(snd["id"].(string))
-	require.NoError(t, testDB.Model(&models.Question{}).Where("id = ?", e.qs[0].ID).Update("audio_asset_id", sndID).Error)
+	require.NoError(t, testDB.Model(&models.GameQuestion{}).Where("id = ?", e.qs[0].ID).Update("audio_asset_id", sndID).Error)
 	host := e.hostLogin()
 	display := e.displayKey(host)
 	player := e.join(0)

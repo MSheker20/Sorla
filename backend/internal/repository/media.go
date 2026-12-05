@@ -59,7 +59,7 @@ func (r *Repo) ListMedia(kind string, afterTime *time.Time, afterID *uuid.UUID, 
 }
 
 // MediaUsageCounts medya kimliklerinin referans sayılarını döner (soru sesi/görseli, şık sesi,
-// grup logosu, tema varlığı; PC §3.10). Referansı olmayan kimlik haritada yoktur.
+// quiz kapağı, grup logosu, oyun kopyaları, tema varlığı; PC §3.10). Referansı olmayan kimlik haritada yoktur.
 func (r *Repo) MediaUsageCounts(ids []uuid.UUID) (map[uuid.UUID]int, error) {
 	out := map[uuid.UUID]int{}
 	if len(ids) == 0 {
@@ -73,7 +73,12 @@ func (r *Repo) MediaUsageCounts(ids []uuid.UUID) (map[uuid.UUID]int, error) {
   SELECT audio_asset_id AS id FROM questions WHERE audio_asset_id IN @ids
   UNION ALL SELECT image_asset_id FROM questions WHERE image_asset_id IN @ids
   UNION ALL SELECT audio_asset_id FROM options WHERE audio_asset_id IN @ids
-  UNION ALL SELECT logo_asset_id FROM teams WHERE logo_asset_id IN @ids
+  UNION ALL SELECT audio_asset_id FROM game_questions WHERE audio_asset_id IN @ids
+  UNION ALL SELECT image_asset_id FROM game_questions WHERE image_asset_id IN @ids
+  UNION ALL SELECT audio_asset_id FROM game_options WHERE audio_asset_id IN @ids
+  UNION ALL SELECT logo_asset_id FROM quiz_teams WHERE logo_asset_id IN @ids
+  UNION ALL SELECT logo_asset_id FROM game_teams WHERE logo_asset_id IN @ids
+  UNION ALL SELECT cover_asset_id FROM quizzes WHERE cover_asset_id IN @ids
   UNION ALL SELECT media_asset_id FROM theme_assets WHERE media_asset_id IN @ids
 ) u GROUP BY id`, map[string]any{"ids": ids}).Scan(&rows).Error
 	if err != nil {

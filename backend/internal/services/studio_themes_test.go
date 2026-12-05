@@ -13,6 +13,7 @@ import (
 )
 
 type contentRecorder struct {
+	nopRevoker
 	mu  sync.Mutex
 	ids []uuid.UUID
 }
@@ -40,28 +41,31 @@ func themeMedia(t *testing.T, kind string) uuid.UUID {
 
 func newThemeName() string { return "tema-" + randHex(8) }
 
-func TestPatchThemeNotifiesOnlyLiveCompetitions(t *testing.T) {
+func TestPatchThemeNotifiesOnlyOpenGames(t *testing.T) {
 	ctx := context.Background()
 	rec := &contentRecorder{}
-	s := NewStudio(StudioOptions{Store: testStore, Notifier: rec})
+	s := NewStudio(StudioOptions{Store: testStore, Revoker: rec})
 	th, err := s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: okColors})
 	require.NoError(t, err)
 
-	mk := func(status string) models.Competition {
-		c := models.Competition{Title: models.LocalizedText{"tr": "Y"}, Status: status, ContentLocales: models.StringArray{"tr"},
-			DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true, ThemeID: &th.Theme.ID}
-		require.NoError(t, testStore.DB().Create(&c).Error)
-		return c
+	mk := func(status string, theme *uuid.UUID) models.Game {
+		q := models.Quiz{Title: models.LocalizedText{"tr": "Y"}, PlayersEnabled: true, ThemeID: theme}
+		require.NoError(t, testStore.DB().Create(&q).Error)
+		g := models.Game{QuizID: q.ID, JoinMode: models.JoinTeams, Status: status, Title: q.Title, ContentLocales: models.StringArray{"tr"},
+			DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true, ThemeID: theme, StartedAt: t0}
+		if status == models.GameFinished {
+			g.FinishedAt = &t0
+		}
+		require.NoError(t, testStore.DB().Create(&g).Error)
+		return g
 	}
-	live, ready := mk(models.CompetitionLive), mk(models.CompetitionReady)
-	other := models.Competition{Title: models.LocalizedText{"tr": "Y"}, Status: models.CompetitionLive, ContentLocales: models.StringArray{"tr"},
-		DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true}
-	require.NoError(t, testStore.DB().Create(&other).Error)
+	live, ready := mk(models.GameOpen, &th.Theme.ID), mk(models.GameFinished, &th.Theme.ID)
+	mk(models.GameOpen, nil)
 
 	name := newThemeName()
 	_, err = s.PatchTheme(ctx, th.Theme.ID, ThemePatch{Name: &name})
 	require.NoError(t, err)
-	assert.Equal(t, []uuid.UUID{live.ID}, rec.got(), "yalnızca temayı kullanan live yarışmaya changed gider")
+	assert.Equal(t, []uuid.UUID{live.ID}, rec.got(), "yalnızca temayı kullanan açık oyuna changed gider")
 
 	// Başarısız güncelleme bildirim üretmez.
 	bad := ThemeColors{Background: "#ffffff", Surface: "#ffffff", Text: "#ffffff", Primary: "#ffffff", OnPrimary: "#ffffff", Accent: "#ffffff"}
@@ -129,7 +133,7 @@ func TestThemeNameUniqueAndDelete(t *testing.T) {
 	assert.ErrorIs(t, err, ErrThemeNameTaken)
 
 	// Kullanımdaki tema (her durumda) silinemez; sayı döner. Kullanım kalkınca silinir.
-	c := models.Competition{Title: models.LocalizedText{"tr": "Y"}, Status: models.CompetitionDraft, ContentLocales: models.StringArray{"tr"},
+	c := models.Quiz{Title: models.LocalizedText{"tr": "Y"}, ContentLocales: models.StringArray{"tr"},
 		DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true, ThemeID: &a.Theme.ID}
 	require.NoError(t, testStore.DB().Create(&c).Error)
 	err = s.DeleteTheme(ctx, a.Theme.ID)
@@ -138,7 +142,7 @@ func TestThemeNameUniqueAndDelete(t *testing.T) {
 	assert.Equal(t, 1, inUse.UsageCount)
 	assert.Equal(t, "theme_in_use", Code(err))
 
-	require.NoError(t, testStore.DB().Model(&models.Competition{}).Where("id = ?", c.ID).Update("theme_id", nil).Error)
+	require.NoError(t, testStore.DB().Model(&models.Quiz{}).Where("id = ?", c.ID).Update("theme_id", nil).Error)
 	require.NoError(t, s.DeleteTheme(ctx, a.Theme.ID))
 	_, err = s.GetTheme(ctx, a.Theme.ID)
 	assert.ErrorIs(t, err, ErrNotFound)
@@ -233,18 +237,15 @@ func TestThemeValidationOrderIsDeterministic(t *testing.T) {
 	require.ErrorIs(t, err, ErrThemeContrastTooLow)
 }
 
-func TestDeleteThemeRacesCompetitionAssignment(t *testing.T) {
+func TestDeleteThemeRacesQuizAssignment(t *testing.T) {
 	ctx := context.Background()
 	s := NewStudio(StudioOptions{Store: testStore})
-	u := models.User{Email: randHex(8) + "@x.test", Name: "a", PasswordHash: "x"}
-	require.NoError(t, testStore.DB().Create(&u).Error)
-	admin := u.ID
 	ok := func(err error) bool { return err == nil || errors.Is(err, ErrValidation) }
 	for i := 0; i < 20; i++ {
 		th, err := s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: okColors})
 		require.NoError(t, err)
 		tid := th.Theme.ID
-		base, err := s.CreateCompetition(ctx, admin, CompetitionInput{Title: models.LocalizedText{"tr": "Y"}, ContentLocales: []string{"tr"}, DefaultLocale: "tr"})
+		base, err := s.CreateQuiz(ctx, QuizInput{Title: models.LocalizedText{"tr": "Y"}, ContentLocales: []string{"tr"}, DefaultLocale: "tr"})
 		require.NoError(t, err)
 
 		errs := make([]error, 3)
@@ -253,11 +254,11 @@ func TestDeleteThemeRacesCompetitionAssignment(t *testing.T) {
 		go func() { defer wg.Done(); errs[0] = s.DeleteTheme(ctx, tid) }()
 		go func() {
 			defer wg.Done()
-			_, errs[1] = s.CreateCompetition(ctx, admin, CompetitionInput{Title: models.LocalizedText{"tr": "Y"}, ContentLocales: []string{"tr"}, DefaultLocale: "tr", ThemeID: &tid})
+			_, errs[1] = s.CreateQuiz(ctx, QuizInput{Title: models.LocalizedText{"tr": "Y"}, ContentLocales: []string{"tr"}, DefaultLocale: "tr", ThemeID: &tid})
 		}()
 		go func() {
 			defer wg.Done()
-			_, errs[2] = s.PatchCompetition(ctx, base.ID, CompetitionPatch{ThemeID: Opt[*uuid.UUID]{Set: true, Val: &tid}})
+			_, errs[2] = s.PatchQuiz(ctx, base.Row.ID, QuizPatch{ThemeID: Opt[*uuid.UUID]{Set: true, Val: &tid}})
 		}()
 		wg.Wait()
 		var inUse *ThemeInUseError

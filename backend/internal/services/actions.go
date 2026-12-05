@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 	"unicode/utf8"
 
@@ -216,14 +217,14 @@ func (g *Game) Act(ctx context.Context, req ActionRequest) (*ActionResult, error
 }
 
 // lockSessionParents oturumun yarışma ve etap satırlarını, oturumdan önce kilitler (PC §4.4 kilit
-// sırası: yarışma → etap → oturum). competition_id/stage_id oturum ömrü boyunca değişmez; bu yüzden
+// sırası: oyun → etap → oturum). game_id/stage_id oturum ömrü boyunca değişmez; bu yüzden
 // kilitsiz okuma yeterlidir.
 func lockSessionParents(r *repository.Repo, sessionID uuid.UUID) error {
 	s, err := r.FindSession(sessionID)
 	if err != nil {
 		return mapRepoErr(err)
 	}
-	if _, err := r.LockCompetition(s.CompetitionID); err != nil {
+	if _, err := r.LockGame(s.GameID); err != nil {
 		return mapRepoErr(err)
 	}
 	if _, err := r.LockStage(s.StageID); err != nil {
@@ -240,7 +241,7 @@ func validReason(s string) bool {
 func validExtra(sec int) bool { return sec >= minExtraSeconds && sec <= maxExtraSeconds }
 
 // effectiveMode PC §4.6.
-func effectiveMode(q *models.Question, st *models.Stage, c *models.Competition, playersEnabled bool) string {
+func effectiveMode(q *models.GameQuestion, st *models.GameStage, c *models.Game, playersEnabled bool) string {
 	mode := c.AnswerMode
 	if st.AnswerMode != nil {
 		mode = *st.AnswerMode
@@ -259,11 +260,20 @@ func runShowQuestion(t *txn) error {
 	if err != nil {
 		return err
 	}
-	comp, err := t.r.FindCompetition(t.s.CompetitionID)
+	comp, err := t.r.FindGame(t.s.GameID)
 	if err != nil {
 		return err
 	}
-	questions, err := t.r.ListQuestions(t.s.StageID)
+	if comp.JoinMode == models.JoinOpen && t.s.Status == models.StatusLobby {
+		sts, err := t.r.ListStageTeams(t.s.StageID)
+		if err != nil {
+			return err
+		}
+		if !slices.ContainsFunc(sts, func(st models.StageTeam) bool { return st.Status == models.StageTeamActive }) {
+			return ErrNotEnoughTeams
+		}
+	}
+	questions, err := t.r.ListGameQuestions(t.s.StageID)
 	if err != nil {
 		return err
 	}
@@ -274,12 +284,12 @@ func runShowQuestion(t *txn) error {
 	byQ := make(map[uuid.UUID]*models.SessionQuestion, len(sqs))
 	var maxOrd int16
 	for i := range sqs {
-		byQ[sqs[i].QuestionID] = &sqs[i]
+		byQ[sqs[i].GameQuestionID] = &sqs[i]
 		if sqs[i].Ordinal > maxOrd {
 			maxOrd = sqs[i].Ordinal
 		}
 	}
-	var q *models.Question
+	var q *models.GameQuestion
 	var existing *models.SessionQuestion
 	if t.req.QuestionID != nil {
 		for i := range questions {
@@ -315,14 +325,7 @@ func runShowQuestion(t *txn) error {
 			return ErrNoQuestionsLeft
 		}
 	}
-	// Yönetici düzenlemesiyle serileştirir (PC §3.8): kilit alındıktan sonra okunan şıklar günceldir.
-	if err := t.r.LockQuestionShare(q.ID); err != nil {
-		return err
-	}
-	if q, err = t.r.FindQuestion(q.ID); err != nil {
-		return mapRepoErr(err)
-	}
-	opts, err := t.r.ListOptions(q.ID)
+	opts, err := t.r.ListGameOptions(q.ID)
 	if err != nil {
 		return err
 	}
@@ -340,7 +343,7 @@ func runShowQuestion(t *txn) error {
 	mode := effectiveMode(q, stage, comp, t.s.PlayersEnabled)
 	sq := existing
 	if sq == nil {
-		sq = &models.SessionQuestion{SessionID: t.s.ID, QuestionID: q.ID, Ordinal: maxOrd + 1}
+		sq = &models.SessionQuestion{SessionID: t.s.ID, GameQuestionID: q.ID, Ordinal: maxOrd + 1}
 	}
 	sq.Status = models.SQShown
 	sq.AnswerMode = mode
@@ -368,7 +371,7 @@ func runStartTimer(t *txn) error {
 	if err != nil {
 		return err
 	}
-	q, err := t.r.FindQuestion(sq.QuestionID)
+	q, err := t.r.FindGameQuestion(sq.GameQuestionID)
 	if err != nil {
 		return err
 	}
@@ -519,7 +522,7 @@ func scoreQuestion(t *txn, sq *models.SessionQuestion) error {
 	if err != nil {
 		return err
 	}
-	q, err := t.r.FindQuestion(sq.QuestionID)
+	q, err := t.r.FindGameQuestion(sq.GameQuestionID)
 	if err != nil {
 		return err
 	}
@@ -650,14 +653,14 @@ func runRekey(t *txn) error {
 	if t.req.CorrectOptionID == nil {
 		return ErrValidation
 	}
-	opt, err := t.r.FindOption(*t.req.CorrectOptionID)
+	opt, err := t.r.FindGameOption(*t.req.CorrectOptionID)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return ErrOptionNotInQuestion
 		}
 		return err
 	}
-	if opt.QuestionID != sq.QuestionID {
+	if opt.GameQuestionID != sq.GameQuestionID {
 		return ErrOptionNotInQuestion
 	}
 	if opt.ID == sq.CorrectOptionID {
@@ -667,7 +670,7 @@ func runRekey(t *txn) error {
 		return err
 	}
 	sq.CorrectOptionID = opt.ID
-	if err := t.r.SetCorrectOption(sq.QuestionID, opt.ID, t.now); err != nil {
+	if err := t.r.SetCorrectGameOption(sq.GameQuestionID, opt.ID, t.now); err != nil {
 		return err
 	}
 	if err := scoreQuestion(t, sq); err != nil {
@@ -682,7 +685,7 @@ func runRekey(t *txn) error {
 }
 
 func runSetLocale(t *txn) error {
-	comp, err := t.r.FindCompetition(t.s.CompetitionID)
+	comp, err := t.r.FindGame(t.s.GameID)
 	if err != nil {
 		return err
 	}
@@ -780,10 +783,10 @@ func runFinalize(t *txn) error {
 	if err := t.r.UpdateStage(stage.ID, map[string]any{"status": models.StageCompleted, "completed_at": t.now, "updated_at": t.now}); err != nil {
 		return err
 	}
-	next, err := t.r.FindStageByPosition(t.s.CompetitionID, stage.Position+1)
+	next, err := t.r.FindStageByPosition(t.s.GameID, stage.Position+1)
 	switch {
 	case errors.Is(err, repository.ErrNotFound):
-		if err := t.r.SetCompetitionStatus(t.s.CompetitionID, models.CompetitionFinished, t.now); err != nil {
+		if err := t.r.FinishGame(t.s.GameID, t.now); err != nil {
 			return err
 		}
 	case err != nil:

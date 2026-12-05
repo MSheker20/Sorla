@@ -118,7 +118,7 @@ func TestGormLoggerWithDatabase(t *testing.T) {
 	g, buf := captureGormLogger()
 	db := testDB.Session(&gorm.Session{Logger: g})
 
-	var c models.Competition
+	var c models.Quiz
 	err := db.WithContext(t.Context()).Where("id = ?", uuid.New()).First(&c).Error
 	require.ErrorIs(t, err, gorm.ErrRecordNotFound)
 	assert.Empty(t, buf.String(), "record not found gürültü yapmamalı")

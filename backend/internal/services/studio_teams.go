@@ -15,10 +15,12 @@ import (
 // Bu dosya grup ve etap-grup atama uçlarıdır (PC §3.6, §3.7, §8.4).
 
 const (
-	maxTeamsPerCompetition = 40
-	joinCodeTries          = 8
-	fillSolid              = "solid"
-	fillRing               = "ring"
+	maxTeamsPerQuiz  = 40
+	maxTeamsPerGame  = 40
+	maxTeamsPerStage = 20
+	joinCodeTries    = 8
+	fillSolid        = "solid"
+	fillRing         = "ring"
 )
 
 // teamShapes DESIGN.md §3.1.4'teki 10 temel şekil (CHECK listesiyle aynı sıra).
@@ -32,7 +34,7 @@ func validTeamColor(c string) bool {
 	return n >= 1 && n <= 20 && c == fmt.Sprintf("team-%d", n)
 }
 
-// TeamInput POST /competitions/:id/teams gövdesidir. Boş bırakılan color/shape/fill sıradaki boş
+// TeamInput POST /quizzes/:id/teams gövdesidir. Boş bırakılan color/shape/fill sıradaki boş
 // kimlikle otomatik doldurulur (PC §3.6).
 type TeamInput struct {
 	Name        models.LocalizedText `json:"name"`
@@ -42,7 +44,7 @@ type TeamInput struct {
 	LogoAssetID *uuid.UUID           `json:"logo_asset_id"`
 }
 
-// TeamPatch PATCH /teams/:id gövdesidir.
+// TeamPatch PATCH /quiz-teams/:id gövdesidir.
 type TeamPatch struct {
 	Name        *models.LocalizedText `json:"name"`
 	Color       *string               `json:"color"`
@@ -51,22 +53,46 @@ type TeamPatch struct {
 	LogoAssetID Opt[*uuid.UUID]       `json:"logo_asset_id"`
 }
 
-// TeamView grup ve geçerli cihaz sayısıdır.
-type TeamView struct {
-	Team        models.Team
-	DeviceCount int
-}
-
 // StageTeamView etap kaydı ve grubudur.
 type StageTeamView struct {
 	StageTeam models.StageTeam
-	Team      models.Team
+	Team      models.GameTeam
 }
 
-// suggestIdentity yarışmadaki gruplarca kullanılmayan ilk (renk, şekil+dolgu) kimliğini seçer:
+// identity bir grubun renk ve şekil kimliğidir (hazır grup ya da oyun grubu).
+type identity struct{ Color, Shape, Fill string }
+
+func identities[T models.QuizTeam | models.GameTeam](teams []T) []identity {
+	out := make([]identity, len(teams))
+	for i, t := range teams {
+		switch v := any(t).(type) {
+		case models.QuizTeam:
+			out[i] = identity{v.Color, v.Shape, v.Fill}
+		case models.GameTeam:
+			out[i] = identity{v.Color, v.Shape, v.Fill}
+		}
+	}
+	return out
+}
+
+// identityClash yeni kimliğin mevcut kimliklerle çakışmasını denetler (PC §3.6).
+func identityClash(existing []identity, id identity) error {
+	for _, e := range existing {
+		if e.Color == id.Color {
+			return ErrTeamColorTaken
+		}
+		if e.Shape == id.Shape && e.Fill == id.Fill {
+			return ErrTeamShapeTaken
+		}
+	}
+	return nil
+}
+
+// suggestIdentity gruplarca kullanılmayan ilk (renk, şekil+dolgu) kimliğini seçer:
 // grup i için color = team-(i+1), shape = şekil[i mod 10], fill = i < 10 ? solid : ring. Hepsi
 // doluysa (20+ grup) sıradaki i'ye sarılır; benzersizlik etap düzeyindedir (PC §3.6).
-func suggestIdentity(existing []models.Team) (color, shape, fill string) {
+func suggestIdentity[T models.QuizTeam | models.GameTeam](teams []T) (color, shape, fill string) {
+	existing := identities(teams)
 	usedColor := map[string]bool{}
 	usedShape := map[string]bool{}
 	for _, t := range existing {
@@ -160,134 +186,129 @@ func assetKindsMatch(kinds map[uuid.UUID]string, checks []assetCheck) error {
 	return nil
 }
 
-// ListTeams yarışmanın gruplarını katılım kodu ve cihaz sayısıyla döner.
-func (s *Studio) ListTeams(ctx context.Context, competitionID uuid.UUID) ([]TeamView, error) {
+// ---- hazır gruplar (içerik, admin; PC §3.6, §8.4)
+
+// ListQuizTeams quiz'in hazır gruplarını (giriş koduyla) konum sırasıyla döner.
+func (s *Studio) ListQuizTeams(ctx context.Context, quizID uuid.UUID) ([]models.QuizTeam, error) {
 	r := s.store.Repo(ctx)
-	if _, err := r.FindCompetition(competitionID); err != nil {
+	if _, err := r.FindQuiz(quizID); err != nil {
 		return nil, mapRepoErr(err)
 	}
-	teams, err := r.ListCompetitionTeams(competitionID)
-	if err != nil {
-		return nil, fmt.Errorf("list teams: %w", err)
-	}
-	ids := make([]uuid.UUID, len(teams))
-	for i, t := range teams {
-		ids[i] = t.ID
-	}
-	counts, err := r.CountActiveDevicesByTeam(ids)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]TeamView, len(teams))
-	for i, t := range teams {
-		out[i] = TeamView{Team: t, DeviceCount: counts[t.ID]}
-	}
-	return out, nil
+	return r.ListQuizTeams(quizID)
 }
 
-// CreateTeam grup ekler; katılım kodu üretilir (Crockford 8, benzersiz). Yarışma başına en fazla 40.
-func (s *Studio) CreateTeam(ctx context.Context, competitionID uuid.UUID, in TeamInput) (*TeamView, string, error) {
+// GetQuizTeam hazır grubu döner.
+func (s *Studio) GetQuizTeam(ctx context.Context, id uuid.UUID) (*models.QuizTeam, error) {
+	t, err := s.store.Repo(ctx).FindQuizTeam(id)
+	if err != nil {
+		return nil, mapRepoErr(err)
+	}
+	return t, nil
+}
+
+func otherIdentities(teams []models.QuizTeam, skip uuid.UUID) []identity {
+	var out []identity
+	for _, t := range teams {
+		if t.ID != skip {
+			out = append(out, identity{t.Color, t.Shape, t.Fill})
+		}
+	}
+	return out
+}
+
+// CreateQuizTeam hazır grup ekler; giriş kodu üretilir (Crockford 8, benzersiz). Quiz başına en çok 40.
+// Boş renk/şekil/dolgu sıradaki boş kimlikle doldurulur; quiz içinde kimlik benzersizdir.
+func (s *Studio) CreateQuizTeam(ctx context.Context, quizID uuid.UUID, in TeamInput) (*models.QuizTeam, error) {
 	if err := validateIdentity(in.Color, in.Shape, in.Fill); err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	var lastErr error
 	for try := 0; try < joinCodeTries; try++ {
 		code, err := GenerateJoinCode()
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
-		var tv TeamView
-		var status string
+		var out models.QuizTeam
 		err = s.store.InTx(ctx, func(r *repository.Repo) error {
-			c, err := r.LockCompetition(competitionID)
+			q, err := r.LockQuiz(quizID)
 			if err != nil {
 				return mapRepoErr(err)
 			}
-			status = c.Status
-			name, err := normalizeText(in.Name, ruleTitle, c.ContentLocales, c.DefaultLocale)
+			name, err := normalizeText(in.Name, ruleTitle, q.ContentLocales, q.DefaultLocale)
 			if err != nil {
 				return err
 			}
 			if err := checkLogo(r, in.LogoAssetID); err != nil {
 				return err
 			}
-			existing, err := r.ListCompetitionTeams(competitionID)
+			existing, err := r.ListQuizTeams(quizID)
 			if err != nil {
 				return err
 			}
-			if len(existing) >= maxTeamsPerCompetition {
+			if len(existing) >= maxTeamsPerQuiz {
 				return ErrTeamLimit
 			}
-			color, shape, fill := suggestIdentity(existing)
+			id := identity{}
+			id.Color, id.Shape, id.Fill = suggestIdentity(existing)
 			if in.Color != nil {
-				color = *in.Color
+				id.Color = *in.Color
 			}
 			if in.Shape != nil {
-				shape = *in.Shape
+				id.Shape = *in.Shape
 			}
 			if in.Fill != nil {
-				fill = *in.Fill
+				id.Fill = *in.Fill
 			}
-			t := models.Team{CompetitionID: competitionID, Name: name, Color: color, Shape: shape, Fill: fill,
-				LogoAssetID: in.LogoAssetID, JoinCode: code, JoinCodeRotatedAt: s.clock.Now()}
-			if err := r.CreateTeam(&t); err != nil {
+			if err := identityClash(identities(existing), id); err != nil {
 				return err
 			}
-			tv = TeamView{Team: t}
-			return touchContent(r, competitionID, s.clock.Now(), &status)
+			pos, err := r.NextQuizTeamPosition(quizID)
+			if err != nil {
+				return err
+			}
+			now := s.clock.Now()
+			out = models.QuizTeam{QuizID: quizID, Position: pos, Name: name, Color: id.Color, Shape: id.Shape, Fill: id.Fill,
+				LogoAssetID: in.LogoAssetID, JoinCode: code, JoinCodeRotatedAt: now, CreatedAt: now, UpdatedAt: now}
+			if err := r.CreateQuizTeam(&out); err != nil {
+				return err
+			}
+			return r.TouchQuiz(quizID, now)
 		})
-		if repository.IsUniqueViolation(err, "") {
+		if repository.IsUniqueViolation(err, models.ConstraintQuizTeamJoinCode) {
 			lastErr = err
 			continue
 		}
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
-		s.contentChanged(competitionID, status)
-		return &tv, status, nil
+		return &out, nil
 	}
-	return nil, "", fmt.Errorf("create team: no unique join code found: %w", lastErr)
+	return nil, fmt.Errorf("create quiz team: no unique join code found: %w", lastErr)
 }
 
-// GetTeam tek grubu (katılım kodu ve cihaz sayısıyla) döner.
-func (s *Studio) GetTeam(ctx context.Context, id uuid.UUID) (*TeamView, error) {
-	r := s.store.Repo(ctx)
-	t, err := r.FindTeam(id)
-	if err != nil {
-		return nil, mapRepoErr(err)
-	}
-	counts, err := r.CountActiveDevicesByTeam([]uuid.UUID{id})
-	if err != nil {
+// PatchQuizTeam hazır grubu kısmen günceller; açık oyundaki kopyayı değiştirmez.
+func (s *Studio) PatchQuizTeam(ctx context.Context, id uuid.UUID, in TeamPatch) (*models.QuizTeam, error) {
+	if err := validateIdentity(in.Color, in.Shape, in.Fill); err != nil {
 		return nil, err
 	}
-	return &TeamView{Team: *t, DeviceCount: counts[id]}, nil
-}
-
-// PatchTeam grubu kısmen günceller. Renk/şekil/dolgu değişirse grubun bulunduğu her etapta
-// (etap satırı kilitli) çakışma denetlenir: 409 team_color_taken / team_shape_taken (PC §3.6).
-func (s *Studio) PatchTeam(ctx context.Context, id uuid.UUID, in TeamPatch) (*TeamView, string, error) {
-	if err := validateIdentity(in.Color, in.Shape, in.Fill); err != nil {
-		return nil, "", err
-	}
-	var compID uuid.UUID
-	var status string
+	var out *models.QuizTeam
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
-		t0, err := r.FindTeam(id)
+		t0, err := r.FindQuizTeam(id)
 		if err != nil {
 			return mapRepoErr(err)
 		}
-		c, err := r.LockCompetition(t0.CompetitionID)
+		q, err := r.LockQuiz(t0.QuizID)
 		if err != nil {
 			return mapRepoErr(err)
 		}
-		t, err := r.LockTeam(id)
+		t, err := r.LockQuizTeam(id)
 		if err != nil {
 			return mapRepoErr(err)
 		}
-		compID, status = c.ID, c.Status
-		fields := map[string]any{"updated_at": s.clock.Now()}
+		now := s.clock.Now()
+		fields := map[string]any{"updated_at": now}
 		if in.Name != nil {
-			n, err := normalizeText(*in.Name, ruleTitle, c.ContentLocales, c.DefaultLocale)
+			n, err := normalizeText(*in.Name, ruleTitle, q.ContentLocales, q.DefaultLocale)
 			if err != nil {
 				return err
 			}
@@ -299,71 +320,108 @@ func (s *Studio) PatchTeam(ctx context.Context, id uuid.UUID, in TeamPatch) (*Te
 			}
 			fields["logo_asset_id"] = in.LogoAssetID.Val
 		}
-		color, shape, fill := t.Color, t.Shape, t.Fill
+		id2 := identity{t.Color, t.Shape, t.Fill}
 		if in.Color != nil {
-			color = *in.Color
+			id2.Color = *in.Color
 		}
 		if in.Shape != nil {
-			shape = *in.Shape
+			id2.Shape = *in.Shape
 		}
 		if in.Fill != nil {
-			fill = *in.Fill
+			id2.Fill = *in.Fill
 		}
-		if color != t.Color || shape != t.Shape || fill != t.Fill {
-			if err := s.checkIdentityFree(r, t, color, shape, fill); err != nil {
+		if id2 != (identity{t.Color, t.Shape, t.Fill}) {
+			all, err := r.ListQuizTeams(q.ID)
+			if err != nil {
 				return err
 			}
-			fields["color"], fields["shape"], fields["fill"] = color, shape, fill
+			if err := identityClash(otherIdentities(all, id), id2); err != nil {
+				return err
+			}
+			fields["color"], fields["shape"], fields["fill"] = id2.Color, id2.Shape, id2.Fill
 		}
-		if err := r.UpdateTeam(id, fields); err != nil {
-			return fmt.Errorf("update team: %w", err)
+		if err := r.UpdateQuizTeam(id, fields); err != nil {
+			return fmt.Errorf("update quiz team: %w", err)
 		}
-		return touchContent(r, compID, s.clock.Now(), &status)
+		if err := r.TouchQuiz(q.ID, now); err != nil {
+			return err
+		}
+		out, err = r.FindQuizTeam(id)
+		return err
 	})
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	s.contentChanged(compID, status)
-	tv, err := s.GetTeam(ctx, id)
-	if err != nil {
-		return nil, "", err
-	}
-	return tv, status, nil
+	return out, nil
 }
 
-// checkIdentityFree t'nin yeni kimliğini, bulunduğu her etabın (withdrawn olmayan) diğer grupları
-// karşısında denetler; etap satırları kimlik sırasıyla kilitlenir.
-func (s *Studio) checkIdentityFree(r *repository.Repo, t *models.Team, color, shape, fill string) error {
-	rows, err := r.ListTeamStageTeams(t.ID)
-	if err != nil {
-		return err
-	}
-	stageIDs := make([]uuid.UUID, 0, len(rows))
-	for _, row := range rows {
-		stageIDs = append(stageIDs, row.StageID)
-	}
-	if err := r.LockStages(stageIDs); err != nil {
-		return err
-	}
-	for _, sid := range stageIDs {
-		members, err := stageMembers(r, sid)
+// DeleteQuizTeam hazır grubu siler; konumlar sıkıştırılır. Açık oyundaki kopya kalır (bağı NULL olur).
+func (s *Studio) DeleteQuizTeam(ctx context.Context, id uuid.UUID) error {
+	return s.store.InTx(ctx, func(r *repository.Repo) error {
+		t0, err := r.FindQuizTeam(id)
+		if err != nil {
+			return mapRepoErr(err)
+		}
+		if _, err := r.LockQuiz(t0.QuizID); err != nil {
+			return mapRepoErr(err)
+		}
+		if err := r.DeleteQuizTeam(id); err != nil {
+			return fmt.Errorf("delete quiz team: %w", err)
+		}
+		rest, err := r.ListQuizTeams(t0.QuizID)
 		if err != nil {
 			return err
 		}
-		for _, m := range members {
-			if m.Team.ID == t.ID || m.StageTeam.Status == models.StageTeamWithdrawn {
-				continue
-			}
-			if m.Team.Color == color {
-				return ErrTeamColorTaken
-			}
-			if m.Team.Shape == shape && m.Team.Fill == fill {
-				return ErrTeamShapeTaken
-			}
+		ids := make([]uuid.UUID, len(rest))
+		for i, t := range rest {
+			ids[i] = t.ID
 		}
-	}
-	return nil
+		if err := r.SetQuizTeamPositions(t0.QuizID, ids); err != nil {
+			return err
+		}
+		return r.TouchQuiz(t0.QuizID, s.clock.Now())
+	})
 }
+
+// ReorderQuizTeams hazır grupları verilen tam listeye göre sıralar; uyuşmazlık 400 order_mismatch.
+func (s *Studio) ReorderQuizTeams(ctx context.Context, quizID uuid.UUID, ids []uuid.UUID) ([]models.QuizTeam, error) {
+	var out []models.QuizTeam
+	err := s.store.InTx(ctx, func(r *repository.Repo) error {
+		if _, err := r.LockQuiz(quizID); err != nil {
+			return mapRepoErr(err)
+		}
+		cur, err := r.ListQuizTeams(quizID)
+		if err != nil {
+			return err
+		}
+		curIDs := make([]uuid.UUID, len(cur))
+		for i, t := range cur {
+			curIDs[i] = t.ID
+		}
+		if hasDuplicate(ids) || !sameSet(curIDs, ids) {
+			return ErrOrderMismatch
+		}
+		if err := r.SetQuizTeamPositions(quizID, ids); err != nil {
+			return err
+		}
+		if err := r.TouchQuiz(quizID, s.clock.Now()); err != nil {
+			return err
+		}
+		out, err = r.ListQuizTeams(quizID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// RotateCode hazır grubun giriş kodunu yeniler (PC §8.4, E25).
+func (s *Studio) RotateCode(ctx context.Context, quizTeamID uuid.UUID) (string, error) {
+	return s.access.RotateCode(ctx, quizTeamID)
+}
+
+// ---- oyun grupları ve etap grupları (host; PC §8.4)
 
 // stageMembers etabın tüm etap kayıtlarını gruplarıyla konum sırasıyla döner.
 func stageMembers(r *repository.Repo, stageID uuid.UUID) ([]StageTeamView, error) {
@@ -379,7 +437,7 @@ func stageMembers(r *repository.Repo, stageID uuid.UUID) ([]StageTeamView, error
 	if err != nil {
 		return nil, err
 	}
-	byID := make(map[uuid.UUID]models.Team, len(teams))
+	byID := make(map[uuid.UUID]models.GameTeam, len(teams))
 	for _, t := range teams {
 		byID[t.ID] = t
 	}
@@ -390,66 +448,15 @@ func stageMembers(r *repository.Repo, stageID uuid.UUID) ([]StageTeamView, error
 	return out, nil
 }
 
-// DeleteTeam grubu siler. Cevap ya da puan olayı varsa 409 team_has_history; oturumu olan bir
-// etapta kayıtlıysa 409 stage_not_editable. Etap grup konumları sıkıştırılır.
-func (s *Studio) DeleteTeam(ctx context.Context, id uuid.UUID) (string, error) {
-	var compID uuid.UUID
-	var status string
-	err := s.store.InTx(ctx, func(r *repository.Repo) error {
-		t0, err := r.FindTeam(id)
-		if err != nil {
-			return mapRepoErr(err)
+// stageIdentities etabın çekilmemiş gruplarının kimlikleridir (skip hariç).
+func stageIdentities(members []StageTeamView, skip uuid.UUID) []identity {
+	var out []identity
+	for _, m := range members {
+		if m.StageTeam.Status != models.StageTeamWithdrawn && m.Team.ID != skip {
+			out = append(out, identity{m.Team.Color, m.Team.Shape, m.Team.Fill})
 		}
-		c, err := r.LockCompetition(t0.CompetitionID)
-		if err != nil {
-			return mapRepoErr(err)
-		}
-		if _, err := r.LockTeam(id); err != nil {
-			return mapRepoErr(err)
-		}
-		compID, status = c.ID, c.Status
-		n, err := r.TeamHistoryCount(id)
-		if err != nil {
-			return fmt.Errorf("team history: %w", err)
-		}
-		if n > 0 {
-			return ErrTeamHasHistory
-		}
-		rows, err := r.ListTeamStageTeams(id)
-		if err != nil {
-			return err
-		}
-		stageIDs := make([]uuid.UUID, len(rows))
-		for i, row := range rows {
-			stageIDs[i] = row.StageID
-		}
-		if err := r.LockStages(stageIDs); err != nil {
-			return err
-		}
-		for _, sid := range stageIDs {
-			cnt, err := r.CountSessionsByStage(sid)
-			if err != nil {
-				return fmt.Errorf("count sessions: %w", err)
-			}
-			if cnt > 0 {
-				return ErrStageNotEditable
-			}
-		}
-		if err := r.DeleteTeam(id); err != nil {
-			return fmt.Errorf("delete team: %w", err)
-		}
-		for _, sid := range stageIDs {
-			if err := compactStageTeams(r, sid); err != nil {
-				return err
-			}
-		}
-		return touchContent(r, compID, s.clock.Now(), &status)
-	})
-	if err != nil {
-		return "", err
 	}
-	s.contentChanged(compID, status)
-	return status, nil
+	return out
 }
 
 // compactStageTeams etap kayıtlarının konumlarını mevcut sırayla 0..n-1'e sıkıştırır.
@@ -473,56 +480,206 @@ func compactStageTeams(r *repository.Repo, stageID uuid.UUID) error {
 	return r.ReplaceStageTeamPositions(stageID, ids, pos)
 }
 
-// RotateCode grubun katılım kodunu yeniler; cihazlar iptal edilir (PC §8.4, E25). `revoked` olayını
-// controllers.RevocationHook yayınlar.
-func (s *Studio) RotateCode(ctx context.Context, teamID uuid.UUID) (string, error) {
-	t, err := s.store.Repo(ctx).FindTeam(teamID)
+// lockGameStage oyunu ve oyunun etabını sırayla kilitler (PC §4.4); etap başka oyundaysa ErrNotFound.
+func lockGameStage(r *repository.Repo, gameID, stageID uuid.UUID) (*models.Game, *models.GameStage, error) {
+	g, err := r.LockGame(gameID)
 	if err != nil {
-		return "", mapRepoErr(err)
+		return nil, nil, mapRepoErr(err)
 	}
-	return s.access.RotateCode(ctx, t.CompetitionID, teamID)
+	st, err := r.LockStage(stageID)
+	if err != nil {
+		return nil, nil, mapRepoErr(err)
+	}
+	if st.GameID != g.ID {
+		return nil, nil, ErrNotFound
+	}
+	return g, st, nil
 }
 
-// ---- etap grupları
+// addableSession oturum lobby/revealed/scoreboard iken (E14) açık oturumu döner; aksi hâlde stage_not_editable.
+func addableSession(r *repository.Repo, gameID uuid.UUID) (*models.GameSession, error) {
+	s, err := r.FindOpenSession(gameID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, ErrStageNotEditable
+	}
+	if err != nil {
+		return nil, err
+	}
+	switch s.Status {
+	case models.StatusLobby, models.StatusRevealed, models.StatusScoreboard:
+		return s, nil
+	}
+	return nil, ErrStageNotEditable
+}
 
-// ListStageTeams etabın grup kayıtlarını gruplarıyla döner.
-func (s *Studio) ListStageTeams(ctx context.Context, stageID uuid.UUID) ([]StageTeamView, error) {
+// AddGameTeam hazır grubu açık hazır grup oyununa kopyalar ve güncel etabın sonuna ekler
+// (POST /host/game/teams; E14).
+func (s *Studio) AddGameTeam(ctx context.Context, gameID, quizTeamID uuid.UUID) (*models.GameTeam, error) {
+	var out *models.GameTeam
+	err := s.store.InTx(ctx, func(r *repository.Repo) error {
+		out = nil
+		g, err := r.LockGame(gameID)
+		if err != nil {
+			return mapRepoErr(err)
+		}
+		if g.Status != models.GameOpen {
+			return ErrGameFinished
+		}
+		if g.JoinMode != models.JoinTeams {
+			return ErrValidation
+		}
+		qt, err := r.FindQuizTeam(quizTeamID)
+		if errors.Is(err, repository.ErrNotFound) || (err == nil && qt.QuizID != g.QuizID) {
+			return ErrValidation
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := r.FindGameTeamBySource(g.ID, qt.ID); err == nil {
+			return ErrTeamAlreadyInGame
+		} else if !errors.Is(err, repository.ErrNotFound) {
+			return err
+		}
+		n, err := r.CountGameTeams(g.ID)
+		if err != nil {
+			return err
+		}
+		if n >= maxTeamsPerGame {
+			return ErrTeamLimit
+		}
+		sess, err := addableSession(r, g.ID)
+		if err != nil {
+			return err
+		}
+		if _, err := r.LockStage(sess.StageID); err != nil {
+			return mapRepoErr(err)
+		}
+		members, err := stageMembers(r, sess.StageID)
+		if err != nil {
+			return err
+		}
+		ids := stageIdentities(members, uuid.Nil)
+		if len(ids) >= maxTeamsPerStage {
+			return ErrStageTeamLimit
+		}
+		if err := identityClash(ids, identity{qt.Color, qt.Shape, qt.Fill}); err != nil {
+			return err
+		}
+		now := s.clock.Now()
+		src := qt.ID
+		t := &models.GameTeam{GameID: g.ID, QuizTeamID: &src, Name: qt.Name, Color: qt.Color, Shape: qt.Shape, Fill: qt.Fill,
+			LogoAssetID: qt.LogoAssetID, CreatedAt: now, UpdatedAt: now}
+		if err := r.CreateGameTeam(t); err != nil {
+			return fmt.Errorf("create game team: %w", err)
+		}
+		if _, err := r.AddStageTeamIfAbsent(sess.StageID, t.ID, models.EntryManual, now); err != nil {
+			return err
+		}
+		out = t
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	s.revoker.ContentChanged(gameID)
+	return out, nil
+}
+
+// RemoveGameTeam grubu oyundan çıkarır (DELETE /host/game/teams/:teamId; PC §3.6): cevap/puan geçmişi
+// yoksa grup silinir (açık girişte ad serbest kalır); varsa güncel etapta withdrawn yapılır. Her iki
+// durumda grubun cihazları iptal edilir. deleted true ise satır silinmiştir.
+func (s *Studio) RemoveGameTeam(ctx context.Context, gameID, teamID uuid.UUID, reason string) (bool, error) {
+	reason = strings.TrimSpace(reason)
+	if reason != "" && !validReason(reason) {
+		return false, ErrValidation
+	}
+	deleted := false
+	err := s.store.InTx(ctx, func(r *repository.Repo) error {
+		deleted = false
+		if _, err := r.LockGame(gameID); err != nil {
+			return mapRepoErr(err)
+		}
+		if _, err := teamInGame(r, gameID, teamID); err != nil {
+			return err
+		}
+		ok, err := deleteTeamIfNoHistory(r, teamID)
+		if err != nil || ok {
+			deleted = ok
+			return err
+		}
+		now := s.clock.Now()
+		if err := r.RevokeTeamDevices(teamID, now); err != nil {
+			return err
+		}
+		rows, err := r.ListTeamStageTeams(teamID)
+		if err != nil {
+			return err
+		}
+		stageIDs := make([]uuid.UUID, len(rows))
+		for i, row := range rows {
+			stageIDs[i] = row.StageID
+		}
+		if err := r.LockStages(stageIDs); err != nil {
+			return err
+		}
+		by := models.ActorHost
+		for _, row := range rows {
+			if row.Status != models.StageTeamActive {
+				continue
+			}
+			st, err := r.FindStage(row.StageID)
+			if err != nil {
+				return err
+			}
+			if st.Status == models.StageCompleted {
+				continue
+			}
+			if err := r.UpdateStageTeam(row.ID, map[string]any{"status": models.StageTeamWithdrawn, "withdrawn_at": now,
+				"withdraw_reason": optional(reason), "withdrawn_by": by, "updated_at": now}); err != nil {
+				return fmt.Errorf("withdraw stage team: %w", err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return false, err
+	}
+	s.revoker.RevokeTeam(teamID)
+	s.revoker.ContentChanged(gameID)
+	return deleted, nil
+}
+
+// ListStageTeams oyunun etabının grup kayıtlarını gruplarıyla döner; etap başka oyundaysa ErrNotFound.
+func (s *Studio) ListStageTeams(ctx context.Context, gameID, stageID uuid.UUID) ([]StageTeamView, error) {
 	r := s.store.Repo(ctx)
-	if _, err := r.FindStage(stageID); err != nil {
+	st, err := r.FindStage(stageID)
+	if err != nil {
 		return nil, mapRepoErr(err)
+	}
+	if st.GameID != gameID {
+		return nil, ErrNotFound
 	}
 	return stageMembers(r, stageID)
 }
 
-// SetStageTeams etabın grup listesini verilen sıraya göre yazar (PC §8.4).
+// SetStageTeams etabın grup listesini verilen sıraya göre yazar (PUT /host/game/stages/:id/teams).
 //
 // Etapta açık oturum yoksa ve etap pending ise liste tam değiştirilir; önceki etaptan gelen
 // (entry=advanced) kayıtlar listede kalmalıdır. Açık oturum varsa yalnızca lobby/revealed/scoreboard
-// durumunda ve yalnızca ekleme yönünde (mevcut kayıtlar listede kalır, sırası değişmez) izin verilir.
-// Diğer durumlarda 409 stage_not_editable. withdrawn kayıtlar dokunulmaz kalır ve listede olamaz.
-func (s *Studio) SetStageTeams(ctx context.Context, stageID uuid.UUID, teamIDs []uuid.UUID) ([]StageTeamView, string, error) {
+// durumunda ve yalnızca ekleme yönünde izin verilir. Diğer durumlarda 409 stage_not_editable.
+// withdrawn kayıtlar dokunulmaz kalır ve listede olamaz.
+func (s *Studio) SetStageTeams(ctx context.Context, gameID, stageID uuid.UUID, teamIDs []uuid.UUID) ([]StageTeamView, error) {
 	var out []StageTeamView
-	var compID uuid.UUID
-	var status string
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
-		st0, err := r.FindStage(stageID)
+		_, stage, err := lockGameStage(r, gameID, stageID)
 		if err != nil {
-			return mapRepoErr(err)
+			return err
 		}
-		c, err := r.LockCompetition(st0.CompetitionID)
-		if err != nil {
-			return mapRepoErr(err)
-		}
-		stage, err := r.LockStage(stageID)
-		if err != nil {
-			return mapRepoErr(err)
-		}
-		compID, status = c.ID, c.Status
 		if hasDuplicate(teamIDs) {
 			return ErrValidation
 		}
-		open, err := r.FindOpenSessionOfStage(stageID)
-		hasOpen := err == nil
+		open, err := r.FindOpenSession(gameID)
+		hasOpen := err == nil && open.StageID == stageID
 		if err != nil && !errors.Is(err, repository.ErrNotFound) {
 			return err
 		}
@@ -579,23 +736,21 @@ func (s *Studio) SetStageTeams(ctx context.Context, stageID uuid.UUID, teamIDs [
 		if len(teams) != len(teamIDs) {
 			return ErrValidation
 		}
-		byID := make(map[uuid.UUID]models.Team, len(teams))
+		byID := make(map[uuid.UUID]models.GameTeam, len(teams))
 		for _, t := range teams {
-			if t.CompetitionID != compID {
+			if t.GameID != gameID {
 				return ErrValidation
 			}
 			byID[t.ID] = t
 		}
-		colors, shapes := map[string]bool{}, map[string]bool{}
+		var seen []identity
 		for _, id := range teamIDs {
 			t := byID[id]
-			if colors[t.Color] {
-				return ErrTeamColorTaken
+			ident := identity{t.Color, t.Shape, t.Fill}
+			if err := identityClash(seen, ident); err != nil {
+				return err
 			}
-			if shapes[t.Shape+"/"+t.Fill] {
-				return ErrTeamShapeTaken
-			}
-			colors[t.Color], shapes[t.Shape+"/"+t.Fill] = true, true
+			seen = append(seen, ident)
 		}
 
 		// Uygula: önce kaldırılanlar, sonra kalanların konumu, en son yeni kayıtlar.
@@ -644,58 +799,33 @@ func (s *Studio) SetStageTeams(ctx context.Context, stageID uuid.UUID, teamIDs [
 		if err := r.InsertStageTeams(fresh); err != nil {
 			return err
 		}
-		if err := touchContent(r, compID, now, &status); err != nil {
-			return err
-		}
 		out, err = stageMembers(r, stageID)
 		return err
 	})
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	s.contentChanged(compID, status)
-	return out, status, nil
+	s.revoker.ContentChanged(gameID)
+	return out, nil
 }
 
-// WithdrawTeam grubu etaptan çeker (PC §8.4, E15; geri alma yok, S19). Satır silinmez: status
-// `withdrawn`; `withdrawn_at`, `withdraw_reason` ve çeken rol (`withdrawn_by`: scope doluysa host,
-// değilse admin) kalıcı denetim izi olarak yazılır. Grup sıralamaya ve ilerlemeye girmez, cevap
-// yetkisi biter (403 team_not_in_stage) ve puanlamada cevabı sayılmaz. Etap tamamlanmışsa 409
-// stage_finalized. Zaten çekilmişse idempotent (ilk kayıt korunur). scope doluysa (host) etap o
-// yarışmaya ait olmalıdır, yoksa 404.
-//
-// Yarışma durumu (PC §3.3): withdraw yalnızca readiness'ı bozuyorsa (`ready` yarışmada ilk etapta
-// etkin grup 2'nin altına inerse) `draft`'a düşürür; aksi hâlde durum ve updated_at değişmez. İkinci
-// dönüş değeri yarışmanın son durumudur.
-func (s *Studio) WithdrawTeam(ctx context.Context, stageID, teamID uuid.UUID, reason string, scope *uuid.UUID) (*models.StageTeam, string, error) {
+// WithdrawTeam grubu etaptan çeker (PC §3.7, E15; geri alma yok, S19). Satır silinmez: status
+// `withdrawn`; `withdrawn_at`, `withdraw_reason` ve `withdrawn_by` (host) kalıcı denetim izidir.
+// Etap tamamlanmışsa 409 stage_finalized; zaten çekilmişse ilk kayıt döner (idempotent).
+func (s *Studio) WithdrawTeam(ctx context.Context, gameID, stageID, teamID uuid.UUID, reason string) (*models.StageTeam, error) {
 	reason = strings.TrimSpace(reason)
 	if !validReason(reason) {
-		return nil, "", ErrValidation
+		return nil, ErrValidation
 	}
-	by := models.ActorAdmin
-	if scope != nil {
-		by = models.ActorHost
-	}
+	by := models.ActorHost
 	var out models.StageTeam
-	var compID uuid.UUID
-	var status string
+	changed := false
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
-		st0, err := r.FindStage(stageID)
+		changed = false
+		_, stage, err := lockGameStage(r, gameID, stageID)
 		if err != nil {
-			return mapRepoErr(err)
+			return err
 		}
-		if scope != nil && st0.CompetitionID != *scope {
-			return ErrNotFound
-		}
-		c, err := r.LockCompetition(st0.CompetitionID)
-		if err != nil {
-			return mapRepoErr(err)
-		}
-		stage, err := r.LockStage(stageID)
-		if err != nil {
-			return mapRepoErr(err)
-		}
-		compID, status = c.ID, c.Status
 		row, err := r.FindStageTeam(stageID, teamID)
 		if err != nil {
 			return mapRepoErr(err)
@@ -713,21 +843,14 @@ func (s *Studio) WithdrawTeam(ctx context.Context, stageID, teamID uuid.UUID, re
 			return fmt.Errorf("withdraw stage team: %w", err)
 		}
 		out.Status, out.WithdrawnAt, out.WithdrawReason, out.WithdrawnBy, out.UpdatedAt = models.StageTeamWithdrawn, &now, &reason, &by, now
-		if c.Status != models.CompetitionReady {
-			return nil
-		}
-		rep, err := computeReadiness(r, c)
-		if err != nil {
-			return err
-		}
-		if rep.Ready {
-			return nil
-		}
-		return touchContent(r, compID, now, &status)
+		changed = true
+		return nil
 	})
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	s.contentChanged(compID, status)
-	return &out, status, nil
+	if changed {
+		s.revoker.ContentChanged(gameID)
+	}
+	return &out, nil
 }

@@ -1,9 +1,7 @@
 package controllers
 
 import (
-	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/dto"
@@ -25,24 +23,34 @@ func registerHost(api *gin.RouterGroup, reg *registrar, d Deps, st *stateBuilder
 	h := &hostController{d: d, st: st}
 	g := api.Group("/host")
 
-	// PIN girişi: IP başına dakikada 10 istek; yarışma başına kilit serviste (PC §9.3, §9.5).
-	reg.add(g, http.MethodPost, "/sessions", AuthPublic, middleware.NoStore(),
-		middleware.RateLimit(d.Limiter, middleware.ByIP("hostpin"), 10.0/60.0, 10), h.login)
-
-	reg.add(g, http.MethodGet, "/competitions/:id/public", AuthPublic, middleware.NoStore(),
-		middleware.RateLimit(d.Limiter, middleware.ByIP("hostpub"), 30.0/60.0, 30), h.publicInfo)
+	// Telefon eşleştirme: bileti host token'ına çevirir (IP başına 10/dk, PC §9.5).
+	reg.add(g, http.MethodPost, "/pair", AuthPublic, middleware.NoStore(),
+		middleware.RateLimit(d.Limiter, middleware.ByIP("pair"), 10.0/60.0, 10), h.pair)
 
 	auth := g.Group("", middleware.NoStore(), middleware.RequireHost(d.Access))
 	act := middleware.RateLimit(d.Limiter, middleware.ByPrincipal("hostact"), 20, 20)
 	state := middleware.RateLimit(d.Limiter, middleware.ByPrincipal("state"), 20, 20)
+	tickets := middleware.RateLimit(d.Limiter, middleware.ByPrincipal("ticket"), 10.0/60.0, 10)
 
+	reg.add(auth, http.MethodGet, "/sessions", AuthHost, state, h.listSessions)
 	reg.add(auth, http.MethodDelete, "/sessions/current", AuthHost, h.logout)
-	reg.add(auth, http.MethodGet, "/competition", AuthHost, state, h.competition)
-	// GEÇİCİ: admin JWT gelince admin ucu `/competitions/:id/teams` esastır; bu uç yazdırma kolaylığı olarak
-	// kalır ya da kaldırılır (PC §8.9). Katılım kodu taşır: yalnızca host, no-store, log'a girmez.
-	reg.add(auth, http.MethodGet, "/team-cards", AuthHost, state, h.teamCards)
+	reg.add(auth, http.MethodDelete, "/sessions/:hsId", AuthHost, act, h.revokeSession)
+	reg.add(auth, http.MethodPost, "/pairing-tickets", AuthHost, tickets, h.pairingTicket)
+	reg.add(auth, http.MethodPost, "/display-tickets", AuthHost, tickets, h.displayTicket)
+	reg.add(auth, http.MethodGet, "/display-sessions", AuthHost, state, h.listDisplays)
+	reg.add(auth, http.MethodDelete, "/display-sessions/:id", AuthHost, act, h.revokeDisplay)
+
+	reg.add(auth, http.MethodGet, "/game", AuthHost, state, h.game)
 	reg.add(auth, http.MethodGet, "/game/state", AuthHost, state, h.state)
 	reg.add(auth, http.MethodPost, "/game/sessions", AuthHost, act, h.createSession)
+
+	reg.add(auth, http.MethodPost, "/game/teams", AuthHost, act, h.addTeam)
+	reg.add(auth, http.MethodDelete, "/game/teams/:teamId", AuthHost, act, h.removeTeam)
+	reg.add(auth, http.MethodGet, "/game/teams/:teamId/devices", AuthHost, state, h.listDevices)
+	reg.add(auth, http.MethodDelete, "/game/teams/:teamId/devices/:deviceId", AuthHost, act, h.revokeDevice)
+	reg.add(auth, http.MethodGet, "/game/stages/:stageId/teams", AuthHost, state, h.listStageTeams)
+	reg.add(auth, http.MethodPut, "/game/stages/:stageId/teams", AuthHost, act, h.setStageTeams)
+	reg.add(auth, http.MethodPost, "/game/stages/:stageId/teams/:teamId/withdraw", AuthHost, act, h.withdraw)
 
 	game := auth.Group("/game/:sid", h.scope)
 	reg.add(game, http.MethodPost, "/actions/:action", AuthHost, act, h.action)
@@ -52,27 +60,16 @@ func registerHost(api *gin.RouterGroup, reg *registrar, d Deps, st *stateBuilder
 	reg.add(game, http.MethodPost, "/score-adjustments", AuthHost, act, h.scoreAdjust)
 	reg.add(game, http.MethodPost, "/score-events/:eventId/reverse", AuthHost, act, h.reverse)
 	reg.add(game, http.MethodGet, "/score-events", AuthHost, state, h.scoreEvents)
-
-	reg.add(auth, http.MethodPost, "/teams/:id/rotate-code", AuthHost, act, h.rotateCode)
-	reg.add(auth, http.MethodGet, "/display-keys", AuthHost, h.listDisplayKeys)
-	reg.add(auth, http.MethodPost, "/display-keys", AuthHost, act, h.createDisplayKey)
-	reg.add(auth, http.MethodDelete, "/display-keys/:keyId", AuthHost, act, h.revokeDisplayKey)
-
-	// PC §8.4: cihaz listesi/iptali admin ve host'a açıktır (RequireAdminOrHost). Host kendi yarışmasının
-	// grubuna, admin her gruba erişir.
-	teams := api.Group("/teams", middleware.NoStore(), adminOrHost(d))
-	reg.add(teams, http.MethodGet, "/:id/devices", AuthAdminHost, h.listDevices)
-	reg.add(teams, http.MethodDelete, "/:id/devices/:deviceId", AuthAdminHost, act, h.revokeDevice)
 }
 
-// scope :sid oturumunun host token'ının yarışmasına ait olduğunu doğrular; değilse 404 (varlık sızdırılmaz).
+// scope :sid oturumunun host token'ının oyununa ait olduğunu doğrular; değilse 404 (varlık sızdırılmaz).
 func (h *hostController) scope(c *gin.Context) {
 	sid, err := uuid.Parse(c.Param("sid"))
 	if err != nil {
 		c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"success": false, "error": "not_found"})
 		return
 	}
-	comp, err := h.d.Game.SessionCompetitionID(c.Request.Context(), sid)
+	gameID, err := h.d.Game.SessionGameID(c.Request.Context(), sid)
 	if err != nil {
 		if services.Code(err) == "not_found" {
 			c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"success": false, "error": "not_found"})
@@ -82,7 +79,7 @@ func (h *hostController) scope(c *gin.Context) {
 		c.Abort()
 		return
 	}
-	if comp != middleware.HostFrom(c).CompetitionID {
+	if gameID != middleware.HostFrom(c).GameID {
 		c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"success": false, "error": "not_found"})
 		return
 	}
@@ -96,47 +93,147 @@ func sessionID(c *gin.Context) uuid.UUID {
 	return id
 }
 
-// ---- giriş / çıkış
+// ---- host oturumları, eşleştirme ve display biletleri (PC §8.8)
 
-type loginBody struct {
-	CompetitionID uuid.UUID `json:"competition_id"`
-	PIN           string    `json:"pin"`
-	Label         string    `json:"label"`
+type pairBody struct {
+	Ticket string `json:"ticket"`
+	Label  string `json:"label"`
 }
 
-type loginResponse struct {
-	HostToken string    `json:"host_token"`
-	ExpiresAt time.Time `json:"expires_at"`
-}
-
-// login POST /host/sessions. PIN hiçbir yerde loglanmaz.
-func (h *hostController) login(c *gin.Context) {
-	var body loginBody
+// pair POST /host/pair → {host_token, expires_at, game_id}. Bilet hiçbir yerde loglanmaz.
+func (h *hostController) pair(c *gin.Context) {
+	var body pairBody
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	if body.CompetitionID == uuid.Nil || len(body.Label) > 200 || len(body.PIN) < 6 || len(body.PIN) > 8 {
+	if len(body.Ticket) > 128 || len(body.Label) > 200 {
 		invalid(c)
 		return
 	}
-	for _, r := range body.PIN {
-		if r < '0' || r > '9' {
-			invalid(c)
-			return
-		}
-	}
-	res, err := h.d.Access.HostLogin(c.Request.Context(), services.HostLoginRequest{CompetitionID: body.CompetitionID,
-		PIN: body.PIN, Label: body.Label, IP: c.ClientIP(), UserAgent: c.GetHeader("User-Agent")})
+	res, err := h.d.Access.PairHost(c.Request.Context(), body.Ticket, body.Label, clientOf(c))
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusCreated, loginResponse{HostToken: res.Token, ExpiresAt: res.ExpiresAt})
+	Respond(c, http.StatusCreated, gin.H{"host_token": res.Token, "expires_at": res.ExpiresAt, "game_id": res.GameID})
 }
 
 // logout DELETE /host/sessions/current.
 func (h *hostController) logout(c *gin.Context) {
-	if err := h.d.Access.RevokeHostSession(c.Request.Context(), middleware.HostFrom(c).SessionID); err != nil {
+	if err := h.d.Access.RevokeHostSession(c.Request.Context(), middleware.HostFrom(c)); err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{})
+}
+
+type hostDeviceDTO struct {
+	ID         uuid.UUID `json:"id"`
+	Label      string    `json:"label"`
+	Origin     string    `json:"origin"`
+	Connected  bool      `json:"connected"`
+	IsSelf     bool      `json:"is_self"`
+	LastSeenAt time.Time `json:"last_seen_at"`
+}
+
+// listSessions GET /host/sessions: oyunun geçerli host cihazları.
+func (h *hostController) listSessions(c *gin.Context) {
+	p := middleware.HostFrom(c)
+	hs, err := h.d.Access.ListHostSessions(c.Request.Context(), p.GameID)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	out := make([]hostDeviceDTO, 0, len(hs))
+	for _, s := range hs {
+		out = append(out, hostDeviceDTO{ID: s.ID, Label: deref(s.Label), Origin: s.Origin,
+			Connected: h.d.Presence.HostSessionConnected(s.ID), IsSelf: s.ID == p.SessionID, LastSeenAt: s.LastSeenAt})
+	}
+	Respond(c, http.StatusOK, out)
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// revokeSession DELETE /host/sessions/:hsId: aynı oyunun başka bir host cihazını çıkarır.
+func (h *hostController) revokeSession(c *gin.Context) {
+	id, ok := pathUUID(c, "hsId")
+	if !ok {
+		return
+	}
+	if err := h.d.Access.RevokeGameHostSession(c.Request.Context(), middleware.HostFrom(c).GameID, id); err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{})
+}
+
+// pairingTicket POST /host/pairing-tickets → {ticket, pair_url, expires_at}.
+func (h *hostController) pairingTicket(c *gin.Context) {
+	if !bindJSON(c, &struct{}{}, true) {
+		return
+	}
+	res, err := h.d.Access.CreateTicket(c.Request.Context(), middleware.HostFrom(c), models.TicketHostPair, "")
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusCreated, gin.H{"ticket": res.Ticket, "expires_at": res.ExpiresAt,
+		"pair_url": publicOrigin(c, h.d) + "/host/pair#t=" + res.Ticket})
+}
+
+// displayTicket POST /host/display-tickets {label?} → {ticket, display_url, expires_at}.
+func (h *hostController) displayTicket(c *gin.Context) {
+	var body labelBody
+	if !bindJSON(c, &body, true) {
+		return
+	}
+	if len(body.Label) > 200 {
+		invalid(c)
+		return
+	}
+	res, err := h.d.Access.CreateTicket(c.Request.Context(), middleware.HostFrom(c), models.TicketDisplay, body.Label)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusCreated, gin.H{"ticket": res.Ticket, "expires_at": res.ExpiresAt,
+		"display_url": publicOrigin(c, h.d) + "/display#t=" + res.Ticket})
+}
+
+type displaySessionDTO struct {
+	ID         uuid.UUID  `json:"id"`
+	Label      *string    `json:"label"`
+	Connected  bool       `json:"connected"`
+	LastSeenAt *time.Time `json:"last_seen_at"`
+}
+
+// listDisplays GET /host/display-sessions.
+func (h *hostController) listDisplays(c *gin.Context) {
+	ds, err := h.d.Access.ListDisplaySessions(c.Request.Context(), middleware.HostFrom(c).GameID)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	out := make([]displaySessionDTO, 0, len(ds))
+	for _, d := range ds {
+		out = append(out, displaySessionDTO{ID: d.ID, Label: d.Label, Connected: h.d.Presence.DisplaySessionConnected(d.ID),
+			LastSeenAt: d.LastSeenAt})
+	}
+	Respond(c, http.StatusOK, out)
+}
+
+// revokeDisplay DELETE /host/display-sessions/:id.
+func (h *hostController) revokeDisplay(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	if err := h.d.Access.RevokeDisplaySession(c.Request.Context(), middleware.HostFrom(c).GameID, id); err != nil {
 		Fail(c, err)
 		return
 	}
@@ -145,19 +242,19 @@ func (h *hostController) logout(c *gin.Context) {
 
 // ---- durum
 
-// state GET /host/game/state: açık oturum yoksa {session: null}.
+// state GET /host/game/state: açık oturum yoksa session null (oyun ve cihaz bilgisi yine döner).
 func (h *hostController) state(c *gin.Context) {
 	p := middleware.HostFrom(c)
-	s, err := h.d.Game.OpenSession(c.Request.Context(), p.CompetitionID)
+	s, err := h.d.Game.OpenSession(c.Request.Context(), p.GameID)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	if s == nil {
-		Respond(c, http.StatusOK, gin.H{"session": nil, "server_now": h.d.Game.Now()})
-		return
+	sid := uuid.Nil
+	if s != nil {
+		sid = s.ID
 	}
-	state, err := h.st.host(c.Request.Context(), s.ID)
+	state, err := h.st.host(c.Request.Context(), p, sid, publicOrigin(c, h.d))
 	if err != nil {
 		Fail(c, err)
 		return
@@ -165,10 +262,10 @@ func (h *hostController) state(c *gin.Context) {
 	Respond(c, http.StatusOK, state)
 }
 
-// competition GET /host/competition → {competition, stages, teams, open_session_id?} (PC §8.9).
-func (h *hostController) competition(c *gin.Context) {
+// game GET /host/game → {game, stages, teams, open_session_id} (PC §8.9).
+func (h *hostController) game(c *gin.Context) {
 	ctx := c.Request.Context()
-	o, err := h.d.Game.CompetitionOverview(ctx, middleware.HostFrom(c).CompetitionID)
+	o, err := h.d.Game.GameOverview(ctx, middleware.HostFrom(c).GameID)
 	if err != nil {
 		Fail(c, err)
 		return
@@ -184,7 +281,7 @@ func (h *hostController) competition(c *gin.Context) {
 		Fail(c, err)
 		return
 	}
-	loc := o.Competition.DefaultLocale
+	loc := o.Game.DefaultLocale
 	stages := make([]gin.H, 0, len(o.Stages))
 	for _, st := range o.Stages {
 		stages = append(stages, gin.H{"id": st.ID, "title": dto.ResolveText(st.Title, loc, loc), "status": st.Status,
@@ -200,34 +297,13 @@ func (h *hostController) competition(c *gin.Context) {
 		}
 		teams = append(teams, tm)
 	}
-	out := gin.H{"competition": gin.H{"id": o.Competition.ID, "title": dto.ResolveText(o.Competition.Title, loc, loc),
-		"default_locale": loc, "content_locales": o.Competition.ContentLocales, "answer_mode": o.Competition.AnswerMode,
-		"status": o.Competition.Status}, "stages": stages, "teams": teams, "open_session_id": o.OpenSessionID}
-	Respond(c, http.StatusOK, out)
-}
-
-// teamCards GET /host/team-cards → [{id, number, name, color, shape, fill, join_code}] (PC §8.9).
-func (h *hostController) teamCards(c *gin.Context) {
-	ctx := c.Request.Context()
-	p := middleware.HostFrom(c)
-	o, err := h.d.Game.CompetitionOverview(ctx, p.CompetitionID)
-	if err != nil {
-		Fail(c, err)
-		return
+	g := gin.H{"id": o.Game.ID, "title": dto.ResolveText(o.Game.Title, loc, loc), "join_mode": o.Game.JoinMode,
+		"status": o.Game.Status, "default_locale": loc, "content_locales": o.Game.ContentLocales, "answer_mode": o.Game.AnswerMode}
+	if o.Game.PIN != nil {
+		g["pin"] = *o.Game.PIN
+		g["join_url"] = dto.JoinURL(publicOrigin(c, h.d), *o.Game.PIN)
 	}
-	cards, err := h.d.Game.TeamCards(ctx, p.CompetitionID)
-	if err != nil {
-		Fail(c, err)
-		return
-	}
-	loc := o.Competition.DefaultLocale
-	out := make([]gin.H, 0, len(cards))
-	for _, tc := range cards {
-		t := tc.Team
-		out = append(out, gin.H{"id": t.ID, "number": tc.Number, "name": dto.ResolveText(t.Name, loc, loc),
-			"color": t.Color, "shape": t.Shape, "fill": t.Fill, "join_code": tc.JoinCode})
-	}
-	Respond(c, http.StatusOK, out)
+	Respond(c, http.StatusOK, gin.H{"game": g, "stages": stages, "teams": teams, "open_session_id": o.OpenSessionID})
 }
 
 type createSessionBody struct {
@@ -251,13 +327,13 @@ func (h *hostController) createSession(c *gin.Context) {
 	}
 	p := middleware.HostFrom(c)
 	hid := p.SessionID
-	s, replayed, err := h.d.Game.CreateSession(c.Request.Context(), services.CreateSessionRequest{CompetitionID: p.CompetitionID,
+	s, replayed, err := h.d.Game.CreateSession(c.Request.Context(), services.CreateSessionRequest{GameID: p.GameID,
 		StageID: body.StageID, RequestID: rid, HostSessionID: &hid})
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	state, err := h.st.host(c.Request.Context(), s.ID)
+	state, err := h.st.host(c.Request.Context(), p, s.ID, publicOrigin(c, h.d))
 	if err != nil {
 		Fail(c, err)
 		return
@@ -335,12 +411,12 @@ func (h *hostController) action(c *gin.Context) {
 		Fail(c, err)
 		return
 	}
-	state, err := h.st.host(c.Request.Context(), sid)
+	state, err := h.st.host(c.Request.Context(), middleware.HostFrom(c), sid, publicOrigin(c, h.d))
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusOK, dto.ActionResponse{Applied: res.Applied, State: state})
+	Respond(c, http.StatusOK, dto.NewActionResponse(res.Applied, state))
 }
 
 // ---- cevaplar
@@ -524,20 +600,46 @@ func (h *hostController) scoreEvents(c *gin.Context) {
 	Respond(c, http.StatusOK, out)
 }
 
-// ---- grup kodu, cihazlar, display anahtarları
+// ---- oyun grupları ve etap grupları (PC §8.4)
 
-// rotateCode POST /host/teams/:id/rotate-code → {join_code}; cihazlar iptal edilir.
-func (h *hostController) rotateCode(c *gin.Context) {
-	teamID, ok := pathUUID(c, "id")
-	if !ok {
+// addTeam POST /host/game/teams {quiz_team_id} → game_team, 201.
+func (h *hostController) addTeam(c *gin.Context) {
+	var body struct {
+		QuizTeamID uuid.UUID `json:"quiz_team_id"`
+	}
+	if !bindJSON(c, &body, false) {
 		return
 	}
-	code, err := h.d.Access.RotateCode(c.Request.Context(), middleware.HostFrom(c).CompetitionID, teamID)
+	if body.QuizTeamID == uuid.Nil {
+		invalid(c)
+		return
+	}
+	t, err := h.d.Studio.AddGameTeam(c.Request.Context(), middleware.HostFrom(c).GameID, body.QuizTeamID)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusOK, gin.H{"join_code": code})
+	Respond(c, http.StatusCreated, toGameTeamDTO(*t))
+}
+
+// removeTeam DELETE /host/game/teams/:teamId {reason?} → {deleted}.
+func (h *hostController) removeTeam(c *gin.Context) {
+	teamID, ok := pathUUID(c, "teamId")
+	if !ok {
+		return
+	}
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	if !bindJSON(c, &body, true) {
+		return
+	}
+	deleted, err := h.d.Studio.RemoveGameTeam(c.Request.Context(), middleware.HostFrom(c).GameID, teamID, body.Reason)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{"deleted": deleted})
 }
 
 type deviceDTO struct {
@@ -546,31 +648,13 @@ type deviceDTO struct {
 	LastSeenAt time.Time `json:"last_seen_at"`
 }
 
-// deviceScope cihaz uçlarının yarışma kapsamını döner: host için kendi yarışması, admin için grubun
-// yarışması (grup yoksa 404).
-func (h *hostController) deviceScope(c *gin.Context, teamID uuid.UUID) (uuid.UUID, bool) {
-	if p := middleware.HostFrom(c); p != nil {
-		return p.CompetitionID, true
-	}
-	comp, err := h.d.Access.TeamCompetitionID(c.Request.Context(), teamID)
-	if err != nil {
-		Fail(c, err)
-		return uuid.Nil, false
-	}
-	return comp, true
-}
-
-// listDevices GET /teams/:id/devices.
+// listDevices GET /host/game/teams/:teamId/devices.
 func (h *hostController) listDevices(c *gin.Context) {
-	teamID, ok := pathUUID(c, "id")
+	teamID, ok := pathUUID(c, "teamId")
 	if !ok {
 		return
 	}
-	comp, ok := h.deviceScope(c, teamID)
-	if !ok {
-		return
-	}
-	ds, err := h.d.Access.ListDevices(c.Request.Context(), comp, teamID)
+	ds, err := h.d.Access.ListDevices(c.Request.Context(), middleware.HostFrom(c).GameID, teamID)
 	if err != nil {
 		Fail(c, err)
 		return
@@ -582,9 +666,9 @@ func (h *hostController) listDevices(c *gin.Context) {
 	Respond(c, http.StatusOK, out)
 }
 
-// revokeDevice DELETE /teams/:id/devices/:deviceId.
+// revokeDevice DELETE /host/game/teams/:teamId/devices/:deviceId.
 func (h *hostController) revokeDevice(c *gin.Context) {
-	teamID, ok := pathUUID(c, "id")
+	teamID, ok := pathUUID(c, "teamId")
 	if !ok {
 		return
 	}
@@ -592,109 +676,67 @@ func (h *hostController) revokeDevice(c *gin.Context) {
 	if !ok {
 		return
 	}
-	comp, ok := h.deviceScope(c, teamID)
-	if !ok {
-		return
-	}
-	if err := h.d.Access.RevokeDevice(c.Request.Context(), comp, teamID, deviceID); err != nil {
+	if err := h.d.Access.RevokeDevice(c.Request.Context(), middleware.HostFrom(c).GameID, teamID, deviceID); err != nil {
 		Fail(c, err)
 		return
 	}
 	Respond(c, http.StatusOK, gin.H{})
 }
 
-type displayKeyBody struct {
-	Label string `json:"label"`
-}
-
-type displayKeyResponse struct {
-	ID         uuid.UUID `json:"id"`
-	Key        string    `json:"key"`
-	DisplayURL string    `json:"display_url"`
-}
-
-// createDisplayKey POST /host/display-keys → 201 {id, key, display_url}; ham anahtar yalnızca burada döner.
-func (h *hostController) createDisplayKey(c *gin.Context) {
-	var body displayKeyBody
-	if !bindJSON(c, &body, true) {
-		return
-	}
-	if len(body.Label) > 200 {
-		invalid(c)
-		return
-	}
-	p := middleware.HostFrom(c)
-	hid := p.SessionID
-	res, err := h.d.Access.CreateDisplayKey(c.Request.Context(), p.CompetitionID, body.Label, models.ActorHost, &hid)
-	if err != nil {
-		Fail(c, err)
-		return
-	}
-	scheme := "https"
-	if strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "http") {
-		scheme = "http"
-	}
-	Respond(c, http.StatusCreated, displayKeyResponse{ID: res.ID, Key: res.Key,
-		DisplayURL: fmt.Sprintf("%s://%s/display#k=%s", scheme, c.Request.Host, res.Key)})
-}
-
-type displayKeyDTO struct {
-	ID         uuid.UUID  `json:"id"`
-	Label      *string    `json:"label"`
-	CreatedAt  time.Time  `json:"created_at"`
-	LastSeenAt *time.Time `json:"last_seen_at"`
-}
-
-// listDisplayKeys GET /host/display-keys.
-func (h *hostController) listDisplayKeys(c *gin.Context) {
-	ks, err := h.d.Access.ListDisplayKeys(c.Request.Context(), middleware.HostFrom(c).CompetitionID)
-	if err != nil {
-		Fail(c, err)
-		return
-	}
-	out := make([]displayKeyDTO, 0, len(ks))
-	for _, k := range ks {
-		out = append(out, displayKeyDTO{ID: k.ID, Label: k.Label, CreatedAt: k.CreatedAt, LastSeenAt: k.LastSeenAt})
-	}
-	Respond(c, http.StatusOK, out)
-}
-
-// revokeDisplayKey DELETE /host/display-keys/:keyId.
-func (h *hostController) revokeDisplayKey(c *gin.Context) {
-	keyID, ok := pathUUID(c, "keyId")
+// listStageTeams GET /host/game/stages/:stageId/teams.
+func (h *hostController) listStageTeams(c *gin.Context) {
+	stageID, ok := pathUUID(c, "stageId")
 	if !ok {
 		return
 	}
-	if err := h.d.Access.RevokeDisplayKey(c.Request.Context(), middleware.HostFrom(c).CompetitionID, keyID); err != nil {
+	vs, err := h.d.Studio.ListStageTeams(c.Request.Context(), middleware.HostFrom(c).GameID, stageID)
+	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusOK, gin.H{})
+	Respond(c, http.StatusOK, toStageTeamDTOs(vs))
 }
 
-// publicInfo GET /host/competitions/:id/public → {title, host_pin_set, theme} (PIN ekranı; tema sesleri hariç).
-func (h *hostController) publicInfo(c *gin.Context) {
-	id, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		Fail(c, services.ErrNotFound)
+// setStageTeams PUT /host/game/stages/:stageId/teams {team_ids}.
+func (h *hostController) setStageTeams(c *gin.Context) {
+	stageID, ok := pathUUID(c, "stageId")
+	if !ok {
 		return
 	}
-	info, err := h.d.Access.HostPublic(c.Request.Context(), id)
-	if err != nil {
-		Fail(c, err)
+	var body struct {
+		TeamIDs []uuid.UUID `json:"team_ids"`
+	}
+	if !bindJSON(c, &body, false) {
 		return
 	}
-	ctx := c.Request.Context()
-	dir, err := h.d.Game.Directory(ctx, id, uuid.Nil)
-	if err != nil {
-		Fail(c, err)
-		return
-	}
-	media, err := h.d.Game.MediaURLs(ctx, dir.MediaIDs(false))
+	vs, err := h.d.Studio.SetStageTeams(c.Request.Context(), middleware.HostFrom(c).GameID, stageID, body.TeamIDs)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusOK, gin.H{"title": dto.ResolveText(info.Title, info.DefaultLocale, info.DefaultLocale),
-		"host_pin_set": info.HostPINSet, "theme": dto.NewTheme(dir, media)})
+	Respond(c, http.StatusOK, toStageTeamDTOs(vs))
+}
+
+// withdraw POST /host/game/stages/:stageId/teams/:teamId/withdraw {reason}.
+func (h *hostController) withdraw(c *gin.Context) {
+	stageID, ok := pathUUID(c, "stageId")
+	if !ok {
+		return
+	}
+	teamID, ok := pathUUID(c, "teamId")
+	if !ok {
+		return
+	}
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	row, err := h.d.Studio.WithdrawTeam(c.Request.Context(), middleware.HostFrom(c).GameID, stageID, teamID, body.Reason)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, toWithdrawnDTO(*row))
 }

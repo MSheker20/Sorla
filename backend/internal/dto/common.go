@@ -84,3 +84,11 @@ func optionLabel(position int16) string {
 	}
 	return string(rune('A' + position))
 }
+
+// JoinURL açık giriş adresidir (PC §8.11): <origin>/play#p=<PIN>. PIN yoksa boş döner.
+func JoinURL(origin, pin string) string {
+	if pin == "" {
+		return ""
+	}
+	return strings.TrimRight(origin, "/") + "/play#p=" + pin
+}

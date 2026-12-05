@@ -5,15 +5,16 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/controllers"
 	"github.com/MSheker20/Sorla/backend/internal/middleware"
 	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/repository"
 	"github.com/MSheker20/Sorla/backend/internal/services"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -282,92 +283,20 @@ func TestAdminRevokeAll(t *testing.T) {
 
 // ---- yönetici hesapları
 
-func TestAdminUsersCRUDRules(t *testing.T) {
-	e := newAdm(t)
-	email := uniqueEmail("boss")
-	boss := makeAdmin(t, email, adminPass)
-	tok, bossID := e.login(email, adminPass)
-	require.Equal(t, boss.ID.String(), bossID)
-
-	// Kayıt: e-posta küçük harfe çevrilip saklanır; yanıtta parola/özet yok.
-	newEmail := "New-" + randHex(6) + "@Example.Test"
-	rec := e.do(http.MethodPost, "/admin/users", tok, obj{"email": newEmail, "name": " Yeni ", "password": "a long enough pass"})
-	created := data(t, rec, http.StatusCreated)
-	assert.Equal(t, strings.ToLower(newEmail), created["email"])
-	assert.Equal(t, "Yeni", created["name"])
-	assert.NotContains(t, rec.Body.String(), "password")
-	assert.NotContains(t, rec.Body.String(), "$2a$")
-	newID, _ := created["id"].(string)
-	var stored models.User
-	require.NoError(t, testDB.Where("id = ?", newID).Take(&stored).Error)
-	assert.Equal(t, 1, stored.TokenVersion)
-	require.NoError(t, bcrypt.CompareHashAndPassword([]byte(stored.PasswordHash), []byte("a long enough pass")))
-
-	errCode(t, e.do(http.MethodPost, "/admin/users", tok, obj{"email": strings.ToUpper(newEmail), "name": "X", "password": "a long enough pass"}), http.StatusConflict, "email_taken")
-	errCode(t, e.do(http.MethodPost, "/admin/users", tok, obj{"email": uniqueEmail("w"), "name": "X", "password": "short"}), http.StatusBadRequest, "weak_password")
-	errCode(t, e.do(http.MethodPost, "/admin/users", tok, obj{"email": "not-an-email", "name": "X", "password": "a long enough pass"}), http.StatusBadRequest, "validation_failed")
-	errCode(t, e.do(http.MethodPost, "/admin/users", tok, obj{"email": uniqueEmail("n"), "name": "", "password": "a long enough pass"}), http.StatusBadRequest, "validation_failed")
-	errCode(t, e.do(http.MethodPost, "/admin/users", tok, obj{"email": uniqueEmail("n"), "name": strings.Repeat("n", 81), "password": "a long enough pass"}), http.StatusBadRequest, "validation_failed")
-	errCode(t, e.do(http.MethodPost, "/admin/users", tok, obj{"email": uniqueEmail("n"), "name": "X", "password": "a long enough pass", "token_version": 9}), http.StatusBadRequest, "validation_failed")
-
-	// Liste: parola özeti ve token_version yok.
-	rec = e.do(http.MethodGet, "/admin/users", tok, nil)
-	list, _ := decode(t, rec)["data"].([]any)
-	assert.Len(t, list, 2)
-	assert.NotContains(t, rec.Body.String(), "password")
-	assert.NotContains(t, rec.Body.String(), "token_version")
-
-	// Yeni yönetici giriş yapabilir.
-	nt, _ := e.login(strings.ToLower(newEmail), "a long enough pass")
-
-	// Kendini silemez (409), başkası silinebilir; silinenin token'ı düşer.
-	errCode(t, e.do(http.MethodDelete, "/admin/users/"+bossID, tok, nil), http.StatusConflict, "cannot_delete_self")
-	errCode(t, e.do(http.MethodDelete, "/admin/users/not-a-uuid", tok, nil), http.StatusNotFound, "not_found")
-	errCode(t, e.do(http.MethodDelete, "/admin/users/"+uuid.NewString(), tok, nil), http.StatusNotFound, "not_found")
-	data(t, e.do(http.MethodDelete, "/admin/users/"+newID, tok, nil), http.StatusOK)
-	errCode(t, e.do(http.MethodGet, "/me", nt, nil), http.StatusUnauthorized, "unauthorized")
-
-	// Açık kayıt yok.
-	for _, p := range []string{"/auth/register", "/auth/signup", "/register", "/users"} {
-		errCode(t, e.do(http.MethodPost, p, "", obj{"email": uniqueEmail("x"), "password": "a long enough pass"}), http.StatusNotFound, "not_found")
-	}
-	errCode(t, e.do(http.MethodPost, "/admin/users", "", obj{"email": uniqueEmail("x"), "name": "X", "password": "a long enough pass"}), http.StatusUnauthorized, "unauthorized")
-}
-
-func TestAdminDeleteLastAdminAndRace(t *testing.T) {
+// Tek yönetici: kullanıcı yönetimi ve açık kayıt ucu yoktur; ikinci kullanıcı satırı DB'de reddedilir.
+func TestSingleAdminNoUserManagement(t *testing.T) {
 	e := newAdm(t)
 	only := makeAdmin(t, uniqueEmail("only"), adminPass)
-	// İşlem yapan yönetici başka bir eşzamanlı silmeyle gitmiş olsa bile son yönetici korunur.
-	err := e.auth.DeleteUser(t.Context(), uuid.New(), only.ID)
-	require.ErrorIs(t, err, services.ErrLastAdmin)
-	status := func(err error) string { return services.Code(err) }
-	assert.Equal(t, "last_admin", status(err))
-	_, _, known := middleware.MapError(err)
-	assert.True(t, known)
-	rec := e.do(http.MethodGet, "/admin/users", func() string { tk, _ := e.login(only.Email, adminPass); return tk }(), nil)
-	assert.Equal(t, http.StatusOK, rec.Code)
-
-	// İki yönetici birbirini aynı anda siler: tam olarak biri başarılır, en az bir yönetici kalır.
-	a := only
-	b := makeAdmin(t, uniqueEmail("b"), adminPass)
-	var wg sync.WaitGroup
-	res := make([]error, 2)
-	wg.Add(2)
-	go func() { defer wg.Done(); res[0] = e.auth.DeleteUser(t.Context(), a.ID, b.ID) }()
-	go func() { defer wg.Done(); res[1] = e.auth.DeleteUser(t.Context(), b.ID, a.ID) }()
-	wg.Wait()
-	ok := 0
-	for _, r := range res {
-		if r == nil {
-			ok++
-		} else {
-			assert.Contains(t, []string{"last_admin", "not_found"}, services.Code(r), "%v", r)
-		}
+	tok, _ := e.login(only.Email, adminPass)
+	for _, p := range []string{"/auth/register", "/auth/signup", "/register", "/users", "/admin/users"} {
+		errCode(t, e.do(http.MethodPost, p, tok, obj{"email": uniqueEmail("x"), "password": "a long enough pass"}), http.StatusNotFound, "not_found")
 	}
-	assert.Equal(t, 1, ok, "tam olarak bir silme başarılı olmalı: %v", res)
-	var n int64
-	require.NoError(t, testDB.Model(&models.User{}).Count(&n).Error)
-	assert.EqualValues(t, 1, n)
+	errCode(t, e.do(http.MethodGet, "/admin/users", tok, nil), http.StatusNotFound, "not_found")
+	h, err := bcrypt.GenerateFromPassword([]byte(adminPass), testCost)
+	require.NoError(t, err)
+	err = testDB.Create(&models.User{Email: uniqueEmail("second"), Name: "X", PasswordHash: string(h), TokenVersion: 1}).Error
+	require.Error(t, err)
+	assert.True(t, repository.IsUniqueViolation(err, "users_single_row"), "%v", err)
 }
 
 // ---- hata kodu eşlemesi
@@ -376,13 +305,11 @@ func TestAdminErrorCodesMapped(t *testing.T) {
 	want := map[string]int{
 		"invalid_credentials": http.StatusUnauthorized, "account_locked": http.StatusLocked,
 		"wrong_password": http.StatusBadRequest, "weak_password": http.StatusBadRequest,
-		"email_taken": http.StatusConflict, "last_admin": http.StatusConflict, "cannot_delete_self": http.StatusConflict,
 	}
 	for code, status := range want {
 		err := map[string]error{
 			"invalid_credentials": services.ErrInvalidCredentials, "account_locked": services.ErrAccountLocked,
 			"wrong_password": services.ErrWrongPassword, "weak_password": services.ErrWeakPassword,
-			"email_taken": services.ErrEmailTaken, "last_admin": services.ErrLastAdmin, "cannot_delete_self": services.ErrCannotDeleteSelf,
 		}[code]
 		s, c, known := middleware.MapError(err)
 		assert.True(t, known, code)
@@ -396,9 +323,10 @@ func TestStudioErrorStatusMapping(t *testing.T) {
 	want := map[*services.Error]int{
 		services.ErrMissingDefaultLocale: 400, services.ErrConfirmationMismatch: 400, services.ErrOrderMismatch: 400,
 		services.ErrStageTeamLimit: 400, services.ErrOptionCount: 400, services.ErrExactlyOneCorrect: 400, services.ErrAssetKindMismatch: 400,
-		services.ErrUnsupportedLocale: 400, services.ErrWeakPIN: 400,
-		services.ErrCompetitionLive: 409, services.ErrStageLimit: 409, services.ErrStageHasSessions: 409, services.ErrTeamLimit: 409,
-		services.ErrTeamHasHistory: 409, services.ErrTeamColorTaken: 409, services.ErrTeamShapeTaken: 409, services.ErrStageNotEditable: 409,
+		services.ErrUnsupportedLocale: 400, services.ErrStagesNotAllowed: 400, services.ErrStageLimit: 400,
+		services.ErrGameOpen: 409, services.ErrTeamLimit: 409, services.ErrGameFinished: 409,
+		services.ErrQuizNotReady: 422, services.ErrInvalidTicket: 401, services.ErrInvalidPIN: 404, services.ErrTeamNameTaken: 409,
+		services.ErrGameFull: 409, services.ErrGameNotJoinable: 409, services.ErrTeamColorTaken: 409, services.ErrTeamShapeTaken: 409, services.ErrStageNotEditable: 409,
 		services.ErrQuestionLimit: 409, services.ErrQuestionAlreadyPlayed: 409, services.ErrStageNotPending: 409, services.ErrSessionOpen: 409,
 	}
 	for err, status := range want {
@@ -426,7 +354,7 @@ func TestAdminLogsLeakNothing(t *testing.T) {
 	tok, _ := e.login(email, pw1)
 	pwTok := data(t, e.do(http.MethodPut, "/me/password", tok, obj{"current_password": pw1, "new_password": pw2}), http.StatusOK)["token"].(string)
 	errCode(t, e.do(http.MethodPut, "/me/password", pwTok, obj{"current_password": wrongPW, "new_password": newPW}), http.StatusBadRequest, "wrong_password")
-	created := data(t, e.do(http.MethodPost, "/admin/users", pwTok, obj{"email": uniqueEmail("new"), "name": "N", "password": newPW}), http.StatusCreated)
+	errCode(t, e.do(http.MethodPost, "/auth/login", "", obj{"email": email, "password": newPW}), http.StatusUnauthorized, "invalid_credentials")
 	revTok := data(t, e.do(http.MethodPost, "/me/sessions/revoke-all", pwTok, nil), http.StatusOK)["token"].(string)
 	// Bozuk gövde: ayrıştırma hatasında gövde loglanmamalı.
 	errCode(t, e.do(http.MethodPost, "/auth/login", "", `{"email":"x","password":"`+wrongPW+`"`), http.StatusBadRequest, "validation_failed")
@@ -445,7 +373,6 @@ func TestAdminLogsLeakNothing(t *testing.T) {
 		t.Errorf("log çıktısında yasak değer: %q", hit)
 	}
 	assert.NotContains(t, logs, "eyJ", "JWT biçimli değer loglanmamalı")
-	assert.NotContains(t, logs, created["email"].(string), "yeni yönetici e-postası istek logunda olmamalı")
 }
 
 // ---- rol matrisi
@@ -474,9 +401,9 @@ func TestRoleMatrix(t *testing.T) {
 			joinTeam++
 			return rw.join(joinTeam % 3)
 		},
-		"display": func() string { return rw.displayKey(rw.hostLogin()) },
 	}
 	toks := map[string]string{}
+	mint["display"] = func() string { return rw.displayKey(toks["host"]) }
 	for _, r := range roles {
 		toks[r] = mint[r]()
 	}
@@ -490,7 +417,7 @@ func TestRoleMatrix(t *testing.T) {
 		// Belirteçsiz.
 		rec := rw.call(ri.Method, path, "", `{}`)
 		if ri.Auth == controllers.AuthPublic {
-			assert.NotContains(t, []int{401, 403}, rec.Code, label+" belirteçsiz")
+			publicOK(t, rec, label+" belirteçsiz")
 		} else {
 			assert.Equal(t, http.StatusUnauthorized, rec.Code, label+" belirteçsiz: "+rec.Body.String())
 			assert.Contains(t, rec.Body.String(), `"unauthorized"`, label)
@@ -503,23 +430,36 @@ func TestRoleMatrix(t *testing.T) {
 			rec := rw.call(ri.Method, path, toks[role], `{}`)
 			switch {
 			case ri.Auth == controllers.AuthPublic:
-				assert.NotContains(t, []int{401, 403}, rec.Code, label+" "+role)
-			case ri.Auth == role || (ri.Auth == controllers.AuthAdminHost && (role == "admin" || role == "host")):
+				publicOK(t, rec, label+" "+role)
+			case ri.Auth == role:
 				assert.NotContains(t, []int{401, 403}, rec.Code, label+" eşleşen rol "+role+": "+rec.Body.String())
-				// Yıkıcı uçlardan sonra belirteci yenile.
+				// Yıkıcı uçlardan sonra belirteci yenile (admin "tüm oturumları kapat" host'ları da kapatır).
 				toks[role] = mint[role]()
+				if role == "admin" {
+					toks["host"] = mint["host"]()
+					toks["display"] = mint["display"]()
+				}
 			default:
 				assert.Equal(t, http.StatusForbidden, rec.Code, label+" "+role+": "+rec.Body.String())
 				assert.Contains(t, rec.Body.String(), `"forbidden"`, label+" "+role)
 			}
 		}
 	}
-	for _, auth := range []string{controllers.AuthAdmin, controllers.AuthHost, controllers.AuthPlayer, controllers.AuthDisplay, controllers.AuthPublic, controllers.AuthAdminHost} {
+	for _, auth := range []string{controllers.AuthAdmin, controllers.AuthHost, controllers.AuthPlayer, controllers.AuthDisplay, controllers.AuthPublic} {
 		assert.True(t, seen[auth], "matriste %s ucu yok", auth)
 	}
 	// Her kayıtlı rota açıkça bir kimlik türü bildirir.
 	for _, ri := range rw.routes {
-		assert.Contains(t, []string{controllers.AuthPublic, controllers.AuthAdmin, controllers.AuthHost, controllers.AuthPlayer, controllers.AuthDisplay, controllers.AuthAdminHost}, ri.Auth, ri.Method+" "+ri.Path)
+		assert.Contains(t, []string{controllers.AuthPublic, controllers.AuthAdmin, controllers.AuthHost, controllers.AuthPlayer, controllers.AuthDisplay}, ri.Auth, ri.Method+" "+ri.Path)
+	}
+}
+
+// publicOK: public uç rol hatası üretmez; bilet uçları yalnız kendi 401 invalid_ticket kodunu verir.
+func publicOK(t *testing.T, rec *httptest.ResponseRecorder, label string) {
+	t.Helper()
+	assert.NotEqual(t, http.StatusForbidden, rec.Code, label)
+	if rec.Code == http.StatusUnauthorized {
+		assert.Contains(t, rec.Body.String(), `"invalid_ticket"`, label)
 	}
 }
 
@@ -537,7 +477,17 @@ func TestEveryRouteDeclaresAuth(t *testing.T) {
 	}
 	// Admin uçları var ve admin etiketli (açık kayıt ucu yok).
 	assert.Equal(t, controllers.AuthAdmin, declared["GET /api/v1/me"])
-	assert.Equal(t, controllers.AuthAdmin, declared["POST /api/v1/admin/users"])
+	for k, a := range map[string]string{
+		"POST /api/v1/quizzes/:id/games": controllers.AuthAdmin, "GET /api/v1/quizzes/:id/readiness": controllers.AuthAdmin,
+		"POST /api/v1/games/:id/host-sessions": controllers.AuthAdmin, "POST /api/v1/quiz-teams/:id/rotate-code": controllers.AuthAdmin,
+		"POST /api/v1/host/pair": controllers.AuthPublic, "POST /api/v1/display/claim": controllers.AuthPublic,
+		"POST /api/v1/play/pin": controllers.AuthPublic, "POST /api/v1/play/join": controllers.AuthPublic,
+		"POST /api/v1/host/display-tickets": controllers.AuthHost, "POST /api/v1/host/pairing-tickets": controllers.AuthHost,
+		"POST /api/v1/host/game/teams": controllers.AuthHost, "GET /api/v1/host/game": controllers.AuthHost,
+	} {
+		assert.Equal(t, a, declared[k], k)
+	}
+	assert.NotContains(t, declared, "POST /api/v1/admin/users")
 	assert.Equal(t, controllers.AuthPublic, declared["POST /api/v1/auth/login"])
 	for k := range declared {
 		assert.NotContains(t, k, "register")

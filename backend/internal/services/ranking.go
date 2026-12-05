@@ -89,7 +89,7 @@ func Rank(rows []RankInput, advanceCount *int16) StageResults {
 
 // computeResults oturumun etap sıralamasını veritabanından (iki toplu sorgu) hesaplar.
 // withdrawn gruplar sıralamaya katılmaz.
-func computeResults(r *repository.Repo, s *models.GameSession, stage *models.Stage) (*StageResults, error) {
+func computeResults(r *repository.Repo, s *models.GameSession, stage *models.GameStage) (*StageResults, error) {
 	sts, err := r.ListStageTeams(stage.ID)
 	if err != nil {
 		return nil, err

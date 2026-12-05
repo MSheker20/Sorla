@@ -4,9 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"math"
 	"net/http"
-	"strconv"
 
 	"github.com/MSheker20/Sorla/backend/internal/middleware"
 	"github.com/MSheker20/Sorla/backend/internal/services"
@@ -24,14 +22,10 @@ func Fail(c *gin.Context, err error) {
 		c.JSON(http.StatusConflict, gin.H{"success": false, "error": "already_answered", "option_id": aa.OptionID})
 		return
 	}
-	var pl *services.PINLockedError
-	if errors.As(err, &pl) {
-		secs := int(math.Ceil(pl.RetryAfter.Seconds()))
-		if secs < 1 {
-			secs = 1
-		}
-		c.Header("Retry-After", strconv.Itoa(secs))
-		RespondError(c, http.StatusLocked, "pin_locked")
+	var gop *services.GameOpenError
+	if errors.As(err, &gop) {
+		// Quiz'in açık oyunu (PC §3.3, E49): istemci "Açık oyuna git" önerir.
+		c.JSON(http.StatusConflict, gin.H{"success": false, "error": "game_open", "game_id": gop.GameID})
 		return
 	}
 	var tc *services.ThemeContrastError

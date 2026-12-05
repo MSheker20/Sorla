@@ -184,7 +184,7 @@ func TestTooLateToPauseAndClose(t *testing.T) {
 	_, err = e.answer(0, 0)
 	require.ErrorIs(t, err, ErrAnswerWindowClosed)
 	ha, err := e.g.SubmitHostAnswer(e.ctx, HostAnswerRequest{SessionID: e.sid, SQID: sq.ID, TeamID: e.teams[0].ID,
-		OptionID: e.opts[sq.QuestionID][1].ID, RequestID: uuid.New(), HostSessionID: e.host})
+		OptionID: e.opts[sq.GameQuestionID][1].ID, RequestID: uuid.New(), HostSessionID: e.host})
 	require.NoError(t, err)
 	require.Equal(t, models.SourceHost, ha.Answer.Source)
 	require.Nil(t, ha.Answer.ResponseMS)
@@ -194,7 +194,7 @@ func TestFirstAnswerIsFinal(t *testing.T) {
 	e := startAnswering(t, envOpts{})
 	sq := e.currentSQ()
 	req := PlayerAnswerRequest{SessionID: e.sid, TeamID: e.teams[0].ID, DeviceID: uuid.New(), SQID: sq.ID,
-		OptionID: e.opts[sq.QuestionID][2].ID, RequestID: uuid.New()}
+		OptionID: e.opts[sq.GameQuestionID][2].ID, RequestID: uuid.New()}
 	first, err := e.g.SubmitPlayerAnswer(e.ctx, req)
 	require.NoError(t, err)
 	v := e.session().Rev
@@ -209,7 +209,7 @@ func TestFirstAnswerIsFinal(t *testing.T) {
 	// Farklı request_id ile ikinci cevap: already_answered + mevcut option_id.
 	req2 := req
 	req2.RequestID = uuid.New()
-	req2.OptionID = e.opts[sq.QuestionID][0].ID
+	req2.OptionID = e.opts[sq.GameQuestionID][0].ID
 	_, err = e.g.SubmitPlayerAnswer(e.ctx, req2)
 	require.ErrorIs(t, err, ErrAlreadyAnswered)
 	var ae *AlreadyAnsweredError
@@ -241,7 +241,7 @@ func TestConcurrentDoubleSubmitSingleRow(t *testing.T) {
 				defer wg.Done()
 				<-start
 				_, err := e.g.SubmitPlayerAnswer(e.ctx, PlayerAnswerRequest{SessionID: e.sid, TeamID: e.teams[ti].ID,
-					DeviceID: uuid.New(), SQID: sq.ID, OptionID: e.opts[sq.QuestionID][k%3].ID, RequestID: uuid.New()})
+					DeviceID: uuid.New(), SQID: sq.ID, OptionID: e.opts[sq.GameQuestionID][k%3].ID, RequestID: uuid.New()})
 				results <- out{ti, err}
 			}(ti, k)
 		}
@@ -280,7 +280,7 @@ func TestConcurrentRevealVersusAnswer(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			_, ansErr = e.g.SubmitPlayerAnswer(e.ctx, PlayerAnswerRequest{SessionID: e.sid, TeamID: e.teams[0].ID, DeviceID: uuid.New(),
-				SQID: sq.ID, OptionID: e.opts[sq.QuestionID][0].ID, RequestID: uuid.New()})
+				SQID: sq.ID, OptionID: e.opts[sq.GameQuestionID][0].ID, RequestID: uuid.New()})
 		}()
 		go func() {
 			defer wg.Done()
@@ -303,7 +303,7 @@ func TestAnswerRejections(t *testing.T) {
 	e := startAnswering(t, envOpts{mode: models.ModePlayers})
 	sq := e.currentSQ()
 	base := PlayerAnswerRequest{SessionID: e.sid, TeamID: e.teams[0].ID, DeviceID: uuid.New(), SQID: sq.ID,
-		OptionID: e.opts[sq.QuestionID][0].ID}
+		OptionID: e.opts[sq.GameQuestionID][0].ID}
 
 	r := base
 	r.RequestID = uuid.New()
@@ -325,7 +325,7 @@ func TestAnswerRejections(t *testing.T) {
 	require.ErrorIs(t, err, ErrTeamNotInStage)
 
 	_, err = e.g.SubmitHostAnswer(e.ctx, HostAnswerRequest{SessionID: e.sid, SQID: sq.ID, TeamID: e.teams[1].ID,
-		OptionID: e.opts[sq.QuestionID][0].ID, RequestID: uuid.New(), HostSessionID: e.host})
+		OptionID: e.opts[sq.GameQuestionID][0].ID, RequestID: uuid.New(), HostSessionID: e.host})
 	require.ErrorIs(t, err, ErrAnswerModeForbidsHost)
 
 	_, err = e.g.SubmitPlayerAnswer(e.ctx, PlayerAnswerRequest{SessionID: e.sid, TeamID: e.teams[0].ID, SQID: sq.ID})
@@ -351,7 +351,7 @@ func TestOverrideAndDelete(t *testing.T) {
 	require.NoError(t, err)
 	e.must(ActionClose)
 
-	ov := OverrideAnswerRequest{SessionID: e.sid, TeamID: e.teams[0].ID, SQID: sq.ID, OptionID: e.opts[sq.QuestionID][0].ID,
+	ov := OverrideAnswerRequest{SessionID: e.sid, TeamID: e.teams[0].ID, SQID: sq.ID, OptionID: e.opts[sq.GameQuestionID][0].ID,
 		Reason: "yanlış girildi", RequestID: uuid.New(), HostSessionID: e.host}
 	res, err := e.g.OverrideAnswer(e.ctx, ov)
 	require.NoError(t, err)

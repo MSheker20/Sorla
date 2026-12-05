@@ -10,9 +10,28 @@ import (
 
 // HostTransition son geçiş özeti.
 type HostTransition struct {
-	Action    string    `json:"action"`
-	At        time.Time `json:"at"`
-	ActorType string    `json:"actor_type,omitempty"`
+	Action           string    `json:"action"`
+	At               time.Time `json:"at"`
+	ActorType        string    `json:"actor_type,omitempty"`
+	HostSessionLabel string    `json:"host_session_label,omitempty"`
+}
+
+// HostGame HostState'teki oyun özeti; PIN ve katılım adresi yalnız açık girişte ve oyun açıkken.
+type HostGame struct {
+	ID       uuid.UUID `json:"id"`
+	JoinMode string    `json:"join_mode"`
+	Status   string    `json:"status"`
+	PIN      string    `json:"pin,omitempty"`
+	JoinURL  string    `json:"join_url,omitempty"`
+}
+
+// HostDevice oyunun geçerli host cihazlarından biridir (K4 "diğer kumanda bağlı" göstergesi).
+type HostDevice struct {
+	ID        uuid.UUID `json:"id"`
+	Label     string    `json:"label"`
+	Origin    string    `json:"origin"`
+	Connected bool      `json:"connected"`
+	IsSelf    bool      `json:"is_self"`
 }
 
 // HostSession host oturum özeti (PC §8.9).
@@ -43,7 +62,7 @@ type HostOption struct {
 // HostQuestion host soru görünümü: doğru cevap her zaman vardır.
 type HostQuestion struct {
 	SQID                 uuid.UUID            `json:"sq_id"`
-	QuestionID           uuid.UUID            `json:"question_id"`
+	GameQuestionID       uuid.UUID            `json:"game_question_id"`
 	Ordinal              int16                `json:"ordinal"`
 	Total                int64                `json:"total"`
 	Status               string               `json:"status"`
@@ -61,7 +80,7 @@ type HostQuestion struct {
 
 // HostNext sıradaki sorunun önizlemesi (metin + doğru şık).
 type HostNext struct {
-	QuestionID      uuid.UUID            `json:"question_id"`
+	GameQuestionID  uuid.UUID            `json:"game_question_id"`
 	Text            models.LocalizedText `json:"text"`
 	CorrectOptionID *uuid.UUID           `json:"correct_option_id"`
 }
@@ -114,14 +133,17 @@ type HostResults struct {
 
 // HostState GET /host/game/state ve eylem yanıtlarındaki durum (PC §8.9).
 type HostState struct {
-	ServerNow    time.Time      `json:"server_now"`
-	Session      *HostSession   `json:"session"`
-	Question     *HostQuestion  `json:"question,omitempty"`
-	NextQuestion *HostNext      `json:"next_question,omitempty"`
-	Teams        []HostTeam     `json:"teams"`
-	OptionCounts map[string]int `json:"option_counts"`
-	Results      *HostResults   `json:"results,omitempty"`
-	Theme        *Theme         `json:"theme,omitempty"`
+	ServerNow        time.Time      `json:"server_now"`
+	Game             HostGame       `json:"game"`
+	HostDevices      []HostDevice   `json:"host_devices"`
+	DisplayConnected bool           `json:"display_connected"`
+	Session          *HostSession   `json:"session"`
+	Question         *HostQuestion  `json:"question,omitempty"`
+	NextQuestion     *HostNext      `json:"next_question,omitempty"`
+	Teams            []HostTeam     `json:"teams"`
+	OptionCounts     map[string]int `json:"option_counts"`
+	Results          *HostResults   `json:"results,omitempty"`
+	Theme            *Theme         `json:"theme,omitempty"`
 }
 
 // HostInput HostState üretimi için servis çıktılarıdır.
@@ -132,12 +154,22 @@ type HostInput struct {
 	Media         map[uuid.UUID]string
 	Total         int64 // etaptaki toplam soru sayısı
 	HostConnected bool
+	// Devices oyunun geçerli host cihazları (is_self dahil); DisplayConnected en az bir display bağlı mı.
+	Devices          []HostDevice
+	DisplayConnected bool
+	// PublicOrigin katılım adresinin kökü (ör. https://sorla.msheker.dev).
+	PublicOrigin string
 }
 
 // NewHostState HostView'i host DTO'suna çevirir. Host'a ses URL'si verilmez (K4/S25).
 func NewHostState(in HostInput) *HostState {
 	st := &HostState{ServerNow: in.Now, Teams: []HostTeam{}, OptionCounts: map[string]int{},
-		Theme: buildTheme(in.Dir, in.Media, false)}
+		Theme: buildTheme(in.Dir, in.Media, false), HostDevices: in.Devices, DisplayConnected: in.DisplayConnected,
+		Game: HostGame{ID: in.Dir.GameID, JoinMode: in.Dir.JoinMode, Status: in.Dir.Status, PIN: in.Dir.PIN,
+			JoinURL: JoinURL(in.PublicOrigin, in.Dir.PIN)}}
+	if st.HostDevices == nil {
+		st.HostDevices = []HostDevice{}
+	}
 	if in.View == nil {
 		return st
 	}
@@ -149,7 +181,7 @@ func NewHostState(in HostInput) *HostState {
 		PlayersEnabled: s.PlayersEnabled, DeadlineAt: s.DeadlineAt,
 		RemainingMS: v.RemainingMS, HostConnected: in.HostConnected}
 	if lt := v.LastTransition; lt != nil {
-		t := &HostTransition{Action: lt.Action, At: lt.CreatedAt}
+		t := &HostTransition{Action: lt.Action, At: lt.CreatedAt, HostSessionLabel: v.LastTransitionLabel}
 		if lt.ActorType != nil {
 			t.ActorType = *lt.ActorType
 		}
@@ -158,7 +190,7 @@ func NewHostState(in HostInput) *HostState {
 	st.Session = hs
 
 	if q := v.Question; q != nil {
-		hq := &HostQuestion{SQID: q.SQID, QuestionID: q.QuestionID, Ordinal: q.Ordinal, Total: in.Total, Status: q.Status,
+		hq := &HostQuestion{SQID: q.SQID, GameQuestionID: q.GameQuestionID, Ordinal: q.Ordinal, Total: in.Total, Status: q.Status,
 			AnswerMode: q.AnswerMode, Points: q.Points, TimeLimitSec: q.TimeLimitSec, Text: q.Text, Passage: q.Passage,
 			Explanation: q.Explanation, ImageURL: mediaURL(in.Media, q.ImageAssetID), Options: []HostOption{},
 			CorrectOptionID: q.CorrectOptionID, ExtensionSecondsUsed: q.ExtensionSecondsUsed}
@@ -168,7 +200,7 @@ func NewHostState(in HostInput) *HostState {
 		st.Question = hq
 	}
 	if n := v.NextQuestion; n != nil {
-		st.NextQuestion = &HostNext{QuestionID: n.QuestionID, Text: n.Text, CorrectOptionID: n.CorrectOptionID}
+		st.NextQuestion = &HostNext{GameQuestionID: n.GameQuestionID, Text: n.Text, CorrectOptionID: n.CorrectOptionID}
 	}
 
 	byTeam := map[uuid.UUID]services.HostTeamRow{}
@@ -201,10 +233,21 @@ func NewHostState(in HostInput) *HostState {
 	return st
 }
 
-// ActionResponse POST /host/game/:sid/actions/:action yanıtı.
+// ActionResponse POST /host/game/:sid/actions/:action yanıtı. LastTransition, applied=false iken
+// "zaten yapıldı / başka cihazdan değişti" notu için state.session.last_transition'ın kopyasıdır (E8).
 type ActionResponse struct {
-	Applied bool       `json:"applied"`
-	State   *HostState `json:"state"`
+	Applied        bool            `json:"applied"`
+	LastTransition *HostTransition `json:"last_transition"`
+	State          *HostState      `json:"state"`
+}
+
+// NewActionResponse eylem yanıtını üretir.
+func NewActionResponse(applied bool, st *HostState) ActionResponse {
+	out := ActionResponse{Applied: applied, State: st}
+	if st != nil && st.Session != nil {
+		out.LastTransition = st.Session.LastTransition
+	}
+	return out
 }
 
 // ScoreEvent puan olayı (yalnızca host).

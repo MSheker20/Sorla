@@ -1,13 +1,17 @@
-// Komut seed ilk yönetici hesabını (SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD, isteğe bağlı
-// SEED_ADMIN_NAME) ve geliştirme demo yarışmasını oluşturur (PC §3.2, §3.3, §9.3, §9.4).
+// Komut seed tek yönetici hesabını (SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD, isteğe bağlı
+// SEED_ADMIN_NAME) ve geliştirme demo quiz'ini oluşturur (PC §3.2, §3.3).
 //
 // Kullanım:
 //
-//	cd backend && go run ./cmd/seed [--teams 3] [--questions 3] [--pin 817364]
+//	cd backend && go run ./cmd/seed [--teams 3] [--questions 3]
+//	cd backend && go run ./cmd/seed -reset-admin-password
 //
-// Üretim kuralı: APP_ENV=production iken demo veri üretilmez; yalnızca SEED_ADMIN_* verilmişse
-// ilk yönetici oluşturulur. Şifre ve PIN hiçbir zaman loglanmaz; demo PIN ve grup kodları
-// stdout'a özet olarak yazılır.
+// Yönetici tek satırdır: hesap yoksa oluşturulur, varsa dokunulmaz. -reset-admin-password mevcut
+// yöneticinin şifresini SEED_ADMIN_PASSWORD yapar, token sürümünü artırır (tüm oturumlar düşer)
+// ve giriş kilidini temizler; demo veri üretmez.
+//
+// Üretim kuralı: APP_ENV=production iken demo veri üretilmez. Şifre hiçbir zaman loglanmaz; demo
+// grup kodları stdout'a özet olarak yazılır.
 package main
 
 import (
@@ -45,14 +49,14 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	fs.SetOutput(stderr)
 	teams := fs.Int("teams", defaultTeams, fmt.Sprintf("demo grup sayısı (%d-%d)", minTeams, maxTeams))
 	questions := fs.Int("questions", defaultQuestions, fmt.Sprintf("demo soru sayısı (%d-%d)", minQuestions, maxQuestions))
-	pin := fs.String("pin", defaultPIN, "demo host PIN'i (6-8 rakam)")
+	resetPassword := fs.Bool("reset-admin-password", false, "yönetici şifresini SEED_ADMIN_PASSWORD yap ve oturumları düşür")
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
 	}
 	explicit := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
 
-	demoOpts := demoOptions{Teams: *teams, Questions: *questions, PIN: *pin}
+	demoOpts := demoOptions{Teams: *teams, Questions: *questions}
 	if err := demoOpts.validate(); err != nil {
 		fmt.Fprintln(stderr, "seed:", err)
 		return exitUsage
@@ -75,10 +79,21 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		return exitError
 	}
 
-	runDemo := true
-	if cfg.IsProduction() {
-		if explicit["teams"] || explicit["questions"] || explicit["pin"] {
-			fmt.Fprintln(stderr, "seed: APP_ENV=production: demo parametreleri (--teams, --questions, --pin) kabul edilmez; demo veri üretilmez")
+	if *resetPassword {
+		if explicit["teams"] || explicit["questions"] {
+			fmt.Fprintln(stderr, "seed: -reset-admin-password demo parametreleriyle birlikte kullanılamaz")
+			return exitUsage
+		}
+		if !admin.present {
+			fmt.Fprintln(stderr, "seed: -reset-admin-password için SEED_ADMIN_EMAIL ve SEED_ADMIN_PASSWORD verin")
+			return exitError
+		}
+	}
+
+	runDemo := !*resetPassword
+	if cfg.IsProduction() && runDemo {
+		if explicit["teams"] || explicit["questions"] {
+			fmt.Fprintln(stderr, "seed: APP_ENV=production: demo parametreleri (--teams, --questions) kabul edilmez; demo veri üretilmez")
 			return exitError
 		}
 		if !admin.present {
@@ -98,6 +113,15 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		return exitError
 	}
 
+	if *resetPassword {
+		if err := resetAdminPassword(db, admin); err != nil {
+			logger.Error("yönetici şifresi sıfırlanamadı", "err", err)
+			return exitError
+		}
+		logger.Info("yönetici şifresi sıfırlandı; tüm yönetici oturumları geçersiz")
+		return exitOK
+	}
+
 	if admin.present {
 		created, err := ensureAdmin(db, admin)
 		if err != nil {
@@ -107,7 +131,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		if created {
 			logger.Info("ilk yönetici oluşturuldu")
 		} else {
-			logger.Info("yönetici zaten mevcut; dokunulmadı")
+			logger.Info("yönetici zaten mevcut; dokunulmadı (şifre için -reset-admin-password)")
 		}
 	}
 
@@ -116,7 +140,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		return exitOK
 	}
 
-	summary, err := seedDemo(db, demoOpts, explicit["pin"], logger)
+	summary, err := seedDemo(db, demoOpts, logger)
 	if err != nil {
 		logger.Error("demo veri oluşturulamadı", "err", err)
 		return exitError

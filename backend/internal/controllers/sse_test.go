@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -48,9 +49,13 @@ func newSSEEnv(t *testing.T, cfg realtime.Config) *sseEnv {
 	r := gin.New()
 	r.Use(middleware.RequestID(), middleware.Recovery(), middleware.BodyLimit(middleware.DefaultBodyLimit))
 	api := r.Group("/api/v1")
-	api.Use(controllers.RevocationHook(n))
-	studio := services.NewStudio(services.StudioOptions{Store: repository.New(testDB), Access: w.access, Notifier: n})
-	deps := controllers.Deps{Game: game, Access: w.access, Auth: w.auth, Studio: studio, Limiter: middleware.NewLimiter(nil), HostConnected: n.HostConnected}
+	w.access.WithRevoker(n)
+	auth, err := services.NewAuth(services.AuthOptions{Store: store, Secret: adminSecret, BcryptCost: testCost, Revoker: n})
+	require.NoError(t, err)
+	w.auth = auth
+	studio := services.NewStudio(services.StudioOptions{Store: repository.New(testDB), Access: w.access, Game: game, Revoker: n})
+	deps := controllers.Deps{Game: game, Access: w.access, Auth: w.auth, Studio: studio, Limiter: middleware.NewLimiter(nil), Presence: n,
+		PublicOrigin: "https://sorla.test"}
 	routes := controllers.Register(api, deps)
 	routes = append(routes, controllers.RegisterSSE(api, deps, hub)...)
 	w.r, w.game, w.routes = r, game, routes
@@ -319,8 +324,15 @@ func TestSSEInitialChangedCarriesOpenSessionRev(t *testing.T) {
 
 func displayKeyID(t *testing.T, e *sseEnv, host string) (string, string) {
 	t.Helper()
-	d := data(t, e.call(http.MethodPost, "/host/display-keys", host, obj{"label": "projektor"}), http.StatusCreated)
-	return d["key"].(string), d["id"].(string)
+	key := e.displayKey(host)
+	rec := e.call(http.MethodGet, "/host/display-sessions", host, nil)
+	require.Equal(t, http.StatusOK, rec.Code)
+	var env struct {
+		Data []obj `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &env))
+	require.Len(t, env.Data, 1)
+	return key, env.Data[0]["id"].(string)
 }
 
 func expectRevoked(t *testing.T, s *sseStream) {
@@ -339,14 +351,14 @@ func expectRevoked(t *testing.T, s *sseStream) {
 	assert.Equal(t, realtime.KindRevoked, names[len(names)-1], "son olay revoked, ardından akış kapanır")
 }
 
-func TestSSERevokedDisplayKeyStreamCloses(t *testing.T) {
+func TestSSERevokedDisplaySessionStreamCloses(t *testing.T) {
 	e := newSSEEnv(t, realtime.Config{})
 	host := e.hostLogin()
 	key, id := displayKeyID(t, e, host)
 	ds := e.open("/display/events", key)
 	_, _ = ds.next(2 * time.Second)
 
-	data(t, e.call(http.MethodDelete, "/host/display-keys/"+id, host, nil), http.StatusOK)
+	data(t, e.call(http.MethodDelete, "/host/display-sessions/"+id, host, nil), http.StatusOK)
 	expectRevoked(t, ds)
 
 	resp, cancel := e.request("/display/events", key)
@@ -365,20 +377,20 @@ func TestSSERevokedPlayerAndHostStreams(t *testing.T) {
 		_, _ = s.next(2 * time.Second)
 	}
 
-	// Kod döndürme: grubun tüm cihazları.
-	data(t, e.call(http.MethodPost, "/host/teams/"+e.teams[0].ID.String()+"/rotate-code", host, nil), http.StatusOK)
+	// Kod döndürme (admin): grubun tüm cihazları.
+	data(t, e.call(http.MethodPost, "/quiz-teams/"+e.qteams[0].ID.String()+"/rotate-code", e.adminToken(), nil), http.StatusOK)
 	expectRevoked(t, sa)
 	expectRevoked(t, sb)
 	// Player kendi oturumunu kapatır.
 	data(t, e.call(http.MethodDelete, "/play/session", p1, nil), http.StatusOK)
 	expectRevoked(t, s1)
 	// Host cihazı iptal eder.
-	rec := e.call(http.MethodGet, "/teams/"+e.teams[2].ID.String()+"/devices", host, nil)
+	rec := e.call(http.MethodGet, "/host/game/teams/"+e.teams[2].ID.String()+"/devices", host, nil)
 	require.Equal(t, http.StatusOK, rec.Code)
 	list := decode(t, rec)["data"].([]any)
 	require.Len(t, list, 1)
 	devID := list[0].(obj)["id"].(string)
-	data(t, e.call(http.MethodDelete, "/teams/"+e.teams[2].ID.String()+"/devices/"+devID, host, nil), http.StatusOK)
+	data(t, e.call(http.MethodDelete, "/host/game/teams/"+e.teams[2].ID.String()+"/devices/"+devID, host, nil), http.StatusOK)
 	expectRevoked(t, s2)
 
 	// Host çıkışı.
@@ -398,10 +410,17 @@ func TestSSEAdminRotateCodeRevokesDevices(t *testing.T) {
 	s0, s1 := e.open("/play/events", p0), e.open("/play/events", p1)
 	_, _ = s0.next(2 * time.Second)
 	_, _ = s1.next(2 * time.Second)
-	data(t, e.call(http.MethodPost, "/teams/"+e.teams[0].ID.String()+"/rotate-code", res.Token, nil), http.StatusOK)
+	host := e.hostLogin()
+	hs := e.open("/host/game/events", host)
+	_, _ = hs.next(2 * time.Second)
+	data(t, e.call(http.MethodPost, "/quiz-teams/"+e.qteams[0].ID.String()+"/rotate-code", res.Token, nil), http.StatusOK)
 	expectRevoked(t, s0)
 	// Başka grubun akışı etkilenmez.
 	assert.Equal(t, http.StatusOK, e.call(http.MethodGet, "/play/state", p1, nil).Code)
+	// "Tüm oturumları kapat" açık oyunların host oturumlarını da kapatır.
+	data(t, e.call(http.MethodPost, "/me/sessions/revoke-all", res.Token, nil), http.StatusOK)
+	expectRevoked(t, hs)
+	errCode(t, e.call(http.MethodGet, "/host/game/state", host, nil), http.StatusUnauthorized, "unauthorized")
 }
 
 // Kancanın görmediği iptal (doğrudan servis çağrısı) ping tikindeki belirteç denetimiyle yakalanır.
@@ -416,7 +435,7 @@ func TestSSEPeriodicRevalidationAndPing(t *testing.T) {
 	assert.True(t, ev.Comment)
 	assert.Equal(t, "ping", ev.Data)
 
-	require.NoError(t, e.access.RevokeDisplayKey(t.Context(), e.comp.ID, uuid.MustParse(id)))
+	require.NoError(t, e.access.RevokeDisplaySession(t.Context(), e.gm.ID, uuid.MustParse(id)))
 	expectRevoked(t, ds)
 }
 

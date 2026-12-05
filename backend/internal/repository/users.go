@@ -38,32 +38,24 @@ func (r *Repo) LockUserByID(id uuid.UUID) (*models.User, error) {
 	return &u, nil
 }
 
-// ListUsers tüm yöneticileri e-postaya göre sıralı döner (tek kiracı; sayısı küçüktür).
-func (r *Repo) ListUsers() ([]models.User, error) {
-	var out []models.User
-	if err := r.db.Order("email ASC").Limit(500).Find(&out).Error; err != nil {
-		return nil, fmt.Errorf("list users: %w", err)
-	}
-	return out, nil
-}
-
-// CreateUser yöneticiyi yazar (e-posta çakışması IsUniqueViolation ile ayırt edilir).
+// CreateUser yöneticiyi yazar (tek satır; ikinci satır users_single_row ile reddedilir).
 func (r *Repo) CreateUser(u *models.User) error {
 	return r.db.Create(u).Error
 }
 
-// LockAllUserIDs tüm kullanıcı satırlarını kilitler ve sayısını döner (son yönetici yarışı için).
-func (r *Repo) LockAllUserIDs() (int, error) {
-	var ids []uuid.UUID
-	if err := r.db.Model(&models.User{}).Clauses(clause.Locking{Strength: "UPDATE"}).Order("id").Pluck("id", &ids).Error; err != nil {
-		return 0, fmt.Errorf("lock users: %w", err)
+// FindSoleUser tek yönetici hesabını döner.
+func (r *Repo) FindSoleUser() (*models.User, error) {
+	var u models.User
+	if err := r.db.Take(&u).Error; err != nil {
+		return nil, notFound(err)
 	}
-	return len(ids), nil
+	return &u, nil
 }
 
-// DeleteUser kullanıcıyı siler.
-func (r *Repo) DeleteUser(id uuid.UUID) error {
-	return r.db.Where("id = ?", id).Delete(&models.User{}).Error
+// ResetPassword parolayı yazar, token_version'ı artırır ve giriş kilidini temizler (seed).
+func (r *Repo) ResetPassword(id uuid.UUID, hash string, now time.Time) error {
+	return r.db.Exec(`UPDATE users SET password_hash = ?, token_version = token_version + 1,
+failed_login_count = 0, locked_until = NULL, updated_at = ? WHERE id = ?`, hash, now, id).Error
 }
 
 // SetPasswordAndBumpVersion parola özetini yazar ve token_version'ı artırır; yeni sürümü döner.

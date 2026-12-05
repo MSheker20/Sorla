@@ -62,15 +62,12 @@ var demoBank = []demoQuestion{
 		[3]string{"Jüpiter", "Satürn", "Venüs"}, [3]string{"Jupiter", "Saturn", "Venus"}},
 }
 
-// demoSummary seed sonucunun stdout özetidir. PIN yalnızca bu çalıştırmada ayarlandıysa dolu olur.
+// demoSummary seed sonucunun stdout özetidir.
 type demoSummary struct {
-	CompetitionID uuid.UUID
-	Created       bool
-	Status        string
-	PINSet        bool
-	PIN           string
-	Teams         []summaryTeam
-	Questions     int
+	QuizID    uuid.UUID
+	Created   bool
+	Teams     []summaryTeam
+	Questions int
 }
 
 type summaryTeam struct {
@@ -82,58 +79,32 @@ type summaryTeam struct {
 	Fill     string
 }
 
-// seedDemo demo yarışmayı idempotent oluşturur ya da tamamlar. Var olan kayıtlar silinmez, grup
-// kodları yeniden üretilmez; eksik grup ve sorular eklenir. pinExplicit true ise host PIN'i
-// verilen değere ayarlanır (aksi hâlde yalnızca hiç ayarlanmamışsa ayarlanır).
-func seedDemo(db *gorm.DB, opts demoOptions, pinExplicit bool, logger *slog.Logger) (demoSummary, error) {
+// seedDemo demo quiz'i idempotent oluşturur ya da tamamlar (PC §3.3). Var olan kayıtlar silinmez,
+// grup kodları yeniden üretilmez; eksik hazır gruplar ve sorular eklenir. Quiz'in durumu yoktur;
+// oyun stüdyodan "Oyna" ile açılır.
+func seedDemo(db *gorm.DB, opts demoOptions, logger *slog.Logger) (demoSummary, error) {
 	var sum demoSummary
 	err := db.Transaction(func(tx *gorm.DB) error {
 		// Eşzamanlı iki çalıştırmanın mükerrer demo üretmesini önler.
 		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext(?))", demoLockKey).Error; err != nil {
 			return fmt.Errorf("demo kilidi: %w", err)
 		}
-		comp, created, err := findOrCreateDemoCompetition(tx)
+		quiz, created, err := findOrCreateDemoQuiz(tx)
 		if err != nil {
 			return err
 		}
-		stage, err := findOrCreateDemoStage(tx, comp)
+		if err := ensureDemoTeams(tx, quiz, opts.Teams, logger); err != nil {
+			return err
+		}
+		qn, err := ensureDemoQuestions(tx, quiz, opts.Questions, logger)
 		if err != nil {
 			return err
 		}
-		editable := comp.Status == models.CompetitionDraft || comp.Status == models.CompetitionReady
-		if err := ensureDemoTeams(tx, comp, stage, opts.Teams, editable, logger); err != nil {
-			return err
-		}
-		if err := ensureDemoQuestions(tx, stage, opts.Questions, editable, logger); err != nil {
-			return err
-		}
-		pinSet, err := ensureDemoPIN(tx, comp, opts.PIN, pinExplicit)
+		teams, err := loadSummaryTeams(tx, quiz.ID)
 		if err != nil {
 			return err
 		}
-		if err := markDemoReady(tx, &comp, stage, logger); err != nil {
-			return err
-		}
-		teams, err := loadSummaryTeams(tx, stage.ID)
-		if err != nil {
-			return err
-		}
-		var qn int64
-		if err := tx.Model(&models.Question{}).Where("stage_id = ?", stage.ID).Count(&qn).Error; err != nil {
-			return fmt.Errorf("soru sayısı: %w", err)
-		}
-		sum = demoSummary{
-			CompetitionID: comp.ID,
-			Created:       created,
-			Status:        comp.Status,
-			PINSet:        pinSet,
-			PIN:           "",
-			Teams:         teams,
-			Questions:     int(qn),
-		}
-		if pinSet {
-			sum.PIN = opts.PIN
-		}
+		sum = demoSummary{QuizID: quiz.ID, Created: created, Teams: teams, Questions: qn}
 		return nil
 	})
 	if err != nil {
@@ -142,102 +113,60 @@ func seedDemo(db *gorm.DB, opts demoOptions, pinExplicit bool, logger *slog.Logg
 	return sum, nil
 }
 
-func findOrCreateDemoCompetition(tx *gorm.DB) (models.Competition, bool, error) {
-	var comp models.Competition
-	err := tx.Where("title ->> 'tr' = ?", demoTitle).Order("created_at").First(&comp).Error
+func findOrCreateDemoQuiz(tx *gorm.DB) (models.Quiz, bool, error) {
+	var quiz models.Quiz
+	err := tx.Where("title ->> 'tr' = ?", demoTitle).Order("created_at").First(&quiz).Error
 	if err == nil {
-		return comp, false, nil
+		return quiz, false, nil
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return models.Competition{}, false, fmt.Errorf("demo yarışma sorgusu: %w", err)
+		return models.Quiz{}, false, fmt.Errorf("demo quiz sorgusu: %w", err)
 	}
-	comp = models.Competition{
-		Title:          models.LocalizedText{models.LocaleTR: demoTitle, models.LocaleEN: demoTitle},
-		Description:    models.LocalizedText{models.LocaleTR: "Geliştirme için örnek yarışma.", models.LocaleEN: "Sample competition for development."},
-		Status:         models.CompetitionDraft,
-		ContentLocales: models.StringArray{models.LocaleTR, models.LocaleEN},
-		DefaultLocale:  models.LocaleTR,
-		AnswerMode:     models.ModePlayers,
-		PlayersEnabled: true, // GORM sıfır değeri (false) yazmasın diye açıkça verilir
+	quiz = models.Quiz{
+		Title:           models.LocalizedText{models.LocaleTR: demoTitle, models.LocaleEN: demoTitle},
+		Description:     models.LocalizedText{models.LocaleTR: "Geliştirme için örnek quiz.", models.LocaleEN: "Sample quiz for development."},
+		ContentLocales:  models.StringArray{models.LocaleTR, models.LocaleEN},
+		DefaultLocale:   models.LocaleTR,
+		AnswerMode:      models.ModePlayers,
+		PlayersEnabled:  true, // GORM sıfır değeri (false) yazmasın diye açıkça verilir
+		DefaultJoinMode: models.JoinOpen,
 	}
-	if err := tx.Create(&comp).Error; err != nil {
-		return models.Competition{}, false, fmt.Errorf("demo yarışma oluşturma: %w", err)
+	if err := tx.Create(&quiz).Error; err != nil {
+		return models.Quiz{}, false, fmt.Errorf("demo quiz oluşturma: %w", err)
 	}
-	return comp, true, nil
+	return quiz, true, nil
 }
 
-func findOrCreateDemoStage(tx *gorm.DB, comp models.Competition) (models.Stage, error) {
-	var stage models.Stage
-	err := tx.Where("competition_id = ? AND position = 0", comp.ID).First(&stage).Error
-	if err == nil {
-		return stage, nil
+// ensureDemoTeams quiz'e want kadar hazır grup ekler (konum 0..want-1, kanonik kimlik). Mevcut
+// grupların kodu ve kimliği değişmez; fazlalar silinmez.
+func ensureDemoTeams(tx *gorm.DB, quiz models.Quiz, want int, logger *slog.Logger) error {
+	var existing []models.QuizTeam
+	if err := tx.Where("quiz_id = ?", quiz.ID).Find(&existing).Error; err != nil {
+		return fmt.Errorf("quiz grupları: %w", err)
 	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return models.Stage{}, fmt.Errorf("demo etap sorgusu: %w", err)
-	}
-	stage = models.Stage{
-		CompetitionID: comp.ID,
-		Position:      0,
-		Title:         models.LocalizedText{models.LocaleTR: "1. Etap", models.LocaleEN: "Stage 1"},
-		ScoringRule:   "fixed",
-		Status:        models.StagePending,
-	}
-	if err := tx.Create(&stage).Error; err != nil {
-		return models.Stage{}, fmt.Errorf("demo etap oluşturma: %w", err)
-	}
-	return stage, nil
-}
-
-// ensureDemoTeams etapa want kadar grup bağlar. Mevcut grupların kodu ve kimliği değişmez; eksikler
-// kanonik sıradaki boş kimliklerle ve yeni kodlarla eklenir; fazlalar silinmez.
-func ensureDemoTeams(tx *gorm.DB, comp models.Competition, stage models.Stage, want int, editable bool, logger *slog.Logger) error {
-	var sts []models.StageTeam
-	if err := tx.Where("stage_id = ?", stage.ID).Find(&sts).Error; err != nil {
-		return fmt.Errorf("etap grupları: %w", err)
-	}
-	if len(sts) > want {
-		logger.Info("etapta istenenden fazla grup var; fazlalar silinmedi", "mevcut", len(sts), "istenen", want)
-		return nil
-	}
-	if len(sts) == want {
-		return nil
-	}
-	if !editable {
-		return fmt.Errorf("yarışma %q durumunda; grup eklenemez", comp.Status)
-	}
-
-	var existing []models.Team
-	if err := tx.Where("competition_id = ?", comp.ID).Find(&existing).Error; err != nil {
-		return fmt.Errorf("yarışma grupları: %w", err)
-	}
-	used := map[teamIdentity]bool{}
-	usedColors := map[string]bool{}
-	for _, t := range existing {
-		id := teamIdentity{Color: t.Color, Shape: t.Shape, Fill: t.Fill}
-		used[id] = true
-		usedColors[t.Color] = true
+	if len(existing) > want {
+		logger.Info("quiz'de istenenden fazla grup var; fazlalar silinmedi", "mevcut", len(existing), "istenen", want)
 	}
 	usedPos := map[int16]bool{}
-	for _, st := range sts {
-		usedPos[st.Position] = true
+	usedColor := map[string]bool{}
+	for _, t := range existing {
+		usedPos[t.Position] = true
+		usedColor[t.Color] = true
 	}
-
-	for len(sts) < want {
-		id, err := nextFreeIdentity(used, usedColors)
-		if err != nil {
-			return err
-		}
-		pos := int16(0)
-		for usedPos[pos] {
-			pos++
+	for i, have := 0, len(existing); have < want && i < maxTeams; i++ {
+		pos := int16(i)
+		id := canonicalIdentity(i)
+		if usedPos[pos] || usedColor[id.Color] {
+			continue
 		}
 		code, err := uniqueJoinCode(tx)
 		if err != nil {
 			return err
 		}
-		team := models.Team{
-			CompetitionID:     comp.ID,
-			Name:              models.LocalizedText{models.LocaleTR: fmt.Sprintf("Grup %d", pos+1), models.LocaleEN: fmt.Sprintf("Group %d", pos+1)},
+		team := models.QuizTeam{
+			QuizID:            quiz.ID,
+			Position:          pos,
+			Name:              models.LocalizedText{models.LocaleTR: fmt.Sprintf("Grup %d", i+1), models.LocaleEN: fmt.Sprintf("Group %d", i+1)},
 			Color:             id.Color,
 			Shape:             id.Shape,
 			Fill:              id.Fill,
@@ -247,20 +176,7 @@ func ensureDemoTeams(tx *gorm.DB, comp models.Competition, stage models.Stage, w
 		if err := tx.Create(&team).Error; err != nil {
 			return fmt.Errorf("grup oluşturma: %w", err)
 		}
-		st := models.StageTeam{
-			StageID:  stage.ID,
-			TeamID:   team.ID,
-			Position: pos,
-			Status:   models.StageTeamActive,
-			Entry:    models.EntryManual,
-		}
-		if err := tx.Create(&st).Error; err != nil {
-			return fmt.Errorf("etap grubu oluşturma: %w", err)
-		}
-		used[id] = true
-		usedColors[id.Color] = true
-		usedPos[pos] = true
-		sts = append(sts, st)
+		have++
 	}
 	return nil
 }
@@ -272,7 +188,7 @@ func uniqueJoinCode(tx *gorm.DB) (string, error) {
 			return "", err
 		}
 		var n int64
-		if err := tx.Model(&models.Team{}).Where("join_code = ?", code).Count(&n).Error; err != nil {
+		if err := tx.Model(&models.QuizTeam{}).Where("join_code = ?", code).Count(&n).Error; err != nil {
 			return "", fmt.Errorf("grup kodu sorgusu: %w", err)
 		}
 		if n == 0 {
@@ -282,32 +198,27 @@ func uniqueJoinCode(tx *gorm.DB) (string, error) {
 	return "", errors.New("benzersiz grup kodu üretilemedi")
 }
 
-// ensureDemoQuestions etapa want kadar soru ekler; mevcut sorular değiştirilmez.
-func ensureDemoQuestions(tx *gorm.DB, stage models.Stage, want int, editable bool, logger *slog.Logger) error {
+// ensureDemoQuestions quiz'e want kadar soru ekler; mevcut sorular değiştirilmez. Toplam soru
+// sayısını döner.
+func ensureDemoQuestions(tx *gorm.DB, quiz models.Quiz, want int, logger *slog.Logger) (int, error) {
 	var n int64
-	if err := tx.Model(&models.Question{}).Where("stage_id = ?", stage.ID).Count(&n).Error; err != nil {
-		return fmt.Errorf("soru sayısı: %w", err)
+	if err := tx.Model(&models.Question{}).Where("quiz_id = ?", quiz.ID).Count(&n).Error; err != nil {
+		return 0, fmt.Errorf("soru sayısı: %w", err)
 	}
-	if int(n) >= want {
-		if int(n) > want {
-			logger.Info("etapta istenenden fazla soru var; fazlalar silinmedi", "mevcut", n, "istenen", want)
-		}
-		return nil
-	}
-	if !editable {
-		return errors.New("yarışma düzenlenemez durumda; soru eklenemez")
+	if int(n) > want {
+		logger.Info("quiz'de istenenden fazla soru var; fazlalar silinmedi", "mevcut", n, "istenen", want)
 	}
 	for pos := int(n); pos < want; pos++ {
-		if err := createDemoQuestion(tx, stage, pos, demoBank[pos]); err != nil {
-			return err
+		if err := createDemoQuestion(tx, quiz, pos, demoBank[pos]); err != nil {
+			return 0, err
 		}
 	}
-	return nil
+	return max(int(n), want), nil
 }
 
-func createDemoQuestion(tx *gorm.DB, stage models.Stage, pos int, dq demoQuestion) error {
+func createDemoQuestion(tx *gorm.DB, quiz models.Quiz, pos int, dq demoQuestion) error {
 	q := models.Question{
-		StageID:      stage.ID,
+		QuizID:       quiz.ID,
 		Position:     int16(pos),
 		Type:         "multiple_choice",
 		Text:         models.LocalizedText{models.LocaleTR: dq.TextTR, models.LocaleEN: dq.TextEN},
@@ -336,109 +247,9 @@ func createDemoQuestion(tx *gorm.DB, stage models.Stage, pos int, dq demoQuestio
 	return nil
 }
 
-// ensureDemoPIN host PIN'ini ayarlar. Hiç ayarlı değilse ya da pinExplicit ise yazar; aksi hâlde
-// mevcut PIN'e dokunmaz ve false döner.
-func ensureDemoPIN(tx *gorm.DB, comp models.Competition, pin string, pinExplicit bool) (bool, error) {
-	if comp.HostPINHash != nil && !pinExplicit {
-		return false, nil
-	}
-	hash, err := hashHostPIN(pin)
-	if err != nil {
-		return false, err
-	}
-	now := time.Now().UTC()
-	if err := tx.Model(&models.Competition{}).Where("id = ?", comp.ID).Updates(map[string]any{
-		"host_pin_hash":         hash,
-		"host_pin_set_at":       now,
-		"host_pin_failed_count": 0,
-		"host_pin_locked_until": nil,
-		"updated_at":            now,
-	}).Error; err != nil {
-		return false, fmt.Errorf("host PIN yazma: %w", err)
-	}
-	// PIN yeniden belirlenince IP başına sayaç ve kilitler de sıfırlanır (PC §9.3).
-	if err := tx.Where("competition_id = ?", comp.ID).Delete(&models.HostPINAttempt{}).Error; err != nil {
-		return false, fmt.Errorf("host PIN denemeleri temizleme: %w", err)
-	}
-	return true, nil
-}
-
-// markDemoReady taslak demoyu PC §3.3 doğrulamasından geçerse ready yapar. Geçemezse uyarı loglar
-// ve taslakta bırakır. ready/live/finished/archived durumlarına dokunmaz.
-func markDemoReady(tx *gorm.DB, comp *models.Competition, stage models.Stage, logger *slog.Logger) error {
-	if comp.Status != models.CompetitionDraft {
-		return nil
-	}
-	problems, err := readinessProblems(tx, *comp, stage)
-	if err != nil {
-		return err
-	}
-	if len(problems) > 0 {
-		logger.Warn("demo yarışma hazır (ready) yapılamadı", "sorunlar", problems)
-		return nil
-	}
-	if err := tx.Model(&models.Competition{}).Where("id = ?", comp.ID).Updates(map[string]any{
-		"status":     models.CompetitionReady,
-		"updated_at": time.Now().UTC(),
-	}).Error; err != nil {
-		return fmt.Errorf("yarışma ready: %w", err)
-	}
-	comp.Status = models.CompetitionReady
-	return nil
-}
-
-// readinessProblems PC §3.3 ready doğrulamasının seed için gereken alt kümesini denetler:
-// varsayılan dilde başlık, ilk etapta en az 2 aktif grup, her soruda 2-6 şık ve tam 1 doğru şık.
-func readinessProblems(tx *gorm.DB, comp models.Competition, stage models.Stage) ([]string, error) {
-	var problems []string
-	if comp.Title[comp.DefaultLocale] == "" {
-		problems = append(problems, "varsayılan dilde başlık yok")
-	}
-	var active int64
-	if err := tx.Model(&models.StageTeam{}).Where("stage_id = ? AND status = ?", stage.ID, models.StageTeamActive).Count(&active).Error; err != nil {
-		return nil, fmt.Errorf("aktif grup sayısı: %w", err)
-	}
-	if active < minTeams {
-		problems = append(problems, "ilk etapta en az 2 grup gerekli")
-	}
-	type qStat struct {
-		ID      string
-		Options int64
-		Correct int64
-	}
-	var stats []qStat
-	if err := tx.Raw(`SELECT q.id::text AS id, COUNT(o.id) AS options,
-		COUNT(o.id) FILTER (WHERE o.is_correct) AS correct
-		FROM questions q LEFT JOIN options o ON o.question_id = q.id
-		WHERE q.stage_id = ? GROUP BY q.id`, stage.ID).Scan(&stats).Error; err != nil {
-		return nil, fmt.Errorf("soru denetimi: %w", err)
-	}
-	if len(stats) == 0 {
-		problems = append(problems, "etapta soru yok")
-	}
-	for _, s := range stats {
-		if s.Options < 2 || s.Options > 6 || s.Correct != 1 {
-			problems = append(problems, fmt.Sprintf("soru %s: şık sayısı %d, doğru şık %d", s.ID, s.Options, s.Correct))
-		}
-	}
-	return problems, nil
-}
-
-func loadSummaryTeams(tx *gorm.DB, stageID uuid.UUID) ([]summaryTeam, error) {
-	var rows []struct {
-		Position int16
-		JoinCode string
-		NameTR   string
-		Color    string
-		Shape    string
-		Fill     string
-	}
-	if err := tx.Table("stage_teams").
-		Select("stage_teams.position AS position, teams.join_code AS join_code, teams.name ->> 'tr' AS name_tr, teams.color AS color, teams.shape AS shape, teams.fill AS fill").
-		Joins("JOIN teams ON teams.id = stage_teams.team_id").
-		Where("stage_teams.stage_id = ?", stageID).
-		Order("stage_teams.position").
-		Scan(&rows).Error; err != nil {
+func loadSummaryTeams(tx *gorm.DB, quizID uuid.UUID) ([]summaryTeam, error) {
+	var rows []models.QuizTeam
+	if err := tx.Where("quiz_id = ?", quizID).Order("position").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("özet grupları: %w", err)
 	}
 	out := make([]summaryTeam, 0, len(rows))
@@ -446,7 +257,7 @@ func loadSummaryTeams(tx *gorm.DB, stageID uuid.UUID) ([]summaryTeam, error) {
 		out = append(out, summaryTeam{
 			Position: r.Position,
 			Code:     displayJoinCode(r.JoinCode),
-			Name:     r.NameTR,
+			Name:     r.Name[models.LocaleTR],
 			Color:    r.Color,
 			Shape:    r.Shape,
 			Fill:     r.Fill,
@@ -455,20 +266,16 @@ func loadSummaryTeams(tx *gorm.DB, stageID uuid.UUID) ([]summaryTeam, error) {
 	return out, nil
 }
 
-// printSummary demo özetini yazar. Bu çıktı yalnızca yerel geliştirme içindir.
+// printSummary demo özetini yazar. Bu çıktı yalnızca yerel geliştirme içindir; grup kodları
+// "hazır gruplar" modunda açılan oyunlar için geçerlidir.
 func printSummary(w io.Writer, s demoSummary) {
 	state := "mevcut"
 	if s.Created {
 		state = "oluşturuldu"
 	}
-	fmt.Fprintf(w, "Demo yarışma %s: %s (id %s, durum %s)\n", state, demoTitle, s.CompetitionID, s.Status)
-	if s.PINSet {
-		fmt.Fprintf(w, "Host PIN (bu çalıştırmada ayarlandı): %s\n", s.PIN)
-	} else {
-		fmt.Fprintln(w, "Host PIN: mevcut, değiştirilmedi (yeniden ayarlamak için --pin kullanın)")
-	}
+	fmt.Fprintf(w, "Demo quiz %s: %s (id %s)\n", state, demoTitle, s.QuizID)
 	fmt.Fprintf(w, "Sorular: %d\n", s.Questions)
-	fmt.Fprintln(w, "Gruplar:")
+	fmt.Fprintln(w, "Hazır gruplar (teams modu kodları):")
 	for _, t := range s.Teams {
 		fmt.Fprintf(w, "  %d  %s  %s  (%s, %s, %s)\n", t.Position+1, t.Code, t.Name, t.Color, t.Shape, t.Fill)
 	}

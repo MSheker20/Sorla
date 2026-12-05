@@ -21,11 +21,11 @@ import (
 
 type exportFixture struct {
 	*studioEnv
-	comp, stage string
-	sid         uuid.UUID
-	teamIDs     []uuid.UUID
-	qIDs        []string
-	sqIDs       []uuid.UUID
+	quiz, game, stage string
+	sid               uuid.UUID
+	teamIDs           []uuid.UUID // oyun grupları (evilNames sırasıyla)
+	qIDs              []string    // oyun soruları
+	sqIDs             []uuid.UUID
 }
 
 var (
@@ -33,39 +33,49 @@ var (
 	csvName   = regexp.MustCompile(`^attachment; filename="sorla-[0-9a-f]{8}-(results|answers|score-events)\.csv"$`)
 )
 
-// newExportFixture: 4 gruplu (adları kötü niyetli), 2 soruluk, bitmiş tek oturumlu yarışma.
-// Grup 0 doğru, grup 1 yanlış cevaplar; grup 3 çekilmiş.
+// newExportFixture: 4 hazır gruplu (adları kötü niyetli), 2 soruluk quiz'den açılmış oyun; tek etabın
+// oturumu bitmiş. Grup 0 doğru, grup 1 yanlış cevaplar; grup 3 çekilmiş.
 func newExportFixture(t *testing.T) *exportFixture {
 	t.Helper()
 	s := newStudioEnv(t)
 	f := &exportFixture{studioEnv: s}
-	f.comp = s.newComp(nil)
-	stage := s.newStage(f.comp, "=HYPERLINK(\"http://x\")", nil)
-	f.stage = stage["id"].(string)
-	var stIDs []string
+	f.quiz = s.newQuiz(nil)
+	var qtIDs []string
 	for _, n := range evilNames {
-		tm := s.newTeam(f.comp, n, nil)
-		f.teamIDs = append(f.teamIDs, uuid.MustParse(tm["id"].(string)))
-		stIDs = append(stIDs, tm["id"].(string))
+		qtIDs = append(qtIDs, s.newTeam(f.quiz, n, nil)["id"].(string))
 	}
-	s.ok(http.MethodPut, "/stages/"+f.stage+"/teams", obj{"team_ids": stIDs}, http.StatusOK)
 	for _, txt := range []string{"=1+1 kaçtır?", "İkinci soru"} {
-		q := s.newQuestion(f.stage, txt)
-		f.qIDs = append(f.qIDs, q["id"].(string))
+		s.newQuestion(f.quiz, txt)
+	}
+	res := s.openGame(f.quiz, obj{"join_mode": "teams", "team_ids": qtIDs, "stages": []obj{
+		{"title": obj{"tr": "=HYPERLINK(\"http://x\")"}, "question_count": 2}}})
+	f.game = res["game"].(obj)["id"].(string)
+	var stage models.GameStage
+	require.NoError(t, testDB.Where("game_id = ?", f.game).First(&stage).Error)
+	f.stage = stage.ID.String()
+	for _, qt := range qtIDs {
+		var gt models.GameTeam
+		require.NoError(t, testDB.Where("game_id = ? AND quiz_team_id = ?", f.game, qt).First(&gt).Error)
+		f.teamIDs = append(f.teamIDs, gt.ID)
+	}
+	var gqs []models.GameQuestion
+	require.NoError(t, testDB.Where("game_id = ?", f.game).Order("position").Find(&gqs).Error)
+	for _, q := range gqs {
+		f.qIDs = append(f.qIDs, q.ID.String())
 	}
 	// Etap takımlarından birini çek.
 	require.NoError(t, testDB.Model(&models.StageTeam{}).Where("stage_id = ? AND team_id = ?", f.stage, f.teamIDs[3]).
 		Updates(map[string]any{"status": "withdrawn"}).Error)
 
 	base := time.Date(2026, 1, 15, 21, 30, 45, 0, time.UTC) // Istanbul: 2026-01-16 00:30:45
-	sess := models.GameSession{CompetitionID: uuid.MustParse(f.comp), StageID: uuid.MustParse(f.stage), Status: models.StatusFinished,
-		ContentLocale: "tr", PlayersEnabled: true, StartedAt: base, EndedAt: &base}
-	require.NoError(t, testDB.Create(&sess).Error)
+	var sess models.GameSession
+	require.NoError(t, testDB.Where("game_id = ?", f.game).First(&sess).Error)
+	require.NoError(t, testDB.Model(&sess).Updates(map[string]any{"status": models.StatusFinished, "started_at": base, "ended_at": base}).Error)
 	f.sid = sess.ID
 	for i, q := range f.qIDs {
-		var opts []models.Option
-		require.NoError(t, testDB.Where("question_id = ?", q).Order("position").Find(&opts).Error)
-		sq := models.SessionQuestion{SessionID: sess.ID, QuestionID: uuid.MustParse(q), Ordinal: int16(i + 1), Status: models.SQRevealed,
+		var opts []models.GameOption
+		require.NoError(t, testDB.Where("game_question_id = ?", q).Order("position").Find(&opts).Error)
+		sq := models.SessionQuestion{SessionID: sess.ID, GameQuestionID: uuid.MustParse(q), Ordinal: int16(i + 1), Status: models.SQRevealed,
 			AnswerMode: "players", Points: 10, CorrectOptionID: opts[0].ID, ScoringRule: "fixed", ShownAt: base}
 		require.NoError(t, testDB.Create(&sq).Error)
 		f.sqIDs = append(f.sqIDs, sq.ID)
@@ -118,7 +128,7 @@ func (f *exportFixture) csvOf(rec *httptest.ResponseRecorder, wantName string) [
 
 func TestExportResultsJSONAndCSV(t *testing.T) {
 	f := newExportFixture(t)
-	d := data(t, f.do(http.MethodGet, "/competitions/"+f.comp+"/results", nil), http.StatusOK)
+	d := data(t, f.do(http.MethodGet, "/games/"+f.game+"/results", nil), http.StatusOK)
 	stages := d["stages"].([]any)
 	require.Len(t, stages, 1)
 	st := stages[0].(obj)
@@ -141,7 +151,7 @@ func TestExportResultsJSONAndCSV(t *testing.T) {
 		assert.Equal(t, evilNames[w.team], r["name"].(obj)["tr"], "JSON ham metindir (kaçırma yalnızca CSV'de)")
 	}
 
-	rows := f.csvOf(f.do(http.MethodGet, "/competitions/"+f.comp+"/results.csv", nil), "results.csv")
+	rows := f.csvOf(f.do(http.MethodGet, "/games/"+f.game+"/results.csv", nil), "results.csv")
 	require.Len(t, rows, 5)
 	assert.Equal(t, []string{"stage_position", "stage_title", "rank", "team_name", "total", "correct_count", "status"}, rows[0])
 	title := "'=HYPERLINK(\"http://x\")"
@@ -152,21 +162,22 @@ func TestExportResultsJSONAndCSV(t *testing.T) {
 	assert.Equal(t, []string{"1", title, "", "'+1", "0", "0", "withdrawn"}, rows[4])
 }
 
-func TestExportResultsEmptyStageAndUnknownCompetition(t *testing.T) {
+func TestExportResultsEmptyStageAndUnknownGame(t *testing.T) {
 	s := newStudioEnv(t)
-	comp := s.newComp(nil)
-	s.newStage(comp, "Boş etap", nil)
-	d := data(t, s.do(http.MethodGet, "/competitions/"+comp+"/results", nil), http.StatusOK)
+	quiz := s.newQuiz(nil)
+	s.newQuestion(quiz, "S")
+	game := s.openGame(quiz, obj{"join_mode": "open"})["game"].(obj)["id"].(string)
+	d := data(t, s.do(http.MethodGet, "/games/"+game+"/results", nil), http.StatusOK)
 	st := d["stages"].([]any)[0].(obj)
 	assert.Empty(t, st["ranking"])
 	assert.Nil(t, st["tie_resolution"])
-	rec := s.do(http.MethodGet, "/competitions/"+comp+"/results.csv", nil)
+	rec := s.do(http.MethodGet, "/games/"+game+"/results.csv", nil)
 	rows, err := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(rec.Body.Bytes(), []byte("\xEF\xBB\xBF")))).ReadAll()
 	require.NoError(t, err)
 	assert.Len(t, rows, 1, "yalnızca başlık")
 
 	// Bilinmeyen kaynakta hata zarflı JSON'dur (CSV değil).
-	for _, p := range []string{"/competitions/%s/results", "/competitions/%s/results.csv", "/competitions/%s/export.json", "/sessions/%s/answers.csv", "/sessions/%s/score-events.csv"} {
+	for _, p := range []string{"/games/%s/results", "/games/%s/results.csv", "/quizzes/%s/export.json", "/sessions/%s/answers.csv", "/sessions/%s/score-events.csv"} {
 		rec := s.do(http.MethodGet, fmt.Sprintf(p, uuid.NewString()), nil)
 		errCode(t, rec, http.StatusNotFound, "not_found")
 		assert.Contains(t, rec.Header().Get("Content-Type"), "application/json")
@@ -229,7 +240,7 @@ func TestExportScoreEventsCSV(t *testing.T) {
 
 func TestExportCSVHasNoUnescapedFormulaCell(t *testing.T) {
 	f := newExportFixture(t)
-	for _, p := range []string{"/competitions/" + f.comp + "/results.csv", "/sessions/" + f.sid.String() + "/answers.csv", "/sessions/" + f.sid.String() + "/score-events.csv"} {
+	for _, p := range []string{"/games/" + f.game + "/results.csv", "/sessions/" + f.sid.String() + "/answers.csv", "/sessions/" + f.sid.String() + "/score-events.csv"} {
 		rows := f.csvOf(f.do(http.MethodGet, p, nil), "")
 		for ri, row := range rows {
 			if ri == 0 {
@@ -255,8 +266,8 @@ func TestExportAnswersStreamsLargeSession(t *testing.T) {
 	f := newExportFixture(t)
 	var sq models.SessionQuestion
 	require.NoError(t, testDB.First(&sq, "id = ?", f.sqIDs[0]).Error)
-	var opt models.Option
-	require.NoError(t, testDB.Where("question_id = ?", f.qIDs[0]).Order("position").First(&opt).Error)
+	var opt models.GameOption
+	require.NoError(t, testDB.Where("game_question_id = ?", f.qIDs[0]).Order("position").First(&opt).Error)
 	const extra = 1200
 	rows := make([]models.Answer, extra)
 	base := time.Date(2026, 1, 15, 22, 0, 0, 0, time.UTC)
@@ -284,24 +295,20 @@ func TestExportJSON(t *testing.T) {
 	aud, _ := s.world.newMedia("audio", "gizli-dosya-adi.mp3")
 	var m models.MediaAsset
 	require.NoError(t, testDB.First(&m, "id = ?", aud).Error)
-	require.NoError(t, testDB.Model(&models.Question{}).Where("id = ?", f.qIDs[0]).Update("audio_asset_id", aud).Error)
+	require.NoError(t, testDB.Model(&models.Question{}).Where("quiz_id = ? AND position = 0", f.quiz).Update("audio_asset_id", aud).Error)
 
-	rec := s.do(http.MethodGet, "/competitions/"+f.comp+"/export.json", nil)
+	rec := s.do(http.MethodGet, "/quizzes/"+f.quiz+"/export.json", nil)
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.Contains(t, rec.Header().Get("Content-Disposition"), `attachment; filename="sorla-`)
 	raw := rec.Body.String()
 	d := data(t, rec, http.StatusOK)
-	assert.EqualValues(t, 1, d["version"])
+	assert.EqualValues(t, 2, d["version"])
 	assert.NotEmpty(t, d["exported_at"])
-	assert.Equal(t, "Bilgi Yarışması", d["competition"].(obj)["title"].(obj)["tr"])
+	assert.Equal(t, "Bilgi Yarışması", d["quiz"].(obj)["title"].(obj)["tr"])
 	teams := d["teams"].([]any)
 	require.Len(t, teams, 4)
-	assert.EqualValues(t, 1, teams[0].(obj)["ref"])
-	stages := d["stages"].([]any)
-	require.Len(t, stages, 1)
-	stg := stages[0].(obj)
-	assert.Len(t, stg["teams"], 4)
-	qs := stg["questions"].([]any)
+	assert.EqualValues(t, 0, teams[0].(obj)["position"])
+	qs := d["questions"].([]any)
 	require.Len(t, qs, 2)
 	q0 := qs[0].(obj)
 	assert.Equal(t, "=1+1 kaçtır?", q0["text"].(obj)["tr"], "JSON'da kaçırma yok")
@@ -309,14 +316,15 @@ func TestExportJSON(t *testing.T) {
 	opts := q0["options"].([]any)
 	require.Len(t, opts, 3)
 	assert.Equal(t, true, opts[0].(obj)["is_correct"], "admin yüzeyi: doğru şık görünür")
+	assert.NotContains(t, d, "games", "oyunlar dışa aktarılmaz")
 	// Kod, PIN ve özgün dosya adı sızmaz.
-	for _, tm := range f.teamIDs {
-		var team models.Team
-		require.NoError(t, testDB.First(&team, "id = ?", tm).Error)
+	var qts []models.QuizTeam
+	require.NoError(t, testDB.Where("quiz_id = ?", f.quiz).Find(&qts).Error)
+	for _, team := range qts {
 		assert.NotContains(t, raw, team.JoinCode)
 	}
 	assert.NotContains(t, raw, "join_code")
-	assert.NotContains(t, raw, "host_pin")
+	assert.NotContains(t, raw, `"pin"`)
 	assert.NotContains(t, raw, "gizli-dosya-adi")
 	assert.NotContains(t, raw, "original_name")
 }
@@ -326,7 +334,7 @@ func TestExportRoleMatrix(t *testing.T) {
 	w := f.world
 	host, player := w.hostLogin(), w.join(0)
 	display := w.displayKey(host)
-	paths := []string{"/competitions/" + f.comp + "/results", "/competitions/" + f.comp + "/results.csv", "/competitions/" + f.comp + "/export.json",
+	paths := []string{"/games/" + f.game + "/results", "/games/" + f.game + "/results.csv", "/quizzes/" + f.quiz + "/export.json",
 		"/sessions/" + f.sid.String() + "/answers.csv", "/sessions/" + f.sid.String() + "/score-events.csv"}
 	for _, p := range paths {
 		for _, tok := range []string{host, player, display} {
@@ -341,7 +349,7 @@ func TestExportRoleMatrix(t *testing.T) {
 	for _, ri := range w.routes {
 		got[ri.Method+" "+ri.Path] = ri.Auth
 	}
-	for _, k := range []string{"GET /api/v1/competitions/:id/results", "GET /api/v1/competitions/:id/results.csv", "GET /api/v1/competitions/:id/export.json",
+	for _, k := range []string{"GET /api/v1/games/:id/results", "GET /api/v1/games/:id/results.csv", "GET /api/v1/quizzes/:id/export.json",
 		"GET /api/v1/sessions/:id/answers.csv", "GET /api/v1/sessions/:id/score-events.csv"} {
 		assert.Equal(t, "admin", got[k], k)
 	}
@@ -354,16 +362,16 @@ func TestExportCSVSubfieldInjection(t *testing.T) {
 	f := newExportFixture(t)
 	evil := `ok;=HYPERLINK("http://x","tıkla")`
 	safe := `ok;'=HYPERLINK("http://x","tıkla")`
-	require.NoError(t, testDB.Model(&models.Team{}).Where("id = ?", f.teamIDs[0]).
+	require.NoError(t, testDB.Model(&models.GameTeam{}).Where("id = ?", f.teamIDs[0]).
 		Update("name", models.LocalizedText{"tr": evil}).Error)
-	require.NoError(t, testDB.Model(&models.Question{}).Where("id = ?", f.qIDs[1]).
+	require.NoError(t, testDB.Model(&models.GameQuestion{}).Where("id = ?", f.qIDs[1]).
 		Update("text", models.LocalizedText{"tr": "Soru,@SUM(A1)"}).Error)
 	var sess models.GameSession
 	require.NoError(t, testDB.First(&sess, "id = ?", f.sid).Error)
 	crlf := "satır\r\n=1+1"
 	f.scoreEvent(sess, f.sqIDs[1], 2, "manual", -3, &crlf, time.Date(2026, 1, 15, 21, 40, 0, 0, time.UTC))
 
-	rec := f.do(http.MethodGet, "/competitions/"+f.comp+"/results.csv", nil)
+	rec := f.do(http.MethodGet, "/games/"+f.game+"/results.csv", nil)
 	raw := rec.Body.String()
 	assert.Contains(t, raw, `1,"'=HYPERLINK(""http://x"")",1,"`+strings.ReplaceAll(safe, `"`, `""`)+`",10,2,"active"`+"\r\n",
 		"metin tırnaklı, sayılar tırnaksız")
@@ -383,7 +391,7 @@ func TestExportCSVSubfieldInjection(t *testing.T) {
 	assert.Contains(t, evRec.Body.String(), "\"satır\r\n'=1+1\"")
 
 	// Satırları tırnağa bakmadan `;`/`,`/satır sonuyla bölen saf okuyucu da formül görmez.
-	for _, p := range []string{"/competitions/" + f.comp + "/results.csv", "/sessions/" + f.sid.String() + "/answers.csv", "/sessions/" + f.sid.String() + "/score-events.csv"} {
+	for _, p := range []string{"/games/" + f.game + "/results.csv", "/sessions/" + f.sid.String() + "/answers.csv", "/sessions/" + f.sid.String() + "/score-events.csv"} {
 		body := strings.TrimPrefix(f.do(http.MethodGet, p, nil).Body.String(), "\xEF\xBB\xBF")
 		for _, part := range strings.FieldsFunc(body, func(r rune) bool { return r == ';' || r == ',' || r == '\r' || r == '\n' || r == '\t' }) {
 			if strings.ContainsRune("=+@", rune(part[0])) {

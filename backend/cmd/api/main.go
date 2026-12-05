@@ -162,17 +162,16 @@ func run() error {
 			secret = ephemeralSecret()
 			slog.Warn("JWT_SECRET tanımlı değil; geçici sır kullanılıyor (oturumlar yeniden başlatmada düşer)")
 		}
-		auth, aerr := services.NewAuth(services.AuthOptions{Store: store, Secret: secret})
+		auth, aerr := services.NewAuth(services.AuthOptions{Store: store, Secret: secret, Revoker: notifier})
 		if aerr != nil {
 			return fmt.Errorf("auth: %w", aerr)
 		}
-		access := services.NewAccess(store, nil).WithPINPolicy(services.PINPolicy{IPMaxFailures: cfg.HostPINIPMaxFailures,
-			MaxFailures: cfg.HostPINMaxFailures, LockFor: cfg.HostPINLockFor})
-		studio := services.NewStudio(services.StudioOptions{Store: store, Access: access, Notifier: notifier})
+		access := services.NewAccess(store, nil).WithRevoker(notifier)
+		studio := services.NewStudio(services.StudioOptions{Store: store, Access: access, Game: game, Revoker: notifier})
 		media := newMedia(store, cfg.IsProduction(), cfg.MediaDecodeConcurrency)
 		deps = &controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio, Media: media,
 			ServeUploads: media != nil && !cfg.IsProduction(), Limiter: middleware.NewLimiter(nil),
-			HostConnected: notifier.HostConnected}
+			Presence: notifier, PublicOrigin: cfg.PublicOrigin}
 		if !initDB(ctx, gdb, game, media) {
 			go retryInitDB(ctx, gdb, game, media)
 		}

@@ -10,7 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// realtimeDeps SSE hub'ı ve iptal kancasıdır; nil ise SSE uçları kaydedilmez.
+// realtimeDeps SSE hub'ı ve bildiricidir; nil ise SSE uçları kaydedilmez.
 type realtimeDeps struct {
 	hub      *realtime.Hub
 	notifier *realtime.Notifier
@@ -23,7 +23,7 @@ func newRouter(db controllers.Pinger, info controllers.BuildInfo, trustedProxies
 	return newRouterRT(db, info, trustedProxies, deps, nil)
 }
 
-// newRouterRT newRouter'a ek olarak (rt ve deps verilmişse) SSE uçlarını ve iptal kancasını kurar.
+// newRouterRT newRouter'a ek olarak (rt ve deps verilmişse) SSE uçlarını kurar.
 func newRouterRT(db controllers.Pinger, info controllers.BuildInfo, trustedProxies []string, deps *controllers.Deps, rt *realtimeDeps) (*gin.Engine, []controllers.RouteInfo, error) {
 	r := gin.New()
 	// Proxy yoksa (nil) X-Forwarded-For'a güvenilmez; yapılandırılmışsa yalnızca o ağlara.
@@ -48,10 +48,6 @@ func newRouterRT(db controllers.Pinger, info controllers.BuildInfo, trustedProxi
 
 	var routes []controllers.RouteInfo
 	if deps != nil {
-		if rt != nil {
-			// İptal kancası grup ara katmanıdır; rotalardan önce takılmalıdır.
-			api.Use(controllers.RevocationHook(rt.notifier))
-		}
 		routes = controllers.Register(api, *deps)
 		if deps.ServeUploads {
 			controllers.RegisterUploadsDev(r, deps.Media)

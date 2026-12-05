@@ -69,14 +69,14 @@ type PublicReveal struct {
 
 // PublicQuestion play/display soru içeriği.
 type PublicQuestion struct {
-	SQID         uuid.UUID      `json:"sq_id"`
-	QuestionID   uuid.UUID      `json:"question_id"`
-	Text         ResolvedText   `json:"text"`
-	Passage      *ResolvedText  `json:"passage,omitempty"`
-	ImageAssetID *uuid.UUID     `json:"image_asset_id,omitempty"`
-	AudioAssetID *uuid.UUID     `json:"audio_asset_id,omitempty"` // yalnızca display (S25)
-	Options      []PublicOption `json:"options"`
-	Reveal       *PublicReveal  `json:"reveal,omitempty"`
+	SQID           uuid.UUID      `json:"sq_id"`
+	GameQuestionID uuid.UUID      `json:"game_question_id"`
+	Text           ResolvedText   `json:"text"`
+	Passage        *ResolvedText  `json:"passage,omitempty"`
+	ImageAssetID   *uuid.UUID     `json:"image_asset_id,omitempty"`
+	AudioAssetID   *uuid.UUID     `json:"audio_asset_id,omitempty"` // yalnızca display (S25)
+	Options        []PublicOption `json:"options"`
+	Reveal         *PublicReveal  `json:"reveal,omitempty"`
 }
 
 // OwnAnswer play: grubun kendi cevabı; Correct yalnızca revealed'da.
@@ -174,8 +174,8 @@ func (g *Game) PublicCorrectAnswer(ctx context.Context, sessionID uuid.UUID) (uu
 }
 
 // publicStage etap bağlamını üretir: sıra, etap sayısı, ilerleme kuralı ve önceki etaptan puan taşıma.
-func publicStage(r *repository.Repo, stage *models.Stage, comp *models.Competition, locale string, tiePending bool) (*PublicStage, error) {
-	count, err := r.CountStages(stage.CompetitionID)
+func publicStage(r *repository.Repo, stage *models.GameStage, comp *models.Game, locale string, tiePending bool) (*PublicStage, error) {
+	count, err := r.CountStages(stage.GameID)
 	if err != nil {
 		return nil, err
 	}
@@ -183,7 +183,7 @@ func publicStage(r *repository.Repo, stage *models.Stage, comp *models.Competiti
 		StageCount: int(count), AdvanceCount: stage.AdvanceCount, TiePending: tiePending}
 	ps.IsLast = ps.Ordinal >= ps.StageCount
 	if stage.Position > 0 {
-		prev, err := r.FindStageByPosition(stage.CompetitionID, stage.Position-1)
+		prev, err := r.FindStageByPosition(stage.GameID, stage.Position-1)
 		if err != nil && !errors.Is(err, repository.ErrNotFound) {
 			return nil, err
 		}
@@ -205,11 +205,11 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 	}
 	r := g.store.Repo(ctx)
 	now := g.clock.Now()
-	comp, err := r.FindCompetition(s.CompetitionID)
+	comp, err := r.FindGame(s.GameID)
 	if err != nil {
 		return nil, mapRepoErr(err)
 	}
-	total, err := r.CountQuestions(s.StageID)
+	total, err := r.CountGameQuestions(s.StageID)
 	if err != nil {
 		return nil, err
 	}
@@ -306,11 +306,11 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		}
 	}
 
-	q, err := r.FindQuestion(sq.QuestionID)
+	q, err := r.FindGameQuestion(sq.GameQuestionID)
 	if err != nil {
 		return nil, mapRepoErr(err)
 	}
-	opts, err := r.ListOptions(q.ID)
+	opts, err := r.ListGameOptions(q.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -321,20 +321,28 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 	}
 	limitMS := (int(q.TimeLimitSec) + used) * 1000
 	v.TimeLimitMS = &limitMS
-	pq := &PublicQuestion{SQID: sq.ID, QuestionID: q.ID, Text: resolve(q.Text, locale, comp.DefaultLocale),
-		Passage: resolvePtr(q.Passage, locale, comp.DefaultLocale), ImageAssetID: q.ImageAssetID}
-	if req.Audience == AudienceDisplay {
-		pq.AudioAssetID = q.AudioAssetID
+	// Play hiçbir durumda soru/şık metni, pasaj, açıklama ya da soru medyası almaz (PC §5.1, K3):
+	// bu alanlar yalnızca display için doldurulur.
+	display := req.Audience == AudienceDisplay
+	pq := &PublicQuestion{SQID: sq.ID, GameQuestionID: q.ID}
+	if display {
+		pq.Text = resolve(q.Text, locale, comp.DefaultLocale)
+		pq.Passage = resolvePtr(q.Passage, locale, comp.DefaultLocale)
+		pq.ImageAssetID, pq.AudioAssetID = q.ImageAssetID, q.AudioAssetID
 	}
 	for _, o := range opts {
-		po := PublicOption{ID: o.ID, Position: o.Position, Text: resolve(o.Text, locale, comp.DefaultLocale)}
-		if req.Audience == AudienceDisplay {
+		po := PublicOption{ID: o.ID, Position: o.Position}
+		if display {
+			po.Text = resolve(o.Text, locale, comp.DefaultLocale)
 			po.AudioAssetID = o.AudioAssetID
 		}
 		pq.Options = append(pq.Options, po)
 	}
 	if revealed {
-		pq.Reveal = &PublicReveal{CorrectOptionID: sq.CorrectOptionID, Explanation: resolvePtr(q.Explanation, locale, comp.DefaultLocale)}
+		pq.Reveal = &PublicReveal{CorrectOptionID: sq.CorrectOptionID}
+		if display {
+			pq.Reveal.Explanation = resolvePtr(q.Explanation, locale, comp.DefaultLocale)
+		}
 	}
 	v.Question = pq
 	return v, nil
@@ -353,7 +361,7 @@ type HostOption struct {
 // HostQuestion host'un gördüğü soru (ham çok dilli metin, doğru şık, açıklama).
 type HostQuestion struct {
 	SQID                 uuid.UUID
-	QuestionID           uuid.UUID
+	GameQuestionID       uuid.UUID
 	Ordinal              int16
 	Status               string
 	AnswerMode           string
@@ -370,7 +378,7 @@ type HostQuestion struct {
 
 // HostNextQuestion sıradaki sorunun önizlemesi (metin + doğru şık).
 type HostNextQuestion struct {
-	QuestionID      uuid.UUID
+	GameQuestionID  uuid.UUID
 	Text            models.LocalizedText
 	CorrectOptionID *uuid.UUID
 }
@@ -392,11 +400,13 @@ type HostView struct {
 	Session        models.GameSession
 	RemainingMS    *int
 	LastTransition *models.SessionTransition
-	Question       *HostQuestion
-	NextQuestion   *HostNextQuestion
-	Teams          []HostTeamRow
-	OptionCounts   map[uuid.UUID]int
-	Results        *StageResults
+	// LastTransitionLabel son geçişi yapan host cihazının etiketi (host aktörü değilse ya da etiket yoksa boş).
+	LastTransitionLabel string
+	Question            *HostQuestion
+	NextQuestion        *HostNextQuestion
+	Teams               []HostTeamRow
+	OptionCounts        map[uuid.UUID]int
+	Results             *StageResults
 }
 
 // HostState host görünümünü üretir.
@@ -410,6 +420,15 @@ func (g *Game) HostState(ctx context.Context, sessionID uuid.UUID) (*HostView, e
 	v := &HostView{ServerNow: now, Session: *s, RemainingMS: remainingMS(s, now), OptionCounts: map[uuid.UUID]int{}}
 	if tr, err := r.LastTransition(s.ID); err == nil {
 		v.LastTransition = tr
+		if tr.ActorID != nil && tr.ActorType != nil && *tr.ActorType != models.ActorAdmin {
+			hs, err := r.FindHostSession(*tr.ActorID)
+			if err != nil && !errors.Is(err, repository.ErrNotFound) {
+				return nil, err
+			}
+			if err == nil && hs.Label != nil {
+				v.LastTransitionLabel = *hs.Label
+			}
+		}
 	} else if !errors.Is(err, repository.ErrNotFound) {
 		return nil, err
 	}
@@ -468,11 +487,11 @@ func (g *Game) HostState(ctx context.Context, sessionID uuid.UUID) (*HostView, e
 }
 
 func hostQuestion(r *repository.Repo, s *models.GameSession, sq *models.SessionQuestion) (*HostQuestion, error) {
-	q, err := r.FindQuestion(sq.QuestionID)
+	q, err := r.FindGameQuestion(sq.GameQuestionID)
 	if err != nil {
 		return nil, mapRepoErr(err)
 	}
-	opts, err := r.ListOptions(q.ID)
+	opts, err := r.ListGameOptions(q.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -480,7 +499,7 @@ func hostQuestion(r *repository.Repo, s *models.GameSession, sq *models.SessionQ
 	if err != nil {
 		return nil, err
 	}
-	hq := &HostQuestion{SQID: sq.ID, QuestionID: q.ID, Ordinal: sq.Ordinal, Status: sq.Status, AnswerMode: sq.AnswerMode,
+	hq := &HostQuestion{SQID: sq.ID, GameQuestionID: q.ID, Ordinal: sq.Ordinal, Status: sq.Status, AnswerMode: sq.AnswerMode,
 		Points: sq.Points, TimeLimitSec: q.TimeLimitSec, Text: q.Text, Passage: q.Passage, Explanation: q.Explanation,
 		ImageAssetID: q.ImageAssetID, CorrectOptionID: sq.CorrectOptionID, ExtensionSecondsUsed: used}
 	for _, o := range opts {
@@ -494,7 +513,7 @@ func nextQuestion(r *repository.Repo, s *models.GameSession) (*HostNextQuestion,
 	if s.IsTerminal() {
 		return nil, nil
 	}
-	questions, err := r.ListQuestions(s.StageID)
+	questions, err := r.ListGameQuestions(s.StageID)
 	if err != nil {
 		return nil, err
 	}
@@ -504,9 +523,9 @@ func nextQuestion(r *repository.Repo, s *models.GameSession) (*HostNextQuestion,
 	}
 	played := map[uuid.UUID]string{}
 	for _, sq := range sqs {
-		played[sq.QuestionID] = sq.Status
+		played[sq.GameQuestionID] = sq.Status
 	}
-	var pick *models.Question
+	var pick *models.GameQuestion
 	for i := range questions {
 		if _, ok := played[questions[i].ID]; !ok {
 			pick = &questions[i]
@@ -524,11 +543,11 @@ func nextQuestion(r *repository.Repo, s *models.GameSession) (*HostNextQuestion,
 	if pick == nil {
 		return nil, nil
 	}
-	opts, err := r.ListOptions(pick.ID)
+	opts, err := r.ListGameOptions(pick.ID)
 	if err != nil {
 		return nil, err
 	}
-	nq := &HostNextQuestion{QuestionID: pick.ID, Text: pick.Text}
+	nq := &HostNextQuestion{GameQuestionID: pick.ID, Text: pick.Text}
 	for i := range opts {
 		if opts[i].IsCorrect {
 			id := opts[i].ID

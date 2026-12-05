@@ -14,7 +14,11 @@ const (
 	ConstraintScoreIdempotency     = "score_events_idempotency_key_key"
 	ConstraintScoreReverses        = "score_events_reverses_event_id_key"
 	ConstraintTransitionRequest    = "session_transitions_session_request_key"
-	ConstraintSessionOnePerComp    = "game_sessions_one_open_per_competition"
+	ConstraintSessionOnePerGame    = "game_sessions_one_open_per_game"
+	ConstraintGameOpenPerQuiz      = "games_one_open_per_quiz"
+	ConstraintGamePIN              = "games_open_pin_key"
+	ConstraintGameTeamName         = "game_teams_game_name_key"
+	ConstraintQuizTeamJoinCode     = "quiz_teams_join_code_key"
 	ConstraintSessionStageFinished = "game_sessions_one_finished_per_stage"
 	ConstraintSQSessionQuestion    = "session_questions_session_question_key"
 	ConstraintStageTeamUnique      = "stage_teams_stage_team_key"
@@ -84,16 +88,21 @@ func teamColors() []string {
 	return out
 }
 
+// teamShapes DESIGN.md §3.1.4'teki 10 temel şekil, aynı sırayla.
+var teamShapes = []string{"circle", "square", "triangle", "diamond", "plus", "star", "triangle_down", "cross", "pentagon", "half_disc"}
+
 func schemaExtras() []string {
 	modes := []string{ModePlayers, ModeHost, ModeBoth}
 	s := []string{
 		// score_events.seq: BIGSERIAL, global ekleme sırası.
 		`ALTER TABLE score_events ADD COLUMN IF NOT EXISTS seq BIGSERIAL NOT NULL`,
-		`ALTER TABLE competitions ALTER COLUMN players_enabled SET DEFAULT true`,
+		`ALTER TABLE quizzes ALTER COLUMN players_enabled SET DEFAULT true`,
 		`ALTER TABLE game_sessions ADD COLUMN IF NOT EXISTS rev BIGINT NOT NULL DEFAULT 1`,
 
 		// --- users
 		`CREATE UNIQUE INDEX IF NOT EXISTS users_email_key ON users (email)`,
+		// Tek yönetici (karar S02): sabit ifadeli benzersiz indeks ikinci satırı reddeder.
+		`CREATE UNIQUE INDEX IF NOT EXISTS users_single_row ON users ((true))`,
 		check("users", "ui_locale", "ui_locale IS NULL OR "+inList("ui_locale", LocaleTR, LocaleEN)),
 
 		// --- media_assets
@@ -111,34 +120,56 @@ func schemaExtras() []string {
 		fk("theme_assets", "theme_id", "themes", "CASCADE"),
 		fk("theme_assets", "media_asset_id", "media_assets", "RESTRICT"),
 
-		// --- competitions
-		check("competitions", "status", inList("status", CompetitionDraft, CompetitionReady, CompetitionLive, CompetitionFinished, CompetitionArchived)),
-		check("competitions", "content_locales", "cardinality(content_locales) BETWEEN 1 AND 2 AND content_locales <@ ARRAY['tr','en']::text[]"),
-		check("competitions", "default_locale", inList("default_locale", LocaleTR, LocaleEN)+" AND default_locale = ANY(content_locales)"),
-		check("competitions", "answer_mode", inList("answer_mode", modes...)),
-		fk("competitions", "theme_id", "themes", "SET NULL"),
-		fk("competitions", "created_by", "users", "SET NULL"),
-		`CREATE INDEX IF NOT EXISTS competitions_status_updated_idx ON competitions (status, updated_at DESC)`,
+		// --- quizzes
+		check("quizzes", "content_locales", "cardinality(content_locales) BETWEEN 1 AND 2 AND content_locales <@ ARRAY['tr','en']::text[]"),
+		check("quizzes", "default_locale", inList("default_locale", LocaleTR, LocaleEN)+" AND default_locale = ANY(content_locales)"),
+		check("quizzes", "answer_mode", inList("answer_mode", modes...)),
+		check("quizzes", "default_join_mode", inList("default_join_mode", JoinOpen, JoinTeams)),
+		fk("quizzes", "theme_id", "themes", "SET NULL"),
+		fk("quizzes", "cover_asset_id", "media_assets", "RESTRICT"),
+		`CREATE INDEX IF NOT EXISTS quizzes_updated_idx ON quizzes (updated_at DESC)`,
 
-		// --- stages
-		fk("stages", "competition_id", "competitions", "CASCADE"),
-		`CREATE UNIQUE INDEX IF NOT EXISTS stages_competition_position_key ON stages (competition_id, position)`,
-		check("stages", "answer_mode", "answer_mode IS NULL OR "+inList("answer_mode", modes...)),
-		check("stages", "advance_count", "advance_count IS NULL OR advance_count >= 1"),
-		check("stages", "status", inList("status", StagePending, StageLive, StageCompleted)),
+		// --- quiz_teams
+		fk("quiz_teams", "quiz_id", "quizzes", "CASCADE"),
+		fk("quiz_teams", "logo_asset_id", "media_assets", "RESTRICT"),
+		check("quiz_teams", "color", inList("color", teamColors()...)),
+		check("quiz_teams", "shape", inList("shape", teamShapes...)),
+		check("quiz_teams", "fill", inList("fill", "solid", "ring")),
+		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintQuizTeamJoinCode + ` ON quiz_teams (join_code)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS quiz_teams_quiz_position_key ON quiz_teams (quiz_id, position)`,
 
-		// --- teams
-		fk("teams", "competition_id", "competitions", "CASCADE"),
-		fk("teams", "logo_asset_id", "media_assets", "RESTRICT"),
-		check("teams", "color", inList("color", teamColors()...)),
-		check("teams", "shape", inList("shape", "circle", "square", "triangle", "diamond", "plus", "star", "triangle_down", "cross", "pentagon", "half_disc")),
-		check("teams", "fill", inList("fill", "solid", "ring")),
-		`CREATE UNIQUE INDEX IF NOT EXISTS teams_join_code_key ON teams (join_code)`,
-		`CREATE INDEX IF NOT EXISTS teams_competition_idx ON teams (competition_id)`,
+		// --- games
+		fk("games", "quiz_id", "quizzes", "CASCADE"),
+		fk("games", "theme_id", "themes", "SET NULL"),
+		check("games", "join_mode", inList("join_mode", JoinOpen, JoinTeams)),
+		check("games", "status", inList("status", GameOpen, GameFinished)),
+		check("games", "pin", "(join_mode = 'teams' AND pin IS NULL) OR (join_mode = 'open' AND (status <> 'open' OR pin ~ '^[0-9]{6}$'))"),
+		check("games", "answer_mode", inList("answer_mode", modes...)),
+		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintGameOpenPerQuiz + ` ON games (quiz_id) WHERE status = 'open'`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintGamePIN + ` ON games (pin) WHERE status = 'open'`,
+		`CREATE INDEX IF NOT EXISTS games_quiz_started_idx ON games (quiz_id, started_at DESC)`,
+
+		// --- game_stages
+		fk("game_stages", "game_id", "games", "CASCADE"),
+		`CREATE UNIQUE INDEX IF NOT EXISTS game_stages_game_position_key ON game_stages (game_id, position)`,
+		check("game_stages", "answer_mode", "answer_mode IS NULL OR "+inList("answer_mode", modes...)),
+		check("game_stages", "advance_count", "advance_count IS NULL OR advance_count >= 1"),
+		check("game_stages", "status", inList("status", StagePending, StageLive, StageCompleted)),
+
+		// --- game_teams
+		fk("game_teams", "game_id", "games", "CASCADE"),
+		fk("game_teams", "quiz_team_id", "quiz_teams", "SET NULL"),
+		fk("game_teams", "logo_asset_id", "media_assets", "RESTRICT"),
+		check("game_teams", "color", inList("color", teamColors()...)),
+		check("game_teams", "shape", inList("shape", teamShapes...)),
+		check("game_teams", "fill", inList("fill", "solid", "ring")),
+		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintGameTeamName + ` ON game_teams (game_id, name_key) WHERE name_key IS NOT NULL`,
+		`CREATE INDEX IF NOT EXISTS game_teams_game_idx ON game_teams (game_id)`,
+		`CREATE INDEX IF NOT EXISTS game_teams_quiz_team_idx ON game_teams (quiz_team_id)`,
 
 		// --- stage_teams
-		fk("stage_teams", "stage_id", "stages", "CASCADE"),
-		fk("stage_teams", "team_id", "teams", "CASCADE"),
+		fk("stage_teams", "stage_id", "game_stages", "CASCADE"),
+		fk("stage_teams", "team_id", "game_teams", "CASCADE"),
 		check("stage_teams", "status", inList("status", StageTeamActive, StageTeamWithdrawn, StageTeamAdvanced, StageTeamEliminated)),
 		check("stage_teams", "entry", inList("entry", EntryManual, EntryAdvanced)),
 		check("stage_teams", "withdrawn_by", "withdrawn_by IS NULL OR "+inList("withdrawn_by", ActorHost, ActorAdmin)),
@@ -147,10 +178,10 @@ func schemaExtras() []string {
 		`CREATE INDEX IF NOT EXISTS stage_teams_team_idx ON stage_teams (team_id)`,
 
 		// --- questions
-		fk("questions", "stage_id", "stages", "CASCADE"),
+		fk("questions", "quiz_id", "quizzes", "CASCADE"),
 		fk("questions", "audio_asset_id", "media_assets", "RESTRICT"),
 		fk("questions", "image_asset_id", "media_assets", "RESTRICT"),
-		`CREATE UNIQUE INDEX IF NOT EXISTS questions_stage_position_key ON questions (stage_id, position)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS questions_quiz_position_key ON questions (quiz_id, position)`,
 		check("questions", "type", inList("type", "multiple_choice")),
 		check("questions", "time_limit_sec", "time_limit_sec BETWEEN 5 AND 300"),
 		check("questions", "points", "points BETWEEN 1 AND 10000"),
@@ -163,38 +194,54 @@ func schemaExtras() []string {
 		`CREATE UNIQUE INDEX IF NOT EXISTS options_question_position_key ON options (question_id, position)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS options_one_correct_per_question ON options (question_id) WHERE is_correct`,
 
-		// --- host_pin_attempts
-		fk("host_pin_attempts", "competition_id", "competitions", "CASCADE"),
+		// --- game_questions
+		fk("game_questions", "game_id", "games", "CASCADE"),
+		fk("game_questions", "stage_id", "game_stages", "CASCADE"),
+		fk("game_questions", "source_question_id", "questions", "SET NULL"),
+		fk("game_questions", "audio_asset_id", "media_assets", "RESTRICT"),
+		fk("game_questions", "image_asset_id", "media_assets", "RESTRICT"),
+		`CREATE UNIQUE INDEX IF NOT EXISTS game_questions_stage_position_key ON game_questions (stage_id, position)`,
+		check("game_questions", "type", inList("type", "multiple_choice")),
+		check("game_questions", "answer_mode", "answer_mode IS NULL OR "+inList("answer_mode", modes...)),
+
+		// --- game_options
+		fk("game_options", "game_question_id", "game_questions", "CASCADE"),
+		fk("game_options", "audio_asset_id", "media_assets", "RESTRICT"),
+		check("game_options", "position", "position BETWEEN 0 AND 5"),
+		`CREATE UNIQUE INDEX IF NOT EXISTS game_options_question_position_key ON game_options (game_question_id, position)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS game_options_one_correct_per_question ON game_options (game_question_id) WHERE is_correct`,
 
 		// --- host_sessions
-		fk("host_sessions", "competition_id", "competitions", "CASCADE"),
+		fk("host_sessions", "game_id", "games", "CASCADE"),
+		check("host_sessions", "origin", inList("origin", OriginAdmin, OriginPairing)),
+		`CREATE INDEX IF NOT EXISTS host_sessions_game_idx ON host_sessions (game_id)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS host_sessions_token_hash_key ON host_sessions (token_hash)`,
 
 		// --- game_sessions
-		fk("game_sessions", "competition_id", "competitions", "CASCADE"),
-		fk("game_sessions", "stage_id", "stages", "CASCADE"),
+		fk("game_sessions", "game_id", "games", "CASCADE"),
+		fk("game_sessions", "stage_id", "game_stages", "CASCADE"),
 		fk("game_sessions", "created_by_host_session", "host_sessions", "SET NULL"),
 		check("game_sessions", "status", inList("status", StatusLobby, StatusQuestionShown, StatusAnswering, StatusPaused,
 			StatusLocked, StatusRevealed, StatusScoreboard, StatusStageResults, StatusFinished, StatusAborted)),
-		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintSessionOnePerComp + ` ON game_sessions (competition_id) WHERE status NOT IN ('finished','aborted')`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintSessionOnePerGame + ` ON game_sessions (game_id) WHERE status NOT IN ('finished','aborted')`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintSessionStageFinished + ` ON game_sessions (stage_id) WHERE status = 'finished'`,
 		`CREATE INDEX IF NOT EXISTS game_sessions_status_idx ON game_sessions (status)`,
 
 		// --- session_questions
 		fk("session_questions", "session_id", "game_sessions", "CASCADE"),
-		fk("session_questions", "question_id", "questions", "RESTRICT"),
+		fk("session_questions", "game_question_id", "game_questions", "RESTRICT"),
 		check("session_questions", "status", inList("status", SQShown, SQAnswering, SQLocked, SQRevealed, SQSkipped, SQVoided)),
-		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintSQSessionQuestion + ` ON session_questions (session_id, question_id)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintSQSessionQuestion + ` ON session_questions (session_id, game_question_id)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS session_questions_session_ordinal_key ON session_questions (session_id, ordinal)`,
-		`CREATE INDEX IF NOT EXISTS session_questions_question_idx ON session_questions (question_id)`,
+		`CREATE INDEX IF NOT EXISTS session_questions_question_idx ON session_questions (game_question_id)`,
 		// current_sq_id FK'sı session_questions oluştuktan sonra eklenir (döngüsel referans).
 		fk("game_sessions", "current_sq_id", "session_questions", ""),
 
 		// --- answers
 		fk("answers", "session_id", "game_sessions", "CASCADE"),
 		fk("answers", "sq_id", "session_questions", "CASCADE"),
-		fk("answers", "team_id", "teams", "RESTRICT"),
-		fk("answers", "option_id", "options", "RESTRICT"),
+		fk("answers", "team_id", "game_teams", "RESTRICT"),
+		fk("answers", "option_id", "game_options", "RESTRICT"),
 		check("answers", "source", inList("source", SourcePlayer, SourceHost)),
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintAnswerOneValid + ` ON answers (sq_id, team_id) WHERE voided_at IS NULL`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintAnswerRequest + ` ON answers (session_id, request_id)`,
@@ -202,8 +249,8 @@ func schemaExtras() []string {
 
 		// --- score_events
 		fk("score_events", "session_id", "game_sessions", "CASCADE"),
-		fk("score_events", "stage_id", "stages", "CASCADE"),
-		fk("score_events", "team_id", "teams", "RESTRICT"),
+		fk("score_events", "stage_id", "game_stages", "CASCADE"),
+		fk("score_events", "team_id", "game_teams", "RESTRICT"),
 		fk("score_events", "sq_id", "session_questions", ""),
 		fk("score_events", "reverses_event_id", "score_events", ""),
 		`CREATE UNIQUE INDEX IF NOT EXISTS score_events_seq_key ON score_events (seq)`,
@@ -234,15 +281,22 @@ FOR EACH ROW EXECUTE FUNCTION sorla_score_events_immutable()`,
 FOR EACH STATEMENT EXECUTE FUNCTION sorla_score_events_immutable()`,
 
 		// --- player_devices
-		fk("player_devices", "team_id", "teams", "CASCADE"),
-		fk("player_devices", "competition_id", "competitions", "CASCADE"),
+		fk("player_devices", "team_id", "game_teams", "CASCADE"),
+		fk("player_devices", "game_id", "games", "CASCADE"),
 		`CREATE UNIQUE INDEX IF NOT EXISTS player_devices_token_hash_key ON player_devices (token_hash)`,
 		`CREATE INDEX IF NOT EXISTS player_devices_team_idx ON player_devices (team_id)`,
 
-		// --- display_keys
-		fk("display_keys", "competition_id", "competitions", "CASCADE"),
-		`CREATE UNIQUE INDEX IF NOT EXISTS display_keys_key_hash_key ON display_keys (key_hash)`,
-		check("display_keys", "created_by_type", "created_by_type IS NULL OR "+inList("created_by_type", ActorAdmin, ActorHost)),
+		// --- access_tickets
+		fk("access_tickets", "game_id", "games", "CASCADE"),
+		fk("access_tickets", "created_by_host_session", "host_sessions", "CASCADE"),
+		check("access_tickets", "kind", inList("kind", TicketDisplay, TicketHostPair)),
+		`CREATE UNIQUE INDEX IF NOT EXISTS access_tickets_ticket_hash_key ON access_tickets (ticket_hash)`,
+		`CREATE INDEX IF NOT EXISTS access_tickets_host_idx ON access_tickets (created_by_host_session, kind)`,
+
+		// --- display_sessions
+		fk("display_sessions", "game_id", "games", "CASCADE"),
+		fk("display_sessions", "created_by_host_session", "host_sessions", "SET NULL"),
+		`CREATE UNIQUE INDEX IF NOT EXISTS display_sessions_token_hash_key ON display_sessions (token_hash)`,
 
 		// --- session_transitions
 		fk("session_transitions", "session_id", "game_sessions", "CASCADE"),

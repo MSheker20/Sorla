@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,11 +34,11 @@ func TestStoreBasics(t *testing.T) {
 	sentinel := errors.New("rollback")
 	f := newFixture(t)
 	err = s.InTx(context.Background(), func(r *Repo) error {
-		require.NoError(t, r.UpdateCompetition(f.comp.ID, map[string]any{"default_locale": "en", "content_locales": models.StringArray{"tr", "en"}}))
+		require.NoError(t, r.UpdateQuiz(f.quiz.ID, map[string]any{"default_locale": "en", "content_locales": models.StringArray{"tr", "en"}}))
 		return sentinel
 	})
 	assert.ErrorIs(t, err, sentinel)
-	c, err := repo(t).FindCompetition(f.comp.ID)
+	c, err := repo(t).FindQuiz(f.quiz.ID)
 	require.NoError(t, err)
 	assert.Equal(t, "tr", c.DefaultLocale)
 }
@@ -48,18 +49,20 @@ func TestRepoAccessQueries(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	missing := uuid.New()
 
-	// Yarışma.
-	require.NoError(t, r.UpdateCompetition(f.comp.ID, map[string]any{"host_pin_failed_count": 2}))
-	c, err := r.FindCompetition(f.comp.ID)
+	// Quiz ve oyun.
+	require.NoError(t, r.UpdateQuiz(f.quiz.ID, map[string]any{"default_join_mode": models.JoinTeams}))
+	c, err := r.FindQuiz(f.quiz.ID)
 	require.NoError(t, err)
-	assert.Equal(t, 2, c.HostPINFailedCount)
-	require.NoError(t, r.SetCompetitionStatus(f.comp.ID, models.CompetitionFinished, now))
-	_, err = r.FindCompetition(missing)
+	assert.Equal(t, models.JoinTeams, c.DefaultJoinMode)
+	_, err = r.FindQuiz(missing)
 	assert.ErrorIs(t, err, ErrNotFound)
+	og, err := r.FindOpenGameOfQuiz(f.quiz.ID)
+	require.NoError(t, err)
+	assert.Equal(t, f.game.ID, og.ID)
 
 	// Host oturumları: liste last_seen sırasıyla; süresi dolan ve iptal edilen hariç.
 	mk := func(seen time.Time, exp time.Time) models.HostSession {
-		h := models.HostSession{CompetitionID: f.comp.ID, TokenHash: uuid.NewString()[:32] + uuid.NewString()[:32], ExpiresAt: exp, LastSeenAt: seen}
+		h := models.HostSession{GameID: f.game.ID, TokenHash: uuid.NewString()[:32] + uuid.NewString()[:32], Origin: models.OriginAdmin, ExpiresAt: exp, LastSeenAt: seen}
 		require.NoError(t, r.CreateHostSession(&h))
 		return h
 	}
@@ -71,7 +74,7 @@ func TestRepoAccessQueries(t *testing.T) {
 	assert.Equal(t, h1.ID, got.ID)
 	_, err = r.FindHostSessionByHash("yok")
 	assert.ErrorIs(t, err, ErrNotFound)
-	active, err := r.ListActiveHostSessions(f.comp.ID, now)
+	active, err := r.ListActiveHostSessions(f.game.ID, now)
 	require.NoError(t, err)
 	require.Len(t, active, 2)
 	assert.Equal(t, h2.ID, active[0].ID, "en eski last_seen önce")
@@ -80,24 +83,34 @@ func TestRepoAccessQueries(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, got.ExpiresAt.Equal(now.Add(2*time.Hour)))
 	require.NoError(t, r.RevokeHostSession(h1.ID, now))
-	active, err = r.ListActiveHostSessions(f.comp.ID, now)
+	active, err = r.ListActiveHostSessions(f.game.ID, now)
 	require.NoError(t, err)
 	assert.Len(t, active, 1)
-	require.NoError(t, r.RevokeCompetitionHostSessions(f.comp.ID, now))
-	active, err = r.ListActiveHostSessions(f.comp.ID, now)
+	revoked, err := r.RevokeOpenGamesHostSessions(now)
+	require.NoError(t, err)
+	assert.NotEmpty(t, revoked)
+	n0, err := r.RevokeGameHostSessionByID(h2.ID, missing, now)
+	require.NoError(t, err)
+	assert.Zero(t, n0, "başka oyunun host oturumu")
+	active, err = r.ListActiveHostSessions(f.game.ID, now)
 	require.NoError(t, err)
 	assert.Empty(t, active)
 
 	// Grup ve cihazlar.
 	tm, err := r.FindTeam(f.team.ID)
 	require.NoError(t, err)
-	assert.Equal(t, f.team.JoinCode, tm.JoinCode)
+	assert.Equal(t, f.team.Name, tm.Name)
 	_, err = r.FindTeam(missing)
 	assert.ErrorIs(t, err, ErrNotFound)
-	tm, err = r.FindTeamByJoinCode(f.team.JoinCode)
+	qt := models.QuizTeam{QuizID: f.quiz.ID, Name: models.LocalizedText{"tr": "Q"}, Color: "team-2", Shape: "square",
+		JoinCode: strings.ToUpper(uuid.NewString()[:8])}
+	require.NoError(t, r.CreateQuizTeam(&qt))
+	gq, err := r.FindQuizTeamByJoinCode(qt.JoinCode)
 	require.NoError(t, err)
-	assert.Equal(t, f.team.ID, tm.ID)
-	_, err = r.FindTeamByJoinCode("YOKYOKYO")
+	assert.Equal(t, qt.ID, gq.ID)
+	_, err = r.FindQuizTeamByJoinCode("YOKYOKYO")
+	assert.ErrorIs(t, err, ErrNotFound)
+	_, err = r.FindGameTeamBySource(f.game.ID, qt.ID)
 	assert.ErrorIs(t, err, ErrNotFound)
 	require.NoError(t, New(testDB).InTx(context.Background(), func(tx *Repo) error {
 		lt, err := tx.LockTeam(f.team.ID)
@@ -118,7 +131,7 @@ func TestRepoAccessQueries(t *testing.T) {
 	require.NoError(t, r.UpdateTeam(f.team.ID, map[string]any{"fill": "ring"}))
 
 	dev := func() models.PlayerDevice {
-		d := models.PlayerDevice{TeamID: f.team.ID, CompetitionID: f.comp.ID, TokenHash: uuid.NewString()[:32] + uuid.NewString()[:32], LastSeenAt: now}
+		d := models.PlayerDevice{TeamID: f.team.ID, GameID: f.game.ID, TokenHash: uuid.NewString()[:32] + uuid.NewString()[:32], LastSeenAt: now}
 		require.NoError(t, r.CreateDevice(&d))
 		return d
 	}
@@ -153,23 +166,22 @@ func TestRepoAccessQueries(t *testing.T) {
 	assert.Empty(t, list)
 	_ = d3
 
-	// Display anahtarları.
-	k := models.DisplayKey{CompetitionID: f.comp.ID, KeyHash: uuid.NewString()[:32] + uuid.NewString()[:32]}
-	require.NoError(t, r.CreateDisplayKey(&k))
-	gk, err := r.FindDisplayKeyByHash(k.KeyHash)
+	// Display oturumları ve biletler.
+	ds := models.DisplaySession{GameID: f.game.ID, TokenHash: uuid.NewString()[:32] + uuid.NewString()[:32], LastSeenAt: &now}
+	require.NoError(t, r.CreateDisplaySession(&ds))
+	gk, err := r.FindDisplaySessionByHash(ds.TokenHash)
 	require.NoError(t, err)
-	assert.Equal(t, k.ID, gk.ID)
-	_, err = r.FindDisplayKeyByHash("yok")
+	assert.Equal(t, ds.ID, gk.ID)
+	_, err = r.FindDisplaySessionByHash("yok")
 	assert.ErrorIs(t, err, ErrNotFound)
-	require.NoError(t, r.TouchDisplayKey(k.ID, now))
-	keys, err := r.ListActiveDisplayKeys(f.comp.ID)
+	require.NoError(t, r.TouchDisplaySession(ds.ID, now))
+	keys, err := r.ListActiveDisplaySessions(f.game.ID)
 	require.NoError(t, err)
 	require.Len(t, keys, 1)
-	require.NotNil(t, keys[0].LastSeenAt)
-	n, err = r.RevokeDisplayKey(k.ID, missing, now)
+	n, err = r.RevokeDisplaySession(ds.ID, missing, now)
 	require.NoError(t, err)
 	assert.EqualValues(t, 0, n)
-	n, err = r.RevokeDisplayKey(k.ID, f.comp.ID, now)
+	n, err = r.RevokeDisplaySession(ds.ID, f.game.ID, now)
 	require.NoError(t, err)
 	assert.EqualValues(t, 1, n)
 
@@ -197,7 +209,7 @@ func TestRepoAccessQueries(t *testing.T) {
 	assert.Nil(t, media)
 
 	// En son oturum.
-	ls, err := r.FindLatestSession(f.comp.ID)
+	ls, err := r.FindLatestSession(f.game.ID)
 	require.NoError(t, err)
 	assert.Equal(t, f.session.ID, ls.ID)
 	_, err = r.FindLatestSession(missing)
@@ -223,10 +235,15 @@ func TestRepoGameQueries(t *testing.T) {
 		assert.Equal(t, f.session.ID, s.ID)
 		_, err = tx.ShareSession(missing)
 		assert.ErrorIs(t, err, ErrNotFound)
-		c, err := tx.LockCompetition(f.comp.ID)
+		c, err := tx.LockQuiz(f.quiz.ID)
 		require.NoError(t, err)
-		assert.Equal(t, f.comp.ID, c.ID)
-		_, err = tx.LockCompetition(missing)
+		assert.Equal(t, f.quiz.ID, c.ID)
+		g, err := tx.LockGame(f.game.ID)
+		require.NoError(t, err)
+		assert.Equal(t, f.game.ID, g.ID)
+		_, err = tx.LockGame(missing)
+		assert.ErrorIs(t, err, ErrNotFound)
+		_, err = tx.LockQuiz(missing)
 		assert.ErrorIs(t, err, ErrNotFound)
 		st, err := tx.LockStage(f.stage.ID)
 		require.NoError(t, err)
@@ -237,7 +254,7 @@ func TestRepoGameQueries(t *testing.T) {
 	}))
 	_, err := r.FindSession(missing)
 	assert.ErrorIs(t, err, ErrNotFound)
-	open, err := r.FindOpenSession(f.comp.ID)
+	open, err := r.FindOpenSession(f.game.ID)
 	require.NoError(t, err)
 	assert.Equal(t, f.session.ID, open.ID)
 	_, err = r.FindFinishedSession(f.stage.ID)
@@ -392,13 +409,13 @@ func TestRepoGameQueries(t *testing.T) {
 	// İçerik: etap, etap grupları, sorular, şıklar.
 	stg, err := r.FindStage(f.stage.ID)
 	require.NoError(t, err)
-	assert.Equal(t, f.comp.ID, stg.CompetitionID)
+	assert.Equal(t, f.game.ID, stg.GameID)
 	_, err = r.FindStage(missing)
 	assert.ErrorIs(t, err, ErrNotFound)
-	stg, err = r.FindStageByPosition(f.comp.ID, 0)
+	stg, err = r.FindStageByPosition(f.game.ID, 0)
 	require.NoError(t, err)
 	assert.Equal(t, f.stage.ID, stg.ID)
-	_, err = r.FindStageByPosition(f.comp.ID, 5)
+	_, err = r.FindStageByPosition(f.game.ID, 5)
 	assert.ErrorIs(t, err, ErrNotFound)
 	require.NoError(t, r.UpdateStage(f.stage.ID, map[string]any{"status": models.StageLive}))
 	added, err := r.AddStageTeamIfAbsent(f.stage.ID, f.team.ID, models.EntryAdvanced, now)
@@ -416,33 +433,33 @@ func TestRepoGameQueries(t *testing.T) {
 	_, err = r.FindStageTeam(f.stage.ID, missing)
 	assert.ErrorIs(t, err, ErrNotFound)
 	require.NoError(t, r.UpdateStageTeam(stt.ID, map[string]any{"status": models.StageTeamAdvanced}))
-	qs, err := r.ListQuestions(f.stage.ID)
+	qs, err := r.ListGameQuestions(f.stage.ID)
 	require.NoError(t, err)
 	require.Len(t, qs, 1)
-	nq, err := r.CountQuestions(f.stage.ID)
+	nq, err := r.CountGameQuestions(f.stage.ID)
 	require.NoError(t, err)
 	assert.EqualValues(t, 1, nq)
-	gq, err := r.FindQuestion(f.q.ID)
+	gq, err := r.FindGameQuestion(f.q.ID)
 	require.NoError(t, err)
 	assert.Equal(t, f.q.ID, gq.ID)
-	_, err = r.FindQuestion(missing)
+	_, err = r.FindGameQuestion(missing)
 	assert.ErrorIs(t, err, ErrNotFound)
-	opts, err := r.ListOptions(f.q.ID)
+	opts, err := r.ListGameOptions(f.q.ID)
 	require.NoError(t, err)
 	require.Len(t, opts, 2)
 	assert.True(t, opts[0].IsCorrect)
-	gopt, err := r.FindOption(f.opts[1].ID)
+	gopt, err := r.FindGameOption(f.opts[1].ID)
 	require.NoError(t, err)
 	assert.False(t, gopt.IsCorrect)
-	_, err = r.FindOption(missing)
+	_, err = r.FindGameOption(missing)
 	assert.ErrorIs(t, err, ErrNotFound)
 	// Doğru şık değişimi: tam bir doğru şık kalır; başka sorunun şıkkı not found.
-	require.NoError(t, New(testDB).InTx(ctx, func(tx *Repo) error { return tx.SetCorrectOption(f.q.ID, f.opts[1].ID, now) }))
-	opts, err = r.ListOptions(f.q.ID)
+	require.NoError(t, New(testDB).InTx(ctx, func(tx *Repo) error { return tx.SetCorrectGameOption(f.q.ID, f.opts[1].ID, now) }))
+	opts, err = r.ListGameOptions(f.q.ID)
 	require.NoError(t, err)
 	assert.False(t, opts[0].IsCorrect)
 	assert.True(t, opts[1].IsCorrect)
-	err = New(testDB).InTx(ctx, func(tx *Repo) error { return tx.SetCorrectOption(f.q.ID, missing, now) })
+	err = New(testDB).InTx(ctx, func(tx *Repo) error { return tx.SetCorrectGameOption(f.q.ID, missing, now) })
 	assert.ErrorIs(t, err, ErrNotFound)
 
 	// Bitmiş oturum; yarışma silme bulunamayan kimlikte ErrNotFound.
@@ -453,17 +470,17 @@ func TestRepoGameQueries(t *testing.T) {
 	fin, err := r.FindFinishedSession(f.stage.ID)
 	require.NoError(t, err)
 	assert.Equal(t, f.session.ID, fin.ID)
-	_, err = r.FindOpenSession(f.comp.ID)
+	_, err = r.FindOpenSession(f.game.ID)
 	assert.ErrorIs(t, err, ErrNotFound)
-	err = New(testDB).InTx(ctx, func(tx *Repo) error { return tx.PurgeCompetition(missing) })
+	err = New(testDB).InTx(ctx, func(tx *Repo) error { return tx.PurgeQuiz(missing) })
 	assert.ErrorIs(t, err, ErrNotFound)
 	// Yeni oturum oluşturma.
-	s2 := models.GameSession{CompetitionID: f.comp.ID, StageID: f.stage.ID, ContentLocale: "tr", PlayersEnabled: true, Status: models.StatusLobby}
+	s2 := models.GameSession{GameID: f.game.ID, StageID: f.stage.ID, ContentLocale: "tr", PlayersEnabled: true, Status: models.StatusLobby}
 	require.NoError(t, r.CreateSession(&s2))
-	sq2 := models.SessionQuestion{SessionID: s2.ID, QuestionID: f.q.ID, Ordinal: 1, Status: models.SQShown, AnswerMode: models.ModeBoth,
+	sq2 := models.SessionQuestion{SessionID: s2.ID, GameQuestionID: f.q.ID, Ordinal: 1, Status: models.SQShown, AnswerMode: models.ModeBoth,
 		Points: 10, CorrectOptionID: f.opts[1].ID, ScoringRule: "fixed", ShownAt: now}
 	require.NoError(t, r.CreateSQ(&sq2))
-	ls, err := r.FindLatestSession(f.comp.ID)
+	ls, err := r.FindLatestSession(f.game.ID)
 	require.NoError(t, err)
 	assert.Equal(t, s2.ID, ls.ID)
 }

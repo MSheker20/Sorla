@@ -104,11 +104,8 @@ sorla.msheker.dev {
 | `SEED_ADMIN_PASSWORD` | seed | Yalnızca ilk kurulum | `CHANGE_ME` | Yukarıdakiyle birlikte; 10–128 karakter. Commit edilmez, işlemden sonra `.env`'den silinir |
 | `ALLOW_DB_RESET` | api | Hayır | `false` | Yalnızca geliştirmede (`APP_ENV=development`) anlamlıdır; üretimde `false`/yok. Üretimde rota hiç kaydedilmez, nginx ayrıca 404 verir |
 | `UPLOAD_DIR` | api | Hayır | `/uploads` (üretim), `./uploads` (geliştirme) | Yükleme kök dizini (volume). Oluşturulamazsa API açılır ama medya uçları kapalıdır (404) ve hata loglanır. Geliştirmede (`APP_ENV≠production`) API `/uploads/...`'u nginx ile aynı başlıklarla kendisi de sunar (Vite proxy'si için) |
-| `PUBLIC_BASE_URL` | api | Hayır | `https://sorla.msheker.dev` | Display bağlantısı (`/display#k=<anahtar>`) ve QR içeriği (`/play#c=<KOD>`) için |
+| `PUBLIC_ORIGIN` | api | Hayır | `https://sorla.msheker.dev` | Açık giriş (`/play#p=<PIN>`), telefon eşleştirme (`/host/pair#t=…`) ve display (`/display#t=…`) bağlantılarının kökü; boşsa istekten türetilir (üretimde verin) |
 | `TRUSTED_PROXIES` | api | Hayır (ama üretimde **boş bırakılmaz**) | `172.16.0.0/12` | Gin'in güvendiği proxy ağı; gerçek istemci IP'si (oran sınırı, PIN/katılım kilidi, log) için gerekir. **UYARI:** `APP_ENV=production` iken boşsa API reddetmez, başlangıçta belirgin `warn` loglar: tüm istemciler vekilin IP'siyle görünür ve IP başına sınırlar herkesi birlikte vurur (PC §9.5) |
-| `HOST_PIN_IP_MAX_FAILURES` | api | Hayır | `5` | (yarışma, istemci IP/64) başına ardışık hatalı PIN → kilit (1–100; PC §9.3) |
-| `HOST_PIN_MAX_FAILURES` | api | Hayır | `50` | Yarışma geneli ardışık hatalı PIN → yeni host girişi kilidi (≥ IP eşiği; saatlik kaba kuvvet üst sınırı = bu × 60 / kilit dakikası; PC §9.3) |
-| `HOST_PIN_LOCK_MINUTES` | api | Hayır | `15` | İki PIN kilidinin süresi (1–1440 dk) |
 | `MEDIA_DECODE_CONCURRENCY` | api | Hayır | `1` | Aynı anda çözülen görsel sayısı (1–8; bellek koruması, PC §9.6) |
 | `WEB_BIND` | compose | Hayır | `127.0.0.1:8080` | Host proxy kullanılırsa web'in bağlandığı adres |
 | `API_TARGET` | web | Evet | `http://api:8080` | nginx şablonunun doldurulduğu upstream |
@@ -117,7 +114,7 @@ sorla.msheker.dev {
 
 Yükleme sınırları ortam değişkeni değildir, kodda sabittir (PC "Yükleme doğrulaması"): görsel ≤ 5 MiB, ses ≤ 10 MiB, yazı tipi ≤ 2 MiB. İstek gövdesi yalnızca `POST /api/v1/media` rotasında 12 MiB (nginx `client_max_body_size 12m` bu rotaya özgü), diğer tüm gövdeler 64 KiB. Testler için `TEST_DATABASE_URL` yalnızca geliştirme/CI ortamındadır; üretim `.env`'inde bulunmaz.
 
-Kaldırılan değişkenler (şartnamede karşılığı yok): `ALLOW_REGISTRATION`, `ADMIN_BOOTSTRAP_EMAIL`, `HOST_PIN_PEPPER`, `JWT_TTL`, `MAX_UPLOAD_MB`.
+Kaldırılan değişkenler (şartnamede karşılığı yok): `ALLOW_REGISTRATION`, `ADMIN_BOOTSTRAP_EMAIL`, `HOST_PIN_PEPPER`, `JWT_TTL`, `MAX_UPLOAD_MB`, `PUBLIC_BASE_URL` (→ `PUBLIC_ORIGIN`), `HOST_PIN_IP_MAX_FAILURES`, `HOST_PIN_MAX_FAILURES`, `HOST_PIN_LOCK_MINUTES` (host PIN'i kalktı, Faz 4.5).
 
 > Değişken adları PC ve CODING_RULES ile uyumludur; backend `internal/config` yazıldığında bu tabloyla eşitlenir (Faz 0/1 görevi: tek doğru kaynak `backend/.env.example`).
 
@@ -170,7 +167,7 @@ services:
       ANSWER_GRACE_MS: ${ANSWER_GRACE_MS:-250}
       LOG_FORMAT: json
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12}
       ALLOW_DB_RESET: "false"
     # Birincil grup 101 (nginx-unprivileged): yüklemeler 0640/0750 yazılır, web grup üzerinden okur (Notlar: Volume sahipliği).

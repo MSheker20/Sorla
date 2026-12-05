@@ -10,13 +10,13 @@ import (
 
 // play GET /play/state gövdesini üretir. Oturum yoksa (henüz açılmadı) oturumsuz durum döner.
 func (b *stateBuilder) play(ctx context.Context, p *services.PlayerPrincipal, lang string) (*dto.PlayState, error) {
-	s, err := b.game.LatestSession(ctx, p.CompetitionID)
+	s, err := b.game.LatestSession(ctx, p.GameID)
 	if err != nil {
 		return nil, err
 	}
 	in := dto.PlayInput{TeamID: p.TeamID, Now: b.game.Now(), Lang: lang}
 	if s == nil {
-		if in.Dir, err = b.game.Directory(ctx, p.CompetitionID, uuid.Nil); err != nil {
+		if in.Dir, err = b.game.Directory(ctx, p.GameID, uuid.Nil); err != nil {
 			return nil, err
 		}
 	} else {
@@ -24,7 +24,7 @@ func (b *stateBuilder) play(ctx context.Context, p *services.PlayerPrincipal, la
 			TeamID: p.TeamID, Locale: lang}); err != nil {
 			return nil, err
 		}
-		if in.Dir, err = b.game.Directory(ctx, p.CompetitionID, s.StageID); err != nil {
+		if in.Dir, err = b.game.Directory(ctx, p.GameID, s.StageID); err != nil {
 			return nil, err
 		}
 		pc, err := b.game.PlayerContext(ctx, s.ID, p.TeamID)
@@ -32,7 +32,7 @@ func (b *stateBuilder) play(ctx context.Context, p *services.PlayerPrincipal, la
 			return nil, err
 		}
 		in.CanAnswer = pc.CanAnswer
-		in.HostConnected = b.hostConnected(s.ID)
+		in.HostConnected = b.presence.HostConnected(s.ID)
 	}
 	found := false
 	for _, t := range in.Dir.Teams {
@@ -67,24 +67,24 @@ func selfLogo(t services.TeamInfo) []uuid.UUID {
 }
 
 // display GET /display/state gövdesini üretir.
-func (b *stateBuilder) display(ctx context.Context, p *services.DisplayPrincipal) (*dto.DisplayState, error) {
-	s, err := b.game.LatestSession(ctx, p.CompetitionID)
+func (b *stateBuilder) display(ctx context.Context, p *services.DisplayPrincipal, origin string) (*dto.DisplayState, error) {
+	s, err := b.game.LatestSession(ctx, p.GameID)
 	if err != nil {
 		return nil, err
 	}
-	in := dto.DisplayInput{Now: b.game.Now()}
+	in := dto.DisplayInput{Now: b.game.Now(), PublicOrigin: origin}
 	if s == nil {
-		if in.Dir, err = b.game.Directory(ctx, p.CompetitionID, uuid.Nil); err != nil {
+		if in.Dir, err = b.game.Directory(ctx, p.GameID, uuid.Nil); err != nil {
 			return nil, err
 		}
 	} else {
 		if in.View, err = b.game.PublicState(ctx, services.PublicViewRequest{SessionID: s.ID, Audience: services.AudienceDisplay}); err != nil {
 			return nil, err
 		}
-		if in.Dir, err = b.game.Directory(ctx, p.CompetitionID, s.StageID); err != nil {
+		if in.Dir, err = b.game.Directory(ctx, p.GameID, s.StageID); err != nil {
 			return nil, err
 		}
-		in.HostConnected = b.hostConnected(s.ID)
+		in.HostConnected = b.presence.HostConnected(s.ID)
 	}
 	var viewMedia []uuid.UUID
 	if in.View != nil {
@@ -96,24 +96,45 @@ func (b *stateBuilder) display(ctx context.Context, p *services.DisplayPrincipal
 	return dto.NewDisplayState(in), nil
 }
 
-// host verilen oturumun HostState'ini üretir.
-func (b *stateBuilder) host(ctx context.Context, sessionID uuid.UUID) (*dto.HostState, error) {
-	v, err := b.game.HostState(ctx, sessionID)
+// host HostState'i üretir. sessionID uuid.Nil ise (açık oturum yok) session null döner; oyun, host
+// cihazları ve display bağlantısı yine doldurulur.
+func (b *stateBuilder) host(ctx context.Context, p *services.HostPrincipal, sessionID uuid.UUID, origin string) (*dto.HostState, error) {
+	in := dto.HostInput{Now: b.game.Now(), PublicOrigin: origin, DisplayConnected: b.presence.DisplayConnected(p.GameID)}
+	stageID := uuid.Nil
+	if sessionID != uuid.Nil {
+		v, err := b.game.HostState(ctx, sessionID)
+		if err != nil {
+			return nil, err
+		}
+		in.View, in.Now, stageID = v, v.ServerNow, v.Session.StageID
+		if in.Total, err = b.game.QuestionCount(ctx, stageID); err != nil {
+			return nil, err
+		}
+		in.HostConnected = b.presence.HostConnected(sessionID)
+	}
+	dir, err := b.game.Directory(ctx, p.GameID, stageID)
 	if err != nil {
 		return nil, err
 	}
-	dir, err := b.game.Directory(ctx, v.Session.CompetitionID, v.Session.StageID)
+	in.Dir = dir
+	hs, err := b.access.ListHostSessions(ctx, p.GameID)
 	if err != nil {
 		return nil, err
 	}
-	total, err := b.game.QuestionCount(ctx, v.Session.StageID)
-	if err != nil {
+	for _, h := range hs {
+		label := ""
+		if h.Label != nil {
+			label = *h.Label
+		}
+		in.Devices = append(in.Devices, dto.HostDevice{ID: h.ID, Label: label, Origin: h.Origin,
+			Connected: b.presence.HostSessionConnected(h.ID), IsSelf: h.ID == p.SessionID})
+	}
+	var viewMedia []uuid.UUID
+	if in.View != nil {
+		viewMedia = in.View.MediaIDs()
+	}
+	if in.Media, err = b.media(ctx, dir.MediaIDs(false), viewMedia); err != nil {
 		return nil, err
 	}
-	media, err := b.media(ctx, dir.MediaIDs(false), v.MediaIDs())
-	if err != nil {
-		return nil, err
-	}
-	return dto.NewHostState(dto.HostInput{Now: v.ServerNow, View: v, Dir: dir, Media: media, Total: total,
-		HostConnected: b.hostConnected(sessionID)}), nil
+	return dto.NewHostState(in), nil
 }

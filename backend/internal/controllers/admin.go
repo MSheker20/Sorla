@@ -44,9 +44,6 @@ func registerAdmin(api *gin.RouterGroup, reg *registrar, d Deps) {
 	reg.add(g, http.MethodGet, "/me", AuthAdmin, lim, a.me)
 	reg.add(g, http.MethodPut, "/me/password", AuthAdmin, lim, pw, a.changePassword)
 	reg.add(g, http.MethodPost, "/me/sessions/revoke-all", AuthAdmin, lim, a.revokeAll)
-	reg.add(g, http.MethodGet, "/admin/users", AuthAdmin, lim, a.listUsers)
-	reg.add(g, http.MethodPost, "/admin/users", AuthAdmin, lim, a.createUser)
-	reg.add(g, http.MethodDelete, "/admin/users/:id", AuthAdmin, lim, a.deleteUser)
 	registerStudio(g, reg, d, lim)
 }
 
@@ -160,46 +157,4 @@ func (a *adminController) revokeAll(c *gin.Context) {
 		return
 	}
 	Respond(c, http.StatusOK, tokenView{Token: tok.Token, ExpiresAt: tok.ExpiresAt})
-}
-
-func (a *adminController) listUsers(c *gin.Context) {
-	us, err := a.d.Auth.ListUsers(c.Request.Context())
-	if err != nil {
-		Fail(c, err)
-		return
-	}
-	out := make([]userView, 0, len(us))
-	for _, u := range us {
-		out = append(out, toUserView(u))
-	}
-	Respond(c, http.StatusOK, out)
-}
-
-func (a *adminController) createUser(c *gin.Context) {
-	var body struct {
-		Email    string `json:"email"`
-		Name     string `json:"name"`
-		Password string `json:"password"`
-	}
-	if !bindJSON(c, &body, false) {
-		return
-	}
-	u, err := a.d.Auth.CreateUser(c.Request.Context(), body.Email, body.Name, body.Password)
-	if err != nil {
-		Fail(c, err)
-		return
-	}
-	Respond(c, http.StatusCreated, toUserView(*u))
-}
-
-func (a *adminController) deleteUser(c *gin.Context) {
-	id, ok := pathUUID(c, "id")
-	if !ok {
-		return
-	}
-	if err := a.d.Auth.DeleteUser(c.Request.Context(), middleware.AdminFrom(c).UserID, id); err != nil {
-		Fail(c, err)
-		return
-	}
-	Respond(c, http.StatusOK, gin.H{})
 }

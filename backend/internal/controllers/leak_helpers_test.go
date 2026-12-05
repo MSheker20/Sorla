@@ -15,12 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MSheker20/Sorla/backend/internal/controllers"
 	"github.com/MSheker20/Sorla/backend/internal/middleware"
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
 	"github.com/MSheker20/Sorla/backend/internal/services"
-	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
@@ -107,20 +105,8 @@ func buildRich(t *testing.T, cfg worldCfg) *rich {
 	if cfg.timeLimit == 0 {
 		cfg.timeLimit = 20
 	}
-	store := repository.New(testDB)
-	game := services.NewGame(services.GameOptions{Store: store, Clock: cfg.clock, AnswerGrace: testGraceMS * time.Millisecond})
-	t.Cleanup(game.Close)
-	access := services.NewAccess(store, cfg.clock)
-	r := gin.New()
-	r.Use(middleware.RequestID())
-	if cfg.requestLog {
-		r.Use(middleware.RequestLog())
-	}
-	r.Use(middleware.Recovery(), middleware.BodyLimit(middleware.DefaultBodyLimit))
-	auth := newAuthSvc(t, cfg.clock)
-	studio := services.NewStudio(services.StudioOptions{Store: store, Access: access})
-	routes := controllers.Register(r.Group("/api/v1"), controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio, Limiter: unlimitedLimiter()})
-	w := &world{t: t, r: r, routes: routes, game: game, access: access, auth: auth, opts: map[uuid.UUID][]models.Option{}, expl: map[uuid.UUID]string{}}
+	w := &world{t: t, opts: map[uuid.UUID][]models.GameOption{}, expl: map[uuid.UUID]string{}}
+	w.mount(repository.New(testDB), cfg.clock, unlimitedLimiter(), cfg.requestLog)
 	rw := &rich{world: w, secret: map[uuid.UUID][]string{}, urls: map[uuid.UUID][]string{}, audio: map[uuid.UUID][]string{},
 		optIDs: map[uuid.UUID][]string{}, texts: map[uuid.UUID][]string{}, origName: "DOGRU-SIK-" + randHex(6) + ".mp3"}
 
@@ -132,19 +118,15 @@ func buildRich(t *testing.T, cfg worldCfg) *rich {
 	w.create(&models.ThemeAsset{ThemeID: theme.ID, Kind: "logo", MediaAssetID: logoID})
 	w.create(&models.ThemeAsset{ThemeID: theme.ID, Kind: "sound_question", MediaAssetID: sndID})
 
-	w.comp = models.Competition{Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"}, Status: models.CompetitionReady,
-		ContentLocales: models.StringArray{"tr", "en"}, DefaultLocale: "tr", AnswerMode: cfg.mode, PlayersEnabled: true, ThemeID: &theme.ID}
-	w.create(&w.comp)
-	require.NoError(t, access.SetHostPIN(t.Context(), w.comp.ID, testPIN))
-	w.stage = models.Stage{CompetitionID: w.comp.ID, Position: 0, Title: models.LocalizedText{"tr": "Etap 1"}}
-	w.create(&w.stage)
+	w.seedGame(models.Quiz{Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"}, ContentLocales: models.StringArray{"tr", "en"},
+		DefaultLocale: "tr", AnswerMode: cfg.mode, PlayersEnabled: true, ThemeID: &theme.ID, DefaultJoinMode: models.JoinTeams})
 
 	for j := 0; j < 3; j++ {
 		tag := randHex(8)
 		explTR, explEN := "ACIKLAMA-TR-"+tag, "EXPLANATION-EN-"+tag
 		imgID, imgURL := w.newMedia("image", "gorsel.png")
 		qaID, qaURL := w.newMedia("audio", "soru-sesi.mp3")
-		q := models.Question{StageID: w.stage.ID, Position: int16(j), TimeLimitSec: cfg.timeLimit, Points: 10,
+		q := models.GameQuestion{GameID: w.gm.ID, StageID: w.stage.ID, Position: int16(j), TimeLimitSec: cfg.timeLimit, Points: 10,
 			Text:        models.LocalizedText{"tr": fmt.Sprintf("SORU-%d-TR-%s", j+1, tag), "en": fmt.Sprintf("QUESTION-%d-EN-%s", j+1, tag)},
 			Passage:     models.LocalizedText{"tr": "PASAJ-TR-" + tag, "en": "PASSAGE-EN-" + tag},
 			Explanation: models.LocalizedText{"tr": explTR, "en": explEN}, ImageAssetID: &imgID, AudioAssetID: &qaID}
@@ -155,15 +137,15 @@ func buildRich(t *testing.T, cfg worldCfg) *rich {
 		rw.urls[q.ID] = append(rw.urls[q.ID], imgURL, qaURL)
 		rw.audio[q.ID] = append(rw.audio[q.ID], qaURL)
 		rw.texts[q.ID] = append(rw.texts[q.ID], q.Text["tr"], q.Text["en"], "PASAJ-TR-"+tag, "PASSAGE-EN-"+tag)
-		var correct models.Option
-		var others []models.Option
+		var correct models.GameOption
+		var others []models.GameOption
 		for k := 0; k < 3; k++ {
 			orig := "sik.mp3"
 			if k == 1 {
 				orig = rw.origName
 			}
 			oaID, oaURL := w.newMedia("audio", orig)
-			o := models.Option{QuestionID: q.ID, Position: int16(k), IsCorrect: k == 1, AudioAssetID: &oaID,
+			o := models.GameOption{GameQuestionID: q.ID, Position: int16(k), IsCorrect: k == 1, AudioAssetID: &oaID,
 				Text: models.LocalizedText{"tr": fmt.Sprintf("SIK-%d-%d-TR-%s", j+1, k, tag), "en": fmt.Sprintf("OPT-%d-%d-EN-%s", j+1, k, tag)}}
 			w.create(&o)
 			rw.urls[q.ID] = append(rw.urls[q.ID], oaURL)
@@ -177,18 +159,11 @@ func buildRich(t *testing.T, cfg worldCfg) *rich {
 				others = append(others, o)
 			}
 		}
-		w.opts[q.ID] = append([]models.Option{correct}, others...)
+		w.opts[q.ID] = append([]models.GameOption{correct}, others...)
 	}
-	shapes := []string{"circle", "square", "triangle"}
 	for i := 0; i < 3; i++ {
-		code, err := services.GenerateJoinCode()
-		require.NoError(t, err)
 		lg, _ := w.newMedia("image", "takim.png")
-		tm := models.Team{CompetitionID: w.comp.ID, Name: models.LocalizedText{"tr": fmt.Sprintf("Grup %d", i+1), "en": fmt.Sprintf("Team %d", i+1)},
-			Color: fmt.Sprintf("team-%d", i+1), Shape: shapes[i], JoinCode: code, LogoAssetID: &lg}
-		w.create(&tm)
-		w.teams = append(w.teams, tm)
-		w.create(&models.StageTeam{StageID: w.stage.ID, TeamID: tm.ID, Position: int16(i)})
+		w.addTeam(i, models.LocalizedText{"tr": fmt.Sprintf("Grup %d", i+1), "en": fmt.Sprintf("Team %d", i+1)}, &lg)
 	}
 	return rw
 }

@@ -22,7 +22,7 @@ type fakeAuth struct {
 
 func (f *fakeAuth) AuthenticateHost(context.Context, string) (*services.HostPrincipal, error) {
 	f.calls++
-	return &services.HostPrincipal{SessionID: uuid.New(), CompetitionID: uuid.New()}, f.err
+	return &services.HostPrincipal{SessionID: uuid.New(), GameID: uuid.New()}, f.err
 }
 
 func (f *fakeAuth) AuthenticatePlayer(context.Context, string) (*services.PlayerPrincipal, error) {
@@ -32,7 +32,7 @@ func (f *fakeAuth) AuthenticatePlayer(context.Context, string) (*services.Player
 
 func (f *fakeAuth) AuthenticateDisplay(context.Context, string) (*services.DisplayPrincipal, error) {
 	f.calls++
-	return &services.DisplayPrincipal{KeyID: uuid.New()}, f.err
+	return &services.DisplayPrincipal{SessionID: uuid.New()}, f.err
 }
 
 func serve(h gin.HandlerFunc, header string) *httptest.ResponseRecorder {
@@ -129,9 +129,11 @@ func TestMapError(t *testing.T) {
 		code   string
 	}{
 		{services.ErrVersionConflict, 409, "version_conflict"},
-		{services.ErrCompetitionNotReady, 422, "competition_not_ready"},
+		{services.ErrQuizNotReady, 422, "quiz_not_ready"},
+		{services.ErrInvalidTicket, 401, "invalid_ticket"},
+		{services.ErrInvalidPIN, 404, "invalid_pin"},
+		{services.ErrTeamNameTaken, 409, "team_name_taken"},
 		{services.ErrTeamNotInStage, 403, "team_not_in_stage"},
-		{&services.PINLockedError{RetryAfter: time.Minute}, 423, "pin_locked"},
 		{&services.AlreadyAnsweredError{}, 409, "already_answered"},
 		{services.ErrInvalidCode, 404, "invalid_code"},
 		{services.ErrNotRevealed, 403, "not_revealed"},
@@ -146,15 +148,28 @@ func TestMapError(t *testing.T) {
 	_, _, ok := MapError(errors.New("unexpected"))
 	assert.False(t, ok)
 	// Servisteki her kararlı kod bir durum koduna eşlenmiş olmalı.
-	for _, e := range []*services.Error{services.ErrNotFound, services.ErrForbidden, services.ErrValidation, services.ErrUnknownAction,
-		services.ErrInvalidRequestID, services.ErrInvalidTransition, services.ErrTooLateToPause, services.ErrTimeExtensionLimit,
-		services.ErrNoQuestionsLeft, services.ErrQuestionAlreadyPlayed, services.ErrNotAllowedDuringAnswer, services.ErrUnsupportedLocale,
-		services.ErrNoScoredQuestions, services.ErrTieUnresolved, services.ErrSessionOpen, services.ErrStageNotPending,
-		services.ErrPreviousStageIncomplete, services.ErrNotEnoughTeams, services.ErrAnswerWindowClosed, services.ErrGamePaused,
+	for _, e := range []*services.Error{
+		services.ErrNotFound, services.ErrForbidden, services.ErrValidation, services.ErrUnknownAction,
+		services.ErrInvalidRequestID, services.ErrInvalidTransition, services.ErrVersionConflict,
+		services.ErrTooLateToPause, services.ErrTimeExtensionLimit, services.ErrNoQuestionsLeft,
+		services.ErrQuestionAlreadyPlayed, services.ErrNotAllowedDuringAnswer, services.ErrUnsupportedLocale,
+		services.ErrNoScoredQuestions, services.ErrTieUnresolved, services.ErrSessionOpen,
+		services.ErrStageNotPending, services.ErrPreviousStageIncomplete, services.ErrNotEnoughTeams,
+		services.ErrAlreadyAnswered, services.ErrAnswerWindowClosed, services.ErrGamePaused,
 		services.ErrQuestionNotCurrent, services.ErrAnswerModeForbidsPlayers, services.ErrAnswerModeForbidsHost,
-		services.ErrOptionNotInQuestion, services.ErrRequestIDReused, services.ErrAlreadyRevealed, services.ErrStageFinalized,
-		services.ErrAlreadyReversed, services.ErrCannotReverseReversal, services.ErrUnauthorized, services.ErrInvalidPIN,
-		services.ErrWeakPIN, services.ErrHostPINNotSet, services.ErrTeamDeviceLimit, services.ErrCompetitionClosed, services.ErrDisplayKeyLimit} {
+		services.ErrTeamNotInStage, services.ErrOptionNotInQuestion, services.ErrRequestIDReused,
+		services.ErrAlreadyRevealed, services.ErrStageFinalized, services.ErrAlreadyReversed,
+		services.ErrCannotReverseReversal, services.ErrMissingDefaultLocale, services.ErrConfirmationMismatch,
+		services.ErrStageLimit, services.ErrOrderMismatch, services.ErrTeamLimit, services.ErrTeamColorTaken,
+		services.ErrTeamShapeTaken, services.ErrStageTeamLimit, services.ErrStageNotEditable,
+		services.ErrQuestionLimit, services.ErrOptionCount, services.ErrExactlyOneCorrect,
+		services.ErrAssetKindMismatch, services.ErrFileMissing, services.ErrFileTooLarge,
+		services.ErrUnsupportedMediaType, services.ErrImportInvalid, services.ErrInvalidStatus,
+		services.ErrNoOpenSession, services.ErrGameOpen, services.ErrGameFinished, services.ErrQuizNotReady,
+		services.ErrStagesNotAllowed, services.ErrAdvanceWithoutNext, services.ErrTeamAlreadyInGame,
+		services.ErrInvalidTicket, services.ErrInvalidPIN, services.ErrTeamNameTaken, services.ErrGameFull,
+		services.ErrGameNotJoinable, services.ErrNoOpenGame, services.ErrTeamNotInGame, services.ErrNotRevealed,
+	} {
 		_, _, ok := MapError(e)
 		assert.True(t, ok, "eşlenmemiş kod: %s", e.Code)
 	}

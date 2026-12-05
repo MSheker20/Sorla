@@ -39,9 +39,11 @@ func resetUsers(t *testing.T) {
 	require.NoError(t, testDB.Where("1 = 1").Delete(&models.User{}).Error)
 }
 
-// makeAdmin doğrudan DB'ye yönetici yazar.
+// makeAdmin doğrudan DB'ye yönetici yazar; tek yönetici kuralı (users_single_row) gereği önceki
+// hesabı siler.
 func makeAdmin(t *testing.T, email, pass string) models.User {
 	t.Helper()
+	resetUsers(t)
 	h, err := bcrypt.GenerateFromPassword([]byte(pass), testCost)
 	require.NoError(t, err)
 	u := models.User{Email: email, Name: "Test", PasswordHash: string(h), TokenVersion: 1}

@@ -40,13 +40,20 @@ const (
 	ModeBoth    = "both"
 )
 
-// Yarışma durumları (PC §3.3).
+// Oyun durumları ve giriş modları (PC §3.3).
 const (
-	CompetitionDraft    = "draft"
-	CompetitionReady    = "ready"
-	CompetitionLive     = "live"
-	CompetitionFinished = "finished"
-	CompetitionArchived = "archived"
+	GameOpen     = "open"
+	GameFinished = "finished"
+	JoinOpen     = "open"
+	JoinTeams    = "teams"
+)
+
+// Host oturumu kökenleri ve bilet türleri (PC §3.15, §3.17).
+const (
+	OriginAdmin    = "admin"
+	OriginPairing  = "pairing"
+	TicketDisplay  = "display"
+	TicketHostPair = "host_pair"
 )
 
 // Etap durumları (PC §3.5).
@@ -102,26 +109,41 @@ type User struct {
 	UpdatedAt        time.Time  `gorm:"type:timestamptz;not null;default:now()" json:"updated_at"`
 }
 
-// Competition yarışmadır (PC §3.3).
-type Competition struct {
+// Quiz içeriktir; durumu yoktur (PC §3.3).
+type Quiz struct {
 	ID             uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
 	Title          LocalizedText `gorm:"type:jsonb;not null"`
 	Description    LocalizedText `gorm:"type:jsonb"`
-	Status         string        `gorm:"type:varchar(16);not null;default:draft"`
 	ContentLocales StringArray   `gorm:"type:text[];not null;default:'{tr}'"`
 	DefaultLocale  string        `gorm:"type:varchar(5);not null;default:tr"`
 	AnswerMode     string        `gorm:"type:varchar(8);not null;default:players"`
 	// PlayersEnabled DB varsayılanı (true) schema_extras'ta kurulur; GORM default etiketi
 	// konmaz, aksi hâlde false değeri yazılamaz (GORM sıfır değeri atlar).
-	PlayersEnabled     bool       `gorm:"not null"`
-	ThemeID            *uuid.UUID `gorm:"type:uuid"`
-	HostPINHash        *string    `gorm:"column:host_pin_hash;type:varchar(100)" json:"-"`
-	HostPINSetAt       *time.Time `gorm:"column:host_pin_set_at;type:timestamptz"`
-	HostPINFailedCount int        `gorm:"column:host_pin_failed_count;not null;default:0"`
-	HostPINLockedUntil *time.Time `gorm:"column:host_pin_locked_until;type:timestamptz"`
-	CreatedBy          *uuid.UUID `gorm:"type:uuid"`
-	CreatedAt          time.Time  `gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedAt          time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	PlayersEnabled  bool       `gorm:"not null"`
+	DefaultJoinMode string     `gorm:"type:varchar(8);not null;default:open"`
+	ThemeID         *uuid.UUID `gorm:"type:uuid"`
+	CoverAssetID    *uuid.UUID `gorm:"type:uuid"`
+	CreatedAt       time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt       time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+}
+
+// Game bir quiz'in bir oynatmasıdır (PC §3.3). İçerik açılışta kopyalanır.
+type Game struct {
+	ID             uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	QuizID         uuid.UUID     `gorm:"type:uuid;not null"`
+	JoinMode       string        `gorm:"type:varchar(8);not null"`
+	Status         string        `gorm:"type:varchar(12);not null;default:open"`
+	PIN            *string       `gorm:"column:pin;type:char(6)" json:"-"`
+	Title          LocalizedText `gorm:"type:jsonb;not null"`
+	ContentLocales StringArray   `gorm:"type:text[];not null"`
+	DefaultLocale  string        `gorm:"type:varchar(5);not null"`
+	AnswerMode     string        `gorm:"type:varchar(8);not null"`
+	PlayersEnabled bool          `gorm:"not null"`
+	ThemeID        *uuid.UUID    `gorm:"type:uuid"`
+	StartedAt      time.Time     `gorm:"type:timestamptz;not null"`
+	FinishedAt     *time.Time    `gorm:"type:timestamptz"`
+	CreatedAt      time.Time     `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt      time.Time     `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 // Theme yeniden kullanılabilir temadır (PC §3.4).
@@ -159,26 +181,27 @@ type MediaAsset struct {
 	CreatedAt    time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
-// Stage etaptır (PC §3.5).
-type Stage struct {
-	ID            uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	CompetitionID uuid.UUID     `gorm:"type:uuid;not null"`
-	Position      int16         `gorm:"type:smallint;not null"`
-	Title         LocalizedText `gorm:"type:jsonb;not null"`
-	AnswerMode    *string       `gorm:"type:varchar(8)"`
-	ScoringRule   string        `gorm:"type:varchar(40);not null;default:fixed"`
-	AdvanceCount  *int16        `gorm:"type:smallint"`
-	CarryPoints   bool          `gorm:"not null;default:false"`
-	Status        string        `gorm:"type:varchar(12);not null;default:pending"`
-	CompletedAt   *time.Time    `gorm:"type:timestamptz"`
-	CreatedAt     time.Time     `gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedAt     time.Time     `gorm:"type:timestamptz;not null;default:now()"`
+// GameStage oyunun etabıdır (PC §3.5).
+type GameStage struct {
+	ID           uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	GameID       uuid.UUID     `gorm:"type:uuid;not null"`
+	Position     int16         `gorm:"type:smallint;not null"`
+	Title        LocalizedText `gorm:"type:jsonb;not null"`
+	AnswerMode   *string       `gorm:"type:varchar(8)"`
+	ScoringRule  string        `gorm:"type:varchar(40);not null;default:fixed"`
+	AdvanceCount *int16        `gorm:"type:smallint"`
+	CarryPoints  bool          `gorm:"not null;default:false"`
+	Status       string        `gorm:"type:varchar(12);not null;default:pending"`
+	CompletedAt  *time.Time    `gorm:"type:timestamptz"`
+	CreatedAt    time.Time     `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt    time.Time     `gorm:"type:timestamptz;not null;default:now()"`
 }
 
-// Team gruptur (PC §3.6).
-type Team struct {
+// QuizTeam hazır grup tanımıdır (PC §3.6).
+type QuizTeam struct {
 	ID                uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	CompetitionID     uuid.UUID     `gorm:"type:uuid;not null"`
+	QuizID            uuid.UUID     `gorm:"type:uuid;not null"`
+	Position          int16         `gorm:"type:smallint;not null"`
 	Name              LocalizedText `gorm:"type:jsonb;not null"`
 	Color             string        `gorm:"type:varchar(24);not null"`
 	Shape             string        `gorm:"type:varchar(16);not null"`
@@ -188,6 +211,21 @@ type Team struct {
 	JoinCodeRotatedAt time.Time     `gorm:"type:timestamptz;not null;default:now()"`
 	CreatedAt         time.Time     `gorm:"type:timestamptz;not null;default:now()"`
 	UpdatedAt         time.Time     `gorm:"type:timestamptz;not null;default:now()"`
+}
+
+// GameTeam bir oyundaki gruptur (PC §3.6).
+type GameTeam struct {
+	ID          uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	GameID      uuid.UUID     `gorm:"type:uuid;not null"`
+	QuizTeamID  *uuid.UUID    `gorm:"type:uuid"`
+	Name        LocalizedText `gorm:"type:jsonb;not null"`
+	NameKey     *string       `gorm:"type:varchar(24)"`
+	Color       string        `gorm:"type:varchar(24);not null"`
+	Shape       string        `gorm:"type:varchar(16);not null"`
+	Fill        string        `gorm:"type:varchar(8);not null;default:solid"`
+	LogoAssetID *uuid.UUID    `gorm:"type:uuid"`
+	CreatedAt   time.Time     `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt   time.Time     `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 // StageTeam grubun bir etaptaki kaydıdır (PC §3.7).
@@ -210,7 +248,7 @@ type StageTeam struct {
 // Question sorudur (PC §3.8).
 type Question struct {
 	ID           uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	StageID      uuid.UUID     `gorm:"type:uuid;not null"`
+	QuizID       uuid.UUID     `gorm:"type:uuid;not null"`
 	Position     int16         `gorm:"type:smallint;not null"`
 	Type         string        `gorm:"type:varchar(20);not null;default:multiple_choice"`
 	Text         LocalizedText `gorm:"type:jsonb;not null"`
@@ -237,12 +275,43 @@ type Option struct {
 	UpdatedAt    time.Time     `gorm:"type:timestamptz;not null;default:now()"`
 }
 
+// GameQuestion oyundaki soru kopyasıdır (PC §3.8); açılıştan sonra içerik değişmez.
+type GameQuestion struct {
+	ID               uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	GameID           uuid.UUID     `gorm:"type:uuid;not null"`
+	StageID          uuid.UUID     `gorm:"type:uuid;not null"`
+	Position         int16         `gorm:"type:smallint;not null"`
+	SourceQuestionID *uuid.UUID    `gorm:"type:uuid"`
+	Type             string        `gorm:"type:varchar(20);not null;default:multiple_choice"`
+	Text             LocalizedText `gorm:"type:jsonb;not null"`
+	Passage          LocalizedText `gorm:"type:jsonb"`
+	Explanation      LocalizedText `gorm:"type:jsonb" json:"-"`
+	TimeLimitSec     int16         `gorm:"type:smallint;not null;default:20"`
+	Points           int           `gorm:"not null;default:10"`
+	AnswerMode       *string       `gorm:"type:varchar(8)"`
+	AudioAssetID     *uuid.UUID    `gorm:"type:uuid"`
+	ImageAssetID     *uuid.UUID    `gorm:"type:uuid"`
+	CreatedAt        time.Time     `gorm:"type:timestamptz;not null;default:now()"`
+}
+
+// GameOption oyundaki şık kopyasıdır (PC §3.9); kimliği yeni ve rastgeledir.
+type GameOption struct {
+	ID             uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	GameQuestionID uuid.UUID     `gorm:"type:uuid;not null"`
+	Position       int16         `gorm:"type:smallint;not null"`
+	Text           LocalizedText `gorm:"type:jsonb;not null"`
+	IsCorrect      bool          `gorm:"not null;default:false" json:"-"`
+	AudioAssetID   *uuid.UUID    `gorm:"type:uuid"`
+	CreatedAt      time.Time     `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt      time.Time     `gorm:"type:timestamptz;not null;default:now()"`
+}
+
 // GameSession bir etabın canlı oynanışı ve oyun durumunun tek kaynağıdır (PC §3.11).
 type GameSession struct {
-	ID            uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	CompetitionID uuid.UUID `gorm:"type:uuid;not null"`
-	StageID       uuid.UUID `gorm:"type:uuid;not null"`
-	Status        string    `gorm:"type:varchar(16);not null;default:lobby"`
+	ID      uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	GameID  uuid.UUID `gorm:"type:uuid;not null"`
+	StageID uuid.UUID `gorm:"type:uuid;not null"`
+	Status  string    `gorm:"type:varchar(16);not null;default:lobby"`
 	// Version yalnızca host'un iyimser kilidi (from_version) içindir: durum geçişleri, ayar
 	// eylemleri ve puan olayı yazan işlemler artırır; cevap kabulü ve host cevap girişi artırmaz.
 	Version int64 `gorm:"not null;default:1"`
@@ -271,7 +340,7 @@ func (s GameSession) IsTerminal() bool {
 type SessionQuestion struct {
 	ID                uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
 	SessionID         uuid.UUID  `gorm:"type:uuid;not null"`
-	QuestionID        uuid.UUID  `gorm:"type:uuid;not null"`
+	GameQuestionID    uuid.UUID  `gorm:"type:uuid;not null"`
 	Ordinal           int16      `gorm:"type:smallint;not null"`
 	Status            string     `gorm:"type:varchar(12);not null"`
 	AnswerMode        string     `gorm:"type:varchar(8);not null"`
@@ -327,53 +396,57 @@ type ScoreEvent struct {
 	CreatedAt       time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
-// HostPINAttempt (yarışma, istemci anahtarı) başına ardışık hatalı PIN sayacı ve kilididir (PC §9.3).
-// ClientKey IPv4 adresi ya da IPv6 /64 önekidir (pkg/netkey).
-type HostPINAttempt struct {
-	CompetitionID uuid.UUID  `gorm:"type:uuid;primaryKey"`
-	ClientKey     string     `gorm:"type:varchar(64);primaryKey"`
-	FailedCount   int        `gorm:"not null;default:0"`
-	LockedUntil   *time.Time `gorm:"type:timestamptz"`
-	UpdatedAt     time.Time  `gorm:"type:timestamptz;not null;default:now()"`
-}
-
-// HostSession PIN ile açılan host oturumudur (PC §3.15).
+// HostSession host oturumudur (PC §3.15): admin JWT'siyle ya da eşleştirme biletiyle açılır.
 type HostSession struct {
-	ID            uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	CompetitionID uuid.UUID  `gorm:"type:uuid;not null"`
-	TokenHash     string     `gorm:"type:char(64);not null" json:"-"`
-	Label         *string    `gorm:"type:varchar(60)"`
-	ExpiresAt     time.Time  `gorm:"type:timestamptz;not null"`
-	LastSeenAt    time.Time  `gorm:"type:timestamptz;not null"`
-	RevokedAt     *time.Time `gorm:"type:timestamptz"`
-	IP            *string    `gorm:"column:ip;type:varchar(64)"`
-	UserAgent     *string    `gorm:"type:varchar(200)"`
-	CreatedAt     time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	ID         uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	GameID     uuid.UUID  `gorm:"type:uuid;not null"`
+	TokenHash  string     `gorm:"type:char(64);not null" json:"-"`
+	Label      *string    `gorm:"type:varchar(60)"`
+	Origin     string     `gorm:"type:varchar(8);not null"`
+	ExpiresAt  time.Time  `gorm:"type:timestamptz;not null"`
+	LastSeenAt time.Time  `gorm:"type:timestamptz;not null"`
+	RevokedAt  *time.Time `gorm:"type:timestamptz"`
+	IP         *string    `gorm:"column:ip;type:varchar(64)"`
+	UserAgent  *string    `gorm:"type:varchar(200)"`
+	CreatedAt  time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 // PlayerDevice bir grubun bağlı cihazıdır (PC §3.16).
 type PlayerDevice struct {
-	ID            uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	TeamID        uuid.UUID  `gorm:"type:uuid;not null"`
-	CompetitionID uuid.UUID  `gorm:"type:uuid;not null"`
-	TokenHash     string     `gorm:"type:char(64);not null" json:"-"`
-	Label         *string    `gorm:"type:varchar(40)"`
-	LastSeenAt    time.Time  `gorm:"type:timestamptz;not null"`
-	RevokedAt     *time.Time `gorm:"type:timestamptz"`
-	CreatedAt     time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	ID         uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	TeamID     uuid.UUID  `gorm:"type:uuid;not null"`
+	GameID     uuid.UUID  `gorm:"type:uuid;not null"`
+	TokenHash  string     `gorm:"type:char(64);not null" json:"-"`
+	Label      *string    `gorm:"type:varchar(40)"`
+	LastSeenAt time.Time  `gorm:"type:timestamptz;not null"`
+	RevokedAt  *time.Time `gorm:"type:timestamptz"`
+	CreatedAt  time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
-// DisplayKey display istemcisi anahtarıdır (PC §3.17).
-type DisplayKey struct {
-	ID            uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	CompetitionID uuid.UUID  `gorm:"type:uuid;not null"`
-	KeyHash       string     `gorm:"type:char(64);not null" json:"-"`
-	Label         *string    `gorm:"type:varchar(60)"`
-	CreatedByType *string    `gorm:"type:varchar(8)"`
-	CreatedByID   *uuid.UUID `gorm:"type:uuid"`
-	RevokedAt     *time.Time `gorm:"type:timestamptz"`
-	LastSeenAt    *time.Time `gorm:"type:timestamptz"`
-	CreatedAt     time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+// AccessTicket host oturumundan türetilen tek kullanımlık bilettir (PC §3.17).
+type AccessTicket struct {
+	ID                   uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	Kind                 string    `gorm:"type:varchar(12);not null"`
+	GameID               uuid.UUID `gorm:"type:uuid;not null"`
+	TicketHash           string    `gorm:"type:char(64);not null" json:"-"`
+	CreatedByHostSession uuid.UUID `gorm:"column:created_by_host_session;type:uuid;not null"`
+	// Label display biletinde açılacak display oturumunun adıdır (host "Ekranı aç" isteğinden).
+	Label     *string    `gorm:"type:varchar(60)"`
+	ExpiresAt time.Time  `gorm:"type:timestamptz;not null"`
+	UsedAt    *time.Time `gorm:"type:timestamptz"`
+	CreatedAt time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+}
+
+// DisplaySession bir display penceresinin oturumudur (PC §3.17).
+type DisplaySession struct {
+	ID                   uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	GameID               uuid.UUID  `gorm:"type:uuid;not null"`
+	TokenHash            string     `gorm:"type:char(64);not null" json:"-"`
+	Label                *string    `gorm:"type:varchar(60)"`
+	CreatedByHostSession *uuid.UUID `gorm:"column:created_by_host_session;type:uuid"`
+	LastSeenAt           *time.Time `gorm:"type:timestamptz"`
+	RevokedAt            *time.Time `gorm:"type:timestamptz"`
+	CreatedAt            time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 // SessionTransition yalnızca eklenen geçiş log'u ve idempotency kaydıdır (PC §3.18).
@@ -394,8 +467,9 @@ type SessionTransition struct {
 // All AutoMigrate sırasıyla tüm modelleri döner.
 func All() []any {
 	return []any{
-		&User{}, &MediaAsset{}, &Theme{}, &ThemeAsset{}, &Competition{}, &Stage{}, &Team{},
-		&StageTeam{}, &Question{}, &Option{}, &HostSession{}, &GameSession{}, &SessionQuestion{},
-		&Answer{}, &ScoreEvent{}, &PlayerDevice{}, &DisplayKey{}, &SessionTransition{}, &HostPINAttempt{},
+		&User{}, &MediaAsset{}, &Theme{}, &ThemeAsset{}, &Quiz{}, &Question{}, &Option{}, &QuizTeam{},
+		&Game{}, &GameStage{}, &GameTeam{}, &StageTeam{}, &GameQuestion{}, &GameOption{},
+		&HostSession{}, &GameSession{}, &SessionQuestion{}, &Answer{}, &ScoreEvent{}, &PlayerDevice{},
+		&AccessTicket{}, &DisplaySession{}, &SessionTransition{},
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
@@ -12,12 +13,13 @@ import (
 	"github.com/google/uuid"
 )
 
-// Bu dosya soru uçlarıdır (PC §3.8, §3.9, §8.5, E19–E21).
+// Bu dosya soru uçlarıdır (PC §3.8, §3.9, §8.5). Sorular quiz'e aittir ve her zaman düzenlenebilir;
+// açık/geçmiş oyunlar kendi kopyalarını oynatır, bu yüzden düzenleme oyunlara bildirim göndermez.
 
 const (
-	maxQuestionsPerStage = 200
-	defaultTimeLimitSec  = 20
-	defaultQuestionPts   = 10
+	maxQuestionsPerQuiz = 200
+	defaultTimeLimitSec = 20
+	defaultQuestionPts  = 10
 )
 
 // OptionInput bir şıktır. ID verilirse (PUT) mevcut şık korunur; verilmezse yeni şık eklenir.
@@ -28,7 +30,7 @@ type OptionInput struct {
 	AudioAssetID *uuid.UUID           `json:"audio_asset_id"`
 }
 
-// QuestionInput POST /stages/:id/questions ve PUT /questions/:id gövdesidir (PUT tam değiştirmedir;
+// QuestionInput POST /quizzes/:id/questions ve PUT /questions/:id gövdesidir (PUT tam değiştirmedir;
 // gönderilmeyen alan varsayılana/boşa döner).
 type QuestionInput struct {
 	Type         string               `json:"type"`
@@ -41,13 +43,14 @@ type QuestionInput struct {
 	AudioAssetID *uuid.UUID           `json:"audio_asset_id"`
 	ImageAssetID *uuid.UUID           `json:"image_asset_id"`
 	Options      []OptionInput        `json:"options"`
+	// AfterQuestionID verilirse (yalnız POST) yeni soru o sorunun hemen arkasına eklenir.
+	AfterQuestionID *uuid.UUID `json:"after_question_id"`
 }
 
-// QuestionView soru, şıkları (doğru şık işaretiyle; yalnızca admin) ve oynanmışlık bilgisidir.
+// QuestionView soru ve şıklarıdır (doğru şık işaretiyle; yalnızca admin).
 type QuestionView struct {
 	Question models.Question
 	Options  []models.Option
-	Played   bool
 }
 
 // builtQuestion doğrulanmış soru içeriğidir.
@@ -58,7 +61,7 @@ type builtQuestion struct {
 }
 
 // buildQuestion girdiyi doğrular: tip → şık sayısı/doğru şık → metinler → sayısal alanlar → medya.
-func buildQuestion(r *repository.Repo, c *models.Competition, in QuestionInput, existingOptionIDs map[uuid.UUID]bool) (*builtQuestion, error) {
+func buildQuestion(r *repository.Repo, c *models.Quiz, in QuestionInput, existingOptionIDs map[uuid.UUID]bool) (*builtQuestion, error) {
 	typ := in.Type
 	if typ == "" {
 		typ = questiontypes.MultipleChoice
@@ -133,8 +136,8 @@ func buildQuestion(r *repository.Repo, c *models.Competition, in QuestionInput, 
 	}}, nil
 }
 
-func questionFromFields(stageID uuid.UUID, pos int16, f map[string]any) models.Question {
-	q := models.Question{StageID: stageID, Position: pos}
+func questionFromFields(quizID uuid.UUID, pos int16, f map[string]any) models.Question {
+	q := models.Question{QuizID: quizID, Position: pos}
 	q.Type = f["type"].(string)
 	q.Text = f["text"].(models.LocalizedText)
 	q.Passage = f["passage"].(models.LocalizedText)
@@ -147,34 +150,38 @@ func questionFromFields(stageID uuid.UUID, pos int16, f map[string]any) models.Q
 	return q
 }
 
-// loadQuestionView soruyu şıkları ve oynanmışlığıyla yükler.
+func listOptions(r *repository.Repo, questionID uuid.UUID) ([]models.Option, error) {
+	m, err := r.ListOptionsByQuestions([]uuid.UUID{questionID})
+	if err != nil {
+		return nil, err
+	}
+	return m[questionID], nil
+}
+
+// loadQuestionView soruyu şıklarıyla yükler.
 func loadQuestionView(r *repository.Repo, id uuid.UUID) (*QuestionView, error) {
 	q, err := r.FindQuestion(id)
 	if err != nil {
 		return nil, mapRepoErr(err)
 	}
-	opts, err := r.ListOptions(id)
+	opts, err := listOptions(r, id)
 	if err != nil {
 		return nil, err
 	}
-	played, err := r.PlayedQuestions([]uuid.UUID{id})
-	if err != nil {
-		return nil, err
-	}
-	return &QuestionView{Question: *q, Options: opts, Played: played[id]}, nil
+	return &QuestionView{Question: *q, Options: opts}, nil
 }
 
-// ListQuestions etabın sorularını şıkları ve played bilgisiyle konum sırasıyla döner.
-func (s *Studio) ListQuestions(ctx context.Context, stageID uuid.UUID) ([]QuestionView, error) {
+// ListQuestions quiz'in sorularını şıklarıyla konum sırasıyla döner.
+func (s *Studio) ListQuestions(ctx context.Context, quizID uuid.UUID) ([]QuestionView, error) {
 	r := s.store.Repo(ctx)
-	if _, err := r.FindStage(stageID); err != nil {
+	if _, err := r.FindQuiz(quizID); err != nil {
 		return nil, mapRepoErr(err)
 	}
-	return listQuestionViews(r, stageID)
+	return listQuestionViews(r, quizID)
 }
 
-func listQuestionViews(r *repository.Repo, stageID uuid.UUID) ([]QuestionView, error) {
-	qs, err := r.ListQuestions(stageID)
+func listQuestionViews(r *repository.Repo, quizID uuid.UUID) ([]QuestionView, error) {
+	qs, err := r.ListQuizQuestions(quizID)
 	if err != nil {
 		return nil, err
 	}
@@ -186,13 +193,9 @@ func listQuestionViews(r *repository.Repo, stageID uuid.UUID) ([]QuestionView, e
 	if err != nil {
 		return nil, err
 	}
-	played, err := r.PlayedQuestions(ids)
-	if err != nil {
-		return nil, err
-	}
 	out := make([]QuestionView, len(qs))
 	for i, q := range qs {
-		out[i] = QuestionView{Question: q, Options: opts[q.ID], Played: played[q.ID]}
+		out[i] = QuestionView{Question: q, Options: opts[q.ID]}
 	}
 	return out, nil
 }
@@ -202,112 +205,116 @@ func (s *Studio) GetQuestion(ctx context.Context, id uuid.UUID) (*QuestionView, 
 	return loadQuestionView(s.store.Repo(ctx), id)
 }
 
-// insertQuestion doğrulanmış soruyu etabın sonuna yazar (etap satırı kilitli çağrılmalıdır).
-func (s *Studio) insertQuestion(r *repository.Repo, stageID uuid.UUID, b *builtQuestion) (uuid.UUID, error) {
-	n, err := r.CountQuestions(stageID)
+// lockQuestionQuiz sorunun quiz'ini (kilit sırası: quiz → soru) ve soruyu kilitler.
+func lockQuestionQuiz(r *repository.Repo, id uuid.UUID) (*models.Quiz, *models.Question, error) {
+	q0, err := r.FindQuestion(id)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("count questions: %w", err)
+		return nil, nil, mapRepoErr(err)
 	}
-	if n >= maxQuestionsPerStage {
-		return uuid.Nil, ErrQuestionLimit
-	}
-	pos, err := r.NextQuestionPosition(stageID)
+	quiz, err := r.LockQuiz(q0.QuizID)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("next question position: %w", err)
+		return nil, nil, mapRepoErr(err)
 	}
-	q := questionFromFields(stageID, pos, b.fields)
-	if err := r.CreateQuestion(&q); err != nil {
-		return uuid.Nil, fmt.Errorf("create question: %w", err)
+	q, err := r.LockQuestion(id)
+	if err != nil {
+		return nil, nil, mapRepoErr(err)
 	}
-	now := s.clock.Now()
-	rows := make([]models.Option, len(b.options))
-	for i, o := range b.options {
-		rows[i] = models.Option{ID: uuid.New(), QuestionID: q.ID, Position: int16(i), Text: o.Text, IsCorrect: o.IsCorrect,
-			AudioAssetID: o.AudioAssetID, CreatedAt: now, UpdatedAt: now}
-	}
-	if err := r.ReplaceOptions(q.ID, rows); err != nil {
-		return uuid.Nil, err
-	}
-	return q.ID, nil
+	return quiz, q, nil
 }
 
-// CreateQuestion soruyu şıklarıyla etabın sonuna ekler (canlı etapta da izinlidir, E20).
-func (s *Studio) CreateQuestion(ctx context.Context, stageID uuid.UUID, in QuestionInput) (*QuestionView, string, error) {
+// placeQuestion yeni soru için konum ayırır: after verilirse onun hemen arkası (sonrakiler kayar),
+// yoksa son. Quiz satırı kilitli çağrılmalıdır; 200 soru sınırını da denetler.
+func placeQuestion(r *repository.Repo, quizID uuid.UUID, after *uuid.UUID) (int16, error) {
+	n, err := r.CountQuizQuestions(quizID)
+	if err != nil {
+		return 0, fmt.Errorf("count questions: %w", err)
+	}
+	if n >= maxQuestionsPerQuiz {
+		return 0, ErrQuestionLimit
+	}
+	if after == nil {
+		pos, err := r.NextQuestionPosition(quizID)
+		if err != nil {
+			return 0, fmt.Errorf("next question position: %w", err)
+		}
+		return pos, nil
+	}
+	a, err := r.FindQuestion(*after)
+	if errors.Is(err, repository.ErrNotFound) || (err == nil && a.QuizID != quizID) {
+		return 0, ErrValidation
+	}
+	if err != nil {
+		return 0, err
+	}
+	if err := r.ShiftQuestionsAfter(quizID, a.Position); err != nil {
+		return 0, err
+	}
+	return a.Position + 1, nil
+}
+
+func optionRows(questionID uuid.UUID, opts []OptionInput, prior map[uuid.UUID]models.Option, now time.Time) []models.Option {
+	rows := make([]models.Option, len(opts))
+	for i, o := range opts {
+		row := models.Option{ID: uuid.New(), QuestionID: questionID, Position: int16(i), Text: o.Text, IsCorrect: o.IsCorrect,
+			AudioAssetID: o.AudioAssetID, CreatedAt: now, UpdatedAt: now}
+		if o.ID != nil {
+			row.ID, row.CreatedAt = *o.ID, prior[*o.ID].CreatedAt
+		}
+		rows[i] = row
+	}
+	return rows
+}
+
+// CreateQuestion soruyu şıklarıyla quiz'e ekler (açık oyunu olan quiz'de de; oyun kopyasını oynatır).
+func (s *Studio) CreateQuestion(ctx context.Context, quizID uuid.UUID, in QuestionInput) (*QuestionView, error) {
 	var out *QuestionView
-	var compID uuid.UUID
-	var status string
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
-		st, err := r.FindStage(stageID)
+		quiz, err := r.LockQuiz(quizID)
 		if err != nil {
-			return mapRepoErr(err)
-		}
-		c, err := r.LockCompetition(st.CompetitionID) // kilit sırası: yarışma → etap (PC §4.4)
-		if err != nil {
-			return mapRepoErr(err)
-		}
-		compID, status = c.ID, c.Status
-		if _, err := r.LockStage(stageID); err != nil {
 			return mapRepoErr(err)
 		}
 		in.Options = slices.Clone(in.Options)
 		for i := range in.Options {
 			in.Options[i].ID = nil // yeni soruda şık kimliği istemciden alınmaz
 		}
-		b, err := buildQuestion(r, c, in, nil)
+		b, err := buildQuestion(r, quiz, in, nil)
 		if err != nil {
 			return err
 		}
-		id, err := s.insertQuestion(r, stageID, b)
+		pos, err := placeQuestion(r, quizID, in.AfterQuestionID)
 		if err != nil {
 			return err
 		}
-		if err := touchContent(r, compID, s.clock.Now(), &status); err != nil {
+		q := questionFromFields(quizID, pos, b.fields)
+		if err := r.CreateQuestion(&q); err != nil {
+			return fmt.Errorf("create question: %w", err)
+		}
+		now := s.clock.Now()
+		if err := r.ReplaceOptions(q.ID, optionRows(q.ID, b.options, nil, now)); err != nil {
 			return err
 		}
-		out, err = loadQuestionView(r, id)
+		if err := r.TouchQuiz(quizID, now); err != nil {
+			return err
+		}
+		out, err = loadQuestionView(r, q.ID)
 		return err
 	})
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	s.contentChanged(compID, status)
-	return out, status, nil
+	return out, nil
 }
 
-// UpdateQuestion soruyu tam değiştirir. Oynanmış soru 409 question_already_played verir. Şıklarda
-// kimliği olan mevcut şık korunur, kimliksiz eklenir, listede olmayan silinir.
-func (s *Studio) UpdateQuestion(ctx context.Context, id uuid.UUID, in QuestionInput) (*QuestionView, string, error) {
+// UpdateQuestion soruyu tam değiştirir. Şıklarda kimliği olan mevcut şık korunur, kimliksiz eklenir,
+// listede olmayan silinir.
+func (s *Studio) UpdateQuestion(ctx context.Context, id uuid.UUID, in QuestionInput) (*QuestionView, error) {
 	var out *QuestionView
-	var compID uuid.UUID
-	var status string
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
-		q0, err := r.FindQuestion(id)
-		if err != nil {
-			return mapRepoErr(err)
-		}
-		st, err := r.FindStage(q0.StageID)
-		if err != nil {
-			return mapRepoErr(err)
-		}
-		c, err := r.LockCompetition(st.CompetitionID) // kilit sırası: yarışma → etap (PC §4.4)
-		if err != nil {
-			return mapRepoErr(err)
-		}
-		compID, status = c.ID, c.Status
-		if _, err := r.LockStage(q0.StageID); err != nil {
-			return mapRepoErr(err)
-		}
-		if _, err := r.LockQuestion(id); err != nil {
-			return mapRepoErr(err)
-		}
-		played, err := r.PlayedQuestions([]uuid.UUID{id})
+		quiz, _, err := lockQuestionQuiz(r, id)
 		if err != nil {
 			return err
 		}
-		if played[id] {
-			return ErrQuestionAlreadyPlayed
-		}
-		prior, err := r.ListOptions(id)
+		prior, err := listOptions(r, id)
 		if err != nil {
 			return err
 		}
@@ -316,7 +323,7 @@ func (s *Studio) UpdateQuestion(ctx context.Context, id uuid.UUID, in QuestionIn
 		for _, o := range prior {
 			priorByID[o.ID], known[o.ID] = o, true
 		}
-		b, err := buildQuestion(r, c, in, known)
+		b, err := buildQuestion(r, quiz, in, known)
 		if err != nil {
 			return err
 		}
@@ -325,66 +332,32 @@ func (s *Studio) UpdateQuestion(ctx context.Context, id uuid.UUID, in QuestionIn
 		if err := r.UpdateQuestion(id, b.fields); err != nil {
 			return fmt.Errorf("update question: %w", err)
 		}
-		rows := make([]models.Option, len(b.options))
-		for i, o := range b.options {
-			row := models.Option{ID: uuid.New(), QuestionID: id, Position: int16(i), Text: o.Text, IsCorrect: o.IsCorrect,
-				AudioAssetID: o.AudioAssetID, CreatedAt: now, UpdatedAt: now}
-			if o.ID != nil {
-				row.ID, row.CreatedAt = *o.ID, priorByID[*o.ID].CreatedAt
-			}
-			rows[i] = row
-		}
-		if err := r.ReplaceOptions(id, rows); err != nil {
+		if err := r.ReplaceOptions(id, optionRows(id, b.options, priorByID, now)); err != nil {
 			return err
 		}
-		if err := touchContent(r, compID, now, &status); err != nil {
+		if err := r.TouchQuiz(quiz.ID, now); err != nil {
 			return err
 		}
 		out, err = loadQuestionView(r, id)
 		return err
 	})
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	s.contentChanged(compID, status)
-	return out, status, nil
+	return out, nil
 }
 
-// DeleteQuestion soruyu siler; oynanmışsa 409 question_already_played. Konumlar sıkıştırılır.
-func (s *Studio) DeleteQuestion(ctx context.Context, id uuid.UUID) (string, error) {
-	var compID uuid.UUID
-	var status string
-	err := s.store.InTx(ctx, func(r *repository.Repo) error {
-		q0, err := r.FindQuestion(id)
-		if err != nil {
-			return mapRepoErr(err)
-		}
-		st, err := r.FindStage(q0.StageID)
-		if err != nil {
-			return mapRepoErr(err)
-		}
-		c, err := r.LockCompetition(st.CompetitionID) // kilit sırası: yarışma → etap (PC §4.4)
-		if err != nil {
-			return mapRepoErr(err)
-		}
-		compID, status = c.ID, c.Status
-		if _, err := r.LockStage(q0.StageID); err != nil {
-			return mapRepoErr(err)
-		}
-		if _, err := r.LockQuestion(id); err != nil {
-			return mapRepoErr(err)
-		}
-		played, err := r.PlayedQuestions([]uuid.UUID{id})
+// DeleteQuestion soruyu siler; konumlar sıkıştırılır.
+func (s *Studio) DeleteQuestion(ctx context.Context, id uuid.UUID) error {
+	return s.store.InTx(ctx, func(r *repository.Repo) error {
+		quiz, _, err := lockQuestionQuiz(r, id)
 		if err != nil {
 			return err
-		}
-		if played[id] {
-			return ErrQuestionAlreadyPlayed
 		}
 		if err := r.DeleteQuestion(id); err != nil {
 			return fmt.Errorf("delete question: %w", err)
 		}
-		rest, err := r.ListQuestions(q0.StageID)
+		rest, err := r.ListQuizQuestions(quiz.ID)
 		if err != nil {
 			return err
 		}
@@ -392,37 +365,21 @@ func (s *Studio) DeleteQuestion(ctx context.Context, id uuid.UUID) (string, erro
 		for i, q := range rest {
 			ids[i] = q.ID
 		}
-		if err := r.SetQuestionPositions(q0.StageID, ids); err != nil {
+		if err := r.SetQuestionPositions(quiz.ID, ids); err != nil {
 			return err
 		}
-		return touchContent(r, compID, s.clock.Now(), &status)
+		return r.TouchQuiz(quiz.ID, s.clock.Now())
 	})
-	if err != nil {
-		return "", err
-	}
-	s.contentChanged(compID, status)
-	return status, nil
 }
 
 // ReorderQuestions soruları verilen tam listeye göre sıralar; eksik/fazla/tekrarlı kimlik 400 order_mismatch.
-func (s *Studio) ReorderQuestions(ctx context.Context, stageID uuid.UUID, ids []uuid.UUID) ([]QuestionView, string, error) {
+func (s *Studio) ReorderQuestions(ctx context.Context, quizID uuid.UUID, ids []uuid.UUID) ([]QuestionView, error) {
 	var out []QuestionView
-	var compID uuid.UUID
-	var status string
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
-		st, err := r.FindStage(stageID)
-		if err != nil {
+		if _, err := r.LockQuiz(quizID); err != nil {
 			return mapRepoErr(err)
 		}
-		c, err := r.LockCompetition(st.CompetitionID) // kilit sırası: yarışma → etap (PC §4.4)
-		if err != nil {
-			return mapRepoErr(err)
-		}
-		compID, status = c.ID, c.Status
-		if _, err := r.LockStage(stageID); err != nil {
-			return mapRepoErr(err)
-		}
-		cur, err := r.ListQuestions(stageID)
+		cur, err := r.ListQuizQuestions(quizID)
 		if err != nil {
 			return err
 		}
@@ -433,76 +390,39 @@ func (s *Studio) ReorderQuestions(ctx context.Context, stageID uuid.UUID, ids []
 		if hasDuplicate(ids) || !sameSet(curIDs, ids) {
 			return ErrOrderMismatch
 		}
-		if err := r.SetQuestionPositions(stageID, ids); err != nil {
+		if err := r.SetQuestionPositions(quizID, ids); err != nil {
 			return err
 		}
-		if err := touchContent(r, compID, s.clock.Now(), &status); err != nil {
+		if err := r.TouchQuiz(quizID, s.clock.Now()); err != nil {
 			return err
 		}
-		out, err = listQuestionViews(r, stageID)
+		out, err = listQuestionViews(r, quizID)
 		return err
 	})
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	s.contentChanged(compID, status)
-	return out, status, nil
+	return out, nil
 }
 
-// DuplicateQuestion soruyu (yeni kimliklerle) hedef etabın (boşsa aynı etabın) sonuna kopyalar.
-// Hedef etap aynı yarışmada olmalıdır; aksi hâlde 400 validation_failed.
-func (s *Studio) DuplicateQuestion(ctx context.Context, id uuid.UUID, target *uuid.UUID) (*QuestionView, string, error) {
+// DuplicateQuestion soruyu yeni kimliklerle aslının hemen arkasına kopyalar.
+func (s *Studio) DuplicateQuestion(ctx context.Context, id uuid.UUID) (*QuestionView, error) {
 	var out *QuestionView
-	var compID uuid.UUID
-	var status string
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
-		src, err := r.FindQuestion(id)
-		if err != nil {
-			return mapRepoErr(err)
-		}
-		srcStage, err := r.FindStage(src.StageID)
-		if err != nil {
-			return mapRepoErr(err)
-		}
-		c, err := r.LockCompetition(srcStage.CompetitionID) // kilit sırası: yarışma → etap (PC §4.4)
-		if err != nil {
-			return mapRepoErr(err)
-		}
-		compID, status = c.ID, c.Status
-		stageID := src.StageID
-		if target != nil {
-			ts, err := r.FindStage(*target)
-			if err != nil {
-				if errors.Is(err, repository.ErrNotFound) {
-					return ErrValidation
-				}
-				return err
-			}
-			if ts.CompetitionID != c.ID {
-				return ErrValidation
-			}
-			stageID = ts.ID
-		}
-		if _, err := r.LockStage(stageID); err != nil {
-			return mapRepoErr(err)
-		}
-		srcOpts, err := r.ListOptions(id)
+		quiz, src, err := lockQuestionQuiz(r, id)
 		if err != nil {
 			return err
 		}
-		n, err := r.CountQuestions(stageID)
+		srcOpts, err := listOptions(r, id)
 		if err != nil {
-			return fmt.Errorf("count questions: %w", err)
+			return err
 		}
-		if n >= maxQuestionsPerStage {
-			return ErrQuestionLimit
-		}
-		pos, err := r.NextQuestionPosition(stageID)
+		pos, err := placeQuestion(r, quiz.ID, &id)
 		if err != nil {
-			return fmt.Errorf("next question position: %w", err)
+			return err
 		}
 		now := s.clock.Now()
-		cp := models.Question{StageID: stageID, Position: pos, Type: src.Type, Text: src.Text, Passage: src.Passage,
+		cp := models.Question{QuizID: quiz.ID, Position: pos, Type: src.Type, Text: src.Text, Passage: src.Passage,
 			Explanation: src.Explanation, TimeLimitSec: src.TimeLimitSec, Points: src.Points, AnswerMode: src.AnswerMode,
 			AudioAssetID: src.AudioAssetID, ImageAssetID: src.ImageAssetID}
 		if err := r.CreateQuestion(&cp); err != nil {
@@ -516,15 +436,14 @@ func (s *Studio) DuplicateQuestion(ctx context.Context, id uuid.UUID, target *uu
 		if err := r.ReplaceOptions(cp.ID, rows); err != nil {
 			return err
 		}
-		if err := touchContent(r, compID, now, &status); err != nil {
+		if err := r.TouchQuiz(quiz.ID, now); err != nil {
 			return err
 		}
 		out, err = loadQuestionView(r, cp.ID)
 		return err
 	})
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	s.contentChanged(compID, status)
-	return out, status, nil
+	return out, nil
 }

@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
@@ -60,17 +61,13 @@ func TestValidateDemoOptions(t *testing.T) {
 		opts demoOptions
 		ok   bool
 	}{
-		{"varsayılan", demoOptions{Teams: 3, Questions: 3, PIN: "817364"}, true},
-		{"en az grup", demoOptions{Teams: 2, Questions: 1, PIN: "817364"}, true},
-		{"en çok grup", demoOptions{Teams: 20, Questions: 10, PIN: "817364"}, true},
-		{"tek grup", demoOptions{Teams: 1, Questions: 3, PIN: "817364"}, false},
-		{"21 grup", demoOptions{Teams: 21, Questions: 3, PIN: "817364"}, false},
-		{"0 soru", demoOptions{Teams: 3, Questions: 0, PIN: "817364"}, false},
-		{"11 soru", demoOptions{Teams: 3, Questions: 11, PIN: "817364"}, false},
-		{"5 haneli PIN", demoOptions{Teams: 3, Questions: 3, PIN: "81736"}, false},
-		{"harf içeren PIN", demoOptions{Teams: 3, Questions: 3, PIN: "81a364"}, false},
-		{"zayıf PIN (ardışık)", demoOptions{Teams: 3, Questions: 3, PIN: "123456"}, false},
-		{"zayıf PIN (aynı)", demoOptions{Teams: 3, Questions: 3, PIN: "111111"}, false},
+		{"varsayılan", demoOptions{Teams: 3, Questions: 3}, true},
+		{"en az grup", demoOptions{Teams: 2, Questions: 1}, true},
+		{"en çok grup", demoOptions{Teams: 20, Questions: 10}, true},
+		{"tek grup", demoOptions{Teams: 1, Questions: 3}, false},
+		{"21 grup", demoOptions{Teams: 21, Questions: 3}, false},
+		{"0 soru", demoOptions{Teams: 3, Questions: 0}, false},
+		{"11 soru", demoOptions{Teams: 3, Questions: 11}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -78,13 +75,6 @@ func TestValidateDemoOptions(t *testing.T) {
 			require.Equal(t, c.ok, err == nil, "%v", err)
 		})
 	}
-}
-
-func TestValidateHostPIN(t *testing.T) {
-	require.Error(t, validateHostPIN("98765432"), "azalan ardışık reddedilmeli")
-	require.Error(t, validateHostPIN("00000000"), "tek tip reddedilmeli")
-	require.NoError(t, validateHostPIN("24680135"))
-	require.NoError(t, validateHostPIN("482916"))
 }
 
 func TestCanonicalIdentitiesUnique(t *testing.T) {
@@ -163,12 +153,21 @@ func TestRunProductionRefusesDemoFlags(t *testing.T) {
 	require.Contains(t, errb.String(), "kabul edilmez")
 }
 
-func TestRunWeakPINIsUsageError(t *testing.T) {
+func TestRunResetPasswordRejectsDemoFlags(t *testing.T) {
 	var out, errb bytes.Buffer
-	code := run([]string{"--pin", "123456"}, env(map[string]string{
+	code := run([]string{"-reset-admin-password", "--teams", "4"}, env(map[string]string{
 		"DATABASE_URL": "postgres://sorla:x@127.0.0.1:1/sorla_test?sslmode=disable",
 	}), &out, &errb)
 	require.Equal(t, exitUsage, code)
+}
+
+func TestRunResetPasswordNeedsAdminEnv(t *testing.T) {
+	var out, errb bytes.Buffer
+	code := run([]string{"-reset-admin-password"}, env(map[string]string{
+		"DATABASE_URL": "postgres://sorla:x@127.0.0.1:1/sorla_test?sslmode=disable",
+	}), &out, &errb)
+	require.Equal(t, exitError, code)
+	require.Contains(t, errb.String(), "SEED_ADMIN_PASSWORD")
 }
 
 func TestEnsureAdminIdempotent(t *testing.T) {
@@ -182,7 +181,17 @@ func TestEnsureAdminIdempotent(t *testing.T) {
 	created, err = ensureAdmin(db, in)
 	require.NoError(t, err)
 	require.False(t, created)
+	other := in
+	other.email = "other@example.com"
+	created, err = ensureAdmin(db, other)
+	require.NoError(t, err)
+	require.False(t, created, "tek yönetici: ikinci hesap oluşmamalı")
 	require.Equal(t, int64(1), countRows(t, db, &models.User{}))
+
+	// users_single_row: doğrudan ikinci satır da reddedilir.
+	err = db.Create(&models.User{Email: "x@example.com", Name: "X", PasswordHash: "h", TokenVersion: 1}).Error
+	require.Error(t, err)
+	require.True(t, repository.IsUniqueViolation(err, "users_single_row"), "%v", err)
 
 	var u models.User
 	require.NoError(t, db.First(&u).Error)
@@ -191,82 +200,63 @@ func TestEnsureAdminIdempotent(t *testing.T) {
 	require.Equal(t, 1, u.TokenVersion)
 }
 
+func TestResetAdminPassword(t *testing.T) {
+	db, _ := isolatedDB(t, "test_seed_reset")
+	in := adminEnv{present: true, email: "admin@example.com", name: "Yönetici", password: "gecici-sifre-2026"}
+	require.Error(t, resetAdminPassword(db, in), "hesap yokken hata vermeli")
+
+	_, err := ensureAdmin(db, in)
+	require.NoError(t, err)
+	locked := time.Now().Add(time.Hour)
+	require.NoError(t, db.Model(&models.User{}).Where("true").Updates(map[string]any{"failed_login_count": 7, "locked_until": locked}).Error)
+
+	in.password = "yeni-sifre-2026-uzun"
+	require.NoError(t, resetAdminPassword(db, in))
+	var u models.User
+	require.NoError(t, db.First(&u).Error)
+	require.NoError(t, bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(in.password)))
+	require.Equal(t, 2, u.TokenVersion, "token sürümü artmalı")
+	require.Zero(t, u.FailedLoginCount)
+	require.Nil(t, u.LockedUntil)
+}
+
 func TestSeedDemoIdempotent(t *testing.T) {
 	db, _ := isolatedDB(t, "test_seed_demo")
 	logger := discardLogger()
 
-	first, err := seedDemo(db, demoOptions{Teams: 3, Questions: 3, PIN: "817364"}, false, logger)
+	first, err := seedDemo(db, demoOptions{Teams: 3, Questions: 3}, logger)
 	require.NoError(t, err)
 	require.True(t, first.Created)
-	require.True(t, first.PINSet)
-	require.Equal(t, "817364", first.PIN)
-	require.Equal(t, models.CompetitionReady, first.Status)
 	require.Len(t, first.Teams, 3)
-	requireCounts(t, db, 1, 1, 3, 3, 3, 12)
+	requireCounts(t, db, 1, 3, 3, 12)
 
-	second, err := seedDemo(db, demoOptions{Teams: 3, Questions: 3, PIN: "817364"}, false, logger)
+	second, err := seedDemo(db, demoOptions{Teams: 3, Questions: 3}, logger)
 	require.NoError(t, err)
 	require.False(t, second.Created)
-	require.False(t, second.PINSet, "PIN açıkça verilmedi, değişmemeli")
-	require.Equal(t, first.CompetitionID, second.CompetitionID)
+	require.Equal(t, first.QuizID, second.QuizID)
 	require.Equal(t, codesOf(first), codesOf(second), "grup kodları yeniden üretilmemeli")
-	requireCounts(t, db, 1, 1, 3, 3, 3, 12)
+	requireCounts(t, db, 1, 3, 3, 12)
 
 	// Grup sayısı artınca eksikler eklenir, mevcut kodlar korunur.
-	grown, err := seedDemo(db, demoOptions{Teams: 5, Questions: 3, PIN: "817364"}, false, logger)
+	grown, err := seedDemo(db, demoOptions{Teams: 5, Questions: 3}, logger)
 	require.NoError(t, err)
 	require.Len(t, grown.Teams, 5)
 	require.Equal(t, codesOf(first), codesOf(grown)[:3])
-	requireCounts(t, db, 1, 1, 5, 5, 3, 12)
+	requireCounts(t, db, 1, 5, 3, 12)
 	requireUniqueIdentities(t, db)
 
 	// Azalınca fazlalar silinmez.
-	shrunk, err := seedDemo(db, demoOptions{Teams: 2, Questions: 3, PIN: "817364"}, false, logger)
+	shrunk, err := seedDemo(db, demoOptions{Teams: 2, Questions: 3}, logger)
 	require.NoError(t, err)
 	require.Len(t, shrunk.Teams, 5)
-	requireCounts(t, db, 1, 1, 5, 5, 3, 12)
+	requireCounts(t, db, 1, 5, 3, 12)
 
 	// Soru sayısı artınca eksik sorular eklenir; her soruda tam bir doğru şık vardır.
-	more, err := seedDemo(db, demoOptions{Teams: 5, Questions: 6, PIN: "817364"}, false, logger)
+	more, err := seedDemo(db, demoOptions{Teams: 5, Questions: 6}, logger)
 	require.NoError(t, err)
 	require.Equal(t, 6, more.Questions)
-	requireCounts(t, db, 1, 1, 5, 5, 6, 24)
+	requireCounts(t, db, 1, 5, 6, 24)
 	requireOneCorrectPerQuestion(t, db)
-}
-
-func TestSeedDemoPINExplicitUpdate(t *testing.T) {
-	db, _ := isolatedDB(t, "test_seed_pin")
-	logger := discardLogger()
-	_, err := seedDemo(db, demoOptions{Teams: 2, Questions: 1, PIN: "817364"}, false, logger)
-	require.NoError(t, err)
-
-	var comp models.Competition
-	require.NoError(t, db.First(&comp).Error)
-	require.NoError(t, db.Create(&models.HostPINAttempt{CompetitionID: comp.ID, ClientKey: "203.0.113.7", FailedCount: 3}).Error)
-
-	s, err := seedDemo(db, demoOptions{Teams: 2, Questions: 1, PIN: "482916"}, true, logger)
-	require.NoError(t, err)
-	require.True(t, s.PINSet)
-
-	var attempts int64
-	require.NoError(t, db.Model(&models.HostPINAttempt{}).Count(&attempts).Error)
-	require.Zero(t, attempts, "PIN sıfırlanınca host_pin_attempts temizlenmeli")
-
-	var c models.Competition
-	require.NoError(t, db.First(&c).Error)
-	require.NotNil(t, c.HostPINHash)
-	require.NoError(t, bcrypt.CompareHashAndPassword([]byte(*c.HostPINHash), []byte("482916")))
-}
-
-func TestSeedDemoRefusesGrowingLiveCompetition(t *testing.T) {
-	db, _ := isolatedDB(t, "test_seed_live")
-	logger := discardLogger()
-	_, err := seedDemo(db, demoOptions{Teams: 2, Questions: 1, PIN: "817364"}, false, logger)
-	require.NoError(t, err)
-	require.NoError(t, db.Model(&models.Competition{}).Where("1 = 1").Update("status", models.CompetitionLive).Error)
-
-	_, err = seedDemo(db, demoOptions{Teams: 4, Questions: 1, PIN: "817364"}, false, logger)
-	require.Error(t, err, "canlı yarışmaya grup eklenmemeli")
 }
 
 func TestRunDevDemoTwiceAndProductionAdmin(t *testing.T) {
@@ -275,17 +265,15 @@ func TestRunDevDemoTwiceAndProductionAdmin(t *testing.T) {
 
 	var out1, err1 bytes.Buffer
 	require.Equal(t, exitOK, run([]string{"--teams", "4", "--questions", "2"}, env(base), &out1, &err1), err1.String())
-	require.Contains(t, out1.String(), "Host PIN (bu çalıştırmada ayarlandı): 817364")
-	require.NotContains(t, err1.String(), "817364", "PIN loga yazılmamalı")
+	require.Contains(t, out1.String(), "Demo quiz oluşturuldu")
 
 	var out2, err2 bytes.Buffer
 	require.Equal(t, exitOK, run([]string{"--teams", "4", "--questions", "2"}, env(base), &out2, &err2), err2.String())
-	require.NotContains(t, out2.String(), "817364")
-	require.Contains(t, out2.String(), "Host PIN: mevcut, değiştirilmedi")
+	require.Contains(t, out2.String(), "Demo quiz mevcut")
 
 	db, err := repository.Open(dsn)
 	require.NoError(t, err)
-	requireCounts(t, db, 1, 1, 4, 4, 2, 8)
+	requireCounts(t, db, 1, 4, 2, 8)
 	requireUniqueIdentities(t, db)
 
 	// Üretimde yalnızca ilk yönetici oluşturulur; demo üretilmez.
@@ -300,22 +288,20 @@ func TestRunDevDemoTwiceAndProductionAdmin(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		var out, errb bytes.Buffer
 		require.Equal(t, exitOK, run(nil, env(prod), &out, &errb), errb.String())
-		require.NotContains(t, out.String(), "Host PIN")
+		require.NotContains(t, out.String(), "Demo quiz")
 		require.NotContains(t, errb.String(), "gecici-sifre-2026")
 	}
 	pdb, err := repository.Open(prodDSN)
 	require.NoError(t, err)
 	require.Equal(t, int64(1), countRows(t, pdb, &models.User{}))
-	require.Equal(t, int64(0), countRows(t, pdb, &models.Competition{}))
+	require.Equal(t, int64(0), countRows(t, pdb, &models.Quiz{}))
 }
 
-// requireCounts yarışma, etap, grup, etap grubu, soru ve şık sayılarını doğrular.
-func requireCounts(t *testing.T, db *gorm.DB, comps, stages, teams, stageTeams, questions, options int64) {
+// requireCounts quiz, hazır grup, soru ve şık sayılarını doğrular.
+func requireCounts(t *testing.T, db *gorm.DB, quizzes, teams, questions, options int64) {
 	t.Helper()
-	require.Equal(t, comps, countRows(t, db, &models.Competition{}), "competitions")
-	require.Equal(t, stages, countRows(t, db, &models.Stage{}), "stages")
-	require.Equal(t, teams, countRows(t, db, &models.Team{}), "teams")
-	require.Equal(t, stageTeams, countRows(t, db, &models.StageTeam{}), "stage_teams")
+	require.Equal(t, quizzes, countRows(t, db, &models.Quiz{}), "quizzes")
+	require.Equal(t, teams, countRows(t, db, &models.QuizTeam{}), "quiz_teams")
 	require.Equal(t, questions, countRows(t, db, &models.Question{}), "questions")
 	require.Equal(t, options, countRows(t, db, &models.Option{}), "options")
 }
@@ -331,7 +317,7 @@ func codesOf(s demoSummary) []string {
 // requireUniqueIdentities etaptaki grupların renk ve (şekil, dolgu) kimliklerinin benzersizliğini doğrular.
 func requireUniqueIdentities(t *testing.T, db *gorm.DB) {
 	t.Helper()
-	var teams []models.Team
+	var teams []models.QuizTeam
 	require.NoError(t, db.Find(&teams).Error)
 	colors := map[string]bool{}
 	pairs := map[string]bool{}

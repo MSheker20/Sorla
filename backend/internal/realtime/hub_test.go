@@ -17,7 +17,7 @@ var _ services.Notifier = (*realtime.Notifier)(nil)
 
 func sub(t *testing.T, h *realtime.Hub, comp uuid.UUID, role realtime.Role, key string) *realtime.Subscriber {
 	t.Helper()
-	s, _, err := h.Subscribe(realtime.SubscribeRequest{CompetitionID: comp, Role: role, Key: key})
+	s, _, err := h.Subscribe(realtime.SubscribeRequest{GameID: comp, Role: role, Key: key})
 	require.NoError(t, err)
 	return s
 }
@@ -148,7 +148,7 @@ func TestStreamLimitsAndClose(t *testing.T) {
 
 	sub(t, h, comp, realtime.RolePlayer, "p:1")
 	sub(t, h, comp, realtime.RolePlayer, "p:2")
-	_, _, err := h.Subscribe(realtime.SubscribeRequest{CompetitionID: comp, Role: realtime.RolePlayer, Key: "p:3"})
+	_, _, err := h.Subscribe(realtime.SubscribeRequest{GameID: comp, Role: realtime.RolePlayer, Key: "p:3"})
 	assert.ErrorIs(t, err, realtime.ErrStreamLimit)
 
 	h.Close()
@@ -156,7 +156,7 @@ func TestStreamLimitsAndClose(t *testing.T) {
 		_, ok := <-s.Events()
 		assert.False(t, ok, "kapanışta tüm akışlar kapanır")
 	}
-	_, _, err = h.Subscribe(realtime.SubscribeRequest{CompetitionID: comp, Role: realtime.RolePlayer, Key: "p:4"})
+	_, _, err = h.Subscribe(realtime.SubscribeRequest{GameID: comp, Role: realtime.RolePlayer, Key: "p:4"})
 	assert.ErrorIs(t, err, realtime.ErrClosed)
 	h.Publish(comp, 9, true) // kapalı hub'a yayın güvenli
 	h.Close()                // ikinci kapanış güvenli
@@ -167,9 +167,9 @@ func TestRevokeSendsRevokedThenCloses(t *testing.T) {
 	defer h.Close()
 	comp, team, other := uuid.New(), uuid.New(), uuid.New()
 	disp := sub(t, h, comp, realtime.RoleDisplay, "d:x")
-	p1, _, err := h.Subscribe(realtime.SubscribeRequest{CompetitionID: comp, Role: realtime.RolePlayer, Key: "p:1", TeamID: team})
+	p1, _, err := h.Subscribe(realtime.SubscribeRequest{GameID: comp, Role: realtime.RolePlayer, Key: "p:1", TeamID: team})
 	require.NoError(t, err)
-	p2, _, err := h.Subscribe(realtime.SubscribeRequest{CompetitionID: comp, Role: realtime.RolePlayer, Key: "p:2", TeamID: other})
+	p2, _, err := h.Subscribe(realtime.SubscribeRequest{GameID: comp, Role: realtime.RolePlayer, Key: "p:2", TeamID: other})
 	require.NoError(t, err)
 
 	h.Revoke("d:x")
@@ -224,11 +224,11 @@ func TestInitialVIsSeededAndReturned(t *testing.T) {
 	h := realtime.NewHub(realtime.Config{})
 	defer h.Close()
 	comp := uuid.New()
-	_, v, err := h.Subscribe(realtime.SubscribeRequest{CompetitionID: comp, Role: realtime.RoleDisplay, Key: "d:1", V: 7})
+	_, v, err := h.Subscribe(realtime.SubscribeRequest{GameID: comp, Role: realtime.RoleDisplay, Key: "d:1", V: 7})
 	require.NoError(t, err)
 	assert.Equal(t, int64(7), v)
 	h.Publish(comp, 9, false)
-	_, v, err = h.Subscribe(realtime.SubscribeRequest{CompetitionID: comp, Role: realtime.RoleDisplay, Key: "d:2", V: 3})
+	_, v, err = h.Subscribe(realtime.SubscribeRequest{GameID: comp, Role: realtime.RoleDisplay, Key: "d:2", V: 3})
 	require.NoError(t, err)
 	assert.Equal(t, int64(9), v, "kanalın son v'si daha büyükse o döner")
 }
@@ -264,7 +264,7 @@ func TestConcurrentSubscribersAndPublishersRace(t *testing.T) {
 			defer wg.Done()
 			role := realtime.Role(c%3 + 1)
 			for i := 0; i < 20; i++ {
-				s, _, err := h.Subscribe(realtime.SubscribeRequest{CompetitionID: comps[c%2], Role: role, Key: "k" + uuid.NewString()})
+				s, _, err := h.Subscribe(realtime.SubscribeRequest{GameID: comps[c%2], Role: role, Key: "k" + uuid.NewString()})
 				if err != nil {
 					return
 				}
@@ -291,7 +291,7 @@ func TestNoGoroutineLeakAfterConnectDisconnectCycles(t *testing.T) {
 	comp, sid := uuid.New(), uuid.New()
 	for i := 0; i < 300; i++ {
 		role := realtime.Role(i%3 + 1)
-		s, _, err := h.Subscribe(realtime.SubscribeRequest{CompetitionID: comp, Role: role, Key: "k"})
+		s, _, err := h.Subscribe(realtime.SubscribeRequest{GameID: comp, Role: role, Key: "k"})
 		require.NoError(t, err)
 		h.SessionChanged(comp, sid, int64(i), 1)
 		h.Unsubscribe(s)

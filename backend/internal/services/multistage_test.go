@@ -40,7 +40,7 @@ func stageStatus(t *testing.T, e *env, stage int) string {
 
 func compStatus(t *testing.T, e *env) string {
 	t.Helper()
-	c, err := testStore.Repo(e.ctx).FindCompetition(e.comp.ID)
+	c, err := testStore.Repo(e.ctx).FindGame(e.game.ID)
 	require.NoError(t, err)
 	return c.Status
 }
@@ -79,7 +79,7 @@ func TestTwoStageAdvanceCarryOff(t *testing.T) {
 		require.EqualValues(t, i+1, *st.FinalRank)
 	}
 	require.Equal(t, models.StageCompleted, stageStatus(t, e, 0))
-	require.Equal(t, models.CompetitionLive, compStatus(t, e))
+	require.Equal(t, models.GameOpen, compStatus(t, e))
 
 	next := stageTeams(t, e, 1)
 	require.Len(t, next, 2)
@@ -271,7 +271,7 @@ func TestTieCutoffScenarios(t *testing.T) {
 		e.must(ActionRekey, func(r *ActionRequest) {
 			id := q2.ID
 			r.SQID = &id
-			opt := e.opts[q2.QuestionID][1].ID
+			opt := e.opts[q2.GameQuestionID][1].ID
 			r.CorrectOptionID = &opt
 		})
 		require.Empty(t, e.session().TieResolution, "E41: karar temizlenir")
@@ -349,7 +349,7 @@ func TestEdgeAdvanceCounts(t *testing.T) {
 		require.Len(t, next, 1)
 		require.Equal(t, e.teams[3].ID, next[0].TeamID)
 		// Tek grup kaldı: sonraki etap açılamaz (PC §4.3 create_session ≥ 2 aktif grup).
-		_, _, err = e.g.CreateSession(e.ctx, CreateSessionRequest{CompetitionID: e.comp.ID, StageID: e.stages[1].ID,
+		_, _, err = e.g.CreateSession(e.ctx, CreateSessionRequest{GameID: e.game.ID, StageID: e.stages[1].ID,
 			RequestID: uuid.New(), HostSessionID: &e.host})
 		require.ErrorIs(t, err, ErrNotEnoughTeams)
 	})
@@ -366,7 +366,7 @@ func TestEdgeAdvanceCounts(t *testing.T) {
 			require.NotNil(t, st.FinalRank)
 		}
 		require.Empty(t, stageTeams(t, e, 1))
-		_, _, err := e.g.CreateSession(e.ctx, CreateSessionRequest{CompetitionID: e.comp.ID, StageID: e.stages[1].ID,
+		_, _, err := e.g.CreateSession(e.ctx, CreateSessionRequest{GameID: e.game.ID, StageID: e.stages[1].ID,
 			RequestID: uuid.New(), HostSessionID: &e.host})
 		require.ErrorIs(t, err, ErrNotEnoughTeams)
 	})
@@ -395,7 +395,7 @@ func TestWithdrawnTeamExcludedFromRankingAndAdvance(t *testing.T) {
 	playQ(t, e, map[int]int{0: 0, 1: 0, 2: 0, 3: 1})
 	playQ(t, e, map[int]int{0: 0, 1: 0, 2: 1, 3: 1})
 	studio := NewStudio(StudioOptions{Store: testStore, Clock: e.clock})
-	_, _, err := studio.WithdrawTeam(e.ctx, e.stages[0].ID, e.teams[0].ID, "çekildi", nil)
+	_, err := studio.WithdrawTeam(e.ctx, e.game.ID, e.stages[0].ID, e.teams[0].ID, "çekildi")
 	require.NoError(t, err)
 	res := e.must(ActionEndStage)
 	require.Len(t, res.Results.Ranking, 3)
@@ -426,7 +426,7 @@ func TestWithdrawnWithAdvanceAtLeastRemaining(t *testing.T) {
 	e.open(0)
 	playDistinct(t, e)
 	studio := NewStudio(StudioOptions{Store: testStore, Clock: e.clock})
-	_, _, err := studio.WithdrawTeam(e.ctx, e.stages[0].ID, e.teams[3].ID, "çekildi", nil)
+	_, err := studio.WithdrawTeam(e.ctx, e.game.ID, e.stages[0].ID, e.teams[3].ID, "çekildi")
 	require.NoError(t, err)
 	res := e.must(ActionEndStage)
 	require.Nil(t, res.Results.Tie)
@@ -448,10 +448,10 @@ func TestLastStageFinalizeFinishesAndLocks(t *testing.T) {
 	e.open(1)
 	playQ(t, e, map[int]int{0: 1, 1: 0})
 	e.must(ActionEndStage)
-	require.Equal(t, models.CompetitionLive, compStatus(t, e))
+	require.Equal(t, models.GameOpen, compStatus(t, e))
 	fin := e.must(ActionFinalize)
 	require.Equal(t, models.StatusFinished, fin.Session.Status)
-	require.Equal(t, models.CompetitionFinished, compStatus(t, e))
+	require.Equal(t, models.GameFinished, compStatus(t, e))
 	require.Equal(t, models.StageCompleted, stageStatus(t, e, 1))
 	// Son etap: advance_count boş → durumlar aktif kalır, final_rank dolar.
 	for i := 0; i < 2; i++ {
@@ -463,7 +463,7 @@ func TestLastStageFinalizeFinishesAndLocks(t *testing.T) {
 	_, err := e.g.ManualAdjust(e.ctx, ManualAdjustRequest{SessionID: e.sid, TeamID: e.teams[0].ID, Delta: 5, Reason: "geç",
 		RequestID: uuid.New(), Actor: HostActor(e.host)})
 	require.ErrorIs(t, err, ErrStageFinalized)
-	_, _, err = e.g.CreateSession(e.ctx, CreateSessionRequest{CompetitionID: e.comp.ID, StageID: e.stages[1].ID,
+	_, _, err = e.g.CreateSession(e.ctx, CreateSessionRequest{GameID: e.game.ID, StageID: e.stages[1].ID,
 		RequestID: uuid.New(), HostSessionID: &e.host})
 	require.Error(t, err)
 }

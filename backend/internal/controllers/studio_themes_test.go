@@ -60,33 +60,33 @@ func TestThemeCRUD(t *testing.T) {
 	assert.Empty(t, up["assets"])
 
 	// Kullanımdaki tema silinemez.
-	comp := s.newComp(obj{"theme_id": id})
-	assert.Equal(t, id, s.ok(http.MethodGet, "/competitions/"+comp, nil, http.StatusOK)["theme_id"])
+	comp := s.newQuiz(obj{"theme_id": id})
+	assert.Equal(t, id, s.ok(http.MethodGet, "/quizzes/"+comp, nil, http.StatusOK)["theme_id"])
 	rec := s.do(http.MethodDelete, "/themes/"+id, nil)
 	errCode(t, rec, http.StatusConflict, "theme_in_use")
 	assert.EqualValues(t, 1, decode(t, rec)["usage_count"])
 	assert.EqualValues(t, 1, s.ok(http.MethodGet, "/themes/"+id, nil, http.StatusOK)["usage_count"])
 
 	// Aynı tema ikinci yarışmada da kullanılabilir.
-	comp2 := s.newComp(nil)
-	s.ok(http.MethodPatch, "/competitions/"+comp2, obj{"theme_id": id}, http.StatusOK)
+	comp2 := s.newQuiz(nil)
+	s.ok(http.MethodPatch, "/quizzes/"+comp2, obj{"theme_id": id}, http.StatusOK)
 	assert.EqualValues(t, 2, s.ok(http.MethodGet, "/themes/"+id, nil, http.StatusOK)["usage_count"])
 
 	// theme_id: null varsayılana döner.
-	s.ok(http.MethodPatch, "/competitions/"+comp, obj{"theme_id": nil}, http.StatusOK)
-	s.ok(http.MethodPatch, "/competitions/"+comp2, obj{"theme_id": nil}, http.StatusOK)
+	s.ok(http.MethodPatch, "/quizzes/"+comp, obj{"theme_id": nil}, http.StatusOK)
+	s.ok(http.MethodPatch, "/quizzes/"+comp2, obj{"theme_id": nil}, http.StatusOK)
 	s.ok(http.MethodDelete, "/themes/"+id, nil, http.StatusOK)
 	s.fail(http.MethodGet, "/themes/"+id, nil, http.StatusNotFound, "not_found")
 	s.fail(http.MethodDelete, "/themes/"+id, nil, http.StatusNotFound, "not_found")
 	s.fail(http.MethodPatch, "/themes/"+id, obj{"name": "x"}, http.StatusNotFound, "not_found")
 }
 
-func TestThemeCompetitionBinding(t *testing.T) {
+func TestThemeQuizBinding(t *testing.T) {
 	s := newStudioEnv(t)
-	s.fail(http.MethodPost, "/competitions", compBody(obj{"theme_id": uuid.NewString()}), http.StatusBadRequest, "validation_failed")
-	comp := s.newComp(nil)
-	s.fail(http.MethodPatch, "/competitions/"+comp, obj{"theme_id": uuid.NewString()}, http.StatusBadRequest, "validation_failed")
-	assert.Nil(t, s.ok(http.MethodGet, "/competitions/"+comp, nil, http.StatusOK)["theme_id"])
+	s.fail(http.MethodPost, "/quizzes", quizBody(obj{"theme_id": uuid.NewString()}), http.StatusBadRequest, "validation_failed")
+	comp := s.newQuiz(nil)
+	s.fail(http.MethodPatch, "/quizzes/"+comp, obj{"theme_id": uuid.NewString()}, http.StatusBadRequest, "validation_failed")
+	assert.Nil(t, s.ok(http.MethodGet, "/quizzes/"+comp, nil, http.StatusOK)["theme_id"])
 }
 
 func TestThemeValidation(t *testing.T) {
@@ -195,7 +195,7 @@ func TestThemeEndpointsRequireAdmin(t *testing.T) {
 }
 
 // Tema API'den değişince durum yanıtlarındaki `theme` yeni modelle gelir: display ses yuvalarını
-// alır, play/host ve herkese açık PIN ekranı almaz (S25, K4).
+// alır, play/host almaz (S25, K4).
 func TestThemeEditReflectedInStateWithoutLeakingSounds(t *testing.T) {
 	rw := buildRich(t, worldCfg{})
 	u := makeAdmin(t, uniqueEmail("themestate"), adminPass)
@@ -203,7 +203,7 @@ func TestThemeEditReflectedInStateWithoutLeakingSounds(t *testing.T) {
 	require.NoError(t, err)
 	adm := res.Token
 
-	themeID := rw.comp.ThemeID.String()
+	themeID := rw.gm.ThemeID.String()
 	joinID, joinSndURL := rw.newMedia("audio", "katil2.mp3")
 	logoID, logoURL := rw.newMedia("image", "yeni-logo.png")
 	up := data(t, rw.call(http.MethodPatch, "/themes/"+themeID, adm, obj{
@@ -216,7 +216,6 @@ func TestThemeEditReflectedInStateWithoutLeakingSounds(t *testing.T) {
 	disp := rw.call(http.MethodGet, "/display/state", rw.displayKey(host), nil)
 	play := rw.call(http.MethodGet, "/play/state", rw.join(0), nil)
 	hostSt := rw.call(http.MethodGet, "/host/game/state", host, nil)
-	pub := rw.call(http.MethodGet, "/host/competitions/"+rw.comp.ID.String()+"/public", "", nil)
 
 	dt := data(t, disp, http.StatusOK)["theme"].(obj)
 	assert.Equal(t, "system_ui", dt["font_family"])
@@ -226,13 +225,10 @@ func TestThemeEditReflectedInStateWithoutLeakingSounds(t *testing.T) {
 	assert.Equal(t, joinSndURL, da["sound_join"], "display ses yuvasını alır")
 	assert.NotContains(t, da, "sound_question", "değiştirilen küme tamamen yerine geçer")
 
-	for name, rec := range map[string]interface{ String() string }{"play": play.Body, "host": hostSt.Body, "public": pub.Body} {
+	for name, rec := range map[string]interface{ String() string }{"play": play.Body, "host": hostSt.Body} {
 		body := rec.String()
 		assert.NotContains(t, body, "sound_", name)
 		assert.NotContains(t, body, joinSndURL, name)
 		assert.NotContains(t, body, rw.themeSnd, name)
-		if name == "public" {
-			assert.Contains(t, body, logoURL, "PIN ekranı logoyu alır")
-		}
 	}
 }

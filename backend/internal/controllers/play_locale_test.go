@@ -24,15 +24,15 @@ func TestContentLocaleFlow(t *testing.T) {
 	assert.Equal(t, "tr", disp["session"].(obj)["content_locale"])
 	assert.Equal(t, "tr", text(disp)["locale"])
 
-	// content_locales dışındaki dil play isteğinde yok sayılır (metin kayıtta dursa bile).
+	// content_locales dışındaki dil play'in dil listesinde yer almaz (play soru metni almaz; lang yalnız arayüz içindir).
 	setLocales := func(l ...string) {
-		require.NoError(t, testDB.Model(&models.Competition{}).Where("id = ?", w.comp.ID).
+		require.NoError(t, testDB.Model(&models.Game{}).Where("id = ?", w.gm.ID).
 			Update("content_locales", models.StringArray(l)).Error)
 	}
 	setLocales("tr")
 	play := data(t, w.call(http.MethodGet, "/play/state?lang=en", p, nil), http.StatusOK)
-	assert.Equal(t, "tr", text(play)["locale"])
 	assert.Equal(t, []any{"tr"}, play["available_locales"])
+	assert.NotContains(t, play["question"].(obj), "text")
 	setLocales("tr", "en")
 
 	st := g.act("set_locale", obj{"locale": "en"})
@@ -41,12 +41,8 @@ func TestContentLocaleFlow(t *testing.T) {
 	assert.Equal(t, "en", disp["session"].(obj)["content_locale"])
 	assert.Equal(t, obj{"text": "QUESTION-TEXT-1", "locale": "en"}, text(disp))
 
-	play = data(t, w.call(http.MethodGet, "/play/state", p, nil), http.StatusOK)
-	assert.Equal(t, "en", text(play)["locale"], "lang yok: oturum dili")
 	play = data(t, w.call(http.MethodGet, "/play/state?lang=tr", p, nil), http.StatusOK)
-	assert.Equal(t, "tr", text(play)["locale"], "play kendi dilini seçer")
 	assert.Equal(t, "en", play["session"].(obj)["content_locale"], "play'in seçimi oturum dilini değiştirmez")
 	disp = data(t, w.call(http.MethodGet, "/display/state", display, nil), http.StatusOK)
 	assert.Equal(t, "en", text(disp)["locale"], "display play'in seçiminden etkilenmez")
-
 }

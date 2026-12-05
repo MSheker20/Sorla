@@ -41,10 +41,10 @@ func TestHostAnswerOpsBumpOnlyRev(t *testing.T) {
 	sq := e.currentSQ()
 	s0 := e.session()
 	_, err := e.g.SubmitHostAnswer(e.ctx, HostAnswerRequest{SessionID: e.sid, SQID: sq.ID, TeamID: e.teams[0].ID,
-		OptionID: e.opts[sq.QuestionID][0].ID, RequestID: uuid.New(), HostSessionID: e.host})
+		OptionID: e.opts[sq.GameQuestionID][0].ID, RequestID: uuid.New(), HostSessionID: e.host})
 	require.NoError(t, err)
 	_, err = e.g.OverrideAnswer(e.ctx, OverrideAnswerRequest{SessionID: e.sid, TeamID: e.teams[0].ID, SQID: sq.ID,
-		OptionID: e.opts[sq.QuestionID][1].ID, Reason: "düzelt", RequestID: uuid.New(), HostSessionID: e.host})
+		OptionID: e.opts[sq.GameQuestionID][1].ID, Reason: "düzelt", RequestID: uuid.New(), HostSessionID: e.host})
 	require.NoError(t, err)
 	require.NoError(t, e.g.DeleteAnswer(e.ctx, DeleteAnswerRequest{SessionID: e.sid, TeamID: e.teams[0].ID, SQID: sq.ID,
 		Reason: "sil", HostSessionID: e.host}))
@@ -113,7 +113,7 @@ func TestRevMonotonicUnderConcurrentAnswers(t *testing.T) {
 				defer wg.Done()
 				<-start
 				_, err := e.g.SubmitPlayerAnswer(e.ctx, PlayerAnswerRequest{SessionID: e.sid, TeamID: e.teams[ti].ID,
-					DeviceID: uuid.New(), SQID: sq.ID, OptionID: e.opts[sq.QuestionID][k%3].ID, RequestID: uuid.New()})
+					DeviceID: uuid.New(), SQID: sq.ID, OptionID: e.opts[sq.GameQuestionID][k%3].ID, RequestID: uuid.New()})
 				if err == nil {
 					mu.Lock()
 					accepted++

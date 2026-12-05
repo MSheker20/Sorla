@@ -15,12 +15,12 @@ const abortTries = 3
 // `abort` eylemi yeniden kullanılır: onay `ABORT` olmalıdır (400 confirmation_mismatch); açık oturum
 // yoksa 404 no_open_session. Admin güncel sürümü bilmediğinden oturum okunup o sürümle eylem
 // uygulanır; host eylemiyle yarışılırsa (version_conflict) yeniden denenir.
-func (g *Game) AbortOpenSession(ctx context.Context, competitionID, admin uuid.UUID, confirm string) error {
-	if _, err := g.store.Repo(ctx).FindCompetition(competitionID); err != nil {
+func (g *Game) AbortOpenSession(ctx context.Context, gameID, admin uuid.UUID, confirm string) error {
+	if _, err := g.store.Repo(ctx).FindGame(gameID); err != nil {
 		return mapRepoErr(err)
 	}
 	for try := 0; try < abortTries; try++ {
-		s, err := g.OpenSession(ctx, competitionID)
+		s, err := g.OpenSession(ctx, gameID)
 		if err != nil {
 			return err
 		}

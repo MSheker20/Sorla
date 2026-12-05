@@ -52,7 +52,7 @@ func TestLockOrderFinalizeVsWithdraw(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			_, _, wdErr = studio.WithdrawTeam(e.ctx, e.stages[0].ID, e.teams[2].ID, "yarış", nil)
+			_, wdErr = studio.WithdrawTeam(e.ctx, e.game.ID, e.stages[0].ID, e.teams[2].ID, "yarış")
 		}()
 		close(start)
 		wg.Wait()
@@ -83,7 +83,7 @@ func TestLockOrderFinalizeVsCreateSession(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			_, _, csErr = e.g.CreateSession(e.ctx, CreateSessionRequest{CompetitionID: e.comp.ID, StageID: e.stages[0].ID,
+			_, _, csErr = e.g.CreateSession(e.ctx, CreateSessionRequest{GameID: e.game.ID, StageID: e.stages[0].ID,
 				RequestID: uuid.New(), HostSessionID: &e.host})
 		}()
 		close(start)
@@ -91,7 +91,7 @@ func TestLockOrderFinalizeVsCreateSession(t *testing.T) {
 
 		require.True(t, allowedCode(finErr, ErrVersionConflict.Code), "finalize: %v", finErr)
 		require.Error(t, csErr, "etap zaten oturumlu: yeni oturum açılamaz")
-		require.True(t, allowedCode(csErr, ErrSessionOpen.Code, ErrStageNotPending.Code, ErrCompetitionNotReady.Code, ErrVersionConflict.Code),
+		require.True(t, allowedCode(csErr, ErrSessionOpen.Code, ErrStageNotPending.Code, ErrGameFinished.Code, ErrVersionConflict.Code),
 			"create_session: %v", csErr)
 	}
 }
@@ -100,7 +100,7 @@ func TestLockOrderFinalizeVsCreateSession(t *testing.T) {
 // satırını tutarken finalize başlar; sonra o transaction etabı kilitlemeye çalışır. Eski sırada
 // finalize etabı tutup yarışmayı beklediği için ikinci kilit hiç gelmez (ölü kilit; burada
 // lock_timeout ile 55P03). Yeni sırada finalize yarışma kilidinde bekler, etap serbesttir.
-func TestLockOrderFinalizeWaitsBehindCompetitionHolder(t *testing.T) {
+func TestLockOrderFinalizeWaitsBehindGameHolder(t *testing.T) {
 	e := newEnv(t, envOpts{teams: 2, questions: 1})
 	e.driveTo(models.StatusStageResults)
 	req := e.request(ActionFinalize)
@@ -111,7 +111,7 @@ func TestLockOrderFinalizeWaitsBehindCompetitionHolder(t *testing.T) {
 	go func() {
 		once := sync.Once{}
 		holderErr <- testStore.InTx(e.ctx, func(r *repository.Repo) error {
-			if _, err := r.LockCompetition(e.comp.ID); err != nil {
+			if _, err := r.LockGame(e.game.ID); err != nil {
 				return err
 			}
 			once.Do(func() { close(held) })

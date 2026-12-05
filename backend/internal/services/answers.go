@@ -296,14 +296,14 @@ func checkTeamAndOption(r *repository.Repo, s *models.GameSession, sq *models.Se
 	if st.Status != models.StageTeamActive {
 		return ErrTeamNotInStage
 	}
-	opt, err := r.FindOption(optionID)
+	opt, err := r.FindGameOption(optionID)
 	if errors.Is(err, repository.ErrNotFound) {
 		return ErrOptionNotInQuestion
 	}
 	if err != nil {
 		return err
 	}
-	if opt.QuestionID != sq.QuestionID {
+	if opt.GameQuestionID != sq.GameQuestionID {
 		return ErrOptionNotInQuestion
 	}
 	return nil

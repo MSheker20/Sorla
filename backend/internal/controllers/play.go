@@ -13,13 +13,20 @@ import (
 	"github.com/google/uuid"
 )
 
-// Kod girişi hız sınırı sabitleri (PC §9.4).
+// Kod ve PIN girişi hız sınırı sabitleri (PC §9.4). Kod ve PIN ayrı başarısızlık sayacı kullanır;
+// /play/pin ve PIN'li /play/join PIN sayacını paylaşır.
 const (
 	joinFailWindow    = 10 * time.Minute
 	joinFailMax       = 20
 	joinBlockDuration = 30 * time.Minute
 	joinGlobalWindow  = time.Minute
 	joinGlobalWarnAt  = 500
+
+	pinFailWindow    = 10 * time.Minute
+	pinFailMax       = 50
+	pinBlockDuration = 10 * time.Minute
+	pinGlobalWindow  = time.Minute
+	pinGlobalWarnAt  = 300
 )
 
 type playController struct {
@@ -30,7 +37,9 @@ type playController struct {
 func registerPlay(api *gin.RouterGroup, reg *registrar, d Deps, st *stateBuilder) {
 	p := &playController{d: d, st: st}
 	g := api.Group("/play")
-	// IP başına dakikada 60 istek; başarısız deneme engeli handler'da (p.join).
+	// IP başına dakikada 60 istek; başarısız deneme engeli handler'da.
+	reg.add(g, http.MethodPost, "/pin", AuthPublic, middleware.NoStore(),
+		middleware.RateLimit(d.Limiter, middleware.ByIP("join"), 1, 60), p.pin)
 	reg.add(g, http.MethodPost, "/join", AuthPublic, middleware.NoStore(),
 		middleware.RateLimit(d.Limiter, middleware.ByIP("join"), 1, 60), p.join)
 
@@ -43,9 +52,84 @@ func registerPlay(api *gin.RouterGroup, reg *registrar, d Deps, st *stateBuilder
 	reg.add(auth, http.MethodDelete, "/session", AuthPlayer, p.leave)
 }
 
+// failGuard bir giriş türünün (kod ya da PIN) başarısızlık sayacıdır.
+type failGuard struct {
+	prefix   string
+	window   time.Duration
+	max      int
+	block    time.Duration
+	globalAt int
+	gWindow  time.Duration
+	code     string // sayılan hata kodu
+}
+
+var (
+	codeGuard = failGuard{prefix: "joinfail", window: joinFailWindow, max: joinFailMax, block: joinBlockDuration,
+		globalAt: joinGlobalWarnAt, gWindow: joinGlobalWindow, code: "invalid_code"}
+	pinGuard = failGuard{prefix: "pinfail", window: pinFailWindow, max: pinFailMax, block: pinBlockDuration,
+		globalAt: pinGlobalWarnAt, gWindow: pinGlobalWindow, code: "invalid_pin"}
+)
+
+// blocked IP engelliyse 429 yazar ve true döner.
+func (p *playController) blocked(c *gin.Context, g failGuard) bool {
+	if wait, blocked := p.d.Limiter.Blocked(g.prefix + ":ip:" + middleware.ClientKey(c)); blocked {
+		middleware.RespondRateLimited(c, wait)
+		return true
+	}
+	return false
+}
+
+// count hatayı g'nin koduysa sayar; eşikler loga yalnızca sayı olarak yazılır.
+func (p *playController) count(c *gin.Context, g failGuard, err error) {
+	if services.Code(err) != g.code {
+		return
+	}
+	if p.d.Limiter.Failure(g.prefix+":ip:"+middleware.ClientKey(c), g.window, g.max, g.block) {
+		slog.WarnContext(c.Request.Context(), "join attempts blocked", "kind", g.prefix)
+	}
+	if p.d.Limiter.Failure(g.prefix+":global", g.gWindow, g.globalAt, 0) {
+		slog.WarnContext(c.Request.Context(), "join failures above threshold", "kind", g.prefix, "per_minute", g.globalAt)
+	}
+}
+
+// pin POST /play/pin {pin} → {game_id, title, theme}. Biçimsiz, bilinmeyen ve bitmiş oyunun PIN'i
+// aynı 404 invalid_pin yanıtını verir.
+func (p *playController) pin(c *gin.Context) {
+	if p.blocked(c, pinGuard) {
+		return
+	}
+	var body struct {
+		PIN string `json:"pin"`
+	}
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	ctx := c.Request.Context()
+	g, err := p.d.Access.CheckPIN(ctx, body.PIN)
+	if err != nil {
+		p.count(c, pinGuard, err)
+		Fail(c, err)
+		return
+	}
+	dir, err := p.d.Game.Directory(ctx, g.ID, uuid.Nil)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	media, err := p.d.Game.MediaURLs(ctx, dir.MediaIDs(false))
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{"game_id": g.ID, "title": dto.ResolveText(g.Title, g.DefaultLocale, g.DefaultLocale),
+		"theme": dto.NewTheme(dir, media)})
+}
+
 type joinBody struct {
-	Code  string `json:"code"`
-	Label string `json:"label"`
+	Code     string `json:"code"`
+	PIN      string `json:"pin"`
+	TeamName string `json:"team_name"`
+	Label    string `json:"label"`
 }
 
 type joinTeam struct {
@@ -57,42 +141,45 @@ type joinTeam struct {
 	LogoURL string    `json:"logo_url,omitempty"`
 }
 
-type joinCompetition struct {
+type joinGame struct {
 	ID    uuid.UUID `json:"id"`
 	Title dto.Text  `json:"title"`
 }
 
 type joinResponse struct {
-	PlayerToken string          `json:"player_token"`
-	Team        joinTeam        `json:"team"`
-	Competition joinCompetition `json:"competition"`
+	PlayerToken string   `json:"player_token"`
+	Team        joinTeam `json:"team"`
+	Game        joinGame `json:"game"`
 }
 
-// join POST /play/join: biçimsiz, bilinmeyen ve döndürülmüş kodlar aynı 404 invalid_code yanıtını verir.
+// join POST /play/join: hazır grup `{code, label?}` ya da açık giriş `{pin, team_name, label?}`.
+// Kod için biçimsiz/bilinmeyen/döndürülmüş kodlar aynı 404 invalid_code; PIN için aynı 404 invalid_pin.
 func (p *playController) join(c *gin.Context) {
-	failKey := "joinfail:ip:" + middleware.ClientKey(c)
-	if wait, blocked := p.d.Limiter.Blocked(failKey); blocked {
-		middleware.RespondRateLimited(c, wait)
-		return
-	}
 	var body joinBody
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	if len(body.Code) > 32 || len(body.Label) > 200 {
+	byPIN := body.PIN != "" || body.TeamName != ""
+	if (byPIN && body.Code != "") || len(body.Code) > 32 || len(body.PIN) > 32 || len(body.TeamName) > 256 || len(body.Label) > 200 {
 		invalid(c)
 		return
 	}
-	res, err := p.d.Access.Join(c.Request.Context(), body.Code, body.Label)
+	guard := codeGuard
+	if byPIN {
+		guard = pinGuard
+	}
+	if p.blocked(c, guard) {
+		return
+	}
+	var res *services.JoinResult
+	var err error
+	if byPIN {
+		res, err = p.d.Access.JoinOpen(c.Request.Context(), body.PIN, body.TeamName, body.Label)
+	} else {
+		res, err = p.d.Access.Join(c.Request.Context(), body.Code, body.Label)
+	}
 	if err != nil {
-		if services.Code(err) == services.ErrInvalidCode.Code {
-			if p.d.Limiter.Failure(failKey, joinFailWindow, joinFailMax, joinBlockDuration) {
-				slog.WarnContext(c.Request.Context(), "join code attempts blocked")
-			}
-			if p.d.Limiter.Failure("joinfail:global", joinGlobalWindow, joinGlobalWarnAt, 0) {
-				slog.WarnContext(c.Request.Context(), "join code failures above threshold", "per_minute", joinGlobalWarnAt)
-			}
-		}
+		p.count(c, guard, err)
 		Fail(c, err)
 		return
 	}
@@ -109,11 +196,11 @@ func (p *playController) join(c *gin.Context) {
 		PlayerToken: res.Token,
 		Team: joinTeam{ID: res.Team.ID, Name: dto.ResolveText(res.Team.Name, res.DefaultLocale, res.DefaultLocale),
 			Color: res.Team.Color, Shape: res.Team.Shape, Fill: res.Team.Fill, LogoURL: logo},
-		Competition: joinCompetition{ID: res.CompetitionID, Title: dto.ResolveText(res.CompetitionTitle, res.DefaultLocale, res.DefaultLocale)},
+		Game: joinGame{ID: res.GameID, Title: dto.ResolveText(res.GameTitle, res.DefaultLocale, res.DefaultLocale)},
 	})
 }
 
-func logoIDs(t models.Team) []uuid.UUID {
+func logoIDs(t models.GameTeam) []uuid.UUID {
 	if t.LogoAssetID == nil {
 		return nil
 	}
@@ -156,7 +243,7 @@ func (p *playController) answer(c *gin.Context) {
 		return
 	}
 	pr := middleware.PlayerFrom(c)
-	s, err := p.d.Game.OpenSession(c.Request.Context(), pr.CompetitionID)
+	s, err := p.d.Game.OpenSession(c.Request.Context(), pr.GameID)
 	if err != nil {
 		Fail(c, err)
 		return

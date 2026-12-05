@@ -45,8 +45,8 @@ func TestPrincipalHelpersAndKeys(t *testing.T) {
 	assert.Equal(t, "p:"+did.String(), PrincipalID(c))
 
 	c = ctx()
-	c.Set(ctxDisplay, &services.DisplayPrincipal{KeyID: kid})
-	assert.Equal(t, kid, DisplayFrom(c).KeyID)
+	c.Set(ctxDisplay, &services.DisplayPrincipal{SessionID: kid})
+	assert.Equal(t, kid, DisplayFrom(c).SessionID)
 	assert.Equal(t, "d:"+kid.String(), PrincipalID(c))
 
 	// Yanlış tipte bağlam değeri nil döner (panik yok).

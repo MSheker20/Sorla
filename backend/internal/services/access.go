@@ -13,103 +13,85 @@ import (
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
-	"github.com/MSheker20/Sorla/backend/pkg/netkey"
 	"github.com/google/uuid"
-	"golang.org/x/crypto/bcrypt"
 )
 
-// Bu dosya kimlik katmanının servis tarafıdır: host PIN girişi ve oturumları, player katılımı ve
-// cihazları, display anahtarları, grup kodu (PC §3.15–§3.17, §9.3, §9.4). Belirteçler opaktır:
-// 32 bayt crypto/rand, istemciye önekli base64url; veritabanında önekli dizgenin SHA-256 hex özeti.
+// Bu dosya kimlik katmanının servis tarafıdır: host oturumları, telefon eşleştirme ve display
+// biletleri, display oturumları, hazır grup koduyla katılım ve cihazlar (PC §3.15–§3.17, §9.3, §9.4).
+// Belirteç ve biletler opaktır: 32 bayt crypto/rand, istemciye önekli base64url; veritabanında
+// önekli dizgenin SHA-256 hex özeti. Ham değer yalnızca üretim yanıtında bir kez döner.
 
-// Belirteç önekleri (PC §8.1).
+// Belirteç ve bilet önekleri (PC §8.1, §9.3).
 const (
 	PrefixHost    = "shk_"
 	PrefixPlayer  = "spk_"
 	PrefixDisplay = "sdk_"
+	PrefixTicket  = "stk_"
 )
 
 // Kimlik katmanı hataları (PC §8.1, §8.8, §8.10).
 var (
-	ErrUnauthorized      = newErr("unauthorized")
-	ErrInvalidPIN        = newErr("invalid_pin")
-	ErrWeakPIN           = newErr("weak_pin")
-	ErrHostPINNotSet     = newErr("host_pin_not_set")
-	ErrPINLocked         = newErr("pin_locked")
-	ErrInvalidCode       = newErr("invalid_code")
-	ErrTeamDeviceLimit   = newErr("team_device_limit")
-	ErrCompetitionClosed = newErr("competition_closed")
-	ErrDisplayKeyLimit   = newErr("display_key_limit")
+	ErrUnauthorized    = newErr("unauthorized")
+	ErrInvalidCode     = newErr("invalid_code")
+	ErrTeamDeviceLimit = newErr("team_device_limit")
 )
 
-// PINLockedError kilit süresini taşır (Retry-After için).
-type PINLockedError struct{ RetryAfter time.Duration }
-
-func (e *PINLockedError) Error() string { return ErrPINLocked.Code }
-
-// Unwrap Code() ve errors.Is(err, ErrPINLocked) eşleşmesini sağlar.
-func (e *PINLockedError) Unwrap() error { return ErrPINLocked }
-
 const (
-	hostSessionTTL      = 12 * time.Hour
-	hostSessionMaxAge   = 48 * time.Hour
-	hostSessionSlideAt  = time.Hour
-	touchInterval       = time.Minute
-	maxHostSessions     = 3
-	maxTeamDevices      = 5
-	maxDisplayKeys      = 5
-	pinBcryptCost       = 10
-	pinAttemptIdle      = 24 * time.Hour // dokunulmayan IP sayacı bu süreden sonra budanır
-	closedGrace         = 24 * time.Hour
+	hostSessionTTL     = 12 * time.Hour
+	hostSessionMaxAge  = 48 * time.Hour
+	hostSessionSlideAt = time.Hour
+	touchInterval      = time.Minute
+	maxHostSessions    = 3
+	maxDisplaySessions = 5
+	maxTeamDevices     = 5
+	// finishedGrace: oyun bittikten sonra host/display/player belirteçleri bu süre daha geçerlidir.
+	finishedGrace       = 24 * time.Hour
+	displayTicketTTL    = 5 * time.Minute
+	pairTicketTTL       = 2 * time.Minute
 	joinCodeLen         = 8
 	joinCodeAlphabet    = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 	maxLabelRunes       = 60
+	maxDeviceLabelRunes = 40
 	joinCodeInsertTries = 5
 )
 
-// PINPolicy host PIN deneme sınırlarıdır (PC §9.3; config HOST_PIN_*).
-type PINPolicy struct {
-	// IPMaxFailures (yarışma, istemci IP'si / IPv6 /64) başına ardışık hata eşiği.
-	IPMaxFailures int
-	// MaxFailures yarışma genelinde (tüm istemciler) ardışık hata eşiği; IPMaxFailures'tan çok yüksek.
-	MaxFailures int
-	// LockFor iki kilidin de süresi.
-	LockFor time.Duration
+// Revoker commit sonrası gerçek zamanlı katmana iptal ve değişiklik bildirir (*realtime.Notifier karşılar).
+type Revoker interface {
+	RevokeHostSession(id uuid.UUID)
+	RevokeDevice(id uuid.UUID)
+	RevokeDisplaySession(id uuid.UUID)
+	RevokeTeam(teamID uuid.UUID)
+	ContentChanged(gameID uuid.UUID)
 }
 
-// DefaultPINPolicy varsayılan sınırlardır: IP başına 5, yarışma başına 50 ardışık hata, 15 dk kilit.
-func DefaultPINPolicy() PINPolicy {
-	return PINPolicy{IPMaxFailures: 5, MaxFailures: 50, LockFor: 15 * time.Minute}
-}
+type nopRevoker struct{}
+
+func (nopRevoker) RevokeHostSession(uuid.UUID)    {}
+func (nopRevoker) RevokeDevice(uuid.UUID)         {}
+func (nopRevoker) RevokeDisplaySession(uuid.UUID) {}
+func (nopRevoker) RevokeTeam(uuid.UUID)           {}
+func (nopRevoker) ContentChanged(uuid.UUID)       {}
 
 // Access kimlik, katılım ve cihaz servisidir.
 type Access struct {
-	store *repository.Store
-	clock Clock
-	pin   PINPolicy
+	store   *repository.Store
+	clock   Clock
+	revoker Revoker
 }
 
-// NewAccess Access üretir; clock nil ise gerçek saat kullanılır. PIN sınırları varsayılandır.
+// NewAccess Access üretir; clock nil ise gerçek saat kullanılır.
 func NewAccess(store *repository.Store, clock Clock) *Access {
 	if clock == nil {
 		clock = RealClock{}
 	}
-	return &Access{store: store, clock: clock, pin: DefaultPINPolicy()}
+	return &Access{store: store, clock: clock, revoker: nopRevoker{}}
 }
 
-// WithPINPolicy PIN deneme sınırlarını ayarlar (geçersiz alanlar varsayılanda kalır) ve a'yı döner.
-func (a *Access) WithPINPolicy(p PINPolicy) *Access {
-	d := DefaultPINPolicy()
-	if p.IPMaxFailures > 0 {
-		d.IPMaxFailures = p.IPMaxFailures
+// WithRevoker iptal bildirimlerini r'ye bağlar ve a'yı döner.
+func (a *Access) WithRevoker(r Revoker) *Access {
+	if r != nil {
+		a.revoker = r
 	}
-	if p.MaxFailures > 0 {
-		d.MaxFailures = p.MaxFailures
-	}
-	if p.LockFor > 0 {
-		d.LockFor = p.LockFor
-	}
-	a.pin = d
 	return a
 }
 
@@ -155,197 +137,94 @@ func optional(s string) *string {
 	return &s
 }
 
-// ---- host PIN
-
-// ValidatePIN PIN biçimini (6–8 rakam) ve zayıf örüntüleri (aynı rakam, ardışık) denetler (PC §9.3).
-func ValidatePIN(pin string) error {
-	if len(pin) < 6 || len(pin) > 8 {
-		return ErrValidation
-	}
-	for _, c := range pin {
-		if c < '0' || c > '9' {
-			return ErrValidation
-		}
-	}
-	same, up, down := true, true, true
-	for i := 1; i < len(pin); i++ {
-		if pin[i] != pin[0] {
-			same = false
-		}
-		if pin[i] != pin[i-1]+1 {
-			up = false
-		}
-		if pin[i] != pin[i-1]-1 {
-			down = false
-		}
-	}
-	if same || up || down {
-		return ErrWeakPIN
-	}
-	return nil
+// gameExpired oyun bittikten finishedGrace sonra belirteçler geçersizdir (PC §3.15–§3.17).
+func gameExpired(g *models.Game, now time.Time) bool {
+	return g.Status == models.GameFinished && g.FinishedAt != nil && now.After(g.FinishedAt.Add(finishedGrace))
 }
 
-// SetHostPIN yarışmanın host PIN'ini bcrypt ile yazar; sayaç ve kilidi sıfırlar, mevcut host
-// oturumlarını iptal eder (PC §9.3). PIN loglanmaz.
-func (a *Access) SetHostPIN(ctx context.Context, competitionID uuid.UUID, pin string) error {
-	if err := ValidatePIN(pin); err != nil {
-		return err
-	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(pin), pinBcryptCost)
-	if err != nil {
-		return fmt.Errorf("hash pin: %w", err)
-	}
-	now := a.clock.Now()
-	return a.store.InTx(ctx, func(r *repository.Repo) error {
-		if _, err := r.LockCompetition(competitionID); err != nil {
-			return mapRepoErr(err)
-		}
-		if err := r.UpdateCompetition(competitionID, map[string]any{
-			"host_pin_hash": string(hash), "host_pin_set_at": now,
-			"host_pin_failed_count": 0, "host_pin_locked_until": nil, "updated_at": now,
-		}); err != nil {
-			return err
-		}
-		if err := r.DeleteHostPINAttempts(competitionID); err != nil {
-			return err
-		}
-		return r.RevokeCompetitionHostSessions(competitionID, now)
-	})
+// Client istek yapan cihazın denetim bilgisidir.
+type Client struct {
+	IP        string
+	UserAgent string
 }
 
-// HostLoginRequest POST /host/sessions.
-type HostLoginRequest struct {
-	CompetitionID uuid.UUID
-	PIN           string
-	Label         string
-	IP            string
-	UserAgent     string
-}
+// ---- host oturumları
 
-// HostLoginResult başarılı girişin sonucu; ham belirteç yalnızca burada döner.
-type HostLoginResult struct {
+// HostSessionResult yeni host oturumu; ham belirteç yalnızca burada döner.
+type HostSessionResult struct {
 	Token     string
 	SessionID uuid.UUID
+	GameID    uuid.UUID
 	ExpiresAt time.Time
 }
 
-// HostLogin PIN'i doğrular (PC §9.3). İki katmanlı kilit:
-//   - (yarışma, istemci anahtarı) başına IPMaxFailures ardışık hata → o istemci LockFor süre kilitli;
-//   - yarışma genelinde MaxFailures ardışık hata → yarışmaya yeni host girişi LockFor süre kilitli.
-//
-// Kilit süresince doğru PIN de reddedilir (PINLockedError); eşiği dolduran deneme de PINLockedError
-// döner. Zaten açılmış host oturumları kilitten etkilenmez. Başarılı giriş yarışma sayacını ve o
-// istemcinin sayacını sıfırlar. Yarışma satırı FOR UPDATE ile kilitlenir: denemeler serileşir.
-func (a *Access) HostLogin(ctx context.Context, req HostLoginRequest) (*HostLoginResult, error) {
-	if len(req.PIN) < 6 || len(req.PIN) > 8 {
-		return nil, ErrInvalidPIN
+// openHostSessionTx oyun satırı kilitliyken host oturumu açar. Oyun başına en çok 3 geçerli oturum
+// vardır; dördüncüsünde last_seen_at'i en eski olan iptal edilir (PC §3.15). İptal edilenler
+// evicted'a eklenir (commit sonrası `revoked`).
+func openHostSessionTx(r *repository.Repo, gameID uuid.UUID, label, origin string, cl Client, now time.Time, evicted *[]uuid.UUID) (*HostSessionResult, error) {
+	active, err := r.ListActiveHostSessions(gameID, now)
+	if err != nil {
+		return nil, err
 	}
-	clientKey := netkey.ClientKey(req.IP)
-	var res *HostLoginResult
-	var outcome error
+	for len(active) >= maxHostSessions {
+		if err := r.RevokeHostSession(active[0].ID, now); err != nil {
+			return nil, err
+		}
+		*evicted = append(*evicted, active[0].ID)
+		active = active[1:]
+	}
+	token, hash, err := newToken(PrefixHost)
+	if err != nil {
+		return nil, err
+	}
+	h := &models.HostSession{GameID: gameID, TokenHash: hash, Label: optional(truncateRunes(label, maxLabelRunes)),
+		Origin: origin, ExpiresAt: now.Add(hostSessionTTL), LastSeenAt: now, IP: optional(truncateRunes(cl.IP, 64)),
+		UserAgent: optional(truncateRunes(cl.UserAgent, 200)), CreatedAt: now}
+	if err := r.CreateHostSession(h); err != nil {
+		return nil, fmt.Errorf("create host session: %w", err)
+	}
+	return &HostSessionResult{Token: token, SessionID: h.ID, GameID: gameID, ExpiresAt: h.ExpiresAt}, nil
+}
+
+func (a *Access) revokeHosts(ids []uuid.UUID) {
+	for _, id := range ids {
+		a.revoker.RevokeHostSession(id)
+	}
+}
+
+// CreateHostSession admin JWT'siyle oyuna host oturumu açar (POST /games/:id/host-sessions; PC §4.9).
+func (a *Access) CreateHostSession(ctx context.Context, gameID uuid.UUID, label string, cl Client) (*HostSessionResult, error) {
+	var res *HostSessionResult
+	var evicted []uuid.UUID
 	err := a.store.InTx(ctx, func(r *repository.Repo) error {
-		res, outcome = nil, nil // yeniden denemede önceki turun sonucu taşınmaz
-		now := a.clock.Now()
-		comp, err := r.LockCompetition(req.CompetitionID)
-		if errors.Is(err, repository.ErrNotFound) {
-			outcome = ErrInvalidPIN // yarışmanın varlığı sızdırılmaz
-			return nil
-		}
+		res, evicted = nil, nil
+		g, err := r.LockGame(gameID)
 		if err != nil {
-			return err
+			return mapRepoErr(err)
 		}
-		if comp.HostPINHash == nil {
-			outcome = ErrHostPINNotSet
-			return nil
+		if g.Status != models.GameOpen {
+			return ErrGameFinished
 		}
-		if comp.HostPINLockedUntil != nil && now.Before(*comp.HostPINLockedUntil) {
-			outcome = &PINLockedError{RetryAfter: comp.HostPINLockedUntil.Sub(now)}
-			return nil
-		}
-		att, err := r.FindHostPINAttempt(comp.ID, clientKey)
-		switch {
-		case errors.Is(err, repository.ErrNotFound):
-			att = &models.HostPINAttempt{CompetitionID: comp.ID, ClientKey: clientKey}
-		case err != nil:
-			return err
-		}
-		if att.LockedUntil != nil && now.Before(*att.LockedUntil) {
-			outcome = &PINLockedError{RetryAfter: att.LockedUntil.Sub(now)}
-			return nil
-		}
-		if bcrypt.CompareHashAndPassword([]byte(*comp.HostPINHash), []byte(req.PIN)) != nil {
-			outcome = ErrInvalidPIN
-			att.FailedCount++
-			att.LockedUntil = nil
-			att.UpdatedAt = now
-			if att.FailedCount >= a.pin.IPMaxFailures {
-				until := now.Add(a.pin.LockFor)
-				att.FailedCount, att.LockedUntil = 0, &until
-				outcome = &PINLockedError{RetryAfter: a.pin.LockFor}
-			}
-			if err := r.SaveHostPINAttempt(att); err != nil {
-				return fmt.Errorf("save pin attempt: %w", err)
-			}
-			fields := map[string]any{"host_pin_failed_count": comp.HostPINFailedCount + 1}
-			if comp.HostPINFailedCount+1 >= a.pin.MaxFailures {
-				until := now.Add(a.pin.LockFor)
-				fields["host_pin_failed_count"] = 0
-				fields["host_pin_locked_until"] = until
-				outcome = &PINLockedError{RetryAfter: a.pin.LockFor}
-			}
-			if err := r.UpdateCompetition(comp.ID, fields); err != nil {
-				return err
-			}
-			return r.PruneHostPINAttempts(comp.ID, now.Add(-pinAttemptIdle), now)
-		}
-		if comp.HostPINFailedCount != 0 || comp.HostPINLockedUntil != nil {
-			if err := r.UpdateCompetition(comp.ID, map[string]any{"host_pin_failed_count": 0, "host_pin_locked_until": nil}); err != nil {
-				return err
-			}
-		}
-		if err := r.DeleteHostPINAttempt(comp.ID, clientKey); err != nil {
-			return err
-		}
-		active, err := r.ListActiveHostSessions(comp.ID, now)
-		if err != nil {
-			return err
-		}
-		for len(active) >= maxHostSessions {
-			if err := r.RevokeHostSession(active[0].ID, now); err != nil {
-				return err
-			}
-			active = active[1:]
-		}
-		token, hash, err := newToken(PrefixHost)
-		if err != nil {
-			return err
-		}
-		h := &models.HostSession{CompetitionID: comp.ID, TokenHash: hash, Label: optional(truncateRunes(req.Label, maxLabelRunes)),
-			ExpiresAt: now.Add(hostSessionTTL), LastSeenAt: now, IP: optional(truncateRunes(req.IP, 64)),
-			UserAgent: optional(truncateRunes(req.UserAgent, 200)), CreatedAt: now}
-		if err := r.CreateHostSession(h); err != nil {
-			return fmt.Errorf("create host session: %w", err)
-		}
-		res = &HostLoginResult{Token: token, SessionID: h.ID, ExpiresAt: h.ExpiresAt}
-		return nil
+		res, err = openHostSessionTx(r, g.ID, label, models.OriginAdmin, cl, a.clock.Now(), &evicted)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	if outcome != nil {
-		return nil, outcome
-	}
+	a.revokeHosts(evicted)
+	a.revoker.ContentChanged(gameID)
 	return res, nil
 }
 
 // HostPrincipal doğrulanmış host oturumudur.
 type HostPrincipal struct {
-	SessionID     uuid.UUID
-	CompetitionID uuid.UUID
+	SessionID uuid.UUID
+	GameID    uuid.UUID
+	Label     string
 }
 
-// AuthenticateHost host belirtecini doğrular; süresi 1 saatin altına inen oturumu kaydırır
-// (mutlak üst sınır oluşturma + 48 saat).
+// AuthenticateHost host belirtecini doğrular; süresi 1 saatin altına inen oturumu kaydırır (mutlak
+// üst sınır oluşturma + 48 saat). Oyun bittikten 24 saat sonra belirteç geçersizdir.
 func (a *Access) AuthenticateHost(ctx context.Context, token string) (*HostPrincipal, error) {
 	if !strings.HasPrefix(token, PrefixHost) {
 		return nil, ErrUnauthorized
@@ -362,6 +241,13 @@ func (a *Access) AuthenticateHost(ctx context.Context, token string) (*HostPrinc
 	if h.RevokedAt != nil || !now.Before(h.ExpiresAt) {
 		return nil, ErrUnauthorized
 	}
+	g, err := r.FindGame(h.GameID)
+	if err != nil {
+		return nil, mapUnauthorized(err)
+	}
+	if gameExpired(g, now) {
+		return nil, ErrUnauthorized
+	}
 	if now.Sub(h.LastSeenAt) >= touchInterval {
 		exp := h.ExpiresAt
 		if exp.Sub(now) < hostSessionSlideAt {
@@ -374,15 +260,284 @@ func (a *Access) AuthenticateHost(ctx context.Context, token string) (*HostPrinc
 			return nil, fmt.Errorf("touch host session: %w", err)
 		}
 	}
-	return &HostPrincipal{SessionID: h.ID, CompetitionID: h.CompetitionID}, nil
+	p := &HostPrincipal{SessionID: h.ID, GameID: h.GameID}
+	if h.Label != nil {
+		p.Label = *h.Label
+	}
+	return p, nil
+}
+
+func mapUnauthorized(err error) error {
+	if errors.Is(err, repository.ErrNotFound) {
+		return ErrUnauthorized
+	}
+	return err
+}
+
+// HostSessionInfo host oturumu listesi satırıdır (token ve ağ bilgisi dönmez).
+type HostSessionInfo struct {
+	ID         uuid.UUID
+	Label      *string
+	Origin     string
+	CreatedAt  time.Time
+	LastSeenAt time.Time
+	ExpiresAt  time.Time
+}
+
+// ListHostSessions oyunun geçerli host oturumlarını döner. Oyun yoksa ErrNotFound.
+func (a *Access) ListHostSessions(ctx context.Context, gameID uuid.UUID) ([]HostSessionInfo, error) {
+	r := a.store.Repo(ctx)
+	if _, err := r.FindGame(gameID); err != nil {
+		return nil, mapRepoErr(err)
+	}
+	hs, err := r.ListActiveHostSessions(gameID, a.clock.Now())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]HostSessionInfo, 0, len(hs))
+	for _, h := range hs {
+		out = append(out, HostSessionInfo{ID: h.ID, Label: h.Label, Origin: h.Origin, CreatedAt: h.CreatedAt,
+			LastSeenAt: h.LastSeenAt, ExpiresAt: h.ExpiresAt})
+	}
+	return out, nil
+}
+
+// RevokeGameHostSession oyunun tek host oturumunu iptal eder; yoksa (ya da başka oyunda/zaten iptal) ErrNotFound.
+func (a *Access) RevokeGameHostSession(ctx context.Context, gameID, id uuid.UUID) error {
+	n, err := a.store.Repo(ctx).RevokeGameHostSessionByID(id, gameID, a.clock.Now())
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	a.revoker.RevokeHostSession(id)
+	a.revoker.ContentChanged(gameID)
+	return nil
+}
+
+// ---- biletler (PC §3.17, §9.3)
+
+// TicketResult yeni bilet; ham bilet yalnızca burada döner.
+type TicketResult struct {
+	Ticket    string
+	ExpiresAt time.Time
+}
+
+// CreateTicket host oturumundan display (5 dk) ya da host_pair (2 dk) bileti üretir. Oyun bitmişse
+// 409 game_finished. Host oturumu başına aynı türden en çok 3 kullanılmamış bilet kalır.
+func (a *Access) CreateTicket(ctx context.Context, p *HostPrincipal, kind, label string) (*TicketResult, error) {
+	ttl := pairTicketTTL
+	switch kind {
+	case models.TicketDisplay:
+		ttl = displayTicketTTL
+	case models.TicketHostPair:
+		label = ""
+	default:
+		return nil, ErrValidation
+	}
+	var res *TicketResult
+	err := a.store.InTx(ctx, func(r *repository.Repo) error {
+		g, err := r.FindGame(p.GameID)
+		if err != nil {
+			return mapRepoErr(err)
+		}
+		if g.Status != models.GameOpen {
+			return ErrGameFinished
+		}
+		ticket, hash, err := newToken(PrefixTicket)
+		if err != nil {
+			return err
+		}
+		now := a.clock.Now()
+		t := &models.AccessTicket{Kind: kind, GameID: g.ID, TicketHash: hash, CreatedByHostSession: p.SessionID,
+			Label: optional(truncateRunes(label, maxLabelRunes)), ExpiresAt: now.Add(ttl), CreatedAt: now}
+		if err := r.CreateTicket(t, now); err != nil {
+			return err
+		}
+		res = &TicketResult{Ticket: ticket, ExpiresAt: t.ExpiresAt}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// consumeTicket bileti tek kullanımlık tüketir; geçersizliğin tüm nedenleri ErrInvalidTicket'tir.
+func consumeTicket(r *repository.Repo, ticket, kind string, now time.Time) (*models.AccessTicket, error) {
+	if !strings.HasPrefix(ticket, PrefixTicket) || len(ticket) > 64 {
+		return nil, ErrInvalidTicket
+	}
+	t, err := r.ConsumeTicket(hashToken(ticket), kind, now)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, ErrInvalidTicket
+	}
+	return t, err
+}
+
+// PairHost telefon eşleştirme biletini host oturumuna çevirir (POST /host/pair; origin pairing).
+func (a *Access) PairHost(ctx context.Context, ticket, label string, cl Client) (*HostSessionResult, error) {
+	var res *HostSessionResult
+	var evicted []uuid.UUID
+	err := a.store.InTx(ctx, func(r *repository.Repo) error {
+		res, evicted = nil, nil
+		now := a.clock.Now()
+		t, err := consumeTicket(r, ticket, models.TicketHostPair, now)
+		if err != nil {
+			return err
+		}
+		if _, err := r.LockGame(t.GameID); err != nil {
+			return mapRepoErr(err)
+		}
+		res, err = openHostSessionTx(r, t.GameID, label, models.OriginPairing, cl, now, &evicted)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	a.revokeHosts(evicted)
+	a.revoker.ContentChanged(res.GameID)
+	return res, nil
+}
+
+// DisplayClaimResult yeni display oturumu; ham belirteç yalnızca burada döner.
+type DisplayClaimResult struct {
+	Token     string
+	SessionID uuid.UUID
+	GameID    uuid.UUID
+}
+
+// ClaimDisplay display biletini display oturumuna çevirir (POST /display/claim). Oyun başına en çok
+// 5 geçerli display oturumu; altıncısında en eski görülen iptal edilir.
+func (a *Access) ClaimDisplay(ctx context.Context, ticket string) (*DisplayClaimResult, error) {
+	var res *DisplayClaimResult
+	var evicted []uuid.UUID
+	err := a.store.InTx(ctx, func(r *repository.Repo) error {
+		res, evicted = nil, nil
+		now := a.clock.Now()
+		t, err := consumeTicket(r, ticket, models.TicketDisplay, now)
+		if err != nil {
+			return err
+		}
+		if _, err := r.LockGame(t.GameID); err != nil {
+			return mapRepoErr(err)
+		}
+		active, err := r.ListActiveDisplaySessions(t.GameID)
+		if err != nil {
+			return err
+		}
+		for len(active) >= maxDisplaySessions {
+			if _, err := r.RevokeDisplaySession(active[0].ID, t.GameID, now); err != nil {
+				return err
+			}
+			evicted = append(evicted, active[0].ID)
+			active = active[1:]
+		}
+		token, hash, err := newToken(PrefixDisplay)
+		if err != nil {
+			return err
+		}
+		by := t.CreatedByHostSession
+		d := &models.DisplaySession{GameID: t.GameID, TokenHash: hash, Label: t.Label, CreatedByHostSession: &by,
+			LastSeenAt: &now, CreatedAt: now}
+		if err := r.CreateDisplaySession(d); err != nil {
+			return fmt.Errorf("create display session: %w", err)
+		}
+		res = &DisplayClaimResult{Token: token, SessionID: d.ID, GameID: t.GameID}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range evicted {
+		a.revoker.RevokeDisplaySession(id)
+	}
+	a.revoker.ContentChanged(res.GameID)
+	return res, nil
+}
+
+// DisplayPrincipal doğrulanmış display oturumudur.
+type DisplayPrincipal struct {
+	SessionID uuid.UUID
+	GameID    uuid.UUID
+}
+
+// AuthenticateDisplay display belirtecini doğrular; oyun bittikten 24 saat sonra geçersizdir.
+func (a *Access) AuthenticateDisplay(ctx context.Context, token string) (*DisplayPrincipal, error) {
+	if !strings.HasPrefix(token, PrefixDisplay) {
+		return nil, ErrUnauthorized
+	}
+	r := a.store.Repo(ctx)
+	d, err := r.FindDisplaySessionByHash(hashToken(token))
+	if err != nil {
+		return nil, mapUnauthorized(err)
+	}
+	if d.RevokedAt != nil {
+		return nil, ErrUnauthorized
+	}
+	g, err := r.FindGame(d.GameID)
+	if err != nil {
+		return nil, mapUnauthorized(err)
+	}
+	now := a.clock.Now()
+	if gameExpired(g, now) {
+		return nil, ErrUnauthorized
+	}
+	if d.LastSeenAt == nil || now.Sub(*d.LastSeenAt) >= touchInterval {
+		if err := r.TouchDisplaySession(d.ID, now); err != nil {
+			return nil, fmt.Errorf("touch display session: %w", err)
+		}
+	}
+	return &DisplayPrincipal{SessionID: d.ID, GameID: d.GameID}, nil
+}
+
+// DisplaySessionInfo display oturumu listesi satırıdır.
+type DisplaySessionInfo struct {
+	ID         uuid.UUID
+	Label      *string
+	CreatedAt  time.Time
+	LastSeenAt *time.Time
+}
+
+// ListDisplaySessions oyunun geçerli display oturumlarını döner.
+func (a *Access) ListDisplaySessions(ctx context.Context, gameID uuid.UUID) ([]DisplaySessionInfo, error) {
+	ds, err := a.store.Repo(ctx).ListActiveDisplaySessions(gameID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]DisplaySessionInfo, 0, len(ds))
+	for _, d := range ds {
+		out = append(out, DisplaySessionInfo{ID: d.ID, Label: d.Label, CreatedAt: d.CreatedAt, LastSeenAt: d.LastSeenAt})
+	}
+	return out, nil
+}
+
+// RevokeDisplaySession oyunun display oturumunu iptal eder; yoksa ErrNotFound.
+func (a *Access) RevokeDisplaySession(ctx context.Context, gameID, id uuid.UUID) error {
+	n, err := a.store.Repo(ctx).RevokeDisplaySession(id, gameID, a.clock.Now())
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	a.revoker.RevokeDisplaySession(id)
+	a.revoker.ContentChanged(gameID)
+	return nil
 }
 
 // RevokeHostSession host oturumunu kapatır (DELETE /host/sessions/current).
-func (a *Access) RevokeHostSession(ctx context.Context, id uuid.UUID) error {
-	return a.store.Repo(ctx).RevokeHostSession(id, a.clock.Now())
+func (a *Access) RevokeHostSession(ctx context.Context, p *HostPrincipal) error {
+	if err := a.store.Repo(ctx).RevokeHostSession(p.SessionID, a.clock.Now()); err != nil {
+		return err
+	}
+	a.revoker.RevokeHostSession(p.SessionID)
+	a.revoker.ContentChanged(p.GameID)
+	return nil
 }
 
-// ---- grup kodu ve player katılımı
+// ---- grup kodu ve hazır grup katılımı
 
 // NormalizeJoinCode PC §9.4: tire/boşluk atılır, büyük harfe çevrilir, O→0, I→1, L→1; sonuç
 // 8 karakter ve Crockford alfabesinde değilse false.
@@ -427,16 +582,17 @@ func GenerateJoinCode() (string, error) {
 
 // JoinResult katılım sonucu; ham belirteç yalnızca burada döner.
 type JoinResult struct {
-	Token            string
-	DeviceID         uuid.UUID
-	Team             models.Team
-	CompetitionID    uuid.UUID
-	CompetitionTitle models.LocalizedText
-	DefaultLocale    string
+	Token         string
+	DeviceID      uuid.UUID
+	Team          models.GameTeam
+	GameID        uuid.UUID
+	GameTitle     models.LocalizedText
+	DefaultLocale string
 }
 
-// Join grup kodunu doğrular ve cihaz oluşturur. Biçimsiz, bilinmeyen ve döndürülmüş kodlar
-// aynı ErrInvalidCode yanıtını verir (PC §8.10).
+// Join hazır grup koduyla katılır (PC §8.10): kod → hazır grup → quiz'in açık hazır grup oyunu
+// (yoksa 409 no_open_game) → grubun oyundaki kopyası (yoksa 409 team_not_in_game) → cihaz (grup başına
+// en çok 5). Biçimsiz, bilinmeyen ve döndürülmüş kodlar aynı ErrInvalidCode yanıtını verir.
 func (a *Access) Join(ctx context.Context, code, label string) (*JoinResult, error) {
 	norm, ok := NormalizeJoinCode(code)
 	if !ok {
@@ -444,90 +600,100 @@ func (a *Access) Join(ctx context.Context, code, label string) (*JoinResult, err
 	}
 	var res *JoinResult
 	err := a.store.InTx(ctx, func(r *repository.Repo) error {
-		t, err := r.FindTeamByJoinCode(norm)
+		res = nil
+		qt, err := r.FindQuizTeamByJoinCode(norm)
 		if errors.Is(err, repository.ErrNotFound) {
 			return ErrInvalidCode
 		}
 		if err != nil {
 			return err
 		}
-		// Cihaz sınırı yarışması için grup satırını kilitle; kod bu arada döndürüldüyse reddet.
-		if t, err = r.LockTeam(t.ID); err != nil {
+		// Kod döndürmeyle yarışmamak için hazır grup satırı kilitlenir ve kod yeniden karşılaştırılır.
+		if qt, err = r.LockQuizTeam(qt.ID); err != nil {
 			return mapRepoErr(err)
 		}
-		if t.JoinCode != norm {
+		if qt.JoinCode != norm {
 			return ErrInvalidCode
 		}
-		comp, err := r.FindCompetition(t.CompetitionID)
+		g, err := r.FindOpenGameOfQuiz(qt.QuizID)
+		if errors.Is(err, repository.ErrNotFound) || (err == nil && g.JoinMode != models.JoinTeams) {
+			return ErrNoOpenGame
+		}
 		if err != nil {
+			return err
+		}
+		gt, err := r.FindGameTeamBySource(g.ID, qt.ID)
+		if errors.Is(err, repository.ErrNotFound) {
+			return ErrTeamNotInGame
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := r.LockTeam(gt.ID); err != nil {
 			return mapRepoErr(err)
 		}
-		now := a.clock.Now()
-		switch comp.Status {
-		case models.CompetitionDraft:
-			return ErrInvalidCode
-		case models.CompetitionFinished, models.CompetitionArchived:
-			if now.After(comp.UpdatedAt.Add(closedGrace)) {
-				return ErrCompetitionClosed
-			}
-		}
-		devices, err := r.ListActiveDevices(t.ID)
+		devices, err := r.ListActiveDevices(gt.ID)
 		if err != nil {
 			return err
 		}
 		if len(devices) >= maxTeamDevices {
 			return ErrTeamDeviceLimit
 		}
-		token, hash, err := newToken(PrefixPlayer)
+		d, token, err := a.createDevice(r, gt, label)
 		if err != nil {
 			return err
 		}
-		d := &models.PlayerDevice{TeamID: t.ID, CompetitionID: comp.ID, TokenHash: hash,
-			Label: optional(truncateRunes(label, 40)), LastSeenAt: now, CreatedAt: now}
-		if err := r.CreateDevice(d); err != nil {
-			return fmt.Errorf("create device: %w", err)
-		}
-		res = &JoinResult{Token: token, DeviceID: d.ID, Team: *t, CompetitionID: comp.ID,
-			CompetitionTitle: comp.Title, DefaultLocale: comp.DefaultLocale}
+		res = &JoinResult{Token: token, DeviceID: d.ID, Team: *gt, GameID: g.ID, GameTitle: g.Title, DefaultLocale: g.DefaultLocale}
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
+	a.revoker.ContentChanged(res.GameID)
 	return res, nil
+}
+
+func (a *Access) createDevice(r *repository.Repo, t *models.GameTeam, label string) (*models.PlayerDevice, string, error) {
+	token, hash, err := newToken(PrefixPlayer)
+	if err != nil {
+		return nil, "", err
+	}
+	now := a.clock.Now()
+	d := &models.PlayerDevice{TeamID: t.ID, GameID: t.GameID, TokenHash: hash,
+		Label: optional(truncateRunes(label, maxDeviceLabelRunes)), LastSeenAt: now, CreatedAt: now}
+	if err := r.CreateDevice(d); err != nil {
+		return nil, "", fmt.Errorf("create device: %w", err)
+	}
+	return d, token, nil
 }
 
 // PlayerPrincipal doğrulanmış player cihazıdır; grup kimlikten türetilir (gövdeden değil).
 type PlayerPrincipal struct {
-	DeviceID      uuid.UUID
-	TeamID        uuid.UUID
-	CompetitionID uuid.UUID
+	DeviceID uuid.UUID
+	TeamID   uuid.UUID
+	GameID   uuid.UUID
 }
 
-// AuthenticatePlayer player belirtecini doğrular; iptal edilmiş cihaz ve yarışma bittikten
-// 24 saat sonra belirteç geçersizdir.
+// AuthenticatePlayer player belirtecini doğrular; iptal edilmiş cihaz ve oyun bittikten 24 saat
+// sonra belirteç geçersizdir.
 func (a *Access) AuthenticatePlayer(ctx context.Context, token string) (*PlayerPrincipal, error) {
 	if !strings.HasPrefix(token, PrefixPlayer) {
 		return nil, ErrUnauthorized
 	}
 	r := a.store.Repo(ctx)
 	d, err := r.FindDeviceByHash(hashToken(token))
-	if errors.Is(err, repository.ErrNotFound) {
-		return nil, ErrUnauthorized
-	}
 	if err != nil {
-		return nil, err
+		return nil, mapUnauthorized(err)
 	}
 	if d.RevokedAt != nil {
 		return nil, ErrUnauthorized
 	}
-	now := a.clock.Now()
-	comp, err := r.FindCompetition(d.CompetitionID)
+	g, err := r.FindGame(d.GameID)
 	if err != nil {
-		return nil, mapRepoErr(err)
+		return nil, mapUnauthorized(err)
 	}
-	if (comp.Status == models.CompetitionFinished || comp.Status == models.CompetitionArchived) &&
-		now.After(comp.UpdatedAt.Add(closedGrace)) {
+	now := a.clock.Now()
+	if gameExpired(g, now) {
 		return nil, ErrUnauthorized
 	}
 	if now.Sub(d.LastSeenAt) >= touchInterval {
@@ -535,13 +701,65 @@ func (a *Access) AuthenticatePlayer(ctx context.Context, token string) (*PlayerP
 			return nil, fmt.Errorf("touch device: %w", err)
 		}
 	}
-	return &PlayerPrincipal{DeviceID: d.ID, TeamID: d.TeamID, CompetitionID: d.CompetitionID}, nil
+	return &PlayerPrincipal{DeviceID: d.ID, TeamID: d.TeamID, GameID: d.GameID}, nil
 }
 
-// RevokePlayerDevice player cihazını kendi isteğiyle iptal eder (DELETE /play/session).
+// RevokePlayerDevice player cihazını kendi isteğiyle iptal eder (DELETE /play/session). Açık girişte
+// grubun cevap/puan geçmişi yoksa grup da silinir ve ad serbest kalır (PC §8.10).
 func (a *Access) RevokePlayerDevice(ctx context.Context, p *PlayerPrincipal) error {
-	_, err := a.store.Repo(ctx).RevokeDevice(p.DeviceID, p.TeamID, a.clock.Now())
-	return err
+	err := a.store.InTx(ctx, func(r *repository.Repo) error {
+		g, err := r.LockGame(p.GameID)
+		if err != nil {
+			return mapRepoErr(err)
+		}
+		now := a.clock.Now()
+		if _, err := r.RevokeDevice(p.DeviceID, p.TeamID, now); err != nil {
+			return err
+		}
+		if g.JoinMode != models.JoinOpen {
+			return nil
+		}
+		_, err = deleteTeamIfNoHistory(r, p.TeamID)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	a.revoker.RevokeDevice(p.DeviceID)
+	a.revoker.ContentChanged(p.GameID)
+	return nil
+}
+
+// deleteTeamIfNoHistory grubun cevap/puan olayı yoksa grubu (etap kayıtları ve cihazlarıyla) siler.
+// Çağıran oyun satırını kilitlemiştir; etap satırları oyun → etap sırasıyla kilitlenir.
+func deleteTeamIfNoHistory(r *repository.Repo, teamID uuid.UUID) (bool, error) {
+	n, err := r.TeamHistoryCount(teamID)
+	if err != nil {
+		return false, fmt.Errorf("team history: %w", err)
+	}
+	if n > 0 {
+		return false, nil
+	}
+	rows, err := r.ListTeamStageTeams(teamID)
+	if err != nil {
+		return false, err
+	}
+	stageIDs := make([]uuid.UUID, len(rows))
+	for i, row := range rows {
+		stageIDs[i] = row.StageID
+	}
+	if err := r.LockStages(stageIDs); err != nil {
+		return false, err
+	}
+	if err := r.DeleteGameTeam(teamID); err != nil {
+		return false, fmt.Errorf("delete game team: %w", err)
+	}
+	for _, sid := range stageIDs {
+		if err := compactStageTeams(r, sid); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 // DeviceInfo cihaz listesi satırı (token özeti dönmez).
@@ -551,31 +769,22 @@ type DeviceInfo struct {
 	LastSeenAt time.Time
 }
 
-// teamInCompetition grubun yarışmaya ait olduğunu doğrular (host kapsam kontrolü).
-func teamInCompetition(r *repository.Repo, competitionID, teamID uuid.UUID) (*models.Team, error) {
+// teamInGame grubun oyuna ait olduğunu doğrular (host kapsam kontrolü; başka oyunun grubu 404).
+func teamInGame(r *repository.Repo, gameID, teamID uuid.UUID) (*models.GameTeam, error) {
 	t, err := r.FindTeam(teamID)
 	if err != nil {
 		return nil, mapRepoErr(err)
 	}
-	if t.CompetitionID != competitionID {
+	if t.GameID != gameID {
 		return nil, ErrNotFound
 	}
 	return t, nil
 }
 
-// TeamCompetitionID grubun yarışmasını döner (admin uçlarında host kapsamı yerine); yoksa ErrNotFound.
-func (a *Access) TeamCompetitionID(ctx context.Context, teamID uuid.UUID) (uuid.UUID, error) {
-	t, err := a.store.Repo(ctx).FindTeam(teamID)
-	if err != nil {
-		return uuid.Nil, mapRepoErr(err)
-	}
-	return t.CompetitionID, nil
-}
-
-// ListDevices grubun geçerli cihazlarını döner; grup başka yarışmadaysa ErrNotFound.
-func (a *Access) ListDevices(ctx context.Context, competitionID, teamID uuid.UUID) ([]DeviceInfo, error) {
+// ListDevices grubun geçerli cihazlarını döner; grup başka oyundaysa ErrNotFound.
+func (a *Access) ListDevices(ctx context.Context, gameID, teamID uuid.UUID) ([]DeviceInfo, error) {
 	r := a.store.Repo(ctx)
-	if _, err := teamInCompetition(r, competitionID, teamID); err != nil {
+	if _, err := teamInGame(r, gameID, teamID); err != nil {
 		return nil, err
 	}
 	ds, err := r.ListActiveDevices(teamID)
@@ -589,10 +798,10 @@ func (a *Access) ListDevices(ctx context.Context, competitionID, teamID uuid.UUI
 	return out, nil
 }
 
-// RevokeDevice cihazı iptal eder (host/admin); bulunamazsa ErrNotFound.
-func (a *Access) RevokeDevice(ctx context.Context, competitionID, teamID, deviceID uuid.UUID) error {
+// RevokeDevice cihazı iptal eder (host); bulunamazsa ErrNotFound.
+func (a *Access) RevokeDevice(ctx context.Context, gameID, teamID, deviceID uuid.UUID) error {
 	r := a.store.Repo(ctx)
-	if _, err := teamInCompetition(r, competitionID, teamID); err != nil {
+	if _, err := teamInGame(r, gameID, teamID); err != nil {
 		return err
 	}
 	n, err := r.RevokeDevice(deviceID, teamID, a.clock.Now())
@@ -602,226 +811,64 @@ func (a *Access) RevokeDevice(ctx context.Context, competitionID, teamID, device
 	if n == 0 {
 		return ErrNotFound
 	}
+	a.revoker.RevokeDevice(deviceID)
+	a.revoker.ContentChanged(gameID)
 	return nil
 }
 
-// RotateCode grubun katılım kodunu yeniler ve tüm cihazlarını iptal eder (PC §8.4, E25).
-func (a *Access) RotateCode(ctx context.Context, competitionID, teamID uuid.UUID) (string, error) {
+// RotateCode hazır grubun katılım kodunu yeniler; açık oyundaki kopyasının tüm cihazları iptal
+// edilir (PC §3.6, §8.4, E25).
+func (a *Access) RotateCode(ctx context.Context, quizTeamID uuid.UUID) (string, error) {
 	for try := 0; try < joinCodeInsertTries; try++ {
 		code, err := GenerateJoinCode()
 		if err != nil {
 			return "", err
 		}
+		var copyID, gameID uuid.UUID
 		err = a.store.InTx(ctx, func(r *repository.Repo) error {
-			if _, err := teamInCompetition(r, competitionID, teamID); err != nil {
-				return err
+			copyID, gameID = uuid.Nil, uuid.Nil
+			qt, err := r.FindQuizTeam(quizTeamID)
+			if err != nil {
+				return mapRepoErr(err)
 			}
-			if _, err := r.LockTeam(teamID); err != nil {
+			if _, err := r.LockQuiz(qt.QuizID); err != nil { // kilit sırası: quiz → hazır grup
+				return mapRepoErr(err)
+			}
+			if _, err := r.LockQuizTeam(quizTeamID); err != nil {
 				return mapRepoErr(err)
 			}
 			now := a.clock.Now()
-			if err := r.UpdateTeam(teamID, map[string]any{"join_code": code, "join_code_rotated_at": now, "updated_at": now}); err != nil {
+			if err := r.UpdateQuizTeam(quizTeamID, map[string]any{"join_code": code, "join_code_rotated_at": now, "updated_at": now}); err != nil {
 				return err
 			}
-			return r.RevokeTeamDevices(teamID, now)
+			g, err := r.FindOpenGameOfQuiz(qt.QuizID)
+			if errors.Is(err, repository.ErrNotFound) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			gt, err := r.FindGameTeamBySource(g.ID, quizTeamID)
+			if errors.Is(err, repository.ErrNotFound) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			copyID, gameID = gt.ID, g.ID
+			return r.RevokeTeamDevices(gt.ID, now)
 		})
-		if repository.IsUniqueViolation(err, "") {
+		if repository.IsUniqueViolation(err, models.ConstraintQuizTeamJoinCode) {
 			continue
 		}
 		if err != nil {
 			return "", err
 		}
+		if copyID != uuid.Nil {
+			a.revoker.RevokeTeam(copyID)
+			a.revoker.ContentChanged(gameID)
+		}
 		return code, nil
 	}
 	return "", errors.New("rotate join code: no unique code found")
-}
-
-// ---- display anahtarları
-
-// DisplayKeyResult yeni anahtar; ham anahtar yalnızca burada döner.
-type DisplayKeyResult struct {
-	ID  uuid.UUID
-	Key string
-}
-
-// DisplayKeyInfo anahtar listesi satırı (ham anahtar dönmez).
-type DisplayKeyInfo struct {
-	ID         uuid.UUID
-	Label      *string
-	CreatedAt  time.Time
-	LastSeenAt *time.Time
-}
-
-// CreateDisplayKey yarışma başına en fazla 5 geçerli anahtar üretir (PC §3.17).
-func (a *Access) CreateDisplayKey(ctx context.Context, competitionID uuid.UUID, label string, byType string, byID *uuid.UUID) (*DisplayKeyResult, error) {
-	var res *DisplayKeyResult
-	err := a.store.InTx(ctx, func(r *repository.Repo) error {
-		if _, err := r.LockCompetition(competitionID); err != nil {
-			return mapRepoErr(err)
-		}
-		active, err := r.ListActiveDisplayKeys(competitionID)
-		if err != nil {
-			return err
-		}
-		if len(active) >= maxDisplayKeys {
-			return ErrDisplayKeyLimit
-		}
-		key, hash, err := newToken(PrefixDisplay)
-		if err != nil {
-			return err
-		}
-		k := &models.DisplayKey{CompetitionID: competitionID, KeyHash: hash, Label: optional(truncateRunes(label, maxLabelRunes)),
-			CreatedByType: &byType, CreatedByID: byID, CreatedAt: a.clock.Now()}
-		if err := r.CreateDisplayKey(k); err != nil {
-			return fmt.Errorf("create display key: %w", err)
-		}
-		res = &DisplayKeyResult{ID: k.ID, Key: key}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return res, nil
-}
-
-// ListDisplayKeys yarışmanın geçerli anahtarlarını döner.
-func (a *Access) ListDisplayKeys(ctx context.Context, competitionID uuid.UUID) ([]DisplayKeyInfo, error) {
-	ks, err := a.store.Repo(ctx).ListActiveDisplayKeys(competitionID)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]DisplayKeyInfo, 0, len(ks))
-	for _, k := range ks {
-		out = append(out, DisplayKeyInfo{ID: k.ID, Label: k.Label, CreatedAt: k.CreatedAt, LastSeenAt: k.LastSeenAt})
-	}
-	return out, nil
-}
-
-// RevokeDisplayKey anahtarı iptal eder; bulunamazsa ErrNotFound.
-func (a *Access) RevokeDisplayKey(ctx context.Context, competitionID, keyID uuid.UUID) error {
-	n, err := a.store.Repo(ctx).RevokeDisplayKey(keyID, competitionID, a.clock.Now())
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrNotFound
-	}
-	return nil
-}
-
-// DisplayPrincipal doğrulanmış display anahtarıdır.
-type DisplayPrincipal struct {
-	KeyID         uuid.UUID
-	CompetitionID uuid.UUID
-}
-
-// AuthenticateDisplay display anahtarını doğrular.
-func (a *Access) AuthenticateDisplay(ctx context.Context, token string) (*DisplayPrincipal, error) {
-	if !strings.HasPrefix(token, PrefixDisplay) {
-		return nil, ErrUnauthorized
-	}
-	r := a.store.Repo(ctx)
-	k, err := r.FindDisplayKeyByHash(hashToken(token))
-	if errors.Is(err, repository.ErrNotFound) {
-		return nil, ErrUnauthorized
-	}
-	if err != nil {
-		return nil, err
-	}
-	if k.RevokedAt != nil {
-		return nil, ErrUnauthorized
-	}
-	now := a.clock.Now()
-	if k.LastSeenAt == nil || now.Sub(*k.LastSeenAt) >= touchInterval {
-		if err := r.TouchDisplayKey(k.ID, now); err != nil {
-			return nil, fmt.Errorf("touch display key: %w", err)
-		}
-	}
-	return &DisplayPrincipal{KeyID: k.ID, CompetitionID: k.CompetitionID}, nil
-}
-
-// HostPublicInfo PIN ekranı için yarışmanın herkese açık özeti (PC §8.8): yalnızca başlık ve PIN durumu.
-type HostPublicInfo struct {
-	Title         models.LocalizedText
-	DefaultLocale string
-	HostPINSet    bool
-}
-
-// HostPublic PIN ekranının başlığını döner; yarışma yoksa ErrNotFound.
-func (a *Access) HostPublic(ctx context.Context, competitionID uuid.UUID) (*HostPublicInfo, error) {
-	comp, err := a.store.Repo(ctx).FindCompetition(competitionID)
-	if errors.Is(err, repository.ErrNotFound) {
-		return nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &HostPublicInfo{Title: comp.Title, DefaultLocale: comp.DefaultLocale, HostPINSet: comp.HostPINHash != nil}, nil
-}
-
-// ClearHostPIN yarışmanın host PIN'ini kaldırır, sayaç ve kilidi sıfırlar, host oturumlarını iptal eder
-// (PC §8.8). Yarışma yoksa ErrNotFound.
-func (a *Access) ClearHostPIN(ctx context.Context, competitionID uuid.UUID) error {
-	now := a.clock.Now()
-	return a.store.InTx(ctx, func(r *repository.Repo) error {
-		if _, err := r.LockCompetition(competitionID); err != nil {
-			return mapRepoErr(err)
-		}
-		if err := r.UpdateCompetition(competitionID, map[string]any{
-			"host_pin_hash": nil, "host_pin_set_at": nil,
-			"host_pin_failed_count": 0, "host_pin_locked_until": nil, "updated_at": now,
-		}); err != nil {
-			return err
-		}
-		if err := r.DeleteHostPINAttempts(competitionID); err != nil {
-			return err
-		}
-		return r.RevokeCompetitionHostSessions(competitionID, now)
-	})
-}
-
-// HostSessionInfo host oturumu listesi satırıdır (token ve ağ bilgisi dönmez).
-type HostSessionInfo struct {
-	ID         uuid.UUID
-	Label      *string
-	CreatedAt  time.Time
-	LastSeenAt time.Time
-	ExpiresAt  time.Time
-}
-
-// ListHostSessions yarışmanın geçerli host oturumlarını döner (admin). Yarışma yoksa ErrNotFound.
-func (a *Access) ListHostSessions(ctx context.Context, competitionID uuid.UUID) ([]HostSessionInfo, error) {
-	r := a.store.Repo(ctx)
-	if _, err := r.FindCompetition(competitionID); err != nil {
-		return nil, mapRepoErr(err)
-	}
-	hs, err := r.ListActiveHostSessions(competitionID, a.clock.Now())
-	if err != nil {
-		return nil, err
-	}
-	out := make([]HostSessionInfo, 0, len(hs))
-	for _, h := range hs {
-		out = append(out, HostSessionInfo{ID: h.ID, Label: h.Label, CreatedAt: h.CreatedAt, LastSeenAt: h.LastSeenAt, ExpiresAt: h.ExpiresAt})
-	}
-	return out, nil
-}
-
-// RevokeCompetitionHostSession yarışmanın tek host oturumunu iptal eder; bulunamazsa ErrNotFound.
-func (a *Access) RevokeCompetitionHostSession(ctx context.Context, competitionID, id uuid.UUID) error {
-	n, err := a.store.Repo(ctx).RevokeCompetitionHostSessionByID(id, competitionID, a.clock.Now())
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrNotFound
-	}
-	return nil
-}
-
-// ListDisplayKeysAdmin ListDisplayKeys gibidir ama yarışma yoksa ErrNotFound döner (admin ucu).
-func (a *Access) ListDisplayKeysAdmin(ctx context.Context, competitionID uuid.UUID) ([]DisplayKeyInfo, error) {
-	if _, err := a.store.Repo(ctx).FindCompetition(competitionID); err != nil {
-		return nil, mapRepoErr(err)
-	}
-	return a.ListDisplayKeys(ctx, competitionID)
 }

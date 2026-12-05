@@ -143,7 +143,7 @@ func TestRekeyAndVoid(t *testing.T) {
 	e := newEnv(t, envOpts{})
 	e.open(0)
 	sq := revealWith(t, e, map[int]int{0: 0, 1: 1})
-	newCorrect := e.opts[sq.QuestionID][1].ID
+	newCorrect := e.opts[sq.GameQuestionID][1].ID
 
 	e.must(ActionShowScoreboard)
 	e.must(ActionRekey, func(r *ActionRequest) {
@@ -155,7 +155,7 @@ func TestRekeyAndVoid(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, newCorrect, sq2.CorrectOptionID)
 	require.EqualValues(t, 2, sq2.ScoringGeneration)
-	opt, err := testStore.Repo(e.ctx).FindOption(newCorrect)
+	opt, err := testStore.Repo(e.ctx).FindGameOption(newCorrect)
 	require.NoError(t, err)
 	require.True(t, opt.IsCorrect, "içerikteki doğru şık da güncellenir")
 
@@ -305,9 +305,9 @@ func TestFinalizeWithTieResolution(t *testing.T) {
 	require.Equal(t, models.StageTeamEliminated, sts[1].Status)
 	require.Equal(t, models.StageTeamAdvanced, sts[2].Status)
 	require.EqualValues(t, 1, *sts[1].FinalRank, "eşit gruplar aynı sırayı korur")
-	comp, err := testStore.Repo(e.ctx).FindCompetition(e.comp.ID)
+	comp, err := testStore.Repo(e.ctx).FindGame(e.game.ID)
 	require.NoError(t, err)
-	require.Equal(t, models.CompetitionLive, comp.Status, "son etap değil")
+	require.Equal(t, models.GameOpen, comp.Status, "son etap değil")
 }
 
 func TestLastStageFinalizeFinishesCompetition(t *testing.T) {
@@ -316,8 +316,8 @@ func TestLastStageFinalizeFinishesCompetition(t *testing.T) {
 	revealWith(t, e, map[int]int{0: 0})
 	e.must(ActionEndStage)
 	e.must(ActionFinalize)
-	comp, err := testStore.Repo(e.ctx).FindCompetition(e.comp.ID)
+	comp, err := testStore.Repo(e.ctx).FindGame(e.game.ID)
 	require.NoError(t, err)
-	require.Equal(t, models.CompetitionFinished, comp.Status)
+	require.Equal(t, models.GameFinished, comp.Status)
 	require.NotNil(t, e.session().EndedAt)
 }

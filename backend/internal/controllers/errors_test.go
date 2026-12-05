@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/services"
 	"github.com/google/uuid"
@@ -24,7 +23,8 @@ func TestFail(t *testing.T) {
 		{"çakışma", services.ErrVersionConflict, http.StatusConflict, `{"success":false,"error":"version_conflict"}`, ""},
 		{"already_answered kendi option_id", &services.AlreadyAnsweredError{OptionID: opt}, http.StatusConflict,
 			`{"success":false,"error":"already_answered","option_id":"` + opt.String() + `"}`, ""},
-		{"pin kilidi", &services.PINLockedError{RetryAfter: 90 * time.Second}, http.StatusLocked, `{"success":false,"error":"pin_locked"}`, "90"},
+		{"açık oyun kimliği", &services.GameOpenError{GameID: opt}, http.StatusConflict,
+			`{"success":false,"error":"game_open","game_id":"` + opt.String() + `"}`, ""},
 		{"beklenmeyen", errors.New("secret sql detail"), http.StatusInternalServerError, `{"success":false,"error":"internal_error"}`, ""},
 		{"db yok", errors.New("failed to connect to `host=db`"), http.StatusServiceUnavailable, `{"success":false,"error":"db_unavailable"}`, ""},
 	}

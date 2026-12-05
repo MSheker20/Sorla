@@ -81,11 +81,12 @@ type env struct {
 	clock  *FakeClock
 	g      *Game
 	notes  *recorder
-	comp   models.Competition
-	stages []models.Stage
-	teams  []models.Team
-	qs     [][]models.Question
-	opts   map[uuid.UUID][]models.Option // [0] doğru şık
+	quiz   models.Quiz
+	game   models.Game
+	stages []models.GameStage
+	teams  []models.GameTeam
+	qs     [][]models.GameQuestion
+	opts   map[uuid.UUID][]models.GameOption // [0] doğru şık
 	host   uuid.UUID
 	sid    uuid.UUID
 }
@@ -110,7 +111,7 @@ func newEnv(t *testing.T, o envOpts) *env {
 		o.timeLimit = 20
 	}
 	e := &env{t: t, ctx: context.Background(), db: testStore.DB(), clock: NewFakeClock(t0), notes: &recorder{},
-		opts: map[uuid.UUID][]models.Option{}}
+		opts: map[uuid.UUID][]models.GameOption{}}
 	clk := o.clock
 	if clk == nil {
 		clk = e.clock
@@ -118,29 +119,32 @@ func newEnv(t *testing.T, o envOpts) *env {
 	e.g = NewGame(GameOptions{Store: testStore, Clock: clk, AnswerGrace: testGrace, Notifier: e.notes})
 	t.Cleanup(e.g.Close)
 
-	e.comp = models.Competition{Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"}, Status: models.CompetitionReady,
-		ContentLocales: models.StringArray{"tr", "en"}, DefaultLocale: "tr", AnswerMode: o.mode, PlayersEnabled: true}
-	e.create(&e.comp)
-	hs := models.HostSession{CompetitionID: e.comp.ID, TokenHash: randHex(64), ExpiresAt: t0.Add(12 * time.Hour), LastSeenAt: t0}
+	e.quiz = models.Quiz{Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"}, ContentLocales: models.StringArray{"tr", "en"},
+		DefaultLocale: "tr", AnswerMode: o.mode, PlayersEnabled: true, DefaultJoinMode: models.JoinTeams}
+	e.create(&e.quiz)
+	e.game = models.Game{QuizID: e.quiz.ID, JoinMode: models.JoinTeams, Status: models.GameOpen, Title: e.quiz.Title,
+		ContentLocales: e.quiz.ContentLocales, DefaultLocale: "tr", AnswerMode: o.mode, PlayersEnabled: true, StartedAt: t0}
+	e.create(&e.game)
+	hs := models.HostSession{GameID: e.game.ID, TokenHash: randHex(64), Origin: models.OriginAdmin, ExpiresAt: t0.Add(12 * time.Hour), LastSeenAt: t0}
 	e.create(&hs)
 	e.host = hs.ID
 	for i := 0; i < o.stages; i++ {
-		st := models.Stage{CompetitionID: e.comp.ID, Position: int16(i), Title: models.LocalizedText{"tr": fmt.Sprintf("Etap %d", i)}}
+		st := models.GameStage{GameID: e.game.ID, Position: int16(i), Title: models.LocalizedText{"tr": fmt.Sprintf("Etap %d", i)}}
 		if i == 0 && o.stages > 1 {
 			st.AdvanceCount = o.advance
 			st.CarryPoints = o.carry
 		}
 		e.create(&st)
 		e.stages = append(e.stages, st)
-		var qs []models.Question
+		var qs []models.GameQuestion
 		for j := 0; j < o.questions; j++ {
-			q := models.Question{StageID: st.ID, Position: int16(j), TimeLimitSec: o.timeLimit, Points: 10,
+			q := models.GameQuestion{GameID: e.game.ID, StageID: st.ID, Position: int16(j), TimeLimitSec: o.timeLimit, Points: 10,
 				Text:        models.LocalizedText{"tr": fmt.Sprintf("Soru %d-%d", i, j), "en": fmt.Sprintf("Question %d-%d", i, j)},
 				Explanation: models.LocalizedText{"tr": "GIZLI-ACIKLAMA-" + randHex(8)}}
 			e.create(&q)
 			qs = append(qs, q)
 			for k := 0; k < 3; k++ {
-				op := models.Option{QuestionID: q.ID, Position: int16(k), Text: models.LocalizedText{"tr": fmt.Sprintf("Şık %d", k)}, IsCorrect: k == 0}
+				op := models.GameOption{GameQuestionID: q.ID, Position: int16(k), Text: models.LocalizedText{"tr": fmt.Sprintf("Şık %d", k)}, IsCorrect: k == 0}
 				e.create(&op)
 				e.opts[q.ID] = append(e.opts[q.ID], op)
 			}
@@ -148,13 +152,13 @@ func newEnv(t *testing.T, o envOpts) *env {
 		e.qs = append(e.qs, qs)
 	}
 	if o.advance != nil && o.stages == 1 {
-		require.NoError(t, e.db.Model(&models.Stage{}).Where("id = ?", e.stages[0].ID).Update("advance_count", *o.advance).Error)
+		require.NoError(t, e.db.Model(&models.GameStage{}).Where("id = ?", e.stages[0].ID).Update("advance_count", *o.advance).Error)
 		e.stages[0].AdvanceCount = o.advance
 	}
 	shapes := []string{"circle", "square", "triangle", "diamond", "plus", "star", "triangle_down", "cross", "pentagon", "half_disc"}
 	for i := 0; i < o.teams; i++ {
-		tm := models.Team{CompetitionID: e.comp.ID, Name: models.LocalizedText{"tr": fmt.Sprintf("Grup %d", i+1)},
-			Color: fmt.Sprintf("team-%d", i+1), Shape: shapes[i%10], JoinCode: randHex(8)}
+		tm := models.GameTeam{GameID: e.game.ID, Name: models.LocalizedText{"tr": fmt.Sprintf("Grup %d", i+1)},
+			Color: fmt.Sprintf("team-%d", i+1), Shape: shapes[i%10]}
 		e.create(&tm)
 		e.teams = append(e.teams, tm)
 		e.create(&models.StageTeam{StageID: e.stages[0].ID, TeamID: tm.ID, Position: int16(i)})
@@ -178,7 +182,7 @@ func (e *env) create(v any) {
 // open etap i için oturum açar.
 func (e *env) open(stage int) *models.GameSession {
 	e.t.Helper()
-	s, replayed, err := e.g.CreateSession(e.ctx, CreateSessionRequest{CompetitionID: e.comp.ID, StageID: e.stages[stage].ID,
+	s, replayed, err := e.g.CreateSession(e.ctx, CreateSessionRequest{GameID: e.game.ID, StageID: e.stages[stage].ID,
 		RequestID: uuid.New(), HostSessionID: &e.host})
 	require.NoError(e.t, err)
 	require.False(e.t, replayed)
@@ -211,7 +215,7 @@ func (e *env) request(action string, mods ...func(*ActionRequest)) ActionRequest
 		req.SQID = &sqID
 		sq, err := testStore.Repo(e.ctx).FindSQ(sqID)
 		require.NoError(e.t, err)
-		req.CorrectOptionID = &e.opts[sq.QuestionID][1].ID
+		req.CorrectOptionID = &e.opts[sq.GameQuestionID][1].ID
 	}
 	for _, m := range mods {
 		m(&req)
@@ -234,7 +238,7 @@ func (e *env) must(action string, mods ...func(*ActionRequest)) *ActionResult {
 func (e *env) answer(team int, option int) (*AnswerResult, error) {
 	sq := e.currentSQ()
 	return e.g.SubmitPlayerAnswer(e.ctx, PlayerAnswerRequest{SessionID: e.sid, TeamID: e.teams[team].ID, DeviceID: uuid.New(),
-		SQID: sq.ID, OptionID: e.opts[sq.QuestionID][option].ID, RequestID: uuid.New()})
+		SQID: sq.ID, OptionID: e.opts[sq.GameQuestionID][option].ID, RequestID: uuid.New()})
 }
 
 var statusPaths = map[string][]string{

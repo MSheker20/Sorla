@@ -86,21 +86,21 @@ func TestValidateLocales(t *testing.T) {
 }
 
 func TestSuggestIdentity(t *testing.T) {
-	c, s, f := suggestIdentity(nil)
+	c, s, f := suggestIdentity[models.GameTeam](nil)
 	assert.Equal(t, []string{"team-1", "circle", "solid"}, []string{c, s, f})
-	existing := []models.Team{{Color: "team-1", Shape: "circle", Fill: "solid"}, {Color: "team-2", Shape: "square", Fill: "solid"}}
+	existing := []models.GameTeam{{Color: "team-1", Shape: "circle", Fill: "solid"}, {Color: "team-2", Shape: "square", Fill: "solid"}}
 	c, s, f = suggestIdentity(existing)
 	assert.Equal(t, []string{"team-3", "triangle", "solid"}, []string{c, s, f})
 	// 11. grup: halka dolgu başlar.
-	var many []models.Team
+	var many []models.GameTeam
 	for i := 0; i < 10; i++ {
 		cc, ss, ff := suggestIdentity(many)
-		many = append(many, models.Team{Color: cc, Shape: ss, Fill: ff})
+		many = append(many, models.GameTeam{Color: cc, Shape: ss, Fill: ff})
 	}
 	c, s, f = suggestIdentity(many)
 	assert.Equal(t, []string{"team-11", "circle", "ring"}, []string{c, s, f})
 	// Kullanılan renkler boşluk bırakırsa ilk boş kimlik seçilir.
-	gap := []models.Team{{Color: "team-1", Shape: "circle", Fill: "solid"}, {Color: "team-3", Shape: "triangle", Fill: "solid"}}
+	gap := []models.GameTeam{{Color: "team-1", Shape: "circle", Fill: "solid"}, {Color: "team-3", Shape: "triangle", Fill: "solid"}}
 	c, _, _ = suggestIdentity(gap)
 	assert.Equal(t, "team-2", c)
 }

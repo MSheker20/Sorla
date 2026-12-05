@@ -170,7 +170,7 @@ func TestCreateSessionRules(t *testing.T) {
 	e := newEnv(t, envOpts{stages: 2})
 	ctx := e.ctx
 	req := func(stage int) CreateSessionRequest {
-		return CreateSessionRequest{CompetitionID: e.comp.ID, StageID: e.stages[stage].ID, RequestID: uuid.New(), HostSessionID: &e.host}
+		return CreateSessionRequest{GameID: e.game.ID, StageID: e.stages[stage].ID, RequestID: uuid.New(), HostSessionID: &e.host}
 	}
 	_, _, err := e.g.CreateSession(ctx, req(1))
 	require.ErrorIs(t, err, ErrPreviousStageIncomplete)
@@ -188,20 +188,16 @@ func TestCreateSessionRules(t *testing.T) {
 
 	_, _, err = e.g.CreateSession(ctx, req(0))
 	require.ErrorIs(t, err, ErrSessionOpen)
-	comp, err := testStore.Repo(ctx).FindCompetition(e.comp.ID)
-	require.NoError(t, err)
-	require.Equal(t, models.CompetitionLive, comp.Status)
-
-	// Yetersiz grup ve hazır olmayan yarışma.
+	// Yetersiz grup ve bitmiş oyun.
 	e2 := newEnv(t, envOpts{teams: 1})
-	_, _, err = e2.g.CreateSession(ctx, CreateSessionRequest{CompetitionID: e2.comp.ID, StageID: e2.stages[0].ID, RequestID: uuid.New()})
+	_, _, err = e2.g.CreateSession(ctx, CreateSessionRequest{GameID: e2.game.ID, StageID: e2.stages[0].ID, RequestID: uuid.New()})
 	require.ErrorIs(t, err, ErrNotEnoughTeams)
 	e3 := newEnv(t, envOpts{})
-	require.NoError(t, e3.db.Model(&models.Competition{}).Where("id = ?", e3.comp.ID).Update("status", models.CompetitionDraft).Error)
-	_, _, err = e3.g.CreateSession(ctx, CreateSessionRequest{CompetitionID: e3.comp.ID, StageID: e3.stages[0].ID, RequestID: uuid.New()})
-	require.ErrorIs(t, err, ErrCompetitionNotReady)
-	// Etap başka yarışmanın: not_found (varlık sızdırılmaz).
-	_, _, err = e3.g.CreateSession(ctx, CreateSessionRequest{CompetitionID: e2.comp.ID, StageID: e3.stages[0].ID, RequestID: uuid.New()})
+	require.NoError(t, e3.db.Model(&models.Game{}).Where("id = ?", e3.game.ID).Updates(map[string]any{"status": models.GameFinished, "finished_at": t0}).Error)
+	_, _, err = e3.g.CreateSession(ctx, CreateSessionRequest{GameID: e3.game.ID, StageID: e3.stages[0].ID, RequestID: uuid.New()})
+	require.ErrorIs(t, err, ErrGameFinished)
+	// Etap başka oyunun: not_found (varlık sızdırılmaz).
+	_, _, err = e3.g.CreateSession(ctx, CreateSessionRequest{GameID: e2.game.ID, StageID: e3.stages[0].ID, RequestID: uuid.New()})
 	require.ErrorIs(t, err, ErrNotFound)
 }
 
@@ -210,13 +206,13 @@ func TestShowQuestionSelection(t *testing.T) {
 	e.open(0)
 	e.must(ActionShowQuestion)
 	q1 := e.currentSQ()
-	require.Equal(t, e.qs[0][0].ID, q1.QuestionID)
+	require.Equal(t, e.qs[0][0].ID, q1.GameQuestionID)
 	require.EqualValues(t, 1, q1.Ordinal)
 	require.Equal(t, models.ModeBoth, q1.AnswerMode)
 	e.must(ActionSkip) // q1 skipped
 	e.must(ActionShowQuestion)
 	q2 := e.currentSQ()
-	require.Equal(t, e.qs[0][1].ID, q2.QuestionID)
+	require.Equal(t, e.qs[0][1].ID, q2.GameQuestionID)
 	e.must(ActionStartTimer)
 	e.must(ActionReveal)
 	// Gösterilmemiş soru kalmadı → ilk skipped soru aynı satırla yeniden (E40).

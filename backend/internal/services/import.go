@@ -25,8 +25,8 @@ import (
 const (
 	// ImportMaxBytes yüklenen CSV dosyasının üst sınırıdır (1 MiB).
 	ImportMaxBytes = 1 << 20
-	// importMaxRows veri satırı üst sınırıdır (etap başına soru sınırıyla aynı).
-	importMaxRows = maxQuestionsPerStage
+	// importMaxRows veri satırı üst sınırıdır (quiz başına soru sınırıyla aynı).
+	importMaxRows = maxQuestionsPerQuiz
 	// importMaxCols başlıktaki sütun sayısı üst sınırıdır.
 	importMaxCols = 40
 	// ImportMaxReportedErrors yanıta konan hata sayısı üst sınırıdır (toplam sayı ayrıca verilir).
@@ -62,9 +62,6 @@ type ImportResult struct {
 	ErrorCount int
 	Errors     []ImportError
 	Imported   []uuid.UUID // yalnızca başarılı commit'te, dosya sırasıyla yeni soru kimlikleri
-	// CompetitionStatus commit sonrası yarışmanın durumudur (`ready` içerik değişince `draft`'a düşer, PC §3.3).
-	CompetitionStatus string
-	compID            uuid.UUID
 }
 
 // importColumns şablonun sütun sırasıdır (başlıklar küçük harf; dil eki `_tr`, `_en`).
@@ -116,7 +113,7 @@ func ImportTemplateCSV() []byte {
 // ---- ayrıştırma ve doğrulama
 
 type importCtx struct {
-	comp    *models.Competition
+	comp    *models.Quiz
 	errs    []ImportError
 	errsAll int
 }
@@ -150,7 +147,7 @@ type parsedRow struct {
 }
 
 // parseImport veriyi ayrıştırıp doğrular. Dönen satırlar yalnızca hatasız dosyada anlamlıdır.
-func parseImport(r *repository.Repo, comp *models.Competition, data []byte) ([]parsedRow, *importCtx) {
+func parseImport(r *repository.Repo, comp *models.Quiz, data []byte) ([]parsedRow, *importCtx) {
 	ic := &importCtx{comp: comp}
 	data = bytes.TrimPrefix(data, []byte("\uFEFF"))
 	if len(bytes.TrimSpace(data)) == 0 {
@@ -410,59 +407,42 @@ func (ic *importCtx) row(r *repository.Repo, row int, cell func(string) string) 
 
 // ---- servis
 
-// ImportQuestions etabın sonuna CSV'deki soruları ekler. commit=false önizlemedir (hiçbir şey
-// yazılmaz). commit=true tek transaction'dadır: tek hata varsa hiçbir kayıt yazılmaz ve Errors
-// dolu döner. Etap/yarışma yoksa ErrNotFound.
-func (s *Studio) ImportQuestions(ctx context.Context, stageID uuid.UUID, data []byte, commit bool) (*ImportResult, error) {
+// ImportQuestions quiz'in sonuna CSV'deki soruları ekler. commit=false önizlemedir (hiçbir şey
+// yazılmaz). commit=true tek transaction'dadır ve quiz satırını kilitler: tek hata varsa hiçbir kayıt
+// yazılmaz ve Errors dolu döner. Quiz yoksa ErrNotFound.
+func (s *Studio) ImportQuestions(ctx context.Context, quizID uuid.UUID, data []byte, commit bool) (*ImportResult, error) {
 	if !commit {
-		res, _, err := s.runImport(s.store.Repo(ctx), stageID, data, false)
-		return res, err
+		return s.runImport(s.store.Repo(ctx), quizID, data, false)
 	}
 	var res *ImportResult
-	var compID uuid.UUID
-	var status string
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
 		var err error
-		res, status, err = s.runImport(r, stageID, data, true)
-		compID = res.compID
+		res, err = s.runImport(r, quizID, data, true)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	res.CompetitionStatus = status
-	if len(res.Imported) > 0 {
-		s.contentChanged(compID, status)
-	}
 	return res, nil
 }
 
-func (s *Studio) runImport(r *repository.Repo, stageID uuid.UUID, data []byte, commit bool) (*ImportResult, string, error) {
-	st, err := r.FindStage(stageID)
-	if err != nil {
-		return nil, "", mapRepoErr(err)
-	}
-	find := r.FindCompetition
+func (s *Studio) runImport(r *repository.Repo, quizID uuid.UUID, data []byte, commit bool) (*ImportResult, error) {
+	find := r.FindQuiz
 	if commit {
-		find = r.LockCompetition // kilit sırası: yarışma → etap (PC §4.4)
+		find = r.LockQuiz
 	}
-	c, err := find(st.CompetitionID)
+	q, err := find(quizID)
 	if err != nil {
-		return nil, "", mapRepoErr(err)
+		return nil, mapRepoErr(err)
 	}
-	if commit {
-		if _, err := r.LockStage(stageID); err != nil {
-			return nil, "", mapRepoErr(err)
-		}
-	}
-	rows, ic := parseImport(r, c, data)
-	res := &ImportResult{ValidCount: len(rows), compID: c.ID}
+	rows, ic := parseImport(r, q, data)
+	res := &ImportResult{ValidCount: len(rows)}
 	if ic.errsAll == 0 {
-		n, err := r.CountQuestions(stageID)
+		n, err := r.CountQuizQuestions(quizID)
 		if err != nil {
-			return nil, "", fmt.Errorf("count questions: %w", err)
+			return nil, fmt.Errorf("count questions: %w", err)
 		}
-		if int(n)+len(rows) > maxQuestionsPerStage {
+		if int(n)+len(rows) > maxQuestionsPerQuiz {
 			ic.add(0, "", ErrQuestionLimit.Code)
 		}
 	}
@@ -471,22 +451,26 @@ func (s *Studio) runImport(r *repository.Repo, stageID uuid.UUID, data []byte, c
 	if res.Errors == nil {
 		res.Errors = []ImportError{}
 	}
-	if ic.errsAll > 0 {
-		return res, c.Status, nil
+	if ic.errsAll > 0 || !commit {
+		return res, nil
 	}
-	if !commit {
-		return res, c.Status, nil
-	}
+	now := s.clock.Now()
 	for _, pr := range rows {
-		id, err := s.insertQuestion(r, stageID, pr.built)
+		pos, err := r.NextQuestionPosition(quizID)
 		if err != nil {
-			return nil, "", err
+			return nil, fmt.Errorf("next question position: %w", err)
 		}
-		res.Imported = append(res.Imported, id)
+		qq := questionFromFields(quizID, pos, pr.built.fields)
+		if err := r.CreateQuestion(&qq); err != nil {
+			return nil, fmt.Errorf("create question: %w", err)
+		}
+		if err := r.ReplaceOptions(qq.ID, optionRows(qq.ID, pr.built.options, nil, now)); err != nil {
+			return nil, err
+		}
+		res.Imported = append(res.Imported, qq.ID)
 	}
-	status := c.Status
-	if err := touchContent(r, c.ID, s.clock.Now(), &status); err != nil {
-		return nil, "", err
+	if err := r.TouchQuiz(quizID, now); err != nil {
+		return nil, err
 	}
-	return res, status, nil
+	return res, nil
 }

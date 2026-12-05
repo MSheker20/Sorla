@@ -64,25 +64,24 @@ func (s *studioEnv) uploadField(path, field, filename string, content []byte, to
 	return rec
 }
 
-func (s *studioEnv) questionCount(stageID string) int {
+func (s *studioEnv) questionCount(quizID string) int {
 	s.t.Helper()
 	var n int64
-	require.NoError(s.t, testDB.Model(&models.Question{}).Where("stage_id = ?", stageID).Count(&n).Error)
+	require.NoError(s.t, testDB.Model(&models.Question{}).Where("quiz_id = ?", quizID).Count(&n).Error)
 	return int(n)
 }
 
 type importSetup struct {
 	*studioEnv
-	comp, stage string
-	path        string
+	quiz string
+	path string
 }
 
-func newImportSetup(t *testing.T, compExtra obj) *importSetup {
+func newImportSetup(t *testing.T, quizExtra obj) *importSetup {
 	t.Helper()
 	s := newStudioEnv(t)
-	comp := s.newComp(compExtra)
-	stage := s.newStage(comp, "Etap 1", nil)["id"].(string)
-	return &importSetup{studioEnv: s, comp: comp, stage: stage, path: "/stages/" + stage + "/questions/import"}
+	quiz := s.newQuiz(quizExtra)
+	return &importSetup{studioEnv: s, quiz: quiz, path: "/quizzes/" + quiz + "/questions/import"}
 }
 
 func (i *importSetup) preview(content []byte) obj {
@@ -124,14 +123,14 @@ func TestImport20QuestionsCommit(t *testing.T) {
 	// Önizleme hiçbir şey yazmaz.
 	d := im.preview(content)
 	assert.EqualValues(t, 20, d["valid_count"])
-	assert.Equal(t, 0, im.questionCount(im.stage))
+	assert.Equal(t, 0, im.questionCount(im.quiz))
 
 	d = data(t, im.upload(im.path+"?mode=commit", "q.csv", content, im.tok), http.StatusCreated)
 	assert.EqualValues(t, 20, d["imported_count"])
 	assert.Len(t, d["question_ids"], 20)
-	assert.Equal(t, 20, im.questionCount(im.stage))
+	assert.Equal(t, 20, im.questionCount(im.quiz))
 
-	list := listData(t, im.do(http.MethodGet, "/stages/"+im.stage+"/questions", nil))
+	list := listData(t, im.do(http.MethodGet, "/quizzes/"+im.quiz+"/questions", nil))
 	require.Len(t, list, 20)
 	for i, it := range list {
 		q := it.(obj)
@@ -148,7 +147,7 @@ func TestImport20QuestionsCommit(t *testing.T) {
 	}
 	// Etapta var olan sorulardan sonra eklenir.
 	data(t, im.upload(im.path+"?mode=commit", "q.csv", csvBytes(t, validRows(2)), im.tok), http.StatusCreated)
-	assert.Equal(t, 22, im.questionCount(im.stage))
+	assert.Equal(t, 22, im.questionCount(im.quiz))
 }
 
 func TestImportCommitIsAtomicAndRowNumbersExact(t *testing.T) {
@@ -175,10 +174,10 @@ func TestImportCommitIsAtomicAndRowNumbersExact(t *testing.T) {
 	errCode(t, rec, http.StatusUnprocessableEntity, "import_invalid")
 	m := decode(t, rec)
 	assert.EqualValues(t, 2, m["error_count"])
-	assert.Equal(t, 0, im.questionCount(im.stage))
+	assert.Equal(t, 0, im.questionCount(im.quiz))
 	var qn, on int64
-	require.NoError(t, testDB.Model(&models.Option{}).Joins("JOIN questions q ON q.id = options.question_id").Where("q.stage_id = ?", im.stage).Count(&on).Error)
-	require.NoError(t, testDB.Model(&models.Question{}).Where("stage_id = ?", im.stage).Count(&qn).Error)
+	require.NoError(t, testDB.Model(&models.Option{}).Joins("JOIN questions q ON q.id = options.question_id").Where("q.quiz_id = ?", im.quiz).Count(&on).Error)
+	require.NoError(t, testDB.Model(&models.Question{}).Where("quiz_id = ?", im.quiz).Count(&qn).Error)
 	assert.EqualValues(t, 0, on)
 	assert.EqualValues(t, 0, qn)
 }
@@ -233,7 +232,7 @@ func TestImportMalformedFiles(t *testing.T) {
 			assert.EqualValues(t, 0, d["valid_count"])
 			// Aynı dosya commit'te de hiçbir şey yazmaz.
 			errCode(t, im.upload(im.path+"?mode=commit", "q.csv", []byte(tc.content), im.tok), http.StatusUnprocessableEntity, "import_invalid")
-			assert.Equal(t, 0, im.questionCount(im.stage))
+			assert.Equal(t, 0, im.questionCount(im.quiz))
 		})
 	}
 	// Sütun sayısı sınırı (40): 41 sütunlu başlık.
@@ -253,9 +252,9 @@ func TestImportRequestLevelLimitsAndFileTypes(t *testing.T) {
 	errCode(t, im.upload(im.path, "q.csv", good, im.tok), http.StatusBadRequest, "validation_failed")
 	errCode(t, im.upload(im.path+"?mode=nope", "q.csv", good, im.tok), http.StatusBadRequest, "validation_failed")
 	errCode(t, im.uploadField(p, "other", "q.csv", good, im.tok), http.StatusBadRequest, "file_missing")
-	errCode(t, im.do(http.MethodPost, "/stages/"+im.stage+"/questions/import?mode=preview", obj{}), http.StatusBadRequest, "file_missing")
-	errCode(t, im.upload("/stages/"+uuid.NewString()+"/questions/import?mode=preview", "q.csv", good, im.tok), http.StatusNotFound, "not_found")
-	errCode(t, im.upload("/stages/zzz/questions/import?mode=preview", "q.csv", good, im.tok), http.StatusNotFound, "not_found")
+	errCode(t, im.do(http.MethodPost, "/quizzes/"+im.quiz+"/questions/import?mode=preview", obj{}), http.StatusBadRequest, "file_missing")
+	errCode(t, im.upload("/quizzes/"+uuid.NewString()+"/questions/import?mode=preview", "q.csv", good, im.tok), http.StatusNotFound, "not_found")
+	errCode(t, im.upload("/quizzes/zzz/questions/import?mode=preview", "q.csv", good, im.tok), http.StatusNotFound, "not_found")
 
 	// Yalnızca CSV: uzantı ve xlsx/xls imzası reddedilir.
 	errCode(t, im.upload(p, "q.xlsx", good, im.tok), http.StatusUnsupportedMediaType, "unsupported_media_type")
@@ -278,7 +277,7 @@ func TestImportOversizeFile(t *testing.T) {
 	// Gövde sınırının çok üstü: ara katman gövdeyi okumadan 413 body_too_large.
 	huge := bytes.Repeat([]byte("a"), 2*services.ImportMaxBytes)
 	errCode(t, im.upload(p, "q.csv", huge, im.tok), http.StatusRequestEntityTooLarge, "body_too_large")
-	assert.Equal(t, 0, im.questionCount(im.stage))
+	assert.Equal(t, 0, im.questionCount(im.quiz))
 }
 
 func TestImportRowLimit(t *testing.T) {
@@ -291,11 +290,11 @@ func TestImportRowLimit(t *testing.T) {
 	assert.Equal(t, "too_many_rows", errs[0]["code"])
 	assert.EqualValues(t, 202, errs[0]["row"]) // başlık = 1, 201. veri satırı = 202
 
-	// Etapta zaten soru varsa toplam 200'ü aşamaz (question_limit).
+	// Quiz'de zaten soru varsa toplam 200'ü aşamaz (question_limit).
 	now := models.Question{}
 	_ = now
 	for i := 0; i < 199; i++ {
-		require.NoError(t, testDB.Create(&models.Question{StageID: uuid.MustParse(im.stage), Position: int16(i), TimeLimitSec: 20, Points: 10,
+		require.NoError(t, testDB.Create(&models.Question{QuizID: uuid.MustParse(im.quiz), Position: int16(i), TimeLimitSec: 20, Points: 10,
 			Text: models.LocalizedText{"tr": "x"}}).Error)
 	}
 	d = im.preview(csvBytes(t, validRows(2)))
@@ -304,7 +303,7 @@ func TestImportRowLimit(t *testing.T) {
 	assert.Equal(t, "question_limit", errs[0]["code"])
 	assert.EqualValues(t, 0, errs[0]["row"])
 	errCode(t, im.upload(im.path+"?mode=commit", "q.csv", csvBytes(t, validRows(2)), im.tok), http.StatusUnprocessableEntity, "import_invalid")
-	assert.Equal(t, 199, im.questionCount(im.stage))
+	assert.Equal(t, 199, im.questionCount(im.quiz))
 }
 
 func TestImportBOMSemicolonCRLFAndAliases(t *testing.T) {
@@ -315,7 +314,7 @@ func TestImportBOMSemicolonCRLFAndAliases(t *testing.T) {
 	assert.EqualValues(t, 1, d["valid_count"])
 	assert.Empty(t, d["errors"])
 	data(t, im.upload(im.path+"?mode=commit", "q.csv", []byte(content), im.tok), http.StatusCreated)
-	q := listData(t, im.do(http.MethodGet, "/stages/"+im.stage+"/questions", nil))[0].(obj)
+	q := listData(t, im.do(http.MethodGet, "/quizzes/"+im.quiz+"/questions", nil))[0].(obj)
 	assert.Equal(t, "Başkent?", q["text"].(obj)["tr"])
 	assert.Equal(t, "host", q["answer_mode"])
 	assert.EqualValues(t, 20, q["time_limit_sec"], "boş sütun varsayılan")
@@ -383,7 +382,7 @@ func TestImportFormulaCellsAcceptedAsIs(t *testing.T) {
 	content := csvBytes(t, [][]string{{"text_tr", "option1_tr", "option2_tr", "correct"},
 		{"=1+1 kaçtır?", "+2", "-3", "1"}, {"@SUM(A1)", "=cmd|' /C calc'!A0", "ok", "2"}})
 	data(t, im.upload(im.path+"?mode=commit", "q.csv", content, im.tok), http.StatusCreated)
-	list := listData(t, im.do(http.MethodGet, "/stages/"+im.stage+"/questions", nil))
+	list := listData(t, im.do(http.MethodGet, "/quizzes/"+im.quiz+"/questions", nil))
 	require.Len(t, list, 2)
 	q0 := list[0].(obj)
 	assert.Equal(t, "=1+1 kaçtır?", q0["text"].(obj)["tr"], "içe aktarmada kaçırma yapılmaz")
@@ -428,21 +427,24 @@ func TestImportRoleMatrixAndRoutes(t *testing.T) {
 	}
 	errCode(t, im.upload(im.path+"?mode=commit", "q.csv", good, ""), http.StatusUnauthorized, "unauthorized")
 	errCode(t, w.call(http.MethodGet, "/questions/import-template.csv", "", nil), http.StatusUnauthorized, "unauthorized")
-	assert.Equal(t, 0, im.questionCount(im.stage))
+	assert.Equal(t, 0, im.questionCount(im.quiz))
 
 	got := map[string]string{}
 	for _, ri := range w.routes {
 		got[ri.Method+" "+ri.Path] = ri.Auth
 	}
-	assert.Equal(t, "admin", got["POST /api/v1/stages/:id/questions/import"])
+	assert.Equal(t, "admin", got["POST /api/v1/quizzes/:id/questions/import"])
 	assert.Equal(t, "admin", got["GET /api/v1/questions/import-template.csv"])
 	// /questions/:id ile çakışmaz.
-	assert.Equal(t, http.StatusOK, im.do(http.MethodGet, "/questions/"+w.qs[0].ID.String(), nil).Code)
+	q := im.newQuestion(im.quiz, "Q")
+	assert.Equal(t, http.StatusOK, im.do(http.MethodGet, "/questions/"+q["id"].(string), nil).Code)
 }
 
-func TestImportLiveCompetitionAllowed(t *testing.T) {
+// Quiz'in açık oyunu varken içe aktarma serbesttir (oyun anlık kopyadır).
+func TestImportWhileGameOpenAllowed(t *testing.T) {
 	im := newImportSetup(t, nil)
-	require.NoError(t, testDB.Model(&models.Competition{}).Where("id = ?", im.comp).Update("status", "live").Error)
+	im.newQuestion(im.quiz, "Q")
+	im.openGame(im.quiz, obj{"join_mode": "open"})
 	data(t, im.upload(im.path+"?mode=commit", "q.csv", csvBytes(t, validRows(3)), im.tok), http.StatusCreated)
-	assert.Equal(t, 3, im.questionCount(im.stage))
+	assert.Equal(t, 4, im.questionCount(im.quiz))
 }

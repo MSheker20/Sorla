@@ -92,11 +92,11 @@ func (c Config) withDefaults() Config {
 
 // SubscribeRequest abonelik isteğidir.
 type SubscribeRequest struct {
-	CompetitionID uuid.UUID
-	Role          Role
-	Key           string    // belirteç kimliği ("h:<host oturumu>", "p:<cihaz>", "d:<anahtar>")
-	TeamID        uuid.UUID // yalnızca player (kod döndürmede grup iptali)
-	V             int64     // abonenin bildiği güncel rev (kanalın son v'sini besler)
+	GameID uuid.UUID
+	Role   Role
+	Key    string    // belirteç kimliği ("h:<host oturumu>", "p:<cihaz>", "d:<anahtar>")
+	TeamID uuid.UUID // yalnızca player (kod döndürmede grup iptali)
+	V      int64     // abonenin bildiği güncel rev (kanalın son v'sini besler)
 }
 
 // Subscriber tek bir SSE akışıdır. Events kanalı yalnızca hub tarafından kapatılır.
@@ -230,9 +230,9 @@ func (h *Hub) Subscribe(req SubscribeRequest) (*Subscriber, int64, error) {
 	if h.total >= h.cfg.MaxStreams {
 		return nil, 0, ErrStreamLimit
 	}
-	c := h.channelLocked(req.CompetitionID)
+	c := h.channelLocked(req.GameID)
 	h.seq++
-	s := &Subscriber{seq: h.seq, comp: req.CompetitionID, role: req.Role, key: req.Key, team: req.TeamID,
+	s := &Subscriber{seq: h.seq, comp: req.GameID, role: req.Role, key: req.Key, team: req.TeamID,
 		ch: make(chan Event, h.cfg.Buffer)}
 	c.subs[s] = struct{}{}
 	h.total++
@@ -407,8 +407,8 @@ func (h *Hub) rememberLocked(c *channel, sessionID uuid.UUID, si sessionInfo) {
 	c.sessions[sessionID] = struct{}{}
 }
 
-// SessionCompetition önbellekteki oturum → yarışma eşlemesini döner.
-func (h *Hub) SessionCompetition(sessionID uuid.UUID) (uuid.UUID, bool) {
+// SessionGame önbellekteki oturum → yarışma eşlemesini döner.
+func (h *Hub) SessionGame(sessionID uuid.UUID) (uuid.UUID, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	si, ok := h.sessions[sessionID]
@@ -447,6 +447,29 @@ func (h *Hub) HostConnected(comp uuid.UUID) bool {
 		}
 	}
 	return h.cfg.Now().Sub(lost) < h.cfg.HostGrace
+}
+
+// KeyConnected belirteç anahtarıyla açık en az bir akış varsa true döner (HostState.host_devices).
+func (h *Hub) KeyConnected(key string) bool {
+	return h.anyWhere(func(s *Subscriber) bool { return s.key == key })
+}
+
+// RoleConnected oyunda verilen rolde açık akış varsa true döner (HostState.display_connected).
+func (h *Hub) RoleConnected(comp uuid.UUID, role Role) bool {
+	return h.anyWhere(func(s *Subscriber) bool { return s.comp == comp && s.role == role })
+}
+
+func (h *Hub) anyWhere(match func(*Subscriber) bool) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, c := range h.channels {
+		for s := range c.subs {
+			if match(s) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // Revoke belirteci kullanan tüm akışlara `revoked` gönderir ve onları kapatır.

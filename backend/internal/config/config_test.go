@@ -3,7 +3,6 @@ package config
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -55,9 +54,6 @@ func TestLoad(t *testing.T) {
 				// TRUSTED_PROXIES boş: reddedilmez, belirgin uyarı verilir (DEPLOY §5).
 				require.Len(t, c.Warnings, 1)
 				assert.Contains(t, c.Warnings[0], "TRUSTED_PROXIES")
-				assert.Equal(t, 5, c.HostPINIPMaxFailures)
-				assert.Equal(t, 50, c.HostPINMaxFailures)
-				assert.Equal(t, 15*time.Minute, c.HostPINLockFor)
 			},
 		},
 		{
@@ -68,18 +64,11 @@ func TestLoad(t *testing.T) {
 			},
 		},
 		{
-			name: "host PIN kilit ayarları",
-			env: map[string]string{"DATABASE_URL": "postgres://x", "HOST_PIN_IP_MAX_FAILURES": "3",
-				"HOST_PIN_MAX_FAILURES": "100", "HOST_PIN_LOCK_MINUTES": "30"},
-			check: func(t *testing.T, c Config) {
-				assert.Equal(t, 3, c.HostPINIPMaxFailures)
-				assert.Equal(t, 100, c.HostPINMaxFailures)
-				assert.Equal(t, 30*time.Minute, c.HostPINLockFor)
-			},
+			name:  "PUBLIC_ORIGIN sondaki / atılır",
+			env:   map[string]string{"DATABASE_URL": "postgres://x", "PUBLIC_ORIGIN": "https://sorla.example/"},
+			check: func(t *testing.T, c Config) { assert.Equal(t, "https://sorla.example", c.PublicOrigin) },
 		},
-		{name: "HOST_PIN_IP_MAX_FAILURES aralık dışı", env: map[string]string{"DATABASE_URL": "x", "HOST_PIN_IP_MAX_FAILURES": "0"}, wantErr: "HOST_PIN_IP_MAX_FAILURES"},
-		{name: "HOST_PIN_MAX_FAILURES IP eşiğinden küçük", env: map[string]string{"DATABASE_URL": "x", "HOST_PIN_MAX_FAILURES": "4"}, wantErr: "HOST_PIN_MAX_FAILURES"},
-		{name: "HOST_PIN_LOCK_MINUTES aralık dışı", env: map[string]string{"DATABASE_URL": "x", "HOST_PIN_LOCK_MINUTES": "0"}, wantErr: "HOST_PIN_LOCK_MINUTES"},
+		{name: "PUBLIC_ORIGIN şemasız", env: map[string]string{"DATABASE_URL": "x", "PUBLIC_ORIGIN": "sorla.example"}, wantErr: "PUBLIC_ORIGIN"},
 		{
 			name: "özel değerler",
 			env: map[string]string{

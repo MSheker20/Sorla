@@ -9,15 +9,8 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// Bu dosya kimlik katmanının (host oturumu, cihaz, display anahtarı, grup kodu) sorgularını
+// Bu dosya kimlik katmanının (host oturumu, cihaz, bilet, display oturumu, grup kodu) sorgularını
 // ve durum yanıtlarının grup/tema/medya okumalarını içerir (PC §3.15–§3.17, §9).
-
-// ---- yarışma
-
-// UpdateCompetition yarışma alanlarını yazar.
-func (r *Repo) UpdateCompetition(id uuid.UUID, fields map[string]any) error {
-	return r.db.Model(&models.Competition{}).Where("id = ?", id).Updates(fields).Error
-}
 
 // ---- host oturumları
 
@@ -35,11 +28,20 @@ func (r *Repo) FindHostSessionByHash(hash string) (*models.HostSession, error) {
 	return &h, nil
 }
 
-// ListActiveHostSessions yarışmanın iptal edilmemiş ve süresi dolmamış host oturumlarını,
+// FindHostSession host oturumunu kimliğiyle döner (iptal edilmiş olsa da).
+func (r *Repo) FindHostSession(id uuid.UUID) (*models.HostSession, error) {
+	var h models.HostSession
+	if err := r.db.Where("id = ?", id).Take(&h).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &h, nil
+}
+
+// ListActiveHostSessions oyunun iptal edilmemiş ve süresi dolmamış host oturumlarını,
 // last_seen_at artan sırada döner.
-func (r *Repo) ListActiveHostSessions(competitionID uuid.UUID, now time.Time) ([]models.HostSession, error) {
+func (r *Repo) ListActiveHostSessions(gameID uuid.UUID, now time.Time) ([]models.HostSession, error) {
 	var out []models.HostSession
-	err := r.db.Where("competition_id = ? AND revoked_at IS NULL AND expires_at > ?", competitionID, now).
+	err := r.db.Where("game_id = ? AND revoked_at IS NULL AND expires_at > ?", gameID, now).
 		Order("last_seen_at ASC, id ASC").Limit(100).Find(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("list host sessions: %w", err)
@@ -53,10 +55,16 @@ func (r *Repo) RevokeHostSession(id uuid.UUID, now time.Time) error {
 		Update("revoked_at", now).Error
 }
 
-// RevokeCompetitionHostSessions yarışmanın tüm host oturumlarını iptal eder (PIN değişimi).
-func (r *Repo) RevokeCompetitionHostSessions(competitionID uuid.UUID, now time.Time) error {
-	return r.db.Model(&models.HostSession{}).Where("competition_id = ? AND revoked_at IS NULL", competitionID).
-		Update("revoked_at", now).Error
+// RevokeOpenGamesHostSessions açık oyunların tüm host oturumlarını iptal eder ve kimliklerini döner
+// (POST /me/sessions/revoke-all, PC §3.15).
+func (r *Repo) RevokeOpenGamesHostSessions(now time.Time) ([]models.HostSession, error) {
+	var out []models.HostSession
+	err := r.db.Raw(`UPDATE host_sessions SET revoked_at = ? WHERE revoked_at IS NULL
+AND game_id IN (SELECT id FROM games WHERE status = 'open') RETURNING *`, now).Scan(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("revoke open game host sessions: %w", err)
+	}
+	return out, nil
 }
 
 // TouchHostSession last_seen_at ve (kayan pencerede) expires_at değerlerini yazar.
@@ -68,26 +76,35 @@ func (r *Repo) TouchHostSession(id uuid.UUID, lastSeen, expires time.Time) error
 // ---- grup ve cihaz
 
 // FindTeam grubu döner.
-func (r *Repo) FindTeam(id uuid.UUID) (*models.Team, error) {
-	var t models.Team
+func (r *Repo) FindTeam(id uuid.UUID) (*models.GameTeam, error) {
+	var t models.GameTeam
 	if err := r.db.Where("id = ?", id).Take(&t).Error; err != nil {
 		return nil, notFound(err)
 	}
 	return &t, nil
 }
 
-// FindTeamByJoinCode normalleştirilmiş kodla grubu döner.
-func (r *Repo) FindTeamByJoinCode(code string) (*models.Team, error) {
-	var t models.Team
+// FindQuizTeamByJoinCode normalleştirilmiş kodla hazır grubu döner.
+func (r *Repo) FindQuizTeamByJoinCode(code string) (*models.QuizTeam, error) {
+	var t models.QuizTeam
 	if err := r.db.Where("join_code = ?", code).Take(&t).Error; err != nil {
 		return nil, notFound(err)
 	}
 	return &t, nil
 }
 
+// FindGameTeamBySource açık oyundaki, verilen hazır gruptan kopyalanmış grubu döner.
+func (r *Repo) FindGameTeamBySource(gameID, quizTeamID uuid.UUID) (*models.GameTeam, error) {
+	var t models.GameTeam
+	if err := r.db.Where("game_id = ? AND quiz_team_id = ?", gameID, quizTeamID).Take(&t).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &t, nil
+}
+
 // LockTeam grup satırını FOR UPDATE ile kilitler (cihaz sınırı serileştirmesi).
-func (r *Repo) LockTeam(id uuid.UUID) (*models.Team, error) {
-	var t models.Team
+func (r *Repo) LockTeam(id uuid.UUID) (*models.GameTeam, error) {
+	var t models.GameTeam
 	if err := r.db.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).Take(&t).Error; err != nil {
 		return nil, notFound(err)
 	}
@@ -95,11 +112,11 @@ func (r *Repo) LockTeam(id uuid.UUID) (*models.Team, error) {
 }
 
 // ListTeamsByIDs verilen grupları döner.
-func (r *Repo) ListTeamsByIDs(ids []uuid.UUID) ([]models.Team, error) {
+func (r *Repo) ListTeamsByIDs(ids []uuid.UUID) ([]models.GameTeam, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	var out []models.Team
+	var out []models.GameTeam
 	if err := r.db.Where("id IN ?", ids).Limit(200).Find(&out).Error; err != nil {
 		return nil, fmt.Errorf("list teams: %w", err)
 	}
@@ -108,7 +125,7 @@ func (r *Repo) ListTeamsByIDs(ids []uuid.UUID) ([]models.Team, error) {
 
 // UpdateTeam grup alanlarını yazar.
 func (r *Repo) UpdateTeam(id uuid.UUID, fields map[string]any) error {
-	return r.db.Model(&models.Team{}).Where("id = ?", id).Updates(fields).Error
+	return r.db.Model(&models.GameTeam{}).Where("id = ?", id).Updates(fields).Error
 }
 
 // CreateDevice player cihazını yazar.
@@ -174,51 +191,89 @@ func (r *Repo) TouchDevice(id uuid.UUID, now time.Time) error {
 	return r.db.Model(&models.PlayerDevice{}).Where("id = ?", id).Update("last_seen_at", now).Error
 }
 
-// ---- display anahtarları
+// ---- biletler ve display oturumları (PC §3.17)
 
-// CreateDisplayKey display anahtarını yazar.
-func (r *Repo) CreateDisplayKey(k *models.DisplayKey) error {
-	return r.db.Create(k).Error
+// CreateTicket bileti yazar; host oturumu başına aynı türden 3'ten fazla kullanılmamış bilet kalmaz
+// (en eskisi kullanılmış sayılır).
+func (r *Repo) CreateTicket(t *models.AccessTicket, now time.Time) error {
+	if err := r.db.Create(t).Error; err != nil {
+		return fmt.Errorf("create ticket: %w", err)
+	}
+	err := r.db.Exec(`UPDATE access_tickets SET used_at = ? WHERE id IN (
+SELECT id FROM access_tickets WHERE created_by_host_session = ? AND kind = ? AND used_at IS NULL
+ORDER BY created_at DESC, id DESC OFFSET 3)`, now, t.CreatedByHostSession, t.Kind).Error
+	if err != nil {
+		return fmt.Errorf("trim tickets: %w", err)
+	}
+	return nil
 }
 
-// FindDisplayKeyByHash anahtar özetinden kaydı döner.
-func (r *Repo) FindDisplayKeyByHash(hash string) (*models.DisplayKey, error) {
-	var k models.DisplayKey
-	if err := r.db.Where("key_hash = ?", hash).Take(&k).Error; err != nil {
+// ConsumeTicket bileti atomik olarak tek kullanımlık tüketir. Bilet geçerli değilse (yok, türü farklı,
+// kullanılmış, süresi dolmuş, üreten host oturumu iptal ya da oyun bitmiş) ErrNotFound döner.
+func (r *Repo) ConsumeTicket(hash, kind string, now time.Time) (*models.AccessTicket, error) {
+	var out []models.AccessTicket
+	err := r.db.Raw(`UPDATE access_tickets t SET used_at = ? FROM host_sessions h, games g
+WHERE t.ticket_hash = ? AND t.kind = ? AND t.used_at IS NULL AND t.expires_at > ?
+  AND h.id = t.created_by_host_session AND h.revoked_at IS NULL AND h.expires_at > ?
+  AND g.id = t.game_id AND g.status = 'open'
+RETURNING t.*`, now, hash, kind, now, now).Scan(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("consume ticket: %w", err)
+	}
+	if len(out) == 0 {
+		return nil, ErrNotFound
+	}
+	return &out[0], nil
+}
+
+// PruneTickets kullanılmış ya da süresi dolmuş biletleri siler.
+func (r *Repo) PruneTickets(now time.Time) error {
+	return r.db.Where("used_at IS NOT NULL OR expires_at <= ?", now).Delete(&models.AccessTicket{}).Error
+}
+
+// CreateDisplaySession display oturumunu yazar.
+func (r *Repo) CreateDisplaySession(d *models.DisplaySession) error {
+	return r.db.Create(d).Error
+}
+
+// FindDisplaySessionByHash token özetinden display oturumunu döner.
+func (r *Repo) FindDisplaySessionByHash(hash string) (*models.DisplaySession, error) {
+	var d models.DisplaySession
+	if err := r.db.Where("token_hash = ?", hash).Take(&d).Error; err != nil {
 		return nil, notFound(err)
 	}
-	return &k, nil
+	return &d, nil
 }
 
-// ListActiveDisplayKeys yarışmanın iptal edilmemiş anahtarlarını döner.
-func (r *Repo) ListActiveDisplayKeys(competitionID uuid.UUID) ([]models.DisplayKey, error) {
-	var out []models.DisplayKey
-	err := r.db.Where("competition_id = ? AND revoked_at IS NULL", competitionID).
-		Order("created_at ASC, id ASC").Limit(100).Find(&out).Error
+// ListActiveDisplaySessions oyunun iptal edilmemiş display oturumlarını en eski görülen önce döner.
+func (r *Repo) ListActiveDisplaySessions(gameID uuid.UUID) ([]models.DisplaySession, error) {
+	var out []models.DisplaySession
+	err := r.db.Where("game_id = ? AND revoked_at IS NULL", gameID).
+		Order("COALESCE(last_seen_at, created_at) ASC, id ASC").Limit(100).Find(&out).Error
 	if err != nil {
-		return nil, fmt.Errorf("list display keys: %w", err)
+		return nil, fmt.Errorf("list display sessions: %w", err)
 	}
 	return out, nil
 }
 
-// RevokeDisplayKey anahtarı iptal eder; iptal edilen satır sayısını döner.
-func (r *Repo) RevokeDisplayKey(id, competitionID uuid.UUID, now time.Time) (int64, error) {
-	res := r.db.Model(&models.DisplayKey{}).Where("id = ? AND competition_id = ? AND revoked_at IS NULL", id, competitionID).
+// RevokeDisplaySession display oturumunu iptal eder; iptal edilen satır sayısını döner.
+func (r *Repo) RevokeDisplaySession(id, gameID uuid.UUID, now time.Time) (int64, error) {
+	res := r.db.Model(&models.DisplaySession{}).Where("id = ? AND game_id = ? AND revoked_at IS NULL", id, gameID).
 		Update("revoked_at", now)
 	return res.RowsAffected, res.Error
 }
 
-// TouchDisplayKey last_seen_at yazar.
-func (r *Repo) TouchDisplayKey(id uuid.UUID, now time.Time) error {
-	return r.db.Model(&models.DisplayKey{}).Where("id = ?", id).Update("last_seen_at", now).Error
+// TouchDisplaySession last_seen_at yazar.
+func (r *Repo) TouchDisplaySession(id uuid.UUID, now time.Time) error {
+	return r.db.Model(&models.DisplaySession{}).Where("id = ?", id).Update("last_seen_at", now).Error
 }
 
 // ---- oturum seçimi
 
-// FindLatestSession yarışmanın en son oluşturulan oturumunu döner (açık, bitmiş ya da iptal).
-func (r *Repo) FindLatestSession(competitionID uuid.UUID) (*models.GameSession, error) {
+// FindLatestSession oyunun en son oluşturulan oturumunu döner (açık, bitmiş ya da iptal).
+func (r *Repo) FindLatestSession(gameID uuid.UUID) (*models.GameSession, error) {
 	var s models.GameSession
-	if err := r.db.Where("competition_id = ?", competitionID).Order("created_at DESC, id DESC").Take(&s).Error; err != nil {
+	if err := r.db.Where("game_id = ?", gameID).Order("created_at DESC, id DESC").Take(&s).Error; err != nil {
 		return nil, notFound(err)
 	}
 	return &s, nil
@@ -256,48 +311,11 @@ func (r *Repo) ListMediaAssets(ids []uuid.UUID) ([]models.MediaAsset, error) {
 	return out, nil
 }
 
-// ---- host_pin_attempts (PC §9.3)
-
-// FindHostPINAttempt (yarışma, istemci anahtarı) sayacını döner; yoksa ErrNotFound. Çağıran yarışma
-// satırını FOR UPDATE ile kilitlemiş olmalıdır (aynı yarışmanın denemeleri serileşir).
-func (r *Repo) FindHostPINAttempt(competitionID uuid.UUID, clientKey string) (*models.HostPINAttempt, error) {
-	var a models.HostPINAttempt
-	if err := r.db.Where("competition_id = ? AND client_key = ?", competitionID, clientKey).Take(&a).Error; err != nil {
-		return nil, notFound(err)
-	}
-	return &a, nil
-}
-
-// SaveHostPINAttempt sayacı ekler ya da günceller.
-func (r *Repo) SaveHostPINAttempt(a *models.HostPINAttempt) error {
-	return r.db.Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "competition_id"}, {Name: "client_key"}},
-		DoUpdates: clause.AssignmentColumns([]string{"failed_count", "locked_until", "updated_at"}),
-	}).Create(a).Error
-}
-
-// DeleteHostPINAttempt bir istemcinin sayacını siler (başarılı giriş).
-func (r *Repo) DeleteHostPINAttempt(competitionID uuid.UUID, clientKey string) error {
-	return r.db.Where("competition_id = ? AND client_key = ?", competitionID, clientKey).Delete(&models.HostPINAttempt{}).Error
-}
-
-// DeleteHostPINAttempts yarışmanın tüm sayaç ve kilitlerini siler (PIN yeniden belirlendi/kaldırıldı).
-func (r *Repo) DeleteHostPINAttempts(competitionID uuid.UUID) error {
-	return r.db.Where("competition_id = ?", competitionID).Delete(&models.HostPINAttempt{}).Error
-}
-
-// PruneHostPINAttempts yarışmanın kilidi bitmiş ve before'dan beri dokunulmamış sayaçlarını siler
-// (tablo, IP çeşitliliğiyle sınırsız büyümesin).
-func (r *Repo) PruneHostPINAttempts(competitionID uuid.UUID, before, now time.Time) error {
-	return r.db.Where("competition_id = ? AND updated_at < ? AND (locked_until IS NULL OR locked_until < ?)", competitionID, before, now).
-		Delete(&models.HostPINAttempt{}).Error
-}
-
-// RevokeCompetitionHostSessionByID tek host oturumunu yalnızca verilen yarışmada iptal eder;
-// iptal edilen satır sayısını döner (0 = yok, başka yarışmada ya da zaten iptal).
-func (r *Repo) RevokeCompetitionHostSessionByID(id, competitionID uuid.UUID, now time.Time) (int64, error) {
+// RevokeGameHostSessionByID tek host oturumunu yalnızca verilen oyunda iptal eder;
+// iptal edilen satır sayısını döner (0 = yok, başka oyunda ya da zaten iptal).
+func (r *Repo) RevokeGameHostSessionByID(id, gameID uuid.UUID, now time.Time) (int64, error) {
 	res := r.db.Model(&models.HostSession{}).
-		Where("id = ? AND competition_id = ? AND revoked_at IS NULL AND expires_at > ?", id, competitionID, now).
+		Where("id = ? AND game_id = ? AND revoked_at IS NULL AND expires_at > ?", id, gameID, now).
 		Update("revoked_at", now)
 	return res.RowsAffected, res.Error
 }
@@ -312,13 +330,13 @@ type SessionSummaryRow struct {
 	QuestionCount int
 }
 
-// ListSessionSummaries yarışmanın oturumlarını started_at azalan sırada, soru sayısıyla döner.
-func (r *Repo) ListSessionSummaries(competitionID uuid.UUID) ([]SessionSummaryRow, error) {
+// ListSessionSummaries oyunun oturumlarını started_at azalan sırada, soru sayısıyla döner.
+func (r *Repo) ListSessionSummaries(gameID uuid.UUID) ([]SessionSummaryRow, error) {
 	var out []SessionSummaryRow
 	err := r.db.Raw(`SELECT s.id, s.stage_id, s.status, s.started_at, s.ended_at,
 		(SELECT COUNT(*) FROM session_questions sq WHERE sq.session_id = s.id) AS question_count
-		FROM game_sessions s WHERE s.competition_id = ?
-		ORDER BY s.started_at DESC, s.id DESC LIMIT 500`, competitionID).Scan(&out).Error
+		FROM game_sessions s WHERE s.game_id = ?
+		ORDER BY s.started_at DESC, s.id DESC LIMIT 500`, gameID).Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("list session summaries: %w", err)
 	}

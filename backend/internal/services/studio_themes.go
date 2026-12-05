@@ -418,16 +418,14 @@ func (s *Studio) PatchTheme(ctx context.Context, id uuid.UUID, in ThemePatch) (*
 				return mapThemeWriteErr(err)
 			}
 		}
-		live, err = r.LiveCompetitionsUsingTheme(id)
+		live, err = r.OpenGamesUsingTheme(id)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	if s.notifier != nil {
-		for _, cid := range live {
-			s.notifier.ContentChanged(cid)
-		}
+	for _, gid := range live {
+		s.revoker.ContentChanged(gid)
 	}
 	return s.GetTheme(ctx, id)
 }

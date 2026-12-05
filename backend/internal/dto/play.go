@@ -41,25 +41,22 @@ type PlayStage struct {
 	StageCount int  `json:"stage_count"`
 }
 
-// PlayOption play şıkkı: doğruluk alanı YOK, ses YOK.
+// PlayOption play şıkkı: yalnızca kimlik ve harf. Metin, doğruluk ve ses alanı YOKTUR (K3, PC §5.1);
+// play_guard_test.go bu tipin alan kümesini sabitler.
 type PlayOption struct {
 	ID    uuid.UUID `json:"id"`
 	Label string    `json:"label"`
-	Text  Text      `json:"text"`
 }
 
-// PlayQuestion play soru içeriği. CorrectOptionID ve Explanation yalnızca revealed iken dolar.
+// PlayQuestion play soru bağlamı: soru metni, pasaj, açıklama ve medya taşıyabilecek alan YOKTUR
+// (K3, PC §5.1). CorrectOptionID yalnızca revealed iken dolar.
 type PlayQuestion struct {
 	SQID            uuid.UUID    `json:"sq_id"`
 	Ordinal         int16        `json:"ordinal"`
 	Total           int64        `json:"total"`
-	Text            Text         `json:"text"`
-	Passage         *Text        `json:"passage,omitempty"`
-	ImageURL        string       `json:"image_url,omitempty"`
 	Options         []PlayOption `json:"options"`
 	CanAnswer       bool         `json:"can_answer"`
 	CorrectOptionID *uuid.UUID   `json:"correct_option_id,omitempty"`
-	Explanation     *Text        `json:"explanation,omitempty"`
 }
 
 // PlayAnswer grubun kendi cevabı; Correct yalnızca revealed iken dolar.
@@ -81,10 +78,17 @@ type ScoreRow struct {
 	Rank   int       `json:"rank"`
 }
 
+// PlayGame oyunun başlığı ve katılım modudur.
+type PlayGame struct {
+	Title    Text   `json:"title"`
+	JoinMode string `json:"join_mode"`
+}
+
 // PlayState GET /play/state yanıtı (PC §8.10, §5.1 Play sütunları).
 type PlayState struct {
 	ServerNow        time.Time     `json:"server_now"`
 	Team             PlayTeam      `json:"team"`
+	Game             PlayGame      `json:"game"`
 	Session          *PlaySession  `json:"session"`
 	Stage            *PlayStage    `json:"stage,omitempty"`
 	Question         *PlayQuestion `json:"question,omitempty"`
@@ -123,6 +127,7 @@ func NewPlayState(in PlayInput) *PlayState {
 		Theme: buildTheme(in.Dir, in.Media, false)}
 	st.Team = PlayTeam{ID: in.Self.ID, Number: in.Self.Number, Name: ResolveText(in.Self.Name, locale, in.Dir.DefaultLocale),
 		Color: in.Self.Color, Shape: in.Self.Shape, Fill: in.Self.Fill, LogoURL: mediaURL(in.Media, in.Self.LogoAssetID)}
+	st.Game = PlayGame{Title: ResolveText(in.Dir.Title, locale, in.Dir.DefaultLocale), JoinMode: in.Dir.JoinMode}
 	if in.View == nil {
 		return st
 	}
@@ -165,17 +170,15 @@ func NewPlayState(in PlayInput) *PlayState {
 		return st
 	}
 	q := v.Question
-	pq := &PlayQuestion{SQID: q.SQID, Ordinal: v.Ordinal, Total: v.TotalQuestions, Text: fromResolved(q.Text),
-		Passage: fromResolvedPtr(q.Passage), ImageURL: mediaURL(in.Media, q.ImageAssetID), Options: []PlayOption{},
+	pq := &PlayQuestion{SQID: q.SQID, Ordinal: v.Ordinal, Total: v.TotalQuestions, Options: []PlayOption{},
 		CanAnswer: in.CanAnswer}
 	for _, o := range q.Options {
-		pq.Options = append(pq.Options, PlayOption{ID: o.ID, Label: optionLabel(o.Position), Text: fromResolved(o.Text)})
+		pq.Options = append(pq.Options, PlayOption{ID: o.ID, Label: optionLabel(o.Position)})
 	}
-	// Tek kapı: doğru cevap ve açıklama yalnızca servis Reveal döndürdüyse VE oturum revealed ise.
+	// Tek kapı: doğru cevap yalnızca servis Reveal döndürdüyse VE oturum revealed ise.
 	if q.Reveal != nil && v.Status == models.StatusRevealed {
 		id := q.Reveal.CorrectOptionID
 		pq.CorrectOptionID = &id
-		pq.Explanation = fromResolvedPtr(q.Reveal.Explanation)
 	}
 	st.Question = pq
 	return st

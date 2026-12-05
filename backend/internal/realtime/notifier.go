@@ -52,12 +52,12 @@ func (n *Notifier) SessionChanged(sessionID uuid.UUID, rev int64) {
 	if s.Rev > v {
 		v = s.Rev
 	}
-	n.hub.SessionChanged(s.CompetitionID, sessionID, v, s.Version)
+	n.hub.SessionChanged(s.GameID, sessionID, v, s.Version)
 }
 
 // ContentChanged canlı içerik/tema değişikliğinde yarışma kanalına anında `changed` gönderir (PC §7.3).
-func (n *Notifier) ContentChanged(competitionID uuid.UUID) {
-	n.hub.Publish(competitionID, 0, true)
+func (n *Notifier) ContentChanged(gameID uuid.UUID) {
+	n.hub.Publish(gameID, 0, true)
 }
 
 // RevokeHostSession host oturumunun akışlarına `revoked` gönderir (PC §7.3).
@@ -66,16 +66,29 @@ func (n *Notifier) RevokeHostSession(id uuid.UUID) { n.hub.Revoke(HostKey(id)) }
 // RevokeDevice player cihazının akışlarına `revoked` gönderir.
 func (n *Notifier) RevokeDevice(id uuid.UUID) { n.hub.Revoke(PlayerKey(id)) }
 
-// RevokeDisplayKey display anahtarının akışlarına `revoked` gönderir.
-func (n *Notifier) RevokeDisplayKey(id uuid.UUID) { n.hub.Revoke(DisplayKey(id)) }
+// RevokeDisplaySession display anahtarının akışlarına `revoked` gönderir.
+func (n *Notifier) RevokeDisplaySession(id uuid.UUID) { n.hub.Revoke(DisplayKey(id)) }
 
 // RevokeTeam grubun tüm cihaz akışlarına `revoked` gönderir (kod döndürme).
 func (n *Notifier) RevokeTeam(teamID uuid.UUID) { n.hub.RevokeTeam(teamID) }
 
+// KeyConnected host oturumunun ya da display oturumunun açık akışı var mı.
+func (n *Notifier) HostSessionConnected(id uuid.UUID) bool { return n.hub.KeyConnected(HostKey(id)) }
+
+// DisplayConnected oyunda açık display akışı var mı.
+func (n *Notifier) DisplayConnected(gameID uuid.UUID) bool {
+	return n.hub.RoleConnected(gameID, RoleDisplay)
+}
+
+// DisplaySessionConnected display oturumunun açık akışı var mı.
+func (n *Notifier) DisplaySessionConnected(id uuid.UUID) bool {
+	return n.hub.KeyConnected(DisplayKey(id))
+}
+
 // HostConnected controllers.Deps.HostConnected kancasıdır: oturumun yarışmasında host akışı var mı
 // (15 sn tolerans, PC §4.9). Eşleme önbellekte yoksa oturum okunur; okunamazsa true (yanlış alarm yok).
 func (n *Notifier) HostConnected(sessionID uuid.UUID) bool {
-	comp, ok := n.hub.SessionCompetition(sessionID)
+	comp, ok := n.hub.SessionGame(sessionID)
 	if !ok {
 		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
 		defer cancel()
@@ -84,7 +97,7 @@ func (n *Notifier) HostConnected(sessionID uuid.UUID) bool {
 			slog.Warn("sse host_connected lookup failed", "session_id", sessionID, "err", err)
 			return true
 		}
-		comp = s.CompetitionID
+		comp = s.GameID
 		n.hub.RememberSession(sessionID, comp)
 	}
 	return n.hub.HostConnected(comp)

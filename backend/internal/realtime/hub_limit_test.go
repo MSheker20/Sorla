@@ -22,14 +22,14 @@ func TestSubscribeAtGlobalLimitSameKeyReconnectEvictsFirst(t *testing.T) {
 	b := sub(t, h, comp, realtime.RoleDisplay, "d:b")
 	require.Equal(t, 2, h.Streams())
 
-	freshA, _, err := h.Subscribe(realtime.SubscribeRequest{CompetitionID: comp, Role: realtime.RoleDisplay, Key: "d:a"})
+	freshA, _, err := h.Subscribe(realtime.SubscribeRequest{GameID: comp, Role: realtime.RoleDisplay, Key: "d:a"})
 	require.NoError(t, err, "sınırdayken aynı anahtarla yeniden bağlanma kabul edilmeli")
 	require.NotNil(t, freshA)
 	_, ok := <-oldA.Events()
 	assert.False(t, ok, "aynı anahtarın eski akışı elenmeli")
 	assert.Equal(t, 2, h.Streams())
 
-	_, _, err = h.Subscribe(realtime.SubscribeRequest{CompetitionID: comp, Role: realtime.RoleDisplay, Key: "d:c"})
+	_, _, err = h.Subscribe(realtime.SubscribeRequest{GameID: comp, Role: realtime.RoleDisplay, Key: "d:c"})
 	require.ErrorIs(t, err, realtime.ErrStreamLimit, "farklı anahtar eleme yapmaz; sınır doluyken reddedilir")
 	assert.Equal(t, 2, h.Streams())
 
@@ -51,7 +51,7 @@ func TestSubscribeAtGlobalLimitSameKeyBelowPerTokenRejected(t *testing.T) {
 	a := sub(t, h, comp, realtime.RoleDisplay, "d:a")
 	sub(t, h, comp, realtime.RoleDisplay, "d:b")
 
-	_, _, err := h.Subscribe(realtime.SubscribeRequest{CompetitionID: comp, Role: realtime.RoleDisplay, Key: "d:a"})
+	_, _, err := h.Subscribe(realtime.SubscribeRequest{GameID: comp, Role: realtime.RoleDisplay, Key: "d:a"})
 	require.ErrorIs(t, err, realtime.ErrStreamLimit)
 	assert.Equal(t, 2, h.Streams())
 	none(t, a, 20*time.Millisecond)

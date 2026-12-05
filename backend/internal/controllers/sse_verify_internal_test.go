@@ -42,7 +42,7 @@ func newVerifyStreamEnv(t *testing.T, ping time.Duration, verify func(ctx contex
 	}
 	r := gin.New()
 	r.GET("/events", func(c *gin.Context) {
-		st := sseStream{req: realtime.SubscribeRequest{CompetitionID: comp, Role: realtime.RoleDisplay, Key: "d:1"}, verify: verify}
+		st := sseStream{req: realtime.SubscribeRequest{GameID: comp, Role: realtime.RoleDisplay, Key: "d:1"}, verify: verify}
 		sub, v, err := hub.Subscribe(st.req)
 		if err != nil {
 			c.Status(http.StatusServiceUnavailable)

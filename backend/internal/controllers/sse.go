@@ -32,14 +32,6 @@ const (
 	revokedData       = `{"reason":"revoked"}`
 )
 
-// Revoker belirteç iptallerini SSE akışlarına iletir (*realtime.Notifier karşılar).
-type Revoker interface {
-	RevokeHostSession(id uuid.UUID)
-	RevokeDevice(id uuid.UUID)
-	RevokeDisplayKey(id uuid.UUID)
-	RevokeTeam(teamID uuid.UUID)
-}
-
 // sseStream bir akışın kimlik bilgisidir.
 type sseStream struct {
 	req realtime.SubscribeRequest
@@ -56,7 +48,7 @@ func RegisterSSE(api *gin.RouterGroup, d Deps, hub *realtime.Hub) []RouteInfo {
 	reg.add(host, http.MethodGet, "/game/events", AuthHost, h.serve(func(c *gin.Context, token string) sseStream {
 		p := middleware.HostFrom(c)
 		return sseStream{
-			req: realtime.SubscribeRequest{CompetitionID: p.CompetitionID, Role: realtime.RoleHost, Key: realtime.HostKey(p.SessionID)},
+			req: realtime.SubscribeRequest{GameID: p.GameID, Role: realtime.RoleHost, Key: realtime.HostKey(p.SessionID)},
 			verify: func(ctx context.Context) error {
 				_, err := d.Access.AuthenticateHost(ctx, token)
 				return err
@@ -68,7 +60,7 @@ func RegisterSSE(api *gin.RouterGroup, d Deps, hub *realtime.Hub) []RouteInfo {
 	reg.add(display, http.MethodGet, "/events", AuthDisplay, h.serve(func(c *gin.Context, token string) sseStream {
 		p := middleware.DisplayFrom(c)
 		return sseStream{
-			req: realtime.SubscribeRequest{CompetitionID: p.CompetitionID, Role: realtime.RoleDisplay, Key: realtime.DisplayKey(p.KeyID)},
+			req: realtime.SubscribeRequest{GameID: p.GameID, Role: realtime.RoleDisplay, Key: realtime.DisplayKey(p.SessionID)},
 			verify: func(ctx context.Context) error {
 				_, err := d.Access.AuthenticateDisplay(ctx, token)
 				return err
@@ -80,7 +72,7 @@ func RegisterSSE(api *gin.RouterGroup, d Deps, hub *realtime.Hub) []RouteInfo {
 	reg.add(play, http.MethodGet, "/events", AuthPlayer, h.serve(func(c *gin.Context, token string) sseStream {
 		p := middleware.PlayerFrom(c)
 		return sseStream{
-			req: realtime.SubscribeRequest{CompetitionID: p.CompetitionID, Role: realtime.RolePlayer,
+			req: realtime.SubscribeRequest{GameID: p.GameID, Role: realtime.RolePlayer,
 				Key: realtime.PlayerKey(p.DeviceID), TeamID: p.TeamID},
 			verify: func(ctx context.Context) error {
 				_, err := d.Access.AuthenticatePlayer(ctx, token)
@@ -116,7 +108,7 @@ func (h *sseHandler) serve(build func(c *gin.Context, token string) sseStream) g
 		st := build(c, token)
 		ctx := c.Request.Context()
 
-		v, err := h.currentRev(ctx, st.req.CompetitionID)
+		v, err := h.currentRev(ctx, st.req.GameID)
 		if err != nil {
 			Fail(c, err)
 			return
@@ -187,7 +179,7 @@ func (h *sseHandler) stream(c *gin.Context, sub *realtime.Subscriber, v int64, s
 				fails++
 				closing := fails >= h.maxVerifyFails
 				h.verifyLog.log("sse token recheck failed", "role", int(st.req.Role),
-					"competition_id", st.req.CompetitionID, "consecutive", fails, "closing", closing, "err", err)
+					"game_id", st.req.GameID, "consecutive", fails, "closing", closing, "err", err)
 				if closing {
 					// Düz kapanış (revoked YOK): geçici hata iptal değildir; istemci yeniden bağlanır ve
 					// belirteç bağlanırken doğrulanır. Takılı DB'de akış süresiz doğrulanmadan yaşamaz.
@@ -255,8 +247,8 @@ func (l *throttledWarn) log(msg string, args ...any) {
 }
 
 // currentRev PC §7.3: açık oturumun rev'i, yoksa 0.
-func (h *sseHandler) currentRev(ctx context.Context, comp uuid.UUID) (int64, error) {
-	s, err := h.d.Game.OpenSession(ctx, comp)
+func (h *sseHandler) currentRev(ctx context.Context, gameID uuid.UUID) (int64, error) {
+	s, err := h.d.Game.OpenSession(ctx, gameID)
 	if err != nil {
 		return 0, err
 	}
@@ -289,50 +281,4 @@ func (w *sseWriter) changed(v int64) bool {
 
 func (w *sseWriter) revoked() {
 	w.write("event: revoked\ndata: " + revokedData + "\n\n")
-}
-
-// RevocationHook başarılı iptal uçlarından sonra ilgili akışlara `revoked` gönderir (PC §7.3, §9.4).
-// Mevcut iptal uçlarına dokunmadan, /api/v1 grubuna Register'dan önce takılır. Kapsamadığı iptaller
-// (ör. 4. host oturumunun en eskiyi düşürmesi) akış döngüsündeki periyodik belirteç denetimiyle yakalanır.
-func RevocationHook(r Revoker) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		c.Next()
-		if c.Writer.Status() < 200 || c.Writer.Status() >= 300 {
-			return
-		}
-		param := func(name string) (uuid.UUID, bool) {
-			id, err := uuid.Parse(c.Param(name))
-			return id, err == nil
-		}
-		switch c.Request.Method + " " + c.FullPath() {
-		case "DELETE /api/v1/host/sessions/current":
-			if p := middleware.HostFrom(c); p != nil {
-				r.RevokeHostSession(p.SessionID)
-			}
-		case "DELETE /api/v1/play/session":
-			if p := middleware.PlayerFrom(c); p != nil {
-				r.RevokeDevice(p.DeviceID)
-			}
-		case "DELETE /api/v1/teams/:id/devices/:deviceId":
-			if id, ok := param("deviceId"); ok {
-				r.RevokeDevice(id)
-			}
-		case "POST /api/v1/host/teams/:id/rotate-code", "POST /api/v1/teams/:id/rotate-code":
-			if id, ok := param("id"); ok {
-				r.RevokeTeam(id)
-			}
-		case "DELETE /api/v1/competitions/:id/host-sessions/:hsId":
-			if id, ok := param("hsId"); ok {
-				r.RevokeHostSession(id)
-			}
-		case "DELETE /api/v1/competitions/:id/display-keys/:keyId":
-			if id, ok := param("keyId"); ok {
-				r.RevokeDisplayKey(id)
-			}
-		case "DELETE /api/v1/host/display-keys/:keyId":
-			if id, ok := param("keyId"); ok {
-				r.RevokeDisplayKey(id)
-			}
-		}
-	}
 }

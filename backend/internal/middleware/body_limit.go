@@ -20,8 +20,8 @@ const MediaBodyLimit int64 = 12<<20 + 64<<10
 
 // routeBodyLimits rota şablonuna göre genel sınırı değiştirir (yalnızca büyük yüklemeler).
 var routeBodyLimits = map[string]int64{
-	"/api/v1/stages/:id/questions/import": ImportBodyLimit,
-	"/api/v1/media":                       MediaBodyLimit,
+	"/api/v1/quizzes/:id/questions/import": ImportBodyLimit,
+	"/api/v1/media":                        MediaBodyLimit,
 }
 
 // BodyLimit gövdeyi max bayta sınırlar. Content-Length sınırı aşıyorsa gövde

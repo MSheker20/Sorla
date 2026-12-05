@@ -3,6 +3,7 @@ package controllers
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/middleware"
@@ -18,8 +19,6 @@ const (
 	AuthHost    = "host"
 	AuthPlayer  = "player"
 	AuthDisplay = "display"
-	// AuthAdminHost admin JWT ya da host oturumu kabul eden uçlardır (middleware.RequireAdminOrHost).
-	AuthAdminHost = "admin_host"
 )
 
 // Deps HTTP katmanının bağımlılıklarıdır (yapıcıyla enjekte; global durum yok).
@@ -35,12 +34,31 @@ type Deps struct {
 	// ServeUploads true ise API /uploads'u kendisi sunar (yalnızca geliştirme; üretimde nginx).
 	ServeUploads bool
 	Limiter      *middleware.Limiter
-	// HostConnected oturumun host SSE bağlantısı olup olmadığını söyler (parça 3'te hub bağlanır);
-	// nil ise her zaman true döner.
-	HostConnected func(sessionID uuid.UUID) bool
+	// Presence SSE bağlantı durumlarıdır (*realtime.Notifier karşılar); nil ise host bağlı, diğerleri
+	// bağlı değil sayılır.
+	Presence Presence
+	// PublicOrigin katılım/eşleştirme/display adreslerinin köküdür (ör. https://sorla.msheker.dev);
+	// boşsa istekten (X-Forwarded-Proto + Host) türetilir.
+	PublicOrigin string
 	// Now test için saat; nil ise time.Now.
 	Now func() time.Time
 }
+
+// Presence SSE bağlantı durumu sorgularıdır.
+type Presence interface {
+	// HostConnected oturumun oyununda bağlı bir host akışı (ya da kopma toleransı) var mı.
+	HostConnected(sessionID uuid.UUID) bool
+	HostSessionConnected(id uuid.UUID) bool
+	DisplayConnected(gameID uuid.UUID) bool
+	DisplaySessionConnected(id uuid.UUID) bool
+}
+
+type defaultPresence struct{}
+
+func (defaultPresence) HostConnected(uuid.UUID) bool           { return true }
+func (defaultPresence) HostSessionConnected(uuid.UUID) bool    { return false }
+func (defaultPresence) DisplayConnected(uuid.UUID) bool        { return false }
+func (defaultPresence) DisplaySessionConnected(uuid.UUID) bool { return false }
 
 // RouteInfo kayıtlı bir rotanın kimlik bildirimidir (her rota ya bir rol ister ya da açıkça public'tir).
 type RouteInfo struct {
@@ -62,18 +80,17 @@ func (r *registrar) add(g *gin.RouterGroup, method, path, auth string, h ...gin.
 // Register host, play ve display uçlarını api grubuna (/api/v1) kaydeder ve rota kimlik
 // tablosunu döner. SSE uçları bu parçada yoktur (parça 3).
 func Register(api *gin.RouterGroup, d Deps) []RouteInfo {
-	if d.HostConnected == nil {
-		d.HostConnected = func(uuid.UUID) bool { return true }
+	if d.Presence == nil {
+		d.Presence = defaultPresence{}
 	}
 	if d.Now == nil {
 		d.Now = time.Now
 	}
 	reg := &registrar{}
-	st := &stateBuilder{game: d.Game, hostConnected: d.HostConnected}
+	st := &stateBuilder{game: d.Game, access: d.Access, presence: d.Presence}
 	registerAdmin(api, reg, d)
 	registerMedia(api, reg, d)
 	registerHost(api, reg, d, st)
-	registerStageWithdraw(api, reg, d)
 	registerPlay(api, reg, d, st)
 	registerDisplay(api, reg, d, st)
 	return reg.routes
@@ -83,15 +100,16 @@ func Register(api *gin.RouterGroup, d Deps) []RouteInfo {
 // yanıtlar (sistem uçları etkilenmez).
 func RegisterUnavailable(api *gin.RouterGroup) {
 	h := func(c *gin.Context) { RespondError(c, http.StatusServiceUnavailable, "db_unavailable") }
-	for _, p := range []string{"/host", "/play", "/display", "/teams", "/auth", "/me", "/admin", "/competitions", "/stages", "/questions", "/scoring-rules", "/media", "/themes"} {
+	for _, p := range []string{"/host", "/play", "/display", "/auth", "/me", "/quizzes", "/quiz-teams", "/games", "/sessions", "/questions", "/scoring-rules", "/media", "/themes"} {
 		api.Any(p+"/*path", h)
 	}
 }
 
 // stateBuilder durum DTO'larını servis çağrılarından üretir (play/display/host ortak).
 type stateBuilder struct {
-	game          *services.Game
-	hostConnected func(uuid.UUID) bool
+	game     *services.Game
+	access   *services.Access
+	presence Presence
 }
 
 func (b *stateBuilder) media(ctx context.Context, idSets ...[]uuid.UUID) (map[uuid.UUID]string, error) {
@@ -102,11 +120,14 @@ func (b *stateBuilder) media(ctx context.Context, idSets ...[]uuid.UUID) (map[uu
 	return b.game.MediaURLs(ctx, all)
 }
 
-// adminOrHost admin JWT ya da host belirteci isteyen ara katmandır. d.Auth nil ise yalnızca host kabul edilir.
-func adminOrHost(d Deps) gin.HandlerFunc {
-	var adm middleware.AdminAuthenticator
-	if d.Auth != nil {
-		adm = d.Auth
+// publicOrigin katılım/eşleştirme adreslerinin kökünü döner (Deps.PublicOrigin ya da istekten).
+func publicOrigin(c *gin.Context, d Deps) string {
+	if d.PublicOrigin != "" {
+		return strings.TrimRight(d.PublicOrigin, "/")
 	}
-	return middleware.RequireAdminOrHost(d.Access, adm)
+	scheme := "https"
+	if c.Request.TLS == nil && strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "http") {
+		scheme = "http"
+	}
+	return scheme + "://" + c.Request.Host
 }

@@ -73,9 +73,9 @@ func (r *Repo) StreamAnswers(sessionID uuid.UUID, fn func(AnswerExportRow) error
        a.source, a.accepted_at, a.response_ms, (a.voided_at IS NOT NULL)
 FROM answers a
 JOIN session_questions sq ON sq.id = a.sq_id
-JOIN questions q ON q.id = sq.question_id
-JOIN teams t ON t.id = a.team_id
-LEFT JOIN options o ON o.id = a.option_id
+JOIN game_questions q ON q.id = sq.game_question_id
+JOIN game_teams t ON t.id = a.team_id
+LEFT JOIN game_options o ON o.id = a.option_id
 WHERE a.session_id = ?
 ORDER BY sq.ordinal, a.accepted_at, a.id`, sessionID).Rows()
 	if err != nil {
@@ -120,7 +120,7 @@ type ScoreEventExportRow struct {
 func (r *Repo) StreamScoreEvents(sessionID uuid.UUID, fn func(ScoreEventExportRow) error) error {
 	rows, err := r.db.Raw(`SELECT e.seq, e.created_at, t.name, e.kind, e.delta, sq.ordinal, e.reason, e.actor_type, rev.seq
 FROM score_events e
-JOIN teams t ON t.id = e.team_id
+JOIN game_teams t ON t.id = e.team_id
 LEFT JOIN session_questions sq ON sq.id = e.sq_id
 LEFT JOIN score_events rev ON rev.id = e.reverses_event_id
 WHERE e.session_id = ?

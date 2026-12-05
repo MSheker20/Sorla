@@ -29,7 +29,7 @@ func TestStaleFlushCallbackDoesNotFlushNewWindowEarly(t *testing.T) {
 	h := NewHub(Config{Coalesce: time.Hour}) // gerçek zamanlayıcı test boyunca tetiklenmez
 	defer h.Close()
 	comp, sid := uuid.New(), uuid.New()
-	s, _, err := h.Subscribe(SubscribeRequest{CompetitionID: comp, Role: RoleDisplay, Key: "d:1"})
+	s, _, err := h.Subscribe(SubscribeRequest{GameID: comp, Role: RoleDisplay, Key: "d:1"})
 	require.NoError(t, err)
 
 	h.SessionChanged(comp, sid, 1, 1) // ilk görülen oturum: anında
@@ -59,16 +59,16 @@ func TestStaleHostGraceCallbackDoesNotCancelNewTimer(t *testing.T) {
 	h := NewHub(Config{HostGrace: time.Hour})
 	defer h.Close()
 	comp := uuid.New()
-	disp, _, err := h.Subscribe(SubscribeRequest{CompetitionID: comp, Role: RoleDisplay, Key: "d:1"})
+	disp, _, err := h.Subscribe(SubscribeRequest{GameID: comp, Role: RoleDisplay, Key: "d:1"})
 	require.NoError(t, err)
 
-	host, _, err := h.Subscribe(SubscribeRequest{CompetitionID: comp, Role: RoleHost, Key: "h:1"})
+	host, _, err := h.Subscribe(SubscribeRequest{GameID: comp, Role: RoleHost, Key: "h:1"})
 	require.NoError(t, err)
 	h.Unsubscribe(host) // zamanlayıcı A
 	h.mu.Lock()
 	staleGen := h.channels[comp].hostGen
 	h.mu.Unlock()
-	host, _, err = h.Subscribe(SubscribeRequest{CompetitionID: comp, Role: RoleHost, Key: "h:1"})
+	host, _, err = h.Subscribe(SubscribeRequest{GameID: comp, Role: RoleHost, Key: "h:1"})
 	require.NoError(t, err)
 	h.Unsubscribe(host) // zamanlayıcı B
 	drain(disp)
@@ -90,7 +90,7 @@ func TestStaleFlushAfterChannelRecreated(t *testing.T) {
 	h := NewHub(Config{Coalesce: time.Hour})
 	defer h.Close()
 	comp := uuid.New()
-	s, _, err := h.Subscribe(SubscribeRequest{CompetitionID: comp, Role: RoleDisplay, Key: "d:1"})
+	s, _, err := h.Subscribe(SubscribeRequest{GameID: comp, Role: RoleDisplay, Key: "d:1"})
 	require.NoError(t, err)
 	h.Publish(comp, 1, false)
 	h.mu.Lock()
@@ -98,7 +98,7 @@ func TestStaleFlushAfterChannelRecreated(t *testing.T) {
 	h.mu.Unlock()
 	h.Publish(comp, 2, true)
 	h.Unsubscribe(s) // kanal silinir
-	s, _, err = h.Subscribe(SubscribeRequest{CompetitionID: comp, Role: RoleDisplay, Key: "d:1"})
+	s, _, err = h.Subscribe(SubscribeRequest{GameID: comp, Role: RoleDisplay, Key: "d:1"})
 	require.NoError(t, err)
 	h.Publish(comp, 3, false)
 	h.flushPending(comp, staleGen)
