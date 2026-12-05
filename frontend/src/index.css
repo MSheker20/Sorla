@@ -290,6 +290,8 @@
   --text-d-meta: var(--d-meta);
 
   --spacing-*: initial;
+  /* Taban: 0–9 dışındaki sayısal sınıflar (size-40, min-h-10…) bununla üretilir; yoksa sessizce düşer. */
+  --spacing: 0.25rem;
   --spacing-0: var(--s-0);
   --spacing-1: var(--s-1);
   --spacing-2: var(--s-2);
