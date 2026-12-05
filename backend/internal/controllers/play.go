@@ -26,7 +26,7 @@ const (
 	pinFailMax       = 50
 	pinBlockDuration = 10 * time.Minute
 	pinGlobalWindow  = time.Minute
-	pinGlobalWarnAt  = 300
+	pinGlobalWarnAt  = 301 // PC: dakikada 300 hatanın "üstü"; limiter `>=` ile sayar
 )
 
 type playController struct {

@@ -290,23 +290,104 @@ func TestSSEFullGameFlowNoLeak(t *testing.T) {
 	// Tüm akışların tüm olayları şemaya uyar.
 	for i, s := range publics {
 		s.close()
-		for _, block := range strings.Split(s.rawBytes(), "\n\n") {
-			for _, line := range strings.Split(block, "\n") {
-				switch {
-				case line == "", line == ": ping", strings.HasPrefix(line, "id: "):
-				case strings.HasPrefix(line, "event: "):
-					assert.Contains(t, []string{"event: changed", "event: revoked"}, line, "akış %d", i)
-				case strings.HasPrefix(line, "data: "):
-					assert.Regexp(t, eventDataSchema, strings.TrimPrefix(line, "data: "), "akış %d", i)
-				default:
-					t.Errorf("akış %d: beklenmeyen satır %q", i, line)
-				}
-			}
-		}
+		assertEventSchema(t, s, i)
 	}
 	hs.close()
 	require.Eventually(t, func() bool { return e.hub.Streams() == 0 }, 2*time.Second, 10*time.Millisecond,
 		"kopan istemcilerin aboneliği kaldırılmalı")
+}
+
+// assertEventSchema kapalı akışın her satırının PC §5.3 L5 şemasına uyduğunu doğrular.
+func assertEventSchema(t *testing.T, s *sseStream, i int) {
+	t.Helper()
+	for _, line := range strings.Split(s.rawBytes(), "\n") {
+		switch {
+		case line == "", line == ": ping", strings.HasPrefix(line, "id: "):
+		case strings.HasPrefix(line, "event: "):
+			assert.Contains(t, []string{"event: changed", "event: revoked"}, line, "akış %d", i)
+		case strings.HasPrefix(line, "data: "):
+			assert.Regexp(t, eventDataSchema, strings.TrimPrefix(line, "data: "), "akış %d", i)
+		default:
+			t.Errorf("akış %d: beklenmeyen satır %q", i, line)
+		}
+	}
+}
+
+// PC §5.3 L5 açık giriş modunda + Faz 4.5 kabulü: oyuncular PIN + adla girer, host lobide bir grubu
+// çıkarır (cihazına `revoked`), oyun tek etapta biter ve PIN geçersizleşir.
+func TestSSEOpenModeFlowNoLeak(t *testing.T) {
+	e := newSSEEnv(t, realtime.Config{})
+	pin, err := services.GeneratePIN()
+	require.NoError(t, err)
+	require.NoError(t, testDB.Model(&models.Game{}).Where("id = ?", e.gm.ID).
+		Updates(map[string]any{"join_mode": models.JoinOpen, "pin": pin}).Error)
+	host := e.hostLogin()
+	g := e.startGame(host)
+	disp := e.displayKey(host)
+
+	joinOpen := func(name string) (string, string) {
+		d := data(t, e.call(http.MethodPost, "/play/join", "", obj{"pin": pin, "team_name": name}), http.StatusCreated)
+		return d["player_token"].(string), d["team"].(obj)["id"].(string)
+	}
+	p1, _ := joinOpen("Kartallar")
+	p2, _ := joinOpen("Şahinler")
+	gone, goneTeam := joinOpen("Davetsiz")
+	errCode(t, e.call(http.MethodPost, "/play/join", "", obj{"pin": pin, "team_name": "kartallar"}), http.StatusConflict, "team_name_taken")
+
+	ds := e.open("/display/events", disp)
+	ps := []*sseStream{e.open("/play/events", p1), e.open("/play/events", p2)}
+	gs := e.open("/play/events", gone)
+	publics := append([]*sseStream{ds}, ps...)
+	catchUp := func(state obj) {
+		t.Helper()
+		for _, s := range publics {
+			s.waitV(revOf(state), 3*time.Second)
+		}
+	}
+
+	// Host lobide grubu çıkarır: cihazın akışı revoked ile kapanır, belirteci geçersizdir.
+	data(t, e.call(http.MethodDelete, "/host/game/teams/"+goneTeam, host, nil), http.StatusOK)
+	evs := gs.waitClosed(3 * time.Second)
+	require.NotEmpty(t, evs)
+	assert.Equal(t, realtime.KindRevoked, evs[len(evs)-1].Name)
+	errCode(t, e.call(http.MethodGet, "/play/state", gone, nil), http.StatusUnauthorized, "unauthorized")
+	for _, tm := range data(t, e.call(http.MethodGet, "/display/state", disp, nil), http.StatusOK)["teams"].([]any) {
+		assert.NotEqual(t, goneTeam, tm.(obj)["id"], "çıkarılan grup listede kalmamalı")
+	}
+
+	st := g.act("show_question", nil)
+	catchUp(st)
+	st = g.act("start_timer", nil)
+	catchUp(st)
+	correct, wrong, sq := g.correctOption(st), g.wrongOption(st), g.sqID(st)
+	data(t, e.answer(p1, sq, correct, uuid.NewString()), http.StatusCreated)
+	data(t, e.answer(p2, sq, wrong, uuid.NewString()), http.StatusCreated)
+	st = g.act("close", nil)
+	catchUp(st)
+	forbidden := []string{correct, "is_correct", "correct_option_id", "explanation", e.expl[e.qs[0].ID], "SORU-METNI", "QUESTION-TEXT", "Şık", pin}
+	for i, s := range publics {
+		for _, f := range forbidden {
+			assert.NotContains(t, s.rawBytes(), f, "akış %d", i)
+		}
+	}
+	catchUp(g.act("reveal", nil))
+	catchUp(g.act("show_scoreboard", nil))
+	catchUp(g.act("end_stage", nil))
+	fin := g.act("finalize", nil)
+	assert.Equal(t, "finished", fin["session"].(obj)["status"])
+	catchUp(fin)
+
+	// Tek etap: oyun biter, PIN boşalır.
+	var gm models.Game
+	require.NoError(t, testDB.First(&gm, "id = ?", e.gm.ID).Error)
+	assert.Equal(t, models.GameFinished, gm.Status)
+	assert.Nil(t, gm.PIN)
+	errCode(t, e.call(http.MethodPost, "/play/pin", "", obj{"pin": pin}), http.StatusNotFound, "invalid_pin")
+
+	for i, s := range append(publics, gs) {
+		s.close()
+		assertEventSchema(t, s, i)
+	}
 }
 
 func TestSSEInitialChangedCarriesOpenSessionRev(t *testing.T) {

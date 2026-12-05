@@ -87,9 +87,14 @@ func (w *world) seedGame(quiz models.Quiz) {
 	w.t.Helper()
 	w.quiz = quiz
 	w.create(&w.quiz)
-	w.gm = models.Game{QuizID: w.quiz.ID, JoinMode: models.JoinTeams, Status: models.GameOpen, Title: quiz.Title,
+	w.gm = models.Game{QuizID: w.quiz.ID, JoinMode: quiz.DefaultJoinMode, Status: models.GameOpen, Title: quiz.Title,
 		ContentLocales: quiz.ContentLocales, DefaultLocale: quiz.DefaultLocale, AnswerMode: quiz.AnswerMode,
 		PlayersEnabled: quiz.PlayersEnabled, ThemeID: quiz.ThemeID, StartedAt: time.Now().UTC()}
+	if quiz.DefaultJoinMode == models.JoinOpen {
+		pin, err := services.GeneratePIN()
+		require.NoError(w.t, err)
+		w.gm.PIN = &pin
+	}
 	w.create(&w.gm)
 	w.stage = models.GameStage{GameID: w.gm.ID, Position: 0, Title: models.LocalizedText{"tr": "Etap 1"}}
 	w.create(&w.stage)

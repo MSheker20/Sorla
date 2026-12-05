@@ -6,6 +6,15 @@
 
 ---
 
+## 2026-12-05 — Faz 4.5 P6: Uçtan uca doğrulama
+
+**Backend (opus):** kabul kriterleri testlerle eşlendi; eksikler eklendi: açık giriş modunda L1–L4/L7 (`TestLeakOpenMode`, `open_mode` izin listesi), ortak denetleyicide açık L2b taraması, açık modda SSE (L5) + host'un lobide grup çıkarması, L8 rota kapsamı tüm play/display yöntemlerine genişletildi (`TestLeakEntryBodies`), IP başına 60 istek/dk ve 10 dk kilit bitişi, sistem geneli uyarı logu, display biletinin 5 dk ömrü, bir kumandanın diğerini çıkarması, `math/rand` yasağı. **Düzeltme (ana oturum):** sistem geneli PIN uyarısı 300. hatada yazılıyordu; PC "300'ün üstü" der → eşik 301, test sınırı tam denetler.
+**E2E (sonnet):** `seed-competition.ts` → `seed.ts` (yalnız yönetici); yeni/yeniden yazılan: `full-flow` (hazır gruplar, CSV 20 soru, 4 grup, 2 etap; 5 soru oynanır), `open-join`, `dual-controller`, `display-layout` (1080p/4K QR oranı, dikey/yatay/16 px görsel kutusu; sınır kutusu denetimi, ekran görüntüsü karşılaştırması yok), `leak` (L9: play DOM, `/api/v1/play/*` gövdeleri ve SSE), `a11y-keyboard` (`?` dört ekranda, yalnız klavyeyle stüdyo → host → display → stüdyo), `a11y` (axe), `reconnect`. Axe'ın bulduğu iki ciddi `label-content-name-mismatch` düzeltildi (soru şeridi düğmesi, tema şablonu düğmesi).
+**Doğrulama (ana oturumda):** e2e 14/14, Vitest 465, tsc, lint, `go test -race -p 1 ./...`, gofmt, vet.
+**Açık konular:** display bağlanınca backend olay göndermiyor; host'taki "Ekran bağlı" çipi bir sonraki durum çekiminde güncellenir. İstemcinin iptal ettiği istekler (`context canceled`) 500 + ERROR olarak loglanıyor (gürültü). Stüdyo kısayolları `N`, `P`, `/` haritada var, bağlı değil. Faz 4 performans bütçeleri yeni ekranlarda yeniden ölçülmedi.
+
+---
+
 ## 2026-12-05 — Faz 4.5 P5: Display bileti, play PIN girişi, tema galerisi
 
 **Yapılanlar:** Display `/display#t=` biletini `POST /display/claim` ile tüketir (hash istekten önce silinir; kendi `sessionStorage`'ındaki host/admin oturumları önce temizlenir); eski `#k=` anahtar yolu ve `displayConnect` silindi. Lobi: açık girişte büyük PIN + `join.url` QR kartı (20 rem, ≤ %30 genişlik, ≤ %45 yükseklik), lobi dışında PIN çipi; soru görseli ≤ %40 yükseklik kutusunda. Şık etiketi play ile ortak `components/OptionTile` + `optionPos` (harf + renk + şekil). Play: PIN → grup adı → katıl ya da grup kodu; `#p=`/`#c=` QR bağlantıları; `team_name_taken`, `invalid_pin`, 429 `Retry-After` mesajı; `PlayQuestion`/`PlayOption` tiplerinde metin/medya alanı yok. Stüdyo tema galerisi: 8 şablon (Kâğıt, Mürekkep, Kara tahta, Defter, Kum, Gece, Nane, Tuğla), temel ayarlar + "Gelişmiş". `?` haritası display ve play'de.

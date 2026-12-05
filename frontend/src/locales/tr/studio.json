@@ -460,7 +460,7 @@
     },
     "templates": "Hazır şablonlar",
     "templates_help": "Bir şablon seçin; renkleri yeni bir temaya kopyalanır, şablonun kendisi değişmez.",
-    "template_use": "Şablonu kullan: {{name}}",
+    "template_use": "Yeni tema, şablon: {{name}}",
     "template_card": "Önizleme: {{name}}",
     "advanced": "Gelişmiş",
     "advanced_help": "Diğer renkler, kontrast raporu ve ses yuvaları.",
@@ -563,7 +563,6 @@
     "save_now": "Şimdi kaydet",
     "settings": "Soru ayarları",
     "delete": "Sil",
-    "strip_item": "{{n}}. soru: {{text}}",
     "incomplete": "Eksik soru",
     "keys_hint": "Alt+↑/↓ soru seç, Alt+Shift+↑/↓ taşı, Ctrl+Enter yeni soru, Ctrl+S kaydet."
   },

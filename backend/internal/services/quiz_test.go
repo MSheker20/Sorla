@@ -5,6 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"go/parser"
+	"go/token"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -431,6 +434,23 @@ func TestGeneratePINRange(t *testing.T) {
 	for _, bad := range []string{"", "12345", "1234567", "012345", strings.Repeat("1", 40)} {
 		_, ok := NormalizePIN(bad)
 		assert.False(t, ok, bad)
+	}
+}
+
+// PC §9.3–§9.4: PIN, grup kodu, belirteç ve biletler crypto/rand ile üretilir; servis paketinde
+// math/rand içe aktarılırsa test kırılır.
+func TestSecretsUseCryptoRand(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	require.NoError(t, err)
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		af, err := parser.ParseFile(token.NewFileSet(), f, nil, parser.ImportsOnly)
+		require.NoError(t, err)
+		for _, imp := range af.Imports {
+			assert.NotContains(t, imp.Path.Value, "math/rand", f)
+		}
 	}
 }
 
@@ -862,6 +882,13 @@ func TestTicketsAndPairing(t *testing.T) {
 		_, err := se.access.PairHost(ctx, bad, "", Client{})
 		require.ErrorIs(t, err, ErrInvalidTicket, bad)
 	}
+
+	// Display bileti 5 dk yaşar.
+	late, err := se.access.CreateTicket(ctx, hp, models.TicketDisplay, "")
+	require.NoError(t, err)
+	se.clock.Advance(5*time.Minute + time.Second)
+	_, err = se.access.ClaimDisplay(ctx, late.Ticket)
+	require.ErrorIs(t, err, ErrInvalidTicket)
 
 	// Display bileti: etiket taşınır; oturum doğrulanır ve iptal edilir.
 	dt, err := se.access.CreateTicket(ctx, hp, models.TicketDisplay, "Salon")

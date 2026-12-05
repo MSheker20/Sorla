@@ -63,6 +63,7 @@ type worldCfg struct {
 	mode       string         // yarışma cevap modu; boşsa players
 	timeLimit  int16          // saniye; 0 ise 20
 	requestLog bool           // middleware.RequestLog zincire eklenir (L7)
+	joinMode   string         // katılım modu; boşsa teams (open: PIN'li, gruplar oyuncu girişiyle oluşur)
 }
 
 // rich zengin dünya: world + sızıntı taramasında kullanılan gizli değerler.
@@ -75,6 +76,7 @@ type rich struct {
 	texts    map[uuid.UUID][]string // soru → soru ve şık metinleri (tüm diller)
 	themeSnd string                 // temanın ses varlığı URL'si (yalnızca display)
 	origName string                 // doğru şık sesinin özgün dosya adı: hiçbir yanıtta geçmemeli
+	lobby    *gameCtx               // açık girişte clients() lobiyi önceden açar (katılım oturum ister)
 }
 
 func mediaURLOf(key string) string { return "/uploads/" + key[:2] + "/" + key }
@@ -105,6 +107,9 @@ func buildRich(t *testing.T, cfg worldCfg) *rich {
 	if cfg.timeLimit == 0 {
 		cfg.timeLimit = 20
 	}
+	if cfg.joinMode == "" {
+		cfg.joinMode = models.JoinTeams
+	}
 	w := &world{t: t, opts: map[uuid.UUID][]models.GameOption{}, expl: map[uuid.UUID]string{}}
 	w.mount(repository.New(testDB), cfg.clock, unlimitedLimiter(), cfg.requestLog)
 	rw := &rich{world: w, secret: map[uuid.UUID][]string{}, urls: map[uuid.UUID][]string{}, audio: map[uuid.UUID][]string{},
@@ -119,7 +124,7 @@ func buildRich(t *testing.T, cfg worldCfg) *rich {
 	w.create(&models.ThemeAsset{ThemeID: theme.ID, Kind: "sound_question", MediaAssetID: sndID})
 
 	w.seedGame(models.Quiz{Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"}, ContentLocales: models.StringArray{"tr", "en"},
-		DefaultLocale: "tr", AnswerMode: cfg.mode, PlayersEnabled: true, ThemeID: &theme.ID, DefaultJoinMode: models.JoinTeams})
+		DefaultLocale: "tr", AnswerMode: cfg.mode, PlayersEnabled: true, ThemeID: &theme.ID, DefaultJoinMode: cfg.joinMode})
 
 	for j := 0; j < 3; j++ {
 		tag := randHex(8)
@@ -161,7 +166,7 @@ func buildRich(t *testing.T, cfg worldCfg) *rich {
 		}
 		w.opts[q.ID] = append([]models.GameOption{correct}, others...)
 	}
-	for i := 0; i < 3; i++ {
+	for i := 0; i < 3 && cfg.joinMode == models.JoinTeams; i++ {
 		lg, _ := w.newMedia("image", "takim.png")
 		w.addTeam(i, models.LocalizedText{"tr": fmt.Sprintf("Grup %d", i+1), "en": fmt.Sprintf("Team %d", i+1)}, &lg)
 	}

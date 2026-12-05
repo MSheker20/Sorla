@@ -2,13 +2,16 @@ package controllers_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path"
 	"sort"
 	"strings"
 	"testing"
 
+	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -22,6 +25,11 @@ type allowlist struct {
 	Play           map[string][]string `json:"play"`
 	PlayPlayersOff map[string][]string `json:"play_players_disabled"`
 	Display        map[string][]string `json:"display"`
+	// OpenMode açık giriş farkı: Remove liste → her durumda düşen, Add liste → durum → eklenen anahtarlar.
+	OpenMode struct {
+		Remove map[string][]string            `json:"remove"`
+		Add    map[string]map[string][]string `json:"add"`
+	} `json:"open_mode"`
 }
 
 func loadAllowlist(t *testing.T) allowlist {
@@ -43,7 +51,29 @@ type leakClients struct {
 
 func (rw *rich) clients() leakClients {
 	host := rw.hostLogin()
-	return leakClients{host: host, display: rw.displayKey(host), players: []string{rw.join(0), rw.join(1), rw.join(2)}}
+	if rw.gm.JoinMode != models.JoinOpen {
+		return leakClients{host: host, display: rw.displayKey(host), players: []string{rw.join(0), rw.join(1), rw.join(2)}}
+	}
+	// Açık giriş: oyun açılışı gibi lobi önce açılır; gruplar PIN + adla oluşur.
+	rw.lobby = rw.startGame(host)
+	cl := leakClients{host: host, display: rw.displayKey(host)}
+	for i := 0; i < 3; i++ {
+		d := data(rw.t, rw.call(http.MethodPost, "/play/join", "", obj{"pin": *rw.gm.PIN, "team_name": fmt.Sprintf("Grup %d", i+1)}), http.StatusCreated)
+		cl.players = append(cl.players, d["player_token"].(string))
+		var tm models.GameTeam
+		require.NoError(rw.t, testDB.First(&tm, "id = ?", d["team"].(obj)["id"]).Error)
+		rw.teams = append(rw.teams, tm)
+	}
+	return cl
+}
+
+// session açık girişte önceden açılmış lobiyi, yoksa yeni oturumu döner.
+func (rw *rich) session(host string) *gameCtx {
+	if g := rw.lobby; g != nil {
+		rw.lobby = nil
+		return g
+	}
+	return rw.startGame(host)
 }
 
 // phase akıştaki bir an: hangi izin listesiyle karşılaştırılacağı ve hangi sorunun içeriğinin
@@ -69,14 +99,29 @@ type leakChecker struct {
 }
 
 func (lc *leakChecker) list(name, key string) []string {
+	var base []string
 	switch name {
 	case "play":
-		return lc.allow.Play[key]
+		base = lc.allow.Play[key]
 	case "play_players_disabled":
-		return lc.allow.PlayPlayersOff[key]
+		base = lc.allow.PlayPlayersOff[key]
 	default:
-		return lc.allow.Display[key]
+		base = lc.allow.Display[key]
 	}
+	if base == nil || lc.rw.gm.JoinMode != models.JoinOpen {
+		return base
+	}
+	drop := map[string]bool{}
+	for _, k := range lc.allow.OpenMode.Remove[name] {
+		drop[k] = true
+	}
+	var out []string
+	for _, k := range base {
+		if !drop[k] {
+			out = append(out, k)
+		}
+	}
+	return append(out, lc.allow.OpenMode.Add[name][key]...)
 }
 
 func diff(got, want []string) (extra, missing []string) {
@@ -156,6 +201,17 @@ func (lc *leakChecker) check(p phase) {
 		lc.compare(p.name+" display", "display", p.dispKey, disp)
 		lc.seenDisp[p.dispKey] = true
 	}
+
+	// L2b: play her durumda (revealed dahil) hiçbir sorunun metnini, pasajını, açıklamasını, şık
+	// metinlerini (her dilde) ve görsel/ses storage_key'lerini almaz.
+	var l2b []string
+	for _, q := range rw.qs {
+		l2b = append(append(l2b, rw.texts[q.ID]...), rw.secret[q.ID]...)
+		for _, u := range rw.urls[q.ID] {
+			l2b = append(l2b, path.Base(u))
+		}
+	}
+	assert.Empty(t, containsAny(play.Body.String(), l2b), "%s play: L2b içerik sızıntısı", p.name)
 
 	for aud, rec := range map[string]*httptest.ResponseRecorder{"play": play, "display": disp} {
 		body := rec.Body.String()
@@ -253,8 +309,10 @@ func runMainLeakFlow(t *testing.T, rw *rich, cl leakClients, check func(phase)) 
 	if check == nil {
 		check = func(phase) {}
 	}
-	check(phase{name: "no_session", playKey: "no_session", playList: "play", dispKey: "no_session", cur: -1})
-	g := rw.startGame(cl.host)
+	if rw.lobby == nil {
+		check(phase{name: "no_session", playKey: "no_session", playList: "play", dispKey: "no_session", cur: -1})
+	}
+	g := rw.session(cl.host)
 	check(phase{name: "lobby", playKey: "lobby", playList: "play", dispKey: "lobby", cur: -1})
 
 	g.act("show_question", nil)
@@ -296,7 +354,7 @@ func runMainLeakFlow(t *testing.T, rw *rich, cl leakClients, check func(phase)) 
 // runPlayersOffFlow players_enabled=false (host modu) akışı ve abort.
 func runPlayersOffFlow(t *testing.T, rw *rich, cl leakClients, check func(phase)) {
 	t.Helper()
-	g := rw.startGame(cl.host)
+	g := rw.session(cl.host)
 	g.act("set_players_enabled", obj{"enabled": false})
 	check(phase{name: "players_off lobby", playKey: "lobby", playList: "play_players_disabled", dispKey: "lobby", cur: -1})
 	g.act("show_question", nil)

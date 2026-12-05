@@ -2,7 +2,7 @@
 
 > Referans: [CLAUDE.md](./CLAUDE.md), [docs/PROJECT_CONTEXT.md](./docs/PROJECT_CONTEXT.md) (teknik şartname, kısaca PC; bölümlere başlıkla atıf yapılır; "Açık Sorular" S-tablosu karar kaynağıdır), [docs/CODING_RULES.md](./docs/CODING_RULES.md), [docs/DESIGN.md](./docs/DESIGN.md), [docs/DEPLOY.md](./docs/DEPLOY.md).
 > İlerledikçe kutucukları `[x]` yap. Her fazın sonunda **Kabul kriterleri** sağlanmadan sonraki faza geçme (Faz 3 ve Faz 4, bağımlılıkları izin verdiği ölçüde Faz 2 ile örtüşebilir; bkz. bağımlılık satırları).
-> Durum (2026-12-05): **Faz 0, 1, 3 ve 4 tamamlandı; Faz 2'nin bir kabul kriteri Faz 4.5'e devredildi.** Sıradaki: **Faz 4.5 — Yeniden tasarım** (P1–P5 bitti; P6 bekliyor). İlk sürüm = Faz 1–5 (Faz 4.5 dahil); Faz 6 sonrasıdır (PC başlığıyla aynı).
+> Durum (2026-12-05): **Faz 0, 1, 3 ve 4 tamamlandı; Faz 2'nin bir kabul kriteri Faz 4.5'e devredildi.** Sıradaki: **Faz 4.5 — Yeniden tasarım** (P1–P6 bitti; kalan: P4 kalanı ve performans bütçesi ölçümü). İlk sürüm = Faz 1–5 (Faz 4.5 dahil); Faz 6 sonrasıdır (PC başlığıyla aynı).
 > Model önerileri CLAUDE.md "Çalışma düzeni" bölümüne göredir: **opus** mimari/eşzamanlılık/güvenlik, **sonnet** standart uygulama/ekran/test/doküman, **haiku** mekanik işler.
 
 ```mermaid
@@ -235,20 +235,20 @@ flowchart LR
 - [x] **P4 — Host:** `/host/:gameId` duyarlı arayüz (bilgisayar + telefon), "Ekranı aç" (eşzamanlı `window.open` + display bileti, engellenince bağlantı/kopyala), "Telefonu bağla" QR diyaloğu ve `/host/pair`, bağlı kumanda/ekran göstergeleri ve çıkarma, çakışmada bilgi notu (hata ekranı yok), açık giriş lobisinde grup listesi ve "Çıkar", tüm ekranlarda `?` ile açılan tek kısayol haritası
 - [ ] **P4 kalanı:** host'ta hazır grup modu etap grubu düzenleme/çekme ("Eylemler" menüsü), host kısayolları `D`, `M`, `Z`, `1–9`/`A–F`, `Delete` (haritada var, bağlı değil)
 - [x] **P5 — Tema ve display:** tema galerisi (hazır şablonlar S1–S3 ve K4–K6'yı birim testle geçer) + birkaç ayar + "Gelişmiş"; display lobisinde sabit 20 rem QR kartı (≤ %30 genişlik, ≤ %45 yükseklik) ve açık girişte PIN, lobi dışında PIN çipi; soru görseli sabit kutuda (`object-fit: contain`, ≤ %40 yükseklik); şık etiketlerinde harf + renk + şekil; play'de harf düğmeleri, PIN → grup adı ve kod akışları, "Ekrana bakın"
-- [ ] **P6 — Uçtan uca doğrulama:** iki mod için e2e, sızıntı testleri, hız sınırı testleri, çift kumanda testi; ardından Faz 5
-- [ ] Testler: L1–L9 ve L2b (play yanıt ve SSE gövdelerinde soru/şık metni yok; doğru cevap `revealed` öncesi play/display'e gitmez), anlık kopya (oyun açıldıktan sonra quiz düzenlemesi oyunu değiştirmez), PIN benzersizliği ve oyun bitince PIN'in boşalması, bilet tek kullanımı ve ömrü, `version_conflict`/`applied: false` iki kumanda yarışı (E8), tek yönetici kısıtı, rol matrisi (`TestEveryRouteDeclaresAuth`) yeni uçlarla
-- [ ] Dokümanlar: CLAUDE.md "Karar özeti" ve "Kritik kurallar" yeni modele göre güncellenir (host PIN'i, çoklu yönetici, prova = clone, "Yarışma → etaplar" ifadeleri); DEVLOG girdisi
+- [x] **P6 — Uçtan uca doğrulama:** iki mod için e2e, sızıntı testleri, hız sınırı testleri, çift kumanda testi; ardından Faz 5
+- [x] Testler: L1–L9 ve L2b (play yanıt ve SSE gövdelerinde soru/şık metni yok; doğru cevap `revealed` öncesi play/display'e gitmez), anlık kopya (oyun açıldıktan sonra quiz düzenlemesi oyunu değiştirmez), PIN benzersizliği ve oyun bitince PIN'in boşalması, bilet tek kullanımı ve ömrü, `version_conflict`/`applied: false` iki kumanda yarışı (E8), tek yönetici kısıtı, rol matrisi (`TestEveryRouteDeclaresAuth`) yeni uçlarla
+- [x] Dokümanlar: CLAUDE.md "Karar özeti" ve "Kritik kurallar" yeni modele göre güncellenir (host PIN'i, çoklu yönetici, prova = clone, "Yarışma → etaplar" ifadeleri); DEVLOG girdisi
 
 **Kabul kriterleri**
-- [ ] **Hazır gruplar:** tek yönetici sıfırdan quiz kurar, CSV ile 20 soru yükler, 4 hazır grup ve 2 etaplı plan (ilk 2 grup finale) ile oyunu açar ve baştan sona oynatır (e2e)
-- [ ] **Açık giriş:** oyuncular display QR'ı ya da PIN ile girip grup adı yazar; aynı ad ikinci kez reddedilir (`team_name_taken`); host lobide bir grubu çıkarır; oyun tek etapta biter; oyun bitince PIN geçersizdir (e2e)
-- [ ] **Sızıntı:** L1–L9 ve L2b yeşil; play hiçbir yanıtta, SSE olayında ya da logda soru/şık metni almaz; doğru cevap `reveal` öncesi play/display'e gitmez
-- [ ] **PIN koruması:** IP başına dakikada 60 istek sınırı ve 10 dakikada 50 hatalı denemede 10 dakika kilit testle doğrulanır (429); sistem genelinde dakikada 300 hatalı deneme üstü uyarı logu yazılır; PIN `crypto/rand` ile üretilir
-- [ ] **Çift kumanda:** bilgisayar ve eşleşmiş telefon aynı oyunu aynı anda yönetir; aynı eylem iki cihazdan gelince ikincisi hata ekranı değil "Zaten yapıldı" notu görür; eşleştirme QR'ı tek kullanımlıktır ve 2 dk sonra geçersizdir; bir cihaz diğerini çıkarabilir
-- [ ] **Ekranı aç:** host "Ekranı aç" (W) ile display'i anahtar girmeden ikinci pencerede açar; display penceresinin `sessionStorage`'ında host token'ı kalmaz; bilet ikinci kez kullanılamaz
-- [ ] **Display düzeni:** lobide QR kartı 1080p ve 4K'da aynı oranda (≤ %30 genişlik, ≤ %45 yükseklik); dikey, yatay ve çok küçük görsel sabit kutuda taşmadan gösterilir (Playwright ekran görüntüsü)
-- [ ] **Klavye:** her ekranda `?` aynı haritayı açar; stüdyo → host → display → stüdyo geçişleri yalnız klavyeyle yapılır
-- [ ] **Tek yönetici:** ikinci yönetici oluşturulamaz (veritabanı kısıtı + uç yok); `cmd/seed -reset-admin-password` şifreyi sıfırlar
+- [x] **Hazır gruplar:** tek yönetici sıfırdan quiz kurar, CSV ile 20 soru yükler, 4 hazır grup ve 2 etaplı plan (ilk 2 grup finale) ile oyunu açar ve baştan sona oynatır (e2e)
+- [x] **Açık giriş:** oyuncular display QR'ı ya da PIN ile girip grup adı yazar; aynı ad ikinci kez reddedilir (`team_name_taken`); host lobide bir grubu çıkarır; oyun tek etapta biter; oyun bitince PIN geçersizdir (e2e)
+- [x] **Sızıntı:** L1–L9 ve L2b yeşil; play hiçbir yanıtta, SSE olayında ya da logda soru/şık metni almaz; doğru cevap `reveal` öncesi play/display'e gitmez
+- [x] **PIN koruması:** IP başına dakikada 60 istek sınırı ve 10 dakikada 50 hatalı denemede 10 dakika kilit testle doğrulanır (429); sistem genelinde dakikada 300 hatalı deneme üstü uyarı logu yazılır; PIN `crypto/rand` ile üretilir
+- [x] **Çift kumanda:** bilgisayar ve eşleşmiş telefon aynı oyunu aynı anda yönetir; aynı eylem iki cihazdan gelince ikincisi hata ekranı değil "Zaten yapıldı" notu görür; eşleştirme QR'ı tek kullanımlıktır ve 2 dk sonra geçersizdir; bir cihaz diğerini çıkarabilir
+- [x] **Ekranı aç:** host "Ekranı aç" (W) ile display'i anahtar girmeden ikinci pencerede açar; display penceresinin `sessionStorage`'ında host token'ı kalmaz; bilet ikinci kez kullanılamaz
+- [x] **Display düzeni:** lobide QR kartı 1080p ve 4K'da aynı oranda (≤ %30 genişlik, ≤ %45 yükseklik); dikey, yatay ve çok küçük görsel sabit kutuda taşmadan gösterilir (Playwright ekran görüntüsü)
+- [x] **Klavye:** her ekranda `?` aynı haritayı açar; stüdyo → host → display → stüdyo geçişleri yalnız klavyeyle yapılır
+- [x] **Tek yönetici:** ikinci yönetici oluşturulamaz (veritabanı kısıtı + uç yok); `cmd/seed -reset-admin-password` şifreyi sıfırlar
 - [ ] TR/EN anahtar eşitliği, axe (ciddi/kritik ihlal yok) ve Faz 4 performans bütçeleri yeni ekranlarda korunur
 
 **Bağımlılık:** Faz 4. P2 → (P3, P4, P5 paralel) → P6. **Tahmini risk:** yüksek (şema yeniden kurulumu, sızıntı yüzeyinin yeniden doğrulanması, açık giriş kaba kuvvet yüzeyi, iki kumanda eşzamanlılığı).

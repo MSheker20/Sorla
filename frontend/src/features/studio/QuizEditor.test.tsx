@@ -75,7 +75,7 @@ describe('quiz editörü', () => {
     const user = userEvent.setup()
     renderStudio(URL)
     await user.type(await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)'), '!')
-    await user.click(screen.getByRole('button', { name: /2\. soru: Nehir\?/ }))
+    await user.click(screen.getByRole('button', { name: /^2\s*Nehir\?/ }))
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'PUT' && c.path === '/questions/q1')).toBe(true)
     })

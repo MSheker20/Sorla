@@ -5,7 +5,8 @@
   "Senaryo (leak_allowlist_test.go): tum opsiyonel icerik dolu (pasaj, gorsel, soru/sik sesi, tema logo + sound_question, grup logolari);",
   "answering'de grup 1 dogru, grup 2 yanlis cevaplar, grup 3 cevaplamaz; play istemcisi grup 1'dir. players_disabled senaryosunda host grup 1 adina dogru cevap girer.",
   "Yeni alan eklemek bu dosyayi bilincli olarak guncellemeyi gerektirir; listede olmayan her anahtar test hatasidir.",
-  "Etap (stage) nesnesi ve session.time_limit_ms (sure halkasi orani) sizinti degildir: etap adi/sirasi/ilerleme kurali dogru cevaba dair bilgi tasimaz. Play yalniz stage.name/ordinal/stage_count alir."
+  "Etap (stage) nesnesi ve session.time_limit_ms (sure halkasi orani) sizinti degildir: etap adi/sirasi/ilerleme kurali dogru cevaba dair bilgi tasimaz. Play yalniz stage.name/ordinal/stage_count alir.",
+  "open_mode: acik giris (join_mode=open) farki. remove: her durumda yanitta olmayan anahtarlar (acik giris gruplarinin logosu yok); add: duruma gore eklenen anahtarlar (display PIN/QR karti; oyun bitince PIN silinir, finished'da yok)."
  ],
  "play": {
   "no_session": [
@@ -1578,5 +1579,67 @@
    "theme.colors.bg",
    "theme.font_family"
   ]
+ },
+ "open_mode": {
+  "remove": {
+   "play": [
+    "team.logo_url"
+   ],
+   "play_players_disabled": [
+    "team.logo_url"
+   ],
+   "display": [
+    "teams[].logo_url"
+   ]
+  },
+  "add": {
+   "display": {
+    "lobby": [
+     "join",
+     "join.pin",
+     "join.url"
+    ],
+    "question_shown": [
+     "join",
+     "join.pin",
+     "join.url"
+    ],
+    "answering": [
+     "join",
+     "join.pin",
+     "join.url"
+    ],
+    "paused": [
+     "join",
+     "join.pin",
+     "join.url"
+    ],
+    "locked": [
+     "join",
+     "join.pin",
+     "join.url"
+    ],
+    "revealed": [
+     "join",
+     "join.pin",
+     "join.url"
+    ],
+    "scoreboard": [
+     "join",
+     "join.pin",
+     "join.url"
+    ],
+    "stage_results": [
+     "join",
+     "join.pin",
+     "join.url"
+    ],
+    "aborted": [
+     "join",
+     "join.pin",
+     "join.url"
+    ]
+   }
+  }
  }
 }

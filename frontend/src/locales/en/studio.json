@@ -460,7 +460,7 @@
     },
     "templates": "Ready-made templates",
     "templates_help": "Pick a template; its colors are copied into a new theme and the template itself never changes.",
-    "template_use": "Use template: {{name}}",
+    "template_use": "New theme from template: {{name}}",
     "template_card": "Preview: {{name}}",
     "advanced": "Advanced",
     "advanced_help": "Other colors, the contrast report and sound slots.",
@@ -563,7 +563,6 @@
     "save_now": "Save now",
     "settings": "Question settings",
     "delete": "Delete",
-    "strip_item": "Question {{n}}: {{text}}",
     "incomplete": "Incomplete question",
     "keys_hint": "Alt+↑/↓ select, Alt+Shift+↑/↓ move, Ctrl+Enter new question, Ctrl+S save."
   },

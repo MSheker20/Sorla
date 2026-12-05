@@ -11,6 +11,8 @@ export const API_ENV = {
   APP_ENV: 'development',
   JWT_SECRET: TEST_JWT_SECRET,
   PORT: API_PORT,
+  // Bilet ve katılım adreslerinin kökü: vite adresi (aksi halde API'nin kendi adresi kullanılır).
+  PUBLIC_ORIGIN: BASE_URL,
 }
 
 // Yalnızca bu test veritabanındaki yerel yönetici (stüdyo taramaları için); gerçek bir hesap değildir.

@@ -1,18 +1,32 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
-import { freshSeed, newScreen } from './helpers.ts'
+import { E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } from './env.ts'
+import {
+  API,
+  adminToken,
+  bearer,
+  createQuiz,
+  enterHost,
+  importQuestions,
+  joinWithPin,
+  newScreen,
+  readEnvelope,
+  setupGame,
+  uniq,
+} from './helpers.ts'
 
-// Host akışı yalnızca klavyeyle tamamlanır (ROADMAP Faz 4 kabul): fare yok, Tab ile odaklanıp Enter/Space ile etkinleştirme.
+// ROADMAP Faz 4.5 kabul "Klavye": her ekranda `?` aynı haritayı açar; stüdyo → host → display → stüdyo
+// geçişleri yalnız klavyeyle yapılır. Host akışı da yalnız klavyeyle tamamlanır (Faz 4 kabulü).
 
 /** Tab ile verilen adlı düğmeye ulaşır (en çok `max` basış); ulaşılamazsa test başarısız olur. */
-async function tabTo(page: Page, name: string, max = 60): Promise<void> {
-  const target = page.getByRole('button', { name, exact: true })
+async function tabTo(page: Page, name: string | RegExp, max = 80): Promise<void> {
+  const target = page.getByRole('button', { name, exact: typeof name === 'string' })
   for (let i = 0; i < max; i++) {
     // Düğme DOM'da yokken evaluate eylem zaman aşımı boyunca bekler; önce varlığı denetlenir.
-    if ((await target.count()) > 0 && (await target.evaluate((el) => el === document.activeElement).catch(() => false))) return
+    if ((await target.count()) > 0 && (await target.first().evaluate((el) => el === document.activeElement).catch(() => false))) return
     await page.keyboard.press('Tab')
   }
-  throw new Error(`"${name}" düğmesine Tab ile ulaşılamadı`)
+  throw new Error(`"${String(name)}" düğmesine Tab ile ulaşılamadı`)
 }
 
 async function press(page: Page, name: string): Promise<void> {
@@ -20,47 +34,142 @@ async function press(page: Page, name: string): Promise<void> {
   await page.keyboard.press('Enter')
 }
 
-test('host akışı yalnızca klavyeyle tamamlanır', async ({ browser }) => {
-  const { competitionId, pin } = freshSeed()
-  const ctx = await newScreen(browser)
-  const host = await ctx.newPage()
+async function holdRevealByKeyboard(page: Page): Promise<void> {
+  await tabTo(page, 'Reveal answer (hold)')
+  await page.keyboard.down('Space')
+  await expect(page.getByRole('heading', { name: 'Answer revealed' })).toBeVisible()
+  await page.keyboard.up('Space')
+}
+
+/** `?` ile açılan harita: grup başlıkları ve satırlar (sıradan bağımsız) döner; Esc ile kapatır. */
+async function shortcutMap(page: Page): Promise<string[]> {
+  await page.keyboard.press('?')
+  const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await expect(dialog).toBeVisible()
+  const rows = await dialog.locator('dl > div').allTextContents()
+  const groups = await dialog.locator('summary').allTextContents()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  return [...groups, ...rows].sort()
+}
+
+test('? her ekranda aynı kısayol haritasını açar (stüdyo, host, display, play)', async ({ browser, request }) => {
+  const game = await setupGame(request, { questions: 1, mode: 'open' })
+  const ctxs: BrowserContext[] = []
+  const screen = async (): Promise<Page> => {
+    const c = await newScreen(browser)
+    ctxs.push(c)
+    return c.newPage()
+  }
   try {
-    await host.goto(`/host/${competitionId}`)
-    await host.getByLabel('Host PIN').focus()
-    await host.keyboard.type(pin)
-    await host.keyboard.press('Enter') // form gönderimi
-    await expect(host.getByRole('heading', { name: 'Pick a stage' })).toBeVisible()
+    const token = await adminToken(request)
+    const studio = await screen()
+    await studio.goto('/')
+    await studio.evaluate((t) => {
+      sessionStorage.setItem('sorla.session.admin', JSON.stringify({ token: t, gameId: null }))
+    }, token)
+    await studio.goto('/studio')
+    await expect(studio.getByRole('heading', { name: 'Quizzes' })).toBeVisible()
 
-    await press(host, 'Open session')
+    const host = await screen()
+    await enterHost(host, game)
     await expect(host.getByRole('heading', { name: 'Lobby' })).toBeVisible()
-    await press(host, 'Show question')
-    await expect(host.getByRole('heading', { name: 'Question ready' })).toBeVisible()
-    await press(host, 'Start timer')
-    await expect(host.getByRole('heading', { name: 'Timer running' })).toBeVisible()
-    await press(host, 'Lock')
-    await expect(host.getByRole('heading', { name: 'Locked' })).toBeVisible()
 
-    // Cevabı aç: basılı tutma düğmesi klavyede Space basılı tutularak çalışır.
-    await tabTo(host, 'Reveal answer (hold)')
-    await host.keyboard.down('Space')
-    await expect(host.getByRole('heading', { name: 'Answer revealed' })).toBeVisible()
-    await host.keyboard.up('Space')
+    const ticket = await readEnvelope<{ display_url: string }>(
+      await request.post(`${API}/host/display-tickets`, { headers: bearer(game.hostToken), data: {} }),
+    )
+    const display = await screen()
+    await display.goto(ticket.body.data?.display_url ?? '')
+    await expect(display.getByTestId('game-pin')).toBeVisible()
 
-    await press(host, 'Scoreboard')
-    await press(host, 'Show question')
-    await press(host, 'Start timer')
-    await press(host, 'Lock')
-    await tabTo(host, 'Reveal answer (hold)')
-    await host.keyboard.down('Space')
-    await expect(host.getByRole('heading', { name: 'Answer revealed' })).toBeVisible()
-    await host.keyboard.up('Space')
-    await press(host, 'Scoreboard')
-    await press(host, 'End stage')
-    await expect(host.getByRole('heading', { name: 'Stage results' })).toBeVisible()
-    await press(host, 'Finalize stage')
-    await press(host, 'Yes, continue')
-    await expect(host.getByRole('listitem').filter({ hasText: '1. Etap' })).toContainText('Completed')
+    const play = await screen()
+    await joinWithPin(play, game.pin ?? '', 'Keys Team')
+    await expect(play.getByText('Waiting for a question')).toBeVisible()
+
+    const maps = {
+      studio: await shortcutMap(studio),
+      host: await shortcutMap(host),
+      display: await shortcutMap(display),
+      play: await shortcutMap(play),
+    }
+    expect(maps.studio.length).toBeGreaterThan(10)
+    expect(maps.host).toEqual(maps.studio)
+    expect(maps.display).toEqual(maps.studio)
+    expect(maps.play).toEqual(maps.studio)
+  } finally {
+    await Promise.all(ctxs.map((c) => c.close()))
+  }
+})
+
+test('stüdyo → host → display → stüdyo yalnızca klavyeyle', async ({ browser, request }) => {
+  const title = `Keyboard ${uniq()}`
+  const quizId = await createQuiz(request, title)
+  await importQuestions(request, quizId, 2)
+  const ctx = await newScreen(browser)
+  const studio = await ctx.newPage()
+  try {
+    // Giriş: odak e-postada, yazıp Tab/Enter.
+    await studio.goto('/studio')
+    await studio.getByLabel('Email').focus()
+    await studio.keyboard.type(E2E_ADMIN_EMAIL)
+    await studio.keyboard.press('Tab')
+    await studio.keyboard.type(E2E_ADMIN_PASSWORD)
+    await studio.keyboard.press('Enter')
+    await expect(studio.getByRole('heading', { name: 'Quizzes' })).toBeVisible()
+
+    // Stüdyo → host: kartın "Oyna" düğmesi, diyalogda "Başlat".
+    await tabTo(studio, `Play: ${title}`)
+    await studio.keyboard.press('Enter')
+    await expect(studio.getByRole('dialog')).toBeVisible()
+    await tabTo(studio, 'Start')
+    await studio.keyboard.press('Enter')
+    await expect(studio.getByRole('heading', { name: 'Lobby' })).toBeVisible()
+    await expect(studio).toHaveURL(/\/host\//)
+
+    // Host → display: W kısayolu ikinci pencereyi açar; orada ? haritayı açıp kapatır.
+    const [display] = await Promise.all([ctx.waitForEvent('page'), studio.keyboard.press('w')])
+    await expect(display.getByRole('heading', { name: 'The competition has not started yet' }).or(display.getByTestId('game-pin'))).toBeVisible()
+    await display.keyboard.press('?')
+    await expect(display.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
+    await display.keyboard.press('Escape')
+    await expect(display.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeHidden()
+
+    // Display → stüdyo: host penceresine dönülür, Alt+S stüdyoya götürür.
+    await studio.bringToFront()
+    await studio.keyboard.press('Alt+s')
+    await expect(studio).toHaveURL(/\/studio/)
+    await expect(studio.getByRole('heading', { name: 'Quizzes' })).toBeVisible()
   } finally {
     await ctx.close()
   }
 })
+
+test('host akışı yalnızca klavyeyle tamamlanır', async ({ browser, request }) => {
+  const game = await setupGame(request, { questions: 2, mode: 'teams', teams: ['Keys A', 'Keys B'] })
+  const ctx = await newScreen(browser)
+  const host = await ctx.newPage()
+  try {
+    await enterHost(host, game)
+    await expect(host.getByRole('heading', { name: 'Lobby' })).toBeVisible()
+
+    for (const q of [1, 2]) {
+      await press(host, 'Show question')
+      await expect(host.getByRole('heading', { name: 'Question ready' })).toBeVisible()
+      await press(host, 'Start timer')
+      await expect(host.getByRole('heading', { name: 'Timer running' })).toBeVisible()
+      await press(host, 'Lock')
+      await expect(host.getByRole('heading', { name: 'Locked' })).toBeVisible()
+      await holdRevealByKeyboard(host)
+      await press(host, 'Scoreboard')
+      if (q === 1) await expect(host.getByRole('button', { name: 'Show question', exact: true })).toBeVisible()
+    }
+    await press(host, 'End stage')
+    await expect(host.getByRole('heading', { name: 'Stage results' })).toBeVisible()
+    await press(host, 'Finalize stage')
+    await press(host, 'Yes, continue')
+    await expect(host.getByRole('listitem').filter({ hasText: 'Completed' })).toBeVisible()
+  } finally {
+    await ctx.close()
+  }
+})
+

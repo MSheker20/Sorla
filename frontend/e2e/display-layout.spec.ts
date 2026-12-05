@@ -1,0 +1,101 @@
+import { expect, test, type Page } from '@playwright/test'
+
+import { API, adminToken, bearer, createQuiz, createTeams, hostAct, newScreen, openGame, png, readEnvelope, uniq, uploadImage } from './helpers.ts'
+
+// ROADMAP Faz 4.5 kabul: display düzeni 1080p ve 4K'da aynı oranda; dikey, yatay ve çok küçük görsel taşmaz.
+
+const SIZES = [
+  { name: '1080p', width: 1920, height: 1080 },
+  { name: '4K', width: 3840, height: 2160 },
+] as const
+
+const IMAGES = [
+  { name: 'portrait.png', w: 300, h: 900 },
+  { name: 'landscape.png', w: 1600, h: 300 },
+  { name: 'tiny.png', w: 16, h: 16 },
+] as const
+
+async function box(page: Page, testId: string): Promise<{ x: number; y: number; width: number; height: number }> {
+  const b = await page.getByTestId(testId).boundingBox()
+  if (b === null) throw new Error(`${testId} kutusu yok`)
+  return b
+}
+
+test('display düzeni: QR kartı oranı ve görsel kutusu 1080p/4K', async ({ browser, request }) => {
+  const token = await adminToken(request)
+  const quizId = await createQuiz(request, `Layout ${uniq()}`)
+  for (const [i, img] of IMAGES.entries()) {
+    const assetId = await uploadImage(request, `${uniq()}-${img.name}`, png(img.w, img.h))
+    const res = await request.post(`${API}/quizzes/${quizId}/questions`, {
+      headers: bearer(token),
+      data: {
+        text: { en: `Image question ${String(i + 1)}` },
+        image_asset_id: assetId,
+        options: [
+          { text: { en: 'Yes' }, is_correct: true },
+          { text: { en: 'No' }, is_correct: false },
+        ],
+      },
+    })
+    expect((await readEnvelope(res)).body.success).toBe(true)
+  }
+  const teams = await createTeams(request, quizId, ['Layout A', 'Layout B'])
+  const game = await openGame(request, quizId, { join_mode: 'teams', team_ids: teams.map((t) => t.id) })
+
+  const ticket = await readEnvelope<{ display_url: string }>(
+    await request.post(`${API}/host/display-tickets`, { headers: bearer(game.hostToken), data: {} }),
+  )
+  const ctx = await newScreen(browser, { viewport: { width: 1920, height: 1080 } })
+  const display = await ctx.newPage()
+  try {
+    await display.goto(ticket.body.data?.display_url ?? '')
+
+    // Lobi: QR kartı iki çözünürlükte de ≤ %30 genişlik, ≤ %45 yükseklik ve aynı oran.
+    await expect(display.getByTestId('qr-card')).toBeVisible()
+    const ratios: number[] = []
+    for (const s of SIZES) {
+      await display.setViewportSize({ width: s.width, height: s.height })
+      await expect(display.getByTestId('qr-card')).toBeVisible()
+      await expect.poll(async () => (await box(display, 'qr-card')).width / s.width, { message: `${s.name} genişlik oranı` }).toBeLessThanOrEqual(0.3)
+      const b = await box(display, 'qr-card')
+      expect(b.height / s.height, `${s.name} yükseklik oranı`).toBeLessThanOrEqual(0.45)
+      ratios.push(b.width / s.width)
+    }
+    expect(Math.abs((ratios[0] ?? 0) - (ratios[1] ?? 1))).toBeLessThan(0.03)
+
+    // Görselli sorular: kutu sabit boyutta kalır, görsel kutudan taşmaz.
+    const sizes: { width: number; height: number }[] = []
+    for (const [i, img] of IMAGES.entries()) {
+      if (i > 0) {
+        for (const a of ['start_timer', 'close', 'reveal', 'show_question']) await hostAct(request, game.hostToken, a)
+      } else await hostAct(request, game.hostToken, 'show_question')
+      await expect(display.getByRole('heading', { name: `Image question ${String(i + 1)}` })).toBeVisible()
+      for (const s of SIZES) {
+        await display.setViewportSize({ width: s.width, height: s.height })
+        const frame = display.getByTestId('question-image')
+        await expect(frame).toBeVisible()
+        const image = frame.locator('img')
+        await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0), { message: `${img.name} yüklendi` }).toBe(true)
+        const f = await box(display, 'question-image')
+        const im = await image.boundingBox()
+        if (im === null) throw new Error('görsel kutusu yok')
+        expect(im.x, `${img.name} ${s.name} sol`).toBeGreaterThanOrEqual(f.x - 1)
+        expect(im.y, `${img.name} ${s.name} üst`).toBeGreaterThanOrEqual(f.y - 1)
+        expect(im.x + im.width, `${img.name} ${s.name} sağ`).toBeLessThanOrEqual(f.x + f.width + 1)
+        expect(im.y + im.height, `${img.name} ${s.name} alt`).toBeLessThanOrEqual(f.y + f.height + 1)
+        expect(f.width, `${img.name} ${s.name} kutu genişliği`).toBeLessThanOrEqual(s.width * 0.4 + 1)
+        expect(f.height, `${img.name} ${s.name} kutu yüksekliği`).toBeLessThanOrEqual(s.height * 0.4 + 1)
+        if (s.name === '1080p') sizes.push({ width: f.width, height: f.height })
+        // İçerik ölçeklenip kırpılmaz.
+        await expect(display.locator('[data-clipped="true"]')).toHaveCount(0)
+      }
+    }
+    const first = sizes[0]
+    for (const sz of sizes) {
+      expect(Math.abs(sz.width - (first?.width ?? 0))).toBeLessThan(2)
+      expect(Math.abs(sz.height - (first?.height ?? 0))).toBeLessThan(2)
+    }
+  } finally {
+    await ctx.close()
+  }
+})

@@ -2,11 +2,16 @@ package controllers_test
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/MSheker20/Sorla/backend/internal/middleware"
+	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/repository"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -326,6 +331,99 @@ func TestHostPairingTicketHTTP(t *testing.T) {
 	assert.Equal(t, "tablet", b["last_transition"].(obj)["host_session_label"])
 	// Farklı eylem eski sürümle: 409 version_conflict.
 	errCode(t, g.withHost(phone).actWith("start_timer", stale, uuid.NewString(), nil), http.StatusConflict, "version_conflict")
+
+	// Bir cihaz diğerini çıkarır: telefon bilgisayarın oturumunu kapatır, bilgisayarın token'ı geçersizdir.
+	var pcID string
+	for _, d := range listData(t, w.call(http.MethodGet, "/host/sessions", phone, nil)) {
+		if d.(obj)["is_self"] == false {
+			pcID = d.(obj)["id"].(string)
+		}
+	}
+	require.NotEmpty(t, pcID)
+	data(t, w.call(http.MethodDelete, "/host/sessions/"+pcID, phone, nil), http.StatusOK)
+	errCode(t, w.call(http.MethodGet, "/host/game/state", host, nil), http.StatusUnauthorized, "unauthorized")
+	assert.Len(t, listData(t, w.call(http.MethodGet, "/host/sessions", phone, nil)), 1)
+}
+
+// newStudioEnvAt hız sınırlayıcısı verilen saatle çalışan boş bir stüdyo ortamı kurar (dünya oyunu yok).
+func newStudioEnvAt(t *testing.T, now func() time.Time) *studioEnv {
+	t.Helper()
+	w := &world{t: t, opts: map[uuid.UUID][]models.GameOption{}, expl: map[uuid.UUID]string{}}
+	w.mount(repository.New(testDB), nil, middleware.NewLimiter(now), false)
+	return &studioEnv{world: w, tok: w.adminToken()}
+}
+
+func (s *studioEnv) openPINGame() string {
+	s.t.Helper()
+	qid := s.newQuiz(nil)
+	s.newQuestion(qid, "S")
+	return s.openGame(qid, obj{"join_mode": "open"})["game"].(obj)["pin"].(string)
+}
+
+// PC §9.4: PIN uçlarında IP başına dakikada 60 istek (PIN + katılım ortak kova); 10 dakikada 50
+// başarısız denemede 10 dakika kilit, süre bitince doğru PIN yeniden kabul edilir.
+func TestPINRequestLimitAndLockExpiry(t *testing.T) {
+	now := time.Now()
+	s := newStudioEnvAt(t, func() time.Time { return now })
+	pin := s.openPINGame()
+
+	for i := 0; i < 60; i++ {
+		data(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": pin}), http.StatusOK)
+	}
+	rec := s.call(http.MethodPost, "/play/join", "", obj{"pin": pin, "team_name": "A"})
+	errCode(t, rec, http.StatusTooManyRequests, "rate_limited")
+	assert.NotEmpty(t, rec.Header().Get("Retry-After"))
+	now = now.Add(time.Minute)
+	data(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": pin}), http.StatusOK)
+
+	for i := 0; i < 50; i++ {
+		errCode(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": "012345"}), http.StatusNotFound, "invalid_pin")
+	}
+	errCode(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": pin}), http.StatusTooManyRequests, "rate_limited")
+	now = now.Add(10*time.Minute - time.Second)
+	errCode(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": pin}), http.StatusTooManyRequests, "rate_limited")
+	now = now.Add(2 * time.Second)
+	data(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": pin}), http.StatusOK)
+	data(t, s.call(http.MethodPost, "/play/join", "", obj{"pin": pin, "team_name": "A"}), http.StatusCreated)
+}
+
+// PC §9.4: sistem genelinde dakikada 300 başarısız PIN denemesi aşılınca warn logu (yalnız sayılar).
+// Denemeler 7 IP'ye dağılır; hiçbiri IP sınırına (60 istek, 50 hata) takılmaz.
+func TestPINGlobalFailureWarnLog(t *testing.T) {
+	buf := &syncBuffer{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	now := time.Now()
+	s := newStudioEnvAt(t, func() time.Time { return now })
+	pin := s.openPINGame()
+
+	fail := func(ip int) {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/play/pin", strings.NewReader(`{"pin":"012345"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.RemoteAddr = fmt.Sprintf("198.51.100.%d:4321", ip)
+		rec := httptest.NewRecorder()
+		s.r.ServeHTTP(rec, req)
+		errCode(t, rec, http.StatusNotFound, "invalid_pin")
+	}
+	const warn = "join failures above threshold"
+	for ip := 1; ip <= 6; ip++ {
+		for i := 0; i < 43; i++ {
+			fail(ip)
+		}
+	}
+	require.NotContains(t, buf.String(), warn, "258 hata eşiğin altında")
+	for i := 0; i < 42; i++ {
+		fail(7)
+	}
+	require.NotContains(t, buf.String(), warn, "tam 300 hata eşiği aşmaz")
+	fail(7)
+	logs := buf.String()
+	assert.Contains(t, logs, warn)
+	assert.Contains(t, logs, `"per_minute":301`)
+	assert.NotContains(t, logs, "198.51.100", "IP loglanmaz")
+	assert.NotContains(t, logs, pin)
+	assert.NotContains(t, logs, "012345", "PIN denemesi loglanmaz")
 }
 
 // Hazır grup oyununda host oyun grubunu ekler/çıkarır ve etap planı iki etapla oynanır.

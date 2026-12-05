@@ -1,9 +1,6 @@
-import { seedCompetition } from './seed-competition.ts'
+import { seedAdmin } from './seed.ts'
 
-/** İlk demo yarışma; değerler yalnız süreç ortamında tutulur (full-flow bunu kullanır). */
+/** Her koşuda yalnız yönetici hesabı kurulur; quiz, grup ve oyunlar testlerde üretilir. */
 export default function globalSetup(): void {
-  const { competitionId, pin, codes } = seedCompetition()
-  process.env.E2E_COMPETITION_ID = competitionId
-  process.env.E2E_PIN = pin
-  process.env.E2E_CODES = JSON.stringify(codes)
+  seedAdmin()
 }

@@ -71,7 +71,7 @@ describe('tema ekranı', () => {
     const user = userEvent.setup()
     renderStudio('/studio/themes')
     expect(await screen.findAllByRole('img', { name: /^Önizleme: / })).toHaveLength(8)
-    await user.click(screen.getByRole('button', { name: 'Şablonu kullan: Mürekkep' }))
+    await user.click(screen.getByRole('button', { name: 'Yeni tema, şablon: Mürekkep' }))
     expect(screen.getByLabelText(/Tema adı/)).toHaveValue('Mürekkep')
     await user.click(screen.getByRole('button', { name: 'Kaydet' }))
     await waitFor(() => {

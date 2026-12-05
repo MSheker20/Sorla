@@ -187,7 +187,6 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
                 type="button"
                 className="flex min-h-14 min-w-0 flex-1 flex-col items-start gap-1 rounded-1 p-2 text-left hover:bg-paper-2"
                 aria-current={current?.id === q.id ? 'true' : undefined}
-                aria-label={t('editor.strip_item', { n: i + 1, text: textOf(q) })}
                 onClick={() => {
                   select(q)
                 }}
