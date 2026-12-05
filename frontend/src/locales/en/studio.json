@@ -11,6 +11,7 @@
     "account": "Account",
     "admins": "Admins",
     "themes": "Themes",
+    "shortcuts_hint": "shortcuts",
     "media": "Media"
   },
   "login": {

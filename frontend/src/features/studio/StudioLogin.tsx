@@ -63,9 +63,9 @@ export function StudioLogin({ expired }: { expired: boolean }): JSX.Element {
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-paper p-4 text-ink">
-      <div className="w-full max-w-md">
+      <div className="w-full max-w-md rounded-2 border-(length:--bw-2) border-ink bg-paper-2 p-6 shadow-(--shadow-stamp)">
         <div className="mb-5 flex items-center justify-between gap-3">
-          <p className="font-mono text-sm font-semibold text-ink-muted">{t('app_name')}</p>
+          <p className="font-mono text-md font-bold">{t('app_name')}</p>
           <LanguageSwitch />
         </div>
         <h1 className="text-2xl font-extrabold">{t('login.title')}</h1>

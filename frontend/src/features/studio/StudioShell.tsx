@@ -10,9 +10,17 @@ import { ToastProvider } from './Toast'
 import { btnSecondary } from './ui'
 
 const NAV_ITEM =
-  'flex min-h-10 items-center rounded-1 border-(length:--bw-1) border-transparent px-3 text-sm font-semibold text-ink hover:bg-paper-2 aria-[current=page]:border-ink aria-[current=page]:bg-paper-2'
+  'flex min-h-11 items-center rounded-2 border-(length:--bw-2) border-transparent px-3 text-sm font-bold text-ink hover:bg-paper-2 aria-[current=page]:border-ink aria-[current=page]:bg-ink aria-[current=page]:text-paper'
 
-/** Masaüstü öncelikli kabuk (DESIGN §5.4): üst çubuk, sol gezinme, orta içerik. */
+const NAV_LINKS = [
+  ['competitions', '/studio/competitions'],
+  ['themes', '/studio/themes'],
+  ['media', '/studio/media'],
+  ['admins', '/studio/admins'],
+  ['account', '/studio/account'],
+] as const
+
+/** Kabuk (DESIGN §5.4): sol kenar menüsü (dar ekranda üstte, yapışkan) + ortalanmış içerik. */
 export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element {
   const { t } = useTranslation('studio')
   const queryClient = useQueryClient()
@@ -27,55 +35,43 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
 
   return (
     <ToastProvider>
-    <div className="flex min-h-dvh flex-col bg-paper text-ink">
-      <a
-        href="#studio-main"
-        className="sr-only z-(--z-overlay) rounded-1 bg-ink px-3 py-2 text-sm font-semibold text-paper focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
-      >
-        {t('skip_to_main')}
-      </a>
-      <header className="sticky top-0 z-(--z-sticky) flex flex-wrap items-center gap-4 border-b-(length:--bw-1) border-line bg-paper px-5 py-2">
-        <p className="font-mono text-md font-bold">{t('app_name')}</p>
-        <div className="ml-auto flex flex-wrap items-center gap-4">
-          {me.data && (
-            <p className="text-sm text-ink-muted" aria-label={t('topbar.signed_in_as')}>
-              {me.data.name !== '' ? me.data.name : me.data.email}
-            </p>
-          )}
-          <LanguageSwitch />
-          <button type="button" className={btnSecondary} onClick={onLogout}>
-            {t('topbar.logout')}
-          </button>
-        </div>
-      </header>
-      <div className="flex flex-1 flex-col lg:flex-row">
-        <nav
-          aria-label={t('nav.label')}
-          className="flex shrink-0 gap-1 border-b-(length:--bw-1) border-line p-3 lg:w-60 lg:flex-col lg:border-r-(length:--bw-1) lg:border-b-0"
+      <div className="min-h-dvh bg-paper text-ink lg:flex">
+        <a
+          href="#studio-main"
+          className="sr-only z-(--z-overlay) rounded-2 bg-ink px-3 py-2 text-sm font-semibold text-paper focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
         >
-          <NavLink to="/studio/competitions" className={NAV_ITEM}>
-            {t('nav.competitions')}
-          </NavLink>
-          <NavLink to="/studio/themes" className={NAV_ITEM}>
-            {t('nav.themes')}
-          </NavLink>
-          <NavLink to="/studio/media" className={NAV_ITEM}>
-            {t('nav.media')}
-          </NavLink>
-          <NavLink to="/studio/admins" className={NAV_ITEM}>
-            {t('nav.admins')}
-          </NavLink>
-          <NavLink to="/studio/account" className={NAV_ITEM}>
-            {t('nav.account')}
-          </NavLink>
-        </nav>
-        <main id="studio-main" tabIndex={-1} className="min-w-0 flex-1 p-5 focus:outline-none lg:p-6">
+          {t('skip_to_main')}
+        </a>
+        <aside className="sticky top-0 z-(--z-sticky) flex shrink-0 flex-col gap-3 border-b-2 border-ink bg-paper-2 p-3 lg:h-dvh lg:w-60 lg:gap-5 lg:overflow-y-auto lg:border-r-2 lg:border-b-0 lg:p-4">
+          <p className="font-mono text-lg font-bold">{t('app_name')}</p>
+          <nav aria-label={t('nav.label')} className="flex flex-wrap gap-1 lg:flex-1 lg:flex-col">
+            {NAV_LINKS.map(([key, to]) => (
+              <NavLink key={key} to={to} className={NAV_ITEM}>
+                {t(`nav.${key}`)}
+              </NavLink>
+            ))}
+          </nav>
+          <div className="flex flex-wrap items-center gap-3 lg:flex-col lg:items-stretch">
+            {me.data && (
+              <p className="min-w-0 truncate text-sm text-ink-muted" aria-label={t('topbar.signed_in_as')}>
+                {me.data.name !== '' ? me.data.name : me.data.email}
+              </p>
+            )}
+            <LanguageSwitch />
+            <button type="button" className={btnSecondary} onClick={onLogout}>
+              {t('topbar.logout')}
+            </button>
+            <p className="hidden text-xs text-ink-muted lg:block">
+              <kbd className="rounded-1 border-(length:--bw-2) border-ink px-1 font-mono">?</kbd> {t('nav.shortcuts_hint')}
+            </p>
+          </div>
+        </aside>
+        <main id="studio-main" tabIndex={-1} className="min-w-0 flex-1 p-5 focus:outline-none lg:p-8">
           <div className="mx-auto w-full max-w-5xl">
             <Outlet />
           </div>
         </main>
       </div>
-    </div>
     </ToastProvider>
   )
 }
