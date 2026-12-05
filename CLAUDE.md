@@ -4,12 +4,13 @@ Sorla: okullar ve topluluklar için, canlı sunulan çok gruplu çoktan seçmeli
 
 Yeniden tasarım kararları (K1–K5) ve adımlar: `docs/REDESIGN.md`.
 
-Oturuma başlamadan önce oku:
-- `docs/PROJECT_CONTEXT.md` — teknik şartname (varlıklar, durum makinesi, API ve SSE sözleşmesi, iş kuralları)
+Kaynak dokümanlar (**tamamını okuma**; işe gereken bölümü başlıkla bul, `grep -n "^#"` ile, sonra yalnız o aralığı oku):
+- `docs/PROJECT_CONTEXT.md` — teknik şartname (~1500 satır): §3 veri modeli, §4 durum makinesi, §5 sızıntı, §7 SSE, §8 API, §9 güvenlik, sonda S-tablosu
+- `docs/DESIGN.md` — görsel kimlik ve ekranlar (~1200 satır): tokenlar, ekran başına bölüm
 - `docs/CODING_RULES.md` — kodlama kuralları (Go, React/TS, SQL, test, git)
-- `docs/DESIGN.md` — görsel kimlik, tokenlar, ekran tasarımları
-- `ROADMAP.md` — faz durumu ve kabul kriterleri
-- `docs/DEVLOG.md` — son değişiklikler
+- `ROADMAP.md` — faz durumu; yalnız etkin fazın bölümü
+- `docs/DEVLOG.md` — yalnız son girdiler (`head`)
+- Kod yönelimi için önce `graphify-out/GRAPH_REPORT.md` / `graphify query`; geniş dosya taraması son çare.
 
 ## Yığın (sürümler 2026-11-30'da kayıt sunucularından doğrulandı; kurarken tekrar doğrula)
 - **Backend:** Go 1.27.4, Gin 1.12, GORM 1.31 + `gorm.io/driver/postgres` 1.6, pgx 5.13, golang-jwt 5.4, `log/slog`. `backend/` altında, kökte `go.work`. Yapı CovertGift ile aynı: `cmd/{api,seed}`, `internal/{config,controllers,middleware,models,realtime,repository,services}`, `pkg/`.
@@ -54,17 +55,24 @@ Oturuma başlamadan önce oku:
 - Testler: `cd backend && go test ./...`; `npm --prefix frontend test`; `npm --prefix frontend run test:e2e`
 - Seed: `cp backend/.env.example backend/.env` (JWT_SECRET ve SEED_ADMIN_PASSWORD yerel değerlerle doldurulur; dosya git'te değildir), sonra `cd backend && go run ./cmd/seed`. API ve seed `backend/.env` dosyasını okur; gerçek ortam değişkenleri dosyadan üstündür.
 
-## Çalışma düzeni: alt ajanlar ve model seçimi
-- Bağımsız işler **paralel alt ajanlarla** yürütülür. Aynı dosyaya iki ajan yazmaz; her ajanın dosya sahipliği prompt'ta belirtilir. Ajan raporu kanıt değildir: sonucu (diff, test çıktısı) kendin doğrularsın.
-- Model seçimi iş zorluğuna göre:
-  - **opus:** mimari, durum makinesi, eşzamanlılık, güvenlik, şartname yazımı, zor hata ayıklama.
+## Çalışma düzeni: token bütçesi, alt ajanlar ve model seçimi
+Token'ın çoğu alt ajanlara ve yeniden yazılan işe gider (bkz. 2026-12-05 ölçümü: Sorla'da harcamanın %65'i alt ajan). Varsayılan, işi **ana oturumda** yapmaktır; bağlam orada zaten önbellektedir.
+- **Alt ajan yalnızca şu durumlarda:** (a) ana bağlamı şişirecek kadar büyük ve kendi içinde kapanan bir iş (ör. bir fazın backend'i, toplu test taşıma), (b) kullanıcı açıkça istediğinde. Tek ekran, birkaç dosyalık düzeltme, doküman/çeviri güncellemesi, commit, doğrulama → ana oturumda.
+- **Sıralı çalış.** Paralel ajan yalnızca kullanıcı isterse; aynı dosyaya iki ajan yazmaz, dosya sahipliği prompt'ta yazılır.
+- **Dar brief:** ajana yalnız gereken şartname bölümlerini (§ numarasıyla) ve dokunacağı dosya/paket listesini ver; "tüm dokümanları oku" deme. Bitiş ölçütünü tek komutla yaz (ör. `go test ./... -race`).
+- **Ajan raporu kanıt değildir:** sonucu (diff özeti, test çıktısı) bir kez kendin doğrula; dosyaları baştan okuma.
+- **Durum yoklama yok:** arka plandaki ajanı sorulmadıkça kontrol etme; bitince tek mesajla raporla. Kullanıcı sorarsa `git status`/`go build` gibi ucuz kontrollerle cevapla.
+- **Yarıda kalmaya karşı:** büyük işi derlenebilir ara adımlara böl ve her adım yeşilken WIP commit'i öner; yarım ağaç devralınırsa yeni ajana "yapılan/kalan" listesini ver.
+- **Uzun oturum:** faz/adım sınırında `/compact` ya da yeni oturum öner; uzun bağlam her mesajı pahalılaştırır.
+- **Model seçimi** (ana oturumda ya da ajanda):
+  - **opus:** mimari, durum makinesi, eşzamanlılık, güvenlik, şartname yazımı, zor hata ayıklama. Bu işler sonnet/haiku'ya düşürülmez; emin değilsen opus.
   - **sonnet:** standart uygulama, ekranlar, testler, dokümantasyon, kod inceleme.
   - **haiku:** mekanik ve küçük işler (dosya taşıma, boilerplate, liste/çeviri doldurma, DEVLOG girdisi).
-- **Kural:** karmaşık işler (mimari, durum makinesi, eşzamanlılık/yük testi, güvenlik incelemesi, zor hata ayıklama, çok dosyalı tasarım kararları) **her zaman `model: "opus"` ile alt ajana verilir** veya opus ile yürütülür; bu işler sonnet/haiku'ya düşürülmez. Emin değilsen opus seç.
+- **Pahalı araçlar:** `graphify --update` dokümanlar değiştiyse anlam çıkarma ajanları açar; yalnız istenince çalıştır. agy/dış denetim, prototip tuvali gibi işler önce kapsamıyla onaylatılır.
 - Yalnızca Claude kullanılır. `antigravity` ve genel `ecc` eklentileri bu projede kapalıdır (`.claude/settings.json`); gerekli skill/agent/komutlar `.claude/` altında projeye özeldir.
 - MCP: `.mcp.json` içinde `context7` (güncel kütüphane dokümanı). Tarayıcıda doğrulama için uygulamanın yerleşik tarayıcısı kullanılır.
 
-## Skill'ler (ilgili işe başlamadan önce `Skill` ile çağır)
+## Skill'ler (yalnız işin gerçekten ihtiyaç duyduğu 1–2 tanesini çağır; küçük düzeltmede çağırma, aynı oturumda tekrar yükleme)
 - **Frontend bileşen/sayfa:** `react-patterns`, `frontend-patterns`; görsel/UX için `design-taste-frontend`, `frontend-design-direction`, `design-system`
 - **Form, modal, klavye/odak:** `frontend-a11y`, `accessibility`
 - **Render/performans:** `react-performance`; **build/proxy:** `vite-patterns`
