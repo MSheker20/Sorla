@@ -3,6 +3,7 @@ package controllers
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -125,8 +126,14 @@ func publicOrigin(c *gin.Context, d Deps) string {
 	if d.PublicOrigin != "" {
 		return strings.TrimRight(d.PublicOrigin, "/")
 	}
+	// PUBLIC_ORIGIN yoksa (yalnız geliştirme; production'da zorunlu) tarayıcının Origin başlığı kullanılır:
+	// Vite vekili Host'u API adresine çevirir, Origin ise kullanıcının açtığı adrestir. Yanıt yalnız
+	// isteği yapan host oturumuna döner; başlığı değiştiren yalnız kendi bağlantısını bozar.
+	if o, err := url.Parse(c.GetHeader("Origin")); err == nil && (o.Scheme == "http" || o.Scheme == "https") && o.Host != "" {
+		return o.Scheme + "://" + o.Host
+	}
 	scheme := "https"
-	if c.Request.TLS == nil && strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "http") {
+	if c.Request.TLS == nil && !strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https") {
 		scheme = "http"
 	}
 	return scheme + "://" + c.Request.Host

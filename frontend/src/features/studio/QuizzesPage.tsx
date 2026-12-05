@@ -21,8 +21,8 @@ function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
   const played = item.last_played_at === null ? null : formatRelative(i18n.language, item.last_played_at)
   const base = `/studio/quizzes/${item.id}`
   return (
-    <li data-quiz-card className="flex flex-col overflow-hidden rounded-2 border-(length:--bw-2) border-ink bg-paper shadow-(--shadow-stamp)">
-      <div className="grid aspect-[16/10] place-items-center bg-paper-2 text-4xl font-extrabold text-ink-muted">
+    <li data-quiz-card className="flex flex-col rounded-2 border-(length:--bw-2) border-ink bg-paper shadow-(--shadow-stamp)">
+      <div className="grid aspect-[16/10] place-items-center overflow-hidden rounded-t-[inherit] bg-paper-2 text-4xl font-extrabold text-ink-muted">
         {cover !== null ? <img src={cover} alt="" className="size-full object-cover" loading="lazy" /> : <span aria-hidden="true">{Array.from(title)[0] ?? '?'}</span>}
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">

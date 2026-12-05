@@ -112,6 +112,10 @@ func run() error {
 		slog.Warn(w)
 	}
 	if cfg.IsProduction() {
+		if cfg.PublicOrigin == "" {
+			// QR, eşleştirme ve display bileti adresleri bundan kurulur; istek başlığına güvenilmez.
+			return errors.New("PUBLIC_ORIGIN production ortamında zorunlu")
+		}
 		gin.SetMode(gin.ReleaseMode)
 	}
 

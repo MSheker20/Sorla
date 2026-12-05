@@ -70,3 +70,30 @@ func TestRespondInternalClientCanceled(t *testing.T) {
 	RespondInternal(c, context.Canceled) // istek canlıyken iptal hatası gerçek iç hatadır
 	assert.Equal(t, http.StatusInternalServerError, rec.Code)
 }
+
+// PUBLIC_ORIGIN yokken bilet adresleri tarayıcının Origin'inden kurulur (Vite vekili Host'u API'ye çevirir).
+func TestPublicOriginFallback(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cases := []struct {
+		name, origin, xfp, want string
+		deps                    Deps
+	}{
+		{name: "yapılandırma önce gelir", origin: "http://evil.test", deps: Deps{PublicOrigin: "https://sorla.test/"}, want: "https://sorla.test"},
+		{name: "Origin başlığı", origin: "http://localhost:5173", want: "http://localhost:5173"},
+		{name: "geçersiz Origin → istek, düz http", origin: "null", want: "http://127.0.0.1:8080"},
+		{name: "vekil https derse https", xfp: "https", want: "https://127.0.0.1:8080"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8080/api/v1/host/display-tickets", nil)
+			if tc.origin != "" {
+				c.Request.Header.Set("Origin", tc.origin)
+			}
+			if tc.xfp != "" {
+				c.Request.Header.Set("X-Forwarded-Proto", tc.xfp)
+			}
+			assert.Equal(t, tc.want, publicOrigin(c, tc.deps))
+		})
+	}
+}
