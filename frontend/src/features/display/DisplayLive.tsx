@@ -1,4 +1,4 @@
-import { type JSX } from 'react'
+import { useState, type JSX } from 'react'
 
 import { isApiError } from '@/api/client'
 import { useDisplayState } from '@/hooks/useLiveState'
@@ -12,6 +12,8 @@ import { StartOverlay } from './StartOverlay'
 export function DisplayLive(): JSX.Element {
   const live = useDisplayState()
   const started = useAudioStarted()
+  // Ses aygıtı yoksa motor hiç başlamaz; katman yine de tıklamayla kapanmalı.
+  const [dismissed, setDismissed] = useState(false)
 
   if (live.revoked) return <SessionLost />
   if (live.data === undefined) {
@@ -21,7 +23,13 @@ export function DisplayLive(): JSX.Element {
   return (
     <>
       <DisplayView state={live.data} connected={live.connected} receivedAt={live.receivedAt} />
-      {!started && <StartOverlay />}
+      {!started && !dismissed && (
+        <StartOverlay
+          onStart={() => {
+            setDismissed(true)
+          }}
+        />
+      )}
     </>
   )
 }

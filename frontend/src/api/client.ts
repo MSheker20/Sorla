@@ -309,15 +309,14 @@ export async function playLeave(): Promise<void> {
 
 // ---- Display (PC §8.11) ----
 
-/** Display anahtarı (`#k=`) Bearer token'dır; ayrı bağlanma ucu yoktur. Doğrulamak için durum çekilir. */
-export async function displayConnect(key: string, signal?: AbortSignal): Promise<DisplayState> {
+/**
+ * Display anahtarı (`#k=`) Bearer token'dır; ayrı bağlanma ucu yoktur. Doğrulamak için durum çekilir.
+ * Anahtar yalnız 401'de silinir (apiRequest): geçici hatada silinirse F5 sonrası adres çubuğunda da
+ * olmadığından ekran kalıcı olarak "oturum bulunamadı"ya düşer.
+ */
+export function displayConnect(key: string, signal?: AbortSignal): Promise<DisplayState> {
   setSession('display', key)
-  try {
-    return await getDisplayState(signal)
-  } catch (err) {
-    clearSession('display')
-    throw err
-  }
+  return getDisplayState(signal)
 }
 
 export function getDisplayState(signal?: AbortSignal): Promise<DisplayState> {

@@ -137,7 +137,7 @@ describe('Başlat katmanı', () => {
     const user = userEvent.setup()
     render(
       <I18nextProvider i18n={createI18n()}>
-        <StartOverlay />
+        <StartOverlay onStart={() => undefined} />
       </I18nextProvider>,
     )
     const button = screen.getByRole('button')

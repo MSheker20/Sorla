@@ -74,7 +74,8 @@ export function useLiveState<T>(opts: LiveStateOptions<T>): LiveState<T> {
     queryKey,
     queryFn: ({ signal }) => queryFn(signal),
     enabled,
-    refetchInterval: poll && !connected ? FALLBACK_POLL_MS : false,
+    // Akış açıkken de son çekim hatalıysa yoklanır: retry yok, yeni olay gelmezse ekran eski/hata durumunda kalırdı.
+    refetchInterval: (q) => (poll && (!connected || q.state.status === 'error') ? FALLBACK_POLL_MS : false),
     retry: false,
   })
 

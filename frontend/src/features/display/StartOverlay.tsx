@@ -5,9 +5,9 @@ import { audioEngine } from './audioEngine'
 
 /**
  * Display "Başlat" katmanı (DESIGN §7.2): tek tıkla `AudioContext` açılır, mümkünse tam ekrana geçilir.
- * Katman geçilmeden display görsel olarak çalışır ama ses çalmaz. Odak düğmede kalır.
+ * Katman opaktır; tıklanınca ses açılmasa da kapanır (`onStart`), display sessiz sürer. Odak düğmede kalır.
  */
-export function StartOverlay(): JSX.Element {
+export function StartOverlay({ onStart }: { onStart: () => void }): JSX.Element {
   const { t } = useTranslation('display')
   const button = useRef<HTMLButtonElement>(null)
 
@@ -20,6 +20,7 @@ export function StartOverlay(): JSX.Element {
     const root: { requestFullscreen?: () => Promise<void> } = document.documentElement
     if (typeof root.requestFullscreen === 'function') void root.requestFullscreen().catch(() => undefined)
     void audioEngine.start()
+    onStart()
   }
 
   // Katmandayken odak arka plana kaçmasın.

@@ -6,6 +6,17 @@
 
 ---
 
+## 2026-12-05 — Display kararlılığı ("bazen çalışmıyor")
+
+Dış denetim raporunun (agy, salt okuma) display bulgularından kodda doğrulanan üçü düzeltildi:
+- **Başlat katmanı:** yalnız ses motoru açılınca kapanıyordu; ses aygıtı yoksa/`AudioContext` açılamazsa opak katman ekranı kalıcı örterdi. Artık tıklamayla her durumda kapanır, display sessiz sürer.
+- **Yedek yoklama:** SSE açıkken kapalıydı ve `retry: false`; tek başarısız durum çekimi (ağ/429/5xx) ekranı yeni olaya kadar eski durumda ya da "Bir sorun oluştu"da bırakırdı. Son çekim hatalıyken akış açık olsa da 5 sn'de bir yoklanır (play'in "Durum yükleniyor…" takılması da çözülür; host'ta yoklama kapalı kalır).
+- **Display anahtarı:** `displayConnect` her hatada anahtarı siliyordu; geçici hatadan sonra F5 ekranı kalıcı "oturum bulunamadı"ya düşürürdü. Yalnız 401'de silinir (apiRequest).
+**Doğrulama:** Vitest 521 (yeni 3 test düzeltmesiz kodda kırmızı), tsc, lint.
+**Doğrulanmadı:** e2e; gerçek projeksiyon bilgisayarı. **Açık konular:** aynı sekmeye yeni `#k=` yapıştırma (hashchange yok, F5 yeter), istek iptali/429 riski (ölçülmedi).
+
+---
+
 ## 2026-12-01 — Faz 4: düşük bulguların kapanışı
 
 **Backend (opus):** `sseVerifyTimeout` paket değişkeni kalktı (`sseHandler.verifyTimeout`, varsayılan 2 sn); verify sonucu dört durumlu (ok/revoked/failed/aborted). **Art arda 3 başarısız belirteç denetiminde akış `revoked` yazmadan düz kapanır** (istemci yeniden bağlanıp doğrular); DB kesintisinde uyarı logu süreç genelinde ilk hata + dakikada bir özet. GormLogger: `DeadlineExceeded` Debug (çift log yok); `*pgconn.PgError` için yalnız `pg_code/constraint/table` loglanır (Message/Detail yok). Hub: `MaxStreams` kontrolü belirteç başına elemeden sonra (sınıra dayanıkken aynı anahtarla yeniden bağlanma kabul edilir). `realtime` artık yalnız `models`'e bağımlı (`SessionFinder` arayüzü; main'de bağlanır).

@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { clearSession, getToken, setSession } from '@/api/session'
+import { FALLBACK_POLL_MS } from '@/hooks/useLiveState'
 import { createI18n, LANGUAGE_STORAGE_KEY } from '@/i18n'
 import DisplayPage from '@/routes/DisplayPage'
 
@@ -112,5 +113,34 @@ describe('DisplayPage bağlantısı', () => {
     renderPage()
     expect(await screen.findByRole('heading', { level: 1, name: 'Bir sorun oluştu' })).toBeInTheDocument()
     expect(screen.queryByText(/internal_error/)).not.toBeInTheDocument()
+    // Geçici hatada anahtar saklanır: F5 sonrası adres çubuğunda olmasa da ekran bağlanabilir.
+    expect(getToken('display')).toBe('k1')
+  })
+
+  it('akış açıkken durum çekimi hata alırsa yedek yoklamayla kendini toparlar', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      mock.stateStatus = 500
+      installFetch(mock)
+      setSession('display', 'old-key')
+      renderPage()
+      expect(await screen.findByRole('heading', { level: 1, name: 'Bir sorun oluştu' })).toBeInTheDocument()
+      mock.stateStatus = 200
+      await vi.advanceTimersByTimeAsync(FALLBACK_POLL_MS)
+      expect(await screen.findByRole('heading', { level: 1, name: 'Katılmak için' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ses açılamasa da Başlat katmanı tıklamayla kapanır', async () => {
+    installFetch(mock)
+    setSession('display', 'old-key')
+    renderPage()
+    const button = await screen.findByRole('button', { name: 'Başlat' })
+    button.click()
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
   })
 })
