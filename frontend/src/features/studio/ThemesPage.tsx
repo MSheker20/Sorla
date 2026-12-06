@@ -153,33 +153,44 @@ export default function ThemesPage(): JSX.Element {
                 })}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{th.name}</p>
+                <p className="flex items-center gap-2 font-semibold">
+                  <span className="truncate">{th.name}</span>
+                  {th.system && (
+                    <span className="shrink-0 rounded-1 border-(length:--bw-1) border-ink px-2 py-0.5 text-xs font-bold">
+                      {t('theme.system_badge')}
+                    </span>
+                  )}
+                </p>
                 <p className={helpCls}>
-                  {studioText(i18n, `theme.font_${th.font_family}`)} · {t('theme.usage', { count: th.usage_count })}
+                  {studioText(i18n, `theme.font_${th.font_family}`)} ·{' '}
+                  {th.system ? t('theme.system_help') : t('theme.usage', { count: th.usage_count })}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className={btnSecondary}
-                  disabled={editing !== null}
-                  aria-label={t('theme.edit_named', { name: th.name })}
-                  onClick={() => {
-                    setEditing({ kind: 'edit', id: th.id })
-                  }}
-                >
-                  {t('theme.edit_short')}
-                </button>
-                <ConfirmInline
-                  label={t('theme.delete')}
-                  message={t('theme.delete_confirm', { name: th.name })}
-                  confirmLabel={t('theme.delete_yes')}
-                  pending={remove.isPending}
-                  onConfirm={() => {
-                    remove.mutate(th)
-                  }}
-                />
-              </div>
+              {/* Hazır temalar ortaktır ve salt okunurdur (S42). */}
+              {!th.system && (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className={btnSecondary}
+                    disabled={editing !== null}
+                    aria-label={t('theme.edit_named', { name: th.name })}
+                    onClick={() => {
+                      setEditing({ kind: 'edit', id: th.id })
+                    }}
+                  >
+                    {t('theme.edit_short')}
+                  </button>
+                  <ConfirmInline
+                    label={t('theme.delete')}
+                    message={t('theme.delete_confirm', { name: th.name })}
+                    confirmLabel={t('theme.delete_yes')}
+                    pending={remove.isPending}
+                    onConfirm={() => {
+                      remove.mutate(th)
+                    }}
+                  />
+                </div>
+              )}
             </li>
           ))}
         </ul>

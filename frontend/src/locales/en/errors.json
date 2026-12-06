@@ -107,5 +107,7 @@
   "game_not_joinable": "This game cannot be joined right now.",
   "no_open_game": "There is no open game.",
   "team_not_in_game": "The team is not in this game.",
-  "invalid_ticket": "The link is invalid or has expired."
+  "invalid_ticket": "The link is invalid or has expired.",
+  "account_disabled": "This account is disabled. Contact the platform owner.",
+  "theme_read_only": "Built-in themes cannot be edited or deleted."
 }

@@ -53,6 +53,18 @@ describe('tema ekranı', () => {
     expect(screen.getByRole('link', { name: 'Temalar' })).toBeInTheDocument()
   })
 
+  it('hazır tema rozetle gösterilir; düzenleme ve silme yoktur', async () => {
+    themes = [makeTheme('s1', 'Klasik', { system: true }), makeTheme('t1', 'Okul teması')]
+    setup()
+    renderStudio('/studio/themes')
+    const list = await screen.findByRole('list', { name: 'Tema listesi' })
+    const sys = within(list).getByText('Klasik').closest('li') as HTMLElement
+    expect(within(sys).getByText('Hazır')).toBeInTheDocument()
+    expect(within(sys).getByText(/Herkes kullanabilir; düzenlenemez/)).toBeInTheDocument()
+    expect(within(sys).queryByRole('button')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Düzenle: Okul teması' })).toBeInTheDocument()
+  })
+
   it('hex doğrulaması: geçersiz değer kaydı engeller, POST atılmaz', async () => {
     const calls = setup()
     const user = userEvent.setup()

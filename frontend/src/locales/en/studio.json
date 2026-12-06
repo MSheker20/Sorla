@@ -480,7 +480,9 @@
       "night": "Night",
       "mint": "Mint",
       "brick": "Brick"
-    }
+    },
+    "system_badge": "Built-in",
+    "system_help": "Available to everyone; read-only"
   },
   "quizzes": {
     "title": "Quizzes",

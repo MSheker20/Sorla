@@ -480,7 +480,9 @@
       "night": "Gece",
       "mint": "Nane",
       "brick": "Tuğla"
-    }
+    },
+    "system_badge": "Hazır",
+    "system_help": "Herkes kullanabilir; düzenlenemez"
   },
   "quizzes": {
     "title": "Quizler",

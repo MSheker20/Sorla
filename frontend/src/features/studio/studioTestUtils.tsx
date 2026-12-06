@@ -155,6 +155,7 @@ export function makeTheme(id: string, name: string, over: Partial<StudioTheme> =
     font_family: 'system',
     assets: {},
     usage_count: 0,
+    system: false,
     created_at: '2026-11-30T10:00:00Z',
     updated_at: '2026-11-30T10:00:00Z',
     ...over,
