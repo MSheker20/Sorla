@@ -5,10 +5,12 @@
 //
 //	cd backend && go run ./cmd/seed [--teams 3] [--questions 3]
 //	cd backend && go run ./cmd/seed -reset-admin-password
+//	cd backend && go run ./cmd/seed account create|list|reset-password|disable|enable ...
 //
-// Yönetici tek satırdır: hesap yoksa oluşturulur, varsa dokunulmaz. -reset-admin-password mevcut
-// yöneticinin şifresini SEED_ADMIN_PASSWORD yapar, token sürümünü artırır (tüm oturumlar düşer)
-// ve giriş kilidini temizler; demo veri üretmez.
+// İlk hesap SEED_ADMIN_* ile açılır: hiç hesap yoksa oluşturulur, varsa dokunulmaz.
+// -reset-admin-password SEED_ADMIN_EMAIL hesabının şifresini SEED_ADMIN_PASSWORD yapar, token
+// sürümünü artırır (tüm oturumlar düşer) ve giriş kilidini temizler; demo veri üretmez. Diğer
+// hesaplar `account` alt komutlarıyla yönetilir (account.go, S42).
 //
 // Üretim kuralı: APP_ENV=production iken demo veri üretilmez. Şifre hiçbir zaman loglanmaz; demo
 // grup kodları stdout'a özet olarak yazılır.
@@ -45,6 +47,9 @@ func main() {
 // run komutun tüm akışıdır; çıkış kodunu döner. getenv ve çıktı akışları dışarıdan verilir
 // (testler için).
 func run(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "account" {
+		return runAccount(args[1:], getenv, stdout, stderr)
+	}
 	fs := flag.NewFlagSet("seed", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	teams := fs.Int("teams", defaultTeams, fmt.Sprintf("demo grup sayısı (%d-%d)", minTeams, maxTeams))
@@ -169,8 +174,8 @@ func readAdminEnv(getenv func(string) string) (adminEnv, error) {
 	if email == "" || password == "" {
 		return adminEnv{}, errors.New("SEED_ADMIN_EMAIL ve SEED_ADMIN_PASSWORD birlikte verilmelidir")
 	}
-	if err := validateAdmin(email, name, password); err != nil {
-		return adminEnv{}, err
+	if err := validateAccount(email, name, password); err != nil {
+		return adminEnv{}, fmt.Errorf("SEED_ADMIN_*: %w", err)
 	}
 	if name == "" {
 		name = defaultAdminName
