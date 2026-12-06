@@ -26,10 +26,10 @@ Kaynak dokümanlar (**tamamını okuma**; işe gereken bölümü başlıkla bul,
 - Soru tipi şimdilik **çoktan seçmeli**; soruya ve şıklara **ses** eklenebilir. Tip yapısı genişletilebilir tutulur.
 - Puanlama: doğru cevap = sabit puan. Puan kuralları eklenti arayüzüyle yazılır (eksi puan, hız bonusu sonra).
 - Cevap modu (quiz/etap/soru bazında): `players` | `host` | `both`. Yarışmacı ekranını yönetici kapatabilir. Opsiyonel; varsayılanı yönetici belirler.
-- Kimlik: **tek** yönetici hesabı (e-posta + şifre, JWT; `users_single_row`). Host PIN'i yoktur: host oturumu oyunu açan admin isteğiyle ya da host ekranındaki tek kullanımlık eşleştirme QR'ı (telefon) ile açılır; PC ve telefon aynı anda host olabilir, çakışmayı `from_version` çözer. Display, host'un "Ekranı aç" ile ürettiği tek kullanımlık biletle anahtar girmeden açılır. Yarışmacılar hesapsız girer.
+- Kimlik: **birden çok hesap** (okul/kulüp/kurum/kişi; hesap = tek giriş, e-posta + şifre, JWT). İçerik hesaba özeldir (`owner_id`), ortak sistem temaları hariç. Plan ve kararlar `docs/ACCOUNTS.md` (S42). Host PIN'i yoktur: host oturumu oyunu açan admin isteğiyle ya da host ekranındaki tek kullanımlık eşleştirme QR'ı (telefon) ile açılır; PC ve telefon aynı anda host olabilir, çakışmayı `from_version` çözer. Display, host'un "Ekranı aç" ile ürettiği tek kullanımlık biletle anahtar girmeden açılır. Yarışmacılar hesapsız girer.
 - Görsel kimlik **özgün** olacak. TV yarışması klişelerinden (lacivert/altın, altıgen şıklar, spot ışığı) kaçınılır. Yön `docs/DESIGN.md`'de.
 - Şema değişiklikleri geliştirmede GORM `AutoMigrate` (CovertGift gibi). İlk üretim dağıtımından önce baseline sürümlü migration'a geçilir (ROADMAP).
-- Açık kayıt ve yönetici ekleme yoktur; hesap `cmd/seed` ile oluşur, şifre stüdyodan değişir.
+- Açık kayıt ve arayüzden hesap ekleme yoktur; hesapları yalnız platform sahibi `cmd/seed account …` ile açar/dondurur, şifre stüdyodan değişir.
 - Grup cevabı ilk gönderimde kesindir (değiştirilemez). Pencere dışı cevap reddedilir; sunucu küçük bir tolerans (`ANSWER_GRACE_MS`, varsayılan 250) uygular.
 - Ses yalnızca display ekranında çalar; play ve host ses indirmez.
 - Prova = normal bir oyun; kopyalama (`clone`) ve ayrı prova modu yoktur.

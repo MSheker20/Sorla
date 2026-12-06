@@ -824,6 +824,8 @@ export interface StudioTheme {
   font_family: string
   assets: Record<string, { media_id: Uuid; url: string }>
   usage_count: number
+  /** Hazır (sistem) tema: her hesap seçer, kimse düzenleyemez/silemez (S42). */
+  system: boolean
   created_at: Timestamp
   updated_at: Timestamp
 }

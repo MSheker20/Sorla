@@ -82,7 +82,7 @@ func newStudioEnv(t *testing.T, questions, teams int) *studioEnv {
 	t.Cleanup(se.game.Close)
 	se.access = NewAccess(testStore, se.clock).WithRevoker(se.rev)
 	se.studio = NewStudio(StudioOptions{Store: testStore, Clock: se.clock, Access: se.access, Game: se.game, Revoker: se.rev})
-	q, err := se.studio.CreateQuiz(se.ctx, QuizInput{Title: tx("Quiz "+randHex(6), "Quiz EN"), ContentLocales: []string{"tr", "en"},
+	q, err := se.studio.CreateQuiz(se.ctx, testOwner, QuizInput{Title: tx("Quiz "+randHex(6), "Quiz EN"), ContentLocales: []string{"tr", "en"},
 		DefaultLocale: "tr", DefaultJoinMode: models.JoinTeams})
 	require.NoError(t, err)
 	se.quiz = q.Row.ID
@@ -124,12 +124,12 @@ func TestQuizCRUDAndList(t *testing.T) {
 	ctx := se.ctx
 	s := se.studio
 
-	_, err := s.CreateQuiz(ctx, QuizInput{Title: tx("", ""), ContentLocales: []string{"tr"}, DefaultLocale: "tr"})
+	_, err := s.CreateQuiz(ctx, testOwner, QuizInput{Title: tx("", ""), ContentLocales: []string{"tr"}, DefaultLocale: "tr"})
 	require.ErrorIs(t, err, ErrMissingDefaultLocale)
-	_, err = s.CreateQuiz(ctx, QuizInput{Title: tx("X", ""), ContentLocales: []string{"tr"}, DefaultLocale: "tr", DefaultJoinMode: "bogus"})
+	_, err = s.CreateQuiz(ctx, testOwner, QuizInput{Title: tx("X", ""), ContentLocales: []string{"tr"}, DefaultLocale: "tr", DefaultJoinMode: "bogus"})
 	require.ErrorIs(t, err, ErrValidation)
 	missing := uuid.New()
-	_, err = s.CreateQuiz(ctx, QuizInput{Title: tx("X", ""), ContentLocales: []string{"tr"}, DefaultLocale: "tr", ThemeID: &missing})
+	_, err = s.CreateQuiz(ctx, testOwner, QuizInput{Title: tx("X", ""), ContentLocales: []string{"tr"}, DefaultLocale: "tr", ThemeID: &missing})
 	require.Error(t, err)
 
 	got, err := s.GetQuiz(ctx, se.quiz)
@@ -152,25 +152,25 @@ func TestQuizCRUDAndList(t *testing.T) {
 	require.ErrorIs(t, err, ErrNotFound)
 
 	// Arama ve sayfalama.
-	page, err := s.ListQuizzes(ctx, title["tr"], 0, "")
+	page, err := s.ListQuizzes(ctx, testOwner, title["tr"], 0, "")
 	require.NoError(t, err)
 	require.Len(t, page.Items, 1)
 	assert.Equal(t, se.quiz, page.Items[0].ID)
-	_, err = s.ListQuizzes(ctx, "", 500, "")
+	_, err = s.ListQuizzes(ctx, testOwner, "", 500, "")
 	require.ErrorIs(t, err, ErrValidation)
-	_, err = s.ListQuizzes(ctx, strings.Repeat("a", 81), 10, "")
+	_, err = s.ListQuizzes(ctx, testOwner, strings.Repeat("a", 81), 10, "")
 	require.ErrorIs(t, err, ErrValidation)
-	_, err = s.ListQuizzes(ctx, "", 10, "bozuk-imlec")
+	_, err = s.ListQuizzes(ctx, testOwner, "", 10, "bozuk-imlec")
 	require.ErrorIs(t, err, ErrValidation)
 	for i := 0; i < 2; i++ {
-		_, err := s.CreateQuiz(ctx, QuizInput{Title: tx("sayfa-"+randHex(4), ""), ContentLocales: []string{"tr"}, DefaultLocale: "tr"})
+		_, err := s.CreateQuiz(ctx, testOwner, QuizInput{Title: tx("sayfa-"+randHex(4), ""), ContentLocales: []string{"tr"}, DefaultLocale: "tr"})
 		require.NoError(t, err)
 	}
-	p1, err := s.ListQuizzes(ctx, "", 1, "")
+	p1, err := s.ListQuizzes(ctx, testOwner, "", 1, "")
 	require.NoError(t, err)
 	require.Len(t, p1.Items, 1)
 	require.NotEmpty(t, p1.NextCursor)
-	p2, err := s.ListQuizzes(ctx, "", 1, p1.NextCursor)
+	p2, err := s.ListQuizzes(ctx, testOwner, "", 1, p1.NextCursor)
 	require.NoError(t, err)
 	require.Len(t, p2.Items, 1)
 	assert.NotEqual(t, p1.Items[0].ID, p2.Items[0].ID)
@@ -417,7 +417,7 @@ func TestOpenGamePINUniqueAndReleased(t *testing.T) {
 	require.ErrorIs(t, err, ErrInvalidPIN)
 
 	// PIN serbest: aynı PIN'le yeni açık oyun yazılabilir.
-	q := models.Quiz{Title: tx("Q", ""), PlayersEnabled: true}
+	q := models.Quiz{OwnerID: testOwner, Title: tx("Q", ""), PlayersEnabled: true}
 	require.NoError(t, testStore.DB().Create(&q).Error)
 	reuse := models.Game{QuizID: q.ID, JoinMode: models.JoinOpen, PIN: &pin, Title: q.Title, ContentLocales: models.StringArray{"tr"},
 		DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true, StartedAt: t0}
@@ -992,12 +992,15 @@ func TestRevokeAllRevokesOpenGameHosts(t *testing.T) {
 	rev := &revRecorder{}
 	auth, err := NewAuth(AuthOptions{Store: testStore, Clock: se.clock, Secret: strings.Repeat("s", 32), BcryptCost: 4, Revoker: rev})
 	require.NoError(t, err)
-	var u models.User
-	if err := testStore.DB().First(&u).Error; err != nil {
-		u = models.User{Email: "rev-" + randHex(6) + "@x.test", Name: "a", PasswordHash: "x", TokenVersion: 1}
-		require.NoError(t, testStore.DB().Create(&u).Error)
-	}
-	tok, err := auth.RevokeAll(se.ctx, u.ID)
+	// Başka hesabın "tüm oturumları kapat"ı bu oyunun host'una dokunmaz (S42).
+	other := models.User{Email: "rev-" + randHex(6) + "@x.test", Name: "a", PasswordHash: "x", TokenVersion: 1}
+	require.NoError(t, testStore.DB().Create(&other).Error)
+	_, err = auth.RevokeAll(se.ctx, other.ID)
+	require.NoError(t, err)
+	_, err = se.access.AuthenticateHost(se.ctx, *res.HostToken)
+	require.NoError(t, err)
+
+	tok, err := auth.RevokeAll(se.ctx, testOwner) // quiz'in sahibi
 	require.NoError(t, err)
 	assert.NotEmpty(t, tok.Token)
 	_, err = se.access.AuthenticateHost(se.ctx, *res.HostToken)

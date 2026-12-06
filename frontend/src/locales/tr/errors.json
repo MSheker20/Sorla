@@ -107,5 +107,7 @@
   "game_not_joinable": "Bu oyuna şu an katılınamıyor.",
   "no_open_game": "Açık oyun yok.",
   "team_not_in_game": "Grup bu oyunda değil.",
-  "invalid_ticket": "Bağlantı geçersiz ya da süresi dolmuş."
+  "invalid_ticket": "Bağlantı geçersiz ya da süresi dolmuş.",
+  "account_disabled": "Bu hesap dondurulmuş. Platform yöneticisiyle görüşün.",
+  "theme_read_only": "Hazır temalar düzenlenemez ve silinemez."
 }

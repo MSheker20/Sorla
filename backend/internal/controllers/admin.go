@@ -23,7 +23,7 @@ type adminController struct{ d Deps }
 
 // RegisterAdmin admin kimliği ve hesap uçlarını kaydeder (d.Auth gerekir) ve rota kimlik tablosunu döner.
 func RegisterAdmin(api *gin.RouterGroup, d Deps) []RouteInfo {
-	reg := &registrar{}
+	reg := newRegistrar(d)
 	registerAdmin(api, reg, d)
 	return reg.routes
 }

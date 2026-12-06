@@ -100,7 +100,7 @@ sorla.msheker.dev {
 | `ANSWER_GRACE_MS` | api | Hayır | `250` | Cevap penceresi toleransı: `deadline + ANSWER_GRACE_MS` (aralık 0–1000; PC "Sunucu saatine dayalı zamanlayıcı") |
 | `LOG_FORMAT` | api | Hayır | `json` | Production'da `json` (CODING_RULES "Loglama") |
 | `LOG_LEVEL` | api | Hayır | `info` | `debug`/`info`/`warn`/`error` |
-| `SEED_ADMIN_EMAIL` | seed | Yalnızca ilk kurulum | `<e-posta>` | İlk yönetici için `cmd/seed`. Açık kayıt yoktur; sonraki yöneticiler `POST /admin/users` ile eklenir. Yönetici varsa seed dokunmaz. Kalıcı `.env`'de tutulmaz **[KARAR]**: bkz. Bölüm 14 |
+| `SEED_ADMIN_EMAIL` | seed | Yalnızca ilk kurulum | `<e-posta>` | İlk hesap için `cmd/seed`. Açık kayıt yoktur; sonraki hesaplar `seed account create` ile açılır (S42). Hesap varsa seed dokunmaz. Kalıcı `.env`'de tutulmaz **[KARAR]**: bkz. Bölüm 14 |
 | `SEED_ADMIN_PASSWORD` | seed | Yalnızca ilk kurulum | `CHANGE_ME` | Yukarıdakiyle birlikte; 10–128 karakter. Commit edilmez, işlemden sonra `.env`'den silinir |
 | `ALLOW_DB_RESET` | api | Hayır | `false` | Yalnızca geliştirmede (`APP_ENV=development`) anlamlıdır; üretimde `false`/yok. Üretimde rota hiç kaydedilmez, nginx ayrıca 404 verir |
 | `UPLOAD_DIR` | api | Hayır | `/uploads` (üretim), `./uploads` (geliştirme) | Yükleme kök dizini (volume). Oluşturulamazsa API açılır ama medya uçları kapalıdır (404) ve hata loglanır. Geliştirmede (`APP_ENV≠production`) API `/uploads/...`'u nginx ile aynı başlıklarla kendisi de sunar (Vite proxy'si için) |
@@ -136,6 +136,18 @@ docker compose -f docker-compose.prod.yml run --rm --entrypoint /app/seed -e SEE
 unset SEED_ADMIN_PASSWORD
 ```
 Yönetici varsa seed dokunmaz; şifre sonra stüdyodan değişir (`-reset-admin-password` kurtarma içindir).
+- **Hesap yönetimi (S42, `docs/ACCOUNTS.md`):** okul, kulüp ya da kişi hesaplarını yalnız platform sahibi açar; uygulamada hesap ekleme yoktur. Şifre yalnız `SEED_ACCOUNT_PASSWORD` ile, komut ortamında verilir:
+```sh
+cd /opt/sorla
+SEED="docker compose -f docker-compose.prod.yml run --rm --entrypoint /app/seed"
+read -rs SEED_ACCOUNT_PASSWORD && export SEED_ACCOUNT_PASSWORD
+$SEED -e SEED_ACCOUNT_PASSWORD api account create --email x@okul.k12.tr --name "X Lisesi" [--locale tr]
+$SEED -e SEED_ACCOUNT_PASSWORD api account reset-password --email x@okul.k12.tr
+unset SEED_ACCOUNT_PASSWORD
+$SEED api account list
+$SEED api account disable --email x@okul.k12.tr   # giriş kapanır, oturumlar düşer, açık oyunlar sürer
+$SEED api account enable --email x@okul.k12.tr
+```
 - **Volume sahipliği ve izinler:** API distroless `nonroot` (uid 65532) çalışır ama compose'ta **birincil grubu 101'dir** (`user: "65532:101"`; 101 = nginx-unprivileged'in uid/gid'i). `pkg/mediaproc` dosyaları **0640**, `<2 hex>/` dizinlerini **0750** yazar (diğer kullanıcılara kapalı); `web` dosyaları grup izniyle salt okur. API `65532:65532` ile çalışırsa nginx dosyaları okuyamaz ve `/uploads` istekleri **403** verir (2026-12-01'de geçici volume ile doğrulandı: gid 101 → 200, gid 65532 → 403). Volume kökü imajdan `65532:65532`, 0755 devralınır (`COPY --chown=65532:65532`; ilk kurulumda gerekirse `docker run --rm -v sorla_uploads:/uploads busybox sh -c 'chown 65532:65532 /uploads && chmod 755 /uploads'`). `read_only: true` ile `/uploads` yazılabilir volume olduğundan çalışır. Yarım yazımlar aynı dizinde `.tmp-*` adıyla durur (nginx sunmaz) ve API açılışındaki yetim temizliği 1 saatten eskileri siler.
 - **Başlatma sırası:** `depends_on.condition: service_healthy` yalnızca başlatma sırasını sağlar; API veritabanı koparsa yeniden bağlanmayı kendisi yapmalıdır (bağlantı havuzu ve yeniden deneme).
 - **Opsiyonel üçüncü taraf proxy (Seçenek C):** `web`'in `ports` satırı silinir; `caddy` servisi `internal` + `public` ağlarına bağlanıp 80/443 yayınlar, `caddy_data` volume'ü eklenir ve yedeklenir.

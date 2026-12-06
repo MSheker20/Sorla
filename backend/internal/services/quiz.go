@@ -74,8 +74,13 @@ func mapThemeFKErr(err error) error {
 	return err
 }
 
-func themeMustExist(r *repository.Repo, id uuid.UUID) error {
-	ok, err := r.ThemeExists(id)
+// OwnerOf stüdyo kaydının sahibini döner (repository.OwnerOf; S42).
+func (s *Studio) OwnerOf(ctx context.Context, kind string, id uuid.UUID) (*uuid.UUID, bool, error) {
+	return s.store.Repo(ctx).OwnerOf(kind, id)
+}
+
+func themeMustExist(r *repository.Repo, owner, id uuid.UUID) error {
+	ok, err := r.ThemeExists(owner, id)
 	if err != nil {
 		return err
 	}
@@ -140,7 +145,7 @@ func loadQuizResult(r *repository.Repo, id uuid.UUID) (*QuizResult, error) {
 }
 
 // ListQuizzes quiz'leri başlık aramasıyla sayfalı döner (PC §8.3: limit 1–200, opak imleç).
-func (s *Studio) ListQuizzes(ctx context.Context, q string, limit int, cursor string) (*QuizPage, error) {
+func (s *Studio) ListQuizzes(ctx context.Context, owner uuid.UUID, q string, limit int, cursor string) (*QuizPage, error) {
 	q = strings.TrimSpace(q)
 	if !utf8.ValidString(q) || utf8.RuneCountInString(q) > maxSearchRunes {
 		return nil, ErrValidation
@@ -155,7 +160,7 @@ func (s *Studio) ListQuizzes(ctx context.Context, q string, limit int, cursor st
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.store.Repo(ctx).ListQuizzes(q, at, id, limit+1)
+	rows, err := s.store.Repo(ctx).ListQuizzes(owner, q, at, id, limit+1)
 	if err != nil {
 		return nil, err
 	}
@@ -174,7 +179,7 @@ func (s *Studio) GetQuiz(ctx context.Context, id uuid.UUID) (*QuizResult, error)
 }
 
 // CreateQuiz quiz'i oluşturur.
-func (s *Studio) CreateQuiz(ctx context.Context, in QuizInput) (*QuizResult, error) {
+func (s *Studio) CreateQuiz(ctx context.Context, owner uuid.UUID, in QuizInput) (*QuizResult, error) {
 	locales, err := validateLocales(in.ContentLocales, in.DefaultLocale)
 	if err != nil {
 		return nil, err
@@ -203,17 +208,17 @@ func (s *Studio) CreateQuiz(ctx context.Context, in QuizInput) (*QuizResult, err
 		players = *in.PlayersEnabled
 	}
 	now := s.clock.Now()
-	q := &models.Quiz{ID: uuid.New(), Title: title, Description: desc, ContentLocales: locales, DefaultLocale: in.DefaultLocale,
+	q := &models.Quiz{ID: uuid.New(), OwnerID: owner, Title: title, Description: desc, ContentLocales: locales, DefaultLocale: in.DefaultLocale,
 		AnswerMode: mode, PlayersEnabled: players, DefaultJoinMode: join, ThemeID: in.ThemeID, CoverAssetID: in.CoverAssetID,
 		CreatedAt: now, UpdatedAt: now}
 	var out *QuizResult
 	err = s.store.InTx(ctx, func(r *repository.Repo) error {
 		if in.ThemeID != nil {
-			if err := themeMustExist(r, *in.ThemeID); err != nil {
+			if err := themeMustExist(r, owner, *in.ThemeID); err != nil {
 				return err
 			}
 		}
-		if err := checkAssets(r, assetCheck{in.CoverAssetID, "image"}); err != nil {
+		if err := checkAssets(r, owner, assetCheck{in.CoverAssetID, "image"}); err != nil {
 			return err
 		}
 		if err := r.CreateQuiz(q); err != nil {
@@ -286,14 +291,14 @@ func (s *Studio) PatchQuiz(ctx context.Context, id uuid.UUID, in QuizPatch) (*Qu
 		}
 		if in.ThemeID.Set {
 			if in.ThemeID.Val != nil {
-				if err := themeMustExist(r, *in.ThemeID.Val); err != nil {
+				if err := themeMustExist(r, q.OwnerID, *in.ThemeID.Val); err != nil {
 					return err
 				}
 			}
 			fields["theme_id"] = in.ThemeID.Val
 		}
 		if in.CoverAssetID.Set {
-			if err := checkAssets(r, assetCheck{in.CoverAssetID.Val, "image"}); err != nil {
+			if err := checkAssets(r, q.OwnerID, assetCheck{in.CoverAssetID.Val, "image"}); err != nil {
 				return err
 			}
 			fields["cover_asset_id"] = in.CoverAssetID.Val

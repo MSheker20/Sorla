@@ -98,6 +98,8 @@ Genel kurallar:
 
 ### 3.2 `User` (yönetici)
 
+> **Değişiyor (S42, `docs/ACCOUNTS.md`):** çok hesaplı yapı. Bu bölüm uygulama adımında yeniden yazılacak; çelişkide S42 ve ACCOUNTS.md geçerlidir.
+
 | Alan | Tip | Kural |
 |---|---|---|
 | `id` | UUID | PK |
@@ -1454,7 +1456,7 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | Kod | Soru | Durum | Karar / varsayılan |
 |---|---|---|---|
 | S01 | Host paneline nasıl girilir; admin JWT'si oyun kontrol uçlarını doğrudan kullanabilir mi? | Karar | (REDESIGN K1, K4) Host PIN'i yoktur. Host oturumu yalnızca admin JWT'siyle (oyun açılışı ya da "Host paneline git") veya bir host oturumunun ürettiği tek kullanımlık eşleştirme biletiyle açılır (§3.15, §9.3). Oyun kontrol uçları yalnız host token kabul eder; admin JWT ile yalnızca `abort` ve oyunu bitirme (`finish`) yapılır. |
-| S02 | Kaç yönetici hesabı olacak; içerik sahibine özel mi? | Karar | Tek yönetici hesabı (§3.2); yönetici ekleme/listeleme/silme ucu ve ekranı yoktur, sahiplik denetimi yoktur. Hesap `cmd/seed` ile oluşur, şifre stüdyodan değişir. |
+| S02 | Kaç yönetici hesabı olacak; içerik sahibine özel mi? | Karar | **S42 ile değişti.** Eski karar: Tek yönetici hesabı (§3.2); yönetici ekleme/listeleme/silme ucu ve ekranı yoktur, sahiplik denetimi yoktur. Hesap `cmd/seed` ile oluşur, şifre stüdyodan değişir. |
 | S03 | Birden çok doğru şık (ya da "hepsi doğru") desteklenecek mi? | Karar | Hayır; tam 1 doğru. |
 | S04 | Şıklar grup ya da oturum başına karıştırılmalı mı? | Karar | Hayır; yazıldığı sıra. |
 | S05 | Grup, pencere açıkken cevabını değiştirebilmeli mi? | Karar | Hayır; ilk cevap kesin, ikinci gönderim 409 `already_answered`. "Değiştir/geri al" arayüzü ve bunu açan ayar yoktur (§4.7). |
@@ -1494,3 +1496,4 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S39 | Host'un `rekey`'i quiz içeriğini de düzeltmeli mi? | Varsayılan | Hayır; yalnız oyun kopyasını değiştirir. Admin quiz'deki aslını ayrıca düzeltir (§4.3, E21). |
 | S40 | Aynı bilgisayarda display yetkisi nasıl verilir? | Karar | Host oturumundan türetilen tek kullanımlık, 5 dk ömürlü display bileti; "Ekranı aç" ikinci pencereyi bu biletle açar, display kendi token'ını alır ve host token'ını kopyalanan `sessionStorage`'dan siler (§9.3). Kalıcı display anahtarı yoktur. |
 | S41 | Görsel kırpma ve gösterim şekli nerede tutulur? | Karar | İstemcide canvas ile görsele işlenir ve yeni varlık olarak yüklenir (§3.10); şekil saydam köşelerle görselin kendisinde taşınır, varlık ya da yuva alanı ve sunucu değişikliği yoktur. Şekil değiştirmek yeniden kırpmaktır (orijinal kütüphanede durur). Kırpma arayüzü kütüphanesiz (sürükle, ok tuşları, yakınlaştırma kaydırıcısı). |
+| S42 | Birden çok hesap olacak mı; kim açar? | Karar | Evet. Hesap = kullanıcı (okul, kulüp, kurum ya da kişi); tek giriş. Hesabı yalnız platform sahibi `cmd/seed account …` ile açar, açık kayıt ve süper yönetici arayüzü yoktur. Quiz, tema, medya ve oyunlar hesaba özeldir (`owner_id`); başka hesabın kaydı `not_found`. `owner_id IS NULL` temalar ortak ve salt okunurdur. Hesap dondurulabilir, silinmez. Ayrıntı `docs/ACCOUNTS.md`; S02'nin yerine geçer. |

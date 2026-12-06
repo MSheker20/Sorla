@@ -45,11 +45,11 @@ func TestPatchThemeNotifiesOnlyOpenGames(t *testing.T) {
 	ctx := context.Background()
 	rec := &contentRecorder{}
 	s := NewStudio(StudioOptions{Store: testStore, Revoker: rec})
-	th, err := s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: okColors})
+	th, err := s.CreateTheme(ctx, testOwner, ThemeInput{Name: newThemeName(), Colors: okColors})
 	require.NoError(t, err)
 
 	mk := func(status string, theme *uuid.UUID) models.Game {
-		q := models.Quiz{Title: models.LocalizedText{"tr": "Y"}, PlayersEnabled: true, ThemeID: theme}
+		q := models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Y"}, PlayersEnabled: true, ThemeID: theme}
 		require.NoError(t, testStore.DB().Create(&q).Error)
 		g := models.Game{QuizID: q.ID, JoinMode: models.JoinTeams, Status: status, Title: q.Title, ContentLocales: models.StringArray{"tr"},
 			DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true, ThemeID: theme, StartedAt: t0}
@@ -80,20 +80,20 @@ func TestThemeAssetsValidationAndReplace(t *testing.T) {
 	s := NewStudio(StudioOptions{Store: testStore})
 	img, snd, fnt := themeMedia(t, "image"), themeMedia(t, "audio"), themeMedia(t, "font")
 
-	_, err := s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: okColors, Assets: map[string]uuid.UUID{"logo": snd}})
+	_, err := s.CreateTheme(ctx, testOwner, ThemeInput{Name: newThemeName(), Colors: okColors, Assets: map[string]uuid.UUID{"logo": snd}})
 	assert.ErrorIs(t, err, ErrAssetKindMismatch)
-	_, err = s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: okColors, Assets: map[string]uuid.UUID{"sound_join": img}})
+	_, err = s.CreateTheme(ctx, testOwner, ThemeInput{Name: newThemeName(), Colors: okColors, Assets: map[string]uuid.UUID{"sound_join": img}})
 	assert.ErrorIs(t, err, ErrAssetKindMismatch)
-	_, err = s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: okColors, Assets: map[string]uuid.UUID{"font_bold": img}})
+	_, err = s.CreateTheme(ctx, testOwner, ThemeInput{Name: newThemeName(), Colors: okColors, Assets: map[string]uuid.UUID{"font_bold": img}})
 	assert.ErrorIs(t, err, ErrAssetKindMismatch)
-	_, err = s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: okColors, Assets: map[string]uuid.UUID{"logo": uuid.New()}})
+	_, err = s.CreateTheme(ctx, testOwner, ThemeInput{Name: newThemeName(), Colors: okColors, Assets: map[string]uuid.UUID{"logo": uuid.New()}})
 	assert.ErrorIs(t, err, ErrValidation, "olmayan medya")
-	_, err = s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: okColors, Assets: map[string]uuid.UUID{"video": img}})
+	_, err = s.CreateTheme(ctx, testOwner, ThemeInput{Name: newThemeName(), Colors: okColors, Assets: map[string]uuid.UUID{"video": img}})
 	assert.ErrorIs(t, err, ErrValidation, "bilinmeyen slot")
-	_, err = s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: okColors, FontFamily: "custom"})
+	_, err = s.CreateTheme(ctx, testOwner, ThemeInput{Name: newThemeName(), Colors: okColors, FontFamily: "custom"})
 	assert.ErrorIs(t, err, ErrValidation, "custom için font_regular zorunlu")
 
-	th, err := s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: okColors, FontFamily: "custom",
+	th, err := s.CreateTheme(ctx, testOwner, ThemeInput{Name: newThemeName(), Colors: okColors, FontFamily: "custom",
 		Assets: map[string]uuid.UUID{"font_regular": fnt, "logo": img, "sound_tick_end": snd}})
 	require.NoError(t, err)
 	assert.Len(t, th.Assets, 3)
@@ -122,18 +122,18 @@ func TestThemeNameUniqueAndDelete(t *testing.T) {
 	ctx := context.Background()
 	s := NewStudio(StudioOptions{Store: testStore})
 	name := newThemeName()
-	a, err := s.CreateTheme(ctx, ThemeInput{Name: name, Colors: okColors})
+	a, err := s.CreateTheme(ctx, testOwner, ThemeInput{Name: name, Colors: okColors})
 	require.NoError(t, err)
-	_, err = s.CreateTheme(ctx, ThemeInput{Name: "  " + name + " ", Colors: okColors})
+	_, err = s.CreateTheme(ctx, testOwner, ThemeInput{Name: "  " + name + " ", Colors: okColors})
 	assert.ErrorIs(t, err, ErrThemeNameTaken)
-	b, err := s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: okColors})
+	b, err := s.CreateTheme(ctx, testOwner, ThemeInput{Name: newThemeName(), Colors: okColors})
 	require.NoError(t, err)
 	dup := name
 	_, err = s.PatchTheme(ctx, b.Theme.ID, ThemePatch{Name: &dup})
 	assert.ErrorIs(t, err, ErrThemeNameTaken)
 
 	// Kullanımdaki tema (her durumda) silinemez; sayı döner. Kullanım kalkınca silinir.
-	c := models.Quiz{Title: models.LocalizedText{"tr": "Y"}, ContentLocales: models.StringArray{"tr"},
+	c := models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Y"}, ContentLocales: models.StringArray{"tr"},
 		DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true, ThemeID: &a.Theme.ID}
 	require.NoError(t, testStore.DB().Create(&c).Error)
 	err = s.DeleteTheme(ctx, a.Theme.ID)
@@ -217,19 +217,19 @@ func TestThemeValidationOrderIsDeterministic(t *testing.T) {
 
 	for i := 0; i < 30; i++ {
 		// Bir varlıkta tür uyuşmazlığı + diğerinde eksik medya: her seferinde validation_failed.
-		_, err := s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: okColors,
+		_, err := s.CreateTheme(ctx, testOwner, ThemeInput{Name: newThemeName(), Colors: okColors,
 			Assets: map[string]uuid.UUID{"logo": snd, "background_image": uuid.New(), "sound_join": img}})
 		require.ErrorIs(t, err, ErrValidation, "iterasyon %d", i)
 	}
 	// Olmayan medya kontrasttan önce, tür uyuşmazlığı kontrasttan sonra denetlenir.
-	_, err := s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: bad, Assets: map[string]uuid.UUID{"logo": uuid.New()}})
+	_, err := s.CreateTheme(ctx, testOwner, ThemeInput{Name: newThemeName(), Colors: bad, Assets: map[string]uuid.UUID{"logo": uuid.New()}})
 	require.ErrorIs(t, err, ErrValidation)
-	_, err = s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: bad, Assets: map[string]uuid.UUID{"video": img}})
+	_, err = s.CreateTheme(ctx, testOwner, ThemeInput{Name: newThemeName(), Colors: bad, Assets: map[string]uuid.UUID{"video": img}})
 	require.ErrorIs(t, err, ErrValidation)
-	_, err = s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: bad, Assets: map[string]uuid.UUID{"logo": snd}})
+	_, err = s.CreateTheme(ctx, testOwner, ThemeInput{Name: newThemeName(), Colors: bad, Assets: map[string]uuid.UUID{"logo": snd}})
 	require.ErrorIs(t, err, ErrThemeContrastTooLow)
 
-	th, err := s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: okColors})
+	th, err := s.CreateTheme(ctx, testOwner, ThemeInput{Name: newThemeName(), Colors: okColors})
 	require.NoError(t, err)
 	_, err = s.PatchTheme(ctx, th.Theme.ID, ThemePatch{Colors: &bad, Assets: map[string]uuid.UUID{"logo": uuid.New()}})
 	require.ErrorIs(t, err, ErrValidation)
@@ -242,10 +242,10 @@ func TestDeleteThemeRacesQuizAssignment(t *testing.T) {
 	s := NewStudio(StudioOptions{Store: testStore})
 	ok := func(err error) bool { return err == nil || errors.Is(err, ErrValidation) }
 	for i := 0; i < 20; i++ {
-		th, err := s.CreateTheme(ctx, ThemeInput{Name: newThemeName(), Colors: okColors})
+		th, err := s.CreateTheme(ctx, testOwner, ThemeInput{Name: newThemeName(), Colors: okColors})
 		require.NoError(t, err)
 		tid := th.Theme.ID
-		base, err := s.CreateQuiz(ctx, QuizInput{Title: models.LocalizedText{"tr": "Y"}, ContentLocales: []string{"tr"}, DefaultLocale: "tr"})
+		base, err := s.CreateQuiz(ctx, testOwner, QuizInput{Title: models.LocalizedText{"tr": "Y"}, ContentLocales: []string{"tr"}, DefaultLocale: "tr"})
 		require.NoError(t, err)
 
 		errs := make([]error, 3)
@@ -254,7 +254,7 @@ func TestDeleteThemeRacesQuizAssignment(t *testing.T) {
 		go func() { defer wg.Done(); errs[0] = s.DeleteTheme(ctx, tid) }()
 		go func() {
 			defer wg.Done()
-			_, errs[1] = s.CreateQuiz(ctx, QuizInput{Title: models.LocalizedText{"tr": "Y"}, ContentLocales: []string{"tr"}, DefaultLocale: "tr", ThemeID: &tid})
+			_, errs[1] = s.CreateQuiz(ctx, testOwner, QuizInput{Title: models.LocalizedText{"tr": "Y"}, ContentLocales: []string{"tr"}, DefaultLocale: "tr", ThemeID: &tid})
 		}()
 		go func() {
 			defer wg.Done()

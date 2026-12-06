@@ -13,13 +13,13 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// singleAdmin tek yönetici satırını (users_single_row) verilen parolayla hazırlar.
+// singleAdmin admin@example.test hesabını verilen parolayla hazırlar.
 func singleAdmin(t *testing.T, password string) models.User {
 	t.Helper()
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
 	require.NoError(t, err)
 	var u models.User
-	if err := testStore.DB().First(&u).Error; err != nil {
+	if err := testStore.DB().First(&u, "email = ?", "admin@example.test").Error; err != nil {
 		u = models.User{Email: "admin@example.test", Name: "Yönetici", PasswordHash: string(hash), TokenVersion: 1}
 		require.NoError(t, testStore.DB().Create(&u).Error)
 		return u
@@ -36,8 +36,8 @@ func TestAdminLoginFlow(t *testing.T) {
 	a, err := NewAuth(AuthOptions{Store: testStore, Clock: clock, Secret: strings.Repeat("k", 32), BcryptCost: bcrypt.MinCost})
 	require.NoError(t, err)
 
-	// Tek yönetici: ikinci satır reddedilir.
-	err = testStore.DB().Create(&models.User{Email: "iki@example.test", Name: "x", PasswordHash: "h", TokenVersion: 1}).Error
+	// Aynı e-postayla ikinci hesap reddedilir (S42: çok hesap, e-posta benzersiz).
+	err = testStore.DB().Create(&models.User{Email: u.Email, Name: "x", PasswordHash: "h", TokenVersion: 1}).Error
 	require.Error(t, err)
 
 	for _, c := range []struct{ email, pw string }{{u.Email, "yanlis-parola-1"}, {"yok@example.test", "dogru-parola-2026"},

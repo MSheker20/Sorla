@@ -27,6 +27,10 @@ const (
 // Migrate şemayı kurar: AutoMigrate + GORM etiketiyle ifade edilemeyen FK, CHECK,
 // kısmi benzersiz indeks ve tetikleyiciler (PC §2, §3). İdempotenttir; tekrar çalıştırmak güvenlidir.
 func Migrate(db *gorm.DB) error {
+	// Dolu geliştirme veritabanında NOT NULL owner_id'yi AutoMigrate ekleyemez; önce doldurulur.
+	if err := db.Exec(accountsPreMigrate).Error; err != nil {
+		return fmt.Errorf("accounts pre-migrate: %w", err)
+	}
 	// gen_random_uuid() PostgreSQL 13+ çekirdeğindedir; eklenti gerekmez.
 	if err := db.AutoMigrate(All()...); err != nil {
 		return fmt.Errorf("auto migrate: %w", err)
@@ -38,6 +42,24 @@ func Migrate(db *gorm.DB) error {
 	}
 	return nil
 }
+
+// accountsPreMigrate tek hesaplı eski şemayı çok hesaplıya taşır (S42; üretimde 0002_accounts.sql).
+// Mevcut içerik ilk kullanıcıya atanır. Taze veritabanında ve ikinci çalıştırmada no-op'tur.
+const accountsPreMigrate = `DO $$ BEGIN
+IF to_regclass('quizzes') IS NOT NULL AND NOT EXISTS (
+  SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'quizzes' AND column_name = 'owner_id') THEN
+  ALTER TABLE quizzes ADD COLUMN owner_id uuid;
+  UPDATE quizzes SET owner_id = (SELECT id FROM users ORDER BY created_at, id LIMIT 1);
+  ALTER TABLE themes ADD COLUMN owner_id uuid;
+  UPDATE themes SET owner_id = (SELECT id FROM users ORDER BY created_at, id LIMIT 1);
+  ALTER TABLE media_assets RENAME COLUMN uploaded_by TO owner_id;
+  UPDATE media_assets SET owner_id = (SELECT id FROM users ORDER BY created_at, id LIMIT 1);
+  ALTER TABLE media_assets DROP CONSTRAINT IF EXISTS fk_media_assets_uploaded_by;
+  DROP INDEX IF EXISTS users_single_row;
+  DROP INDEX IF EXISTS themes_name_key;
+  DROP INDEX IF EXISTS quizzes_updated_idx;
+END IF;
+END $$`
 
 func firstLine(s string) string {
 	s = strings.TrimSpace(s)
@@ -101,18 +123,19 @@ func schemaExtras() []string {
 
 		// --- users
 		`CREATE UNIQUE INDEX IF NOT EXISTS users_email_key ON users (email)`,
-		// Tek yönetici (karar S02): sabit ifadeli benzersiz indeks ikinci satırı reddeder.
-		`CREATE UNIQUE INDEX IF NOT EXISTS users_single_row ON users ((true))`,
 		check("users", "ui_locale", "ui_locale IS NULL OR "+inList("ui_locale", LocaleTR, LocaleEN)),
 
 		// --- media_assets
 		check("media_assets", "kind", inList("kind", "image", "audio", "font")),
 		`CREATE UNIQUE INDEX IF NOT EXISTS media_assets_storage_key_key ON media_assets (storage_key)`,
 		`CREATE INDEX IF NOT EXISTS media_assets_sha256_idx ON media_assets (sha256)`,
-		fk("media_assets", "uploaded_by", "users", "SET NULL"),
+		fk("media_assets", "owner_id", "users", "RESTRICT"),
+		`CREATE INDEX IF NOT EXISTS media_assets_owner_idx ON media_assets (owner_id, created_at DESC, id DESC)`,
 
 		// --- themes
-		`CREATE UNIQUE INDEX IF NOT EXISTS themes_name_key ON themes (name)`,
+		// Tema adı hesap içinde benzersizdir; sistem temaları (owner_id NULL) kendi aralarında.
+		`CREATE UNIQUE INDEX IF NOT EXISTS themes_name_key ON themes (owner_id, name) NULLS NOT DISTINCT`,
+		fk("themes", "owner_id", "users", "RESTRICT"),
 		check("theme_assets", "kind", inList("kind", "logo", "background_image", "font_regular", "font_bold",
 			"sound_join", "sound_question", "sound_start", "sound_tick", "sound_tick_end", "sound_lock",
 			"sound_answer", "sound_correct", "sound_wrong", "sound_board", "sound_stage", "sound_final", "sound_offline")),
@@ -127,7 +150,8 @@ func schemaExtras() []string {
 		check("quizzes", "default_join_mode", inList("default_join_mode", JoinOpen, JoinTeams)),
 		fk("quizzes", "theme_id", "themes", "SET NULL"),
 		fk("quizzes", "cover_asset_id", "media_assets", "RESTRICT"),
-		`CREATE INDEX IF NOT EXISTS quizzes_updated_idx ON quizzes (updated_at DESC)`,
+		fk("quizzes", "owner_id", "users", "RESTRICT"),
+		`CREATE INDEX IF NOT EXISTS quizzes_owner_updated_idx ON quizzes (owner_id, updated_at DESC, id DESC)`,
 
 		// --- quiz_teams
 		fk("quiz_teams", "quiz_id", "quizzes", "CASCADE"),
