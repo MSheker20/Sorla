@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/middleware"
+	"github.com/MSheker20/Sorla/backend/internal/repository"
 	"github.com/MSheker20/Sorla/backend/internal/services"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -71,9 +72,28 @@ type RouteInfo struct {
 // registrar rotaları kaydeder ve kimlik türünü açıkça not eder.
 type registrar struct {
 	routes []RouteInfo
+	// owners admin rotalarındaki :id'nin sahibini bulur (S42); nil ise :param'lı admin rotası
+	// kaydedilemez.
+	owners ownerLookup
+}
+
+// ownedPrefixes admin yolundaki ilk `:id`'nin hangi kaynağın kimliği olduğunu söyler (S42).
+var ownedPrefixes = []struct{ prefix, kind string }{
+	{"/quizzes/:id", repository.OwnedQuiz},
+	{"/quiz-teams/:id", repository.OwnedQuizTeam},
+	{"/questions/:id", repository.OwnedQuestion},
+	{"/games/:id", repository.OwnedGame},
+	{"/sessions/:id", repository.OwnedSession},
+	{"/themes/:id", repository.OwnedTheme},
+	{"/media/:id", repository.OwnedMedia},
 }
 
 func (r *registrar) add(g *gin.RouterGroup, method, path, auth string, h ...gin.HandlerFunc) {
+	if auth == AuthAdmin && strings.Contains(path, ":") {
+		// İşleyiciden hemen önce: hız sınırı DB sorgusundan önce işler.
+		last := len(h) - 1
+		h = append(append(append([]gin.HandlerFunc{}, h[:last]...), r.ownerGuard(method, path)), h[last])
+	}
 	g.Handle(method, path, h...)
 	r.routes = append(r.routes, RouteInfo{Method: method, Path: g.BasePath() + path, Auth: auth})
 }
@@ -87,7 +107,7 @@ func Register(api *gin.RouterGroup, d Deps) []RouteInfo {
 	if d.Now == nil {
 		d.Now = time.Now
 	}
-	reg := &registrar{}
+	reg := newRegistrar(d)
 	st := &stateBuilder{game: d.Game, access: d.Access, presence: d.Presence}
 	registerAdmin(api, reg, d)
 	registerMedia(api, reg, d)
@@ -137,4 +157,64 @@ func publicOrigin(c *gin.Context, d Deps) string {
 		scheme = "http"
 	}
 	return scheme + "://" + c.Request.Host
+}
+
+// ownerLookup kaynak sahibini bulan servistir (*services.Studio ve *services.Media karşılar).
+type ownerLookup interface {
+	OwnerOf(ctx context.Context, kind string, id uuid.UUID) (*uuid.UUID, bool, error)
+}
+
+// newRegistrar sahiplik denetimi için mevcut servisi bağlar.
+func newRegistrar(d Deps) *registrar {
+	switch {
+	case d.Studio != nil:
+		return &registrar{owners: d.Studio}
+	case d.Media != nil:
+		return &registrar{owners: d.Media}
+	}
+	return &registrar{}
+}
+
+// ownerGuard admin rotasındaki kaynağın oturumdaki hesaba ait olduğunu işleyiciden önce denetler
+// (S42). Başka hesabın ya da var olmayan kaydı 404 not_found'dur (varlık sızdırılmaz). Sistem
+// teması herkesçe okunur, değiştirilemez (409 theme_read_only); sistem medyası stüdyoda görünmez.
+// Eşlemesi olmayan :param'lı admin rotası açılışta panikler: yeni uç denetimsiz kalamaz.
+func (r *registrar) ownerGuard(method, path string) gin.HandlerFunc {
+	kind := ""
+	for _, p := range ownedPrefixes {
+		if path == p.prefix || strings.HasPrefix(path, p.prefix+"/") {
+			kind = p.kind
+			break
+		}
+	}
+	if kind == "" || r.owners == nil {
+		panic("ownerGuard: sahiplik eşlemesi olmayan admin rotası: " + method + " " + path)
+	}
+	return func(c *gin.Context) {
+		id, err := uuid.Parse(c.Param("id"))
+		if err != nil {
+			RespondError(c, http.StatusNotFound, "not_found")
+			c.Abort()
+			return
+		}
+		owner, found, err := r.owners.OwnerOf(c.Request.Context(), kind, id)
+		if err != nil {
+			RespondInternal(c, err)
+			c.Abort()
+			return
+		}
+		me := middleware.AdminFrom(c).UserID
+		switch {
+		case found && owner != nil && *owner == me:
+			c.Next()
+		case found && owner == nil && kind == repository.OwnedTheme && method == http.MethodGet:
+			c.Next()
+		case found && owner == nil && kind == repository.OwnedTheme:
+			RespondError(c, http.StatusConflict, "theme_read_only")
+			c.Abort()
+		default:
+			RespondError(c, http.StatusNotFound, "not_found")
+			c.Abort()
+		}
+	}
 }

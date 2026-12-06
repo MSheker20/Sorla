@@ -81,7 +81,7 @@ func (s *studioController) listQuizzes(c *gin.Context) {
 		limit = n
 	}
 	ctx := c.Request.Context()
-	page, err := s.d.Studio.ListQuizzes(ctx, c.Query("q"), limit, c.Query("cursor"))
+	page, err := s.d.Studio.ListQuizzes(ctx, middleware.AdminFrom(c).UserID, c.Query("q"), limit, c.Query("cursor"))
 	if err != nil {
 		Fail(c, err)
 		return
@@ -111,7 +111,7 @@ func (s *studioController) createQuiz(c *gin.Context) {
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	q, err := s.d.Studio.CreateQuiz(c.Request.Context(), body)
+	q, err := s.d.Studio.CreateQuiz(c.Request.Context(), middleware.AdminFrom(c).UserID, body)
 	if err != nil {
 		Fail(c, err)
 		return

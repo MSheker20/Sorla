@@ -43,7 +43,7 @@ func TestMediaServiceLifecycle(t *testing.T) {
 	_, err = m.Upload(ctx, UploadInput{Data: pngBytes(t, 64, 64), Label: strings.Repeat("l", 81)})
 	require.ErrorIs(t, err, ErrValidation)
 
-	it, err := m.Upload(ctx, UploadInput{Data: pngBytes(t, 120, 80), OriginalName: "../../logo.png", Label: " Logo ", Kind: "image"})
+	it, err := m.Upload(ctx, UploadInput{OwnerID: testOwner, Data: pngBytes(t, 120, 80), OriginalName: "../../logo.png", Label: " Logo ", Kind: "image"})
 	require.NoError(t, err)
 	a := it.Asset
 	assert.Equal(t, "image", a.Kind)
@@ -55,14 +55,14 @@ func TestMediaServiceLifecycle(t *testing.T) {
 	assert.Equal(t, "/uploads/"+a.StorageKey[:2]+"/"+a.StorageKey, MediaURL(a.StorageKey))
 	assert.Empty(t, MediaURL("x"))
 
-	page, err := m.ListMedia(ctx, "image", 1, "")
+	page, err := m.ListMedia(ctx, testOwner, "image", 1, "")
 	require.NoError(t, err)
 	require.Len(t, page.Items, 1)
-	_, err = m.ListMedia(ctx, "video", 10, "")
+	_, err = m.ListMedia(ctx, testOwner, "video", 10, "")
 	require.ErrorIs(t, err, ErrValidation)
-	_, err = m.ListMedia(ctx, "", 1000, "")
+	_, err = m.ListMedia(ctx, testOwner, "", 1000, "")
 	require.ErrorIs(t, err, ErrValidation)
-	_, err = m.ListMedia(ctx, "", 10, "bozuk")
+	_, err = m.ListMedia(ctx, testOwner, "", 10, "bozuk")
 	require.ErrorIs(t, err, ErrValidation)
 
 	up, err := m.UpdateLabel(ctx, a.ID, "")
@@ -74,7 +74,7 @@ func TestMediaServiceLifecycle(t *testing.T) {
 	require.ErrorIs(t, err, ErrValidation)
 
 	// Kullanımdaki medya silinmez.
-	q := models.Quiz{Title: models.LocalizedText{"tr": "Q"}, PlayersEnabled: true, CoverAssetID: &a.ID}
+	q := models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Q"}, PlayersEnabled: true, CoverAssetID: &a.ID}
 	require.NoError(t, testStore.DB().Create(&q).Error)
 	err = m.DeleteMedia(ctx, a.ID)
 	var inUse *MediaInUseError

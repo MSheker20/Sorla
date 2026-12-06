@@ -126,7 +126,7 @@ func buildQuestion(r *repository.Repo, c *models.Quiz, in QuestionInput, existin
 		opts[i] = OptionInput{ID: o.ID, Text: ot, IsCorrect: o.IsCorrect, AudioAssetID: o.AudioAssetID}
 		checks = append(checks, assetCheck{o.AudioAssetID, "audio"})
 	}
-	if err := checkAssets(r, checks...); err != nil {
+	if err := checkAssets(r, c.OwnerID, checks...); err != nil {
 		return nil, err
 	}
 	return &builtQuestion{typ: typ, options: opts, fields: map[string]any{

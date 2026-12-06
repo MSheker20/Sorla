@@ -1,5 +1,8 @@
 // E2E ortak ayarları. Sırlar yok: DB parolası yalnızca docker-compose test-db profilinin yerel yer tutucusudur,
 // JWT_SECRET yalnızca bu test API'sine özel yerel geliştirme yer tutucusudur.
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 export const API_PORT = process.env.E2E_API_PORT ?? '18080'
 export const WEB_PORT = process.env.E2E_WEB_PORT ?? '15173'
 export const BASE_URL = `http://127.0.0.1:${WEB_PORT}`
@@ -13,6 +16,9 @@ export const API_ENV = {
   PORT: API_PORT,
   // Bilet ve katılım adreslerinin kökü: vite adresi (aksi halde API'nin kendi adresi kullanılır).
   PUBLIC_ORIGIN: BASE_URL,
+  // Ayrı yükleme kökü: API açılışındaki yetim temizliği test DB'sine göre çalışır; geliştirme
+  // klasörünü (backend/uploads) kullanırsa geliştirme medyasını siler.
+  UPLOAD_DIR: join(tmpdir(), 'sorla-e2e-uploads'),
 }
 
 // Yalnızca bu test veritabanındaki yerel yönetici (stüdyo taramaları için); gerçek bir hesap değildir.

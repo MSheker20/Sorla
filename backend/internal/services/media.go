@@ -103,7 +103,7 @@ type UploadInput struct {
 	OriginalName string
 	Label        string
 	Kind         string
-	UploadedBy   uuid.UUID
+	OwnerID      uuid.UUID // uuid.Nil: sistem medyası (S42)
 }
 
 // Upload dosyayı doğrular, (görselse) yeniden kodlar, rastgele adla diske yazar ve kaydı açar.
@@ -135,9 +135,9 @@ func (m *Media) Upload(ctx context.Context, in UploadInput) (*MediaItem, error) 
 	}
 	asset := models.MediaAsset{Kind: string(res.Format.Kind), Mime: res.Format.Mime, StorageKey: key,
 		SizeBytes: len(res.Data), SHA256: res.SHA256, OriginalName: mediaproc.SanitizeName(in.OriginalName), Label: label}
-	if in.UploadedBy != uuid.Nil {
-		by := in.UploadedBy
-		asset.UploadedBy = &by
+	if in.OwnerID != uuid.Nil {
+		owner := in.OwnerID
+		asset.OwnerID = &owner
 	}
 	if res.Format.Kind == mediaproc.KindImage {
 		w, h := res.Width, res.Height
@@ -195,8 +195,13 @@ type MediaPage struct {
 	NextCursor string
 }
 
+// OwnerOf kaydın sahibini döner (repository.OwnerOf; S42).
+func (m *Media) OwnerOf(ctx context.Context, kind string, id uuid.UUID) (*uuid.UUID, bool, error) {
+	return m.store.Repo(ctx).OwnerOf(kind, id)
+}
+
 // ListMedia medyayı türe göre süzerek sayfalı döner (PC §8.1: limit 1–200, opak imleç).
-func (m *Media) ListMedia(ctx context.Context, kind string, limit int, cursor string) (*MediaPage, error) {
+func (m *Media) ListMedia(ctx context.Context, owner uuid.UUID, kind string, limit int, cursor string) (*MediaPage, error) {
 	if kind != "" && !validMediaKind(kind) {
 		return nil, ErrValidation
 	}
@@ -211,7 +216,7 @@ func (m *Media) ListMedia(ctx context.Context, kind string, limit int, cursor st
 		return nil, err
 	}
 	repo := m.store.Repo(ctx)
-	rows, err := repo.ListMedia(kind, at, id, limit+1)
+	rows, err := repo.ListMedia(owner, kind, at, id, limit+1)
 	if err != nil {
 		return nil, err
 	}
