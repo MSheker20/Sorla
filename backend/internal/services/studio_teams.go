@@ -130,11 +130,11 @@ func validateIdentity(color, shape, fill *string) error {
 }
 
 // checkLogo logo medyasının var olduğunu ve görsel olduğunu doğrular.
-func checkLogo(r *repository.Repo, id *uuid.UUID) error {
+func checkLogo(r *repository.Repo, owner uuid.UUID, id *uuid.UUID) error {
 	if id == nil {
 		return nil
 	}
-	return checkAssets(r, assetCheck{id: id, kind: "image"})
+	return checkAssets(r, owner, assetCheck{id: id, kind: "image"})
 }
 
 type assetCheck struct {
@@ -142,10 +142,10 @@ type assetCheck struct {
 	kind string
 }
 
-// checkAssets medya kimliklerinin var olduğunu (yoksa validation_failed) ve beklenen türde olduğunu
+// checkAssets medya kimliklerinin owner'ın ya da sistemin olduğunu ve var olduğunu (yoksa validation_failed) ve beklenen türde olduğunu
 // (değilse asset_kind_mismatch) doğrular. Önce TÜM "yok" durumları, sonra "tür" durumları denetlenir.
-func checkAssets(r *repository.Repo, checks ...assetCheck) error {
-	kinds, err := lookupAssetKinds(r, checks)
+func checkAssets(r *repository.Repo, owner uuid.UUID, checks ...assetCheck) error {
+	kinds, err := lookupAssetKinds(r, owner, checks)
 	if err != nil {
 		return err
 	}
@@ -155,14 +155,14 @@ func checkAssets(r *repository.Repo, checks ...assetCheck) error {
 	return assetKindsMatch(kinds, checks)
 }
 
-func lookupAssetKinds(r *repository.Repo, checks []assetCheck) (map[uuid.UUID]string, error) {
+func lookupAssetKinds(r *repository.Repo, owner uuid.UUID, checks []assetCheck) (map[uuid.UUID]string, error) {
 	var ids []uuid.UUID
 	for _, c := range checks {
 		if c.id != nil {
 			ids = append(ids, *c.id)
 		}
 	}
-	return r.MediaKinds(ids)
+	return r.MediaKinds(owner, ids)
 }
 
 func assetsExist(kinds map[uuid.UUID]string, checks []assetCheck) error {
@@ -238,7 +238,7 @@ func (s *Studio) CreateQuizTeam(ctx context.Context, quizID uuid.UUID, in TeamIn
 			if err != nil {
 				return err
 			}
-			if err := checkLogo(r, in.LogoAssetID); err != nil {
+			if err := checkLogo(r, q.OwnerID, in.LogoAssetID); err != nil {
 				return err
 			}
 			existing, err := r.ListQuizTeams(quizID)
@@ -315,7 +315,7 @@ func (s *Studio) PatchQuizTeam(ctx context.Context, id uuid.UUID, in TeamPatch) 
 			fields["name"] = n
 		}
 		if in.LogoAssetID.Set {
-			if err := checkLogo(r, in.LogoAssetID.Val); err != nil {
+			if err := checkLogo(r, q.OwnerID, in.LogoAssetID.Val); err != nil {
 				return err
 			}
 			fields["logo_asset_id"] = in.LogoAssetID.Val

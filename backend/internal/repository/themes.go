@@ -13,10 +13,11 @@ import (
 // ThemeNameKey tema adı benzersizlik kısıtının adıdır (models/schema_extras.go).
 const ThemeNameKey = "themes_name_key"
 
-// ListThemes tüm temaları ada göre sıralı döner (tema sayısı küçüktür; sayfalama yok).
-func (r *Repo) ListThemes(limit int) ([]models.Theme, error) {
+// ListThemes owner'ın temalarını ve sistem temalarını ada göre sıralı döner (tema sayısı küçüktür;
+// sayfalama yok).
+func (r *Repo) ListThemes(owner uuid.UUID, limit int) ([]models.Theme, error) {
 	var out []models.Theme
-	if err := r.db.Order("lower(name), id").Limit(limit).Find(&out).Error; err != nil {
+	if err := r.db.Where("owner_id IS NULL OR owner_id = ?", owner).Order("lower(name), id").Limit(limit).Find(&out).Error; err != nil {
 		return nil, fmt.Errorf("list themes: %w", err)
 	}
 	return out, nil

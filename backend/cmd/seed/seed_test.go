@@ -185,13 +185,8 @@ func TestEnsureAdminIdempotent(t *testing.T) {
 	other.email = "other@example.com"
 	created, err = ensureAdmin(db, other)
 	require.NoError(t, err)
-	require.False(t, created, "tek yönetici: ikinci hesap oluşmamalı")
+	require.False(t, created, "ilk hesap varken ensureAdmin ikinci hesap açmaz (account create açar)")
 	require.Equal(t, int64(1), countRows(t, db, &models.User{}))
-
-	// users_single_row: doğrudan ikinci satır da reddedilir.
-	err = db.Create(&models.User{Email: "x@example.com", Name: "X", PasswordHash: "h", TokenVersion: 1}).Error
-	require.Error(t, err)
-	require.True(t, repository.IsUniqueViolation(err, "users_single_row"), "%v", err)
 
 	var u models.User
 	require.NoError(t, db.First(&u).Error)
@@ -210,10 +205,16 @@ func TestResetAdminPassword(t *testing.T) {
 	locked := time.Now().Add(time.Hour)
 	require.NoError(t, db.Model(&models.User{}).Where("true").Updates(map[string]any{"failed_login_count": 7, "locked_until": locked}).Error)
 
+	// Başka bir hesap sıfırlamadan etkilenmez (S42).
+	other := models.User{Email: "diger@example.com", Name: "D", PasswordHash: "h", TokenVersion: 1}
+	require.NoError(t, db.Create(&other).Error)
 	in.password = "yeni-sifre-2026-uzun"
 	require.NoError(t, resetAdminPassword(db, in))
+	require.NoError(t, db.First(&other, "id = ?", other.ID).Error)
+	require.Equal(t, "h", other.PasswordHash)
+	require.Equal(t, 1, other.TokenVersion)
 	var u models.User
-	require.NoError(t, db.First(&u).Error)
+	require.NoError(t, db.First(&u, "email = ?", in.email).Error)
 	require.NoError(t, bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(in.password)))
 	require.Equal(t, 2, u.TokenVersion, "token sürümü artmalı")
 	require.Zero(t, u.FailedLoginCount)
@@ -223,6 +224,10 @@ func TestResetAdminPassword(t *testing.T) {
 func TestSeedDemoIdempotent(t *testing.T) {
 	db, _ := isolatedDB(t, "test_seed_demo")
 	logger := discardLogger()
+	_, err := seedDemo(db, demoOptions{Teams: 3, Questions: 3}, logger)
+	require.ErrorContains(t, err, "hesap yok", "demo bir hesaba ait olmalı (S42)")
+	_, err = ensureAdmin(db, adminEnv{present: true, email: "demo@example.com", name: "Demo", password: "gecici-sifre-2026"})
+	require.NoError(t, err)
 
 	first, err := seedDemo(db, demoOptions{Teams: 3, Questions: 3}, logger)
 	require.NoError(t, err)
@@ -261,7 +266,8 @@ func TestSeedDemoIdempotent(t *testing.T) {
 
 func TestRunDevDemoTwiceAndProductionAdmin(t *testing.T) {
 	_, dsn := isolatedDB(t, "test_seed_run")
-	base := map[string]string{"DATABASE_URL": dsn, "JWT_SECRET": testJWTSecret}
+	base := map[string]string{"DATABASE_URL": dsn, "JWT_SECRET": testJWTSecret,
+		"SEED_ADMIN_EMAIL": "dev@example.com", "SEED_ADMIN_PASSWORD": "gecici-sifre-2026"}
 
 	var out1, err1 bytes.Buffer
 	require.Equal(t, exitOK, run([]string{"--teams", "4", "--questions", "2"}, env(base), &out1, &err1), err1.String())

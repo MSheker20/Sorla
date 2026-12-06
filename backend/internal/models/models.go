@@ -105,13 +105,16 @@ type User struct {
 	FailedLoginCount int        `gorm:"not null;default:0" json:"-"`
 	LockedUntil      *time.Time `gorm:"type:timestamptz" json:"-"`
 	LastLoginAt      *time.Time `gorm:"type:timestamptz" json:"last_login_at"`
-	CreatedAt        time.Time  `gorm:"type:timestamptz;not null;default:now()" json:"created_at"`
-	UpdatedAt        time.Time  `gorm:"type:timestamptz;not null;default:now()" json:"updated_at"`
+	// DisabledAt doluysa hesap dondurulmuştur: giriş ve JWT reddedilir (S42).
+	DisabledAt *time.Time `gorm:"type:timestamptz" json:"-"`
+	CreatedAt  time.Time  `gorm:"type:timestamptz;not null;default:now()" json:"created_at"`
+	UpdatedAt  time.Time  `gorm:"type:timestamptz;not null;default:now()" json:"updated_at"`
 }
 
 // Quiz içeriktir; durumu yoktur (PC §3.3).
 type Quiz struct {
 	ID             uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	OwnerID        uuid.UUID     `gorm:"type:uuid;not null"`
 	Title          LocalizedText `gorm:"type:jsonb;not null"`
 	Description    LocalizedText `gorm:"type:jsonb"`
 	ContentLocales StringArray   `gorm:"type:text[];not null;default:'{tr}'"`
@@ -148,12 +151,14 @@ type Game struct {
 
 // Theme yeniden kullanılabilir temadır (PC §3.4).
 type Theme struct {
-	ID         uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	Name       string    `gorm:"type:varchar(80);not null"`
-	Colors     JSON      `gorm:"type:jsonb;not null"`
-	FontFamily string    `gorm:"type:varchar(40);not null;default:system"`
-	CreatedAt  time.Time `gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedAt  time.Time `gorm:"type:timestamptz;not null;default:now()"`
+	ID uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	// OwnerID nil ise sistem temasıdır: herkes seçer, kimse düzenlemez (S42).
+	OwnerID    *uuid.UUID `gorm:"type:uuid"`
+	Name       string     `gorm:"type:varchar(80);not null"`
+	Colors     JSON       `gorm:"type:jsonb;not null"`
+	FontFamily string     `gorm:"type:varchar(40);not null;default:system"`
+	CreatedAt  time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt  time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 // ThemeAsset tema başına tür başına bir medya kaydıdır (PC §3.4).
@@ -167,18 +172,19 @@ type ThemeAsset struct {
 
 // MediaAsset ortak medya kütüphanesi kaydıdır (PC §3.10).
 type MediaAsset struct {
-	ID           uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	Kind         string     `gorm:"type:varchar(8);not null"`
-	Mime         string     `gorm:"type:varchar(40);not null"`
-	StorageKey   string     `gorm:"type:varchar(64);not null"`
-	SizeBytes    int        `gorm:"not null"`
-	SHA256       string     `gorm:"column:sha256;type:char(64);not null"`
-	Width        *int       `gorm:"type:integer"`
-	Height       *int       `gorm:"type:integer"`
-	OriginalName string     `gorm:"type:varchar(120);not null"`
-	Label        *string    `gorm:"type:varchar(80)"`
-	UploadedBy   *uuid.UUID `gorm:"type:uuid"`
-	CreatedAt    time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	ID           uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	Kind         string    `gorm:"type:varchar(8);not null"`
+	Mime         string    `gorm:"type:varchar(40);not null"`
+	StorageKey   string    `gorm:"type:varchar(64);not null"`
+	SizeBytes    int       `gorm:"not null"`
+	SHA256       string    `gorm:"column:sha256;type:char(64);not null"`
+	Width        *int      `gorm:"type:integer"`
+	Height       *int      `gorm:"type:integer"`
+	OriginalName string    `gorm:"type:varchar(120);not null"`
+	Label        *string   `gorm:"type:varchar(80)"`
+	// OwnerID nil ise sistem medyasıdır (sistem temalarının dosyaları; S42).
+	OwnerID   *uuid.UUID `gorm:"type:uuid"`
+	CreatedAt time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 // GameStage oyunun etabıdır (PC §3.5).

@@ -198,10 +198,7 @@ func TestThemeEndpointsRequireAdmin(t *testing.T) {
 // alır, play/host almaz (S25, K4).
 func TestThemeEditReflectedInStateWithoutLeakingSounds(t *testing.T) {
 	rw := buildRich(t, worldCfg{})
-	u := makeAdmin(t, uniqueEmail("themestate"), adminPass)
-	res, err := rw.auth.Login(t.Context(), u.Email, adminPass)
-	require.NoError(t, err)
-	adm := res.Token
+	adm := rw.adminToken()
 
 	themeID := rw.gm.ThemeID.String()
 	joinID, joinSndURL := rw.newMedia("audio", "katil2.mp3")

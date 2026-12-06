@@ -7,6 +7,7 @@ import (
 	"regexp"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
@@ -66,4 +67,14 @@ func openEmptyTestSchema(schema string) (*gorm.DB, error) {
 	q.Set("search_path", schema)
 	u.RawQuery = q.Encode()
 	return Open(u.String())
+}
+
+// CreateTestOwner YALNIZCA testler içindir: içerik fikstürlerine sahip olacak rastgele e-postalı bir
+// hesap açar (S42; quizzes.owner_id zorunlu).
+func CreateTestOwner(db *gorm.DB) (uuid.UUID, error) {
+	u := models.User{Email: "owner-" + uuid.NewString() + "@example.test", Name: "Owner", PasswordHash: "x", TokenVersion: 1}
+	if err := db.Create(&u).Error; err != nil {
+		return uuid.Nil, fmt.Errorf("create test owner: %w", err)
+	}
+	return u.ID, nil
 }

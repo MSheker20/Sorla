@@ -36,8 +36,8 @@ COALESCE(quizzes.cover_asset_id, (SELECT q.image_asset_id FROM questions q WHERE
 // ListQuizzes quiz'leri updated_at DESC, id DESC sırasıyla döner. search boş değilse başlığın
 // herhangi bir dildeki değerinde büyük/küçük harf duyarsız arar. afterTime/afterID verilirse o
 // (updated_at, id) çiftinden sonraki satırlar gelir (imleç).
-func (r *Repo) ListQuizzes(search string, afterTime *time.Time, afterID *uuid.UUID, limit int) ([]QuizListRow, error) {
-	q := r.db.Model(&models.Quiz{}).Select(quizListSelect)
+func (r *Repo) ListQuizzes(owner uuid.UUID, search string, afterTime *time.Time, afterID *uuid.UUID, limit int) ([]QuizListRow, error) {
+	q := r.db.Model(&models.Quiz{}).Select(quizListSelect).Where("quizzes.owner_id = ?", owner)
 	if search != "" {
 		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(search) + "%"
 		q = q.Where("EXISTS (SELECT 1 FROM jsonb_each_text(quizzes.title) t WHERE t.value ILIKE ?)", like)
@@ -203,10 +203,10 @@ func (r *Repo) MissingDefaultCount(quizID uuid.UUID, locale string) (int, error)
 	return n, nil
 }
 
-// ThemeExists tema kaydı var mı.
-func (r *Repo) ThemeExists(id uuid.UUID) (bool, error) {
+// ThemeExists tema owner'ın kendi teması ya da sistem teması mı (S42).
+func (r *Repo) ThemeExists(owner, id uuid.UUID) (bool, error) {
 	var n int64
-	if err := r.db.Model(&models.Theme{}).Where("id = ?", id).Count(&n).Error; err != nil {
+	if err := r.db.Model(&models.Theme{}).Where("id = ? AND (owner_id IS NULL OR owner_id = ?)", id, owner).Count(&n).Error; err != nil {
 		return false, fmt.Errorf("theme exists: %w", err)
 	}
 	return n > 0, nil
@@ -214,8 +214,9 @@ func (r *Repo) ThemeExists(id uuid.UUID) (bool, error) {
 
 // ---- medya
 
-// MediaKinds medya kimliklerinin türlerini döner; var olmayan kimlikler haritada yoktur.
-func (r *Repo) MediaKinds(ids []uuid.UUID) (map[uuid.UUID]string, error) {
+// MediaKinds owner'ın kendi ya da sistem medyası olan kimliklerin türlerini döner; var olmayan ya
+// da başka hesabın kimlikleri haritada yoktur (S42).
+func (r *Repo) MediaKinds(owner uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]string, error) {
 	out := map[uuid.UUID]string{}
 	if len(ids) == 0 {
 		return out, nil
@@ -224,7 +225,7 @@ func (r *Repo) MediaKinds(ids []uuid.UUID) (map[uuid.UUID]string, error) {
 		ID   uuid.UUID
 		Kind string
 	}
-	if err := r.db.Model(&models.MediaAsset{}).Select("id, kind").Where("id IN ?", ids).Scan(&rows).Error; err != nil {
+	if err := r.db.Model(&models.MediaAsset{}).Select("id, kind").Where("id IN ? AND (owner_id IS NULL OR owner_id = ?)", ids, owner).Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("media kinds: %w", err)
 	}
 	for _, row := range rows {

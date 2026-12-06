@@ -283,8 +283,9 @@ func TestAdminRevokeAll(t *testing.T) {
 
 // ---- yönetici hesapları
 
-// Tek yönetici: kullanıcı yönetimi ve açık kayıt ucu yoktur; ikinci kullanıcı satırı DB'de reddedilir.
-func TestSingleAdminNoUserManagement(t *testing.T) {
+// Hesaplar yalnız seed komutuyla açılır (S42): kullanıcı yönetimi ve açık kayıt ucu yoktur; aynı
+// e-postayla ikinci hesap DB'de reddedilir.
+func TestNoUserManagementEndpoints(t *testing.T) {
 	e := newAdm(t)
 	only := makeAdmin(t, uniqueEmail("only"), adminPass)
 	tok, _ := e.login(only.Email, adminPass)
@@ -294,9 +295,9 @@ func TestSingleAdminNoUserManagement(t *testing.T) {
 	errCode(t, e.do(http.MethodGet, "/admin/users", tok, nil), http.StatusNotFound, "not_found")
 	h, err := bcrypt.GenerateFromPassword([]byte(adminPass), testCost)
 	require.NoError(t, err)
-	err = testDB.Create(&models.User{Email: uniqueEmail("second"), Name: "X", PasswordHash: string(h), TokenVersion: 1}).Error
+	err = testDB.Create(&models.User{Email: only.Email, Name: "X", PasswordHash: string(h), TokenVersion: 1}).Error
 	require.Error(t, err)
-	assert.True(t, repository.IsUniqueViolation(err, "users_single_row"), "%v", err)
+	assert.True(t, repository.IsUniqueViolation(err, "users_email_key"), "%v", err)
 }
 
 // ---- hata kodu eşlemesi
@@ -305,11 +306,13 @@ func TestAdminErrorCodesMapped(t *testing.T) {
 	want := map[string]int{
 		"invalid_credentials": http.StatusUnauthorized, "account_locked": http.StatusLocked,
 		"wrong_password": http.StatusBadRequest, "weak_password": http.StatusBadRequest,
+		"account_disabled": http.StatusUnauthorized, "theme_read_only": http.StatusConflict,
 	}
 	for code, status := range want {
 		err := map[string]error{
 			"invalid_credentials": services.ErrInvalidCredentials, "account_locked": services.ErrAccountLocked,
 			"wrong_password": services.ErrWrongPassword, "weak_password": services.ErrWeakPassword,
+			"account_disabled": services.ErrAccountDisabled, "theme_read_only": services.ErrThemeReadOnly,
 		}[code]
 		s, c, known := middleware.MapError(err)
 		assert.True(t, known, code)
@@ -383,7 +386,6 @@ var pathParam = regexp.MustCompile(`:[A-Za-z]+`)
 // 401/403 almaz (admin_host uçlarında admin ve host eşleşir); belirteçsiz 401 unauthorized; başka rolün belirteci 403 forbidden (admin ucuna
 // host belirteci dahil). Public uçlar hiçbir belirteçten 401/403 üretmez.
 func TestRoleMatrix(t *testing.T) {
-	resetUsers(t)
 	rw := buildRich(t, worldCfg{})
 	admin := makeAdmin(t, uniqueEmail("matrix"), adminPass)
 	require.NotEmpty(t, rw.routes)
