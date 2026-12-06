@@ -1,7 +1,7 @@
 # Sorla — Dağıtım Rehberi (ilkbyte VPS, docker compose)
 
 > Hedef: `https://sorla.msheker.dev`. Bileşenler: `db` (PostgreSQL 19) + `api` (Go) + `web` (nginx, React derlemesi; `/uploads` medyasını da sunar). Referans: [ROADMAP.md](../ROADMAP.md) Faz 5, [CLAUDE.md](../CLAUDE.md), [PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md) (PC; bölümlere başlıkla atıf yapılır: "Yükleme doğrulaması", "Güvenlik başlıkları", "Gerçek Zamanlı Katman (SSE)", "Sistem", "Açık Sorular").
-> **Durum: taslak.** Henüz kod ve sunucu yok; bu doküman Faz 5'te gerçek kurulumla doğrulanıp güncellenecek.
+> **Durum (2026-12-06):** dağıtım dosyaları yazıldı ve üretim yığını yerelde gerçek imajlarla denendi (SQL migration, seed, giriş, yükleme, yedek → silme → geri yükleme). Sunucu kurulumu henüz yapılmadı. Dosyalar: `docker-compose.prod.yml`, `ops/` (`deploy.sh`, `backup.sh`, `restore.sh`, `env.prod.example`, `edge/`), `.github/workflows/deploy.yml`.
 > **Varsayım yapılmamıştır:** ilkbyte sunucusunun işletim sistemi, root erişimi, ağ/güvenlik duvarı, IPv6, ek depolama ve Docker kurulu olup olmadığı bilinmiyor. Bunlara bağlı yerler **[KARAR]** ile işaretlidir; Bölüm 14'te toplanmıştır.
 > Bu dokümanda gerçek sır yoktur; `<...>` ve `CHANGE_ME` yer tutucudur. `.env` ve sır değerleri Git'e girmez.
 
@@ -57,7 +57,7 @@ Sunucuda aşağıdakiler doğrulanır (hiçbiri varsayılmaz; sonuçlar DEVLOG'a
 
 ## 4. TLS / reverse proxy seçenekleri
 
-**[KARAR]** — ilkbyte ortamı netleşince seçilir. Hepsinde ortak: yalnızca 80/443 dışarı açılır, `web` konteyneri `127.0.0.1:8080`'e (veya ortak Docker ağına) bağlanır.
+**Karar (2026-12-06): ortak edge Caddy (`ops/edge`).** Sunucu AlterF1 ile paylaşılır (ilkbyte Cloud I, 2 vCPU, 2 GB RAM, Ubuntu 24.04). 80/443'ü yalnız edge Caddy tutar (host ağında konteyner, `/opt/edge`); AlterF1 kendi Caddy'sini `:80` adresinde `127.0.0.1:8088`'e, Sorla `web`'i `127.0.0.1:8081`'e yayınlar. Edge, `sorla.msheker.dev` için HSTS ekler ve SSE'yi tamponlamaz. AlterF1 tarafında gereken değişiklik: `.env`'de `ALTERF1_SITE_ADDRESS=:80`, `WEB_HTTP_PORT=127.0.0.1:8088`, 443 yayınının kaldırılması (geçiş AlterF1'in kendi deposunda yapılır). Aşağıdaki tablo seçim gerekçesi olarak kalır. Hepsinde ortak: yalnızca 80/443 dışarı açılır, `web` konteyneri `127.0.0.1:8080`'e (veya ortak Docker ağına) bağlanır.
 
 | Seçenek | Nasıl | Artı | Eksi / dikkat |
 |---|---|---|---|
@@ -120,121 +120,26 @@ Kaldırılan değişkenler (şartnamede karşılığı yok): `ALLOW_REGISTRATION
 
 ## 6. Compose taslağı
 
-Taslak `docker-compose.prod.yml` (Faz 5'te kesinleşir). Dev `docker-compose.yml`'den ayrı tutulur: dev dosyasında db portu açıktır, üretimde açık **olmamalıdır**.
-
-```yaml
-name: sorla
-
-services:
-  db:
-    image: postgres:19-alpine          # sürüm ve etiket kurarken kayıt sunucusundan doğrulanır
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
-    volumes:
-      # DİKKAT: PostgreSQL 18+ resmî imajları veri dizinini /var/lib/postgresql altında
-      # sürüme özel alt dizine koyar; volume'ü /var/lib/postgresql'e bağlamak gerekir
-      # (/var/lib/postgresql/data değil). 19 imajında yolu kurarken `docker inspect` ve
-      # imaj notlarıyla DOĞRULAYIN; yanlış yol veriyi kalıcı volume'e yazmaz.
-      - sorla_pgdata:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-      start_period: 10s
-    networks: [internal]
-    # ports: YOK. db dışarıya yayınlanmaz.
-    logging: &logging
-      driver: json-file
-      options: { max-size: "10m", max-file: "5" }
-    shm_size: 128mb
-
-  api:
-    image: sorla-api:${API_TAG}          # yerelde derlenip gönderilir veya sunucuda `build:` ile
-    restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: ${DATABASE_URL}
-      APP_ENV: production
-      GIN_MODE: release
-      JWT_SECRET: ${JWT_SECRET}
-      UPLOAD_DIR: /uploads
-      ANSWER_GRACE_MS: ${ANSWER_GRACE_MS:-250}
-      LOG_FORMAT: json
-      LOG_LEVEL: ${LOG_LEVEL:-info}
-      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN}
-      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12}
-      ALLOW_DB_RESET: "false"
-    # Birincil grup 101 (nginx-unprivileged): yüklemeler 0640/0750 yazılır, web grup üzerinden okur (Notlar: Volume sahipliği).
-    user: "65532:101"
-    volumes:
-      - sorla_uploads:/uploads
-    # Distroless imajda curl/wget yok. Aşağıdaki `-healthcheck` bayrağı PC'de TANIMLI DEĞİL:
-    # "api'ye eklenecek, PC'ye işlenmedi" (kendi /health'ini çağırıp çıkış kodu dönen küçük bir
-    # alt komut). Eklenmezse api healthcheck'i kaldırılır, `web` bağımlılığı `service_started`
-    # olur ve canlılık web üzerinden /health ile izlenir (Bölüm 12). Karar: Bölüm 14.
-    healthcheck:
-      test: ["CMD", "/app/api", "-healthcheck"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-      start_period: 15s
-    networks: [internal]
-    read_only: true
-    tmpfs: [/tmp]
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    deploy:
-      resources:
-        limits: { memory: 512m }
-    logging: *logging
-    # replikalar: tek (SSE hub bellek içi). --scale kullanmayın.
-
-  web:
-    image: sorla-web:${WEB_TAG}
-    restart: unless-stopped
-    depends_on:
-      api:
-        condition: service_healthy   # -healthcheck eklenmezse service_started
-    environment:
-      API_TARGET: http://api:8080
-    volumes:
-      # Medya, API'nin yazdığı volume'ün salt okunur görünümüdür; nginx `location /uploads` ile sunar (Bölüm 8).
-      - sorla_uploads:/uploads:ro
-    ports:
-      # Seçenek A/B (host proxy): yalnızca loopback. Seçenek C'de bu satır kalkar.
-      - "${WEB_BIND:-127.0.0.1:8080}:8080"
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health >/dev/null || exit 1"]
-      interval: 15s
-      timeout: 3s
-      retries: 5
-    networks: [internal]
-    read_only: true
-    tmpfs: [/tmp, /var/cache/nginx, /var/run]
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    logging: *logging
-
-networks:
-  internal: {}
-
-volumes:
-  sorla_pgdata:
-  sorla_uploads:
-```
+Üretim dosyası: kökteki [`docker-compose.prod.yml`](../docker-compose.prod.yml). Sunucuda `/opt/sorla` altında, yanında `.env` (`ops/env.prod.example`'dan, `chmod 600`) ile çalışır. Dev `docker-compose.yml`'den ayrıdır: db portu açık değildir.
+- İmajlar GHCR'den gelir: `ghcr.io/msheker20/sorla-{api,web}:<commit-sha>`; etiket `.env`'deki `IMAGE_TAG`'dir ve `ops/deploy.sh` yazar.
+- `DATABASE_URL` compose içinde kurulur; bu yüzden `POSTGRES_PASSWORD` yalnız `[A-Za-z0-9]` olur (`openssl rand -hex 24`).
+- Bellek sınırları (2 GB'lık paylaşılan sunucu): db 320m, api 256m, web 64m. api `read_only` + `/tmp` tmpfs; api ve web `cap_drop: ALL`, `no-new-privileges`.
+- api'de konteyner healthcheck'i yoktur (distroless). `web` healthcheck'i `/health/ready`'yi çağırır; API şema kurulana dek 503 döner, bu yüzden `up --wait` başarısız migration'ı sağlıklı saymaz (DEPLOY §14 madde 14 kapandı).
+- Volume adları sabittir (`sorla_pgdata`, `sorla_uploads`); yedek betikleri bunlara adıyla erişir.
 
 Notlar:
-- **Seed (ilk yönetici):** Açık kayıt yoktur; ilk yönetici `cmd/seed` ile `SEED_ADMIN_EMAIL` + `SEED_ADMIN_PASSWORD` ortam değişkenlerinden oluşturulur (yönetici varsa dokunulmaz; üretimde demo veri üretimi reddedilir, yalnızca admin oluşturma izinlidir). Distroless imajda kabuk ve ayrı seed ikilisi yoktur: seed'in üretimde nasıl çalıştırılacağı **açık karardır** (Bölüm 14): (a) seed ikilisini api imajına ikinci ikili olarak koyup `docker compose run --rm --entrypoint /app/seed api`, (b) ayrı bir `seed` hedefi/imajı, (c) api'ye `seed-admin` alt komutu. Seçim bu dokümana ve PC'ye işlenmeden uygulanmaz.
+- **Seed (ilk yönetici):** Açık kayıt yoktur; ilk yönetici `cmd/seed` ile `SEED_ADMIN_EMAIL` + `SEED_ADMIN_PASSWORD` ortam değişkenlerinden oluşturulur (yönetici varsa dokunulmaz; üretimde demo veri üretimi reddedilir, yalnızca admin oluşturma izinlidir). **Karar (2026-12-06):** seed, api imajındaki ikinci ikilidir (`/app/seed`). Sır `.env`'e yazılmaz, yalnız komutun ortamında geçer:
+```sh
+cd /opt/sorla
+read -rs SEED_ADMIN_PASSWORD && export SEED_ADMIN_PASSWORD SEED_ADMIN_EMAIL=<e-posta>
+docker compose -f docker-compose.prod.yml run --rm --entrypoint /app/seed -e SEED_ADMIN_EMAIL -e SEED_ADMIN_PASSWORD api
+unset SEED_ADMIN_PASSWORD
+```
+Yönetici varsa seed dokunmaz; şifre sonra stüdyodan değişir (`-reset-admin-password` kurtarma içindir).
 - **Volume sahipliği ve izinler:** API distroless `nonroot` (uid 65532) çalışır ama compose'ta **birincil grubu 101'dir** (`user: "65532:101"`; 101 = nginx-unprivileged'in uid/gid'i). `pkg/mediaproc` dosyaları **0640**, `<2 hex>/` dizinlerini **0750** yazar (diğer kullanıcılara kapalı); `web` dosyaları grup izniyle salt okur. API `65532:65532` ile çalışırsa nginx dosyaları okuyamaz ve `/uploads` istekleri **403** verir (2026-12-01'de geçici volume ile doğrulandı: gid 101 → 200, gid 65532 → 403). Volume kökü imajdan `65532:65532`, 0755 devralınır (`COPY --chown=65532:65532`; ilk kurulumda gerekirse `docker run --rm -v sorla_uploads:/uploads busybox sh -c 'chown 65532:65532 /uploads && chmod 755 /uploads'`). `read_only: true` ile `/uploads` yazılabilir volume olduğundan çalışır. Yarım yazımlar aynı dizinde `.tmp-*` adıyla durur (nginx sunmaz) ve API açılışındaki yetim temizliği 1 saatten eskileri siler.
 - **Başlatma sırası:** `depends_on.condition: service_healthy` yalnızca başlatma sırasını sağlar; API veritabanı koparsa yeniden bağlanmayı kendisi yapmalıdır (bağlantı havuzu ve yeniden deneme).
 - **Opsiyonel üçüncü taraf proxy (Seçenek C):** `web`'in `ports` satırı silinir; `caddy` servisi `internal` + `public` ağlarına bağlanıp 80/443 yayınlar, `caddy_data` volume'ü eklenir ve yedeklenir.
-- **Migration/AutoMigrate:** API açılışta şemayı günceller (Faz 1–4). Üretimde her sürüm yükseltmesinden **önce** yedek alınır (Bölüm 11). Sürümlü migration'a geçiş kararı verildi (ilk üretim dağıtımından önce baseline migration; ROADMAP Açık Kararlar).
+- **Migration:** üretimde (`APP_ENV=production`) API ve seed şemayı `backend/internal/models/migrations/*.sql` dosyalarıyla kurar (`models.MigrateSQL`: gömülü dosyalar, `schema_migrations` tablosu, danışma kilidi, tek transaction). AutoMigrate yalnız geliştirme ve testlerdedir. `0001_baseline.sql` AutoMigrate + `schemaExtras` şemasının `pg_dump --schema-only` çıktısıdır. **Model değişince** aynı değişikliği yapan yeni `NNNN_<ad>.sql` eklenir; `TestMigrateSQLMatchesAutoMigrate` iki yolun aynı sütun, indeks, kısıt, fonksiyon ve tetikleyiciyi ürettiğini denetler ve unutulan migration'da kırılır. Yükseltmeden önce `ops/deploy.sh` yedek alır.
 
 ## 7. Dockerfile notları
 
@@ -242,7 +147,7 @@ Backend (CovertGift düzeninin Sorla uyarlaması; kopya değil, taslak):
 - İki aşamalı: `golang:<1.27.x>-bookworm` derleme (`CGO_ENABLED=0`, `-trimpath`, `-ldflags="-s -w"`) → `gcr.io/distroless/static-debian12:nonroot`. Go sürümü kurarken doğrulanır.
 - `GOWORK=off`, yalnızca `cmd/ internal/ pkg/` kopyalanır; `.env` ve `uploads/` `.dockerignore`'da.
 - `/uploads` dizini `--chown=65532:65532` ile oluşturulur (yukarıdaki not).
-- Sağlık kontrolü için `-healthcheck` bayrağı: PC'de tanımlı değil, "api'ye eklenecek, PC'ye işlenmedi" (Bölüm 6 notu, Bölüm 14).
+- `-healthcheck` bayrağı yoktur; konteyner sağlığı `web` üzerinden izlenir (Bölüm 6).
 - Sürüm bilgisi (`/api/v1/version`: `version`, `commit`, `built_at`) derlemede `-ldflags` ile gömülür; imaj etiketi (`<kısa-commit>`) ile aynı commit kullanılır.
 - Seed ikilisinin imaja nasıl girdiği Bölüm 6 notundaki açık karara bağlıdır.
 
@@ -312,6 +217,8 @@ curl -s -D - -o /dev/null --max-time 5 -H 'Accept-Encoding: gzip' -H "Authorizat
 
 Hedef: RPO ≤ 24 saat (yarışma günü öncesi/sonrası ek yedek), RTO ≤ 1 saat. Yedek **aynı diskte tek kopya olmaz**.
 
+**Betikler (2026-12-06):** `ops/backup.sh [etiket]` DB (`pg_dump -Fc`) ve uploads arşivini aynı anda `/opt/sorla/backups/` altına `0600` yazar; 14 günden eski `daily` yedekleri siler, etiketlilere dokunmaz. Cron: `15 3 * * * /opt/sorla/backup.sh daily`. `ops/restore.sh <db.dump> [uploads.tar.gz]` api/web'i durdurur, `pg_restore --clean --single-transaction` ile geri yükler, uploads'u değiştirir ve yığını açar ("evet" onayı ister). Yerelde yedek → silme → geri yükleme denendi (satır ve dosya geri geldi). Sunucu dışı kopya (10.3) hâlâ açıktır. Aşağıdaki komutlar betiklerin yaptığını açıklar.
+
 **10.1 PostgreSQL (`pg_dump`)**
 - Zamanlama: günlük (örn. 03:15, `cron` veya systemd timer) + **her sürüm yükseltmesinden önce** + **yarışma günü öncesi ve sonrası** elle.
 - Komut taslağı (compose servisi içinde; sır ortam değişkeninden gelir, komut satırına parola yazılmaz):
@@ -345,7 +252,9 @@ docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB
 
 ## 11. Sürüm yükseltme ve geri alma
 
-**Yükseltme (aynı sunucu, kesinti dakikalar mertebesinde):**
+**Otomatik yol (2026-12-06):** `.github/workflows/deploy.yml` main'de CI geçince imajları derleyip GHCR'ye gönderir, compose ve `ops/*.sh` dosyalarını `/opt/sorla`'ya kopyalar, sunucuda `deploy.sh <sha>` çalıştırır (yedek → `IMAGE_TAG` → `pull` → `up --wait`) ve sunucunun kendisinde `https://sorla.msheker.dev/health/ready` + `/api/v1/version` (beklenen sha) kontrolü yapar. Repo değişkeni `DEPLOY_ENABLED=true` ve `SITE_URL` olmadan dağıtmaz. Gereken sırlar (`production` ortamı): `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (yalnız `deploy` kullanıcısı), `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan` çıktısı, elle doğrulanmış). Geri alma: `./deploy.sh <önceki-sha>` (şema geriye uyumluysa).
+
+**Elle yükseltme (aynı sunucu, kesinti dakikalar mertebesinde):**
 1. Açık oyun oturumu **yok** (yarışma `live` değil, host panelinde açık oturum yok); yarışma günü yükseltme yapılmaz.
 2. Dağıtımdan önce canlı sağlık kontrolü ve sonucu not edilir: `curl -fsS https://sorla.msheker.dev/health/ready` (`{"status":"ready"}`) ve `curl -fsS https://sorla.msheker.dev/api/v1/version` (çalışan `version`/`commit` kaydedilir).
 3. **Yedek:** `pg_dump` + uploads (Bölüm 10), etiketli (`pre-upgrade-<tag>`).
@@ -362,14 +271,14 @@ docker compose -f docker-compose.prod.yml ps      # tümü healthy mi
 **Geri alma:**
 - Şema değişikliği **yoksa:** `.env`'de önceki etiketlere dönülüp `up -d`.
 - Şema değişikliği **varsa:** AutoMigrate **yalnızca ekler**; eski API yeni sütun/tabloları yok sayar ama `NOT NULL` yeni sütunlar eski API'nin kayıt eklemesini bozabilir. Geri dönmeden önce yeni sürümün şema notlarına bakılır (her sürümde "geri alma güvenli mi?" DEVLOG girdisi). Güvenli değilse: yeni sürümü durdur, önceki **yedekten geri yükle** (Bölüm 10.4 prosedürü), eski etiketi çalıştır. Geri alma kararı yarışma günü verilirse veri kaybı penceresi (yedekten sonraki cevaplar) kabul edilir.
-- **İlk üretim dağıtımından önce** baseline sürümlü migration'a geçilir (karar verildi; PC "Açık Sorular" S23, ROADMAP Açık Kararlar); o zamana dek AutoMigrate. Geçişten sonra her migration için `down` veya "expand/contract" disiplini uygulanır ve üretimde AutoMigrate kapatılır.
+- Üretimde sürümlü SQL migration'ları çalışır (Bölüm 6 notu); `down` dosyası yoktur, "expand/contract" uygulanır: bir sürüm yalnız ekler, eski kodun kullandığını ancak sonraki sürüm kaldırır. Böylece bir önceki etikete dönmek şemayı geri almayı gerektirmez.
 
 **Depo/İmaj temizliği:** eski imajlar `docker image prune` ile ancak son 3 etiket korunarak silinir; disk dolması izlenir.
 
 ## 12. Sağlık kontrolü ve izleme
 
 - **`GET /health` (canlılık):** API süreci ayakta; veritabanına dokunmaz; 200 `{"status":"ok"}`. Yanıt zarfsızdır (PC "Sistem"). nginx `/health*` yollarını API'ye iletir.
-- **`GET /health/ready` (hazır):** `SELECT 1` ile veritabanı denetimi (2 sn zaman aşımı); 200 `{"status":"ready"}`, veritabanı yoksa 503 `{"status":"db_unavailable"}`. Yükleme diskinin doluluğunu denetlemez (PC S20). Dış izleme ve dağıtım sonrası kontrol bunu kullanır; konteyner canlılık denetimi `/health`'tir (DB kesintisinde konteyneri gereksiz yeniden başlatmamak için).
+- **`GET /health/ready` (hazır):** `SELECT 1` ile veritabanı denetimi (2 sn zaman aşımı); 200 `{"status":"ready"}`, veritabanı yoksa 503 `{"status":"db_unavailable"}`; açılıştaki migration bitmeden de 503. Yükleme diskinin doluluğunu denetlemez (PC S20). Dış izleme ve dağıtım sonrası kontrol bunu kullanır; konteyner canlılık denetimi `/health`'tir (DB kesintisinde konteyneri gereksiz yeniden başlatmamak için).
 - **`GET /api/v1/version`:** `{version, commit, built_at}`; hangi imajın çalıştığını doğrulamak için.
 - Sağlık yanıtları gizli bilgi sızdırmaz.
 - **Konteyner düzeyi:** `docker compose ps` (healthy), `restart: unless-stopped`; `docker events --filter event=health_status` ile izlenebilir.
@@ -419,19 +328,19 @@ Doküman, ilkbyte sunucu ayrıntıları bilinmediği için aşağıdakileri vars
 
 1. **İşletim sistemi, mimari (amd64/arm64), root/sudo erişimi ve Docker kurulumu** (Bölüm 2).
 2. **Ağ ve güvenlik duvarı:** 80/443 sunucuda serbest mi; ilkbyte panelinde ayrı ağ güvenlik duvarı var mı; IPv6 var mı (Bölüm 2, 9).
-3. **TLS/reverse proxy:** host Caddy, host nginx+certbot, konteyner içi proxy veya önde CDN (Bölüm 4).
+3. ~~TLS/reverse proxy~~ **Karara bağlandı:** ortak edge Caddy, AlterF1 ile aynı sunucu (Bölüm 4).
 4. **Cloudflare (veya DNS sağlayıcı) proxy modu:** gri bulut (DNS only) vs turuncu bulut; SSE davranışı doğrulaması (Bölüm 3, 8).
-5. **İmaj dağıtım yöntemi:** sunucuda derleme vs registry vs `docker save` (Bölüm 7).
+5. ~~İmaj dağıtım yöntemi~~ **Karara bağlandı:** GitHub Actions → GHCR → SSH `deploy.sh` (AlterF1 ile aynı düzen; Bölüm 11).
 6. **Yedek hedefi ve şifreleme:** sunucu dışı depolama (S3 uyumlu / ikinci sunucu / yerel çekme), yedek şifreleme, saklama süresi (Bölüm 10).
 7. **İzleme aracı:** dış sağlık servisi ve kaynak uyarıları (Bölüm 12).
-8. **İlk yöneticinin oluşturulması (seed):** açık kayıt yoktur; distroless imajda `cmd/seed` ikilisinin üretimde nasıl çalıştırılacağı açıktır: ikinci ikili + `docker compose run --entrypoint`, ayrı seed imajı veya api alt komutu (Bölüm 6 notu). `SEED_ADMIN_PASSWORD`'ün `.env`'de ne kadar tutulacağı da buna bağlıdır.
+8. ~~İlk yöneticinin oluşturulması (seed)~~ **Karara bağlandı:** `docker compose run --entrypoint /app/seed`, sır yalnız komut ortamında (Bölüm 6 notu). Eski metin: açık kayıt yoktur; distroless imajda `cmd/seed` ikilisinin üretimde nasıl çalıştırılacağı açıktır: ikinci ikili + `docker compose run --entrypoint`, ayrı seed imajı veya api alt komutu (Bölüm 6 notu). `SEED_ADMIN_PASSWORD`'ün `.env`'de ne kadar tutulacağı da buna bağlıdır.
 9. ~~Host PIN saklama biçimi ve pepper~~ **Karara bağlandı:** bcrypt (cost 10), pepper yok (PC "Host PIN"). Kalan iş yok.
-10. ~~Sürümlü migration'a geçiş zamanı~~ **Karara bağlandı:** ilk üretim dağıtımından önce baseline migration'a geçilir (PC S23, ROADMAP). Açık kalan: aracın seçimi (`golang-migrate`/goose) ve üretimde AutoMigrate'in kapatılma biçimi.
+10. ~~Sürümlü migration'a geçiş zamanı~~ **Karara bağlandı:** ilk üretim dağıtımından önce baseline migration'a geçilir (PC S23, ROADMAP). Araç: bağımlılıksız gömülü çalıştırıcı (`models.MigrateSQL`); AutoMigrate üretimde çalışmaz (Bölüm 6 notu).
 11. **PostgreSQL 19 imaj veri dizini yolu** ve etiket doğrulaması (Bölüm 6).
 12. **SSH sertleştirme ve fail2ban kapsamı** (Bölüm 9).
 13. **Yarışma günü yedek altyapısı:** ikinci host cihaz, mobil hotspot, mekân ağı (Bölüm 13).
-14. **api `-healthcheck` alt komutu:** PC'de yok; eklenip PC'ye işlenecek mi, yoksa api konteyner healthcheck'i kaldırılıp izleme `web` üzerinden `/health` ile mi yapılacak (Bölüm 6, 7).
-15. **HSTS başlangıç stratejisi:** PC `max-age=31536000; includeSubDomains`; ilk kurulumda kısa `max-age` ile başlayıp yükseltmek PC'den geçici sapmadır, PC'ye işlenmeli mi (Bölüm 8, madde 5).
+14. ~~api `-healthcheck` alt komutu~~ **Karara bağlandı:** eklenmedi; `web` healthcheck'i `/health/ready`'yi çağırır, API şema kurulana dek 503 döner (Bölüm 6). Eski metin: PC'de yok; eklenip PC'ye işlenecek mi, yoksa api konteyner healthcheck'i kaldırılıp izleme `web` üzerinden `/health` ile mi yapılacak (Bölüm 6, 7).
+15. ~~HSTS başlangıç stratejisi~~ **Karara bağlandı:** edge Caddy PC değerini (`max-age=31536000; includeSubDomains`) doğrudan verir. Eski metin: PC `max-age=31536000; includeSubDomains`; ilk kurulumda kısa `max-age` ile başlayıp yükseltmek PC'den geçici sapmadır, PC'ye işlenmeli mi (Bölüm 8, madde 5).
 
 **Karar kaydı** (kararlar verildikçe doldurulur):
 
@@ -442,4 +351,7 @@ Doküman, ilkbyte sunucu ayrıntıları bilinmediği için aşağıdakileri vars
 | 2026-11-30 | İlk üretim dağıtımından önce baseline sürümlü migration | PC S23, ROADMAP Açık Kararlar |
 | 2026-11-30 | Prova = yarışmanın kopyası (`clone`); bot istemci ve özel prova oturumu yok | Kullanıcı kararı K3 |
 | 2026-11-30 | Ses yalnızca display istemcisinde çalar | Kullanıcı kararı K4 |
+| 2026-12-06 | Ortak edge Caddy; Sorla ve AlterF1 aynı ilkbyte sunucusunda | Tek 2 GB sunucu, 80/443 tek sahipli |
+| 2026-12-06 | Üretimde gömülü SQL migration (`0001_baseline`), AutoMigrate yalnız geliştirmede; eşdeğerlik testi | PC S23; bağımlılık eklemeden |
+| 2026-12-06 | GHCR + SSH `deploy.sh`; seed `run --entrypoint /app/seed`; api healthcheck yok, ready şemaya bağlı | AlterF1 düzeni; distroless |
 | | | |

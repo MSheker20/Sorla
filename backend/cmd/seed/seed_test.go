@@ -276,8 +276,10 @@ func TestRunDevDemoTwiceAndProductionAdmin(t *testing.T) {
 	requireCounts(t, db, 1, 4, 2, 8)
 	requireUniqueIdentities(t, db)
 
-	// Üretimde yalnızca ilk yönetici oluşturulur; demo üretilmez.
-	_, prodDSN := isolatedDB(t, "test_seed_run_prod")
+	// Üretimde yalnızca ilk yönetici oluşturulur; demo üretilmez. Şema boş başlar: üretim yolu
+	// AutoMigrate değil sürümlü SQL migration'larıdır.
+	pre, prodDSN := isolatedDB(t, "test_seed_run_prod")
+	require.NoError(t, pre.Exec(`DROP SCHEMA test_seed_run_prod CASCADE; CREATE SCHEMA test_seed_run_prod`).Error)
 	prod := map[string]string{
 		"APP_ENV":             "production",
 		"DATABASE_URL":        prodDSN,

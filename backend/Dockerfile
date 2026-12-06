@@ -20,8 +20,8 @@ RUN go build -trimpath \
 FROM gcr.io/distroless/static-debian12:nonroot
 WORKDIR /app
 COPY --from=build /out/api /app/api
-# Seed ikilisi yalnızca bulundurulur (ENTRYPOINT api). Üretimde çalıştırma biçimi AÇIK KARARDIR
-# (docs/DEPLOY.md §14 madde 8): `docker compose run --rm --entrypoint /app/seed api` / ayrı imaj / api alt komutu.
+# Seed ikinci ikilidir (ENTRYPOINT api). Üretimde ilk yönetici (DEPLOY §6 "Seed"):
+#   docker compose -f docker-compose.prod.yml run --rm --entrypoint /app/seed -e SEED_ADMIN_EMAIL -e SEED_ADMIN_PASSWORD api
 COPY --from=build /out/seed /app/seed
 # Volume ilk kullanımda bu sahipliği devralır.
 COPY --from=build --chown=65532:65532 /out/uploads /uploads

@@ -108,7 +108,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		fmt.Fprintln(stderr, "seed:", err)
 		return exitError
 	}
-	if err := models.Migrate(db); err != nil {
+	if err := models.MigrateFor(db, cfg.IsProduction()); err != nil {
 		fmt.Fprintln(stderr, "seed: migrate:", err)
 		return exitError
 	}

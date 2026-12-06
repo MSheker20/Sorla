@@ -1,0 +1,102 @@
+# Sorla üretim compose dosyası (docs/DEPLOY.md §6). Sunucuda /opt/sorla altında, yanında .env
+# (ops/env.prod.example'dan; chmod 600) ile çalışır. İmajlar GHCR'den çekilir, etiket IMAGE_TAG
+# (commit SHA; ops/deploy.sh yazar). TLS önde ortak edge Caddy'dedir (ops/edge); web yalnızca loopback.
+name: sorla
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+x-hardening: &hardening
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: *logging
+  networks: [internal]
+
+services:
+  db:
+    image: postgres:19-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sorla}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env içinde zorunlu}
+      POSTGRES_DB: ${POSTGRES_DB:-sorla}
+      TZ: ${TZ:-Europe/Istanbul}
+    volumes:
+      # PG 18+ imajında veri /var/lib/postgresql/<sürüm>/docker altındadır; /data DEĞİL.
+      - sorla_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    shm_size: 128mb
+    # 2 GB'lık sunucu AlterF1 ile paylaşılır.
+    mem_limit: 320m
+    logging: *logging
+    networks: [internal]
+    # ports: YOK. db dışarı yayınlanmaz.
+
+  api:
+    <<: *hardening
+    image: ${API_IMAGE:-ghcr.io/msheker20/sorla-api}:${IMAGE_TAG:?IMAGE_TAG .env içinde zorunlu}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      GIN_MODE: release
+      PORT: "8080"
+      # Parola URL'ye girer: yalnızca [A-Za-z0-9] kullanın (openssl rand -hex 24).
+      DATABASE_URL: postgres://${POSTGRES_USER:-sorla}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-sorla}?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET .env içinde zorunlu}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-https://sorla.msheker.dev}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12}
+      ANSWER_GRACE_MS: ${ANSWER_GRACE_MS:-250}
+      MEDIA_DECODE_CONCURRENCY: ${MEDIA_DECODE_CONCURRENCY:-1}
+      LOG_FORMAT: json
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      UPLOAD_DIR: /uploads
+      TZ: ${TZ:-Europe/Istanbul}
+    # Birincil grup 101 = nginx-unprivileged: yüklemeler 0640/0750, web grup izniyle okur (DEPLOY §6 notu).
+    user: "65532:101"
+    volumes:
+      - sorla_uploads:/uploads
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    # Tek replika (SSE hub bellek içi); --scale kullanılmaz. Distroless: healthcheck web üzerinden.
+
+  web:
+    <<: *hardening
+    image: ${WEB_IMAGE:-ghcr.io/msheker20/sorla-web}:${IMAGE_TAG}
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      API_TARGET: http://api:8080
+      TZ: ${TZ:-Europe/Istanbul}
+    volumes:
+      - sorla_uploads:/uploads:ro
+    ports:
+      # Edge Caddy (host ağı) buraya iletir; dışarıya açık değildir.
+      - "${WEB_BIND:-127.0.0.1:8081}:5173"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5173/health/ready >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    mem_limit: 64m
+
+networks:
+  internal: {}
+
+# Sabit adlar: ops/backup.sh ve restore.sh volume'e adıyla erişir (proje öneki eklenmez).
+volumes:
+  sorla_pgdata:
+    name: sorla_pgdata
+  sorla_uploads:
+    name: sorla_uploads

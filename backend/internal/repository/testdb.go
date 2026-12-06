@@ -19,6 +19,18 @@ var schemaName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,40}$`)
 // veritabanına bağlanır, adı `_test` ile bitmeyen veritabanını reddeder, verilen şemayı sıfırdan
 // kurar (paketler paralel çalışabilsin diye her paket kendi şemasını kullanır) ve Migrate çalıştırır.
 func OpenIsolatedTestDB(schema string) (*gorm.DB, error) {
+	db, err := openEmptyTestSchema(schema)
+	if err != nil {
+		return nil, err
+	}
+	if err := models.Migrate(db); err != nil {
+		return nil, err
+	}
+	return db, nil
+}
+
+// openEmptyTestSchema verilen şemayı boş olarak yeniden kurar ve search_path'i ona ayarlı bağlantı açar.
+func openEmptyTestSchema(schema string) (*gorm.DB, error) {
 	if !schemaName.MatchString(schema) {
 		return nil, fmt.Errorf("invalid test schema name %q", schema)
 	}
@@ -53,12 +65,5 @@ func OpenIsolatedTestDB(schema string) (*gorm.DB, error) {
 	q := u.Query()
 	q.Set("search_path", schema)
 	u.RawQuery = q.Encode()
-	db, err := Open(u.String())
-	if err != nil {
-		return nil, err
-	}
-	if err := models.Migrate(db); err != nil {
-		return nil, err
-	}
-	return db, nil
+	return Open(u.String())
 }

@@ -57,7 +57,7 @@ Sürümler CLAUDE.md'de 2026-11-30 itibarıyla doğrulanmıştır; kurulumda yen
 
 - **Backend:** Go 1.27.4, Gin 1.12, GORM 1.31 + `gorm.io/driver/postgres` 1.6, pgx 5.13, golang-jwt 5.4, `log/slog`. Görsel boyut okuma/yeniden kodlama standart kütüphane `image/jpeg`, `image/png` ile; ek paketler §2.1'de.
 - **Dizin yapısı:** `backend/` altında, kökte `go.work`. `cmd/api`, `cmd/seed`; `internal/{config,controllers,middleware,models,realtime,repository,services}`; `pkg/` altında bağımsız paketler: `pkg/scoring` (puan kuralları, §6), `pkg/mediaproc` (yükleme doğrulama, §9.6), `pkg/i18ntext` (çok dilli metin tipi, §3.1), `pkg/tokens` (opak token ve bilet üretme/özetleme).
-- **Veritabanı:** PostgreSQL 19 (`postgres:19-alpine`). Tüm zaman alanları `TIMESTAMPTZ`, UTC yazılır. Kimlikler `UUID` (`gen_random_uuid()`, v4). Geliştirmede şema `AutoMigrate` ile kurulur; ilk üretim dağıtımından önce baseline sürümlü migration'a geçilir (S23, ROADMAP). O zamana dek GORM etiketiyle ifade edilemeyen kısmi benzersiz indeksler, CHECK kısıtları ve tetikleyiciler AutoMigrate'ten hemen sonra idempotent SQL ile (`CREATE ... IF NOT EXISTS`, `CREATE OR REPLACE`) kurulur (`internal/models/schema_extras.go`).
+- **Veritabanı:** PostgreSQL 19 (`postgres:19-alpine`). Tüm zaman alanları `TIMESTAMPTZ`, UTC yazılır. Kimlikler `UUID` (`gen_random_uuid()`, v4). Geliştirmede şema `AutoMigrate` ile kurulur; üretimde (`APP_ENV=production`) gömülü sürümlü SQL migration'larıyla (`internal/models/migrations/`, `0001_baseline` dahil; S23). Geliştirmede GORM etiketiyle ifade edilemeyen kısmi benzersiz indeksler, CHECK kısıtları ve tetikleyiciler AutoMigrate'ten hemen sonra idempotent SQL ile (`CREATE ... IF NOT EXISTS`, `CREATE OR REPLACE`) kurulur (`internal/models/schema_extras.go`).
 - **Frontend:** `frontend/` — Vite 8, React 19.3, TypeScript 7.x (uyumsuzlukta 6.x), Tailwind v4, shadcn tarzı bileşenler, TanStack Query 5, React Router 8, i18next 27 + react-i18next 18 + i18next-browser-languagedetector, motion 14. Testler Vitest 5, Playwright 1.65. Tasarım tokenları yalnızca `src/index.css`'te.
 - **Gerçek zamanlı:** SSE, hafif `changed` olayları (§7). Hub bellek içi; API **tek replica**.
 - **Dağıtım:** ilkbyte VPS, `docker compose` (db + api + web). `web` = nginx-unprivileged 1.31-alpine; statik dosyaları, `/uploads` altındaki medyayı ve `/api` → API vekilliğini sunar. Adres `https://sorla.msheker.dev`.
@@ -1236,7 +1236,7 @@ DisplayState, §5.1 Display sütunlarına göre doldurulan, grup-özel alanı ol
 | Yöntem | Yol | Rol | Yanıt |
 |---|---|---|---|
 | GET | `/health` | — | 200 `{"status":"ok"}`; veritabanına dokunmaz (canlılık) |
-| GET | `/health/ready` | — | 200 `{"status":"ready"}` ya da 503 `{"status":"db_unavailable"}`; `SELECT 1`, 2 sn zaman aşımı |
+| GET | `/health/ready` | — | 200 `{"status":"ready"}` ya da 503 `{"status":"db_unavailable"}`; `SELECT 1`, 2 sn zaman aşımı. Açılıştaki şema kurulumu (migration) bitmeden de 503 |
 | GET | `/api/v1/version` | — | `{version, commit, built_at}` (build sırasında `-ldflags` ile) |
 | POST | `/api/v1/dev/reset-db` | — | Yalnızca `APP_ENV=development` **ve** `ALLOW_DB_RESET=true` iken kayıtlıdır; gövde `{"confirm":"RESET"}`. Üretimde rota hiç kaydedilmez; nginx ayrıca `/api/v1/dev/` yolunu 404 ile keser. |
 
@@ -1475,7 +1475,7 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S20 | `/health/ready` yükleme diskinin doluluğunu denetlemeli mi? | Karar | Hayır; yalnızca veritabanı (§8.13). |
 | S21 | Bir etap içinde gruplar alt gruplara bölünecek mi? | Karar | Hayır; etaptaki tüm gruplar aynı anda. |
 | S22 | Seyirci (display dışında, kimliksiz izleme) ekranı olacak mı? | Karar | Hayır; ilk sürümde yok. |
-| S23 | `AutoMigrate`'ten sürümlü migration'a geçiş ne zaman? | Karar | İlk üretim dağıtımından önce baseline sürümlü migration'a geçilir (ROADMAP); o zamana dek `AutoMigrate` + `schema_extras.go` (§2). |
+| S23 | `AutoMigrate`'ten sürümlü migration'a geçiş ne zaman? | Karar | Uygulandı (2026-12-06): üretim `models.MigrateSQL` (gömülü SQL, `schema_migrations`), geliştirme/test `AutoMigrate` + `schema_extras.go`; eşdeğerlik testi iki yolu karşılaştırır (§2, DEPLOY §6). |
 | S24 | Prova nasıl yapılır? | Karar | Prova normal bir oyundur: quiz istenildiği kadar oynatılır, prova oyunu sonra silinir ya da geçmişte kalır (§3.3). Kopyalama, `is_rehearsal` alanı, "tek tıkla sıfırla", bot istemci ve özel prova oturumu yoktur. |
 | S25 | Sesler hangi istemcide çalar? | Karar | Yalnızca display. Play ve host ses indirmez; `PlayState`/`HostState`'te ses URL'si yoktur (§5.1). Ses yuvaları DESIGN.md §7.1'deki 13 yuvadır (§3.4). |
 | S26 | Uzun metinli sorular (şiir, paragraf) nasıl sunulur? | Karar | Soru cümlesi en çok 280 rune; ayrı isteğe bağlı `passage` alanı en çok 600 rune, satır sonları korunur (§3.8). Sınırlar §3.1'dedir (şık 140). 600'ü aşan metin bu sürümde yoktur; sayfalı metin BACKLOG'da. Display/play düzeni DESIGN.md §8.6. |

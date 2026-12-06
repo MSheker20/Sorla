@@ -274,14 +274,14 @@ flowchart LR
 **Kapsam:** ilkbyte VPS üzerinde `docker compose` ile canlıya alma, `https://sorla.msheker.dev`, yedek/geri yükleme, izleme ve etkinlik öncesi **prova** (prova = aynı quiz'le oynanan normal bir oyun, PC S24). Ayrıntılı kurulum: [docs/DEPLOY.md](./docs/DEPLOY.md).
 
 **Yapılacaklar**
-- [ ] Üretim imajları: `backend/Dockerfile` (çok aşamalı, distroless/nonroot, Go 1.27.4), `frontend/Dockerfile` (Node 26 LTS alpine derleme + `nginx-unprivileged:1.31-alpine`), `nginx.conf.template` (gerçek SSE yolları, gzip yalnızca statik, `^/api/v1/media$` için 12m gövde sınırı, `/uploads` sunumu, dev uçları 404, PC güvenlik başlıkları)
-- [ ] Üretim `docker-compose.prod.yml` (veya `docker-compose.yml` + override): db + api + web, healthcheck, volume'ler (`pgdata`, `uploads`; `web` uploads'u salt okunur bağlar), kaynak sınırları
-- [ ] TLS/reverse proxy kararı uygulanır (DEPLOY.md karar noktaları); DNS `sorla.msheker.dev`
-- [ ] Yedekleme: `pg_dump` zamanlaması, `uploads` yedeği, sunucu dışına kopya, **geri yükleme testi**
+- [x] Üretim imajları: `backend/Dockerfile` (çok aşamalı, distroless/nonroot, Go 1.27.4), `frontend/Dockerfile` (Node 26 LTS alpine derleme + `nginx-unprivileged:1.31-alpine`), `nginx.conf.template` (gerçek SSE yolları, gzip yalnızca statik, `^/api/v1/media$` için 12m gövde sınırı, `/uploads` sunumu, dev uçları 404, PC güvenlik başlıkları)
+- [x] Üretim `docker-compose.prod.yml`: db + api + web, healthcheck, volume'ler (`pgdata`, `uploads`; `web` uploads'u salt okunur bağlar), kaynak sınırları; yerelde gerçek imajlarla denendi (2026-12-06)
+- [ ] TLS/reverse proxy kararı uygulanır (DEPLOY.md karar noktaları); DNS `sorla.msheker.dev` — karar: ortak edge Caddy (`ops/edge`, AlterF1 ile aynı sunucu); sunucuda kurulmadı
+- [ ] Yedekleme: `pg_dump` zamanlaması, `uploads` yedeği, sunucu dışına kopya, **geri yükleme testi** — `ops/backup.sh`/`restore.sh` yazıldı, yerelde geri yükleme denendi; cron ve sunucu dışı kopya kaldı
 - [ ] İzleme: dış sağlık kontrolü (`/health/ready`; canlılık `/health`, sürüm `/api/v1/version`), disk/bellek uyarısı, log döndürme (`json-file` max-size), API slog JSON
-- [ ] **Sürümlü migration:** ilk üretim dağıtımından **önce** mevcut şemadan baseline migration üretilir, AutoMigrate üretimde kapatılır (karar verildi, bkz. Açık Kararlar)
+- [x] **Sürümlü migration:** ilk üretim dağıtımından **önce** mevcut şemadan baseline migration üretilir, AutoMigrate üretimde kapatılır — `internal/models/migrations/0001_baseline.sql` + `models.MigrateSQL`, eşdeğerlik testi `TestMigrateSQLMatchesAutoMigrate` (2026-12-06)
 - [ ] **Prova:** etkinlikten önce aynı quiz gerçek ekipmanla (projeksiyon, okul ağı, telefonlar) normal bir oyun olarak oynanır; prova oyunu sonra silinir ya da geçmişte kalır (PC S24). Kopyalama, `is_rehearsal`, tek tıkla sıfırlama, bot istemci ve özel prova oturumu yoktur; puan günlüğü değişmezliği korunur
-- [ ] **Seed kuralı:** demo veri üretimde reddedilir; ilk yönetici oluşturma (`SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD`) izinlidir; distroless imajda seed'in çalıştırılma biçimi DEPLOY.md açık kararıdır
+- [x] **Seed kuralı:** demo veri üretimde reddedilir; ilk yönetici oluşturma (`SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD`) izinlidir; üretimde `docker compose run --entrypoint /app/seed api` (DEPLOY §6)
 - [ ] Sürüm yükseltme ve geri alma prosedürü denenir (imaj etiketi + şema geri uyumluluğu)
 - [ ] Etkinlik günü kontrol listesi (DEPLOY.md) bir prova günüyle doğrulanır
 
@@ -300,9 +300,9 @@ flowchart LR
 |---|---|---|
 | A. Dockerfile'lar + nginx | `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf.template`, `.dockerignore` | sonnet |
 | B. Compose prod + env | `docker-compose.prod.yml`, `.env.example` | sonnet |
-| C. Yedek/geri yükleme betikleri | `ops/backup/**` | sonnet |
+| C. Yedek/geri yükleme betikleri | `ops/*.sh`, `ops/edge/**`, `.github/workflows/deploy.yml` | sonnet |
 | D. Prova doğrulaması (normal oyun + silme, e2e) | `frontend/e2e/rehearsal*` | sonnet |
-| E. Baseline migration ve AutoMigrate kapatma | `backend/migrations/**` (konum kodlama sırasında kesinleşir; Faz 1 AutoMigrate şemasından üretilir) | opus |
+| E. Baseline migration ve AutoMigrate kapatma | `backend/internal/models/migrations/**`, `migrate_sql.go` | opus |
 | F. Dağıtım dokümanı güncelleme | `docs/DEPLOY.md` | sonnet |
 
 ---

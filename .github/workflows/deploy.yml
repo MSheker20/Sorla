@@ -1,0 +1,151 @@
+name: Deploy
+
+# Üretim imajlarını derler, GHCR'ye gönderir ve sunucuda ops/deploy.sh'ı çalıştırır (DEPLOY §11).
+# - main'de CI başarılı olunca ya da Actions sekmesinden elle.
+# - İmajlara dokunan PR'larda yalnızca derler (bozuk Dockerfile birleşmeden görünür).
+# Repo değişkeni DEPLOY_ENABLED "true" olana ve DEPLOY §11'deki sırlar tanımlanana dek dağıtım yapılmaz.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - frontend/**
+      - backend/**
+      - docker-compose.prod.yml
+      - ops/**
+      - .github/workflows/deploy.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
+  # Yarım dağıtım iptal edilmez; eskiyen PR derlemeleri edilebilir.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: ghcr.io
+  API_IMAGE: ghcr.io/msheker20/sorla-api
+  WEB_IMAGE: ghcr.io/msheker20/sorla-web
+
+jobs:
+  images:
+    if: >-
+      github.event_name == 'pull_request' ||
+      (vars.DEPLOY_ENABLED == 'true' &&
+        (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # workflow_run varsayılan dalda çalışır; CI'nin test ettiği commit derlenir.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - id: sha
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "built=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: API image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: ${{ github.event_name != 'pull_request' }}
+          build-args: |
+            VERSION=${{ steps.sha.outputs.sha }}
+            COMMIT=${{ steps.sha.outputs.sha }}
+            BUILT_AT=${{ steps.sha.outputs.built }}
+          tags: ${{ env.API_IMAGE }}:${{ steps.sha.outputs.sha }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+      - name: Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ env.WEB_IMAGE }}:${{ steps.sha.outputs.sha }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+  deploy:
+    needs: images
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.SITE_URL }}
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.images.outputs.sha }}
+      - name: SSH key and known host
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          # Sabit host anahtarı: runner ilk bağlantıda güvenmez.
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Copy the stack files
+        env:
+          TARGET: deploy@${{ secrets.DEPLOY_HOST }}
+        run: |
+          scp -i ~/.ssh/deploy_key -o BatchMode=yes \
+            docker-compose.prod.yml ops/deploy.sh ops/backup.sh ops/restore.sh "$TARGET:/opt/sorla/"
+      - name: Pull and restart on the server
+        env:
+          TARGET: deploy@${{ secrets.DEPLOY_HOST }}
+          TAG: ${{ needs.images.outputs.sha }}
+          # Kısa ömürlü iş token'ı: sunucu şimdi çeker, registry sırrı saklamaz.
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_key -o BatchMode=yes "$TARGET" \
+            "docker login ghcr.io -u '$GHCR_USER' --password-stdin >/dev/null && chmod +x /opt/sorla/*.sh && /opt/sorla/deploy.sh '$TAG'; status=\$?; docker logout ghcr.io >/dev/null; exit \$status"
+      # Karar sunucunun kendisinde verilir; --resolve gerçek host adını korur, TLS ve edge Caddy yönlendirmesi de denenir.
+      - name: Smoke check (on the server)
+        if: vars.SITE_URL != ''
+        env:
+          TARGET: deploy@${{ secrets.DEPLOY_HOST }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          TAG: ${{ needs.images.outputs.sha }}
+        run: |
+          host=${SITE_URL#*://}
+          host=${host%%/*}
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes "$TARGET" bash -s -- "$host" "$TAG" <<'REMOTE'
+          set -u
+          host=$1 tag=$2
+          resolve="$host:443:127.0.0.1"
+          for _ in $(seq 1 30); do
+            if curl -fsS --max-time 20 --resolve "$resolve" "https://$host/health/ready" | grep -q '"status":"ready"' &&
+               curl -fsS --max-time 20 --resolve "$resolve" "https://$host/api/v1/version" | grep -q "$tag"; then
+              curl -fsS --max-time 20 --resolve "$resolve" -o /dev/null "https://$host/"
+              echo "Site is up on the server for $host ($tag)"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Health check did not pass on the server for $host" >&2
+          exit 1
+          REMOTE

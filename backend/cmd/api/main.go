@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -56,11 +57,11 @@ func main() {
 	}
 }
 
-// initDB şemayı kurar, süresi dolan answering oturumlarını kurtarır (PC §4.5) ve (medya etkinse)
+// initDB şemayı kurar (üretimde sürümlü SQL migration, geliştirmede AutoMigrate), süresi dolan answering oturumlarını kurtarır (PC §4.5) ve (medya etkinse)
 // yetim dosya temizliğini bir kez çalıştırır (PC §3.10). Başarısızsa (veritabanı henüz yok) false
 // döner; hata loglanır.
-func initDB(ctx context.Context, gdb *gorm.DB, game *services.Game, media *services.Media) bool {
-	if err := models.Migrate(gdb); err != nil {
+func initDB(ctx context.Context, gdb *gorm.DB, production bool, game *services.Game, media *services.Media) bool {
+	if err := models.MigrateFor(gdb, production); err != nil {
 		slog.Warn("database migration failed; will retry", "err", err)
 		return false
 	}
@@ -83,7 +84,7 @@ func initDB(ctx context.Context, gdb *gorm.DB, game *services.Game, media *servi
 }
 
 // retryInitDB veritabanı gelene kadar 5 sn arayla initDB'yi dener.
-func retryInitDB(ctx context.Context, gdb *gorm.DB, game *services.Game, media *services.Media) {
+func retryInitDB(ctx context.Context, gdb *gorm.DB, production bool, game *services.Game, media *services.Media) {
 	t := time.NewTicker(5 * time.Second)
 	defer t.Stop()
 	for {
@@ -91,7 +92,7 @@ func retryInitDB(ctx context.Context, gdb *gorm.DB, game *services.Game, media *
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if initDB(ctx, gdb, game, media) {
+			if initDB(ctx, gdb, production, game, media) {
 				return
 			}
 		}
@@ -122,6 +123,7 @@ func run() error {
 	// DB bağlantısı tembeldir (otomatik ping kapalı): veritabanı yoksa API yine açılır,
 	// yalnızca /health/ready 503 döner; veritabanı gelince bağlantı kendiliğinden kurulur.
 	var pinger controllers.Pinger
+	var gate *schemaGate
 	// GORM logu slog'a gider; SQL metni yazılmaz ve "record not found" ıskaları loglanmaz.
 	gdb, err := gorm.Open(postgres.Open(cfg.DatabaseURL), &gorm.Config{DisableAutomaticPing: true,
 		Logger: repository.NewGormLogger(logger)})
@@ -134,7 +136,8 @@ func run() error {
 			slog.Error("database handle failed; readiness will report db_unavailable", "err", err)
 		} else {
 			repository.ConfigurePool(sqlDB)
-			pinger = sqlDB
+			gate = &schemaGate{db: sqlDB}
+			pinger = gate
 			defer func() {
 				if cerr := sqlDB.Close(); cerr != nil {
 					slog.Warn("database close failed", "err", cerr)
@@ -176,8 +179,13 @@ func run() error {
 		deps = &controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio, Media: media,
 			ServeUploads: media != nil && !cfg.IsProduction(), Limiter: middleware.NewLimiter(nil),
 			Presence: notifier, PublicOrigin: cfg.PublicOrigin}
-		if !initDB(ctx, gdb, game, media) {
-			go retryInitDB(ctx, gdb, game, media)
+		if initDB(ctx, gdb, cfg.IsProduction(), game, media) {
+			gate.ready.Store(true)
+		} else {
+			go func() {
+				retryInitDB(ctx, gdb, cfg.IsProduction(), game, media)
+				gate.ready.Store(true)
+			}()
 		}
 	}
 
@@ -240,6 +248,20 @@ func newMedia(store *repository.Store, production bool, decodeSlots int) *servic
 		return nil
 	}
 	return services.NewMedia(services.MediaOptions{Store: store, Storage: st, DecodeSlots: decodeSlots})
+}
+
+// schemaGate /health/ready'yi şema kurulana dek 503 tutar: migration başarısızsa dağıtım
+// (compose --wait, web healthcheck) sürümü sağlıklı saymaz.
+type schemaGate struct {
+	db    controllers.Pinger
+	ready atomic.Bool
+}
+
+func (g *schemaGate) PingContext(ctx context.Context) error {
+	if !g.ready.Load() {
+		return errors.New("schema not ready")
+	}
+	return g.db.PingContext(ctx)
 }
 
 // ephemeralSecret 32 baytlık rastgele geliştirme sırrı üretir.

@@ -1,0 +1,17 @@
+# Ortak edge: 80/443 burada; iki site tek sunucuda (DEPLOY §4, Seçenek A'nın konteyner hâli).
+# AlterF1 kendi Caddy'sini :80'de 127.0.0.1:8088'e, Sorla web'i 127.0.0.1:8081'e yayınlar.
+{
+	email {$ACME_EMAIL}
+}
+
+sorla.msheker.dev {
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	# SSE akışları tamponlanmaz.
+	reverse_proxy 127.0.0.1:8081 {
+		flush_interval -1
+	}
+}
+
+alterf1.msheker.dev {
+	reverse_proxy 127.0.0.1:8088
+}

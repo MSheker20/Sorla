@@ -6,6 +6,15 @@
 
 ---
 
+## 2026-12-06 — Faz 5: sürümlü migration, üretim compose, yedek ve dağıtım akışı
+
+**Yapılanlar:** Üretim şeması artık gömülü SQL migration'larıyla kurulur (`internal/models/migrations/0001_baseline.sql`, `models.MigrateSQL`: `schema_migrations`, danışma kilidi, tek transaction). Baseline, AutoMigrate + `schemaExtras` şemasının `pg_dump --schema-only` çıktısıdır. `APP_ENV=production` iken api ve seed `MigrateFor` ile SQL yolunu, aksi hâlde AutoMigrate'i kullanır. `TestMigrateSQLMatchesAutoMigrate` iki yolu sütun, indeks, kısıt, fonksiyon ve tetikleyici düzeyinde karşılaştırır (bir indeksi silerek kırıldığı görüldü). `/health/ready` açılıştaki migration bitmeden 503 döner. Yeni: `docker-compose.prod.yml`, `ops/{deploy,backup,restore}.sh`, `ops/env.prod.example`, `ops/edge/` (ortak Caddy), `.github/workflows/deploy.yml` (GHCR + SSH, AlterF1 düzeni).
+**Doğrulama:** `go test ./... -race` yeşil. Üretim yığını yerelde gerçek imajlarla açıldı: SQL migration, seed (`run --entrypoint /app/seed`), giriş, görsel yükleme ve sunumu, `backup.sh` → veri ve dosya silme → `restore.sh` → geri geldi; api yeniden açılışta migration no-op.
+**Kararlar:** ortak edge Caddy, AlterF1 ile aynı sunucu; GHCR + SSH dağıtımı; seed sırrı yalnız komut ortamında; api healthcheck yok. Ayrıntı DEPLOY §14 karar kaydı.
+**Açık konular:** sunucu kurulumu (edge Caddy, AlterF1 port geçişi, `/opt/sorla`, `deploy` kullanıcısı, GitHub sırları), yedek cron'u ve sunucu dışı kopya, prova (paket D), dış izleme.
+
+---
+
 ## 2026-12-05 — Faz 4.5 kapanışı: host artığı, bağlantı olayları, ölçümler
 
 **Backend (ana oturum):** hub, display ya da başka bir host akışı gelip gidince diğer host akışlarına `changed` gönderir ("Ekran bağlı" ve kumanda çipleri anında tazelenir; player akışları host'a olay düşürmez). İstemcinin bıraktığı istek (`context.Canceled` + istek bağlamı bitmiş) artık 500/ERROR değil 499 + debug log. Yük testi aracı (`test/load`) yeni modele taşındı: yönetici girişi, her çalıştırmada yeni quiz + açık girişli oyun, display bileti, PIN + grup adıyla katılım.
