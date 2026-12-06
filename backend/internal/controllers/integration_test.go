@@ -23,17 +23,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
 
 var testDB *gorm.DB
-
-// testOwner fikstür quiz'lerinin sahibidir (S42); adminToken bu hesapla girer.
-var (
-	testOwner      uuid.UUID
-	testOwnerEmail string
-)
 
 func TestMain(m *testing.M) {
 	gin.SetMode(gin.TestMode)
@@ -43,22 +36,6 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	testDB = db
-	if testOwner, err = repository.CreateTestOwner(db); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
-	// Dünya fikstürlerinin sahibi stüdyoya adminPass ile girebilsin (adminToken).
-	h, err := bcrypt.GenerateFromPassword([]byte(adminPass), testCost)
-	if err == nil {
-		err = db.Model(&models.User{}).Where("id = ?", testOwner).Update("password_hash", string(h)).Error
-	}
-	if err == nil {
-		err = db.Model(&models.User{}).Select("email").Where("id = ?", testOwner).Scan(&testOwnerEmail).Error
-	}
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
 	os.Exit(m.Run())
 }
 
@@ -146,7 +123,7 @@ func newWorld(t *testing.T) *world {
 	limiter := middleware.NewLimiter(func() time.Time { return time.Now().Add(time.Duration(w.skew.Load())) })
 	w.mount(repository.New(testDB), nil, limiter, false)
 
-	w.seedGame(models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"},
+	w.seedGame(models.Quiz{Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"},
 		ContentLocales: models.StringArray{"tr", "en"}, DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true,
 		DefaultJoinMode: models.JoinTeams})
 	for j := 0; j < 3; j++ {
@@ -237,10 +214,12 @@ func (w *world) hostLogin() string {
 	return res.Token
 }
 
-// adminToken dünya fikstürlerinin sahibi (testOwner) olarak admin JWT'si döner.
+// adminToken tek yönetici hesabını yeniden kurar ve admin JWT'si döner.
 func (w *world) adminToken() string {
 	w.t.Helper()
-	res, err := w.auth.Login(w.t.Context(), testOwnerEmail, adminPass)
+	resetUsers(w.t)
+	u := makeAdmin(w.t, uniqueEmail("w"), adminPass)
+	res, err := w.auth.Login(w.t.Context(), u.Email, adminPass)
 	require.NoError(w.t, err)
 	return res.Token
 }
@@ -248,7 +227,7 @@ func (w *world) adminToken() string {
 // otherGameHost başka bir quiz'in açık oyununa host oturumu açar.
 func (w *world) otherGameHost() string {
 	w.t.Helper()
-	q := models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Diğer"}, ContentLocales: models.StringArray{"tr"}, DefaultLocale: "tr",
+	q := models.Quiz{Title: models.LocalizedText{"tr": "Diğer"}, ContentLocales: models.StringArray{"tr"}, DefaultLocale: "tr",
 		AnswerMode: models.ModePlayers, PlayersEnabled: true, DefaultJoinMode: models.JoinTeams}
 	w.create(&q)
 	g := models.Game{QuizID: q.ID, JoinMode: models.JoinTeams, Status: models.GameOpen, Title: q.Title, ContentLocales: q.ContentLocales,

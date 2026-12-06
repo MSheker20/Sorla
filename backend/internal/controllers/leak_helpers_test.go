@@ -91,7 +91,7 @@ func (w *world) newMedia(kind, original string) (uuid.UUID, string) {
 	case "font":
 		mime = "font/woff2"
 	}
-	m := models.MediaAsset{OwnerID: &testOwner, Kind: kind, Mime: mime, StorageKey: randHex(32), SizeBytes: 1, SHA256: randHex(64), OriginalName: original}
+	m := models.MediaAsset{Kind: kind, Mime: mime, StorageKey: randHex(32), SizeBytes: 1, SHA256: randHex(64), OriginalName: original}
 	w.create(&m)
 	return m.ID, mediaURLOf(m.StorageKey)
 }
@@ -115,7 +115,7 @@ func buildRich(t *testing.T, cfg worldCfg) *rich {
 	rw := &rich{world: w, secret: map[uuid.UUID][]string{}, urls: map[uuid.UUID][]string{}, audio: map[uuid.UUID][]string{},
 		optIDs: map[uuid.UUID][]string{}, texts: map[uuid.UUID][]string{}, origName: "DOGRU-SIK-" + randHex(6) + ".mp3"}
 
-	theme := models.Theme{OwnerID: &testOwner, Name: "tema-" + randHex(8), Colors: models.JSON(`{"bg":"#101010"}`), FontFamily: "system"}
+	theme := models.Theme{Name: "tema-" + randHex(8), Colors: models.JSON(`{"bg":"#101010"}`), FontFamily: "system"}
 	w.create(&theme)
 	logoID, _ := w.newMedia("image", "logo.png")
 	sndID, sndURL := w.newMedia("audio", "soru.mp3")
@@ -123,7 +123,7 @@ func buildRich(t *testing.T, cfg worldCfg) *rich {
 	w.create(&models.ThemeAsset{ThemeID: theme.ID, Kind: "logo", MediaAssetID: logoID})
 	w.create(&models.ThemeAsset{ThemeID: theme.ID, Kind: "sound_question", MediaAssetID: sndID})
 
-	w.seedGame(models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"}, ContentLocales: models.StringArray{"tr", "en"},
+	w.seedGame(models.Quiz{Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"}, ContentLocales: models.StringArray{"tr", "en"},
 		DefaultLocale: "tr", AnswerMode: cfg.mode, PlayersEnabled: true, ThemeID: &theme.ID, DefaultJoinMode: cfg.joinMode})
 
 	for j := 0; j < 3; j++ {

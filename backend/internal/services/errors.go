@@ -20,8 +20,6 @@ func newErr(code string) *Error { return &Error{Code: code} }
 // Kararlı hata kodları (PC §4, §6, §8).
 var (
 	ErrNotFound                 = newErr("not_found")
-	ErrThemeReadOnly            = newErr("theme_read_only")
-	ErrAccountDisabled          = newErr("account_disabled")
 	ErrForbidden                = newErr("forbidden")
 	ErrValidation               = newErr("validation_failed")
 	ErrUnknownAction            = newErr("unknown_action")

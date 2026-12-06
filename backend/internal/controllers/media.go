@@ -71,7 +71,7 @@ func (m *mediaController) upload(c *gin.Context) {
 	if !ok {
 		return
 	}
-	in.OwnerID = middleware.AdminFrom(c).UserID
+	in.UploadedBy = middleware.AdminFrom(c).UserID
 	item, err := m.d.Media.Upload(c.Request.Context(), in)
 	if err != nil {
 		Fail(c, err)
@@ -172,7 +172,7 @@ func (m *mediaController) list(c *gin.Context) {
 		}
 		limit = n
 	}
-	page, err := m.d.Media.ListMedia(c.Request.Context(), middleware.AdminFrom(c).UserID, c.Query("kind"), limit, c.Query("cursor"))
+	page, err := m.d.Media.ListMedia(c.Request.Context(), c.Query("kind"), limit, c.Query("cursor"))
 	if err != nil {
 		Fail(c, err)
 		return

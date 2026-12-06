@@ -22,28 +22,28 @@ const (
 	adminBcryptCost  = 12  // PC §3.2 / §9.2
 )
 
-// validateAccount e-posta, ad ve şifreyi PC kurallarına göre doğrular. Hata mesajı şifreyi içermez.
-func validateAccount(email, name, password string) error {
+// validateAdmin e-posta, ad ve şifreyi PC kurallarına göre doğrular. Hata mesajı şifreyi içermez.
+func validateAdmin(email, name, password string) error {
 	if len(email) > emailMax {
-		return fmt.Errorf("e-posta en çok %d karakter olmalı", emailMax)
+		return fmt.Errorf("SEED_ADMIN_EMAIL en çok %d karakter olmalı", emailMax)
 	}
 	addr, err := mail.ParseAddress(email)
 	if err != nil || addr.Address != email {
-		return errors.New("e-posta geçerli değil")
+		return errors.New("SEED_ADMIN_EMAIL geçerli bir e-posta değil")
 	}
 	if name != "" {
 		if n := utf8.RuneCountInString(name); n < 1 || n > adminNameMax {
-			return fmt.Errorf("ad 1-%d karakter olmalı", adminNameMax)
+			return fmt.Errorf("SEED_ADMIN_NAME 1-%d karakter olmalı", adminNameMax)
 		}
 	}
 	if n := utf8.RuneCountInString(password); n < adminPassMin || n > adminPassMax {
-		return fmt.Errorf("şifre %d-%d karakter olmalı", adminPassMin, adminPassMax)
+		return fmt.Errorf("SEED_ADMIN_PASSWORD %d-%d karakter olmalı", adminPassMin, adminPassMax)
 	}
 	return nil
 }
 
-// ensureAdmin ilk hesabı oluşturur (S42). Herhangi bir hesap zaten varsa dokunmaz ve created=false
-// döner; sonraki hesaplar `account create` ile açılır.
+// ensureAdmin tek yönetici hesabını oluşturur (PC §3.2, users_single_row). Herhangi bir kullanıcı
+// zaten varsa dokunmaz ve created=false döner.
 func ensureAdmin(db *gorm.DB, in adminEnv) (created bool, err error) {
 	var n int64
 	if err := db.Model(&models.User{}).Count(&n).Error; err != nil {
@@ -64,7 +64,7 @@ func ensureAdmin(db *gorm.DB, in adminEnv) (created bool, err error) {
 	}
 	if err := db.Create(&user).Error; err != nil {
 		// Eşzamanlı bir çalıştırma hesabı az önce eklediyse dokunulmamış say.
-		if repository.IsUniqueViolation(err, "users_email_key") {
+		if repository.IsUniqueViolation(err, "users_single_row") || repository.IsUniqueViolation(err, "users_email_key") {
 			return false, nil
 		}
 		return false, fmt.Errorf("yönetici kaydı: %w", err)
@@ -72,14 +72,14 @@ func ensureAdmin(db *gorm.DB, in adminEnv) (created bool, err error) {
 	return true, nil
 }
 
-// resetAdminPassword SEED_ADMIN_EMAIL hesabının şifresini değiştirir, token sürümünü artırır (verilmiş tüm
+// resetAdminPassword tek yöneticinin şifresini değiştirir, token sürümünü artırır (verilmiş tüm
 // JWT'ler düşer) ve başarısız giriş sayacı ile kilidi temizler. Hesap yoksa hata döner.
 func resetAdminPassword(db *gorm.DB, in adminEnv) error {
 	hash, err := bcrypt.GenerateFromPassword([]byte(in.password), adminBcryptCost)
 	if err != nil {
 		return fmt.Errorf("şifre özeti: %w", err)
 	}
-	res := db.Model(&models.User{}).Where("email = ?", in.email).Updates(map[string]any{
+	res := db.Model(&models.User{}).Where("true").Updates(map[string]any{
 		"password_hash":      string(hash),
 		"token_version":      gorm.Expr("token_version + 1"),
 		"failed_login_count": 0,
@@ -90,7 +90,7 @@ func resetAdminPassword(db *gorm.DB, in adminEnv) error {
 		return fmt.Errorf("şifre güncelleme: %w", res.Error)
 	}
 	if res.RowsAffected == 0 {
-		return errors.New("bu e-postayla hesap yok; önce -reset-admin-password olmadan çalıştırın")
+		return errors.New("yönetici hesabı yok; önce -reset-admin-password olmadan çalıştırın")
 	}
 	return nil
 }

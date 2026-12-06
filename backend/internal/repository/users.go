@@ -38,9 +38,18 @@ func (r *Repo) LockUserByID(id uuid.UUID) (*models.User, error) {
 	return &u, nil
 }
 
-// CreateUser hesabı yazar; aynı e-posta users_email_key ile reddedilir (S42).
+// CreateUser yöneticiyi yazar (tek satır; ikinci satır users_single_row ile reddedilir).
 func (r *Repo) CreateUser(u *models.User) error {
 	return r.db.Create(u).Error
+}
+
+// FindSoleUser tek yönetici hesabını döner.
+func (r *Repo) FindSoleUser() (*models.User, error) {
+	var u models.User
+	if err := r.db.Take(&u).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &u, nil
 }
 
 // ResetPassword parolayı yazar, token_version'ı artırır ve giriş kilidini temizler (seed).

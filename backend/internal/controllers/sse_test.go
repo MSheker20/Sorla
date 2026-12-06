@@ -484,7 +484,8 @@ func TestSSERevokedPlayerAndHostStreams(t *testing.T) {
 // Admin kod döndürme (stüdyo ucu) grubun cihaz akışlarına `revoked` gönderir (PC §8.4).
 func TestSSEAdminRotateCodeRevokesDevices(t *testing.T) {
 	e := newSSEEnv(t, realtime.Config{})
-	res, err := e.auth.Login(t.Context(), testOwnerEmail, adminPass) // dünya içeriğinin sahibi (S42)
+	u := makeAdmin(t, uniqueEmail("sse-admin"), adminPass)
+	res, err := e.auth.Login(t.Context(), u.Email, adminPass)
 	require.NoError(t, err)
 	p0, p1 := e.join(0), e.join(1)
 	s0, s1 := e.open("/play/events", p0), e.open("/play/events", p1)

@@ -114,14 +114,6 @@ func seedDemo(db *gorm.DB, opts demoOptions, logger *slog.Logger) (demoSummary, 
 }
 
 func findOrCreateDemoQuiz(tx *gorm.DB) (models.Quiz, bool, error) {
-	// Demo quiz ilk hesaba aittir (S42).
-	var owner models.User
-	if err := tx.Order("created_at, id").First(&owner).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return models.Quiz{}, false, errors.New("demo için hesap yok; SEED_ADMIN_EMAIL ve SEED_ADMIN_PASSWORD verin")
-		}
-		return models.Quiz{}, false, fmt.Errorf("demo sahibi sorgusu: %w", err)
-	}
 	var quiz models.Quiz
 	err := tx.Where("title ->> 'tr' = ?", demoTitle).Order("created_at").First(&quiz).Error
 	if err == nil {
@@ -131,7 +123,6 @@ func findOrCreateDemoQuiz(tx *gorm.DB) (models.Quiz, bool, error) {
 		return models.Quiz{}, false, fmt.Errorf("demo quiz sorgusu: %w", err)
 	}
 	quiz = models.Quiz{
-		OwnerID:         owner.ID,
 		Title:           models.LocalizedText{models.LocaleTR: demoTitle, models.LocaleEN: demoTitle},
 		Description:     models.LocalizedText{models.LocaleTR: "Geliştirme için örnek quiz.", models.LocaleEN: "Sample quiz for development."},
 		ContentLocales:  models.StringArray{models.LocaleTR, models.LocaleEN},

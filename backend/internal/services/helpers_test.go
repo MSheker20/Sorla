@@ -17,9 +17,6 @@ import (
 
 var testStore *repository.Store
 
-// testOwner fikstür quiz'lerinin sahibidir.
-var testOwner uuid.UUID
-
 func TestMain(m *testing.M) {
 	db, err := repository.OpenIsolatedTestDB("test_services")
 	if err != nil {
@@ -27,10 +24,6 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	testStore = repository.New(db)
-	if testOwner, err = repository.CreateTestOwner(db); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
 	os.Exit(m.Run())
 }
 
@@ -126,7 +119,7 @@ func newEnv(t *testing.T, o envOpts) *env {
 	e.g = NewGame(GameOptions{Store: testStore, Clock: clk, AnswerGrace: testGrace, Notifier: e.notes})
 	t.Cleanup(e.g.Close)
 
-	e.quiz = models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"}, ContentLocales: models.StringArray{"tr", "en"},
+	e.quiz = models.Quiz{Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"}, ContentLocales: models.StringArray{"tr", "en"},
 		DefaultLocale: "tr", AnswerMode: o.mode, PlayersEnabled: true, DefaultJoinMode: models.JoinTeams}
 	e.create(&e.quiz)
 	e.game = models.Game{QuizID: e.quiz.ID, JoinMode: models.JoinTeams, Status: models.GameOpen, Title: e.quiz.Title,

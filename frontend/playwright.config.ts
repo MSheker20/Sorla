@@ -31,8 +31,7 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      // --bypass-lock: geliştirme sunucusu (5173) açıkken de ayrı portta çalışır.
-      command: `npx vite --host 127.0.0.1 --port ${WEB_PORT} --strictPort --bypass-lock`,
+      command: `npx vite --host 127.0.0.1 --port ${WEB_PORT} --strictPort`,
       url: BASE_URL,
       env: { API_PORT },
       reuseExistingServer: false,

@@ -15,9 +15,6 @@ import (
 
 var testDB *gorm.DB
 
-// testOwner fikstür quiz'lerinin sahibidir (S42).
-var testOwner uuid.UUID
-
 func TestMain(m *testing.M) {
 	db, err := OpenIsolatedTestDB("test_repository")
 	if err != nil {
@@ -25,10 +22,6 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	testDB = db
-	if testOwner, err = CreateTestOwner(db); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
 	os.Exit(m.Run())
 }
 
@@ -67,7 +60,7 @@ type fixture struct {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	f := &fixture{}
-	f.quiz = models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Quiz"}, PlayersEnabled: true}
+	f.quiz = models.Quiz{Title: models.LocalizedText{"tr": "Quiz"}, PlayersEnabled: true}
 	require.NoError(t, testDB.Create(&f.quiz).Error)
 	f.game = models.Game{QuizID: f.quiz.ID, JoinMode: models.JoinTeams, Title: f.quiz.Title, ContentLocales: models.StringArray{"tr"},
 		DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true, StartedAt: time.Now().UTC()}
@@ -102,7 +95,7 @@ func (f *fixture) event(t *testing.T, key string, delta int) models.ScoreEvent {
 }
 
 func TestQuizDefaultsAndPlayersEnabledFalse(t *testing.T) {
-	c := models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "X"}, PlayersEnabled: false}
+	c := models.Quiz{Title: models.LocalizedText{"tr": "X"}, PlayersEnabled: false}
 	require.NoError(t, testDB.Create(&c).Error)
 	var got models.Quiz
 	require.NoError(t, testDB.Where("id = ?", c.ID).Take(&got).Error)
@@ -113,7 +106,7 @@ func TestQuizDefaultsAndPlayersEnabledFalse(t *testing.T) {
 
 	// DB varsayılanı true.
 	var id uuid.UUID
-	require.NoError(t, testDB.Raw(`INSERT INTO quizzes (owner_id, title) VALUES (?, '{"tr":"Y"}') RETURNING id`, testOwner).Row().Scan(&id))
+	require.NoError(t, testDB.Raw(`INSERT INTO quizzes (title) VALUES ('{"tr":"Y"}') RETURNING id`).Row().Scan(&id))
 	var got2 models.Quiz
 	require.NoError(t, testDB.Where("id = ?", id).Take(&got2).Error)
 	require.True(t, got2.PlayersEnabled)
@@ -146,7 +139,7 @@ func TestCheckConstraints(t *testing.T) {
 	err = testDB.Create(&g2).Error
 	require.True(t, IsUniqueViolation(err, models.ConstraintGameOpenPerQuiz), "%v", err)
 	openGame := func(pin string) (models.Game, error) {
-		q := models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Q"}, PlayersEnabled: true}
+		q := models.Quiz{Title: models.LocalizedText{"tr": "Q"}, PlayersEnabled: true}
 		require.NoError(t, testDB.Create(&q).Error)
 		g := models.Game{QuizID: q.ID, JoinMode: models.JoinOpen, PIN: &pin, Title: q.Title, ContentLocales: models.StringArray{"tr"},
 			DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true, StartedAt: time.Now().UTC()}

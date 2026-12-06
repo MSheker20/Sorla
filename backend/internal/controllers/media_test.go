@@ -455,7 +455,7 @@ func TestMediaLibraryListLabelDelete(t *testing.T) {
 	require.NoError(t, testDB.Model(&models.GameQuestion{}).Where("id = ?", e.qs[0].ID).Update("image_asset_id", imgID).Error)
 	require.NoError(t, testDB.Model(&models.QuizTeam{}).Where("id = ?", e.qteams[0].ID).Update("logo_asset_id", imgID).Error)
 	require.NoError(t, testDB.Model(&models.GameOption{}).Where("id = ?", e.opts[e.qs[0].ID][1].ID).Update("audio_asset_id", sndID).Error)
-	theme := models.Theme{OwnerID: &testOwner, Name: "Tema " + uuid.NewString()[:8], Colors: models.JSON(`{}`)}
+	theme := models.Theme{Name: "Tema " + uuid.NewString()[:8], Colors: models.JSON(`{}`)}
 	require.NoError(t, testDB.Create(&theme).Error)
 	require.NoError(t, testDB.Create(&models.ThemeAsset{ThemeID: theme.ID, Kind: "logo", MediaAssetID: imgID}).Error)
 	rec := e.req(http.MethodDelete, "/media/"+imgID.String(), e.tok, nil)

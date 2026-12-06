@@ -211,7 +211,6 @@ var statusByCode = map[string]int{
 	"forbidden":                    http.StatusForbidden,
 	"invalid_credentials":          http.StatusUnauthorized,
 	"account_locked":               http.StatusLocked,
-	"account_disabled":             http.StatusUnauthorized,
 	"wrong_password":               http.StatusBadRequest,
 	"weak_password":                http.StatusBadRequest,
 	"not_revealed":                 http.StatusForbidden, // iç kapı hatası; controllers.Fail istemciye `forbidden` döner
@@ -254,7 +253,6 @@ var statusByCode = map[string]int{
 	"theme_contrast_too_low":       http.StatusBadRequest,
 	"theme_name_taken":             http.StatusConflict,
 	"theme_in_use":                 http.StatusConflict,
-	"theme_read_only":              http.StatusConflict,
 	"stage_limit":                  http.StatusBadRequest,
 	"team_limit":                   http.StatusConflict,
 	"team_color_taken":             http.StatusConflict,

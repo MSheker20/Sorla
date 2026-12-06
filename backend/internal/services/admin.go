@@ -162,10 +162,6 @@ func (a *Auth) Login(ctx context.Context, email, password string) (*LoginResult,
 	if u == nil || cmpErr != nil {
 		return nil, ErrInvalidCredentials
 	}
-	// Yalnız doğru parolayı bilene söylenir; kilit sayacını artırmaz (S42).
-	if u.DisabledAt != nil {
-		return nil, ErrAccountDisabled
-	}
 	now := a.clock.Now()
 	if err := repo.TouchLogin(u.ID, now); err != nil {
 		return nil, fmt.Errorf("touch login: %w", err)
@@ -206,7 +202,7 @@ func (a *Auth) AuthenticateAdmin(ctx context.Context, token string) (*AdminPrinc
 		}
 		return nil, fmt.Errorf("find user: %w", err)
 	}
-	if u.TokenVersion != claims.TV || u.DisabledAt != nil {
+	if u.TokenVersion != claims.TV {
 		return nil, ErrUnauthorized
 	}
 	return &AdminPrincipal{UserID: u.ID, Email: u.Email}, nil
@@ -269,7 +265,7 @@ func (a *Auth) RevokeAll(ctx context.Context, id uuid.UUID) (AdminToken, error) 
 			}
 			return err
 		}
-		hosts, err = r.RevokeOpenGamesHostSessions(id, now)
+		hosts, err = r.RevokeOpenGamesHostSessions(now)
 		return err
 	})
 	if err != nil {

@@ -13,7 +13,7 @@ import (
 )
 
 // mediaColumns medya listeleme/okuma sütunlarıdır.
-const mediaColumns = "id, kind, mime, storage_key, size_bytes, sha256, width, height, original_name, label, owner_id, created_at"
+const mediaColumns = "id, kind, mime, storage_key, size_bytes, sha256, width, height, original_name, label, uploaded_by, created_at"
 
 // CreateMedia medya kaydını yazar.
 func (r *Repo) CreateMedia(m *models.MediaAsset) error {
@@ -43,8 +43,8 @@ func (r *Repo) LockMedia(id uuid.UUID) (*models.MediaAsset, error) {
 }
 
 // ListMedia medyayı created_at DESC, id DESC sırasıyla (imleçten sonra) döner; kind boşsa tümü.
-func (r *Repo) ListMedia(owner uuid.UUID, kind string, afterTime *time.Time, afterID *uuid.UUID, limit int) ([]models.MediaAsset, error) {
-	q := r.db.Model(&models.MediaAsset{}).Select(mediaColumns).Where("owner_id = ?", owner)
+func (r *Repo) ListMedia(kind string, afterTime *time.Time, afterID *uuid.UUID, limit int) ([]models.MediaAsset, error) {
+	q := r.db.Model(&models.MediaAsset{}).Select(mediaColumns)
 	if kind != "" {
 		q = q.Where("kind = ?", kind)
 	}

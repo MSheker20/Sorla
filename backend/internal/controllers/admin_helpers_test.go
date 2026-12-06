@@ -33,9 +33,17 @@ func newAuthSvc(t *testing.T, clock services.Clock) *services.Auth {
 	return a
 }
 
-// makeAdmin doğrudan DB'ye bir hesap yazar (S42: hesaplar yan yana durur).
+// resetUsers yalnızca test şemasındaki users tablosunu boşaltır.
+func resetUsers(t *testing.T) {
+	t.Helper()
+	require.NoError(t, testDB.Where("1 = 1").Delete(&models.User{}).Error)
+}
+
+// makeAdmin doğrudan DB'ye yönetici yazar; tek yönetici kuralı (users_single_row) gereği önceki
+// hesabı siler.
 func makeAdmin(t *testing.T, email, pass string) models.User {
 	t.Helper()
+	resetUsers(t)
 	h, err := bcrypt.GenerateFromPassword([]byte(pass), testCost)
 	require.NoError(t, err)
 	u := models.User{Email: email, Name: "Test", PasswordHash: string(h), TokenVersion: 1}
@@ -54,6 +62,7 @@ type admEnv struct {
 
 func newAdm(t *testing.T) *admEnv {
 	t.Helper()
+	resetUsers(t)
 	clock := services.NewFakeClock(time.Now().UTC().Truncate(time.Second))
 	auth := newAuthSvc(t, clock)
 	lim := middleware.NewLimiter(clock.Now)

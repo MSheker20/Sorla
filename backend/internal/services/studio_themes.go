@@ -190,7 +190,7 @@ func themeAssetChecks(font string, assets map[string]uuid.UUID) ([]assetCheck, e
 
 // themeValidation PC §3.4 sırasını uygular: biçim + olmayan medya (validation_failed) →
 // kontrast (theme_contrast_too_low) → medya türü (asset_kind_mismatch). colors nil ise kontrast atlanır.
-func themeValidation(r *repository.Repo, owner uuid.UUID, font string, assets map[string]uuid.UUID, colors *ThemeColors) error {
+func themeValidation(r *repository.Repo, font string, assets map[string]uuid.UUID, colors *ThemeColors) error {
 	var checks []assetCheck
 	var kinds map[uuid.UUID]string
 	if assets != nil {
@@ -198,7 +198,7 @@ func themeValidation(r *repository.Repo, owner uuid.UUID, font string, assets ma
 		if checks, err = themeAssetChecks(font, assets); err != nil {
 			return err
 		}
-		if kinds, err = lookupAssetKinds(r, owner, checks); err != nil {
+		if kinds, err = lookupAssetKinds(r, checks); err != nil {
 			return err
 		}
 		if err := assetsExist(kinds, checks); err != nil {
@@ -278,10 +278,10 @@ func buildThemeViews(r *repository.Repo, themes []models.Theme) ([]ThemeView, er
 	return out, nil
 }
 
-// ListThemes owner'ın temalarını ve sistem temalarını döner.
-func (s *Studio) ListThemes(ctx context.Context, owner uuid.UUID) ([]ThemeView, error) {
+// ListThemes tüm temaları döner.
+func (s *Studio) ListThemes(ctx context.Context) ([]ThemeView, error) {
 	r := s.store.Repo(ctx)
-	themes, err := r.ListThemes(owner, maxThemes)
+	themes, err := r.ListThemes(maxThemes)
 	if err != nil {
 		return nil, err
 	}
@@ -303,7 +303,7 @@ func (s *Studio) GetTheme(ctx context.Context, id uuid.UUID) (*ThemeView, error)
 }
 
 // CreateTheme temayı doğrulayıp oluşturur.
-func (s *Studio) CreateTheme(ctx context.Context, owner uuid.UUID, in ThemeInput) (*ThemeView, error) {
+func (s *Studio) CreateTheme(ctx context.Context, in ThemeInput) (*ThemeView, error) {
 	name, err := normalizeThemeName(in.Name)
 	if err != nil {
 		return nil, err
@@ -323,13 +323,13 @@ func (s *Studio) CreateTheme(ctx context.Context, owner uuid.UUID, in ThemeInput
 	if err != nil {
 		return nil, err
 	}
-	t := &models.Theme{OwnerID: &owner, Name: name, Colors: raw, FontFamily: font}
+	t := &models.Theme{Name: name, Colors: raw, FontFamily: font}
 	err = s.store.InTx(ctx, func(r *repository.Repo) error {
 		assets := in.Assets
 		if assets == nil {
 			assets = map[string]uuid.UUID{}
 		}
-		if err := themeValidation(r, owner, font, assets, &colors); err != nil {
+		if err := themeValidation(r, font, assets, &colors); err != nil {
 			return err
 		}
 		if err := r.CreateTheme(t); err != nil {
@@ -364,9 +364,6 @@ func (s *Studio) PatchTheme(ctx context.Context, id uuid.UUID, in ThemePatch) (*
 		cur, err := r.LockTheme(id, "NO KEY UPDATE")
 		if err != nil {
 			return mapRepoErr(err)
-		}
-		if cur.OwnerID == nil {
-			return ErrThemeReadOnly
 		}
 		fields := map[string]any{"updated_at": s.clock.Now()}
 		if in.Name != nil {
@@ -410,7 +407,7 @@ func (s *Studio) PatchTheme(ctx context.Context, id uuid.UUID, in ThemePatch) (*
 				return ErrValidation
 			}
 		}
-		if err := themeValidation(r, *cur.OwnerID, font, in.Assets, contrast); err != nil {
+		if err := themeValidation(r, font, in.Assets, contrast); err != nil {
 			return err
 		}
 		if err := r.UpdateTheme(id, fields); err != nil {
@@ -436,12 +433,8 @@ func (s *Studio) PatchTheme(ctx context.Context, id uuid.UUID, in ThemePatch) (*
 // DeleteTheme temayı siler; herhangi bir yarışma kullanıyorsa *ThemeInUseError (409 theme_in_use).
 func (s *Studio) DeleteTheme(ctx context.Context, id uuid.UUID) error {
 	return s.store.InTx(ctx, func(r *repository.Repo) error {
-		cur, err := r.LockTheme(id, "UPDATE")
-		if err != nil {
+		if _, err := r.LockTheme(id, "UPDATE"); err != nil {
 			return mapRepoErr(err)
-		}
-		if cur.OwnerID == nil {
-			return ErrThemeReadOnly
 		}
 		counts, err := r.ThemeUsageCounts([]uuid.UUID{id})
 		if err != nil {

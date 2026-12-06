@@ -55,13 +55,12 @@ func (r *Repo) RevokeHostSession(id uuid.UUID, now time.Time) error {
 		Update("revoked_at", now).Error
 }
 
-// RevokeOpenGamesHostSessions owner hesabının açık oyunlarındaki tüm host oturumlarını iptal eder ve
-// kimliklerini döner (POST /me/sessions/revoke-all, PC §3.15; S42: başka hesabın oyunlarına dokunmaz).
-func (r *Repo) RevokeOpenGamesHostSessions(owner uuid.UUID, now time.Time) ([]models.HostSession, error) {
+// RevokeOpenGamesHostSessions açık oyunların tüm host oturumlarını iptal eder ve kimliklerini döner
+// (POST /me/sessions/revoke-all, PC §3.15).
+func (r *Repo) RevokeOpenGamesHostSessions(now time.Time) ([]models.HostSession, error) {
 	var out []models.HostSession
 	err := r.db.Raw(`UPDATE host_sessions SET revoked_at = ? WHERE revoked_at IS NULL
-AND game_id IN (SELECT g.id FROM games g JOIN quizzes q ON q.id = g.quiz_id WHERE g.status = 'open' AND q.owner_id = ?)
-RETURNING *`, now, owner).Scan(&out).Error
+AND game_id IN (SELECT id FROM games WHERE status = 'open') RETURNING *`, now).Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("revoke open game host sessions: %w", err)
 	}

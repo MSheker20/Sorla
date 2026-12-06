@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/MSheker20/Sorla/backend/internal/middleware"
 	"github.com/MSheker20/Sorla/backend/internal/services"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -21,20 +20,13 @@ type themeDTO struct {
 	FontFamily string                            `json:"font_family"`
 	Assets     map[string]services.ThemeAssetRef `json:"assets"`
 	UsageCount int                               `json:"usage_count"`
-	// System sistem teması: herkes seçer, kimse düzenlemez/silmez (S42).
-	System    bool      `json:"system"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	CreatedAt  time.Time                         `json:"created_at"`
+	UpdatedAt  time.Time                         `json:"updated_at"`
 }
 
 func toThemeDTO(v services.ThemeView) themeDTO {
-	d := themeDTO{ID: v.Theme.ID, Name: v.Theme.Name, Colors: json.RawMessage(v.Theme.Colors), FontFamily: v.Theme.FontFamily,
-		Assets: v.Assets, UsageCount: v.UsageCount, System: v.Theme.OwnerID == nil,
-		CreatedAt: v.Theme.CreatedAt.UTC(), UpdatedAt: v.Theme.UpdatedAt.UTC()}
-	if d.System {
-		d.UsageCount = 0 // sistem temasının kullanımı başka hesapları da sayar; sızdırılmaz
-	}
-	return d
+	return themeDTO{ID: v.Theme.ID, Name: v.Theme.Name, Colors: json.RawMessage(v.Theme.Colors), FontFamily: v.Theme.FontFamily,
+		Assets: v.Assets, UsageCount: v.UsageCount, CreatedAt: v.Theme.CreatedAt.UTC(), UpdatedAt: v.Theme.UpdatedAt.UTC()}
 }
 
 func (s *studioController) registerThemes(add func(method, path string, h gin.HandlerFunc)) {
@@ -46,7 +38,7 @@ func (s *studioController) registerThemes(add func(method, path string, h gin.Ha
 }
 
 func (s *studioController) listThemes(c *gin.Context) {
-	vs, err := s.d.Studio.ListThemes(c.Request.Context(), middleware.AdminFrom(c).UserID)
+	vs, err := s.d.Studio.ListThemes(c.Request.Context())
 	if err != nil {
 		Fail(c, err)
 		return
@@ -63,7 +55,7 @@ func (s *studioController) createTheme(c *gin.Context) {
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	v, err := s.d.Studio.CreateTheme(c.Request.Context(), middleware.AdminFrom(c).UserID, body)
+	v, err := s.d.Studio.CreateTheme(c.Request.Context(), body)
 	if err != nil {
 		Fail(c, err)
 		return
