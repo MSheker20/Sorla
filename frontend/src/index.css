@@ -253,9 +253,10 @@
     --s-7: 3rem;
     --s-8: 4rem;
     --s-9: 6rem;
+    /* Prototip 1280'de 2/3px kontur, 4px pul → 1920 tabanında ×1.5 (K-A3, K-A4) */
     --bw-1: 0.125rem;
-    --bw-2: 0.25rem;
-    --bw-3: 0.5rem;
+    --bw-2: 0.1875rem;
+    --bw-3: 0.28125rem;
     --shadow-stamp: 0.375rem 0.375rem 0 0 var(--c-ink);
     --safe-x: 5rem;
     --safe-y: 3.5rem;

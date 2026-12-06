@@ -18,7 +18,7 @@ Sorla'nın dünyasında her şey bir posta nesnesidir:
 |---|---|
 | Grup | Bir **pul**: delikli (perfore) kenarlı, kendi rengi, kendi şekli, numarası |
 | Oyun/etap | Bir **albüm sayfası**; grupların pulları sayfaya yapıştırılır |
-| Şık (A, B, C, D) | Bir **etiket**: sol kenarında harf pulu olan, köşesi kesik kâğıt şerit |
+| Şık (A, B, C, D) | Bir **etiket**: sol kenarında harf pulu olan, yumuşak köşeli, pul gölgeli kâğıt şerit (onaylı prototip, 2026-12-06) |
 | Cevap vermek | Pulu şıkka **damgalamak** (kısa, ağır bir "tok") |
 | Doğru/yanlış açılışı | Posta **iptal damgası**: dairesel mühür + dalgalı iptal çizgileri |
 | Süre | **Damga halkası**; azalan dairesel mühür çizgisi |
@@ -317,7 +317,7 @@ Onaylı prototiple hizalı yumuşak köşe (karar 2026-12-06, THEME_AUDIT K-A2);
 | `--r-2` | 12px | kart, panel, diyalog, açılır menü, play ana düğmeleri |
 | `--r-pill` | 999px | yalnız durum çipi ve dil hapı |
 
-Etiketin kesik köşesi: `clip-path: polygon(0 0, calc(100% - 1.25rem) 0, 100% 1.25rem, 100% 100%, 0 100%)` (sağ üst kesik). Yönetici yarıçapı değiştiremez.
+Şık etiketi kesik köşe değil `--r-2` yumuşak köşe ve `--shadow-stamp` taşır (`clip-path` gölgeyi keserdi; prototip, 2026-12-06). Yönetici yarıçapı değiştiremez.
 
 ### 3.5 Gölge ve kontur
 
@@ -329,8 +329,8 @@ Yumuşak gölge yok. Sert ofset ("baskı kayması"):
 | `--shadow-press` | `0.0625rem 0.0625rem 0 0 var(--c-ink)` | basılı düğme |
 | `--shadow-lift` | `0.375rem 0.375rem 0 0 var(--c-ink)` | birincil düğme hover (host/studio) |
 | `--bw-1` | 1.5px (display 0.125rem) | ince kontur |
-| `--bw-2` | 2px (display 0.25rem) | ana kontur: düğme, alan, kart, panel, pul çerçevesi; host dahil (onaylı prototip, 2026-12-06) |
-| `--bw-3` | 3px (display 0.5rem) | vurgu: play giriş alanı/düğmesi, seçili/doğru şık |
+| `--bw-2` | 2px (display 0.1875rem) | ana kontur: düğme, alan, kart, panel, pul çerçevesi; host dahil (onaylı prototip, 2026-12-06) |
+| `--bw-3` | 3px (display 0.28125rem) | vurgu: play giriş alanı/düğmesi, seçili/doğru şık |
 
 ### 3.6 Hareket
 
@@ -407,7 +407,7 @@ Hız sınırı: aynı anda en çok 3 öğe hareket eder; bölüm 6.
   html[data-screen="display"] {
     font-size: calc(100vw / 120);
     --s-1: .25rem; --s-2: .5rem; --s-3: .75rem; --s-4: 1rem; --s-5: 1.5rem; --s-6: 2rem; --s-7: 3rem; --s-8: 4rem; --s-9: 6rem;
-    --bw-1: .125rem; --bw-2: .25rem; --bw-3: .5rem;
+    --bw-1: .125rem; --bw-2: .1875rem; --bw-3: .28125rem;
     --shadow-stamp: .375rem .375rem 0 0 var(--c-ink);
     --safe-x: 5rem; --safe-y: 3.5rem;
   }
@@ -603,7 +603,7 @@ Alanlar (1920×1080):
 - **Soru bloğu:** x 80→1440, y 168→488 (en çok 320 px yükseklik); metin `--d-question`, `font-stretch` otomatik 118 → 100 → 78 (bölüm 8.6).
 - **Soru görseli (sabit kutu):** görsel varsa yerleşim değişir ve **kutu boyutu görselden bağımsızdır**: soru metni x 80→832, y 168→600; görsel kutusu x 864→1440, y 168→600 (**576×432 = 1080 yüksekliğin %40'ı; hiçbir durumda aşılmaz**), `object-fit: contain`, boşluk `paper-2` ile doldurulur (letterbox), kırpma ve büyütme yok, ince `ink` çerçeve ("çerçeveli fotoğraf pulu"); altyazı eklenmez. Şıklar 2×2 kalır, yükseklikleri 152 px'e iner (y 624→776 ve 792→944); süre halkası yerinde kalır. Kutu CSS'te oranla tanımlanır (`height: 40vh`, `aspect-ratio: 4/3`, `max-width` soru bloğu sınırı), 1080p dışı ekranlarda da aynı oranı korur. Studio görselin yönünü/çözünürlüğünü uyarır ama kutu değişmez.
 - **Süre halkası:** sağ üst, 320×320 (20 rem). Dairesel çizgi kalınlığı 1.5 rem. Ortada sayaç `--d-hero` değil, 9 rem mono; 100 sn üstü süreler `m:ss` biçimindedir (6 rem).
-- **Şıklar:** 2×2 ızgara, her biri 840×200; etiket = `clip-path` ile kesik köşeli şerit; sol 200 px harf pulu: şık kimliğinin rengi ve şekli + harf (A–D, en çok F; `--d-option`, mono 600; bölüm 3.1.5; play düğmeleriyle birebir aynı kimlik), sağ metin alanı. Şık sayısı 2 → tek sütun iki satır; 3 → 2+1 (üçüncüsü tam genişlik), 4 → 2×2; 5–6 → 2×3.
+- **Şıklar:** 2×2 ızgara, her biri 840×200; etiket = `--r-2` köşeli, `--bw-3` konturlu ve pul gölgeli şerit (doğru şık da gölgeli; yanlış/kilitli şık gölgesiz); sol 200 px harf pulu: şık kimliğinin rengi ve şekli + harf (A–D, en çok F; `--d-option`, mono 600; bölüm 3.1.5; play düğmeleriyle birebir aynı kimlik), sağ metin alanı. Şık sayısı 2 → tek sütun iki satır; 3 → 2+1 (üçüncüsü tam genişlik), 4 → 2×2; 5–6 → 2×3.
 - **Cevap ilerlemesi şeridi:** alt, 20 yuvaya kadar; grup başına tek yuva (pul küçültülmüş 3 rem), cevap veren grubun pulu yuvaya oturur. **Hangi şıkkı seçtiği gösterilmez.** Yuva sayısı > 12 ise iki satır. Sağ üstte aynı bilgi sayı olarak ("14 / 20 yanıt").
 - Soru metni/şık yazı tipi sığmazsa kademeli küçülme (bölüm 8.6) ve studio uyarısı vardır; gösterim sırasında yatay veya dikey taşma olmaz.
 - `question_shown`: halka dolu, `ink` rengi; üstte "HAZIR" damga çipi (mono 2.5 rem); cevap ilerlemesi şeridi boş (cevap kabul edilmiyor). `answering`: halka `--c-accent` ile azalır (sunucu `deadline_at` / `remaining_ms` değerinden hesaplanan kalan oran, `linear`); `add_time` süreyi uzatınca halka yeni orana animasyonsuz sıçrar (ilke 9). Sorunun sesi (varsa) display'de `question_shown`'a girişte bir kez çalar (bölüm 7).

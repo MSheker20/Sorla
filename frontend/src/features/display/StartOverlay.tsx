@@ -43,7 +43,7 @@ export function StartOverlay({ onStart }: { onStart: () => void }): JSX.Element 
         ref={button}
         type="button"
         onClick={begin}
-        className="cursor-pointer rounded-1 border-[length:var(--bw-3)] border-ink bg-paper px-12 py-6 font-mono text-[3rem] leading-none font-semibold tracking-wide text-ink uppercase focus-visible:outline-[length:var(--bw-2)] focus-visible:outline-offset-4 focus-visible:outline-focus"
+        className="cursor-pointer rounded-1 border-[length:var(--bw-3)] border-ink bg-paper shadow-(--shadow-stamp) px-12 py-6 font-mono text-[3rem] leading-none font-semibold tracking-wide text-ink uppercase focus-visible:outline-[length:var(--bw-2)] focus-visible:outline-offset-4 focus-visible:outline-focus"
       >
         {t('start.button')}
       </button>

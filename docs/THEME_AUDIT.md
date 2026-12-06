@@ -38,7 +38,7 @@ Bulgu = gözlenen sapma; **Karar** = önce seçilmesi gereken kaynak çatışmas
 
 ## D. Display (1920×1080, açık giriş lobisi)
 
-**2026-12-06 uygulandı:** lobi prototip DisplayLobby düzeninde (solda adres/PIN/QR, sağda grup paneli; 8'den çok grupta iki sütun); tek etaplı oyunda etap satırları ve üst şeritteki "Etap 1/1" gizli; lobide ikinci büyük logo yok; e2e 1080p/4K'da lobi alt bilgisinin ekranda kaldığını ölçer. Kalan: D4 mono/Archivo karışımı ve D5 sabit boyutların `--d-*` token'larına geçişi.
+**2026-12-06 uygulandı:** lobi prototip DisplayLobby düzeninde (solda adres/PIN/QR, sağda grup paneli; 8'den çok grupta iki sütun); tek etaplı oyunda etap satırları ve üst şeritteki "Etap 1/1" gizli; lobide ikinci büyük logo yok; e2e 1080p/4K'da lobi alt bilgisinin ekranda kaldığını ölçer. Display'de de kontur ve gölge prototipte: `--bw-2` 0.1875rem, `--bw-3` 0.28125rem (1280'de 2/3px ×1.5); şıklar `--r-2` köşeli, `--bw-3` konturlu ve pul gölgeli (kesik köşe `d-clip` kalktı, gölgeyi kesiyordu); soru kutusu, görsel çerçevesi, puan tablosu satırları ve podyum blokları gölgeli. Kalan: D4 mono/Archivo karışımı ve D5 sabit boyutların `--d-*` token'larına geçişi.
 
 1. Lobi 1080p'de dikey taşıyor: grup listesi ve "1 / 1 grup bağlandı" alt kenarda kesiliyor. e2e yalnız QR kartı oranını ölçüyor, sayfa taşmasını ölçmüyor.
 2. Yerleşim sola yığılı, sağ yarı boş; "Katılmak için" başlığı yalnız kalıyor, PIN ve QR farklı hizalarda. Prototip DisplayLobby'de PIN ve QR tek pul kartında.

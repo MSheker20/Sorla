@@ -84,7 +84,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio }
 
           <div className="flex flex-col gap-6">
             <div className="flex shrink-0 items-start gap-6">
-              <div className="relative min-w-0 flex-1 rounded-2 border-[length:var(--bw-2)] border-ink bg-paper px-6 py-5">
+              <div className="relative min-w-0 flex-1 rounded-2 border-[length:var(--bw-2)] border-ink bg-paper px-6 py-5 shadow-(--shadow-stamp)">
                 {/* Eksik çeviride metin varsayılan dile düşer; lang, büyük harf/yazı tipi kurallarını o dile göre uygular. */}
                 <h1
                   className={`${questionSize} leading-[1.1] font-extrabold [font-stretch:100%]`}
@@ -225,7 +225,7 @@ function QuestionImage({ url }: { url: string }): JSX.Element {
   const [failed, setFailed] = useState(false)
   return (
     <div data-testid="question-image"
-      className="flex h-[27rem] max-h-[40vh] w-[36rem] max-w-[40vw] shrink-0 items-center justify-center overflow-hidden rounded-2 border-[length:var(--bw-2)] border-ink bg-paper-2">
+      className="flex h-[27rem] max-h-[40vh] w-[36rem] max-w-[40vw] shrink-0 items-center justify-center overflow-hidden rounded-2 border-[length:var(--bw-2)] border-ink bg-paper-2 shadow-(--shadow-stamp)">
       {failed ? (
         <span className="d-slot flex size-full items-center justify-center p-4 text-center font-mono text-d-meta text-ink-muted">
           {t('image_failed')}
@@ -315,12 +315,12 @@ function OptionCard({
   const base = 'relative flex flex-col overflow-hidden px-5 py-3'
   const surface =
     verdict === 'correct'
-      ? 'bg-ok text-paper border-[length:var(--bw-3)] border-ink'
+      ? 'bg-ok text-paper border-[length:var(--bw-3)] border-ink shadow-(--shadow-stamp)'
       : verdict === 'wrong'
         ? 'd-hatch text-ink-muted border-[length:var(--bw-2)] border-line'
         : locked
           ? 'bg-paper-2 text-ink-muted border-[length:var(--bw-2)] border-line'
-          : 'bg-paper text-ink border-[length:var(--bw-2)] border-ink'
+          : 'bg-paper text-ink border-[length:var(--bw-3)] border-ink shadow-(--shadow-stamp)'
 
   return (
     <li
@@ -330,7 +330,7 @@ function OptionCard({
         animationDelay: `${String(index * 60)}ms`,
         gridColumn: wide ? '1 / -1' : undefined,
       }}
-      className={`d-clip d-stamp ${base} ${surface}`}
+      className={`d-stamp rounded-2 ${base} ${surface}`}
     >
       <div className="flex flex-1 items-center gap-5">
         <span

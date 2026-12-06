@@ -103,18 +103,6 @@
   }
 }
 
-/* Kesik köşeli şık etiketi (DESIGN §5.1.2) */
-.d-clip {
-  clip-path: polygon(
-    0 0,
-    calc(100% - 1.5rem) 0,
-    100% 1.5rem,
-    100% 100%,
-    1.5rem 100%,
-    0 calc(100% - 1.5rem)
-  );
-}
-
 /* Yanlış şık: 45° çapraz çizgi deseni; desen + simge tek başına yeter */
 .d-hatch {
   background-image: repeating-linear-gradient(
@@ -133,6 +121,7 @@
   border: var(--bw-2) solid var(--c-ink);
   border-radius: var(--r-2);
   background-color: var(--c-paper-2);
+  box-shadow: var(--shadow-stamp);
 }
 
 /* Mono çip (HAZIR, DURAKLATILDI, SON 5 …) */
