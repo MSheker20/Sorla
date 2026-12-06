@@ -4,7 +4,9 @@
   },
   "landing": {
     "tagline": "In the classroom, in the hall, on stage: a live quiz.",
-    "description": "Teams answer from their phones, questions appear on the big screen, and the host runs the show from one desk."
+    "description": "Teams answer from their phones, questions appear on the big screen, and the host runs the show from one desk.",
+    "play": "Join a game",
+    "studio": "Studio"
   },
   "language": {
     "switch_label": "Interface language",

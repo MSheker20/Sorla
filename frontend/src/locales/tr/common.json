@@ -4,7 +4,9 @@
   },
   "landing": {
     "tagline": "Sınıfta, salonda, sahnede: canlı bilgi yarışması.",
-    "description": "Gruplar telefonlarından cevaplar, sorular salon ekranında görünür, sunucu akışı tek masadan yönetir."
+    "description": "Gruplar telefonlarından cevaplar, sorular salon ekranında görünür, sunucu akışı tek masadan yönetir.",
+    "play": "Oyuna katıl",
+    "studio": "Stüdyo"
   },
   "language": {
     "switch_label": "Arayüz dili",

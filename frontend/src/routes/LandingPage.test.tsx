@@ -27,6 +27,8 @@ describe('açılış sayfası', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Sorla' })).toBeInTheDocument()
     expect(screen.getByText('Sınıfta, salonda, sahnede: canlı bilgi yarışması.')).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Arayüz dili' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Oyuna katıl' })).toHaveAttribute('href', '/play')
+    expect(screen.getByRole('link', { name: 'Stüdyo' })).toHaveAttribute('href', '/studio')
   })
 
   it('dil düğmesiyle İngilizceye geçer ve seçimi işaretler', async () => {
