@@ -195,10 +195,10 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
           value={step === 'code' ? formatCode(code) : step === 'pin' ? pin : teamName}
           onChange={onChange}
           disabled={busy}
-          className={`min-h-[4.5rem] w-full rounded-2 border-ink bg-paper px-4 text-center text-3xl font-bold text-ink ${
+          className={`min-h-[4.5rem] w-full rounded-2 border-ink bg-paper px-4 text-center text-3xl font-bold text-ink shadow-(--shadow-press) ${
             monoInput ? 'font-mono tracking-widest' : ''
           }`}
-          style={{ borderWidth: 'var(--bw-2)' }}
+          style={{ borderWidth: 'var(--bw-3)' }}
         />
         <p id="play-input-hint" className="text-sm text-ink-muted">
           {hint}
@@ -213,7 +213,8 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
         <button
           type="submit"
           disabled={submitDisabled}
-          className="min-h-[3.5rem] rounded-2 bg-accent px-4 text-lg font-bold text-on-accent disabled:opacity-50"
+          className="min-h-[3.5rem] rounded-2 border-ink bg-accent px-4 text-lg font-bold text-on-accent shadow-(--shadow-stamp) active:enabled:translate-x-0.5 active:enabled:translate-y-0.5 active:enabled:shadow-(--shadow-press) disabled:opacity-50 disabled:shadow-none"
+          style={{ borderWidth: 'var(--bw-3)' }}
         >
           {submitLabel}
         </button>

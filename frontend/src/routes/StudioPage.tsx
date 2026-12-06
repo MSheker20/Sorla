@@ -11,7 +11,7 @@ import { useScreenChrome } from '@/hooks/useScreenChrome'
  * varsa kabuk + alt rota. 401'de `apiRequest` oturumu siler; bu bileşen girişe döner.
  */
 export default function StudioPage(): JSX.Element {
-  useScreenChrome('studio', 'system')
+  useScreenChrome('studio', 'paper')
   const signedIn = useSyncExternalStore(subscribeSession, () => getToken('admin') !== null)
   const [expired, setExpired] = useState(false)
   const explicitLogout = useRef(false)

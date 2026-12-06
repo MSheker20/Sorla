@@ -173,14 +173,14 @@
 
     /* Yarıçap (DESIGN §3.4) */
     --r-0: 0;
-    --r-1: 2px;
-    --r-2: 6px;
+    --r-1: 8px; /* düğme, alan, çip, menü öğesi (K-A2, prototip) */
+    --r-2: 12px; /* kart, panel, diyalog, play ana düğmesi */
     --r-pill: 999px;
 
     /* Gölge ve kontur (DESIGN §3.5): yumuşak gölge yok */
-    --bw-1: 1.5px;
-    --bw-2: 3px;
-    --bw-3: 6px;
+    --bw-1: 1.5px; /* ince ayraç */
+    --bw-2: 2px; /* ana kontur: düğme, alan, kart, panel (K-A3, prototip) */
+    --bw-3: 3px; /* vurgu: play giriş, seçili/doğru şık */
 
     /* Hareket (DESIGN §3.6) */
     --dur-instant: 80ms;

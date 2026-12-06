@@ -5,7 +5,7 @@ export type ThemeName = 'paper' | 'ink' | 'system'
 
 /**
  * Ekranın <html> özniteliklerini ayarlar: data-screen (display ölçeği) ve data-theme.
- * Varsayılanlar DESIGN §3.1: display = Kâğıt, host = Mürekkep, play/studio = sistem.
+ * Varsayılanlar DESIGN §3.1: display = Kâğıt, studio = Kâğıt, host = Mürekkep, play = sistem.
  * Bileşen sökülünce öznitelikler kaldırılır.
  */
 export function useScreenChrome(screen: Screen, theme: ThemeName): void {

@@ -72,7 +72,7 @@ Tüm tokenlar `frontend/src/index.css` içinde yaşar (`:root`, `[data-theme]`, 
 
 ### 3.1 Renk
 
-İki tema: **Kâğıt** (açık; `data-theme="paper"`) ve **Mürekkep** (koyu; `data-theme="ink"`). Varsayılanlar: display = Kâğıt (aydınlık sınıfta projeksiyon ışığı koyu zemini yıkar; mürekkep-kâğıt kontrastı en güvenlisi), host = Mürekkep (loş salonda göz yormaz), play = sistem tercihi, studio = sistem tercihi. Özel temada tek palet vardır; `data-theme` seçimi bölüm 4.2'dedir.
+İki tema: **Kâğıt** (açık; `data-theme="paper"`) ve **Mürekkep** (koyu; `data-theme="ink"`). Varsayılanlar: display = Kâğıt (aydınlık sınıfta projeksiyon ışığı koyu zemini yıkar; mürekkep-kâğıt kontrastı en güvenlisi), host = Mürekkep (loş salonda göz yormaz), play = sistem tercihi, studio = Kâğıt (onaylı prototip; koyu sistemde de açık kalır, 2026-12-06). Özel temada tek palet vardır; `data-theme` seçimi bölüm 4.2'dedir.
 
 Tüm değerler OKLCH + hesaplanan sRGB karşılığıdır (sRGB'ye gamut kırpmasıyla dönüştürüldü).
 
@@ -308,14 +308,14 @@ Display'de aynı adlar `rem` ile tanımlanır (kök 1920'de 16 px olduğundan sa
 
 ### 3.4 Yarıçap
 
-Pul metaforu köşeli bir dünyadır:
+Onaylı prototiple hizalı yumuşak köşe (karar 2026-12-06, THEME_AUDIT K-A2); her ekranda aynı ölçek:
 
 | Token | Değer | Kullanım |
 |---|---|---|
-| `--r-0` | 0 | pul, etiket, kart, display her şey |
-| `--r-1` | 2px | giriş alanı, host/studio buton |
-| `--r-2` | 6px | play ana düğmeler (başparmak dostu yumuşak köşe) |
-| `--r-pill` | 999px | yalnız durum çipi |
+| `--r-0` | 0 | pul ve etiket (kesik köşeli öğeler) |
+| `--r-1` | 8px | düğme, giriş alanı, çip, menü öğesi, `kbd` |
+| `--r-2` | 12px | kart, panel, diyalog, açılır menü, play ana düğmeleri |
+| `--r-pill` | 999px | yalnız durum çipi ve dil hapı |
 
 Etiketin kesik köşesi: `clip-path: polygon(0 0, calc(100% - 1.25rem) 0, 100% 1.25rem, 100% 100%, 0 100%)` (sağ üst kesik). Yönetici yarıçapı değiştiremez.
 
@@ -325,12 +325,12 @@ Yumuşak gölge yok. Sert ofset ("baskı kayması"):
 
 | Token | Değer | Kullanım |
 |---|---|---|
-| `--shadow-stamp` | `0.25rem 0.25rem 0 0 var(--c-ink)` | pul, etiket, kart (display: 0.375rem) |
+| `--shadow-stamp` | `0.25rem 0.25rem 0 0 var(--c-ink)` | pul, etiket, kart, panel, birincil düğme, açılır menü, diyalog; her ekranda, host dahil (display: 0.375rem) |
 | `--shadow-press` | `0.0625rem 0.0625rem 0 0 var(--c-ink)` | basılı düğme |
-| `--shadow-lift` | `0.375rem 0.375rem 0 0 var(--c-ink)` | hover (yalnız host/studio) |
+| `--shadow-lift` | `0.375rem 0.375rem 0 0 var(--c-ink)` | birincil düğme hover (host/studio) |
 | `--bw-1` | 1.5px (display 0.125rem) | ince kontur |
-| `--bw-2` | 3px (display 0.25rem) | ana kontur, pul çerçevesi |
-| `--bw-3` | 6px (display 0.5rem) | seçili/doğru şık, odak çifti |
+| `--bw-2` | 2px (display 0.25rem) | ana kontur: düğme, alan, kart, panel, pul çerçevesi; host dahil (onaylı prototip, 2026-12-06) |
+| `--bw-3` | 3px (display 0.5rem) | vurgu: play giriş alanı/düğmesi, seçili/doğru şık |
 
 ### 3.6 Hareket
 
@@ -395,7 +395,7 @@ Hız sınırı: aynı anda en çok 3 öğe hareket eder; bölüm 6.
     --f-mono: "IBM Plex Mono", ui-monospace, monospace;
     --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 64px; --s-9: 96px;
     --r-0: 0; --r-1: 2px; --r-2: 6px; --r-pill: 999px;
-    --bw-1: 1.5px; --bw-2: 3px; --bw-3: 6px;
+    --bw-1: 1.5px; --bw-2: 2px; --bw-3: 3px;
     --shadow-stamp: 4px 4px 0 0 var(--c-ink);
     --shadow-press: 1px 1px 0 0 var(--c-ink);
     --shadow-lift:  6px 6px 0 0 var(--c-ink);

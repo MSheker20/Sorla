@@ -44,7 +44,7 @@ function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
             <summary className={`${btnSecondary} cursor-pointer list-none`} aria-label={t('quizzes.more', { title })}>
               <span aria-hidden="true">⋯</span>
             </summary>
-            <ul className="absolute right-0 z-(--z-sticky) mt-1 flex w-44 flex-col rounded-2 border-(length:--bw-2) border-ink bg-paper p-1 text-sm">
+            <ul className="absolute right-0 z-(--z-sticky) mt-1 flex w-44 flex-col rounded-2 border-(length:--bw-2) border-ink bg-paper p-1 text-sm shadow-(--shadow-stamp)">
               <li>
                 <Link to={base} className={`${linkCls} block px-2 py-2 no-underline`}>
                   {t('quizzes.edit')}
