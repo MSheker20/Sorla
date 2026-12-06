@@ -230,7 +230,13 @@
     "add": "Add question",
     "image": "Question image",
     "audio": "Question audio",
-    "option_audio": "Audio for option {{letter}}"
+    "option_audio": "Audio for option {{letter}}",
+    "number": "Question {{n}}",
+    "correct_mark": "Correct",
+    "passage": "Passage (optional)",
+    "meta_time": "{{n}} s",
+    "meta_image": "image",
+    "meta_audio": "audio"
   },
   "import": {
     "open": "Import from CSV",
@@ -564,7 +570,9 @@
     "settings": "Question settings",
     "delete": "Delete",
     "incomplete": "Incomplete question",
-    "keys_hint": "Alt+↑/↓ select, Alt+Shift+↑/↓ move, Ctrl+Enter new question, Ctrl+S save."
+    "keys_hint": "Alt+↑/↓ select, Alt+Shift+↑/↓ move, Ctrl+Enter new question, Ctrl+S save.",
+    "content_language": "Content language",
+    "lang_missing": "missing"
   },
   "games": {
     "empty": "This quiz has not been played yet.",

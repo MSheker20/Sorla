@@ -199,8 +199,29 @@ export function MediaPicker({ kind, value, onChange, label, removeLabel }: Picke
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const restore = useRef(false)
+  const { i18n } = useTranslation('studio')
+  const qc = useQueryClient()
+  const [dragging, setDragging] = useState(false)
+  const [dropCode, setDropCode] = useState<string | null>(null)
   const pages = useMediaPages(kind)
   const items = pages.data?.pages.flatMap((p) => p.items) ?? []
+  // Alana bırakılan dosya etiketsiz yüklenir ve hemen seçilir (prototip: sürükle-bırak).
+  const drop = useMutation({
+    mutationFn: (f: File) => uploadMedia(f, ''),
+    onSuccess: async (asset) => {
+      await qc.invalidateQueries({ queryKey: studioKeys.media() })
+      onChange(asset.id, asset)
+    },
+    onError: (err) => {
+      setDropCode(isApiError(err) ? err.code : 'unknown')
+    },
+  })
+  const dropFile = (f: File | undefined): void => {
+    if (f === undefined || drop.isPending) return
+    const res = checkUpload(f, kind)
+    setDropCode(res.ok ? null : res.code)
+    if (res.ok) drop.mutate(f)
+  }
   const selected = value === null ? undefined : items.find((a) => a.id === value)
 
   useEffect(() => {
@@ -223,7 +244,19 @@ export function MediaPicker({ kind, value, onChange, label, removeLabel }: Picke
     <div
       role="group"
       aria-label={label}
-      className="flex flex-col gap-2 rounded-1 border-(length:--bw-1) border-line p-3"
+      className={`flex flex-col gap-2 rounded-2 border-(length:--bw-2) p-3 ${value === null ? 'border-dashed' : ''} ${dragging ? 'border-accent bg-paper-2' : 'border-ink bg-paper'}`}
+      onDragOver={(e) => {
+        e.preventDefault()
+        setDragging(true)
+      }}
+      onDragLeave={() => {
+        setDragging(false)
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        setDragging(false)
+        dropFile(e.dataTransfer.files[0])
+      }}
       onKeyDown={(e) => {
         if (open && e.key === 'Escape') {
           e.stopPropagation()
@@ -232,8 +265,10 @@ export function MediaPicker({ kind, value, onChange, label, removeLabel }: Picke
       }}
     >
       <p className="text-sm font-semibold">{label}</p>
-      {value === null ? (
-        <p className={helpCls}>{t('media.none_selected')}</p>
+      {drop.isPending ? (
+        <p role="status">{t('media.uploading')}</p>
+      ) : value === null ? (
+        <p className={helpCls}>{t('media.drop_hint')}</p>
       ) : selected !== undefined ? (
         <div className="flex flex-wrap items-center gap-3">
           <MediaPreview asset={selected} />
@@ -268,6 +303,11 @@ export function MediaPicker({ kind, value, onChange, label, removeLabel }: Picke
           </button>
         )}
       </div>
+      {dropCode !== null && (
+        <p role="alert" className={errorCls}>
+          {errorText(i18n, dropCode)}
+        </p>
+      )}
       {open && (
         <div className="flex flex-col gap-3 rounded-1 border-(length:--bw-1) border-line bg-paper p-3">
           <p className="text-sm font-semibold">{t('media.library')}</p>

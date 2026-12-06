@@ -146,6 +146,10 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
     )
   }
 
+  const meta = (q: Question): string =>
+    [t('question.meta_time', { n: q.time_limit_sec }), q.image_asset_id !== null && t('question.meta_image'), q.audio_asset_id !== null && t('question.meta_audio')]
+      .filter(Boolean)
+      .join(' · ')
   const warn = (q: Question): boolean => (q.text[def] ?? '').trim() === '' || q.options.some((o) => (o.text[def] ?? '').trim() === '')
 
   return (
@@ -160,7 +164,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
             <li
               key={q.id}
               draggable
-              className={`flex items-stretch gap-1 rounded-2 border-(length:--bw-2) bg-paper ${current?.id === q.id ? 'border-ink' : 'border-line'}`}
+              className={`group flex items-stretch gap-1 rounded-2 border-(length:--bw-2) ${current?.id === q.id ? 'border-accent bg-paper' : 'border-line bg-transparent'}`}
               onDragStart={(e) => {
                 dragId.current = q.id
                 e.dataTransfer.effectAllowed = 'move'
@@ -192,16 +196,19 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
                 }}
               >
                 <span className="font-mono text-xs font-bold text-ink-muted">
-                  {i + 1}
+                  {String(i + 1).padStart(2, '0')}
                   {warn(q) && (
                     <span className="ml-2 text-warn" role="img" aria-label={t('editor.incomplete')}>
                       ⚠
                     </span>
                   )}
                 </span>
-                <span className="w-full text-sm font-semibold break-words">{truncate(textOf(q), 60)}</span>
+                <span className="w-full text-sm leading-tight font-semibold break-words">{truncate(textOf(q), 60)}</span>
+                <span className="font-mono text-xs text-ink-muted">{meta(q)}</span>
               </button>
-              <div className="flex flex-col justify-center">
+              <div
+                className={`flex flex-col justify-center ${current?.id === q.id ? '' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}
+              >
                 <button
                   type="button"
                   className="min-h-7 min-w-8 rounded-1 text-sm hover:bg-paper-2 disabled:opacity-40"
@@ -229,7 +236,8 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
           ))}
         </ol>
         <div className="flex flex-col gap-2">
-          <button type="button" className={btnPrimary} aria-keyshortcuts="Control+Enter" onClick={addAfter}>
+          <button type="button" className={`${btnSecondary} border-dashed`} aria-keyshortcuts="Control+Enter" onClick={addAfter}>
+            <span aria-hidden="true">+ </span>
             {t('question.add')}
           </button>
           <button
@@ -259,6 +267,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
           <QuestionEditor
             key={current.key}
             quiz={quiz}
+            {...(index >= 0 ? { number: index + 1 } : {})}
             {...(currentQuestion !== undefined ? { question: currentQuestion } : {})}
             {...(current.afterId !== undefined ? { afterId: current.afterId } : {})}
             onSaved={(saved, created) => {

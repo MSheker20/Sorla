@@ -51,6 +51,20 @@ describe('quiz editörü', () => {
     expect(within(items[0] as HTMLElement).queryByRole('img', { name: 'Eksik soru' })).not.toBeInTheDocument()
   })
 
+  it('dil sekmesi tek dili gösterir; eksik çeviri sekmede işaretlenir', async () => {
+    setup()
+    const user = userEvent.setup()
+    renderStudio(URL)
+    await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')
+    expect(screen.queryByLabelText('Soru metni (İngilizce)')).not.toBeInTheDocument()
+    const en = screen.getByRole('button', { name: /^İngilizce/ })
+    expect(en).toHaveAttribute('aria-pressed', 'false')
+    await user.click(en)
+    expect(en).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Soru metni (İngilizce)')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Soru metni (Türkçe) (zorunlu)')).not.toBeInTheDocument()
+  })
+
   it('"Şimdi kaydet" PUT gönderir; medya kimlikleri ve şık kimlikleri geri gider', async () => {
     const calls = setup({ 'PUT /questions/q1': () => questions[0] })
     const user = userEvent.setup()
@@ -75,7 +89,7 @@ describe('quiz editörü', () => {
     const user = userEvent.setup()
     renderStudio(URL)
     await user.type(await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)'), '!')
-    await user.click(screen.getByRole('button', { name: /^2\s*Nehir\?/ }))
+    await user.click(screen.getByRole('button', { name: /^02\s*Nehir\?/ }))
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'PUT' && c.path === '/questions/q1')).toBe(true)
     })

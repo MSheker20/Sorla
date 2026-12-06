@@ -230,7 +230,13 @@
     "add": "Soru ekle",
     "image": "Soru görseli",
     "audio": "Soru sesi",
-    "option_audio": "{{letter}} şıkkının sesi"
+    "option_audio": "{{letter}} şıkkının sesi",
+    "number": "Soru {{n}}",
+    "correct_mark": "Doğru",
+    "passage": "Pasaj (isteğe bağlı)",
+    "meta_time": "{{n}} sn",
+    "meta_image": "görsel",
+    "meta_audio": "ses"
   },
   "import": {
     "open": "CSV'den içe aktar",
@@ -564,7 +570,9 @@
     "settings": "Soru ayarları",
     "delete": "Sil",
     "incomplete": "Eksik soru",
-    "keys_hint": "Alt+↑/↓ soru seç, Alt+Shift+↑/↓ taşı, Ctrl+Enter yeni soru, Ctrl+S kaydet."
+    "keys_hint": "Alt+↑/↓ soru seç, Alt+Shift+↑/↓ taşı, Ctrl+Enter yeni soru, Ctrl+S kaydet.",
+    "content_language": "İçerik dili",
+    "lang_missing": "eksik"
   },
   "games": {
     "empty": "Bu quiz henüz oynanmadı.",

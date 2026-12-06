@@ -3,7 +3,9 @@ import { useEffect, useId, useRef, useState, type JSX, type KeyboardEvent, type 
 import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
-import type { Question, Quiz } from '@/api/types'
+import type { Locale, Question, Quiz } from '@/api/types'
+import { OptionShape } from '@/components/OptionTile'
+import { optionPos } from '@/components/optionPos'
 
 import {
   MAX_EXPLANATION,
@@ -33,12 +35,18 @@ import { ANSWER_MODES } from './studioLogic'
 import { btnSecondary, errorCls, helpCls, inputCls, labelCls } from './ui'
 
 const AUTOSAVE_MS = 800
+const PILL = 'inline-flex min-h-11 items-center rounded-pill border-(length:--bw-2) border-ink px-4 text-sm font-semibold'
+const ICON_BTN =
+  'inline-flex size-10 shrink-0 items-center justify-center rounded-1 border-(length:--bw-2) border-ink text-md font-bold hover:bg-paper-2 disabled:cursor-not-allowed disabled:opacity-40'
+const MARK_BTN = 'inline-flex min-h-10 shrink-0 items-center rounded-1 border-(length:--bw-2) border-ink px-3 text-sm font-bold'
 
 interface QuestionEditorProps {
   quiz: Quiz
   /** Yoksa yeni soru: ilk geçerli durumda `POST` (afterId varsa onun arkasına), sonra `PUT`. */
   question?: Question
   afterId?: string
+  /** Şeritteki sıra (üstte "SORU n"); yeni taslakta yok. */
+  number?: number
   /** Sunucu soruyu yazınca (ilk kayıtta `created`) çağrılır; üst bileşen seçimi/önbelleği günceller. */
   onSaved: (saved: Question, created: boolean) => void
   /** Kaydedilmiş soruda ayarlar paneline eklenen eylemler (çoğalt/sil); `dirty` iken çoğaltma kapatılmalıdır. */
@@ -52,11 +60,12 @@ function signature(v: QuestionFormValues, locales: readonly string[]): string {
 }
 
 /**
- * Slayt editörü (DESIGN §5.4): ortada slayt (soru metni, görsel, 2×2 şık kartları), sağda ayarlar.
+ * Soru editörü (DESIGN §5.4, onaylı prototip): üstte içerik dili sekmesi ve kayıt durumu, ortada soru
+ * metni, görsel/ses kartları ve tek satırlık şıklar (harf pulu, ♪, "Doğru" işareti), sağda ayarlar.
  * Otomatik kayıt: değişiklik 800 ms durunca ya da bileşen sökülünce (soru şeridi değişince) `PUT`;
  * geçersiz durum (zorunlu alan boş vb.) kaydedilmez ve uyarı gösterilir.
  */
-export function QuestionEditor({ quiz, question, afterId, onSaved, actions }: QuestionEditorProps): JSX.Element {
+export function QuestionEditor({ quiz, question, afterId, number, onSaved, actions }: QuestionEditorProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const uid = useId()
   const qc = useQueryClient()
@@ -68,6 +77,8 @@ export function QuestionEditor({ quiz, question, afterId, onSaved, actions }: Qu
   const [saving, setSaving] = useState(false)
   const [errorCode, setErrorCode] = useState<string | null>(null)
   const [attempted, setAttempted] = useState(false)
+  const [lang, setLang] = useState<Locale>(def)
+  const [audioOpen, setAudioOpen] = useState<string | null>(null)
   const latest = useRef(values)
   const lastSig = useRef(savedSig)
   const idRef = useRef(savedId)
@@ -167,11 +178,16 @@ export function QuestionEditor({ quiz, question, afterId, onSaved, actions }: Qu
     )
   }
 
+  const missingIn = new Set(missing.map((m) => m.locale))
+  const toggleAudio = (key: string): void => {
+    setAudioOpen((cur) => (cur === key ? null : key))
+  }
+
   return (
     <div
       role="group"
       aria-label={savedId === null ? t('question.new') : t('question.edit')}
-      className="flex flex-col gap-4"
+      className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_17rem]"
       onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
           e.preventDefault()
@@ -185,45 +201,76 @@ export function QuestionEditor({ quiz, question, afterId, onSaved, actions }: Qu
         }
       }}
     >
-      <div className="flex flex-wrap items-center gap-3">
-        <p role="status" aria-live="polite" className={status === 'error' || status === 'invalid' ? 'text-sm font-semibold text-warn' : 'text-sm text-ink-muted'}>
-          {t(`editor.status.${status}`)}
-        </p>
-        {status === 'error' && errorCode !== null && (
-          <>
-            <span className={errorCls}>{errorText(i18n, errorCode)}</span>
-            <button
-              type="button"
-              className={btnSecondary}
-              onClick={() => {
-                void run()
-              }}
+      <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex flex-wrap items-center gap-3">
+          {locales.length > 1 && (
+            <div role="group" aria-label={t('editor.content_language')} className="flex flex-wrap gap-2">
+              {locales.map((loc) => (
+                <button
+                  key={loc}
+                  type="button"
+                  aria-pressed={loc === lang}
+                  className={`${PILL} ${loc === lang ? 'bg-ink text-paper' : 'bg-transparent text-ink hover:bg-paper-2'}`}
+                  onClick={() => {
+                    setLang(loc)
+                  }}
+                >
+                  {dyn(`locale.${loc}`)}
+                  {missingIn.has(loc) ? ` · ${t('editor.lang_missing')}` : ''}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="ml-auto flex flex-wrap items-center gap-3">
+            <p
+              role="status"
+              aria-live="polite"
+              className={`font-mono text-sm ${status === 'error' || status === 'invalid' ? 'font-semibold text-warn' : status === 'saved' ? 'text-ok' : 'text-ink-muted'}`}
             >
-              {t('editor.retry')}
-            </button>
-          </>
-        )}
-        {dirty && status !== 'error' && (
-          <button
-            type="button"
-            className={btnSecondary}
-            disabled={saving}
-            aria-keyshortcuts="Control+S Meta+S"
-            onClick={() => {
-              void run()
-            }}
-          >
-            {t('editor.save_now')}
-          </button>
-        )}
-      </div>
+              {status === 'saved' && <span aria-hidden="true">● </span>}
+              {t(`editor.status.${status}`)}
+            </p>
+            {status === 'error' && errorCode !== null && (
+              <>
+                <span className={errorCls}>{errorText(i18n, errorCode)}</span>
+                <button
+                  type="button"
+                  className={btnSecondary}
+                  onClick={() => {
+                    void run()
+                  }}
+                >
+                  {t('editor.retry')}
+                </button>
+              </>
+            )}
+            {dirty && status !== 'error' && (
+              <button
+                type="button"
+                className={btnSecondary}
+                disabled={saving}
+                aria-keyshortcuts="Control+S Meta+S"
+                onClick={() => {
+                  void run()
+                }}
+              >
+                {t('editor.save_now')}
+              </button>
+            )}
+          </div>
+        </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="flex flex-col gap-4 rounded-2 border-(length:--bw-2) border-ink bg-paper p-4 shadow-(--shadow-stamp)">
+        <div className="flex flex-col gap-2">
+          {number !== undefined && (
+            <span className="font-mono text-xs font-semibold uppercase tracking-wide text-ink-muted" aria-hidden="true">
+              {t('question.number', { n: number })}
+            </span>
+          )}
           <LocalizedFields
             labelKey="question.text_in"
             locales={locales}
             defaultLocale={def}
+            only={lang}
             values={values.text}
             onChange={(text) => {
               patch({ text })
@@ -232,7 +279,14 @@ export function QuestionEditor({ quiz, question, afterId, onSaved, actions }: Qu
             errorPrefix="text"
             errors={shown}
             required
+            multiline
+            rows={2}
+            labelClassName="sr-only"
+            fieldClassName={`${inputCls} min-h-24 resize-y rounded-2 text-2xl leading-tight font-bold`}
           />
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
           <MediaPicker
             kind="image"
             label={t('question.image')}
@@ -241,152 +295,6 @@ export function QuestionEditor({ quiz, question, afterId, onSaved, actions }: Qu
               patch({ imageAssetId: id })
             }}
           />
-          <fieldset className="flex flex-col gap-3" aria-describedby={`${uid}-opts-help`}>
-            <legend className={labelCls}>{t('question.options')}</legend>
-            <p id={`${uid}-opts-help`} className={helpCls}>
-              {t('question.options_help', { min: MIN_OPTIONS, max: MAX_OPTIONS })} {t('question.correct_private')}
-            </p>
-            <div className="grid gap-3 md:grid-cols-2">
-              {values.options.map((o, i) => {
-                const letter = optionLetter(i)
-                return (
-                  <div
-                    key={o.key}
-                    role="group"
-                    aria-label={t('question.option_n', { letter })}
-                    className="flex flex-col gap-3 rounded-1 border-(length:--bw-1) border-line bg-paper-2 p-3"
-                  >
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className="font-mono text-lg font-bold" aria-hidden="true">
-                        {letter}
-                      </span>
-                      <label className="flex min-h-10 items-center gap-2 text-md">
-                        <input
-                          type="radio"
-                          name={`${uid}-correct`}
-                          className="size-5 accent-accent"
-                          checked={values.correctKey === o.key}
-                          aria-label={t('question.correct_n', { letter })}
-                          aria-keyshortcuts={`Alt+${String(i + 1)}`}
-                          onChange={() => {
-                            patch({ correctKey: o.key })
-                          }}
-                        />
-                        {t('question.correct')}
-                      </label>
-                      <button
-                        type="button"
-                        className={`${btnSecondary} ml-auto`}
-                        disabled={values.options.length <= MIN_OPTIONS}
-                        aria-label={t('question.remove_option', { letter })}
-                        onClick={() => {
-                          const rest = values.options.filter((x) => x.key !== o.key)
-                          patch({ options: rest, correctKey: values.correctKey === o.key ? (rest[0]?.key ?? '') : values.correctKey })
-                        }}
-                      >
-                        {t('question.remove')}
-                      </button>
-                    </div>
-                    <LocalizedFields
-                      labelKey="question.option_in"
-                      labelVars={{ letter }}
-                      locales={locales}
-                      defaultLocale={def}
-                      values={o.text}
-                      onChange={(text) => {
-                        patch({ options: values.options.map((x) => (x.key === o.key ? { ...x, text } : x)) })
-                      }}
-                      max={MAX_OPTION}
-                      errorPrefix={`option.${o.key}`}
-                      errors={shown}
-                      required
-                    />
-                    <MediaPicker
-                      kind="audio"
-                      label={t('question.option_audio', { letter })}
-                      value={o.audioAssetId}
-                      onChange={(id) => {
-                        patch({ options: values.options.map((x) => (x.key === o.key ? { ...x, audioAssetId: id } : x)) })
-                      }}
-                    />
-                  </div>
-                )
-              })}
-            </div>
-            {shown.options !== undefined && <p className={errorCls}>{dyn(`form.error.${shown.options}`, { min: MIN_OPTIONS, max: MAX_OPTIONS })}</p>}
-            {shown.correct !== undefined && <p className={errorCls}>{dyn(`form.error.${shown.correct}`)}</p>}
-            <div>
-              <button
-                type="button"
-                className={btnSecondary}
-                disabled={values.options.length >= MAX_OPTIONS}
-                onClick={() => {
-                  patch({ options: [...values.options, newOption()] })
-                }}
-              >
-                {t('question.add_option')}
-              </button>
-            </div>
-          </fieldset>
-        </div>
-
-        <aside aria-label={t('editor.settings')} className="flex flex-col gap-4 rounded-2 border-(length:--bw-2) border-ink bg-paper-2 p-4 shadow-(--shadow-stamp)">
-          <div className="flex flex-col gap-2">
-            <label htmlFor={`${uid}-time`} className={labelCls}>
-              {t('question.time_limit')}
-            </label>
-            <input
-              id={`${uid}-time`}
-              type="text"
-              inputMode="numeric"
-              className={`${inputCls} max-w-32`}
-              value={values.timeLimit}
-              aria-invalid={shown.time !== undefined}
-              aria-describedby={`${uid}-time-msg`}
-              onChange={(e) => {
-                patch({ timeLimit: e.target.value })
-              }}
-            />
-            {numberMsg('time', TIME_MIN, TIME_MAX)}
-          </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor={`${uid}-points`} className={labelCls}>
-              {t('question.points')}
-            </label>
-            <input
-              id={`${uid}-points`}
-              type="text"
-              inputMode="numeric"
-              className={`${inputCls} max-w-32`}
-              value={values.points}
-              aria-invalid={shown.points !== undefined}
-              aria-describedby={`${uid}-points-msg`}
-              onChange={(e) => {
-                patch({ points: e.target.value })
-              }}
-            />
-            {numberMsg('points', POINTS_MIN, POINTS_MAX)}
-          </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor={`${uid}-mode`} className={labelCls}>
-              {t('form.answer_mode')}
-            </label>
-            <select
-              id={`${uid}-mode`}
-              className={inputCls}
-              value={values.answerMode}
-              onChange={(e) => {
-                patch({ answerMode: ANSWER_MODES.find((m) => m === e.target.value) ?? '' })
-              }}
-            >
-              <option value="">{t('question.inherit', { mode: dyn(`answer_mode.${quiz.answer_mode}`) })}</option>
-              {ANSWER_MODES.map((m) => (
-                <option key={m} value={m}>
-                  {dyn(`answer_mode.${m}`)}
-                </option>
-              ))}
-            </select>
-          </div>
           <MediaPicker
             kind="audio"
             label={t('question.audio')}
@@ -395,10 +303,201 @@ export function QuestionEditor({ quiz, question, afterId, onSaved, actions }: Qu
               patch({ audioAssetId: id })
             }}
           />
+        </div>
+
+        <fieldset className="flex flex-col gap-3" aria-describedby={`${uid}-opts-help`}>
+          <legend className="pb-2 font-mono text-xs font-semibold uppercase tracking-wide text-ink-muted">{t('question.options')}</legend>
+          <p id={`${uid}-opts-help`} className="sr-only">
+            {t('question.options_help', { min: MIN_OPTIONS, max: MAX_OPTIONS })} {t('question.correct_private')}
+          </p>
+          <div className="grid gap-3 2xl:grid-cols-2">
+            {values.options.map((o, i) => {
+              const letter = optionLetter(i)
+              const correct = values.correctKey === o.key
+              const fieldId = `${uid}-opt-${o.key}`
+              const code = shown[`option.${o.key}.${lang}`]
+              const hasAudio = o.audioAssetId !== null
+              const required = lang === def ? ` (${t('form.required')})` : ''
+              return (
+                <div key={o.key} role="group" aria-label={t('question.option_n', { letter })} className="flex flex-col gap-2">
+                  <div
+                    className={`flex items-center gap-2 rounded-2 border-(length:--bw-2) border-ink p-2 ${correct ? 'bg-ok/15' : 'bg-paper'}`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      data-opt={String(optionPos(i))}
+                      className="flex size-10 shrink-0 items-center justify-center gap-0.5 rounded-1 bg-opt font-mono font-bold text-opt-on"
+                    >
+                      <OptionShape index={i} size="0.75rem" />
+                      {letter}
+                    </span>
+                    <input
+                      id={fieldId}
+                      type="text"
+                      lang={lang}
+                      value={o.text[lang] ?? ''}
+                      aria-label={`${t('question.option_in', { letter, language: dyn(`locale.${lang}`) })}${required}`}
+                      aria-invalid={code !== undefined}
+                      aria-describedby={code !== undefined ? `${fieldId}-msg` : undefined}
+                      className="min-h-10 min-w-0 flex-1 rounded-1 bg-transparent px-1 text-md font-semibold text-ink placeholder:text-ink-muted"
+                      onChange={(e) => {
+                        const text = { ...o.text, [lang]: e.target.value }
+                        patch({ options: values.options.map((x) => (x.key === o.key ? { ...x, text } : x)) })
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className={`${ICON_BTN} ${hasAudio ? 'bg-ink text-paper' : ''}`}
+                      aria-expanded={audioOpen === o.key}
+                      aria-label={t('question.option_audio', { letter })}
+                      onClick={() => {
+                        toggleAudio(o.key)
+                      }}
+                    >
+                      <span aria-hidden="true">♪</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={correct}
+                      aria-label={t('question.correct_n', { letter })}
+                      aria-keyshortcuts={`Alt+${String(i + 1)}`}
+                      className={`${MARK_BTN} ${correct ? 'bg-ok text-paper' : 'bg-transparent text-ink hover:bg-paper-2'}`}
+                      onClick={() => {
+                        patch({ correctKey: o.key })
+                      }}
+                    >
+                      {correct ? `✓ ${t('question.correct_mark')}` : t('question.correct_mark')}
+                    </button>
+                    <button
+                      type="button"
+                      className={ICON_BTN}
+                      disabled={values.options.length <= MIN_OPTIONS}
+                      aria-label={t('question.remove_option', { letter })}
+                      onClick={() => {
+                        const rest = values.options.filter((x) => x.key !== o.key)
+                        patch({ options: rest, correctKey: correct ? (rest[0]?.key ?? '') : values.correctKey })
+                      }}
+                    >
+                      <span aria-hidden="true">✕</span>
+                    </button>
+                  </div>
+                  {code !== undefined && (
+                    <p id={`${fieldId}-msg`} className={errorCls}>
+                      {dyn(`form.error.${code}`, { max: MAX_OPTION })}
+                    </p>
+                  )}
+                  {audioOpen === o.key && (
+                    <MediaPicker
+                      kind="audio"
+                      label={t('question.option_audio', { letter })}
+                      value={o.audioAssetId}
+                      onChange={(id) => {
+                        patch({ options: values.options.map((x) => (x.key === o.key ? { ...x, audioAssetId: id } : x)) })
+                      }}
+                    />
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          {shown.options !== undefined && <p className={errorCls}>{dyn(`form.error.${shown.options}`, { min: MIN_OPTIONS, max: MAX_OPTIONS })}</p>}
+          {shown.correct !== undefined && <p className={errorCls}>{dyn(`form.error.${shown.correct}`)}</p>}
+          {values.options.length < MAX_OPTIONS && (
+            <div>
+              <button
+                type="button"
+                className={`${btnSecondary} border-dashed`}
+                onClick={() => {
+                  patch({ options: [...values.options, newOption()] })
+                }}
+              >
+                <span aria-hidden="true">+ </span>
+                {t('question.add_option')}
+              </button>
+            </div>
+          )}
+        </fieldset>
+      </div>
+
+      <aside aria-label={t('editor.settings')} className="flex flex-col gap-4 self-start rounded-2 border-(length:--bw-2) border-ink bg-paper-2 p-4">
+        <div className="flex flex-col gap-2">
+          <label htmlFor={`${uid}-time`} className={labelCls}>
+            {t('question.time_limit')}
+          </label>
+          <input
+            id={`${uid}-time`}
+            type="text"
+            inputMode="numeric"
+            className={inputCls}
+            value={values.timeLimit}
+            aria-invalid={shown.time !== undefined}
+            aria-describedby={`${uid}-time-msg`}
+            onChange={(e) => {
+              patch({ timeLimit: e.target.value })
+            }}
+          />
+          {numberMsg('time', TIME_MIN, TIME_MAX)}
+        </div>
+        <div className="flex flex-col gap-2">
+          <label htmlFor={`${uid}-points`} className={labelCls}>
+            {t('question.points')}
+          </label>
+          <input
+            id={`${uid}-points`}
+            type="text"
+            inputMode="numeric"
+            className={inputCls}
+            value={values.points}
+            aria-invalid={shown.points !== undefined}
+            aria-describedby={`${uid}-points-msg`}
+            onChange={(e) => {
+              patch({ points: e.target.value })
+            }}
+          />
+          {numberMsg('points', POINTS_MIN, POINTS_MAX)}
+        </div>
+        <div className="flex flex-col gap-2">
+          <label htmlFor={`${uid}-mode`} className={labelCls}>
+            {t('form.answer_mode')}
+          </label>
+          <select
+            id={`${uid}-mode`}
+            className={inputCls}
+            value={values.answerMode}
+            onChange={(e) => {
+              patch({ answerMode: ANSWER_MODES.find((m) => m === e.target.value) ?? '' })
+            }}
+          >
+            <option value="">{t('question.inherit', { mode: dyn(`answer_mode.${quiz.answer_mode}`) })}</option>
+            {ANSWER_MODES.map((m) => (
+              <option key={m} value={m}>
+                {dyn(`answer_mode.${m}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <LocalizedFields
+          labelKey="question.explanation_in"
+          locales={locales}
+          defaultLocale={def}
+          only={lang}
+          values={values.explanation}
+          onChange={(explanation) => {
+            patch({ explanation })
+          }}
+          max={MAX_EXPLANATION}
+          errorPrefix="explanation"
+          errors={shown}
+          multiline
+          rows={3}
+        />
+        <details className="flex flex-col gap-2" open={(values.passage[lang] ?? '') !== '' || shown[`passage.${lang}`] !== undefined}>
+          <summary className="min-h-11 cursor-pointer content-center text-sm font-bold">{t('question.passage')}</summary>
           <LocalizedFields
             labelKey="question.passage_in"
             locales={locales}
             defaultLocale={def}
+            only={lang}
             values={values.passage}
             onChange={(passage) => {
               patch({ passage })
@@ -409,33 +508,19 @@ export function QuestionEditor({ quiz, question, afterId, onSaved, actions }: Qu
             multiline
             rows={4}
           />
-          <LocalizedFields
-            labelKey="question.explanation_in"
-            locales={locales}
-            defaultLocale={def}
-            values={values.explanation}
-            onChange={(explanation) => {
-              patch({ explanation })
-            }}
-            max={MAX_EXPLANATION}
-            errorPrefix="explanation"
-            errors={shown}
-            multiline
-            rows={3}
-          />
-          <div aria-live="polite">
-            {missing.map((m) => (
-              <p key={m.locale} className="text-sm font-semibold text-warn">
-                {t('question.missing_translation', {
-                  language: dyn(`locale.${m.locale}`),
-                  parts: m.parts.map((p) => dyn(`question.part.${p}`)).join(', '),
-                })}
-              </p>
-            ))}
-          </div>
-          {savedId !== null && actions !== undefined && <div className="flex flex-wrap gap-2">{actions({ dirty })}</div>}
-        </aside>
-      </div>
+        </details>
+        <div aria-live="polite">
+          {missing.map((m) => (
+            <p key={m.locale} className="text-sm font-semibold text-warn">
+              {t('question.missing_translation', {
+                language: dyn(`locale.${m.locale}`),
+                parts: m.parts.map((p) => dyn(`question.part.${p}`)).join(', '),
+              })}
+            </p>
+          ))}
+        </div>
+        {savedId !== null && actions !== undefined && <div className="flex flex-wrap gap-2 [&>*]:flex-1">{actions({ dirty })}</div>}
+      </aside>
     </div>
   )
 }

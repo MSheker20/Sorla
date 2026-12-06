@@ -54,13 +54,11 @@ export function QuizFrame({ children, wide = false }: { children: (quiz: Quiz) =
   const title = resolveText(q.title, [i18n.language, q.default_locale]) || t('quizzes.untitled')
   const base = `/studio/quizzes/${q.id}`
   return (
-    <div className={`flex flex-col gap-5 ${wide ? '' : 'max-w-4xl'}`}>
-      <p>
-        <Link to="/studio/quizzes" className={linkCls}>
+    <div className={`flex flex-col gap-4 ${wide ? '' : 'max-w-4xl'}`}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b-(length:--bw-2) border-ink pb-3">
+        <Link to="/studio/quizzes" className={`${linkCls} shrink-0 no-underline`}>
           {t('quizzes.back')}
         </Link>
-      </p>
-      <div className="flex flex-wrap items-center gap-3">
         <h1 className="min-w-0 flex-1 truncate text-2xl font-extrabold" title={title}>
           {title}
         </h1>
@@ -89,3 +87,4 @@ export function QuizFrame({ children, wide = false }: { children: (quiz: Quiz) =
     </div>
   )
 }
+

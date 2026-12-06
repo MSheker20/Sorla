@@ -28,6 +28,11 @@ interface LocalizedFieldsProps {
   describedBy?: string
   /** Etiket anahtarına verilen ek değişkenler (örn. şık harfi). */
   labelVars?: Record<string, unknown>
+  /** Verilirse yalnız bu dil gösterilir (editörün dil sekmesi). */
+  only?: Locale
+  /** Alan ve etiket sınıfı (varsayılan: ortak `inputCls`/`labelCls`). */
+  fieldClassName?: string
+  labelClassName?: string
 }
 
 /** Her içerik dili için bir metin alanı: etiket, rune sayacı, sunucu kurallarının istemci aynası hatası. */
@@ -46,12 +51,15 @@ export function LocalizedFields({
   required = false,
   describedBy,
   labelVars,
+  only,
+  fieldClassName = inputCls,
+  labelClassName = labelCls,
 }: LocalizedFieldsProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const uid = useId()
   return (
     <>
-      {locales.map((loc) => {
+      {locales.filter((loc) => only === undefined || loc === only).map((loc) => {
         const id = `${uid}-${loc}`
         const code = errors[`${errorPrefix}.${loc}`]
         const value = values[loc] ?? ''
@@ -70,14 +78,14 @@ export function LocalizedFields({
         }
         return (
           <div key={loc} className="flex flex-col gap-2">
-            <label htmlFor={id} className={labelCls}>
+            <label htmlFor={id} className={labelClassName}>
               {studioText(i18n, labelKey, { ...labelVars, language: studioText(i18n, `locale.${loc}`) })}
               {required && loc === defaultLocale ? ` (${t('form.required')})` : ''}
             </label>
             {multiline ? (
-              <textarea {...common} rows={rows} className={`${inputCls} py-2`} />
+              <textarea {...common} rows={rows} className={`${fieldClassName} py-2`} />
             ) : (
-              <input {...common} type="text" className={inputCls} />
+              <input {...common} type="text" className={fieldClassName} />
             )}
             <p id={`${id}-msg`} className={code !== undefined || count > max ? errorCls : helpCls}>
               {msg}
