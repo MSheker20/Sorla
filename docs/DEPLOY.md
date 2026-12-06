@@ -5,7 +5,7 @@
 > **Varsayım yapılmamıştır:** ilkbyte sunucusunun işletim sistemi, root erişimi, ağ/güvenlik duvarı, IPv6, ek depolama ve Docker kurulu olup olmadığı bilinmiyor. Bunlara bağlı yerler **[KARAR]** ile işaretlidir; Bölüm 14'te toplanmıştır.
 > Bu dokümanda gerçek sır yoktur; `<...>` ve `CHANGE_ME` yer tutucudur. `.env` ve sır değerleri Git'e girmez.
 
-İçindekiler: 1 Mimari · 2 Sunucu ön koşulları · 3 DNS · 4 TLS / reverse proxy · 5 Ortam değişkenleri · 6 Compose taslağı · 7 Dockerfile notları · 8 nginx noktaları · 9 Güvenlik duvarı · 10 Yedekleme · 11 Yükseltme ve geri alma · 12 Sağlık kontrolü ve izleme · 13 Yarışma günü kontrol listesi · 14 Açık karar noktaları
+İçindekiler: 1 Mimari · 2 Sunucu ön koşulları · 3 DNS · 4 TLS / reverse proxy · 5 Ortam değişkenleri · 6 Compose taslağı · 7 Dockerfile notları · 8 nginx noktaları · 9 Güvenlik duvarı · 10 Yedekleme · 11 Yükseltme ve geri alma · 12 Sağlık kontrolü ve izleme · 13 Yarışma günü kontrol listesi · 14 Açık karar noktaları · 15 Sunucu kurulumu (AlterF1 ile ortak)
 
 ---
 
@@ -355,3 +355,32 @@ Doküman, ilkbyte sunucu ayrıntıları bilinmediği için aşağıdakileri vars
 | 2026-12-06 | Üretimde gömülü SQL migration (`0001_baseline`), AutoMigrate yalnız geliştirmede; eşdeğerlik testi | PC S23; bağımlılık eklemeden |
 | 2026-12-06 | GHCR + SSH `deploy.sh`; seed `run --entrypoint /app/seed`; api healthcheck yok, ready şemaya bağlı | AlterF1 düzeni; distroless |
 | | | |
+
+## 15. Sunucu kurulumu (AlterF1 ile ortak)
+
+Sunucu AlterF1'in `setup-server.sh`'ı ile kuruludur (Docker, ufw 22/80/443, swap, fail2ban, `deploy` kullanıcısı, `/opt/alterf1`). Sorla buna eklenir; AlterF1 tarafı AlterF1 deposundaki `infra/deploy/README.md` "Sharing the server with other sites" bölümündedir. Sıra:
+
+1. **DNS:** Cloudflare'de `sorla` için `A` kaydı, AlterF1 ile aynı IP, **DNS only** (gri bulut). Edge Caddy sertifikayı kayıt çözülünce alır.
+2. **Deploy anahtarı** (yerelde, Sorla'ya özel):
+   ```sh
+   ssh-keygen -t ed25519 -N '' -C sorla-deploy -f sorla-deploy
+   ```
+3. **Hazırlık** (root/sudo):
+   ```sh
+   scp -r ops/setup-server.sh ops/edge <kullanıcı>@<sunucu>:sorla-setup/
+   ssh <kullanıcı>@<sunucu> sudo bash sorla-setup/setup-server.sh --acme-email <e-posta> --deploy-key "$(cat sorla-deploy.pub)"
+   ```
+   `/opt/sorla/.env` (üretilmiş `POSTGRES_PASSWORD`, `JWT_SECRET`), `/opt/edge` ve günlük yedek cron'u (03:15) kurulur. Tekrar çalıştırmak `.env`'i korur.
+4. **80/443 devri** (AlterF1 birkaç saniye kesilir, yarışma/yoğun saatte yapılmaz):
+   ```sh
+   ssh deploy@<sunucu> /opt/edge/cutover.sh
+   ```
+   AlterF1 `.env`'ini yedekler, üç anahtarı değiştirir (`ALTERF1_SITE_ADDRESS=:80`, `WEB_HTTP_PORT=127.0.0.1:8088`, `WEB_HTTPS_PORT=127.0.0.1:8443`), AlterF1 web'i yeniden açar, edge'i başlatır ve `https://alterf1.msheker.dev/api/v1/health`'i sunucuda dener. Geri dönüş: `/opt/edge/cutover.sh --rollback`. Sorla henüz dağıtılmadıysa `sorla.msheker.dev` bu arada 502 verir.
+5. **GitHub** (Sorla deposu → Settings → Secrets and variables → Actions; `production` ortamı):
+   - Sırlar: `DEPLOY_HOST` (IP), `DEPLOY_SSH_KEY` (`sorla-deploy` özel anahtarı), `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan -t ed25519 <ip>`; sunucuda `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` ile karşılaştırın).
+   - Değişkenler: `DEPLOY_ENABLED=true`, `SITE_URL=https://sorla.msheker.dev`.
+   - Özel anahtar sonra yerelden silinir.
+6. **İlk dağıtım:** Actions → Deploy → Run workflow. İmajlar GHCR'de (özel paket) oluşur, sunucu iş token'ıyla çeker.
+7. **İlk yönetici:** Bölüm 6 "Seed" komutu (`/opt/sorla`'da, `deploy` kullanıcısıyla).
+8. **Kontrol:** Bölüm 11 madde 6; ayrıca `ss -ltnp` ile dışarıda yalnız 22/80/443, `docker ps` ile Sorla web'in yalnız `127.0.0.1:8081`'de olduğu; AlterF1 link önizlemesinde URL'ler `https://` (`curl -A Twitterbot https://alterf1.msheker.dev/ | grep og:url`).
+
