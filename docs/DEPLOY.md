@@ -368,7 +368,7 @@ Sunucu AlterF1'in `setup-server.sh`'ı ile kuruludur (Docker, ufw 22/80/443, swa
 3. **Hazırlık** (root/sudo):
    ```sh
    scp -r ops/setup-server.sh ops/edge <kullanıcı>@<sunucu>:sorla-setup/
-   ssh <kullanıcı>@<sunucu> sudo bash sorla-setup/setup-server.sh --acme-email <e-posta> --deploy-key "$(cat sorla-deploy.pub)"
+   ssh <kullanıcı>@<sunucu> sudo bash sorla-setup/setup-server.sh --deploy-key "$(cat sorla-deploy.pub)"
    ```
    `/opt/sorla/.env` (üretilmiş `POSTGRES_PASSWORD`, `JWT_SECRET`), `/opt/edge` ve günlük yedek cron'u (03:15) kurulur. Tekrar çalıştırmak `.env`'i korur.
 4. **80/443 devri** (AlterF1 birkaç saniye kesilir, yarışma/yoğun saatte yapılmaz):

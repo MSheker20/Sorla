@@ -1,6 +1,6 @@
 # Ortak edge Caddy (/opt/edge): 80/443'ü tek başına tutar, sertifikaları otomatik alır.
 # Host ağında çalışır: 127.0.0.1'e yayınlanan AlterF1 ve Sorla web portlarına doğrudan erişir.
-#   ACME_EMAIL=<e-posta> docker compose up -d
+#   docker compose up -d   (cutover.sh başlatır)
 #   Caddyfile değişince: docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
 name: edge
 
@@ -9,8 +9,6 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     network_mode: host
-    environment:
-      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL zorunlu}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
