@@ -14,7 +14,7 @@ interface TopBarProps {
 export function TopBar({ logoUrl, center, right }: TopBarProps): JSX.Element {
   const { t } = useTranslation('display')
   return (
-    <header className="grid h-[4.5rem] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-6">
+    <header className="grid h-[4.5rem] shrink-0 grid-cols-[1fr_auto_1fr] grid-rows-1 items-center gap-6">
       <div className="flex h-full items-center justify-self-start">
         {logoUrl === undefined ? (
           <span className="rounded-2 border-[length:var(--bw-2)] border-ink px-5 font-extrabold text-d-meta leading-[1.6] [font-stretch:118%]">

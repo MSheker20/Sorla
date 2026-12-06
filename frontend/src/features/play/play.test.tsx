@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { JSX } from 'react'
 import { I18nextProvider } from 'react-i18next'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/api/client'
+import { getToken, setSession } from '@/api/session'
 import type { PlaySession, PlayState } from '@/api/types'
 import { createI18n, LANGUAGE_STORAGE_KEY } from '@/i18n'
 
@@ -355,6 +356,18 @@ describe('durum ekranları', () => {
     const title = screen.getByText('Session ended')
     expect(title.closest('[role="status"]')).toBeNull()
     expect(title.closest('[aria-live]')).toBeNull()
+  })
+
+  it('son etap bitince ya da iptalde "Join another game" oturumu bırakır; ara etapta düğme yok', async () => {
+    const user = userEvent.setup()
+    setSession('play', 'tok')
+    const base = makeState({ status: 'finished', question: undefined })
+    renderScreen({ ...base, stage: { name: { text: 'Final', locale: 'tr' }, ordinal: 2, stage_count: 2 } })
+    await user.click(screen.getByRole('button', { name: 'Join another game' }))
+    expect(getToken('play')).toBeNull()
+    cleanup()
+    renderScreen({ ...base, stage: { name: { text: 'Eleme', locale: 'tr' }, ordinal: 1, stage_count: 2 } })
+    expect(screen.queryByRole('button', { name: 'Join another game' })).toBeNull()
   })
 
   it('aborted: puan gösterilmez', () => {

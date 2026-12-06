@@ -60,6 +60,9 @@ test('display düzeni: QR kartı oranı ve görsel kutusu 1080p/4K', async ({ br
       const b = await box(display, 'qr-card')
       expect(b.height / s.height, `${s.name} yükseklik oranı`).toBeLessThanOrEqual(0.45)
       ratios.push(b.width / s.width)
+      // Lobi taşmaz: grup paneli ve alt bilgi ekranın içinde kalır (THEME_AUDIT D1).
+      const footer = await display.getByText(/grup bağlandı|teams connected/).boundingBox()
+      expect((footer?.y ?? Infinity) + (footer?.height ?? 0), `${s.name} lobi alt bilgisi`).toBeLessThanOrEqual(s.height)
     }
     expect(Math.abs((ratios[0] ?? 0) - (ratios[1] ?? 1))).toBeLessThan(0.03)
 

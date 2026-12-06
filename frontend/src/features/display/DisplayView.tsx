@@ -102,7 +102,7 @@ function DisplayScene({ state, connected, receivedAt }: DisplayViewProps): JSX.E
     )
   }
 
-  const stageLabel = stage !== null && stage.stageCount > 0 ? t('top.stage', { ordinal: stage.ordinal, count: stage.stageCount }) : undefined
+  const stageLabel = stage !== null && stage.stageCount > 1 ? t('top.stage', { ordinal: stage.ordinal, count: stage.stageCount }) : undefined
   const questionLabel =
     session !== null && view === 'question'
       ? t('top.question', {
@@ -155,7 +155,7 @@ function DisplayScene({ state, connected, receivedAt }: DisplayViewProps): JSX.E
           <ScoresView status={status} state={state} rankBefore={baseline.ranks} stage={stage} />
         )}
         {(view === 'lobby' || view === 'empty') && (
-          <LobbyView state={state} empty={view === 'empty'} stage={stage} logoUrl={themeLogoUrl(state.theme) ?? undefined} />
+          <LobbyView state={state} empty={view === 'empty'} stage={stage} />
         )}
       </div>
       {offline && <OfflineBanner />}

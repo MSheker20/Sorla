@@ -1,6 +1,7 @@
 import type { JSX, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { clearSession } from '@/api/session'
 import type { PlayState } from '@/api/types'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { LiveAnnouncer } from '@/components/LiveAnnouncer'
@@ -35,6 +36,23 @@ function Message({ title, children }: { title: string; children?: ReactNode }): 
   )
 }
 
+/** Oyun bitti ya da iptal edildi: cihaz oturumu bırakılır, sayfa katılım ekranına döner (başka oyuna girmek için). */
+function LeaveButton(): JSX.Element {
+  const { t } = useTranslation('play')
+  return (
+    <button
+      type="button"
+      className="min-h-[3.5rem] rounded-2 border-ink bg-accent px-4 text-lg font-bold text-on-accent shadow-(--shadow-stamp) active:translate-x-0.5 active:translate-y-0.5 active:shadow-(--shadow-press)"
+      style={{ borderWidth: 'var(--bw-3)' }}
+      onClick={() => {
+        clearSession('play')
+      }}
+    >
+      {t('leave')}
+    </button>
+  )
+}
+
 /** Durağan damga halkası: bekleme ekranlarında (animasyonsuz). */
 function WaitingMark({ state }: { state: PlayState }): JSX.Element {
   return (
@@ -63,7 +81,11 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
       </Message>
     )
   } else if (status === 'aborted') {
-    body = <Message title={t('aborted.title')} />
+    body = (
+      <Message title={t('aborted.title')}>
+        <LeaveButton />
+      </Message>
+    )
   } else if (status === 'lobby') {
     body = (
       <Message title={t('waiting.lobby')}>
@@ -94,6 +116,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
         <Message title={isFinalStage ? t('stage.competition_finished') : t('stage.finished_title')} />
         <RankCard state={state} />
         <StandingsList state={state} />
+        {isFinalStage && <LeaveButton />}
       </>
     )
   } else if (session.players_disabled === true) {

@@ -104,5 +104,6 @@
     "result_no_points": "No points",
     "standings_one": "Standings: your team is {{rank}} of {{teams}}, {{count}} point",
     "standings_other": "Standings: your team is {{rank}} of {{teams}}, {{count}} points"
-  }
+  },
+  "leave": "Join another game"
 }

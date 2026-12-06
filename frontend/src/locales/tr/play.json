@@ -104,5 +104,6 @@
     "result_no_points": "Puan yok",
     "standings_one": "Sıralama: grubunuz {{teams}} içinde {{rank}}. sırada, {{count}} puan",
     "standings_other": "Sıralama: grubunuz {{teams}} içinde {{rank}}. sırada, {{count}} puan"
-  }
+  },
+  "leave": "Başka oyuna katıl"
 }
