@@ -100,7 +100,9 @@
     "remove_confirm": "Remove {{name}} from the game?",
     "waiting": "Teams are joining with the PIN…",
     "count": "{{count}} / {{max}} teams",
-    "select_hint": "1–9, 0: pick team · A–F: mark option · Delete: delete answer"
+    "select_hint": "1–9, 0: pick team · A–F: mark option · Delete: delete answer",
+    "withdrawn": "Removed",
+    "remove_confirm_live": "Remove {{name}} from the game? Its score stays but no longer counts in the ranking; this cannot be undone."
   },
   "score": {
     "label": "Scores",

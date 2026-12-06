@@ -35,8 +35,9 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
   const session = state.session
   const question = state.question
   const lobby = session?.status === 'lobby'
-  // Açık girişte (uygunsuz ad vb.) grup çıkarma: lobide görünür, onaylı (PC §3.6).
-  const removable = lobby && state.game.join_mode === 'open'
+  // Açık girişte (uygunsuz ad vb.) grup çıkarma: lobide ve oyun sürerken, onaylı (PC §3.6, E15, E46).
+  // Hazır gruplarda etap grupları diyaloğundaki "çek" kullanılır.
+  const removable = state.game.join_mode === 'open' && state.game.status === 'open'
   const remove = (id: string): void => {
     void runner.run(`remove:${id}`, async () => {
       await hostRemoveTeam(id)
@@ -102,12 +103,13 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
           const hasAnswer = team.answer !== null
           const playersOnly = question?.answer_mode === 'players'
           const canNew = !hasAnswer && !playersOnly
-          const canEdit = editable && connected && (hasAnswer || canNew)
+          const withdrawn = team.status === 'withdrawn'
+          const canEdit = editable && connected && !withdrawn && (hasAnswer || canNew)
           return (
             <li
               key={team.id}
               aria-current={selectedId === team.id ? 'true' : undefined}
-              className={`rounded-1 border-(length:--bw-1) px-3 py-1 ${selectedId === team.id ? 'border-ink bg-paper-2' : 'border-line'}`}
+              className={`rounded-1 border-(length:--bw-1) px-3 py-1 ${selectedId === team.id ? 'border-ink bg-paper-2' : 'border-line'} ${withdrawn ? 'opacity-60' : ''}`}
             >
               <div className="flex min-h-[2.75rem] flex-wrap items-center gap-3">
                 <TeamBadge
@@ -125,19 +127,20 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
                     ✓ {label ?? '?'}
                   </span>
                 )}
+                {withdrawn && <span className="shrink-0 text-xs font-bold uppercase text-ink-muted">{t('teams.withdrawn')}</span>}
                 <span className="w-12 shrink-0 text-right font-mono font-bold tabular-nums">{team.total}</span>
-                {removable && (
+                {removable && !withdrawn && (
                   <ConfirmRemove
                     label={t('teams.remove')}
                     confirmLabel={t('teams.remove_yes')}
-                    message={t('teams.remove_confirm', { name: pickText(team.name, locales) })}
+                    message={t(lobby ? 'teams.remove_confirm' : 'teams.remove_confirm_live', { name: pickText(team.name, locales) })}
                     disabled={!connected || runner.pending !== null}
                     onConfirm={() => {
                       remove(team.id)
                     }}
                   />
                 )}
-                {editable && (
+                {editable && !withdrawn && (
                   <button
                     type="button"
                     className={`${btnSecondary} px-2`}

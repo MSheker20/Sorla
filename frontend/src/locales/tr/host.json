@@ -100,7 +100,9 @@
     "remove_confirm": "{{name}} oyundan çıkarılsın mı?",
     "waiting": "Gruplar PIN ile katılıyor…",
     "count": "{{count}} / {{max}} grup",
-    "select_hint": "1–9, 0: grup seç · A–F: şık işaretle · Delete: cevabı sil"
+    "select_hint": "1–9, 0: grup seç · A–F: şık işaretle · Delete: cevabı sil",
+    "withdrawn": "Çıkarıldı",
+    "remove_confirm_live": "{{name}} oyundan çıkarılsın mı? Puanı silinmez ama sıralamaya girmez; geri alınamaz."
   },
   "score": {
     "label": "Puanlar",

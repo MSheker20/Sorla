@@ -178,6 +178,18 @@ describe('açık giriş lobisi', () => {
     expect(hostApi.hostRemoveTeam).toHaveBeenCalledWith('team-id-1')
   })
 
+  it('oyun sürerken de "Çıkar" vardır; çıkarılan grup işaretlenir ve düğmesi kalkar', async () => {
+    const live = makeState('answering')
+    signIn({
+      ...live,
+      game: { id: GAME_ID, join_mode: 'open', status: 'open', pin: '482913' },
+      teams: [makeTeam(1, { name: { tr: 'Kartallar' } }), makeTeam(2, { name: { tr: 'Atmacalar' }, status: 'withdrawn' })],
+    })
+    renderHost()
+    expect(await screen.findAllByRole('button', { name: 'Çıkar' })).toHaveLength(1)
+    expect(screen.getByText('Çıkarıldı')).toBeInTheDocument()
+  })
+
   it('hazır gruplar modunda "Çıkar" yoktur', async () => {
     signIn(makeState('lobby'))
     renderHost()
