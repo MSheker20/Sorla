@@ -607,5 +607,20 @@
       "pair": "Telefon",
       "game_open": "Oyun açılışı"
     }
+  },
+  "crop": {
+    "open": "Kırp ve şekil",
+    "title": "Kırp ve şekil seç",
+    "canvas": "Kırpma önizlemesi: {{name}}",
+    "help": "Görseli sürükleyerek ya da önizleme seçiliyken ok tuşlarıyla kaydırın. Kırpılmış görsel yeni bir dosya olarak kaydedilir; orijinali kütüphanede kalır.",
+    "shape": "Şekil",
+    "shape_circle": "Yuvarlak",
+    "shape_rounded": "Yumuşak köşeli",
+    "shape_square": "Kare köşeli",
+    "aspect": "Oran",
+    "zoom": "Yakınlaştır",
+    "save": "Kırp ve kullan",
+    "export_failed": "Kırpılmış görsel oluşturulamadı ya da boyut sınırını aşıyor.",
+    "label": "{{name}} (kırpılmış)"
   }
 }

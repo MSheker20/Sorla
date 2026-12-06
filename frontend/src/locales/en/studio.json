@@ -607,5 +607,20 @@
       "pair": "Phone",
       "game_open": "Game start"
     }
+  },
+  "crop": {
+    "open": "Crop & shape",
+    "title": "Crop and choose shape",
+    "canvas": "Crop preview: {{name}}",
+    "help": "Drag the image, or use the arrow keys while the preview is focused. The cropped image is saved as a new file; the original stays in the library.",
+    "shape": "Shape",
+    "shape_circle": "Round",
+    "shape_rounded": "Soft corners",
+    "shape_square": "Square corners",
+    "aspect": "Aspect ratio",
+    "zoom": "Zoom",
+    "save": "Crop and use",
+    "export_failed": "The cropped image could not be created or exceeds the size limit.",
+    "label": "{{name}} (cropped)"
   }
 }

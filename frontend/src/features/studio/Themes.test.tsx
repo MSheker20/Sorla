@@ -176,6 +176,23 @@ describe('tema ekranı', () => {
     expect(body.assets).toEqual({ sound_join: 'aud-2', logo: 'img-1' })
   })
 
+  it('seçili görsel için Kırp ve şekil diyaloğu açılır; yuvarlak şekil oranı 1:1 kilitler', async () => {
+    setup()
+    const user = userEvent.setup()
+    renderStudio('/studio/themes')
+    await user.click(await screen.findByRole('button', { name: 'Düzenle: Okul teması' }))
+    await user.click(screen.getByRole('button', { name: 'Seç: Logo' }))
+    await user.click(await screen.findByRole('button', { name: 'Dosyayı seç: Logo' }))
+    await user.click(screen.getByRole('button', { name: 'Kırp ve şekil: Logo' }))
+    const dialog = screen.getByRole('dialog', { name: 'Kırp ve şekil seç' })
+    expect(within(dialog).getByRole('radio', { name: 'Yuvarlak' })).toBeChecked()
+    expect(within(dialog).getByRole('radio', { name: '16:9' })).toBeDisabled()
+    await user.click(within(dialog).getByRole('radio', { name: 'Yumuşak köşeli' }))
+    expect(within(dialog).getByRole('radio', { name: '16:9' })).toBeEnabled()
+    await user.click(within(dialog).getByRole('button', { name: 'Vazgeç' }))
+    expect(screen.queryByRole('dialog', { name: 'Kırp ve şekil seç' })).toBeNull()
+  })
+
   it('kullanımdaki tema silinemez: 409 theme_in_use ve kullanım sayısı gösterilir', async () => {
     setup({
       'DELETE /themes/t1': () => {

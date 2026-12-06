@@ -6,6 +6,7 @@ import { isApiError } from '@/api/client'
 import type { MediaAsset, MediaKind } from '@/api/types'
 import { safeAssetUrl } from '@/lib/theme'
 
+import { CropDialog } from './CropDialog'
 import { errorText, studioText } from './errorText'
 import { ACCEPT, MAX_LABEL, checkUpload, formatBytes } from './mediaLogic'
 import { assetName, useMediaPages } from './mediaHooks'
@@ -216,6 +217,16 @@ export function MediaPicker({ kind, value, onChange, label, removeLabel }: Picke
       setDropCode(isApiError(err) ? err.code : 'unknown')
     },
   })
+  // Kırpma yeni bir varlık yükler (orijinal kütüphanede kalır; S41) ve onu seçer.
+  const [cropping, setCropping] = useState(false)
+  const cropUpload = useMutation({
+    mutationFn: ({ f, l }: { f: File; l: string }) => uploadMedia(f, l),
+    onSuccess: async (asset) => {
+      await qc.invalidateQueries({ queryKey: studioKeys.media() })
+      setCropping(false)
+      onChange(asset.id, asset)
+    },
+  })
   const dropFile = (f: File | undefined): void => {
     if (f === undefined || drop.isPending) return
     const res = checkUpload(f, kind)
@@ -223,6 +234,7 @@ export function MediaPicker({ kind, value, onChange, label, removeLabel }: Picke
     if (res.ok) drop.mutate(f)
   }
   const selected = value === null ? undefined : items.find((a) => a.id === value)
+  const selectedUrl = selected?.kind === 'image' ? safeAssetUrl(selected.url) : null
 
   useEffect(() => {
     if (!open && restore.current) {
@@ -290,6 +302,19 @@ export function MediaPicker({ kind, value, onChange, label, removeLabel }: Picke
         >
           {value === null ? t('media.choose') : t('media.change')}
         </button>
+        {selected !== undefined && selectedUrl !== null && (
+          <button
+            type="button"
+            className={btnSecondary}
+            aria-label={`${t('crop.open')}: ${label}`}
+            onClick={() => {
+              cropUpload.reset()
+              setCropping(true)
+            }}
+          >
+            {t('crop.open')}
+          </button>
+        )}
         {value !== null && (
           <button
             type="button"
@@ -307,6 +332,20 @@ export function MediaPicker({ kind, value, onChange, label, removeLabel }: Picke
         <p role="alert" className={errorCls}>
           {errorText(i18n, dropCode)}
         </p>
+      )}
+      {cropping && selected !== undefined && selectedUrl !== null && (
+        <CropDialog
+          src={selectedUrl}
+          name={selected.original_name}
+          busy={cropUpload.isPending}
+          error={cropUpload.isError ? errorText(i18n, isApiError(cropUpload.error) ? cropUpload.error.code : 'unknown') : null}
+          onCancel={() => {
+            setCropping(false)
+          }}
+          onDone={(f) => {
+            cropUpload.mutate({ f, l: t('crop.label', { name: assetName(selected) }).slice(0, MAX_LABEL) })
+          }}
+        />
       )}
       {open && (
         <div className="flex flex-col gap-3 rounded-1 border-(length:--bw-1) border-line bg-paper p-3">
