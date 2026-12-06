@@ -1,0 +1,96 @@
+package main
+
+import (
+	"bytes"
+	"testing"
+
+	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/stretchr/testify/require"
+	"golang.org/x/crypto/bcrypt"
+)
+
+func TestAccountCommands(t *testing.T) {
+	db, dsn := isolatedDB(t, "test_seed_account")
+	base := map[string]string{"DATABASE_URL": dsn, "JWT_SECRET": testJWTSecret}
+	call := func(extra map[string]string, args ...string) (int, string, string) {
+		kv := map[string]string{}
+		for k, v := range base {
+			kv[k] = v
+		}
+		for k, v := range extra {
+			kv[k] = v
+		}
+		var out, errb bytes.Buffer
+		code := run(append([]string{"account"}, args...), env(kv), &out, &errb)
+		return code, out.String(), errb.String()
+	}
+	pw := map[string]string{accountPasswordEnv: "okul-sifresi-2026"}
+	user := func(email string) models.User {
+		var u models.User
+		require.NoError(t, db.First(&u, "email = ?", email).Error)
+		return u
+	}
+
+	// Kullanım hataları.
+	code, _, _ := call(nil)
+	require.Equal(t, exitUsage, code)
+	code, _, _ = call(nil, "bogus", "--email", "a@b.test")
+	require.Equal(t, exitUsage, code)
+	code, _, stderr := call(nil, "create", "--email", "a@okul.test", "--name", "A Lisesi")
+	require.Equal(t, exitUsage, code, "şifresiz create")
+	require.Contains(t, stderr, accountPasswordEnv)
+	code, _, _ = call(pw, "create", "--email", "a@okul.test")
+	require.Equal(t, exitUsage, code, "adsız create")
+	code, _, _ = call(pw, "create", "--email", "a@okul.test", "--name", "A", "--locale", "de")
+	require.Equal(t, exitUsage, code)
+
+	// Oluşturma: e-posta küçük harfe; şifre hiçbir çıktıda yok.
+	code, out, stderr := call(pw, "create", "--email", " A@Okul.Test ", "--name", "A Lisesi", "--locale", "en")
+	require.Equal(t, exitOK, code, stderr)
+	require.NotContains(t, out+stderr, pw[accountPasswordEnv])
+	a := user("a@okul.test")
+	require.NoError(t, bcrypt.CompareHashAndPassword([]byte(a.PasswordHash), []byte(pw[accountPasswordEnv])))
+	require.Equal(t, "en", *a.UILocale)
+	code, _, stderr = call(pw, "create", "--email", "a@okul.test", "--name", "Tekrar")
+	require.Equal(t, exitError, code)
+	require.Contains(t, stderr, "zaten var")
+	code, _, _ = call(map[string]string{accountPasswordEnv: "kisa"}, "create", "--email", "b@kulup.test", "--name", "B")
+	require.Equal(t, exitError, code, "kısa şifre")
+	code, _, stderr = call(pw, "create", "--email", "b@kulup.test", "--name", "B Kulübü")
+	require.Equal(t, exitOK, code, stderr)
+
+	// Şifre sıfırlama yalnız hedef hesabı değiştirir.
+	b0 := user("b@kulup.test")
+	newPw := map[string]string{accountPasswordEnv: "yeni-okul-sifresi"}
+	require.NoError(t, db.Model(&models.User{}).Where("email = ?", "a@okul.test").Update("failed_login_count", 4).Error)
+	code, _, stderr = call(newPw, "reset-password", "--email", "a@okul.test")
+	require.Equal(t, exitOK, code, stderr)
+	a2 := user("a@okul.test")
+	require.NoError(t, bcrypt.CompareHashAndPassword([]byte(a2.PasswordHash), []byte(newPw[accountPasswordEnv])))
+	require.Equal(t, a.TokenVersion+1, a2.TokenVersion)
+	require.Zero(t, a2.FailedLoginCount)
+	require.Equal(t, b0.PasswordHash, user("b@kulup.test").PasswordHash)
+	code, _, _ = call(newPw, "reset-password", "--email", "yok@x.test")
+	require.Equal(t, exitError, code)
+
+	// Dondurma oturumları düşürür; açma yalnız işareti kaldırır.
+	code, _, _ = call(nil, "disable", "--email", "b@kulup.test")
+	require.Equal(t, exitOK, code)
+	b1 := user("b@kulup.test")
+	require.NotNil(t, b1.DisabledAt)
+	require.Equal(t, b0.TokenVersion+1, b1.TokenVersion)
+	require.Nil(t, user("a@okul.test").DisabledAt)
+
+	code, out, _ = call(nil, "list")
+	require.Equal(t, exitOK, code)
+	require.Contains(t, out, "a@okul.test")
+	require.Contains(t, out, "B Kulübü")
+	require.Contains(t, out, "dondurulmuş")
+	require.NotContains(t, out, b1.PasswordHash)
+
+	code, _, _ = call(nil, "enable", "--email", "b@kulup.test")
+	require.Equal(t, exitOK, code)
+	require.Nil(t, user("b@kulup.test").DisabledAt)
+	code, _, _ = call(nil, "disable", "--email", "yok@x.test")
+	require.Equal(t, exitError, code)
+}

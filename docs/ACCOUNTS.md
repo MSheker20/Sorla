@@ -72,7 +72,7 @@ go run ./cmd/seed account enable  --email x@okul.k12.tr
 1. Şartname: PC §3.2 (User → hesap), §3.3/§3.4/§3.10 sahiplik alanları, §9 yetki ve S42 satırı; CLAUDE.md "Kimlik" maddesi. *(Bu planla birlikte S42 ve CLAUDE.md güncellendi.)*
 2. ✅ Şema + migration + model + `schemaExtras`; migration eşitlik ve dolu-veritabanı taşıma testleri yeşil.
 3. ✅ Sahiplik denetimi: admin rotalarındaki `:id` için `registrar.ownerGuard` (yol önekinden otomatik; eşlemesiz `:param`'lı admin rotası açılışta panikler), gövde referansları için `ThemeExists`/`MediaKinds` sahip süzgeci, listeler sahibe göre, "tüm oturumları kapat" yalnız kendi oyunları, dondurulmuş hesap reddi. Testler: `tenant_test.go` (her `:id`'li admin ucu × başka hesap → 404, veri değişmez; mutasyonla doğrulandı).
-4. `cmd/seed account …` komutları + testleri; DEPLOY notu.
+4. ✅ `cmd/seed account …` komutları (`cmd/seed/account.go`) + testleri; DEPLOY notu.
 5. Frontend: sistem teması rozeti ve iki hata çevirisi.
 6. DEVLOG girdisi, ROADMAP'e Faz 5.5 satırı.
 

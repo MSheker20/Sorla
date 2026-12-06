@@ -22,22 +22,22 @@ const (
 	adminBcryptCost  = 12  // PC §3.2 / §9.2
 )
 
-// validateAdmin e-posta, ad ve şifreyi PC kurallarına göre doğrular. Hata mesajı şifreyi içermez.
-func validateAdmin(email, name, password string) error {
+// validateAccount e-posta, ad ve şifreyi PC kurallarına göre doğrular. Hata mesajı şifreyi içermez.
+func validateAccount(email, name, password string) error {
 	if len(email) > emailMax {
-		return fmt.Errorf("SEED_ADMIN_EMAIL en çok %d karakter olmalı", emailMax)
+		return fmt.Errorf("e-posta en çok %d karakter olmalı", emailMax)
 	}
 	addr, err := mail.ParseAddress(email)
 	if err != nil || addr.Address != email {
-		return errors.New("SEED_ADMIN_EMAIL geçerli bir e-posta değil")
+		return errors.New("e-posta geçerli değil")
 	}
 	if name != "" {
 		if n := utf8.RuneCountInString(name); n < 1 || n > adminNameMax {
-			return fmt.Errorf("SEED_ADMIN_NAME 1-%d karakter olmalı", adminNameMax)
+			return fmt.Errorf("ad 1-%d karakter olmalı", adminNameMax)
 		}
 	}
 	if n := utf8.RuneCountInString(password); n < adminPassMin || n > adminPassMax {
-		return fmt.Errorf("SEED_ADMIN_PASSWORD %d-%d karakter olmalı", adminPassMin, adminPassMax)
+		return fmt.Errorf("şifre %d-%d karakter olmalı", adminPassMin, adminPassMax)
 	}
 	return nil
 }
