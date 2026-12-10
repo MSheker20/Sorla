@@ -62,10 +62,10 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
         >
           {t('skip_to_main')}
         </a>
-        <aside className="sticky top-0 z-(--z-sticky) flex shrink-0 flex-col gap-3 border-b-2 border-ink bg-paper-2 p-3 lg:h-dvh lg:w-60 lg:gap-5 lg:overflow-y-auto lg:border-r-2 lg:border-b-0 lg:p-4 print:hidden">
+        <aside className="z-(--z-sticky) flex shrink-0 flex-col gap-3 border-b-2 border-ink bg-paper-2 p-3 lg:sticky lg:top-0 lg:h-dvh lg:w-60 lg:gap-5 lg:overflow-y-auto lg:border-r-2 lg:border-b-0 lg:p-4 print:hidden">
           <p className="flex items-center gap-2">
             <Wordmark className="text-2xl" />
-            <span className="font-mono text-sm font-bold">{t('section_name')}</span>
+            <span className="font-mono text-sm font-bold whitespace-nowrap">{t('section_name')}</span>
           </p>
           <nav aria-label={t('nav.label')} className="flex flex-wrap gap-1 lg:flex-1 lg:flex-col">
             {NAV_LINKS.map(([key, to]) => (
@@ -84,7 +84,7 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
             <button type="button" className={btnSecondary} onClick={onLogout}>
               {t('topbar.logout')}
             </button>
-            <Signature className="text-xs" withSource />
+            <Signature className="hidden text-xs lg:inline" withSource />
             <p className="hidden text-xs text-ink-muted lg:block">
               <kbd className="rounded-1 border-(length:--bw-2) border-ink px-1 font-mono">?</kbd> {t('nav.shortcuts_hint')}
             </p>
@@ -93,6 +93,9 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
         <main id="studio-main" tabIndex={-1} className="min-w-0 flex-1 p-5 focus:outline-none lg:p-8">
           <div className="mx-auto w-full max-w-7xl">
             <Outlet />
+            <footer className="mt-10 lg:hidden">
+              <Signature className="text-xs" withSource />
+            </footer>
           </div>
         </main>
       </div>

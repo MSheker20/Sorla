@@ -321,7 +321,7 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
               return (
                 <div key={o.key} role="group" aria-label={t('question.option_n', { letter })} className="flex flex-col gap-2">
                   <div
-                    className={`flex items-center gap-2 rounded-2 border-(length:--bw-2) border-ink p-2 ${correct ? 'bg-ok/15' : 'bg-paper'}`}
+                    className={`flex flex-wrap items-center gap-2 rounded-2 border-(length:--bw-2) border-ink p-2 ${correct ? 'bg-ok/15' : 'bg-paper'}`}
                   >
                     <span
                       aria-hidden="true"
@@ -339,7 +339,7 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
                       aria-label={`${t('question.option_in', { letter, language: dyn(`locale.${lang}`) })}${required}`}
                       aria-invalid={code !== undefined}
                       aria-describedby={code !== undefined ? `${fieldId}-msg` : undefined}
-                      className="min-h-10 min-w-0 flex-1 rounded-1 bg-transparent px-1 text-md font-semibold text-ink placeholder:text-ink-muted"
+                      className="min-h-10 min-w-0 flex-1 basis-48 rounded-1 bg-transparent px-1 text-md font-semibold text-ink placeholder:text-ink-muted"
                       onChange={(e) => {
                         const text = { ...o.text, [lang]: e.target.value }
                         patch({ options: values.options.map((x) => (x.key === o.key ? { ...x, text } : x)) })

@@ -65,10 +65,10 @@ export function StudioLogin({ expired }: { expired: boolean }): JSX.Element {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-paper p-4 text-ink">
       <div className="w-full max-w-md rounded-2 border-(length:--bw-2) border-ink bg-paper-2 p-6 shadow-(--shadow-stamp)">
-        <div className="mb-5 flex items-center justify-between gap-3">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <p className="flex items-center gap-2">
             <Wordmark className="text-xl" />
-            <span className="font-mono text-sm font-bold">{t('section_name')}</span>
+            <span className="font-mono text-sm font-bold whitespace-nowrap">{t('section_name')}</span>
           </p>
           <LanguageSwitch />
         </div>

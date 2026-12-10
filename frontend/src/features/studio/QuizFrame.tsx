@@ -59,7 +59,7 @@ export function QuizFrame({ children, wide = false }: { children: (quiz: Quiz) =
         <Link to="/studio/quizzes" className={`${linkCls} shrink-0 no-underline`}>
           {t('quizzes.back')}
         </Link>
-        <h1 className="min-w-0 flex-1 truncate text-2xl font-extrabold" title={title}>
+        <h1 className="min-w-0 flex-1 basis-48 truncate text-2xl font-extrabold" title={title}>
           {title}
         </h1>
         <PlayActions quizId={q.id} openGameId={q.open_game_id} shortcut />

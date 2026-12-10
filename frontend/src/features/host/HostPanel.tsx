@@ -136,7 +136,7 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
       </a>
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-5 py-3">
         <span className="font-mono text-sm font-bold">Sorla</span>
-        <h1 className="min-w-0 flex-1 truncate text-lg font-bold">{title !== '' ? title : t('title')}</h1>
+        <h1 className="min-w-0 flex-1 basis-40 truncate text-lg font-bold">{title !== '' ? title : t('title')}</h1>
         {live_ && state?.question !== undefined && (
           <span className="font-mono text-sm text-ink-muted">
             {t('question.ordinal', { n: state.question.ordinal, total: state.question.total })}

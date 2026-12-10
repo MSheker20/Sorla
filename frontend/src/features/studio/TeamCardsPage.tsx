@@ -59,7 +59,7 @@ export default function TeamCardsPage(): JSX.Element {
           {errorText(i18n, isApiError(err) ? err.code : 'unknown')}
         </p>
       )}
-      <div className="flex flex-wrap gap-4 print:block">
+      <div className="flex flex-wrap gap-4 overflow-x-auto print:block print:overflow-visible">
         {cards.map((card, i) => (
           <div key={card.id} className={i % 2 === 1 ? 'print:break-after-page' : undefined}>
             <TeamCard card={card} origin={window.location.origin} />
