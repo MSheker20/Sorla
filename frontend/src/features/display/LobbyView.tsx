@@ -43,7 +43,8 @@ export function LobbyView({ state, empty, stage = null }: LobbyViewProps): JSX.E
         {!empty && (
           <>
             {pin !== null && <p className="font-mono text-d-meta font-semibold">{address}</p>}
-            <div className="flex flex-wrap items-center gap-x-[4rem] gap-y-6">
+            {/* Satır kırılmaz: QR katılım bilgisinin yanında kalır, etap başlığıyla sol sütun 67.5 rem yüksekliğe sığar (BACKLOG P2 2026-12-06). */}
+            <div className="flex items-center gap-[4rem]">
               {pin !== null ? (
                 <div>
                   <p className="font-mono text-d-meta text-ink-muted uppercase">{t('lobby.pin_label')}</p>
@@ -52,8 +53,12 @@ export function LobbyView({ state, empty, stage = null }: LobbyViewProps): JSX.E
                   </p>
                 </div>
               ) : (
-                <div className="flex flex-col gap-6">
-                  <p className="font-mono text-d-option leading-none font-semibold break-all">{address}</p>
+                <div className="flex min-w-0 flex-col gap-6">
+                  <p className="font-mono text-d-option leading-none font-semibold [overflow-wrap:anywhere]">
+                    {window.location.host}
+                    <wbr />
+                    /play
+                  </p>
                   <div>
                     <p className="font-mono text-d-meta text-ink-muted uppercase">{t('lobby.code_label')}</p>
                     <p className="font-mono text-d-option leading-none font-semibold">
@@ -68,7 +73,6 @@ export function LobbyView({ state, empty, stage = null }: LobbyViewProps): JSX.E
                 className="flex max-h-[45vh] max-w-[30vw] shrink-0 flex-col items-center gap-3 overflow-hidden rounded-2 border-[length:var(--bw-3)] border-ink bg-paper-2 p-4 shadow-(--shadow-stamp)"
               >
                 <QrCode value={joinUrl} label={t('lobby.qr_label')} className="size-[20rem]" />
-                {pin === null && <p className="font-mono text-[2rem] leading-none break-all">{address}</p>}
               </div>
             </div>
           </>
