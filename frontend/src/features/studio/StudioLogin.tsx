@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
+import { Wordmark } from '@/components/Wordmark'
 
 import { errorText } from './errorText'
 import { adminLogin } from './studioApi'
@@ -65,7 +66,10 @@ export function StudioLogin({ expired }: { expired: boolean }): JSX.Element {
     <main className="flex min-h-dvh items-center justify-center bg-paper p-4 text-ink">
       <div className="w-full max-w-md rounded-2 border-(length:--bw-2) border-ink bg-paper-2 p-6 shadow-(--shadow-stamp)">
         <div className="mb-5 flex items-center justify-between gap-3">
-          <p className="font-mono text-md font-bold">{t('app_name')}</p>
+          <p className="flex items-center gap-2">
+            <Wordmark className="text-xl" />
+            <span className="font-mono text-sm font-bold">{t('section_name')}</span>
+          </p>
           <LanguageSwitch />
         </div>
         <h1 className="text-2xl font-extrabold">{t('login.title')}</h1>

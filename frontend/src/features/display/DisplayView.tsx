@@ -2,6 +2,7 @@ import { useEffect, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { DisplayState } from '@/api/types'
+import { Signature, Wordmark } from '@/components/Wordmark'
 import { isLanguage } from '@/i18n'
 
 import './display.css'
@@ -158,6 +159,11 @@ function DisplayScene({ state, connected, receivedAt }: DisplayViewProps): JSX.E
           <LobbyView state={state} empty={view === 'empty'} stage={stage} />
         )}
       </div>
+      {/* Okul logosu olsa da Sorla burada sessizce durur (DESIGN §9.3). */}
+      <p className="pointer-events-none absolute bottom-4 left-(--safe-x) flex items-center gap-3 opacity-80">
+        <Wordmark className="text-base" />
+        <Signature className="text-sm" />
+      </p>
       {offline && <OfflineBanner />}
       {showSoundUnlock && (
         <button

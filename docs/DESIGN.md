@@ -1132,33 +1132,23 @@ Varsayım: sınıf/salon projeksiyonu, görüntü genişliği **2.4 m** (1920 pi
 
 ## 9. Logo ve marka
 
-### 9.1 Wordmark fikri
+### 9.1 Wordmark ("D3 · Düğme", onaylı prototip 2026-12-10)
 
-**Sorla** (baş harf büyük, kalan küçük). Archivo `wght 850`, `wdth 125`; harfler arası `letter-spacing: -0.01em`. "o" harfi **postane damgası halkasıdır**: tam daire halka (dış çap = x-yüksekliğin 1.05 katı, kalınlık = gövde kalınlığı) ve halkanın içinden geçen **iki dalgalı iptal çizgisi**, kelimenin sağına doğru (a harfinin ötesine) 0.8 × cap yükseklik uzar. Böylece kelimenin kendisi "sorulan bir şeyin damgalanması"nı taşır; soru işareti klişesi, soru balonu, ampul, beyin yok.
+**sorla** küçük harfle, kelimenin tamamı basılmaya hazır bir **cevap düğmesi**: hap biçimli (tam yuvarlak) `accent` levha, üstünde `on-accent` yazı, altında `ink` renkli sert gölge (`0 0.1em 0`). "o" harfi tikli bir cevap düğmesidir: dolu daire (`on-accent`) ve içinde `accent` renkli tik. Yazı **Fredoka 700** (yalnız logo; arayüz Archivo'da kalır), `letter-spacing: -0.01em`. Pul/damga metaforundan bilerek çıkıldı; kişilik oyunbaz ve sıcak. Prototip tuvali: artifact `QT8NUGMds5uEyVy9gYxG25` (Varyasyonlar → D3).
 
-İşaret (yalnız simge, avatar/favicon): perfore kenarlı kare pul içinde halka-"o" ve dalgalı çizgiler; "S" yok.
-
-Rozet SVG iskeleti (çizgiler `currentColor`; 64×64):
-```svg
-<svg viewBox="0 0 64 64" role="img" aria-label="Sorla">
-  <circle cx="32" cy="32" r="22" fill="none" stroke="currentColor" stroke-width="8"/>
-  <path d="M0 26 q6-6 12 0 t12 0 t12 0 t12 0 t12 0 M0 38 q6-6 12 0 t12 0 t12 0 t12 0 t12 0"
-        fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="butt"/>
-</svg>
-```
-(İptal çizgileri halkanın önüne `paper` renkli 2 px "oyma" kenarıyla biner; implementasyonda `mask` kullanılır.)
+Uygulama: `src/components/Wordmark.tsx` (boyut yalnız `font-size` ile; ekran okuyucu "Sorla" duyar). Simge/favicon: aynı hap levha içinde yalnız tik (`public/favicon.svg`; statik dosya olduğu için renkler hex).
 
 ### 9.2 Renk ve kullanım kuralları
-- Renkler: yalnız `--c-ink` veya `--c-paper` (zemine göre), ya da `--c-accent` düz zeminde. Vurgu rengi halka ("o") için tek başına kullanılabilir (kelimenin geri kalanı `ink`); halka/paper kontrastı K3.
-- Boşluk: logonun çevresinde en az "o" halkasının yarıçapı kadar (≈ 0.5 × x-yüksekliği) boş alan.
-- Asgari boyut: yazı olarak 96 px genişlik (ekranda), simge olarak 24×24; küçüklerde iptal çizgileri atılır ve yalnız halka kalır ("küçük sürüm").
-- Fotoğraf veya desen üstünde doğrudan kullanılmaz; her zaman düz `paper` veya `ink` zemin ya da "logo levhası" üstünde.
-- Yasak: eğme/döndürme (yalnız damga durumunda −4°), gölge ve gradyan, sıkıştırma/uzatma, konturlama, `Sorla`'yı büyük harfle yazma ("SORLA" yazılmaz), yazı tipini değiştirme, başka renkli halka, mor/lacivert-altın kombinasyonları.
+- Renkler yalnız tokenlardan: levha `--c-accent`, yazı ve "o" `--c-on-accent`, gölge `--c-ink`. Tema vurgu rengini değiştirirse logo da değişir.
+- Asgari boyut: wordmark 16 px font-size; altında yalnız simge (tik düğmesi).
+- Yasak: büyük harf ("SORLA"), başka yazı tipi, gölgeyi kaldırmak ya da yumuşatmak, eğme, levhasız kullanım.
 - Dil: wordmark çevrilmez.
 
-### 9.3 Sorla markası mı, quiz/okul markası mı
-- **Okul/kurum logosu** (yöneticinin, temanın `logo` varlığı): display üst şeridinde ve etap/final ekranında ana marka; Sorla wordmark küçük ve sessiz (alt köşe, 24 px yükseklik, `ink-muted`) "Sorla ile" bağlamında (kapatma ayarı ileride, PC'de yok).
-- Host/studio/play uygulama krom'unda Sorla işareti kullanılır.
+### 9.3 Sorla markası, okul markası ve imza
+- **Okul/kurum logosu** (temanın `logo` varlığı) display üst şeridinde ana markadır; logo yoksa şeritte Sorla wordmark'ı durur.
+- **Display köşesi:** sol alt köşede her zaman küçük ve sessiz Sorla wordmark'ı + imza ("Sorla ile" yazılmaz).
+- **Yapımcı imzası:** `by MSheker`, IBM Plex Mono, `ink-muted`, çevrilmez. Yerleri: açılış sayfası altı, studio kenar çubuğu, display köşesi. Favicon'da imza yoktur.
+- Studio'da kenar çubuğu ve giriş kartının başında wordmark + bölüm adı ("Stüdyo").
 
 ### 9.4 Yönetici logo yüklemesi
 - **Tek logo** (`logo` tema varlığı), varyant yok. PNG, JPEG veya WebP; ≤ **5 MiB**; tercihen ≥ 512 px genişlik. **SVG kabul edilmez** (415; PC §9.6). Sunucu doğrulaması bayt imzası + boyut + rastgele dosya adı.

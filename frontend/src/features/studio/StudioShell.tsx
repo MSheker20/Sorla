@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet, useNavigate } from 'react-router'
 
 import { LanguageSwitch } from '@/components/LanguageSwitch'
+import { Signature, Wordmark } from '@/components/Wordmark'
 import { ShortcutHelp } from '@/components/ShortcutHelp'
 
 import { getMe, studioKeys } from './studioApi'
@@ -62,7 +63,10 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
           {t('skip_to_main')}
         </a>
         <aside className="sticky top-0 z-(--z-sticky) flex shrink-0 flex-col gap-3 border-b-2 border-ink bg-paper-2 p-3 lg:h-dvh lg:w-60 lg:gap-5 lg:overflow-y-auto lg:border-r-2 lg:border-b-0 lg:p-4 print:hidden">
-          <p className="font-mono text-lg font-bold">{t('app_name')}</p>
+          <p className="flex items-center gap-2">
+            <Wordmark className="text-2xl" />
+            <span className="font-mono text-sm font-bold">{t('section_name')}</span>
+          </p>
           <nav aria-label={t('nav.label')} className="flex flex-wrap gap-1 lg:flex-1 lg:flex-col">
             {NAV_LINKS.map(([key, to]) => (
               <NavLink key={key} to={to} className={NAV_ITEM} {...(NAV_SHORTCUT[key] !== undefined ? { 'aria-keyshortcuts': NAV_SHORTCUT[key] } : {})}>
@@ -80,6 +84,7 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
             <button type="button" className={btnSecondary} onClick={onLogout}>
               {t('topbar.logout')}
             </button>
+            <Signature className="text-xs" />
             <p className="hidden text-xs text-ink-muted lg:block">
               <kbd className="rounded-1 border-(length:--bw-2) border-ink px-1 font-mono">?</kbd> {t('nav.shortcuts_hint')}
             </p>
