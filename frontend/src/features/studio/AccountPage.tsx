@@ -2,6 +2,7 @@ import { useRef, useState, type JSX, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
+import { LanguageSwitch } from '@/components/LanguageSwitch'
 
 import { ConfirmInline } from './ConfirmInline'
 import { errorText } from './errorText'
@@ -20,6 +21,7 @@ function weak(pw: string): boolean {
 /** Rota: /studio/account — şifre değiştirme ve tüm oturumları iptal (yönetici yönetimi 2f'ye ayrılacak). */
 export default function AccountPage(): JSX.Element {
   const { t, i18n } = useTranslation('studio')
+  const { t: tc } = useTranslation()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [repeat, setRepeat] = useState('')
@@ -157,6 +159,15 @@ export default function AccountPage(): JSX.Element {
             </button>
           </div>
         </form>
+      </section>
+
+      <section aria-labelledby="lang-heading" className={`${panelCls} flex flex-col gap-3`}>
+        <h2 id="lang-heading" className={headingCls}>
+          {tc('language.switch_label')}
+        </h2>
+        <div>
+          <LanguageSwitch />
+        </div>
       </section>
 
       <section aria-labelledby="revoke-heading" className={`${panelCls} flex flex-col gap-3`}>
