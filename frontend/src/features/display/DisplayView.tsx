@@ -170,8 +170,8 @@ function DisplayScene({
           <LobbyView state={state} empty={view === 'empty'} stage={stage} />
         )}
       </div>
-      {/* Okul logosu olsa da Sorla burada sessizce durur (DESIGN §9.3). */}
-      <p className="pointer-events-none absolute bottom-4 left-(--safe-x) flex items-center gap-3 opacity-80">
+      {/* Okul logosu olsa da Sorla burada sessizce durur (DESIGN §9.3): küçük boyutla; opaklık metin kontrastını düşürür. */}
+      <p className="pointer-events-none absolute bottom-4 left-(--safe-x) flex items-center gap-3">
         <Wordmark className="text-base" />
         <Signature className="text-sm" />
       </p>

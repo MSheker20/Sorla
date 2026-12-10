@@ -92,10 +92,15 @@ export function LobbyView({ state, empty, stage = null }: LobbyViewProps): JSX.E
                 <li
                   key={`${team.id}-${String(on)}`}
                   data-connected={on ? 'true' : 'false'}
-                  className={`flex min-w-0 items-center gap-4 ${on ? (reduced ? '' : 'd-stamp') : 'opacity-40'}`}
+                  className={`flex min-w-0 items-center gap-4 ${on ? (reduced ? '' : 'd-stamp') : ''}`}
                 >
-                  <TeamMark team={team} size={dense ? '2.25rem' : '3rem'} />
-                  <span className={`min-w-0 truncate font-bold ${dense ? 'text-[2rem]' : 'text-d-meta'}`}>{team.name.text}</span>
+                  {/* Bekleyen grup: işaret soluk, ad okunur kalır (metne opaklık verilmez; WCAG 1.4.3 kontrastı). */}
+                  <span className={`shrink-0 ${on ? '' : 'opacity-40'}`}>
+                    <TeamMark team={team} size={dense ? '2.25rem' : '3rem'} />
+                  </span>
+                  <span className={`min-w-0 truncate font-bold ${on ? '' : 'text-ink-muted'} ${dense ? 'text-[2rem]' : 'text-d-meta'}`}>
+                    {team.name.text}
+                  </span>
                 </li>
               )
             })}
