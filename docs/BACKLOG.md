@@ -45,6 +45,10 @@ Not: Bu liste henüz yapılmamış işleri ve fikirleri toplar. Karar durumları
 24. **(P3) `show_question` otomatik seçimde silinmiş soru 404:** Otomatik sıradaki soru seçimi ile soru silme yarışırsa host 404 alabiliyor; silinen soruyu atlayıp sonrakini seçmek gerekir.
 25. **(P3) csvsafe görünmez/tam genişlik baş karakterleri:** U+FF1D (tam genişlik `=`), NBSP ve benzeri görünmez/eşdeğer karakterlerle başlayan hücreler bazı elektronik tablolarda formül sayılabilir mi araştırılmalı; gerekiyorsa `Cell` tetikleyici kümesi Unicode normalizasyonuyla genişletilir.
 
+### Öncelikli yeni özellikler (2026-12-10)
+28. **(P1) Video medyası (YouTube gömme):** Sorla'da şu an görsel ve ses var; soruya YouTube videosu gömülebilmeli. Display'de oynatma, play'e video/medya gitmez (sızıntı kuralı), gömme için CSP ve gizlilik (`youtube-nocookie`), süre/otomatik oynatma kararları açık.
+29. **(P1) Sorular arası ara slayt (resim/video):** Yarışma sırasında iki soru arasına (ör. 3. sorudan 4.'ye geçmeden) host'un gösterdiği resim ya da video eklenebilmeli. Quiz'de sıralı öğe olarak tanımlanır, oyuna dondurulur; durum makinesi ve display olayı gerekir (PC §4); puanlamaya girmez.
+
 ### Tema (Faz 3b'den ertelenenler, 2026-12-01)
 26. **(P3) Tema silmede toplu ayırma:** Kullanımdaki tema 409 `theme_in_use` verir (karar: sessiz `SET NULL` yok); stüdyoda "kullanan yarışmalar" listesi ve toplu ayırma için `GET /themes/:id/competitions` gibi bir uç gerekebilir (şimdilik yalnız `usage_count`).
 27. **(P3) Tema varlık dosyasının gerçek içerik kontrolü:** `font_regular`/`font_bold` için medya türü `font` olması yeterli sayılır; glif kapsamı (Türkçe kesit) yalnızca stüdyo istemcisinde uyarıdır (DESIGN §3.2).
@@ -52,3 +56,4 @@ Not: Bu liste henüz yapılmamış işleri ve fikirleri toplar. Karar durumları
 - **P3 (Faz 3 sonrası):** beraberlikte display podyumu: eşit puanlı gruplar tek geniş basamakta gösterilmeli (şu an üç grup dar, ad satırı sıkışık); `HostState` içine `is_last` (host final ekranını ayırt etsin); medya yükleme ilerleme çubuğu (XHR); `GET /media/:id` (editörde seçili medya önizlemesi); DESIGN K7/K8/K10–K12 kontrast önerileri.
 - **P3:** display "host bağlı değil" çipi soru arası ekranındaki "Sıradaki: Soru N / M" satırıyla çakışıyor (yalnız host bağlı değilken); çipi sağ alta almak ya da satırı yukarı taşımak yeterli.
 
+- **P2 (2026-12-10, ekran görüntüsünden):** display "cevabı aç" ekranında şık satırları bozuk: (1) doğru şıkta grup çipi ("1 +10") etiketin hemen altına yapışık, satır dikey sıkışık; alt kenarda açık renkli ince şerit/gölge taşması; (2) yanlış şık satırı eğik/yamuk (dönmüş çizgili şerit), diğer satırla hizasız ve sağ kenarı taşıyor; (3) altta sahipsiz kısa siyah çizgi (artık öğe). Soru görseli altta ("soru üstte, görsel altta" yerleşimi, PR #11) olan soruda görüldü; yerleşimin satır yüksekliklerini/transform'unu bozup bozmadığına bakılmalı.
