@@ -14,9 +14,6 @@ export default function LandingPage(): JSX.Element {
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper text-ink">
-      <header className="flex justify-end px-5 py-4">
-        <LanguageSwitch />
-      </header>
       <main className="mx-auto flex w-full max-w-[72ch] flex-1 flex-col justify-center gap-5 px-5 pb-9">
         <h1 className="self-start">
           <Wordmark className="text-[clamp(3rem,11vw,6.5rem)]" />
@@ -32,7 +29,8 @@ export default function LandingPage(): JSX.Element {
           </Link>
         </nav>
       </main>
-      <footer className="px-5 pb-5 text-center">
+      <footer className="flex flex-col items-center px-5 pb-3">
+        <LanguageSwitch />
         <Signature className="text-sm" withSource />
       </footer>
     </div>

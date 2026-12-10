@@ -3,7 +3,6 @@ import { useEffect, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet, useNavigate } from 'react-router'
 
-import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { Signature, Wordmark } from '@/components/Wordmark'
 import { ShortcutHelp } from '@/components/ShortcutHelp'
 
@@ -83,7 +82,6 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
             <button type="button" className={btnSecondary} onClick={onLogout}>
               {t('topbar.logout')}
             </button>
-            <LanguageSwitch />
             <Signature className="hidden text-xs lg:inline" withSource />
             <p className="hidden text-xs text-ink-muted lg:block">
               <kbd className="rounded-1 border-(length:--bw-2) border-ink px-1 font-mono">?</kbd> {t('nav.shortcuts_hint')}

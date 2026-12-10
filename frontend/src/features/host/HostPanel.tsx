@@ -193,7 +193,6 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
         >
           {t('logout')}
         </button>
-        <LanguageSwitch />
         <DisplayFallback blocked={display.blocked} error={display.error} onDismiss={display.dismiss} />
       </header>
       <main id="host-main" tabIndex={-1} className="mx-auto flex max-w-[90rem] flex-col gap-4 p-5">
@@ -217,6 +216,9 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
             {t('log.last', { action: session.last_transition.action, actor: session.last_transition.actor_type ?? '' })}
           </p>
         )}
+        <div className="self-start">
+          <LanguageSwitch />
+        </div>
       </main>
       {dialog === 'pair' && (
         <PairDialog
