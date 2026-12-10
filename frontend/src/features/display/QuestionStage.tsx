@@ -11,6 +11,7 @@ import { groupByOption, isClosing, sortByNumber, textTier, timeLimitOf } from '.
 import { formatDelta, formatNumber } from './format'
 import { TimerRing } from './TimerRing'
 import { VoidedQuestion } from './Notices'
+import { INTRO_SWEEP_MS } from './useQuestionIntro'
 
 const QUESTION_TIER = [
   'text-d-question',
@@ -28,13 +29,20 @@ interface QuestionStageProps {
   /** Tarayıcı sesi engelledi; "sesi aç" düğmesi. */
   audioBlocked: boolean
   onUnlockAudio: () => void
+  /** Soru geçişi töreni sürüyorsa şıklar bu kadar sonra dağıtılır (ms). Soru ilk çizildiğinde sabitlenir. */
+  enterDelayMs?: number
 }
 
 /** Soru sayfası: question_shown, answering, paused, locked, revealed (DESIGN §5.1.2–5.1.5). */
-export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio }: QuestionStageProps): JSX.Element {
+export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, enterDelayMs = 0 }: QuestionStageProps): JSX.Element {
   const { t, i18n } = useTranslation('display')
   const session = state.session
   const question = state.question
+  // Giriş gecikmesi soru başına bir kez alınır: tören bitince değer 0'a dönse de çalışan animasyon sıçramaz.
+  const sqId = question?.sq_id
+  const [enter, setEnter] = useState({ sqId, delay: enterDelayMs })
+  if (enter.sqId !== sqId) setEnter({ sqId, delay: enterDelayMs })
+  const enterDelay = enter.sqId === sqId ? enter.delay : enterDelayMs
   if (session === null || question === undefined) return <VoidedQuestion />
 
   const status = session.status
@@ -66,7 +74,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio }
           key={question.sq_id}
           data-status={status}
           className="d-enter grid gap-6"
-          style={{ gridTemplateColumns: hasPassage ? '55fr 45fr' : '1fr' }}
+          style={{ gridTemplateColumns: hasPassage ? '55fr 45fr' : '1fr', animationDelay: `${String(Math.max(0, enterDelay - INTRO_SWEEP_MS))}ms` }}
         >
           {hasPassage && (
             <section
@@ -150,6 +158,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio }
               singleColumn={hasPassage}
               hasImage={question.image_url !== undefined && question.image_url !== ''}
               lang={i18n.language}
+              enterDelay={enterDelay}
             />
 
             {revealed && explanation !== undefined && explanation !== '' && (
@@ -256,6 +265,8 @@ interface OptionGridProps {
   /** Görselli soruda şık satırı 9.5 rem (152 px): DESIGN §5.1.2. */
   hasImage: boolean
   lang: string
+  /** Şık dağıtma başlangıcı (ms); soru geçişi töreni sürerken onun sonuna kayar. */
+  enterDelay: number
 }
 
 function OptionGrid(props: OptionGridProps): JSX.Element {
@@ -265,7 +276,8 @@ function OptionGrid(props: OptionGridProps): JSX.Element {
   const rows = Math.max(1, Math.ceil(n / columns))
   return (
     <ul
-      className="d-options grid list-none gap-5 p-0"
+      // Açılışta tahta bir kez sarsılır (DESIGN §6, cevap açılışı); azaltılmış harekette CSS kapatır.
+      className={`d-options grid list-none gap-5 p-0 ${props.revealed ? 'd-shake' : ''}`}
       style={{
         ...(hasImage ? ({ '--d-opt-row': '9.5rem' } as CSSProperties) : {}),
         gridTemplateColumns: `repeat(${String(columns)}, minmax(0, 1fr))`,
@@ -298,6 +310,7 @@ function OptionCard({
   counts,
   totalPicks,
   lang,
+  enterDelay,
 }: OptionGridProps & {
   option: DisplayOption
   index: number
@@ -312,7 +325,12 @@ function OptionCard({
   const count = counts[option.id] ?? 0
   const pct = totalPicks > 0 ? Math.round((count / totalPicks) * 100) : 0
 
-  const base = 'relative flex flex-col overflow-hidden px-5 py-3'
+  // Doğru şıkta halka dalgası taşar: overflow yalnız orada serbest.
+  const base = `relative flex flex-col px-5 py-3 ${verdict === 'correct' ? 'overflow-visible' : 'overflow-hidden'}`
+  // Hareket (DESIGN §6): şıklar kart gibi dağıtılır; kilitte sırayla oturur; açılışta yanlışlar düşer, doğru şık kalkar.
+  const motion = verdict === 'correct' ? 'd-rise' : verdict === 'wrong' ? 'd-fall' : locked ? 'd-settle' : 'd-deal'
+  // Tören varsa soru bloğu ikinci şerit başlarken, şıklar şerit bitince dağıtılır; yoksa blok iner, şıklar 320 ms sonra.
+  const delay = motion === 'd-deal' ? (enterDelay > 0 ? enterDelay : 320) + index * 90 : motion === 'd-settle' ? index * 40 : index * 60
   const surface =
     verdict === 'correct'
       ? 'bg-ok text-paper border-[length:var(--bw-3)] border-ink shadow-(--shadow-stamp)'
@@ -327,10 +345,13 @@ function OptionCard({
       data-option-id={option.id}
       data-verdict={verdict}
       style={{
-        animationDelay: `${String(index * 60)}ms`,
+        // Doğru şıkkın gecikmesi CSS'te (yanlışlar düşmeye başladıktan sonra kalkar).
+        animationDelay: verdict === 'correct' ? undefined : `${String(delay)}ms`,
         gridColumn: wide ? '1 / -1' : undefined,
+        zIndex: verdict === 'correct' ? 1 : undefined,
+        ...(verdict === 'correct' ? {} : ({ '--tilt': index % 2 === 0 ? '-1.5deg' : '1.5deg' } as CSSProperties)),
       }}
-      className={`d-stamp rounded-2 ${base} ${surface}`}
+      className={`${motion} rounded-2 ${base} ${surface}`}
     >
       <div className="flex flex-1 items-center gap-5">
         <span
@@ -348,11 +369,8 @@ function OptionCard({
         <span className={`${size} min-w-0 flex-1 leading-[1.1] font-bold`} lang={option.text.locale}>
           {text}
         </span>
-        {verdict === 'correct' && (
-          <span className="d-stamp-tilt shrink-0 rounded-pill border-[length:var(--bw-3)] border-paper px-4 py-1 font-mono text-d-meta font-semibold uppercase">
-            {t('state.correct')}
-          </span>
-        )}
+        {/* Yazılı "DOĞRU" damgası yok (DESIGN §5.1.5); ✓ + dolgu + kalkma görsel, bu metin ekran okuyucu için. */}
+        {verdict === 'correct' && <span className="sr-only">{t('state.correct')}</span>}
         {revealed && (
           <span
             className="shrink-0 font-mono text-d-meta font-semibold tabular-nums"
@@ -366,7 +384,7 @@ function OptionCard({
         <div className="flex min-h-[3.5rem] shrink-0 flex-wrap items-center gap-2">
           <span
             aria-hidden="true"
-            className="absolute bottom-0 left-0 h-[0.5rem] bg-current opacity-40"
+            className="absolute bottom-0 left-0 h-[0.5rem] rounded-bl-2 bg-current opacity-40"
             style={{ width: `${String(pct)}%` }}
           />
           {chosen.map((team) => (

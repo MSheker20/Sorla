@@ -135,5 +135,9 @@
     "revealed_plain": "Cevap açıldı",
     "lobby": "Katılım ekranı"
   },
-  "pin_chip": "PIN {{pin}}"
+  "pin_chip": "PIN {{pin}}",
+  "intro": {
+    "question": "Soru",
+    "of": "/ {{total}}"
+  }
 }

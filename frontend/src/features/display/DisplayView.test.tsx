@@ -222,6 +222,12 @@ describe('revealed', () => {
     )
     expect(verdicts).toEqual(['oa:wrong', 'ob:correct', 'oc:wrong', 'od:wrong'])
     expect(screen.getByText('Doğru')).toBeInTheDocument()
+    // Zincir tepkimesi (DESIGN §6): doğru şık kalkar, yanlışlar düşer, tahta sarsılır.
+    const motion = Array.from(container.querySelectorAll<HTMLElement>('[data-option-id]')).map((el) =>
+      el.classList.contains('d-rise') ? 'rise' : el.classList.contains('d-fall') ? 'fall' : '',
+    )
+    expect(motion).toEqual(['fall', 'rise', 'fall', 'fall'])
+    expect(container.querySelector('.d-options')?.classList.contains('d-shake')).toBe(true)
   })
 
   it('seçen grupları, puan farkını, dağılımı ve açıklamayı gösterir', () => {

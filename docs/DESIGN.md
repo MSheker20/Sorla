@@ -101,7 +101,7 @@ Hesaplanan kontrastlar (WCAG):
 | warn / paper | 4.87 : 1 | 9.82 : 1 |
 | focus / paper | 5.27 : 1 | 9.36 : 1 |
 
-Doğru ve yanlış renkleri aynı parlaklık bandında olduğundan ayrımı **renk taşımaz**: doğru = dolu zemin + onay işareti (✓) + kalın kontur + "DOĞRU" damgası; yanlış = çapraz çizgi deseni + (✕) + ince kesikli kontur + soluk metin. (Bölüm 5.1.5)
+Doğru ve yanlış renkleri aynı parlaklık bandında olduğundan ayrımı **renk taşımaz**: doğru = dolu zemin + onay işareti (✓) + kalın kontur + öne kalkma (ekran okuyucu için gizli "Doğru" metni); yanlış = çapraz çizgi deseni + (✕) + ince kesikli kontur + soluk metin. (Bölüm 5.1.5)
 
 #### 3.1.2 Marka (yönetici DEĞİŞTİREBİLİR: tema anahtarları `primary`, `on_primary`, `accent`)
 
@@ -608,7 +608,7 @@ Alanlar (1920×1080):
 - Soru metni/şık yazı tipi sığmazsa kademeli küçülme (bölüm 8.6) ve studio uyarısı vardır; gösterim sırasında yatay veya dikey taşma olmaz.
 - `question_shown`: halka dolu, `ink` rengi; üstte "HAZIR" damga çipi (mono 2.5 rem); cevap ilerlemesi şeridi boş (cevap kabul edilmiyor). `answering`: halka `--c-accent` ile azalır (sunucu `deadline_at` / `remaining_ms` değerinden hesaplanan kalan oran, `linear`); `add_time` süreyi uzatınca halka yeni orana animasyonsuz sıçrar (ilke 9). Sorunun sesi (varsa) display'de `question_shown`'a girişte bir kez çalar (bölüm 7).
 
-Soru girişi: önceki ekran sola 24 px kayarak 220 ms'de solar, yeni soru bloğu yukarıdan 16 px'den iner (`--dur-slow`, `--ease-out`); şıklar 60 ms arayla sırayla damgalanır (en çok 4 × 60 ms = 240 ms ek). `prefers-reduced-motion`: anında.
+Soru girişi (P-M2 prototipi, `docs/prototypes/motion-question-flow.html`): yeni soru `question_shown` ile gelince **soru geçişi töreni** oynar. Turuncu şerit önceki ekranı süpürür, arkasından numara kartı gelir: okul logosu (yoksa Sorla), "SORU", dev soru numarası damgalanır, halka yayılır. Kart kısa bir süre durur, ikinci şerit kartı götürüp soruyu açar (toplam 2.7 s). Ardından şıklar alttan kart gibi dağıtılır. Tören yalnız soru değişiminde oynar; sayfa yenileme/yeniden bağlanmada ve `prefers-reduced-motion`'da yoktur (soru anında çizilir). Süre `question_shown`'da başlamadığı için tören host akışını bekletmez. Ekran okuyucu duyurusu gecikmez; soru sesi kart ekranı örttüğünde (0.7 s) başlar.
 
 #### 5.1.3 Süre doluyor (görünüm `closing`) ve duraklatma (`paused`)
 
@@ -645,13 +645,13 @@ Soru girişi: önceki ekran sola 24 px kayarak 220 ms'de solar, yeni soru bloğu
 ```
 │  ┌─────────────────────────────┐   ┌─────────────────────────────┐        │
 │  │▌A  İstanbul, Vankulu Lügati │ ✓ │ B  Edirne, Kuran-ı Kerim ╱╱╱│ ✕      │
-│  │   [DOĞRU] kalın kontur      │   │ çapraz desen, soluk         │        │
+│  │   kalkık, kalın kontur      │   │ çapraz desen, soluk         │        │
 │  └─────────────────────────────┘   └─────────────────────────────┘        │
 │   Her şıkkın altında/yanında o şıkkı seçen grupların küçük pulları:        │
 │   A: [●][■][▲]…   B: [◆][✚]   C: [★]   D: —                                │
 ```
 
-- Doğru şık: dolgu `--c-ok` (açık: `#007742`), kontur `--bw-3` `--c-ink`, sol harf pulu yerine ✓ simgeli pul, şık üstüne **"DOĞRU" iptal damgası** (daire içinde yazı, dalgalı iptal çizgisi) iner (280 ms, `--ease-thud`). Yazı: `--c-paper` / `--c-ok` ≥ 4.5 : 1 (açık 4.94, koyu 9.79).
+- Doğru şık: dolgu `--c-ok` (açık: `#007742`), kontur `--bw-3` `--c-ink`, sol harf pulu yerine ✓ simgeli pul. Yazılı "DOĞRU" damgası yoktur (P-M1 prototipi, 2026-12-10): açılış hareketi "zincir tepkimesi"dir (bölüm 6). Yanlış şıklar eğilip düşer, doğru şık öne kalkar, çevresinden halka dalgası yayılır, tahta hafifçe sarsılır. Yazı: `--c-paper` / `--c-ok` ≥ 4.5 : 1 (açık 4.94, koyu 9.79).
 - Yanlış şıklar: 45° çapraz çizgi deseni (`repeating-linear-gradient`, 0.125 rem çizgi, 0.5 rem aralık, `--c-line`), ✕ simgesi, yazı `--c-ink-muted`. Desen ve simge tek başına yeter; renk yardımcıdır.
 - Seçen gruplar: şıkkın altındaki satırda, **şeklin ve numaranın okunduğu** küçük pullar (3.5 rem). Kalabalıksa (>10 pul/şık) pullar üst üste binmez; satır kırılır, gerekirse "+4" çipi yerine 2. satır. Her pulun yanında yazılı ad yok; ad puan tablosunda.
 - Bu durum görsel olarak yalnız durum `revealed` olarak çekilince render edilir (anti-spoiler); öncesinde DOM'da doğru/yanlış sınıfı ya da `data-correct` yoktur.
@@ -995,12 +995,19 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 | Olay | Hareket | Süre / eğri |
 |---|---|---|
 | Pul/şık damgalanır | `scale 1.25 → 0.96 → 1`, opaklık 0 → 1 (ilk %30'da), 0.5° bir gölge ofseti basılır (`translate 2px → 0`) | 280 ms, `--ease-thud` |
-| Cevap damgası (DOĞRU/SÜRE DOLDU) | aynı + `rotate(-4°)` sabit | 280 ms |
-| Soru girişi | eski: `translateX(-24px)` + opaklık → 0; yeni: `translateY(-16px → 0)` + opaklık | 220 + 420 ms, `--ease-out` |
-| Şık sırası | 4 şık, 60 ms kademeli | en çok +240 ms |
+| Durum damgası (SÜRE DOLDU/KİLİTLENDİ) | aynı + `rotate(-4°)` sabit | 280 ms |
+| Cevap açılışı: yanlış şıklar | `translateY(1.25rem) rotate(±1.5°)` (geniş display kartında büyük açı sert durur), opaklık → 0.5; şık sırasıyla 60 ms kademe; düşmüş halde kalır | 420 ms, `--ease-thud` |
+| Cevap açılışı: doğru şık | 260 ms sonra yukarı kalkar, hafif aşar: `translateY(0 → -1rem → -0.5rem)`; kalkık halde kalır. Büyütme yok (şık kabı kırpar, kenar sütunda kart kesilir) | 520 ms, `--ease-spring` |
+| Cevap açılışı: çarpma | doğru şıktan `--c-ok` halka dalgası (`scale 0.35 → 2.6`, opaklık → 0) + tahta sarsıntısı (en çok 0.1875 rem, 4 adım) | 560 / 240 ms, ~520 ms gecikmeli |
+| Soru geçişi töreni | şerit (`translateX`) kartı getirir 0–700 ms; numara damgası 650 ms (+ `--c-accent` halka 920 ms); ikinci şerit 2000–2700 ms kartı götürür. Kart ekranı örtene dek sahne önceki ekranı çizer | 2700 ms, `--ease-in-out` |
+| Soru bloğu | yukarıdan iner (`translateY(-16px → 0)` + opaklık), tören varsa sonunda | 420 ms, `--ease-out` |
+| Şık dağıtma | alttan `translateY(160%) rotate(±4.5°)` → yerine, opaklık ilk %25'te; 320 ms + şık başına 90 ms kademe | 620 ms, `--ease-spring` |
 | Süre halkası | `stroke-dashoffset`, sunucu deadline'ından hesaplanan değer, `requestAnimationFrame` ile | `linear`, sürekli |
-| Son 5 sn sayaç vuruşu | `scale 1.12 → 1` | 160 ms, saniyede 1 |
-| Puan tablosu sıra değişimi | FLIP, yalnız `transform` | 700 ms, `--ease-in-out` |
+| Son 5 sn nabız | sayı `scale 1.12 → 1`; halka içe doğru atar `scale 0.92 → 1` ve içe sönen dalga bırakır `scale 1 → 0.6` (halka kabın kenarında; dışa büyüme kırpılır) | 160 / 260 / 560 ms, saniyede 1 |
+| Süre doldu (kilit) | halka tok vurur `scale 0.85 → 1 → 0.97 → 1`; şıklar 40 ms arayla `translateY(0.375rem)` oturur ve öyle kalır | 380 / 360 ms, `--ease-thud` |
+| Puan tablosu sıra değişimi | FLIP, yalnız `transform`; scoreboard girişinde önceki sıradan başlar (giriş + 450 ms). Yükselen satır yolda `translateY(-0.3rem) scale(1.03)` ile kalkar, hafif aşar | 820 ms, `--ease-spring` |
+| Puan sayacı | toplam, soru öncesi değerden yenisine akar (ease-out kübik) | 700 ms, FLIP ile aynı anda |
+| Yeni lider damgası | lider değiştiyse sıra oturunca lider satırı `scale 1.1 → 0.98 → 1`, sıra pulu damga gibi iner (`scale 2.6 rotate(-20°) → rotate(-6°)`), `--c-accent` halka dalgası | 380 ms, `--ease-thud`, sıra hareketinden sonra |
 | Puan artış çipi | yukarı 8 px + opaklık | 220 ms, 500 ms gecikmeli |
 | Etap geçişi | yaprak çevirme: dikey 100% kayma | 1100 ms |
 | Final damga serisi | 3 → 2 → 1, 800 ms ara | toplam 2400 ms |
@@ -1011,14 +1018,16 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 
 **Animasyonlanmayanlar:** sayfa arka planı, logo, metin içeriği, soru metni, şık metni (yalnız kapsayıcı), liste kaydırması, form alanları, hata iletileri (anında belirir), display'de bekleme. Gradyan/parıltı/blur/parallax hiçbir yerde yok.
 
-**Kurallar:** yalnız `transform`, `opacity` (ve halka için `stroke-dashoffset`) animasyonlanır (düzen kaydırmaz). Aynı anda en çok 3 hareketli öğe grubu. Hiçbir şey saniyede 3'ten fazla parlaklık değiştirmez (WCAG 2.3.1). Ağır ekran (display) 60 fps hedefler; 20 pul kayması 16 ms bütçesinde (yalnız transform).
+**Kurallar:** yalnız `transform`, `opacity` (ve halka için `stroke-dashoffset`) animasyonlanır (düzen kaydırmaz). Aynı anda en çok 3 hareketli öğe grubu; istisna: soru geçişi töreni, cevap açılışı ve puan tablosu (yukarıdaki tablo; P-M1 `docs/prototypes/motion-options.html`, P-M2 `docs/prototypes/motion-question-flow.html`). Halka dalgası ve sarsıntı yalnız bu tabloda adı geçen anlarda kullanılır; başka yere eklenmez. Hiçbir şey saniyede 3'ten fazla parlaklık değiştirmez (WCAG 2.3.1). Ağır ekran (display) 60 fps hedefler; 20 pul kayması 16 ms bütçesinde (yalnız transform).
 
 **Azaltılmış hareket:** iki kaynak birleşir: `@media (prefers-reduced-motion: reduce)` ve uygulama ayarı `data-motion="reduced"` (play ve host'ta istemci yerel ayarı; display'de yalnız `prefers-reduced-motion`, host'tan uzaktan ayar yoktur).
 - Tüm `--dur-stamp/slow/board/stage/final` → 0 ms (öğe anında son haline gelir).
 - Damga etkisi yerine **opaklık 0→1, 80 ms** değil, anında; ancak "yeni belirdi" ipucu için öğenin çevresinde 600 ms süreyle `--bw-3` kontur kalır, sonra normal konturuna döner (animasyonsuz, kısa süreli durum sınıfı).
 - Süre halkası: sürekli akmaz; her **1 saniyede bir** adımlı güncellenir (sayaç sayısı zaten güncel); son 5 sn'de renk + tik işaretleri aynıdır.
 - Final/etap: yaprak çevirme yerine anında kesme; iptal çizgileri sabit.
-- Puan tablosu sıralaması anında yeniden dizilir, fark çipi gösterilir.
+- Puan tablosu sıralaması anında yeniden dizilir, fark çipi gösterilir; sayaç akmaz, lider damgası ve halka yoktur.
+- Cevap açılışı: yanlış şıklar ve doğru şık doğrudan son hallerinde (düşmüş/kalkık) çizilir; halka ve sarsıntı yoktur.
+- Soru geçişi töreni oynamaz; şıklar dağıtılmaz, anında yerindedir. Son 5 sn nabzı ve kilit vuruşu yoktur; kilitte şıklar doğrudan oturmuş halde çizilir.
 
 ---
 

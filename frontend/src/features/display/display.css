@@ -91,6 +91,252 @@
   animation: d-chip var(--dur-base) var(--ease-out) 500ms both;
 }
 
+/*
+ * Soru geçişi töreni (DESIGN §6, P-M2). Şerit ve kart tek bir yürüyen şerittir: [çıkış şeridi][kart][giriş şeridi].
+ * Giriş şeridi kartı önünde getirir (0–650 ms), kart bekler, çıkış şeridi kartı arkasında götürüp soruyu açar
+ * (2000–2700 ms). Yalnız transform; süreler useQuestionIntro ile eş.
+ */
+@keyframes d-intro-track {
+  0% {
+    transform: translateX(-160vw);
+    animation-timing-function: var(--ease-in-out);
+  }
+  24%,
+  74% {
+    transform: none;
+    animation-timing-function: var(--ease-in-out);
+  }
+  100% {
+    transform: translateX(160vw);
+  }
+}
+.d-intro-track {
+  animation: d-intro-track 2700ms linear both;
+}
+.d-intro-num {
+  animation: d-stamp 380ms var(--ease-thud) 650ms both;
+}
+.d-intro-num::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 20rem;
+  height: 20rem;
+  margin: -10rem 0 0 -10rem;
+  border: var(--bw-3) solid var(--c-accent);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: d-ring 560ms var(--ease-out) 920ms forwards;
+}
+
+/* Soru açılışı: şıklar alttan, hafif eğik kart gibi dağıtılır (DESIGN §6, P-M2 2B). Gecikme satır içinde. */
+@keyframes d-deal {
+  0% {
+    opacity: 0;
+    transform: translateY(160%) rotate(calc(var(--tilt, -1.5deg) * 3));
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.d-deal {
+  animation: d-deal 620ms var(--ease-spring) both;
+}
+
+/* Süre dolunca (kilit) şıklar sırayla aşağı oturur (DESIGN §6, P-M2 4B). Son hal sınıfta. */
+@keyframes d-settle {
+  from {
+    transform: none;
+  }
+}
+.d-settle {
+  transform: translateY(0.375rem);
+  animation: d-settle 360ms var(--ease-thud) both;
+}
+
+/* Son 5 sn nabız: halka her saniye içe doğru atar, içe sönen bir dalga bırakır; kilitte tok vurur. Halka kabın
+   kenarına dayalı ve kap (FitToHeight) kırptığı için hareket dışa taşmaz, hep içe doğrudur. */
+@keyframes d-pulse {
+  from {
+    transform: scale(0.92);
+  }
+}
+.d-pulse {
+  animation: d-pulse 260ms var(--ease-thud);
+}
+@keyframes d-pulse-wave {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.d-pulse-wave {
+  animation: d-pulse-wave 560ms var(--ease-out) forwards;
+}
+@keyframes d-lock-thud {
+  0% {
+    transform: scale(0.85);
+  }
+  60% {
+    transform: scale(1);
+  }
+  80% {
+    transform: scale(0.97);
+  }
+  100% {
+    transform: none;
+  }
+}
+.d-lock-thud {
+  animation: d-lock-thud 380ms var(--ease-thud);
+}
+
+/*
+ * Cevap açılışı, "zincir tepkimesi" (DESIGN §6, P-M1 prototipi). Son hal sınıfın kendisindedir; keyframe yalnız
+ * oradan gelişi çizer, böylece azaltılmış harekette animasyon kapanınca öğe doğrudan son halinde durur.
+ */
+@keyframes d-fall {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+}
+.d-fall {
+  opacity: 0.5;
+  transform: translateY(1.25rem) rotate(var(--tilt, -1.5deg));
+  animation: d-fall var(--dur-slow) var(--ease-thud) both;
+}
+@keyframes d-rise {
+  0% {
+    transform: none;
+  }
+  55% {
+    transform: translateY(-1rem);
+  }
+}
+.d-rise {
+  /* Büyütme yok: şıkları saran FitToHeight kabı overflow-hidden, kenar sütunda büyüyen kart kırpılır. */
+  transform: translateY(-0.5rem);
+  animation: d-rise 520ms var(--ease-out) 260ms both;
+}
+@keyframes d-ring {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+.d-rise::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12rem;
+  height: 12rem;
+  margin: -6rem 0 0 -6rem;
+  border: var(--bw-3) solid var(--c-ok);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: d-ring 560ms var(--ease-out) 520ms forwards; /* gecikmede görünmesin (temel opaklık 0) */
+}
+@keyframes d-shake {
+  25% {
+    transform: translate(-0.1875rem, 0.125rem);
+  }
+  50% {
+    transform: translate(0.1875rem, -0.125rem);
+  }
+  75% {
+    transform: translate(-0.125rem, 0.0625rem);
+  }
+}
+.d-shake {
+  animation: d-shake 240ms linear 520ms;
+}
+
+/* Yeni lider damgası (DESIGN §6): sıra hareketi (giriş 450 + 820 ms) bittikten sonra. */
+@keyframes d-lead {
+  0% {
+    transform: scale(1.1);
+  }
+  60% {
+    transform: scale(0.98);
+  }
+  100% {
+    transform: none;
+  }
+}
+.d-lead {
+  animation: d-lead 380ms var(--ease-thud) 1300ms forwards;
+}
+@keyframes d-lead-badge {
+  0% {
+    opacity: 0;
+    transform: scale(2.6) rotate(-20deg);
+  }
+  30% {
+    opacity: 1;
+  }
+  75% {
+    transform: scale(0.9) rotate(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-6deg);
+  }
+}
+.d-lead-badge {
+  position: relative;
+  transform: rotate(-6deg);
+  animation: d-lead-badge 360ms var(--ease-thud) 1350ms both;
+}
+.d-lead-badge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: var(--bw-3) solid var(--c-accent);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: d-ring 560ms var(--ease-out) 1600ms forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .d-intro-track,
+  .d-intro-num,
+  .d-deal,
+  .d-settle,
+  .d-pulse,
+  .d-pulse-wave,
+  .d-lock-thud,
+  .d-fall,
+  .d-rise,
+  .d-shake,
+  .d-lead,
+  .d-lead-badge {
+    animation: none;
+  }
+  .d-rise::after,
+  .d-intro-num::after,
+  .d-lead-badge::after {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .d-stamp,
   .d-stamp-tilt {
