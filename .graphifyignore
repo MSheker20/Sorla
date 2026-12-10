@@ -1,2 +1,7 @@
 # Claude tooling copies (not project knowledge)
 .claude/
+
+# Üretilmiş raporlar ve README ekran görüntüleri (bilgi değil)
+frontend/.lighthouseci/
+docs/screenshots/
+frontend/public/
