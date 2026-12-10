@@ -85,7 +85,7 @@ export function SessionView({ state, receivedAt, locales, runner, connected }: S
             optionCounts={state.option_counts}
           />
         )}
-        <section aria-label={t('status.label')} className={`${panelCls} flex flex-col gap-4`}>
+        <section aria-label={t('status.label')} className={`${panelCls} flex flex-col gap-4 max-lg:order-first`}>
           <div className="flex flex-wrap items-center gap-4">
             <h2 className={headingCls}>{t(`state.${stateKey(session.status)}`)}</h2>
             {session.status === 'paused' && (
