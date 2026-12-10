@@ -22,11 +22,13 @@ import {
 import { LobbyView } from './LobbyView'
 import { Aborted, HostWaitingChip, OfflineBanner } from './Notices'
 import { Podium } from './Podium'
+import { QuestionIntro } from './QuestionIntro'
 import { QuestionStage } from './QuestionStage'
 import { TopBar } from './TopBar'
 import { useDelayedFlag } from './useDelayedFlag'
 import { useThemeSounds } from './useThemeSounds'
 import { collectTracks, useQuestionAudio } from './useQuestionAudio'
+import { INTRO_ENTER_DELAY_MS, useQuestionIntro } from './useQuestionIntro'
 
 interface DisplayViewProps {
   state: DisplayState
@@ -44,15 +46,23 @@ const OFFLINE_DELAY_MS = 1_500
  * Duyuru bölgesi sahnenin dışındadır: iptal ekranı ile ana ekran arasında DOM'dan kalkmaz.
  */
 export function DisplayView(props: DisplayViewProps): JSX.Element {
+  // Soru geçişi töreni (DESIGN §6): kart ekranı örtene dek sahne önceki durumu çizer; duyurular gecikmez.
+  const { shown, intro } = useQuestionIntro(props.state)
   return (
     <>
       <DisplayAnnouncer state={props.state} receivedAt={props.receivedAt} />
-      <DisplayScene {...props} />
+      <DisplayScene {...props} state={shown} enterDelayMs={intro?.covered === true ? INTRO_ENTER_DELAY_MS : 0} />
+      {intro !== null && <QuestionIntro key={intro.sq} state={props.state} />}
     </>
   )
 }
 
-function DisplayScene({ state, connected, receivedAt }: DisplayViewProps): JSX.Element {
+function DisplayScene({
+  state,
+  connected,
+  receivedAt,
+  enterDelayMs,
+}: DisplayViewProps & { enterDelayMs: number }): JSX.Element {
   const { t, i18n } = useTranslation('display')
   const session = state.session
   const view = deriveView(state)
@@ -150,6 +160,7 @@ function DisplayScene({ state, connected, receivedAt }: DisplayViewProps): JSX.E
             receivedAt={receivedAt}
             audioBlocked={audio.blocked}
             onUnlockAudio={audio.unlock}
+            enterDelayMs={enterDelayMs}
           />
         )}
         {view === 'scores' && isScoreStatus(status) && (

@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="tr" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sorla hareket prototipi 2: soru akışı (P-M2)</title>
+<style>
+  /* Renkler frontend/src/index.css Kâğıt/Mürekkep tokenlarının kopyası (prototip, tek dosya). */
+  :root{color-scheme:light;
+    --paper:oklch(.955 .018 85);--paper2:oklch(.92 .02 85);--ink:oklch(.2 .012 70);--muted:oklch(.45 .02 75);
+    --line:oklch(.78 .02 85);--ok:oklch(.46 .13 155);--bad:oklch(.44 .17 25);--warn:oklch(.48 .12 80);--accent:oklch(.55 .19 38);--on-accent:oklch(.955 .018 85);
+    --o0:oklch(.5 .15 240);--o1:oklch(.5 .15 48);--o2:oklch(.5 .15 167);--o3:oklch(.5 .15 335);--on:oklch(.97 .012 85)}
+  [data-theme=ink]{color-scheme:dark;
+    --paper:oklch(.22 .012 70);--paper2:oklch(.27 .014 70);--ink:oklch(.94 .015 85);--muted:oklch(.76 .02 80);
+    --line:oklch(.38 .015 70);--ok:oklch(.8 .15 155);--bad:oklch(.68 .17 25);--warn:oklch(.8 .15 85);--accent:oklch(.72 .17 45);--on-accent:oklch(.19 .012 70);
+    --o0:oklch(.72 .15 240);--o1:oklch(.72 .15 48);--o2:oklch(.72 .15 167);--o3:oklch(.72 .15 335);--on:oklch(.19 .012 70)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:500 15px/1.4 "Archivo","Helvetica Neue",Arial,sans-serif}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:20px 28px;border-bottom:2px solid var(--ink)}
+  h1{font-size:20px;margin:0}
+  h2{font-size:18px;margin:32px 28px 4px}
+  .sub{margin:0 28px 16px;color:var(--muted);max-width:80ch}
+  .ctl{display:flex;gap:10px;flex-wrap:wrap}
+  button{font:inherit;font-weight:700;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer;box-shadow:4px 4px 0 0 var(--ink);transition:transform .14s,box-shadow .14s}
+  button:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 0 var(--ink)}
+  button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 0 var(--ink);transition-duration:.08s}
+  button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(520px,1fr));gap:20px;padding:0 28px}
+  .card{border:2px solid var(--ink);border-radius:12px;background:var(--paper2);padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:4px 4px 0 0 var(--ink)}
+  .card h3{margin:0;font-size:16px}
+  .card p{margin:0;color:var(--muted);font-size:13px}
+  .card .foot{display:flex;justify-content:space-between;align-items:center;margin-top:auto}
+  .tag{font:600 12px "IBM Plex Mono",ui-monospace,monospace;color:var(--muted)}
+  .cur{font:700 11px "IBM Plex Mono",monospace;border:2px solid var(--muted);color:var(--muted);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+
+  /* Mini display: 16:9, tüm ölçüler kabın genişliğine göre (cqw) */
+  .screen{position:relative;aspect-ratio:16/9;container-type:inline-size;background:var(--paper);border:2px solid var(--line);border-radius:8px;overflow:hidden}
+  .page{position:absolute;inset:0;padding:3.2cqw 3.6cqw;display:flex;flex-direction:column;gap:2cqw;background:var(--paper)}
+  .top{display:flex;justify-content:space-between;align-items:center;font:600 1.6cqw "IBM Plex Mono",monospace}
+  .logo{background:var(--accent);color:var(--on-accent);border-radius:999px;padding:.3cqw 1.2cqw;font:800 1.6cqw Arial,sans-serif}
+  .qrow{display:flex;gap:2cqw;align-items:stretch}
+  .q{flex:1;border:.25cqw solid var(--ink);border-radius:1cqw;padding:1.6cqw 2cqw;font:800 3.4cqw/1.1 "Archivo",Arial,sans-serif;box-shadow:.45cqw .45cqw 0 0 var(--ink);background:var(--paper)}
+  .q .w{display:inline-block}
+  .ring{width:11cqw;height:11cqw;position:relative;flex:none}
+  .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .ring .num{position:absolute;inset:0;display:grid;place-items:center;font:600 4.4cqw "IBM Plex Mono",monospace}
+  .opts{display:grid;grid-template-columns:1fr 1fr;gap:1.2cqw;flex:1}
+  .opt{display:flex;align-items:center;gap:1.4cqw;border:.25cqw solid var(--ink);border-radius:1cqw;padding:0 1.4cqw;background:var(--paper);box-shadow:.45cqw .45cqw 0 0 var(--ink);font:700 2.4cqw "Archivo",Arial,sans-serif;overflow:hidden}
+  .opt .l{flex:none;display:grid;place-items:center;width:4.2cqw;height:4.2cqw;border-radius:.6cqw;color:var(--on);font:700 2.4cqw "IBM Plex Mono",monospace}
+  .opt .t{white-space:nowrap}
+  .strip{display:flex;align-items:center;gap:1.4cqw}
+  .slots{display:flex;gap:.7cqw;flex:1;position:relative}
+  .slot{width:3.6cqw;height:3.6cqw;border:.2cqw dashed var(--line);border-radius:.8cqw;display:grid;place-items:center}
+  .slot.on{border:.2cqw solid var(--ink);background:var(--paper2);box-shadow:.3cqw .3cqw 0 0 var(--ink)}
+  .mark{width:2.4cqw;height:2.4cqw;border-radius:50%}
+  .count{font:600 1.8cqw "IBM Plex Mono",monospace;min-width:7cqw;text-align:right;position:relative;overflow:hidden;height:2.4cqw}
+  .count span{position:absolute;right:0;top:0}
+  .bar{position:absolute;left:0;bottom:-1cqw;height:.5cqw;width:100%;background:var(--accent);transform-origin:left;transform:scaleX(0);border-radius:.2cqw}
+  .chip{position:absolute;font:600 1.8cqw "IBM Plex Mono",monospace;border:.3cqw solid var(--accent);color:var(--accent);border-radius:.6cqw;padding:.3cqw 1.2cqw;background:var(--paper);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+  .fx{position:absolute;pointer-events:none}
+  .ringfx{position:absolute;border:.35cqw solid var(--accent);border-radius:50%;opacity:0}
+  .band{position:absolute;top:0;bottom:0;width:60%;background:var(--accent);z-index:5}
+  .bignum{position:absolute;inset:0;display:grid;place-items:center;z-index:4;pointer-events:none}
+  .bignum b{font:600 22cqw/1 "IBM Plex Mono",monospace;color:var(--ink)}
+  .bignum small{display:block;font:600 2.4cqw "IBM Plex Mono",monospace;text-align:center;color:var(--muted);letter-spacing:.1em}
+</style>
+</head>
+<body>
+<header>
+  <h1>Soru akışı hareketleri <span class="tag">docs/prototypes/motion-question-flow.html · P-M2</span></h1>
+  <div class="ctl">
+    <button id="theme" aria-pressed="false">Koyu tema</button>
+    <button id="reduce" aria-pressed="false">Azaltılmış hareket</button>
+    <button id="all">Hepsini oynat</button>
+  </div>
+</header>
+
+<h2>1. Soru geçişi</h2>
+<p class="sub">Host "sıradaki soru" der: önceki sayfa (puan tablosu ya da soru) gider, yeni soru gelir. Her bölümden bir seçenek seç; "mevcut" etiketi şu an uygulamada olanı gösterir.</p>
+<div class="grid" id="s1"></div>
+
+<h2>2. Soru açılışı</h2>
+<p class="sub">Yeni soru ekrana yerleşir (question_shown): soru metni ve şıklar nasıl gelir. Süre henüz başlamadı ("HAZIR").</p>
+<div class="grid" id="s2"></div>
+
+<h2>3. Cevaplar gelirken</h2>
+<p class="sub">Süre akıyor; 8 grup rastgele anlarda cevaplıyor. Hangi şıkkın seçildiği hiçbir yerde görünmez (sızıntı kuralı); yalnız "cevapladı" bilgisi.</p>
+<div class="grid" id="s3"></div>
+
+<h2>4. Süre biterken</h2>
+<p class="sub">Son 5 saniye ve süre dolunca kilit. Hiçbir seçenek saniyede 3'ten fazla parlaklık değiştirmez (WCAG 2.3.1).</p>
+<div class="grid" id="s4"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
+const THUD = 'cubic-bezier(.5,0,.15,1)', OUT = 'cubic-bezier(.2,.8,.2,1)', INOUT = 'cubic-bezier(.6,0,.2,1)', SPRING = 'cubic-bezier(.34,1.45,.64,1)';
+let reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = ms => new Promise(r => setTimeout(r, reduced ? 0 : ms));
+const anim = (n, kf, o) => n.animate(kf, { fill: 'both', ...o, duration: reduced ? 0 : o.duration, delay: reduced ? 0 : (o.delay || 0) });
+$('#theme').onclick = e => { const ink = document.documentElement.dataset.theme !== 'ink'; document.documentElement.dataset.theme = ink ? 'ink' : 'paper'; e.target.setAttribute('aria-pressed', ink); };
+$('#reduce').onclick = e => { reduced = !reduced; e.target.setAttribute('aria-pressed', reduced); };
+$('#reduce').setAttribute('aria-pressed', reduced);
+
+const QS = [
+  ['Güneş sistemindeki en büyük gezegen hangisidir?', ['Satürn', 'Jüpiter', 'Neptün', 'Dünya']],
+  ['İstanbul’un fethi hangi yılda gerçekleşti?', ['1071', '1299', '1517', '1453']],
+];
+const HUES = [240, 48, 167, 335, 268, 76, 20, 120];
+const SHAPES = ['50%', '0', '50% 0', '0 50%'];
+
+function page(qi, n, opts = {}) {
+  const [text, options] = QS[qi];
+  const p = el('div', 'page');
+  p.append(el('div', 'top', `<span class="logo">sorla</span><span>SORU ${n} / 12</span><span></span>`));
+  const row = el('div', 'qrow');
+  const q = el('div', 'q', opts.words ? text.split(' ').map(w => `<span class="w">${w}</span>`).join(' ') : text);
+  const ring = el('div', 'ring', `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--line)" stroke-width="8"/><circle class="arc" cx="50" cy="50" r="44" fill="none" stroke="var(--ink)" stroke-width="8" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg><span class="num">20</span>`);
+  row.append(q, ring); p.append(row);
+  const grid = el('div', 'opts');
+  options.forEach((t, i) => grid.append(el('div', 'opt', `<span class="l" style="background:var(--o${i})">${'ABCD'[i]}</span><span class="t">${t}</span>`)));
+  p.append(grid);
+  const strip = el('div', 'strip');
+  const slots = el('div', 'slots');
+  for (let i = 0; i < 8; i++) slots.append(el('div', 'slot'));
+  slots.append(el('div', 'bar'));
+  strip.append(slots, el('div', 'count', '<span>0 / 8</span>'));
+  p.append(strip);
+  return p;
+}
+function boardPage() {
+  const p = el('div', 'page');
+  p.append(el('div', 'top', '<span class="logo">sorla</span><span></span><span></span>'));
+  p.append(el('div', 'q', 'PUAN DURUMU'));
+  ['Lale 30', 'Yıldız 20', 'Rüzgâr 20', 'Kartal 10'].forEach(s => { const r = el('div', 'opt', `<span class="t">${s}</span>`); r.style.height = '5cqw'; r.style.flex = 'none'; p.append(r); });
+  return p;
+}
+const opts = p => [...p.querySelectorAll('.opt')];
+const stampKF = from => [{ transform: `scale(${from})`, opacity: 0 }, { opacity: 1, offset: .3 }, { transform: 'scale(.96)', offset: .7 }, { transform: 'none', opacity: 1 }];
+function stampOptions(p, delay = 0, gap = 60) { opts(p).forEach((o, i) => anim(o, stampKF(1.25), { duration: 280, delay: delay + i * gap, easing: THUD })); }
+function ringAt(screen, x, y, size, delay, color = 'var(--accent)') {
+  const r = el('div', 'ringfx'); Object.assign(r.style, { left: `${x - size / 2}px`, top: `${y - size / 2}px`, width: `${size}px`, height: `${size}px`, borderColor: color }); screen.append(r);
+  anim(r, [{ transform: 'scale(.35)', opacity: .85 }, { transform: 'scale(2.4)', opacity: 0 }], { duration: 560, delay, easing: OUT });
+}
+function centerOf(screen, n) { const a = screen.getBoundingClientRect(), b = n.getBoundingClientRect(); return [b.left - a.left + b.width / 2, b.top - a.top + b.height / 2]; }
+
+/* ---------- Kartlar ---------- */
+function card(host, v, setup) {
+  const c = el('div', 'card', `<h3>${v.id}. ${v.name}${v.current ? '<span class="cur">MEVCUT</span>' : ''}</h3><p>${v.desc}</p>`);
+  const screen = el('div', 'screen'); c.append(screen);
+  const foot = el('div', 'foot', `<span class="tag">${v.cost}</span>`); const b = el('button', null, 'Oynat'); foot.append(b); c.append(foot);
+  let token = 0;
+  const play = async () => {
+    const my = ++token; screen.getAnimations({ subtree: true }).forEach(a => a.cancel()); screen.innerHTML = '';
+    const ctx = setup(screen); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    // Yeniden oynatma eski animasyonları iptal eder; bekleyen .finished sözleri AbortError ile düşer.
+    if (my === token) await v.run(screen, ctx, () => my !== token).catch(e => { if (e.name !== 'AbortError') throw e; });
+  };
+  setup(screen);
+  b.onclick = play; c._play = play; host.append(c);
+}
+
+/* 1. Soru geçişi: eski sayfa (puan tablosu) → yeni soru */
+const fromBoard = s => { const old = boardPage(); s.append(old); return { old }; };
+function sweep(s, nw, delay = 0) {
+  nw.style.clipPath = 'inset(0 100% 0 0)'; s.append(nw);
+  const band = el('div', 'band'); s.append(band);
+  anim(band, [{ transform: 'translateX(-100%)' }, { transform: 'translateX(170%)' }], { duration: 650, delay, easing: INOUT }).onfinish = () => band.remove();
+  return anim(nw, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 560, delay: delay + 140, easing: INOUT });
+}
+function dealOptions(p, delay) {
+  opts(p).forEach((o, i) => anim(o, [{ transform: `translateY(160%) rotate(${i % 2 ? 6 : -6}deg)`, opacity: 0 }, { opacity: 1, offset: .25 }, { transform: 'none', opacity: 1 }], { duration: 620, delay: delay + i * 90, easing: SPRING }));
+}
+[
+  { id: 'C+D', name: 'Şerit → numara kartı → şerit → soru (SEÇİLEN)', desc: 'Şerit süpürür, arkasından büyük logo + "SORU 3" kartı gelir; rakam damgalanır, halka yayılır. Kısa bir duruştan sonra ikinci şerit soruyu getirir; şıklar kart gibi dağıtılır (2B).', cost: '~3 sn toplam', async run(s, { old }, stop) {
+      const card = el('div', 'page'); card.style.alignItems = 'center'; card.style.justifyContent = 'center'; card.style.gap = '1cqw';
+      card.innerHTML = '<span class="logo" style="font-size:5cqw;padding:.6cqw 3cqw">sorla</span><div class="bignum" style="position:static"><div><small>SORU</small><b style="font-size:18cqw">3</b><small>/ 12</small></div></div>';
+      const first = sweep(s, card);
+      const b = card.querySelector('b');
+      anim(b, stampKF(2.2), { duration: 380, delay: 650, easing: THUD }); // şerit geçince damga
+      const [x, y] = centerOf(s, b); ringAt(s, x, y, s.clientWidth * .22, 920);
+      await first.finished; if (stop()) return;
+      old.remove();
+      await wait(1300); if (stop()) return;
+      const nw = page(0, 3); s.append(nw);
+      opts(nw).forEach(o => { o.style.opacity = 0; });
+      await sweep(s, nw).finished; if (stop()) return;
+      card.remove(); opts(nw).forEach(o => { o.style.opacity = ''; }); dealOptions(nw, 0); } },
+  { id: 'A', name: 'Kâğıt kayması', current: true, desc: 'Eski sayfa sola kayarak solar, yeni soru yukarıdan iner; şıklar damgalanır. Sakin, okunur.', cost: '220 + 420 ms', async run(s, { old }) {
+      const nw = page(0, 3); s.append(nw);
+      anim(old, [{ transform: 'none', opacity: 1 }, { transform: 'translateX(-24px)', opacity: 0 }], { duration: 220, easing: OUT });
+      anim(nw, [{ transform: 'translateY(-16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: 160, easing: OUT });
+      stampOptions(nw, 400); } },
+  { id: 'B', name: 'Yaprak çevirme', desc: 'Yeni soru sayfası alttan yükselip eskinin üstüne kapanır; eski sayfa biraz geri çekilip kararır. Defter sayfası hissi.', cost: '700 ms', async run(s, { old }) {
+      const nw = page(0, 3); nw.style.boxShadow = '0 -6px 0 0 var(--ink)'; s.append(nw);
+      anim(old, [{ transform: 'none', opacity: 1 }, { transform: 'scale(.94)', opacity: .3 }], { duration: 700, easing: INOUT });
+      anim(nw, [{ transform: 'translateY(100%)' }, { transform: 'none', boxShadow: '0 0 0 0 var(--ink)' }], { duration: 700, easing: INOUT });
+      stampOptions(nw, 650); } },
+  { id: 'C', name: 'Soru numarası damgası', desc: 'Eski sayfa solar, ortaya dev "3" damgalanır (halka dalgası), yarım saniye durur, yukarı kayıp gider; soru arkadan gelir. Her soruya tören havası.', cost: '~1400 ms', async run(s, { old }, stop) {
+      anim(old, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: OUT });
+      const big = el('div', 'bignum', '<div><small>SORU</small><b>3</b><small>/ 12</small></div>'); s.append(big);
+      anim(big.firstChild, stampKF(2.2), { duration: 380, delay: 150, easing: THUD });
+      const w = s.clientWidth; ringAt(s, w / 2, s.clientHeight / 2, w * .25, 420);
+      await wait(1050); if (stop()) return;
+      const nw = page(0, 3); s.insertBefore(nw, big);
+      anim(big, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-30%)', opacity: 0 }], { duration: 360, easing: INOUT });
+      anim(nw, [{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: 120, easing: OUT });
+      stampOptions(nw, 300); } },
+  { id: 'D', name: 'Şerit silme', desc: 'Turuncu bir şerit ekranı soldan sağa süpürür; geçtiği yerde sayfa değişir. Hızlı ve enerjik; yayın grafiği hissine yakın.', cost: '650 ms', async run(s, { old }) {
+      const nw = page(0, 3); nw.style.clipPath = 'inset(0 100% 0 0)'; s.append(nw);
+      const band = el('div', 'band'); s.append(band);
+      anim(band, [{ transform: 'translateX(-100%)' }, { transform: 'translateX(170%)' }], { duration: 650, easing: INOUT });
+      anim(nw, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 560, delay: 140, easing: INOUT });
+      stampOptions(nw, 560, 50); } },
+].forEach(v => card($('#s1'), v, fromBoard));
+
+/* 2. Soru açılışı: boş → question_shown */
+const fresh = s => ({});
+const chipHazir = (s, delay) => { const c = el('div', 'chip', 'Hazır'); c.style.right = '4%'; c.style.top = '33%'; s.append(c); anim(c, [{ transform: 'scale(1.6) rotate(-4deg)', opacity: 0 }, { opacity: 1, offset: .3 }, { transform: 'rotate(-4deg)', opacity: 1 }], { duration: 280, delay, easing: THUD }); };
+[
+  { id: 'A', name: 'Damga dizisi', current: true, desc: 'Soru bloğu yukarıdan iner, şıklar 60 ms arayla damgalanır.', cost: '420 + 240 ms', async run(s) {
+      const p = page(1, 4); s.append(p);
+      anim(p.querySelector('.qrow'), [{ transform: 'translateY(-16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: OUT });
+      stampOptions(p, 300); chipHazir(s, 700); } },
+  { id: 'B', name: 'Kart dağıtma', desc: 'Soru yükselir; şıklar alttan, hafif eğik birer kart gibi fırlatılıp yay hareketiyle yerine oturur.', cost: '4 × 90 ms kademe', async run(s) {
+      const p = page(1, 4); s.append(p);
+      anim(p.querySelector('.qrow'), [{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: OUT });
+      opts(p).forEach((o, i) => anim(o, [{ transform: `translateY(160%) rotate(${i % 2 ? 6 : -6}deg)`, opacity: 0 }, { opacity: 1, offset: .25 }, { transform: 'none', opacity: 1 }], { duration: 620, delay: 320 + i * 90, easing: SPRING }));
+      chipHazir(s, 950); } },
+  { id: 'C', name: 'Önce harfler', desc: 'Harf pulları sırayla damgalanır (A·B·C·D), ardından her şıkkın metni pulun arkasından sağa doğru açılır. Şık kimliği önce yerleşir.', cost: '~900 ms', async run(s) {
+      const p = page(1, 4); s.append(p);
+      anim(p.querySelector('.qrow'), [{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: OUT });
+      opts(p).forEach((o, i) => {
+        anim(o, [{ borderColor: 'transparent', boxShadow: '0 0 0 0 var(--ink)', background: 'transparent' }, { borderColor: 'var(--ink)', boxShadow: '.45cqw .45cqw 0 0 var(--ink)', background: 'var(--paper)' }], { duration: 200, delay: 700 + i * 60, easing: OUT });
+        anim(o.querySelector('.l'), stampKF(1.8), { duration: 300, delay: 250 + i * 110, easing: THUD });
+        anim(o.querySelector('.t'), [{ transform: 'translateX(-30px)', opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { transform: 'none', opacity: 1, clipPath: 'inset(0 0 0 0)' }], { duration: 380, delay: 680 + i * 60, easing: OUT });
+      });
+      chipHazir(s, 1050); } },
+  { id: 'D', name: 'Kelime kelime', desc: 'Soru metni kelime kelime yükselir (okuma hızına eşlik eder), bitince şıklar topluca damgalanır.', cost: 'kelime × 45 ms', async run(s) {
+      const p = page(1, 4, { words: true }); s.append(p);
+      anim(p.querySelector('.q'), [{ opacity: 0 }, { opacity: 1 }], { duration: 120 });
+      const ws = [...p.querySelectorAll('.w')];
+      ws.forEach((w, i) => anim(w, [{ transform: 'translateY(60%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, delay: 80 + i * 45, easing: OUT }));
+      const after = 80 + ws.length * 45 + 200;
+      stampOptions(p, after, 40); chipHazir(s, after + 300); } },
+].forEach(v => card($('#s2'), v, fresh));
+
+/* 3. Cevaplar gelirken */
+const ORDER = [3, 0, 6, 2, 7, 1, 5, 4], TIMES = [300, 700, 950, 1500, 1900, 2300, 2700, 3200];
+function answering(s) {
+  const p = page(0, 3); s.append(p);
+  const arc = p.querySelector('.arc'); arc.style.stroke = 'var(--accent)';
+  anim(arc, [{ strokeDashoffset: 0 }, { strokeDashoffset: 25 }], { duration: 4000, easing: 'linear' });
+  return { p, slots: [...p.querySelectorAll('.slot')], count: p.querySelector('.count') };
+}
+function fill(slot, i) { slot.classList.add('on'); const m = el('div', 'mark'); m.style.background = `oklch(.6 .15 ${HUES[i]})`; m.style.borderRadius = SHAPES[i % 4]; slot.append(m); return m; }
+function rollCount(count, n, roll) {
+  const old = count.firstChild, nx = el('span', null, `${n} / 8`);
+  if (!roll || reduced) { count.replaceChildren(nx); return; }
+  count.append(nx);
+  anim(old, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-100%)', opacity: 0 }], { duration: 220, easing: OUT }).onfinish = () => old.remove();
+  anim(nx, [{ transform: 'translateY(100%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: OUT });
+}
+async function sequence(stop, each) { let t = 0; for (let k = 0; k < 8; k++) { await wait(TIMES[k] - t); t = TIMES[k]; if (stop()) return; each(ORDER[k], k + 1); } }
+[
+  { id: 'A', name: 'Yuva damgası', current: true, desc: 'Cevaplayan grubun yuvası dolar ve damgalanır; sayaç anında değişir.', cost: 'yuva başına 280 ms', async run(s, { slots, count }, stop) {
+      await sequence(stop, (i, n) => { fill(slots[i], i); anim(slots[i], stampKF(1.25), { duration: 280, easing: THUD }); count.firstChild.textContent = `${n} / 8`; }); } },
+  { id: 'B', name: 'Uçan pul', desc: 'Grubun pulu ekranın altından yay çizerek yuvasına uçar ve tok iner; sayaç kısa bir vuruşla büyür. Ekranda "biri cevapladı" hissi en güçlü olan.', cost: 'pul başına 520 ms', async run(s, { slots, count }, stop) {
+      await sequence(stop, (i, n) => {
+        const m = fill(slots[i], i);
+        const lift = s.clientHeight * .25;
+        anim(m, [{ transform: `translate(0, ${lift}px) scale(.4)`, opacity: 0 }, { transform: `translate(0, ${-lift * .35}px) scale(1.5)`, opacity: 1, offset: .55 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: OUT });
+        anim(slots[i], [{ transform: 'none' }, { transform: 'scale(.88)', offset: .85 }, { transform: 'none' }], { duration: 600, easing: THUD });
+        count.firstChild.textContent = `${n} / 8`; anim(count, [{ transform: 'scale(1.35)' }, { transform: 'none' }], { duration: 220, delay: 420, easing: THUD });
+      }); } },
+  { id: 'C', name: 'Dolan şerit + sayaç', desc: 'Yuva damgalanır, altındaki turuncu şerit ilerler, sayaç rakam rakam yuvarlanır. Herkes cevaplayınca "HEPSİ CEVAPLADI" damgası basılır.', cost: 'yuva + şerit + bitiş damgası', async run(s, { slots, count, p }, stop) {
+      const bar = p.querySelector('.bar'); let prev = 0;
+      await sequence(stop, (i, n) => {
+        fill(slots[i], i); anim(slots[i], stampKF(1.25), { duration: 280, easing: THUD });
+        anim(bar, [{ transform: `scaleX(${prev / 8})` }, { transform: `scaleX(${n / 8})` }], { duration: 300, easing: OUT }); prev = n;
+        rollCount(count, n, true);
+        if (n === 8) { const c = el('div', 'chip', 'Hepsi cevapladı'); c.style.left = '50%'; c.style.bottom = '8%'; c.style.translate = '-50% 0'; s.append(c); anim(c, [{ transform: 'scale(2) rotate(-4deg)', opacity: 0 }, { opacity: 1, offset: .3 }, { transform: 'scale(.95) rotate(-4deg)', offset: .7 }, { transform: 'rotate(-4deg)', opacity: 1 }], { duration: 340, delay: 350, easing: THUD }); const [x, y] = [s.clientWidth / 2, s.clientHeight * .88]; ringAt(s, x, y, s.clientWidth * .12, 600); }
+      }); } },
+  { id: 'D', name: 'Halka dalgası', desc: 'Yuva damgalanır ve her cevapta yuvadan küçük bir halka yayılır; sayaç vuruş yapar. A ile B arasında bir yoğunluk.', cost: 'yuva başına 1 halka', async run(s, { slots, count }, stop) {
+      await sequence(stop, (i, n) => {
+        fill(slots[i], i); anim(slots[i], stampKF(1.25), { duration: 280, easing: THUD });
+        const [x, y] = centerOf(s, slots[i]); if (!reduced) ringAt(s, x, y, slots[i].offsetWidth * 1.2, 200);
+        count.firstChild.textContent = `${n} / 8`; anim(count, [{ transform: 'scale(1.25)' }, { transform: 'none' }], { duration: 200, easing: THUD });
+      }); } },
+].forEach(v => card($('#s3'), v, answering));
+
+/* 4. Süre biterken: 5 → 0, sonra kilit */
+function ending(s) {
+  const p = page(0, 3); s.append(p);
+  const arc = p.querySelector('.arc'); arc.style.stroke = 'var(--accent)'; arc.style.strokeDashoffset = '75';
+  p.querySelectorAll('.slot').forEach((sl, i) => i < 6 && fill(sl, i)); p.querySelector('.count span').textContent = '6 / 8';
+  p.querySelector('.num').textContent = '5';
+  return { p, arc, num: p.querySelector('.num'), ring: p.querySelector('.ring') };
+}
+async function countdown(stop, { arc, num }, each) {
+  for (let sec = 5; sec >= 0; sec--) {
+    if (stop()) return;
+    num.textContent = sec; arc.style.strokeDashoffset = String(100 - sec * 5);
+    each(sec);
+    if (sec > 0) await wait(1000);
+  }
+}
+const lockAll = (p, how) => opts(p).forEach((o, i) => anim(o, how(i), { duration: 360, delay: i * 40, easing: THUD }));
+const lockStamp = (s, p, big) => { const c = el('div', 'chip', 'Süre doldu'); c.style.right = '3%'; c.style.top = '34%'; if (big) { c.style.fontSize = '3cqw'; c.style.borderWidth = '.45cqw'; } s.append(c); anim(c, [{ transform: `scale(${big ? 2.4 : 1.25}) rotate(-4deg)`, opacity: 0 }, { opacity: 1, offset: .3 }, { transform: 'scale(.96) rotate(-4deg)', offset: .7 }, { transform: 'rotate(-4deg)', opacity: 1 }], { duration: big ? 380 : 280, easing: THUD }); return c; };
+[
+  { id: 'A', name: 'Sayaç vuruşu', current: true, desc: 'Son 5 saniyede sayı her saniye hafifçe vurur; süre dolunca "SÜRE DOLDU" damgası, şıklar griye döner.', cost: '160 ms / sn', async run(s, ctx, stop) {
+      await countdown(stop, ctx, sec => { if (sec > 0) anim(ctx.num, [{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 160, easing: THUD }); });
+      if (stop()) return; lockStamp(s, ctx.p, false);
+      opts(ctx.p).forEach(o => { o.style.background = 'var(--paper2)'; o.style.color = 'var(--muted)'; o.style.borderColor = 'var(--line)'; o.style.boxShadow = 'none'; }); } },
+  { id: 'B', name: 'Nabız', desc: 'Son 5 saniyede halka her saniye bir nabız gibi atar (kalınlaşır, küçük halka dalgası); süre dolunca halka tok vurur, şıklar sırayla aşağı oturup kilitlenir.', cost: '1 halka / sn', async run(s, ctx, stop) {
+      await countdown(stop, ctx, sec => {
+        if (sec === 0) return;
+        anim(ctx.ring, [{ transform: 'scale(1.1)' }, { transform: 'none' }], { duration: 260, easing: THUD });
+        const [x, y] = centerOf(s, ctx.ring); if (!reduced) ringAt(s, x, y, ctx.ring.offsetWidth, 0, 'var(--accent)');
+      });
+      if (stop()) return; anim(ctx.ring, [{ transform: 'scale(1.2)' }, { transform: 'scale(.95)', offset: .6 }, { transform: 'none' }], { duration: 380, easing: THUD });
+      lockAll(ctx.p, () => [{ transform: 'none' }, { transform: 'translateY(.6cqw)', background: 'var(--paper2)', color: 'var(--muted)', borderColor: 'var(--line)', boxShadow: '0 0 0 0 var(--ink)' }]);
+      lockStamp(s, ctx.p, false); } },
+  { id: 'C', name: 'Büyük kilit', desc: 'Son 3 saniyede rakam ekranın ortasında dev boyutta belirip söner; süre dolunca dev "SÜRE DOLDU" damgası basılır, tahta sarsılır, şıklar kilitlenir.', cost: 'dev rakam + sarsıntı', async run(s, ctx, stop) {
+      await countdown(stop, ctx, sec => {
+        if (sec === 0 || sec > 3 || reduced) return;
+        const big = el('div', 'bignum', `<b style="color:var(--accent);opacity:.9">${sec}</b>`); s.append(big);
+        anim(big.firstChild, [{ transform: 'scale(1.4)', opacity: 0 }, { opacity: .85, offset: .2 }, { transform: 'scale(1)', opacity: .85, offset: .5 }, { transform: 'scale(.9)', opacity: 0 }], { duration: 900, easing: OUT }).onfinish = () => big.remove();
+      });
+      if (stop()) return;
+      opts(ctx.p).forEach(o => { o.style.background = 'var(--paper2)'; o.style.color = 'var(--muted)'; o.style.borderColor = 'var(--line)'; o.style.boxShadow = 'none'; });
+      const c = lockStamp(s, ctx.p, true); c.style.right = 'auto'; c.style.left = '50%'; c.style.top = '50%'; c.style.translate = '-50% -50%';
+      anim(ctx.p, [{ transform: 'none' }, { transform: 'translate(-.4cqw,.25cqw)' }, { transform: 'translate(.4cqw,-.25cqw)' }, { transform: 'translate(-.25cqw,.1cqw)' }, { transform: 'none' }], { duration: 240, delay: 260, easing: 'linear' });
+      await wait(900); if (stop()) return;
+      anim(c, [{ transform: 'rotate(-4deg)', opacity: 1 }, { transform: 'translateY(-1cqw) scale(.6) rotate(-4deg)', opacity: 0 }], { duration: 300, easing: INOUT });
+      lockStamp(s, ctx.p, false); } },
+].forEach(v => card($('#s4'), v, ending));
+
+$('#all').onclick = () => document.querySelectorAll('.card').forEach(c => c._play());
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -8,7 +8,7 @@ import { createI18n } from '@/i18n'
 import { Board } from './Board'
 import { displayScreenOf } from './derive'
 import { DisplayView } from './DisplayView'
-import { state, team } from './fixtures'
+import { question, state, team } from './fixtures'
 import { detectSlots, snapshotOf } from './soundSlots'
 
 function mockReduced(reduced: boolean): void {
@@ -100,6 +100,65 @@ describe('azaltılmış hareket', () => {
     mockReduced(false)
     const { container } = renderView(state({ status: 'finished', teams: ranked(50, 40, 30), stage: { is_last: true } }))
     expect(container.innerHTML).toContain('d-stamp')
+  })
+})
+
+describe('soru geçişi töreni', () => {
+  const view = (s: DisplayState) => (
+    <I18nextProvider i18n={createI18n()}>
+      <DisplayView state={s} connected receivedAt={Date.now()} />
+    </I18nextProvider>
+  )
+
+  it('yeni soruda kart önce puan tablosunu örter, sonra soru çizilir ve şıklar dağıtılır', () => {
+    mockReduced(false)
+    vi.useFakeTimers()
+    // jsdom'da Web Animations yok; tören yalnız destekleyen tarayıcıda oynar.
+    Element.prototype.animate = vi.fn() as never
+    try {
+      const { rerender } = render(view(state({ status: 'scoreboard', teams: ranked(30, 20) })))
+      rerender(view(state({ status: 'question_shown', teams: ranked(30, 20), question: question({ sq_id: 'sq-yeni' }) })))
+      expect(screen.getByTestId('question-intro')).toHaveTextContent('7')
+      expect(screen.getByTestId('board')).toBeInTheDocument()
+      act(() => {
+        vi.advanceTimersByTime(700)
+      })
+      expect(screen.queryByTestId('board')).toBeNull()
+      const first = document.querySelector<HTMLElement>('[data-option-id]')
+      expect(first?.className).toContain('d-deal')
+      expect(first?.style.animationDelay).toBe('2000ms')
+      act(() => {
+        vi.advanceTimersByTime(2000)
+      })
+      expect(screen.queryByTestId('question-intro')).toBeNull()
+    } finally {
+      delete (Element.prototype as { animate?: unknown }).animate
+      vi.useRealTimers()
+    }
+  })
+
+  it('ilk çizimde (yeniden bağlanma) tören yok', () => {
+    mockReduced(false)
+    Element.prototype.animate = vi.fn() as never
+    try {
+      render(view(state({ status: 'question_shown', question: question({ sq_id: 'sq-yeni' }) })))
+      expect(screen.queryByTestId('question-intro')).toBeNull()
+    } finally {
+      delete (Element.prototype as { animate?: unknown }).animate
+    }
+  })
+
+  it('azaltılmış harekette tören yok', () => {
+    mockReduced(true)
+    Element.prototype.animate = vi.fn() as never
+    try {
+      const { rerender } = render(view(state({ status: 'scoreboard', teams: ranked(30, 20) })))
+      rerender(view(state({ status: 'question_shown', teams: ranked(30, 20), question: question({ sq_id: 'sq-yeni' }) })))
+      expect(screen.queryByTestId('question-intro')).toBeNull()
+      expect(document.querySelector('[data-option-id]')).not.toBeNull()
+    } finally {
+      delete (Element.prototype as { animate?: unknown }).animate
+    }
   })
 })
 

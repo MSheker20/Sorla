@@ -61,10 +61,22 @@ export function TimerRing({ status, sqId, remainingMs, timeLimitMs = null, recei
   const label =
     ready || seconds === null ? t('timer.ready') : t(paused ? 'timer.paused' : 'timer.remaining', { count: seconds })
   const activeTicks = closing && seconds !== null ? Math.min(TICK_COUNT, seconds) : 0
+  // Nabız (DESIGN §6): son 5 sn her saniye halka atar; süre dolup kilitlenince bir kez tok vurur. Anahtar değişince yeniden oynar.
+  const timeUp = status === 'locked' && (remainingMs === null || remainingMs <= 0)
+  const beat = reduced ? null : closing && seconds !== null && seconds > 0 ? `s${String(seconds)}` : timeUp ? 'locked' : null
 
   return (
     <div role="img" aria-label={label} className={`relative size-[20rem] shrink-0 ${tone}`}>
-      <svg viewBox="0 0 100 100" className="size-full -rotate-90" focusable="false" aria-hidden="true">
+      {beat !== null && beat !== 'locked' && (
+        <span key={`w${beat}`} aria-hidden="true" className="d-pulse-wave absolute inset-0 rounded-full border-[length:var(--bw-3)] border-current" />
+      )}
+      <svg
+        key={beat ?? 'steady'}
+        viewBox="0 0 100 100"
+        className={`size-full -rotate-90 ${beat === null ? '' : beat === 'locked' ? 'd-lock-thud' : 'd-pulse'}`}
+        focusable="false"
+        aria-hidden="true"
+      >
         <circle cx="50" cy="50" r={RADIUS} fill="none" strokeWidth={strokeWidth} className="stroke-line" />
         <circle
           cx="50"
