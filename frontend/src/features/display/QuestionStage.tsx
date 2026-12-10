@@ -63,8 +63,11 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
   const crowded = questionLen > 160 && longestOption > 90
   const tier = textTier(questionLen, hasPassage ? [60, 110, 180] : [90, 160, 260])
   const questionSize = QUESTION_TIER[crowded ? Math.min(tier + 1, 4) : tier] ?? QUESTION_TIER[0]
-  // Uzun soruda halka küçülür; yazıya genişlik kalır.
-  const compactRing = questionLen > 160 || (question.image_url !== undefined && question.image_url !== '')
+  const hasImage = question.image_url !== undefined && question.image_url !== ''
+  // below: soru tam genişlik üstte, görsel altında; side (varsayılan): görsel sorunun yanında.
+  const imageBelow = hasImage && question.image_layout === 'below'
+  // Uzun soruda ya da yanda görsel varken halka küçülür; yazıya genişlik kalır.
+  const compactRing = questionLen > 160 || (hasImage && !imageBelow)
   const stamp = lockStamp(status, session.remaining_ms)
 
   return (
@@ -101,9 +104,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
                   {question.text.text}
                 </h1>
               </div>
-              {question.image_url !== undefined && question.image_url !== '' && (
-                <QuestionImage url={question.image_url} />
-              )}
+              {hasImage && !imageBelow && <QuestionImage url={question.image_url ?? ''} />}
               {!hasPassage && (
                 <div className="flex flex-col items-center gap-3">
                   {compactRing ? (
@@ -132,6 +133,8 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
               )}
             </div>
 
+            {imageBelow && <QuestionImage url={question.image_url ?? ''} below />}
+
             {hasPassage && (
               <div className="flex shrink-0 items-center gap-6">
                 <div className="origin-left scale-[0.5]" style={{ width: '10rem', height: '10rem' }}>
@@ -156,7 +159,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
               counts={counts}
               totalPicks={totalPicks}
               singleColumn={hasPassage}
-              hasImage={question.image_url !== undefined && question.image_url !== ''}
+              hasImage={hasImage}
               lang={i18n.language}
               enterDelay={enterDelay}
             />
@@ -229,12 +232,14 @@ function StatusChips({
   return null
 }
 
-function QuestionImage({ url }: { url: string }): JSX.Element {
+function QuestionImage({ url, below = false }: { url: string; below?: boolean }): JSX.Element {
   const { t } = useTranslation('display')
   const [failed, setFailed] = useState(false)
+  // below: sorunun altında tam genişlik şerit; yükseklik şıklara yer bırakır.
+  const size = below ? 'h-[24rem] max-h-[32vh] w-full' : 'h-[27rem] max-h-[40vh] w-[36rem] max-w-[40vw]'
   return (
-    <div data-testid="question-image"
-      className="flex h-[27rem] max-h-[40vh] w-[36rem] max-w-[40vw] shrink-0 items-center justify-center overflow-hidden rounded-2 border-[length:var(--bw-2)] border-ink bg-paper-2 shadow-(--shadow-stamp)">
+    <div data-testid="question-image" data-layout={below ? 'below' : 'side'}
+      className={`flex ${size} shrink-0 items-center justify-center overflow-hidden rounded-2 border-[length:var(--bw-2)] border-ink bg-paper-2 shadow-(--shadow-stamp)`}>
       {failed ? (
         <span className="d-slot flex size-full items-center justify-center p-4 text-center font-mono text-d-meta text-ink-muted">
           {t('image_failed')}

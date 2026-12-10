@@ -1085,7 +1085,7 @@
   "question_shown": [
    "question",
    "question.audio_url",
-   "question.image_url",
+   "question.image_url", "question.image_layout",
    "question.options",
    "question.options[].audio_url",
    "question.options[].id",
@@ -1147,7 +1147,7 @@
   "answering": [
    "question",
    "question.audio_url",
-   "question.image_url",
+   "question.image_url", "question.image_layout",
    "question.options",
    "question.options[].audio_url",
    "question.options[].id",
@@ -1210,7 +1210,7 @@
   "paused": [
    "question",
    "question.audio_url",
-   "question.image_url",
+   "question.image_url", "question.image_layout",
    "question.options",
    "question.options[].audio_url",
    "question.options[].id",
@@ -1273,7 +1273,7 @@
   "locked": [
    "question",
    "question.audio_url",
-   "question.image_url",
+   "question.image_url", "question.image_layout",
    "question.options",
    "question.options[].audio_url",
    "question.options[].id",
@@ -1342,7 +1342,7 @@
    "question.explanation",
    "question.explanation.locale",
    "question.explanation.text",
-   "question.image_url",
+   "question.image_url", "question.image_layout",
    "question.options",
    "question.options[].audio_url",
    "question.options[].id",

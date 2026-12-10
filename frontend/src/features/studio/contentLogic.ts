@@ -1,4 +1,4 @@
-import type { AnswerMode, Locale, Question, QuestionInput, QuizTeam, StagePlanInput, TeamInput, TeamPatchInput } from '@/api/types'
+import type { AnswerMode, ImageLayout, Locale, Question, QuestionInput, QuizTeam, StagePlanInput, TeamInput, TeamPatchInput } from '@/api/types'
 import { TEAM_SHAPES } from '@/components/team/shapes'
 
 import { pick, runeCount } from './studioLogic'
@@ -205,6 +205,7 @@ export interface QuestionFormValues {
   correctKey: string
   audioAssetId: string | null
   imageAssetId: string | null
+  imageLayout: ImageLayout
 }
 
 let optionSeq = 0
@@ -228,6 +229,7 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
       correctKey: options[0]?.key ?? '',
       audioAssetId: null,
       imageAssetId: null,
+      imageLayout: 'side',
     }
   }
   const options = [...q.options].sort((a, b) => a.position - b.position)
@@ -242,6 +244,7 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
     correctKey: options.find((o) => o.is_correct)?.id ?? '',
     audioAssetId: q.audio_asset_id,
     imageAssetId: q.image_asset_id,
+    imageLayout: q.image_layout ?? 'side',
   }
 }
 
@@ -277,6 +280,7 @@ export function questionPayload(v: QuestionFormValues, locales: readonly Locale[
     answer_mode: v.answerMode === '' ? null : v.answerMode,
     audio_asset_id: v.audioAssetId,
     image_asset_id: v.imageAssetId,
+    image_layout: v.imageLayout,
     options: v.options.map((o) => {
       const opt: QuestionInput['options'][number] = {
         text: pick(o.text, locales),

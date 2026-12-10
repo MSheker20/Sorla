@@ -183,6 +183,8 @@ export interface DisplayQuestion {
   text: Text
   passage?: Text
   image_url?: string
+  /** Görselin yeri; yoksa side. */
+  image_layout?: ImageLayout
   audio_url?: string
   options: DisplayOption[]
   /** Yalnızca revealed. */
@@ -625,10 +627,14 @@ export interface Question {
   answer_mode: AnswerMode | null
   audio_asset_id: Uuid | null
   image_asset_id: Uuid | null
+  image_layout: ImageLayout
   options: QuestionOption[]
   created_at: Timestamp
   updated_at: Timestamp
 }
+
+/** Display'de soru görselinin yeri: sorunun yanında ya da soru tam genişlik üstte, görsel altta. */
+export type ImageLayout = 'side' | 'below'
 
 export interface QuestionOptionInput {
   id?: Uuid
@@ -648,6 +654,7 @@ export interface QuestionInput {
   answer_mode?: AnswerMode | null
   audio_asset_id?: Uuid | null
   image_asset_id?: Uuid | null
+  image_layout?: ImageLayout
   options: QuestionOptionInput[]
   /** Yalnız POST: verilirse o sorunun hemen arkasına eklenir. */
   after_question_id?: Uuid

@@ -265,8 +265,10 @@ type Question struct {
 	AnswerMode   *string       `gorm:"type:varchar(8)"`
 	AudioAssetID *uuid.UUID    `gorm:"type:uuid"`
 	ImageAssetID *uuid.UUID    `gorm:"type:uuid"`
-	CreatedAt    time.Time     `gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedAt    time.Time     `gorm:"type:timestamptz;not null;default:now()"`
+	// ImageLayout display'de görselin yeri: side (sorunun yanında) | below (soru üstte, görsel altta).
+	ImageLayout string    `gorm:"type:varchar(8);not null;default:side"`
+	CreatedAt   time.Time `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt   time.Time `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 // Option şıktır (PC §3.9). IsCorrect JSON'a asla doğrudan çıkmaz (PC §5).
@@ -297,6 +299,7 @@ type GameQuestion struct {
 	AnswerMode       *string       `gorm:"type:varchar(8)"`
 	AudioAssetID     *uuid.UUID    `gorm:"type:uuid"`
 	ImageAssetID     *uuid.UUID    `gorm:"type:uuid"`
+	ImageLayout      string        `gorm:"type:varchar(8);not null;default:side"`
 	CreatedAt        time.Time     `gorm:"type:timestamptz;not null;default:now()"`
 }
 

@@ -287,14 +287,34 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
-          <MediaPicker
-            kind="image"
-            label={t('question.image')}
-            value={values.imageAssetId}
-            onChange={(id) => {
-              patch({ imageAssetId: id })
-            }}
-          />
+          <div className="flex flex-col gap-3">
+            <MediaPicker
+              kind="image"
+              label={t('question.image')}
+              value={values.imageAssetId}
+              onChange={(id) => {
+                patch({ imageAssetId: id })
+              }}
+            />
+            {values.imageAssetId !== null && (
+              <div className="flex flex-col gap-2">
+                <label htmlFor={`${uid}-layout`} className={labelCls}>
+                  {t('question.image_layout')}
+                </label>
+                <select
+                  id={`${uid}-layout`}
+                  className={inputCls}
+                  value={values.imageLayout}
+                  onChange={(e) => {
+                    patch({ imageLayout: e.target.value === 'below' ? 'below' : 'side' })
+                  }}
+                >
+                  <option value="side">{t('question.image_layout_side')}</option>
+                  <option value="below">{t('question.image_layout_below')}</option>
+                </select>
+              </div>
+            )}
+          </div>
           <MediaPicker
             kind="audio"
             label={t('question.audio')}

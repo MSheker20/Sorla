@@ -119,6 +119,7 @@ export function makeQuestion(id: string, text: string, over: Partial<Question> =
     answer_mode: null,
     audio_asset_id: null,
     image_asset_id: null,
+    image_layout: 'side',
     options: [
       { id: 'o1', position: 0, text: { tr: 'İstanbul' }, is_correct: false, audio_asset_id: null },
       { id: 'o2', position: 1, text: { tr: 'Edirne' }, is_correct: true, audio_asset_id: 'aud-1' },
