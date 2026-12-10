@@ -185,6 +185,7 @@ type questionDTO struct {
 	AnswerMode   *string              `json:"answer_mode"`
 	AudioAssetID *uuid.UUID           `json:"audio_asset_id"`
 	ImageAssetID *uuid.UUID           `json:"image_asset_id"`
+	ImageLayout  string               `json:"image_layout"`
 	Options      []optionDTO          `json:"options"`
 	CreatedAt    time.Time            `json:"created_at"`
 	UpdatedAt    time.Time            `json:"updated_at"`
@@ -198,7 +199,7 @@ func toQuestionDTO(v services.QuestionView) questionDTO {
 	}
 	return questionDTO{ID: q.ID, QuizID: q.QuizID, Position: q.Position, Type: q.Type, Text: q.Text, Passage: q.Passage,
 		Explanation: q.Explanation, TimeLimitSec: q.TimeLimitSec, Points: q.Points, AnswerMode: q.AnswerMode,
-		AudioAssetID: q.AudioAssetID, ImageAssetID: q.ImageAssetID, Options: opts,
+		AudioAssetID: q.AudioAssetID, ImageAssetID: q.ImageAssetID, ImageLayout: q.ImageLayout, Options: opts,
 		CreatedAt: q.CreatedAt.UTC(), UpdatedAt: q.UpdatedAt.UTC()}
 }
 

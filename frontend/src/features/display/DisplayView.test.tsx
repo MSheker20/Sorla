@@ -147,6 +147,18 @@ describe('soru durumları', () => {
     expect(container.querySelector<HTMLElement>('ul.d-options')?.style.getPropertyValue('--d-opt-row')).toBe('9.5rem')
   })
 
+  it('image_layout=below: görsel sorunun altında tam genişlik, soru kutusu satırda tek', () => {
+    renderView(
+      state({ status: 'question_shown', question: question({ image_url: '/uploads/logo.png', image_layout: 'below' }) }),
+    )
+    const box = screen.getByTestId('question-image')
+    expect(box.dataset.layout).toBe('below')
+    expect(box.className).toContain('w-full')
+    // Görsel başlık satırında değil, onun kardeşi olarak altta durur.
+    const headingRow = screen.getByRole('heading', { level: 1 }).closest('.flex.shrink-0.items-start')
+    expect(headingRow?.contains(box)).toBe(false)
+  })
+
   it('görsel yüklenemezse yer tutucu gösterir, soru etkilenmez', async () => {
     const { container } = renderView(
       state({ status: 'question_shown', question: question({ image_url: '/uploads/x.png' }) }),

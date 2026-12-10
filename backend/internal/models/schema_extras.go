@@ -210,6 +210,7 @@ func schemaExtras() []string {
 		check("questions", "time_limit_sec", "time_limit_sec BETWEEN 5 AND 300"),
 		check("questions", "points", "points BETWEEN 1 AND 10000"),
 		check("questions", "answer_mode", "answer_mode IS NULL OR "+inList("answer_mode", modes...)),
+		check("questions", "image_layout", inList("image_layout", "side", "below")),
 
 		// --- options
 		fk("options", "question_id", "questions", "CASCADE"),
@@ -227,6 +228,7 @@ func schemaExtras() []string {
 		`CREATE UNIQUE INDEX IF NOT EXISTS game_questions_stage_position_key ON game_questions (stage_id, position)`,
 		check("game_questions", "type", inList("type", "multiple_choice")),
 		check("game_questions", "answer_mode", "answer_mode IS NULL OR "+inList("answer_mode", modes...)),
+		check("game_questions", "image_layout", inList("image_layout", "side", "below")),
 
 		// --- game_options
 		fk("game_options", "game_question_id", "game_questions", "CASCADE"),

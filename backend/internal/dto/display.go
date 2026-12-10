@@ -49,6 +49,7 @@ type DisplayQuestion struct {
 	Text            Text            `json:"text"`
 	Passage         *Text           `json:"passage,omitempty"`
 	ImageURL        string          `json:"image_url,omitempty"`
+	ImageLayout     string          `json:"image_layout,omitempty"`
 	AudioURL        string          `json:"audio_url,omitempty"`
 	Options         []DisplayOption `json:"options"`
 	CorrectOptionID *uuid.UUID      `json:"correct_option_id,omitempty"`
@@ -173,6 +174,9 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 	dq := &DisplayQuestion{SQID: q.SQID, Ordinal: v.Ordinal, Total: v.TotalQuestions, Text: fromResolved(q.Text),
 		Passage: fromResolvedPtr(q.Passage), ImageURL: mediaURL(in.Media, q.ImageAssetID),
 		AudioURL: mediaURL(in.Media, q.AudioAssetID), Options: []DisplayOption{}}
+	if dq.ImageURL != "" {
+		dq.ImageLayout = q.ImageLayout // yalnız görsel varken anlamlı
+	}
 	for _, o := range q.Options {
 		dq.Options = append(dq.Options, DisplayOption{ID: o.ID, Label: optionLabel(o.Position), Text: fromResolved(o.Text),
 			AudioURL: mediaURL(in.Media, o.AudioAssetID)})

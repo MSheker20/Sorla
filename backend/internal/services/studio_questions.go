@@ -42,6 +42,7 @@ type QuestionInput struct {
 	AnswerMode   *string              `json:"answer_mode"`
 	AudioAssetID *uuid.UUID           `json:"audio_asset_id"`
 	ImageAssetID *uuid.UUID           `json:"image_asset_id"`
+	ImageLayout  string               `json:"image_layout"` // boş = side
 	Options      []OptionInput        `json:"options"`
 	// AfterQuestionID verilirse (yalnız POST) yeni soru o sorunun hemen arkasına eklenir.
 	AfterQuestionID *uuid.UUID `json:"after_question_id"`
@@ -109,6 +110,13 @@ func buildQuestion(r *repository.Repo, c *models.Quiz, in QuestionInput, existin
 	if in.AnswerMode != nil && !validAnswerMode(*in.AnswerMode) {
 		return nil, ErrValidation
 	}
+	layout := in.ImageLayout
+	if layout == "" {
+		layout = "side"
+	}
+	if layout != "side" && layout != "below" {
+		return nil, ErrValidation
+	}
 	opts := make([]OptionInput, len(in.Options))
 	seen := map[uuid.UUID]bool{}
 	checks := []assetCheck{{in.AudioAssetID, "audio"}, {in.ImageAssetID, "image"}}
@@ -133,6 +141,7 @@ func buildQuestion(r *repository.Repo, c *models.Quiz, in QuestionInput, existin
 		"type": typ, "text": text, "passage": passage, "explanation": expl,
 		"time_limit_sec": int16(limit), "points": pts, "answer_mode": in.AnswerMode,
 		"audio_asset_id": in.AudioAssetID, "image_asset_id": in.ImageAssetID,
+		"image_layout": layout,
 	}}, nil
 }
 
@@ -147,6 +156,7 @@ func questionFromFields(quizID uuid.UUID, pos int16, f map[string]any) models.Qu
 	q.AnswerMode = f["answer_mode"].(*string)
 	q.AudioAssetID = f["audio_asset_id"].(*uuid.UUID)
 	q.ImageAssetID = f["image_asset_id"].(*uuid.UUID)
+	q.ImageLayout = f["image_layout"].(string)
 	return q
 }
 
@@ -424,7 +434,7 @@ func (s *Studio) DuplicateQuestion(ctx context.Context, id uuid.UUID) (*Question
 		now := s.clock.Now()
 		cp := models.Question{QuizID: quiz.ID, Position: pos, Type: src.Type, Text: src.Text, Passage: src.Passage,
 			Explanation: src.Explanation, TimeLimitSec: src.TimeLimitSec, Points: src.Points, AnswerMode: src.AnswerMode,
-			AudioAssetID: src.AudioAssetID, ImageAssetID: src.ImageAssetID}
+			AudioAssetID: src.AudioAssetID, ImageAssetID: src.ImageAssetID, ImageLayout: src.ImageLayout}
 		if err := r.CreateQuestion(&cp); err != nil {
 			return fmt.Errorf("duplicate question: %w", err)
 		}

@@ -74,6 +74,7 @@ type PublicQuestion struct {
 	Text           ResolvedText   `json:"text"`
 	Passage        *ResolvedText  `json:"passage,omitempty"`
 	ImageAssetID   *uuid.UUID     `json:"image_asset_id,omitempty"`
+	ImageLayout    string         `json:"image_layout,omitempty"`
 	AudioAssetID   *uuid.UUID     `json:"audio_asset_id,omitempty"` // yalnızca display (S25)
 	Options        []PublicOption `json:"options"`
 	Reveal         *PublicReveal  `json:"reveal,omitempty"`
@@ -328,7 +329,7 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 	if display {
 		pq.Text = resolve(q.Text, locale, comp.DefaultLocale)
 		pq.Passage = resolvePtr(q.Passage, locale, comp.DefaultLocale)
-		pq.ImageAssetID, pq.AudioAssetID = q.ImageAssetID, q.AudioAssetID
+		pq.ImageAssetID, pq.AudioAssetID, pq.ImageLayout = q.ImageAssetID, q.AudioAssetID, q.ImageLayout
 	}
 	for _, o := range opts {
 		po := PublicOption{ID: o.ID, Position: o.Position}
