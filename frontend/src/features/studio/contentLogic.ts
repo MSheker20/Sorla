@@ -244,7 +244,7 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
     correctKey: options.find((o) => o.is_correct)?.id ?? '',
     audioAssetId: q.audio_asset_id,
     imageAssetId: q.image_asset_id,
-    imageLayout: q.image_layout ?? 'side',
+    imageLayout: q.image_layout,
   }
 }
 
