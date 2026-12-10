@@ -33,7 +33,7 @@ export default function LandingPage(): JSX.Element {
         </nav>
       </main>
       <footer className="px-5 pb-5 text-center">
-        <Signature className="text-sm" />
+        <Signature className="text-sm" withSource />
       </footer>
     </div>
   )

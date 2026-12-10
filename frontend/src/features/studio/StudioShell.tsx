@@ -84,7 +84,7 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
             <button type="button" className={btnSecondary} onClick={onLogout}>
               {t('topbar.logout')}
             </button>
-            <Signature className="text-xs" />
+            <Signature className="text-xs" withSource />
             <p className="hidden text-xs text-ink-muted lg:block">
               <kbd className="rounded-1 border-(length:--bw-2) border-ink px-1 font-mono">?</kbd> {t('nav.shortcuts_hint')}
             </p>

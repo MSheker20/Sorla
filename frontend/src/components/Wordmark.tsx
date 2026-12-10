@@ -1,7 +1,11 @@
 import type { JSX } from 'react'
+import { useTranslation } from 'react-i18next'
 
 /** Yapımcı imzası; marka gibi çevrilmez (DESIGN §9.3). */
 export const SIGNATURE = 'by MSheker'
+
+/** Açık kaynak deposu (AGPL-3.0). */
+export const REPO_URL = 'https://github.com/MSheker20/Sorla'
 
 /**
  * Sorla wordmark'ı (DESIGN §9.1, "D3 · Düğme"): kelimenin tamamı basılmaya hazır bir cevap düğmesi,
@@ -32,7 +36,21 @@ export function Wordmark({ className = '' }: { className?: string }): JSX.Elemen
   )
 }
 
-/** "by MSheker" imza satırı: sessiz mono etiket. */
-export function Signature({ className = '' }: { className?: string }): JSX.Element {
-  return <span className={`font-mono text-ink-muted ${className}`}>{SIGNATURE}</span>
+/** "by MSheker" imza satırı ve istenirse kaynak kodu bağlantısı: sessiz mono etiket. */
+export function Signature({ className = '', withSource = false }: { className?: string; withSource?: boolean }): JSX.Element {
+  const { t } = useTranslation()
+  return (
+    <span className={`font-mono text-ink-muted ${className}`}>
+      {SIGNATURE}
+      {withSource && (
+        <>
+          {' · '}
+          <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-ink">
+            {t('source_code', { ns: 'common' })}
+            <span aria-hidden="true"> ↗</span>
+          </a>
+        </>
+      )}
+    </span>
+  )
 }
