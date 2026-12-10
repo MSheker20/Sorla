@@ -44,7 +44,7 @@ describe('lobi ve boş durum', () => {
     )
     expect(screen.getByRole('heading', { level: 1, name: 'Katılmak için' })).toBeInTheDocument()
     expect(screen.getByText('2 / 3 grup bağlandı')).toBeInTheDocument()
-    expect(screen.getAllByText(`${window.location.host}/play`)).toHaveLength(2) // büyük adres + QR kartı altyazısı
+    expect(screen.getAllByText(`${window.location.host}/play`)).toHaveLength(1) // büyük adres; QR altyazısı tekrar etmez
     const slots = within(screen.getByRole('list', { name: 'Gruplar' })).getAllByRole('listitem')
     expect(slots.map((li) => li.dataset.connected)).toEqual(['true', 'false', 'true'])
   })

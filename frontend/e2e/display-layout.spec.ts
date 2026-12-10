@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { API, adminToken, bearer, createQuiz, createTeams, hostAct, newScreen, openGame, png, readEnvelope, uniq, uploadImage } from './helpers.ts'
+import { API, adminToken, bearer, createQuiz, createTeams, hostAct, newScreen, openGame, png, readEnvelope, setupGame, uniq, uploadImage } from './helpers.ts'
 
 // ROADMAP Faz 4.5 kabul: display düzeni 1080p ve 4K'da aynı oranda; dikey, yatay ve çok küçük görsel taşmaz.
 
@@ -97,6 +97,38 @@ test('display düzeni: QR kartı oranı ve görsel kutusu 1080p/4K', async ({ br
     for (const sz of sizes) {
       expect(Math.abs(sz.width - (first?.width ?? 0))).toBeLessThan(2)
       expect(Math.abs(sz.height - (first?.height ?? 0))).toBeLessThan(2)
+    }
+  } finally {
+    await ctx.close()
+  }
+})
+
+test('display lobisi: hazır gruplar + çok etap ekrana sığar (BACKLOG P2 2026-12-06)', async ({ browser, request }) => {
+  const game = await setupGame(request, {
+    questions: 4,
+    mode: 'teams',
+    teams: ['Etap A', 'Etap B', 'Etap C', 'Etap D'],
+    stages: [
+      { title: { en: 'Heats' }, question_count: 2, advance_count: 2, carry_points: false, scoring_rule: 'fixed' },
+      { title: { en: 'Final' }, question_count: 2, advance_count: null, carry_points: false, scoring_rule: 'fixed' },
+    ],
+  })
+  const ticket = await readEnvelope<{ display_url: string }>(
+    await request.post(`${API}/host/display-tickets`, { headers: bearer(game.hostToken), data: {} }),
+  )
+  const ctx = await newScreen(browser, { viewport: { width: 1920, height: 1080 } })
+  const display = await ctx.newPage()
+  try {
+    await display.goto(ticket.body.data?.display_url ?? '')
+    await expect(display.getByTestId('stage-intro')).toBeVisible()
+    for (const s of [...SIZES, { name: '2000×1120', width: 2000, height: 1120 }]) {
+      await display.setViewportSize({ width: s.width, height: s.height })
+      await expect(display.getByTestId('qr-card')).toBeVisible()
+      const qr = await box(display, 'qr-card')
+      // QR kartı alttan kesilmez; altında güvenli alan payı kalır.
+      expect(qr.y + qr.height, `${s.name} QR kartı alt kenarı`).toBeLessThanOrEqual(s.height * 0.95)
+      const intro = await box(display, 'stage-intro')
+      expect(intro.y, `${s.name} etap başlığı üstte görünür`).toBeGreaterThanOrEqual(0)
     }
   } finally {
     await ctx.close()

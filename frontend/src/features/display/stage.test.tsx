@@ -76,14 +76,14 @@ describe('halka oranı time_limit_ms ile', () => {
     const { container } = renderView(
       state({ status: 'answering', remaining_ms: 15_000, time_limit_ms: 30_000, question: question() }),
     )
-    const arc = container.querySelectorAll('circle')[1]
+    const arc = container.querySelector('circle[stroke-dashoffset]')
     const circumference = 2 * Math.PI * 44
     expect(Number(arc?.getAttribute('stroke-dashoffset'))).toBeCloseTo(circumference * 0.5, 1)
   })
 
   it('time_limit_ms yoksa en büyük görülen değere döner (yedek)', () => {
     const { container } = renderView(state({ status: 'answering', remaining_ms: 15_000, question: question() }))
-    const arc = container.querySelectorAll('circle')[1]
+    const arc = container.querySelector('circle[stroke-dashoffset]')
     expect(Number(arc?.getAttribute('stroke-dashoffset'))).toBeCloseTo(0, 1)
   })
 })

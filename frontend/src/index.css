@@ -11,6 +11,16 @@
 
 /* ---------- Yazı tipleri: yalnız latin + latin-ext alt kümeleri (Türkçe tam kapsam) ---------- */
 /* font-display: block — afişte yazı tipi değişimi sıçraması istenmez (DESIGN §3.2). */
+/* Fredoka yalnız Sorla wordmark'ı için (DESIGN §9.1); "sorla" harfleri latin alt kümesinde. */
+@font-face {
+  font-family: 'Fredoka';
+  font-style: normal;
+  font-display: block;
+  font-weight: 700;
+  src: url('@fontsource/fredoka/files/fredoka-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF;
+}
+
 @font-face {
   font-family: 'Archivo Variable';
   font-style: normal;
@@ -140,6 +150,7 @@
     /* Yazı aileleri (DESIGN §3.2) */
     --f-sans: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
     --f-mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --f-logo: 'Fredoka', var(--f-sans);
 
     /* Uygulama yazı ölçeği (host, play, studio) */
     --t-xs: 0.75rem;
@@ -301,6 +312,7 @@
   --font-*: initial;
   --font-sans: var(--f-sans);
   --font-mono: var(--f-mono);
+  --font-logo: var(--f-logo);
 
   --text-*: initial;
   --text-xs: var(--t-xs);

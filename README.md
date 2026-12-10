@@ -216,3 +216,7 @@ ops/                         dağıtım, yedek ve geri yükleme betikleri
 | [DEPLOY.md](docs/DEPLOY.md) | Üretim kurulumu, migration, yedek, hesap yönetimi |
 | [ACCOUNTS.md](docs/ACCOUNTS.md) | Çok hesaplı yapı kararları |
 | [ROADMAP.md](ROADMAP.md) · [DEVLOG.md](docs/DEVLOG.md) | Faz durumu ve geliştirme günlüğü |
+
+## Lisans
+
+Sorla [GNU Affero General Public License v3.0](LICENSE) ile lisanslanmıştır. Değiştirilmiş bir sürümü ağ üzerinden sunan herkes, değişikliklerinin kaynak kodunu da kullanıcılarına açmak zorundadır.

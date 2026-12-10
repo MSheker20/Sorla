@@ -1,5 +1,5 @@
 {
-  "app_name": "Sorla Studio",
+  "section_name": "Studio",
   "skip_to_main": "Skip to main content",
   "topbar": {
     "signed_in_as": "Signed-in admin",
