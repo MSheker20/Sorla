@@ -92,26 +92,71 @@
 }
 
 /*
- * Soru geçişi töreni (DESIGN §6, P-M2). Şerit ve kart tek bir yürüyen şerittir: [çıkış şeridi][kart][giriş şeridi].
- * Giriş şeridi kartı önünde getirir (0–650 ms), kart bekler, çıkış şeridi kartı arkasında götürüp soruyu açar
- * (2000–2700 ms). Yalnız transform; süreler useQuestionIntro ile eş.
+ * Soru geçişi töreni (DESIGN §6, P-M2). Şerit (60vw) soldan sağa süpürür: sol kenarı -60vw → 102vw, ortası
+ * -30vw → 132vw (0–650 ms). Kart yerinde durur; görünen kısmının kenarı şeridin ortasına kilitlidir: maske kabı
+ * şeritle aynı süre ve eğriyle kayar, içi ters kayar (yalnız transform). Numara 650 ms'de damgalanır. İkinci şerit
+ * (2000–2650 ms) aynı yolla kartı siler, altındaki soru açılır. Süreler useQuestionIntro ile eş.
  */
-@keyframes d-intro-track {
-  0% {
-    transform: translateX(-160vw);
-    animation-timing-function: var(--ease-in-out);
+@keyframes d-band {
+  from {
+    transform: translateX(-100%);
   }
-  24%,
-  74% {
-    transform: none;
-    animation-timing-function: var(--ease-in-out);
-  }
-  100% {
-    transform: translateX(160vw);
+  to {
+    transform: translateX(170%);
   }
 }
-.d-intro-track {
-  animation: d-intro-track 2700ms linear both;
+.d-intro-band {
+  transform: translateX(-100%);
+  animation: d-band 650ms var(--ease-in-out) both;
+}
+.d-intro-band-out {
+  animation-delay: 2000ms;
+}
+/* Giriş maskesi: sağ kenarı (100vw + kayma) şeridin ortasında. */
+@keyframes d-wipe-in {
+  from {
+    transform: translateX(-130vw);
+  }
+  to {
+    transform: translateX(32vw);
+  }
+}
+@keyframes d-wipe-in-inner {
+  from {
+    transform: translateX(130vw);
+  }
+  to {
+    transform: translateX(-32vw);
+  }
+}
+.d-wipe-in {
+  animation: d-wipe-in 650ms var(--ease-in-out) both;
+}
+.d-wipe-in-inner {
+  animation: d-wipe-in-inner 650ms var(--ease-in-out) both;
+}
+/* Çıkış maskesi: sol kenarı (0 + kayma) şeridin ortasında; kenarın solunda kart yok, soru görünür. */
+@keyframes d-wipe-out {
+  from {
+    transform: translateX(-30vw);
+  }
+  to {
+    transform: translateX(132vw);
+  }
+}
+@keyframes d-wipe-out-inner {
+  from {
+    transform: translateX(30vw);
+  }
+  to {
+    transform: translateX(-132vw);
+  }
+}
+.d-wipe-out {
+  animation: d-wipe-out 650ms var(--ease-in-out) 2000ms both;
+}
+.d-wipe-out-inner {
+  animation: d-wipe-out-inner 650ms var(--ease-in-out) 2000ms both;
 }
 .d-intro-num {
   animation: d-stamp 380ms var(--ease-thud) 650ms both;
@@ -316,7 +361,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .d-intro-track,
+  .d-intro-band,
+  .d-wipe-in,
+  .d-wipe-in-inner,
+  .d-wipe-out,
+  .d-wipe-out-inner,
   .d-intro-num,
   .d-deal,
   .d-settle,

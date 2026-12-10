@@ -999,7 +999,7 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 | Cevap açılışı: yanlış şıklar | `translateY(1.25rem) rotate(±1.5°)` (geniş display kartında büyük açı sert durur), opaklık → 0.5; şık sırasıyla 60 ms kademe; düşmüş halde kalır | 420 ms, `--ease-thud` |
 | Cevap açılışı: doğru şık | 260 ms sonra yukarı kalkar, hafif aşar: `translateY(0 → -1rem → -0.5rem)`; kalkık halde kalır. Büyütme yok (şık kabı kırpar, kenar sütunda kart kesilir) | 520 ms, `--ease-spring` |
 | Cevap açılışı: çarpma | doğru şıktan `--c-ok` halka dalgası (`scale 0.35 → 2.6`, opaklık → 0) + tahta sarsıntısı (en çok 0.1875 rem, 4 adım) | 560 / 240 ms, ~520 ms gecikmeli |
-| Soru geçişi töreni | şerit (`translateX`) kartı getirir 0–700 ms; numara damgası 650 ms (+ `--c-accent` halka 920 ms); ikinci şerit 2000–2700 ms kartı götürür. Kart ekranı örtene dek sahne önceki ekranı çizer | 2700 ms, `--ease-in-out` |
+| Soru geçişi töreni | şerit (60vw, `translateX`) 0–650 ms süpürür; kart yerinde durur, görünen kenarı şeridin ortasına kilitli silinerek açılır (maske kabı şeritle kayar, içi ters kayar; yalnız transform, içerik kaymaz). Numara damgası 650 ms (+ `--c-accent` halka 920 ms). İkinci şerit 2000–2650 ms aynı yolla kartı siler, soru açılır. Kart ekranı örtene dek sahne önceki ekranı çizer | 2700 ms, `--ease-in-out` |
 | Soru bloğu | yukarıdan iner (`translateY(-16px → 0)` + opaklık), tören varsa sonunda | 420 ms, `--ease-out` |
 | Şık dağıtma | alttan `translateY(160%) rotate(±4.5°)` → yerine, opaklık ilk %25'te; 320 ms + şık başına 90 ms kademe | 620 ms, `--ease-spring` |
 | Süre halkası | `stroke-dashoffset`, sunucu deadline'ından hesaplanan değer, `requestAnimationFrame` ile | `linear`, sürekli |
