@@ -1,4 +1,4 @@
-import { useRef, type JSX } from 'react'
+import { useEffect, useRef, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { DisplayTeam } from '@/api/types'
@@ -7,7 +7,7 @@ import { TeamMark } from '@/components/team/TeamMark'
 import type { ScoreStatus } from './derive'
 import { cutInfo, sortByRank, type CutInfo, type StageInfo } from './derive'
 import { formatDelta, formatNumber } from './format'
-import { useFlip } from './useFlip'
+import { canAnimate, FLIP_ENTRY_DELAY_MS, FLIP_MS, useFlip } from './useFlip'
 import { useReducedMotion } from './useReducedMotion'
 
 interface BoardProps {
@@ -32,7 +32,13 @@ export function Board({ status, teams, rankBefore, stage = null, nextUp = null }
   const reduced = useReducedMotion()
   const listRef = useRef<HTMLDivElement>(null)
   const sorted = sortByRank(teams)
-  useFlip(listRef, sorted.map((team) => team.id).join(','), !reduced)
+  // scoreboard girişinde sıra, soru öncesi sıradan yenisine akar (DESIGN §6).
+  const entering = status === 'scoreboard' && rankBefore.size > 0
+  const beforeOrder = entering
+    ? [...sorted].sort((a, b) => (rankBefore.get(a.id) ?? Infinity) - (rankBefore.get(b.id) ?? Infinity)).map((team) => team.id)
+    : null
+  useFlip(listRef, sorted.map((team) => team.id).join(','), !reduced, beforeOrder)
+  const animate = !reduced && canAnimate()
 
   const double = sorted.length > 10
   const rows = double ? Math.ceil(sorted.length / 2) : Math.max(1, sorted.length)
@@ -86,6 +92,8 @@ export function Board({ status, teams, rankBefore, stage = null, nextUp = null }
               cutAbove={cut !== null && index === cut.above}
               outcome={outcomeOf(cut, index)}
               reduced={reduced}
+              countFrom={animate && entering && team.question_delta !== undefined ? team.total - team.question_delta : null}
+              lead={!reduced && entering && team.rank === 1 && before !== undefined && before > 1}
               inTie={tie !== null && index >= tie.start && index < tie.end}
             />
           )
@@ -120,18 +128,23 @@ interface RowProps {
   reduced: boolean
   /** Kesme noktasında eşit blok içinde: kesikli çerçeve. */
   inTie: boolean
+  /** Toplam bu değerden akarak gelir (scoreboard girişi); null: doğrudan çizilir. */
+  countFrom: number | null
+  /** Bu soruyla liderliğe çıktı: sıra oturunca damga (DESIGN §6). */
+  lead: boolean
 }
 
-function Row({ team, podium, tied, moved, lang, cutAbove, outcome, reduced, inTie }: RowProps): JSX.Element {
+function Row({ team, podium, tied, moved, lang, cutAbove, outcome, reduced, inTie, countFrom, lead }: RowProps): JSX.Element {
   const { t } = useTranslation('display')
   const delta = team.question_delta
+  const total = useCountUp(team.total, countFrom)
   return (
     <div
       data-flip={team.id}
       data-rank={team.rank}
       data-tie={inTie ? 'true' : undefined}
       data-outcome={outcome ?? undefined}
-      className={`${inTie ? 'd-slot bg-paper-2' : 'd-slot-filled'} relative flex min-w-0 items-center gap-5 px-5`}
+      className={`${inTie ? 'd-slot bg-paper-2' : 'd-slot-filled'} ${lead ? 'd-lead ' : ''}relative flex min-w-0 items-center gap-5 px-5`}
       role="group"
       aria-label={team.name.text}
     >
@@ -143,7 +156,7 @@ function Row({ team, podium, tied, moved, lang, cutAbove, outcome, reduced, inTi
         />
       )}
       <span
-        className={`flex size-[4.5rem] shrink-0 items-center justify-center rounded-1 font-mono text-d-meta font-semibold tabular-nums ${podium ? 'border-[length:var(--bw-3)] border-ink' : ''}`}
+        className={`${lead ? 'd-lead-badge ' : ''}flex size-[4.5rem] shrink-0 items-center justify-center rounded-1 font-mono text-d-meta font-semibold tabular-nums ${podium ? 'border-[length:var(--bw-3)] border-ink' : ''}`}
       >
         {formatNumber(team.rank, lang)}
         {tied && <span className="sr-only">{t('board.tied')}</span>}
@@ -170,8 +183,34 @@ function Row({ team, podium, tied, moved, lang, cutAbove, outcome, reduced, inTi
         </span>
       )}
       <span className="min-w-[8rem] shrink-0 text-right font-mono text-d-score leading-none font-semibold tabular-nums">
-        {formatNumber(team.total, lang)}
+        {formatNumber(total, lang)}
       </span>
     </div>
   )
+}
+
+const COUNT_MS = 700
+
+/**
+ * Puan sayacı: ilk çizimde `from` verildiyse toplam ondan akar (ease-out kübik), sıra hareketiyle aynı anda.
+ * Yalnız girişte oynar; sonra gelen değişiklikler (ör. düzeltme) doğrudan yazılır.
+ */
+function useCountUp(to: number, from: number | null): number {
+  const [entry] = useState(() => (from !== null && from !== to ? { from, to } : null))
+  const [value, setValue] = useState<number | null>(entry?.from ?? null)
+  useEffect(() => {
+    if (entry === null) return
+    let frame = 0
+    const start = performance.now() + FLIP_ENTRY_DELAY_MS + (FLIP_MS - COUNT_MS) / 2
+    const tick = (now: number): void => {
+      const k = Math.min(1, Math.max(0, (now - start) / COUNT_MS))
+      setValue(k < 1 ? Math.round(entry.from + (entry.to - entry.from) * (1 - (1 - k) ** 3)) : null)
+      if (k < 1) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => {
+      cancelAnimationFrame(frame)
+    }
+  }, [entry])
+  return value ?? to
 }

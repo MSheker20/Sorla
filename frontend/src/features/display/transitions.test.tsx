@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DisplayState } from '@/api/types'
 import { createI18n } from '@/i18n'
 
+import { Board } from './Board'
 import { displayScreenOf } from './derive'
 import { DisplayView } from './DisplayView'
 import { state, team } from './fixtures'
@@ -99,6 +100,33 @@ describe('azaltılmış hareket', () => {
     mockReduced(false)
     const { container } = renderView(state({ status: 'finished', teams: ranked(50, 40, 30), stage: { is_last: true } }))
     expect(container.innerHTML).toContain('d-stamp')
+  })
+})
+
+describe('yeni lider damgası', () => {
+  const renderBoard = (before: Map<string, number>) =>
+    render(
+      <I18nextProvider i18n={createI18n()}>
+        <Board status="scoreboard" teams={ranked(30, 20)} rankBefore={before} />
+      </I18nextProvider>,
+    )
+  const leaders = () => Array.from(document.querySelectorAll('.d-lead')).map((el) => (el as HTMLElement).dataset.rank)
+
+  it('liderliğe yeni çıkan satır damgalanır; lider değişmediyse damga yok', () => {
+    mockReduced(false)
+    const [first = '', second = ''] = ranked(30, 20).map((t) => t.id)
+    const view = renderBoard(new Map([[first, 2], [second, 1]]))
+    expect(leaders()).toEqual(['1'])
+    view.unmount()
+    renderBoard(new Map([[first, 1], [second, 2]]))
+    expect(leaders()).toEqual([])
+  })
+
+  it('azaltılmış harekette damga yok', () => {
+    mockReduced(true)
+    const [first = '', second = ''] = ranked(30, 20).map((t) => t.id)
+    renderBoard(new Map([[first, 2], [second, 1]]))
+    expect(leaders()).toEqual([])
   })
 })
 

@@ -79,9 +79,16 @@ test('display düzeni: QR kartı oranı ve görsel kutusu 1080p/4K', async ({ br
         await expect(frame).toBeVisible()
         const image = frame.locator('img')
         await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0), { message: `${img.name} yüklendi` }).toBe(true)
-        const f = await box(display, 'question-image')
-        const im = await image.boundingBox()
-        if (im === null) throw new Error('görsel kutusu yok')
+        // Kutu ve görsel aynı karede ölçülür: soru bloğu `d-enter` ile kayarken iki ayrı ölçüm arasında konum değişir.
+        const [f, im] = await frame.evaluate((el) => {
+          const img = el.querySelector('img')
+          if (img === null) throw new Error('görsel kutusu yok')
+          const r = (n: Element) => {
+            const b = n.getBoundingClientRect()
+            return { x: b.x, y: b.y, width: b.width, height: b.height }
+          }
+          return [r(el), r(img)] as const
+        })
         expect(im.x, `${img.name} ${s.name} sol`).toBeGreaterThanOrEqual(f.x - 1)
         expect(im.y, `${img.name} ${s.name} üst`).toBeGreaterThanOrEqual(f.y - 1)
         expect(im.x + im.width, `${img.name} ${s.name} sağ`).toBeLessThanOrEqual(f.x + f.width + 1)

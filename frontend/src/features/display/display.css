@@ -91,6 +91,134 @@
   animation: d-chip var(--dur-base) var(--ease-out) 500ms both;
 }
 
+/*
+ * Cevap açılışı, "zincir tepkimesi" (DESIGN §6, P-M1 prototipi). Son hal sınıfın kendisindedir; keyframe yalnız
+ * oradan gelişi çizer, böylece azaltılmış harekette animasyon kapanınca öğe doğrudan son halinde durur.
+ */
+@keyframes d-fall {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+}
+.d-fall {
+  opacity: 0.5;
+  transform: translateY(1.25rem) rotate(var(--tilt, -1.5deg));
+  animation: d-fall var(--dur-slow) var(--ease-thud) both;
+}
+@keyframes d-rise {
+  0% {
+    transform: none;
+  }
+  55% {
+    transform: translateY(-1rem);
+  }
+}
+.d-rise {
+  /* Büyütme yok: şıkları saran FitToHeight kabı overflow-hidden, kenar sütunda büyüyen kart kırpılır. */
+  transform: translateY(-0.5rem);
+  animation: d-rise 520ms var(--ease-out) 260ms both;
+}
+@keyframes d-ring {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+.d-rise::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12rem;
+  height: 12rem;
+  margin: -6rem 0 0 -6rem;
+  border: var(--bw-3) solid var(--c-ok);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: d-ring 560ms var(--ease-out) 520ms forwards; /* gecikmede görünmesin (temel opaklık 0) */
+}
+@keyframes d-shake {
+  25% {
+    transform: translate(-0.1875rem, 0.125rem);
+  }
+  50% {
+    transform: translate(0.1875rem, -0.125rem);
+  }
+  75% {
+    transform: translate(-0.125rem, 0.0625rem);
+  }
+}
+.d-shake {
+  animation: d-shake 240ms linear 520ms;
+}
+
+/* Yeni lider damgası (DESIGN §6): sıra hareketi (giriş 450 + 820 ms) bittikten sonra. */
+@keyframes d-lead {
+  0% {
+    transform: scale(1.1);
+  }
+  60% {
+    transform: scale(0.98);
+  }
+  100% {
+    transform: none;
+  }
+}
+.d-lead {
+  animation: d-lead 380ms var(--ease-thud) 1300ms forwards;
+}
+@keyframes d-lead-badge {
+  0% {
+    opacity: 0;
+    transform: scale(2.6) rotate(-20deg);
+  }
+  30% {
+    opacity: 1;
+  }
+  75% {
+    transform: scale(0.9) rotate(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-6deg);
+  }
+}
+.d-lead-badge {
+  position: relative;
+  transform: rotate(-6deg);
+  animation: d-lead-badge 360ms var(--ease-thud) 1350ms both;
+}
+.d-lead-badge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: var(--bw-3) solid var(--c-accent);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: d-ring 560ms var(--ease-out) 1600ms forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .d-fall,
+  .d-rise,
+  .d-shake,
+  .d-lead,
+  .d-lead-badge {
+    animation: none;
+  }
+  .d-rise::after,
+  .d-lead-badge::after {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .d-stamp,
   .d-stamp-tilt {
