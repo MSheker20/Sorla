@@ -184,7 +184,6 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
             {t('studio_back')}
           </Link>
         )}
-        <LanguageSwitch />
         <button
           type="button"
           className={btnSecondary}
@@ -194,6 +193,7 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
         >
           {t('logout')}
         </button>
+        <LanguageSwitch />
         <DisplayFallback blocked={display.blocked} error={display.error} onDismiss={display.dismiss} />
       </header>
       <main id="host-main" tabIndex={-1} className="mx-auto flex max-w-[90rem] flex-col gap-4 p-5">
