@@ -192,10 +192,12 @@ interface PickerProps {
   label: string
   /** Kaldır düğmesi metni (varsayılan: "Kaldır"). */
   removeLabel?: string
+  /** Seçili dosya kütüphanede yoksa (sistem ses paketi) önizleme adresi. */
+  fallbackUrl?: string | undefined
 }
 
 /** Kütüphaneden seç ya da yükle; seçili dosya önizlenir, kaldırılabilir. Tema yuvaları ve soru medyası için ortak. */
-export function MediaPicker({ kind, value, onChange, label, removeLabel }: PickerProps): JSX.Element {
+export function MediaPicker({ kind, value, onChange, label, removeLabel, fallbackUrl }: PickerProps): JSX.Element {
   const { t } = useTranslation('studio')
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -285,6 +287,11 @@ export function MediaPicker({ kind, value, onChange, label, removeLabel }: Picke
         <div className="flex flex-wrap items-center gap-3">
           <MediaPreview asset={selected} />
           <span className="text-sm">{assetName(selected)}</span>
+        </div>
+      ) : kind === 'audio' && fallbackUrl !== undefined && fallbackUrl !== '' ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <AudioPlayer url={fallbackUrl} label={label} />
+          <span className="text-sm">{t('media.system_asset')}</span>
         </div>
       ) : (
         <p className={helpCls}>{pages.isPending ? t('status.loading') : t('media.selected_unknown')}</p>

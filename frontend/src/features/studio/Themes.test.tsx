@@ -188,6 +188,33 @@ describe('tema ekranı', () => {
     expect(body.assets).toEqual({ sound_join: 'aud-2', logo: 'img-1' })
   })
 
+  it('Sorla ses paketi uygulanınca 13 ses yuvası paketinkilerle değişir; logo korunur, kayıt PATCH ile gider', async () => {
+    const slots = ['join', 'question', 'start', 'tick', 'tick_end', 'lock', 'answer', 'correct', 'wrong', 'board', 'stage', 'final', 'offline']
+    const packAssets = Object.fromEntries(slots.map((s) => [`sound_${s}`, { media_id: `sys-${s}`, url: `/uploads/aa/sys-${s}.mp3` }]))
+    themes = [
+      makeTheme('s1', 'Sorla Sade', { system: true, assets: packAssets }),
+      makeTheme('s2', 'Klasik', { system: true }),
+      makeTheme('t1', 'Okul teması', {
+        assets: { logo: { media_id: 'img-1', url: media[0]?.url ?? '' }, sound_join: { media_id: 'aud-2', url: media[2]?.url ?? '' } },
+      }),
+    ]
+    const calls = setup({ 'PATCH /themes/t1': () => themes[2] })
+    const user = userEvent.setup()
+    renderStudio('/studio/themes')
+    await user.click(await screen.findByRole('button', { name: 'Düzenle: Okul teması' }))
+    const pack = await screen.findByRole('combobox', { name: 'Sorla ses paketi' })
+    expect(within(pack).getAllByRole('option').map((o) => o.textContent)).toEqual(['Sorla Sade'])
+    await user.click(screen.getByRole('button', { name: 'Ses paketini uygula' }))
+    expect(screen.getByText('Sorla Sade uygulandı. Kaydetmeyi unutmayın.')).toBeInTheDocument()
+    expect(screen.getAllByText('Sorla ses paketi', { selector: 'span' })).toHaveLength(13)
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === 'PATCH')).toBe(true)
+    })
+    const body = calls.find((c) => c.method === 'PATCH')?.body as { assets: Record<string, string> }
+    expect(body.assets).toEqual({ logo: 'img-1', ...Object.fromEntries(slots.map((s) => [`sound_${s}`, `sys-${s}`])) })
+  })
+
   it('seçili görsel için Kırp ve şekil diyaloğu açılır; yuvarlak şekil oranı 1:1 kilitler', async () => {
     setup()
     const user = userEvent.setup()

@@ -7,6 +7,9 @@
 //	cd backend && go run ./cmd/seed -reset-admin-password
 //	cd backend && go run ./cmd/seed account create|list|reset-password|disable|enable ...
 //
+// Her çalıştırma (şifre sıfırlama hariç) eksik ses paketi sistem temalarını da açar (sounds.go);
+// dosyalar UPLOAD_DIR köküne yazılır.
+//
 // İlk hesap SEED_ADMIN_* ile açılır: hiç hesap yoksa oluşturulur, varsa dokunulmaz.
 // -reset-admin-password SEED_ADMIN_EMAIL hesabının şifresini SEED_ADMIN_PASSWORD yapar, token
 // sürümünü artırır (tüm oturumlar düşer) ve giriş kilidini temizler; demo veri üretmez. Diğer
@@ -17,6 +20,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -125,6 +129,16 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		}
 		logger.Info("yönetici şifresi sıfırlandı; tüm yönetici oturumları geçersiz")
 		return exitOK
+	}
+
+	// Ses paketleri üretimde de açılır (sistem temaları; demo veri değildir).
+	packs, err := ensureSoundPacks(context.Background(), db, uploadDir(getenv, cfg.IsProduction()))
+	if err != nil {
+		logger.Error("ses paketleri oluşturulamadı", "err", err)
+		return exitError
+	}
+	if len(packs) > 0 {
+		logger.Info("ses paketi sistem temaları oluşturuldu", "themes", packs)
 	}
 
 	if admin.present {

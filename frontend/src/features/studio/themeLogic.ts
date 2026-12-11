@@ -132,3 +132,21 @@ export function parseContrastFailures(details: Readonly<Record<string, unknown>>
   }
   return out
 }
+
+/** Ses paketi olarak sunulan sistem temaları: tüm ses yuvaları dolu olanlar (seed: Sorla Sade, Sorla Egzotik). */
+export function soundPacks(themes: StudioTheme[]): StudioTheme[] {
+  return themes.filter((t) => t.system && SOUND_SLOTS.every((slot) => t.assets[slot] !== undefined))
+}
+
+/** Paketin ses yuvalarını forma yazar; ses dışı varlıklar (logo, yazı tipi) korunur. */
+export function applySoundPack(v: ThemeFormValues, pack: StudioTheme): ThemeFormValues {
+  const assets: Record<string, AssetSelection> = {}
+  for (const [kind, sel] of Object.entries(v.assets)) {
+    if (!kind.startsWith('sound_')) assets[kind] = sel
+  }
+  for (const slot of SOUND_SLOTS) {
+    const ref = pack.assets[slot]
+    if (ref !== undefined) assets[slot] = { id: ref.media_id, url: ref.url }
+  }
+  return { ...v, assets }
+}

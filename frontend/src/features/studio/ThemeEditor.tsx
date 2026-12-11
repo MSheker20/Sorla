@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useMemo, useRef, useState, type JSX, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -9,14 +9,16 @@ import { isHexColor } from '@/lib/theme'
 import { COLOR_KEYS, contrastRatio, type ColorKey } from './contrastLogic'
 import { errorText, studioText } from './errorText'
 import { MediaPicker } from './MediaParts'
-import { createTheme, patchTheme, studioKeys } from './studioApi'
+import { createTheme, listThemes, patchTheme, studioKeys } from './studioApi'
 import {
   FONT_FAMILIES,
   FONT_SLOTS,
   IMAGE_SLOTS,
   MAX_THEME_NAME,
   SOUND_SLOTS,
+  applySoundPack,
   emptyThemeValues,
+  soundPacks,
   parseContrastFailures,
   previewTheme,
   slotKind,
@@ -227,6 +229,11 @@ export function ThemeEditor({ theme, initial, onDone, onCancel }: ThemeEditorPro
         <fieldset className="flex flex-col gap-3">
           <legend className={labelCls}>{t('theme.sounds')}</legend>
           <p className={helpCls}>{t('theme.sounds_help')}</p>
+          <SoundPackPicker
+            onApply={(pack) => {
+              setValues((v) => applySoundPack(v, pack))
+            }}
+          />
           <div className="grid gap-3 md:grid-cols-2">
             {SOUND_SLOTS.map((slot) => (
               <SlotPicker
@@ -266,6 +273,56 @@ export function ThemeEditor({ theme, initial, onDone, onCancel }: ThemeEditorPro
   )
 }
 
+/** Sorla ses paketi (sistem teması) seçilip uygulanır: 13 ses yuvası paketinkilerle değişir; kayıt ayrıca yapılır. */
+function SoundPackPicker({ onApply }: { onApply: (pack: StudioTheme) => void }): JSX.Element | null {
+  const { t } = useTranslation('studio')
+  const uid = useId()
+  const themes = useQuery({ queryKey: studioKeys.themes(), queryFn: listThemes })
+  const packs = soundPacks(themes.data ?? [])
+  const [picked, setPicked] = useState('')
+  const [applied, setApplied] = useState<string | null>(null)
+  if (packs.length === 0) return null
+  const current = packs.find((p) => p.id === picked) ?? packs[0]
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={`${uid}-pack`} className={labelCls}>
+        {t('theme.sound_pack')}
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <select
+          id={`${uid}-pack`}
+          className={`${inputCls} max-w-xs`}
+          value={current?.id ?? ''}
+          onChange={(e) => {
+            setPicked(e.target.value)
+            setApplied(null)
+          }}
+        >
+          {packs.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className={btnSecondary}
+          onClick={() => {
+            if (current === undefined) return
+            onApply(current)
+            setApplied(current.name)
+          }}
+        >
+          {t('theme.sound_pack_apply')}
+        </button>
+      </div>
+      <p role="status" className={helpCls}>
+        {applied === null ? t('theme.sound_pack_help') : t('theme.sound_pack_applied', { name: applied })}
+      </p>
+    </div>
+  )
+}
+
 function SlotPicker({
   slot,
   values,
@@ -285,6 +342,7 @@ function SlotPicker({
       kind={slotKind(slot)}
       label={studioText(i18n, `theme.slot.${slot}`)}
       value={sel?.id ?? null}
+      fallbackUrl={sel?.url}
       onChange={(id, asset) => {
         onSet(slot, id, asset?.url ?? '')
       }}

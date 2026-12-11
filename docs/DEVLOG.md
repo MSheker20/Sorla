@@ -6,6 +6,13 @@
 
 ---
 
+## 2026-12-11 — Sorla ses paketleri (Sade, Egzotik)
+
+**Yapılanlar:** İki hazır ses paketi (13'er yuva, MP3) `backend/cmd/seed/sounds/` altında gömülü; seed her çalıştırmada (üretim dahil, şifre sıfırlama hariç) eksik paketi sistem teması olarak açar: dosyalar `Media.Upload` ile owner_id NULL medya olur, aynı sha256'lı medya yeniden kullanılır (yarım kalan çalıştırma çoğaltmaz). Stüdyo tema düzenleyicisinde "Ses paketini uygula" 13 ses yuvasını paketin medyasıyla doldurur (logo/renk korunur); `MediaPicker` kütüphanede olmayan sistem sesini "Sorla ses paketi" olarak dinletir. DESIGN §7.5 eklendi.
+**Kararlar (kullanıcı):** iki paket — sade ana tema ve sinematik egzotik tema; sesler dinleme sayfasında yuva yuva seçildi (ElevenLabs, 2026-12-11). Uygulama tüm ses yuvalarını değiştirir (yalnız boşları doldurma yok); kayıt ayrıca yapılır.
+**Doğrulama:** `go test ./cmd/seed/` (`TestSoundPacksValid`, run iki kez + üretim: 2 tema × 13 yuva, 23 medya, diskte dosya), `go test ./internal/...`, tsc, lint, Vitest 525 (yeni: paket uygulama testi). Ayrı DB'de gerçek seed çalıştırması iki temayı açtı. Tarayıcıda canlı deneme yapılmadı.
+**Açık konular:** azaltılmış harekette final/stage kısaltması dosyalara uygulanmıyor; paket dosyası değişirse seed mevcut temaya dokunmaz (ad varsa atlar) — güncelleme için yeni ad ya da elle silme gerekir.
+
 ## 2026-12-11 — Display: aynı sekmeye yeni bilet
 
 **Yapılanlar:** Display açıkken aynı sekmeye yeni `/display#t=…` yapıştırılınca yalnız `#` değiştiği için sayfa yüklenmiyor, bağlantı kancası yeniden çalışmıyordu; ekran eski oyunda ya da "oturum bulunamadı"da kalıyordu. Artık `hashchange` ile yeni `t` gelince sayfa yenilenir (eski sorgu önbelleği ve SSE temizlenir).
