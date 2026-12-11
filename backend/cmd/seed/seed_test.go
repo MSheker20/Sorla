@@ -394,3 +394,24 @@ func TestSoundPacksValid(t *testing.T) {
 		require.Equal(t, want, got, p.dir)
 	}
 }
+
+// Üretimde yönetici bilgisi olmadan yalnız ses paketleri açılır (ops/deploy.sh); ikinci çalıştırma yazmaz.
+func TestRunSoundPacksProductionWithoutAdmin(t *testing.T) {
+	pre, dsn := isolatedDB(t, "test_seed_packs_prod")
+	require.NoError(t, pre.Exec(`DROP SCHEMA test_seed_packs_prod CASCADE; CREATE SCHEMA test_seed_packs_prod`).Error)
+	uploads := t.TempDir()
+	prod := map[string]string{"APP_ENV": "production", "DATABASE_URL": dsn, "JWT_SECRET": testJWTSecret, "UPLOAD_DIR": uploads}
+
+	var out, errb bytes.Buffer
+	require.Equal(t, exitOK, run([]string{"sound-packs"}, env(prod), &out, &errb), errb.String())
+	require.Contains(t, out.String(), "oluşturuldu Sorla Sade, Sorla Egzotik")
+	out.Reset()
+	require.Equal(t, exitOK, run([]string{"sound-packs"}, env(prod), &out, &errb), errb.String())
+	require.Contains(t, out.String(), "mevcut")
+
+	db, err := repository.Open(dsn)
+	require.NoError(t, err)
+	requireSoundPacks(t, db, uploads)
+	require.Zero(t, countRows(t, db, &models.User{}), "yönetici açılmamalı")
+	require.Equal(t, exitUsage, run([]string{"sound-packs", "x"}, env(prod), &out, &errb))
+}

@@ -8,7 +8,8 @@
 //	cd backend && go run ./cmd/seed account create|list|reset-password|disable|enable ...
 //
 // Her çalıştırma (şifre sıfırlama hariç) eksik ses paketi sistem temalarını da açar (sounds.go);
-// dosyalar UPLOAD_DIR köküne yazılır.
+// dosyalar UPLOAD_DIR köküne yazılır. `seed sound-packs` yalnız bunu yapar, yönetici bilgisi istemez
+// (ops/deploy.sh her dağıtımda çalıştırır).
 //
 // İlk hesap SEED_ADMIN_* ile açılır: hiç hesap yoksa oluşturulur, varsa dokunulmaz.
 // -reset-admin-password SEED_ADMIN_EMAIL hesabının şifresini SEED_ADMIN_PASSWORD yapar, token
@@ -53,6 +54,9 @@ func main() {
 func run(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "account" {
 		return runAccount(args[1:], getenv, stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "sound-packs" {
+		return runSoundPacks(args[1:], getenv, stdout, stderr)
 	}
 	fs := flag.NewFlagSet("seed", flag.ContinueOnError)
 	fs.SetOutput(stderr)

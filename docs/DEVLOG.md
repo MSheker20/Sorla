@@ -6,6 +6,13 @@
 
 ---
 
+## 2026-12-11 — Ses paketleri canlıda: dağıtımda seed, düzenleyicide doğrudan seçim
+
+**Yapılanlar:** Paketler canlıda yoktu: dağıtım seed çalıştırmıyordu, üretimde seed de `SEED_ADMIN_*` olmadan paketlere gelmeden duruyordu (bu bilgiler sunucuda tutulmaz). Yeni `seed sound-packs` alt komutu yalnız eksik paketleri açar (yönetici/demo yok, varsa yazmaz); `ops/deploy.sh` `up --wait` sonrası `run --rm --no-deps --entrypoint /app/seed api sound-packs` çalıştırır (api ortamı ve `/uploads` volume'ü). Tema düzenleyicide ses paketi seçimi Gelişmiş'ten çıktı: radyo grubu *Damga (yerleşik)* / Sorla Sade / Sorla Egzotik; elle değişmiş yuvalar *Özel* görünür; seçim hemen forma yazılır.
+**Kararlar (kullanıcı):** iki paket herkeste görünsün, temada doğrudan seçilsin.
+**Doğrulama:** `go test ./cmd/seed/` (yeni `TestRunSoundPacksProductionWithoutAdmin`: üretim, yönetici yok, iki çalıştırma), `bash -n ops/deploy.sh`, tsc, lint, Vitest 526.
+**Açık konular:** deploy.sh değişikliği yalnız gerçek dağıtımda denenir; seed hata verirse dağıtım kırmızı biter (site yine ayaktadır).
+
 ## 2026-12-11 — Sorla ses paketleri (Sade, Egzotik)
 
 **Yapılanlar:** İki hazır ses paketi (13'er yuva, MP3) `backend/cmd/seed/sounds/` altında gömülü; seed her çalıştırmada (üretim dahil, şifre sıfırlama hariç) eksik paketi sistem teması olarak açar: dosyalar `Media.Upload` ile owner_id NULL medya olur, aynı sha256'lı medya yeniden kullanılır (yarım kalan çalıştırma çoğaltmaz). Stüdyo tema düzenleyicisinde "Ses paketini uygula" 13 ses yuvasını paketin medyasıyla doldurur (logo/renk korunur); `MediaPicker` kütüphanede olmayan sistem sesini "Sorla ses paketi" olarak dinletir. DESIGN §7.5 eklendi.

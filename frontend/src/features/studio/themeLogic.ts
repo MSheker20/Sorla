@@ -138,12 +138,25 @@ export function soundPacks(themes: StudioTheme[]): StudioTheme[] {
   return themes.filter((t) => t.system && SOUND_SLOTS.every((slot) => t.assets[slot] !== undefined))
 }
 
+export const SOUND_PACK_DAMGA = 'damga'
+export const SOUND_PACK_CUSTOM = 'custom'
+
+/** Ses yuvalarını boşaltır: display yerleşik Damga sentezini çalar. Ses dışı varlıklar korunur. */
+export function clearSounds(v: ThemeFormValues): ThemeFormValues {
+  return { ...v, assets: Object.fromEntries(Object.entries(v.assets).filter(([kind]) => !kind.startsWith('sound_'))) }
+}
+
+/** Formdaki ses yuvalarının karşılığı: hiç ses yoksa Damga, 13 yuva bir paketle aynıysa paket kimliği, yoksa özel. */
+export function currentSoundPack(v: ThemeFormValues, packs: StudioTheme[]): string {
+  const sounds = SOUND_SLOTS.filter((slot) => v.assets[slot] !== undefined)
+  if (sounds.length === 0) return SOUND_PACK_DAMGA
+  const match = packs.find((p) => SOUND_SLOTS.every((slot) => p.assets[slot]?.media_id === v.assets[slot]?.id))
+  return match?.id ?? SOUND_PACK_CUSTOM
+}
+
 /** Paketin ses yuvalarını forma yazar; ses dışı varlıklar (logo, yazı tipi) korunur. */
 export function applySoundPack(v: ThemeFormValues, pack: StudioTheme): ThemeFormValues {
-  const assets: Record<string, AssetSelection> = {}
-  for (const [kind, sel] of Object.entries(v.assets)) {
-    if (!kind.startsWith('sound_')) assets[kind] = sel
-  }
+  const assets = { ...clearSounds(v).assets }
   for (const slot of SOUND_SLOTS) {
     const ref = pack.assets[slot]
     if (ref !== undefined) assets[slot] = { id: ref.media_id, url: ref.url }

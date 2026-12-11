@@ -264,7 +264,7 @@ docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB
 
 ## 11. Sürüm yükseltme ve geri alma
 
-**Otomatik yol (2026-12-06):** `.github/workflows/deploy.yml` main'de CI geçince imajları derleyip GHCR'ye gönderir, compose ve `ops/*.sh` dosyalarını `/opt/sorla`'ya kopyalar, sunucuda `deploy.sh <sha>` çalıştırır (yedek → `IMAGE_TAG` → `pull` → `up --wait`) ve sunucunun kendisinde `https://sorla.msheker.dev/health/ready` + `/api/v1/version` (beklenen sha) kontrolü yapar. Repo değişkeni `DEPLOY_ENABLED=true` ve `SITE_URL` olmadan dağıtmaz. Gereken sırlar (`production` ortamı): `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (yalnız `deploy` kullanıcısı), `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan` çıktısı, elle doğrulanmış). Geri alma: `./deploy.sh <önceki-sha>` (şema geriye uyumluysa).
+**Otomatik yol (2026-12-06):** `.github/workflows/deploy.yml` main'de CI geçince imajları derleyip GHCR'ye gönderir, compose ve `ops/*.sh` dosyalarını `/opt/sorla`'ya kopyalar, sunucuda `deploy.sh <sha>` çalıştırır (yedek → `IMAGE_TAG` → `pull` → `up --wait` → `seed sound-packs`: eksik ses paketi sistem temalarını açar, yönetici bilgisi istemez) ve sunucunun kendisinde `https://sorla.msheker.dev/health/ready` + `/api/v1/version` (beklenen sha) kontrolü yapar. Repo değişkeni `DEPLOY_ENABLED=true` ve `SITE_URL` olmadan dağıtmaz. Gereken sırlar (`production` ortamı): `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (yalnız `deploy` kullanıcısı), `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan` çıktısı, elle doğrulanmış). Geri alma: `./deploy.sh <önceki-sha>` (şema geriye uyumluysa).
 
 **Elle yükseltme (aynı sunucu, kesinti dakikalar mertebesinde):**
 1. Açık oyun oturumu **yok** (yarışma `live` değil, host panelinde açık oturum yok); yarışma günü yükseltme yapılmaz.
