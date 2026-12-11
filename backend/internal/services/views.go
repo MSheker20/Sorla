@@ -129,7 +129,9 @@ type PublicView struct {
 	OptionCounts    map[uuid.UUID]int       `json:"option_counts,omitempty"`
 	QuestionDeltas  map[uuid.UUID]int       `json:"question_deltas,omitempty"`
 	OwnAnswer       *OwnAnswer              `json:"own_answer,omitempty"`
-	Standings       []Standing              `json:"standings"`
+	// Slide yalnız display'de ve slide_shown iken dolar (play ara slayt içeriği almaz).
+	Slide     *SlideView `json:"slide,omitempty"`
+	Standings []Standing `json:"standings"`
 }
 
 // questionStates sorunun içeriğinin görünür olduğu durumlar (play/display).
@@ -250,6 +252,13 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		v.Ordinal = sq.Ordinal
 	}
 	if sq == nil || !contains(questionStates, s.Status) || sq.Status == models.SQSkipped || sq.Status == models.SQVoided {
+		if req.Audience == AudienceDisplay && s.Status == models.StatusSlideShown && s.CurrentSlideID != nil {
+			sl, err := r.FindGameSlide(*s.CurrentSlideID)
+			if err != nil {
+				return nil, mapRepoErr(err)
+			}
+			v.Slide = slideView(sl, s.VideoPlaying)
+		}
 		// Soru dışı durumlar: display son revealed sorunun puanlarını görebilir (§5.1 "son soru").
 		if req.Audience == AudienceDisplay && sq != nil && sq.Status == models.SQRevealed &&
 			(s.Status == models.StatusScoreboard || s.Status == models.StatusStageResults || s.Status == models.StatusFinished) {
@@ -409,9 +418,12 @@ type HostView struct {
 	LastTransitionLabel string
 	Question            *HostQuestion
 	NextQuestion        *HostNextQuestion
-	Teams               []HostTeamRow
-	OptionCounts        map[uuid.UUID]int
-	Results             *StageResults
+	// Slide ekrandaki ara slayt (slide_shown); NextSlide şimdi sırası gelen gösterilmemiş slayt.
+	Slide        *SlideView
+	NextSlide    *SlideView
+	Teams        []HostTeamRow
+	OptionCounts map[uuid.UUID]int
+	Results      *StageResults
 }
 
 // HostState host görünümünü üretir.
@@ -474,6 +486,22 @@ func (g *Game) HostState(ctx context.Context, sessionID uuid.UUID) (*HostView, e
 		}
 		if deltas, err = r.QuestionDeltas(sq.ID); err != nil {
 			return nil, err
+		}
+	}
+	if s.Status == models.StatusSlideShown && s.CurrentSlideID != nil {
+		sl, err := r.FindGameSlide(*s.CurrentSlideID)
+		if err != nil {
+			return nil, mapRepoErr(err)
+		}
+		v.Slide = slideView(sl, s.VideoPlaying)
+	}
+	if !s.IsTerminal() && s.Status != models.StatusStageResults {
+		next, err := nextSlide(r, s)
+		if err != nil {
+			return nil, err
+		}
+		if next != nil {
+			v.NextSlide = slideView(next, false)
 		}
 	}
 	if v.NextQuestion, err = nextQuestion(r, s); err != nil {

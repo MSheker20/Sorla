@@ -120,7 +120,8 @@ func TestStudioRoutesRegisteredAsAdmin(t *testing.T) {
 		"GET /api/v1/quizzes/:id/questions", "POST /api/v1/quizzes/:id/questions", "PUT /api/v1/quizzes/:id/questions/order",
 		"GET /api/v1/questions/:id", "PUT /api/v1/questions/:id", "DELETE /api/v1/questions/:id", "POST /api/v1/questions/:id/duplicate",
 		"POST /api/v1/quizzes/:id/questions/import", "GET /api/v1/quizzes/:id/export.json", "GET /api/v1/games/:id/results",
-		"GET /api/v1/games/:id/results.csv",
+		"GET /api/v1/games/:id/results.csv", "GET /api/v1/quizzes/:id/slides", "POST /api/v1/quizzes/:id/slides",
+		"PUT /api/v1/slides/:id", "DELETE /api/v1/slides/:id",
 	}
 	got := map[string]string{}
 	for _, ri := range s.routes {

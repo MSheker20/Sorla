@@ -46,7 +46,6 @@ Not: Bu liste henüz yapılmamış işleri ve fikirleri toplar. Karar durumları
 25. **(P3) csvsafe görünmez/tam genişlik baş karakterleri:** U+FF1D (tam genişlik `=`), NBSP ve benzeri görünmez/eşdeğer karakterlerle başlayan hücreler bazı elektronik tablolarda formül sayılabilir mi araştırılmalı; gerekiyorsa `Cell` tetikleyici kümesi Unicode normalizasyonuyla genişletilir.
 
 ### Öncelikli yeni özellikler (2026-12-10)
-29. **(P1) Sorular arası ara slayt (resim/video):** Yarışma sırasında iki soru arasına (ör. 3. sorudan 4.'ye geçmeden) host'un gösterdiği resim ya da video eklenebilmeli. Quiz'de sıralı öğe olarak tanımlanır, oyuna dondurulur; durum makinesi ve display olayı gerekir (PC §4); puanlamaya girmez.
 
 ### Tema (Faz 3b'den ertelenenler, 2026-12-01)
 26. **(P3) Tema silmede toplu ayırma:** Kullanımdaki tema 409 `theme_in_use` verir (karar: sessiz `SET NULL` yok); stüdyoda "kullanan yarışmalar" listesi ve toplu ayırma için `GET /themes/:id/competitions` gibi bir uç gerekebilir (şimdilik yalnız `usage_count`).

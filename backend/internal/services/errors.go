@@ -71,6 +71,9 @@ var (
 	ErrInvalidVideoURL      = newErr("invalid_video_url")
 	ErrVideoWithImage       = newErr("video_with_image")
 	ErrNoVideo              = newErr("no_video")
+	ErrSlideEmpty           = newErr("slide_empty")
+	ErrSlideLimit           = newErr("slide_limit")
+	ErrNoSlidesLeft         = newErr("no_slides_left")
 
 	// Dosya/içe aktarma hataları (PC §8.5, §8.6).
 	ErrFileMissing          = newErr("file_missing")

@@ -3,7 +3,7 @@ import { useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
-import type { Question, Quiz } from '@/api/types'
+import type { Question, Quiz, QuizSlide } from '@/api/types'
 
 import { ConfirmInline } from './ConfirmInline'
 import { moveId, moveTo, truncate } from './contentLogic'
@@ -12,7 +12,8 @@ import { errorText } from './errorText'
 import { ImportPanel } from './ImportPanel'
 import { QuestionEditor } from './QuestionEditor'
 import { QuizFrame } from './QuizFrame'
-import { deleteQuestion, duplicateQuestion, invalidateContent, listQuestions, reorderQuestions, studioKeys } from './studioApi'
+import { SlideEditor } from './SlideEditor'
+import { deleteQuestion, duplicateQuestion, invalidateContent, listQuestions, listSlides, reorderQuestions, studioKeys } from './studioApi'
 import { resolveText } from './studioLogic'
 import { useToast } from './toastContext'
 import { btnPrimary, btnSecondary, errorCls, helpCls, panelCls } from './ui'
@@ -22,11 +23,15 @@ export default function QuizEditorPage(): JSX.Element {
   return <QuizFrame wide>{(q) => <EditorView quiz={q} />}</QuizFrame>
 }
 
-/** `id` boşsa kaydedilmemiş yeni soru taslağı; `key` editörün kimliğidir (ilk kayıtta sökülmemesi için sabit kalır). */
+/**
+ * `id` boşsa kaydedilmemiş yeni soru taslağı; `key` editörün kimliğidir (ilk kayıtta sökülmemesi için sabit kalır).
+ * `slide` doluysa seçim bir ara slayttır (`id` slayt kimliği, yeni slaytta null; `slide.after` bağlandığı soru).
+ */
 interface Selection {
   key: string
   id: string | null
   afterId?: string
+  slide?: { after: string | null }
 }
 
 let draftSeq = 0
@@ -40,12 +45,16 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
   const [importing, setImporting] = useState(false)
   const [announce, setAnnounce] = useState('')
   const dragId = useRef<string | null>(null)
+  const slidesQuery = useQuery({ queryKey: studioKeys.slides(quiz.id), queryFn: () => listSlides(quiz.id), retry: false })
   const questions = query.data ?? []
+  const slides = slidesQuery.data ?? []
+  const slidesAfter = (after: string | null): QuizSlide[] => slides.filter((s) => s.after_question_id === after).sort((a, b) => a.position - b.position)
   const def = quiz.default_locale
   const textOf = (q: Question): string => resolveText(q.text, [i18n.language, def]) || t('question.untitled')
   const first = questions[0]
   const current: Selection | null = sel ?? (first !== undefined ? { key: first.id, id: first.id } : null)
-  const currentQuestion = current !== null && current.id !== null ? questions.find((q) => q.id === current.id) : undefined
+  const currentSlide = current?.slide !== undefined && current.id !== null ? slides.find((s) => s.id === current.id) : undefined
+  const currentQuestion = current !== null && current.slide === undefined && current.id !== null ? questions.find((q) => q.id === current.id) : undefined
   const index = currentQuestion !== undefined ? questions.indexOf(currentQuestion) : -1
 
   const reorder = useMutation({
@@ -73,7 +82,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
       const i = questions.findIndex((x) => x.id === q.id)
       const next = questions[i + 1] ?? questions[i - 1]
       setSel(next !== undefined ? { key: next.id, id: next.id } : null)
-      await invalidateContent(qc, quiz.id, [studioKeys.questions(quiz.id)])
+      await invalidateContent(qc, quiz.id, [studioKeys.questions(quiz.id), studioKeys.slides(quiz.id)])
     },
     onError: async () => {
       await qc.invalidateQueries({ queryKey: studioKeys.questions(quiz.id) })
@@ -88,6 +97,30 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
     draftSeq += 1
     setSel({ key: `draft-${String(draftSeq)}`, id: null, ...(currentQuestion !== undefined ? { afterId: currentQuestion.id } : {}) })
   }
+  const addSlide = (): void => {
+    draftSeq += 1
+    const after = currentQuestion?.id ?? (current?.slide !== undefined ? current.slide.after : (questions.at(-1)?.id ?? null))
+    setSel({ key: `slide-draft-${String(draftSeq)}`, id: null, slide: { after } })
+  }
+  const selectSlide = (s: QuizSlide): void => {
+    setSel({ key: s.id, id: s.id, slide: { after: s.after_question_id } })
+  }
+  const slideItems = (after: string | null): JSX.Element[] =>
+    slidesAfter(after).map((s) => (
+      <li key={s.id} className={`rounded-2 border-(length:--bw-2) border-dashed ${current?.id === s.id ? 'border-accent bg-paper' : 'border-line'}`}>
+        <button
+          type="button"
+          className="flex min-h-11 w-full min-w-0 flex-col items-start gap-0.5 rounded-1 p-2 text-left hover:bg-paper-2"
+          aria-current={current?.id === s.id ? 'true' : undefined}
+          onClick={() => {
+            selectSlide(s)
+          }}
+        >
+          <span className="font-mono text-xs font-bold text-ink-muted">{t('slide.label')}</span>
+          <span className="w-full text-sm leading-tight break-words">{truncate(slideText(s), 60)}</span>
+        </button>
+      </li>
+    ))
   const apply = (next: string[] | null, id: string): void => {
     if (next === null || reorder.isPending) return
     setAnnounce(t('question.moved', { position: next.indexOf(id) + 1, total: next.length }))
@@ -150,6 +183,8 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
     [t('question.meta_time', { n: q.time_limit_sec }), q.image_asset_id !== null && t('question.meta_image'), q.video_id !== null && t('question.meta_video'), q.audio_asset_id !== null && t('question.meta_audio')]
       .filter(Boolean)
       .join(' · ')
+  const slideText = (s: QuizSlide): string =>
+    resolveText(s.title, [i18n.language, def]) || (s.video_id !== null ? t('question.meta_video') : t('question.meta_image'))
   const warn = (q: Question): boolean => (q.text[def] ?? '').trim() === '' || q.options.some((o) => (o.text[def] ?? '').trim() === '')
 
   return (
@@ -160,7 +195,8 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
       <div className="flex min-w-0 flex-col gap-3">
         <ErrorAlert error={reorder.error ?? duplicate.error ?? remove.error} />
         <ol aria-label={t('question.list')} className="flex max-h-[70dvh] flex-col gap-2 overflow-y-auto">
-          {questions.map((q, i) => (
+          {slideItems(null)}
+          {questions.map((q, i) => [
             <li
               key={q.id}
               draggable
@@ -232,13 +268,18 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
                   <span aria-hidden="true">↓</span>
                 </button>
               </div>
-            </li>
-          ))}
+            </li>,
+            ...slideItems(q.id),
+          ])}
         </ol>
         <div className="flex flex-col gap-2">
           <button type="button" className={`${btnSecondary} border-dashed`} aria-keyshortcuts="Control+Enter" onClick={addAfter}>
             <span aria-hidden="true">+ </span>
             {t('question.add')}
+          </button>
+          <button type="button" className={`${btnSecondary} border-dashed`} onClick={addSlide}>
+            <span aria-hidden="true">+ </span>
+            {t('slide.add')}
           </button>
           <button
             type="button"
@@ -263,7 +304,21 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
             }}
           />
         )}
-        {current !== null && (current.id === null || currentQuestion !== undefined) ? (
+        {current?.slide !== undefined && (current.id === null || currentSlide !== undefined) ? (
+          <SlideEditor
+            key={current.key}
+            quiz={quiz}
+            {...(currentSlide !== undefined ? { slide: currentSlide } : {})}
+            afterId={current.slide.after}
+            onSaved={(saved) => {
+              selectSlide(saved)
+            }}
+            onDeleted={() => {
+              const q = questions.find((x) => x.id === current.slide?.after) ?? questions[0]
+              setSel(q !== undefined ? { key: q.id, id: q.id } : null)
+            }}
+          />
+        ) : current !== null && current.slide === undefined && (current.id === null || currentQuestion !== undefined) ? (
           <QuestionEditor
             key={current.key}
             quiz={quiz}

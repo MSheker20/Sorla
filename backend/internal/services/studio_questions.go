@@ -378,6 +378,9 @@ func (s *Studio) DeleteQuestion(ctx context.Context, id uuid.UUID) error {
 		if err != nil {
 			return err
 		}
+		if err := reanchorSlides(r, quiz.ID, id); err != nil {
+			return err
+		}
 		if err := r.DeleteQuestion(id); err != nil {
 			return fmt.Errorf("delete question: %w", err)
 		}

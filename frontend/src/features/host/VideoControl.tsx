@@ -7,11 +7,11 @@ import { canSetVideoPlaying } from './hostLogic'
 import type { HostRunner } from './useHostRunner'
 import { btnPrimary, btnSecondary } from './ui'
 
-/** Soru videosunu display'de oynatır/durdurur (`set_video_playing`); video yalnız display'de oynar. */
+/** Soru ya da ara slayt videosunu display'de oynatır/durdurur (`set_video_playing`); video yalnız display'de oynar. */
 export function VideoControl({ state, runner, connected }: { state: HostState; runner: HostRunner; connected: boolean }): JSX.Element | null {
   const { t } = useTranslation('host')
   const session = state.session
-  const video = state.question?.video
+  const video = session?.status === 'slide_shown' ? state.slide?.video : state.question?.video
   if (session === null || video === undefined || !canSetVideoPlaying(session.status)) return null
   const playing = video.playing
   return (

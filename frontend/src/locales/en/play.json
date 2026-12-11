@@ -30,7 +30,8 @@
   },
   "waiting": {
     "lobby": "Waiting for a question",
-    "no_session": "Waiting for a session"
+    "no_session": "Waiting for a session",
+    "slide": "Look at the screen"
   },
   "chip": {
     "not_started": "Timer not started",

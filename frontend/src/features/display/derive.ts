@@ -14,7 +14,7 @@ export const PRE_REVEAL_STATUSES: readonly string[] = ['question_shown', 'answer
 /** `answering` içinde kalan süre bu değerin altına düşünce görünüm `closing` olur (DESIGN §5.0). */
 export const CLOSING_MS = 5_000
 
-export type ViewKind = 'empty' | 'lobby' | 'question' | 'scores' | 'aborted'
+export type ViewKind = 'empty' | 'lobby' | 'question' | 'slide' | 'scores' | 'aborted'
 
 export function isQuestionStatus(status: string): status is QuestionStatus {
   return (QUESTION_STATUSES as readonly string[]).includes(status)
@@ -30,6 +30,7 @@ export function deriveView(state: DisplayState): ViewKind {
   if (status === undefined) return 'empty'
   if (status === 'lobby') return 'lobby'
   if (status === 'aborted') return 'aborted'
+  if (status === 'slide_shown') return state.slide !== undefined ? 'slide' : 'empty'
   if (isQuestionStatus(status)) return 'question'
   if (isScoreStatus(status)) return 'scores'
   return 'empty'
@@ -163,6 +164,7 @@ export function displayScreenOf(status: string, stage: StageInfo | null): Displa
     case 'revealed':
       return 'reveal'
     case 'scoreboard':
+    case 'slide_shown':
       return 'between'
     case 'stage_results':
       return 'stage_results'

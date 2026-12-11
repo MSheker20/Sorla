@@ -75,6 +75,8 @@ func (r *Repo) MediaUsageCounts(ids []uuid.UUID) (map[uuid.UUID]int, error) {
   UNION ALL SELECT audio_asset_id FROM options WHERE audio_asset_id IN @ids
   UNION ALL SELECT audio_asset_id FROM game_questions WHERE audio_asset_id IN @ids
   UNION ALL SELECT image_asset_id FROM game_questions WHERE image_asset_id IN @ids
+  UNION ALL SELECT image_asset_id FROM quiz_slides WHERE image_asset_id IN @ids
+  UNION ALL SELECT image_asset_id FROM game_slides WHERE image_asset_id IN @ids
   UNION ALL SELECT audio_asset_id FROM game_options WHERE audio_asset_id IN @ids
   UNION ALL SELECT logo_asset_id FROM quiz_teams WHERE logo_asset_id IN @ids
   UNION ALL SELECT logo_asset_id FROM game_teams WHERE logo_asset_id IN @ids

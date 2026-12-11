@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var allStatuses = []string{models.StatusLobby, models.StatusQuestionShown, models.StatusAnswering, models.StatusPaused,
+var allStatuses = []string{models.StatusLobby, models.StatusQuestionShown, models.StatusSlideShown, models.StatusAnswering, models.StatusPaused,
 	models.StatusLocked, models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults, models.StatusFinished, models.StatusAborted}
 
 // PC §4.3 geçiş tablosu, testte bağımsız olarak yazılmıştır (kaynak durumlar → hedef; "" = aynı).
@@ -18,7 +18,8 @@ var expectedTable = map[string]struct {
 	from   []string
 	target string
 }{
-	ActionShowQuestion:      {[]string{"lobby", "revealed", "scoreboard"}, "question_shown"},
+	ActionShowQuestion:      {[]string{"lobby", "revealed", "scoreboard", "slide_shown"}, "question_shown"},
+	ActionShowSlide:         {[]string{"lobby", "revealed", "scoreboard", "slide_shown"}, "slide_shown"},
 	ActionStartTimer:        {[]string{"question_shown"}, "answering"},
 	ActionPause:             {[]string{"answering"}, "paused"},
 	ActionResume:            {[]string{"paused"}, "answering"},
@@ -30,13 +31,13 @@ var expectedTable = map[string]struct {
 	ActionSkip:              {[]string{"question_shown", "answering", "paused", "locked"}, "scoreboard"},
 	ActionVoidQuestion:      {[]string{"revealed", "scoreboard", "stage_results"}, ""},
 	ActionRekey:             {[]string{"revealed", "scoreboard", "stage_results"}, ""},
-	ActionSetLocale:         {[]string{"lobby", "question_shown", "revealed", "scoreboard", "stage_results"}, ""},
-	ActionSetPlayersEnabled: {[]string{"lobby", "revealed", "scoreboard"}, ""},
-	ActionSetVideoPlaying:   {[]string{"question_shown", "answering", "paused", "locked", "revealed"}, ""},
-	ActionEndStage:          {[]string{"revealed", "scoreboard"}, "stage_results"},
+	ActionSetLocale:         {[]string{"lobby", "question_shown", "slide_shown", "revealed", "scoreboard", "stage_results"}, ""},
+	ActionSetPlayersEnabled: {[]string{"lobby", "slide_shown", "revealed", "scoreboard"}, ""},
+	ActionSetVideoPlaying:   {[]string{"question_shown", "slide_shown", "answering", "paused", "locked", "revealed"}, ""},
+	ActionEndStage:          {[]string{"revealed", "scoreboard", "slide_shown"}, "stage_results"},
 	ActionReopenStage:       {[]string{"stage_results"}, "scoreboard"},
 	ActionFinalize:          {[]string{"stage_results"}, "finished"},
-	ActionAbort:             {[]string{"lobby", "question_shown", "answering", "paused", "locked", "revealed", "scoreboard", "stage_results"}, "aborted"},
+	ActionAbort:             {[]string{"lobby", "question_shown", "slide_shown", "answering", "paused", "locked", "revealed", "scoreboard", "stage_results"}, "aborted"},
 }
 
 func TestTransitionTableComplete(t *testing.T) {
@@ -57,10 +58,11 @@ func TestTransitionTable(t *testing.T) {
 	for action, exp := range expectedTable {
 		for _, status := range allStatuses {
 			t.Run(action+"/from_"+status, func(t *testing.T) {
-				e := newEnv(t, envOpts{})
+				e := newEnv(t, envOpts{slides: true})
 				e.driveTo(status)
 				if action == ActionSetVideoPlaying {
 					require.NoError(t, e.db.Exec(`UPDATE game_questions SET video_id = 'dQw4w9WgXcQ' WHERE game_id = ?`, e.game.ID).Error)
+					require.NoError(t, e.db.Exec(`UPDATE game_slides SET video_id = 'dQw4w9WgXcQ' WHERE game_id = ?`, e.game.ID).Error)
 				}
 				before := e.session()
 				req := e.request(action)

@@ -4,6 +4,7 @@ import type { HostState, LocalizedText, StageTeam, Text } from '@/api/types'
 /** Host'un tetikleyebildiği durum geçişleri (PC §4.3). Parametreli yardımcı eylemler (add_time vb.) ayrıdır. */
 export type ControlId =
   | 'show_question'
+  | 'show_slide'
   | 'start_timer'
   | 'pause'
   | 'resume'
@@ -29,9 +30,12 @@ export function availableControls(state: HostState): ControlSpec[] {
   if (session === null) return []
   const c = (id: ControlId, primary = false): ControlSpec => ({ id, primary })
   const hasNext = state.next_question !== undefined
+  // Sıradaki ara slayt varsa "İleri" önce onu açar; "Soruyu göster" slaytı atlar.
+  const hasSlide = state.next_slide !== undefined
+  const slide = hasSlide ? [c('show_slide', true)] : []
   switch (session.status) {
     case 'lobby':
-      return [c('show_question', true), c('abort')]
+      return hasSlide ? [...slide, c('show_question'), c('abort')] : [c('show_question', true), c('abort')]
     case 'question_shown':
       return [c('start_timer', true), c('skip'), c('abort')]
     case 'answering':
@@ -43,11 +47,14 @@ export function availableControls(state: HostState): ControlSpec[] {
     case 'revealed':
       return [
         c('show_scoreboard', true),
+        ...(hasSlide ? [c('show_slide')] : []),
         ...(hasNext ? [c('show_question')] : []),
         c('end_stage'),
         c('abort'),
       ]
     case 'scoreboard':
+    case 'slide_shown':
+      if (hasSlide) return [...slide, ...(hasNext ? [c('show_question')] : []), c('end_stage'), c('abort')]
       return hasNext
         ? [c('show_question', true), c('end_stage'), c('abort')]
         : [c('end_stage', true), c('abort')]
@@ -105,19 +112,19 @@ export function formatClock(ms: number): string {
 
 // ---- Ayar / düzeltme eylemleri (PC §4.3) ----
 
-/** `set_players_enabled`: lobby, revealed, scoreboard. */
+/** `set_players_enabled`: lobby, slide_shown, revealed, scoreboard. */
 export function canSetPlayersEnabled(status: string): boolean {
-  return status === 'lobby' || status === 'revealed' || status === 'scoreboard'
+  return status === 'lobby' || status === 'slide_shown' || status === 'revealed' || status === 'scoreboard'
 }
 
-/** `set_video_playing`: soru ekrandayken (question_shown … revealed). */
+/** `set_video_playing`: soru (question_shown … revealed) ya da ara slayt ekrandayken. */
 export function canSetVideoPlaying(status: string): boolean {
-  return ['question_shown', 'answering', 'paused', 'locked', 'revealed'].includes(status)
+  return ['question_shown', 'slide_shown', 'answering', 'paused', 'locked', 'revealed'].includes(status)
 }
 
 /** `set_locale`: answering/paused/locked iken 409 `not_allowed_during_answering`. */
 export function canSetLocale(status: string): boolean {
-  return ['lobby', 'question_shown', 'revealed', 'scoreboard', 'stage_results'].includes(status)
+  return ['lobby', 'question_shown', 'slide_shown', 'revealed', 'scoreboard', 'stage_results'].includes(status)
 }
 
 /** `void_question` ve `rekey`: revealed bir soru; revealed, scoreboard, stage_results. */
@@ -162,7 +169,7 @@ export function shortcutFor(state: HostState, key: string): ShortcutAction | nul
     case ' ':
       switch (session.status) {
         case 'lobby':
-          return control('show_question')
+          return control('show_slide') ?? control('show_question')
         case 'question_shown':
           return control('start_timer')
         case 'answering':
@@ -172,7 +179,8 @@ export function shortcutFor(state: HostState, key: string): ShortcutAction | nul
         case 'revealed':
           return control('show_scoreboard')
         case 'scoreboard':
-          return control('show_question') ?? control('end_stage')
+        case 'slide_shown':
+          return control('show_slide') ?? control('show_question') ?? control('end_stage')
         default:
           return null
       }
@@ -198,7 +206,7 @@ export function isInteractiveTarget(target: EventTarget | null): boolean {
 
 // ---- Geçiş ekranları: display'in o an gösterdiği ekran (istemci türetmesi; PC §4) ----
 
-export type DisplayScreenId = 'stage_intro' | 'question' | 'reveal' | 'between' | 'stage_results' | 'stage_end'
+export type DisplayScreenId = 'stage_intro' | 'question' | 'reveal' | 'between' | 'slide' | 'stage_results' | 'stage_end'
 
 /** Oturum durumuna karşılık gelen display ekranı; host `HostState`'te `is_last` olmadığından finali ayırmaz. */
 export function displayScreenOf(status: string): DisplayScreenId | null {
@@ -214,6 +222,8 @@ export function displayScreenOf(status: string): DisplayScreenId | null {
       return 'reveal'
     case 'scoreboard':
       return 'between'
+    case 'slide_shown':
+      return 'slide'
     case 'stage_results':
       return 'stage_results'
     case 'finished':
@@ -228,6 +238,8 @@ export function screenAfter(id: ControlId): DisplayScreenId | null {
   switch (id) {
     case 'show_question':
       return 'question'
+    case 'show_slide':
+      return 'slide'
     case 'reveal':
       return 'reveal'
     case 'show_scoreboard':

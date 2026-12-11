@@ -6,6 +6,13 @@
 
 ---
 
+## 2026-12-11 — Sorular arası ara slayt
+
+**Yapılanlar:** Quiz'e sorular arasında gösterilen ara slayt eklenebilir (`quiz_slides`; başlık isteğe bağlı, görsel ya da YouTube videosu; migration `0005_interstitial_slides.sql`). Slayt bir sorunun arkasına bağlanır (NULL: en baş), soru taşınınca onunla gider; soru silinince önceki sorunun grubuna geçer. Oyun açılışında `game_slides` olarak dondurulur. Yeni durum `slide_shown` ve eylem `show_slide` (varsayılan: sıradaki gösterilmemiş slayt; `session_slides` izler). `set_video_playing` slayt videosunda da çalışır. Display slaytı başlık + görsel/video olarak gösterir; play yalnız "Ekrana bakın" görür, slayt içeriği almaz. Host'ta sıradaki slayt önizlemesi; İleri (Space) önce slaytı açar, "Soruyu göster"/N slaytı atlar. Stüdyoda slaytlar soru listesinde bağlı oldukları sorunun altında, "Ara slayt ekle" ve slayt editörü (video alanları soru editörüyle ortak `VideoFields`).
+**Kararlar (kullanıcı):** soru listesinde ayrı öğe; içerik görsel, YouTube videosu ve başlık; sırası gelince otomatik (İleri önce slayt), host atlayabilir.
+**Doğrulama:** `go test -p 1 ./...`, tsc, lint, Vitest 510. Geçici e2e: stüdyodan slayt kaydı, host önizlemesi, Space → display'de slayt (başlık + görsel), Space → soru 1.
+**Açık konular:** quiz JSON dışa aktarımı slaytları içermiyor; slaytlar listede sürüklenemez (bağlı soruyla taşınır, PUT ile yer değiştirilir).
+
 ## 2026-12-11 — Soruya YouTube videosu
 
 **Yapılanlar:** Soruya görselin yerine YouTube videosu eklenebilir (`video_id`, isteğe bağlı başlangıç/bitiş saniyesi, `video_autoplay`; migration `0004_question_video.sql`, görsel+video CHECK ile birlikte olamaz). Stüdyo adresi (`video_url`) sunucuda kimliğe çevrilir (`ParseYouTubeID`, yalnız YouTube alan adları). Oturumda `video_playing`: `show_question` sorunun otomatik oynatma ayarıyla kurar, host yeni `set_video_playing` eylemiyle oynatır/durdurur. Display `youtube-nocookie` iframe'i açar ve durumu `postMessage` ile uygular (betik yüklenmez, tıklama kapalı); play video bilgisi almaz. CSP'ye `frame-src https://www.youtube-nocookie.com`.

@@ -112,5 +112,8 @@
   "theme_read_only": "Built-in themes cannot be edited or deleted.",
   "invalid_video_url": "Enter a valid YouTube link.",
   "video_with_image": "A question cannot have both an image and a video.",
-  "no_video": "This question has no video."
+  "no_video": "This question has no video.",
+  "slide_empty": "Add a title, an image or a video to the slide.",
+  "slide_limit": "This quiz has reached its slide limit.",
+  "no_slides_left": "There are no slides left to show."
 }

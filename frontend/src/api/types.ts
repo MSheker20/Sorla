@@ -195,6 +195,13 @@ export interface DisplayQuestion {
   explanation?: Text
 }
 
+export interface DisplaySlide {
+  id: Uuid
+  title?: Text
+  image_url?: string
+  video?: DisplayVideo
+}
+
 export interface DisplayVideo {
   id: string
   start_sec?: number
@@ -233,6 +240,8 @@ export interface DisplayState {
   join?: DisplayJoin
   stage?: DisplayStage
   question?: DisplayQuestion
+  /** Yalnız slide_shown: ekrandaki ara slayt. */
+  slide?: DisplaySlide
   teams: DisplayTeam[]
   /** Yalnızca revealed. */
   option_counts?: Record<string, number>
@@ -299,6 +308,13 @@ export interface HostVideo {
   end_sec?: number
   autoplay: boolean
   playing: boolean
+}
+
+export interface HostSlide {
+  id: Uuid
+  title: LocalizedText
+  image_url?: string
+  video?: HostVideo
 }
 
 export interface HostNext {
@@ -374,6 +390,9 @@ export interface HostState {
   session: HostSession | null
   question?: HostQuestion
   next_question?: HostNext
+  /** Ekrandaki ara slayt (slide_shown) ve "İleri"nin açacağı sıradaki slayt. */
+  slide?: HostSlide
+  next_slide?: HostSlide
   teams: HostTeam[]
   option_counts: Record<string, number>
   results?: HostResults
@@ -663,6 +682,34 @@ export interface QuestionOptionInput {
   text: LocalizedText
   is_correct: boolean
   audio_asset_id?: Uuid | null
+}
+
+/** Sorular arasındaki ara slayt; `after_question_id` null ise ilk sorudan önce. */
+export interface QuizSlide {
+  id: Uuid
+  quiz_id: Uuid
+  after_question_id: Uuid | null
+  position: number
+  title: LocalizedText
+  image_asset_id: Uuid | null
+  video_id: string | null
+  video_start_sec: number | null
+  video_end_sec: number | null
+  video_autoplay: boolean
+  created_at: string
+  updated_at: string
+}
+
+/** PUT tam değiştirmedir; `position` verilmezse yeni grupta sona eklenir. */
+export interface SlideInput {
+  after_question_id: Uuid | null
+  position?: number
+  title: LocalizedText
+  image_asset_id: Uuid | null
+  video_url: string
+  video_start_sec: number | null
+  video_end_sec: number | null
+  video_autoplay: boolean
 }
 
 /** PUT tam değiştirmedir: medya kimlikleri gönderilmezse temizlenir. */

@@ -13,14 +13,16 @@ import (
 const (
 	StatusLobby         = "lobby"
 	StatusQuestionShown = "question_shown"
-	StatusAnswering     = "answering"
-	StatusPaused        = "paused"
-	StatusLocked        = "locked"
-	StatusRevealed      = "revealed"
-	StatusScoreboard    = "scoreboard"
-	StatusStageResults  = "stage_results"
-	StatusFinished      = "finished"
-	StatusAborted       = "aborted"
+	// StatusSlideShown sorular arasında ara slayt (görsel/video/başlık) ekranda; cevap yok.
+	StatusSlideShown   = "slide_shown"
+	StatusAnswering    = "answering"
+	StatusPaused       = "paused"
+	StatusLocked       = "locked"
+	StatusRevealed     = "revealed"
+	StatusScoreboard   = "scoreboard"
+	StatusStageResults = "stage_results"
+	StatusFinished     = "finished"
+	StatusAborted      = "aborted"
 )
 
 // SessionQuestion durumları (PC §3.12).
@@ -334,12 +336,15 @@ type GameSession struct {
 	// eylemleri ve puan olayı yazan işlemler artırır; cevap kabulü ve host cevap girişi artırmaz.
 	Version int64 `gorm:"not null;default:1"`
 	// Rev her başarılı değişiklikte artar (cevaplar dahil): SSE olay kimliği ve görünüm tazeliği.
-	Rev            int64      `gorm:"not null;default:1"`
-	CurrentSQID    *uuid.UUID `gorm:"column:current_sq_id;type:uuid"`
+	Rev         int64      `gorm:"not null;default:1"`
+	CurrentSQID *uuid.UUID `gorm:"column:current_sq_id;type:uuid"`
+	// CurrentSlideID yalnız slide_shown iken dolu: ekrandaki ara slayt. CurrentSQID bu sırada son
+	// gösterilen soruda kalır (sıradaki öğe ondan hesaplanır).
+	CurrentSlideID *uuid.UUID `gorm:"column:current_slide_id;type:uuid"`
 	ContentLocale  string     `gorm:"type:varchar(5);not null"`
 	PlayersEnabled bool       `gorm:"not null"`
-	// VideoPlaying geçerli sorunun videosu display'de oynuyor mu; show_question'da sorunun
-	// otomatik oynatma ayarıyla başlar, host set_video_playing ile değiştirir.
+	// VideoPlaying ekrandaki sorunun ya da ara slaydın videosu oynuyor mu; show_question/show_slide
+	// öğenin otomatik oynatma ayarıyla kurar, host set_video_playing ile değiştirir.
 	VideoPlaying         bool       `gorm:"not null;default:false"`
 	AnswersOpenAt        *time.Time `gorm:"type:timestamptz"`
 	DeadlineAt           *time.Time `gorm:"type:timestamptz"`
@@ -355,6 +360,47 @@ type GameSession struct {
 // IsTerminal oturumun son durumda olup olmadığını döner.
 func (s GameSession) IsTerminal() bool {
 	return s.Status == StatusFinished || s.Status == StatusAborted
+}
+
+// SlideContent ara slaydın içeriğidir (quiz ve oyun kopyasında ortak): isteğe bağlı başlık ve
+// görsel ya da YouTube videosu (ikisi birlikte olmaz). En az biri dolu olmalıdır.
+type SlideContent struct {
+	Title         LocalizedText `gorm:"type:jsonb"`
+	ImageAssetID  *uuid.UUID    `gorm:"type:uuid"`
+	VideoID       *string       `gorm:"type:varchar(11)"`
+	VideoStartSec *int          `gorm:"type:integer"`
+	VideoEndSec   *int          `gorm:"type:integer"`
+	VideoAutoplay bool          `gorm:"not null;default:false"`
+}
+
+// QuizSlide sorular arasına giren ara slayttır. AfterQuestionID NULL: ilk sorudan önce.
+// Aynı sorunun arkasındaki slaytlar Position sırasıyla gösterilir; soru taşınınca slayt onunla gider.
+type QuizSlide struct {
+	ID              uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	QuizID          uuid.UUID  `gorm:"type:uuid;not null"`
+	AfterQuestionID *uuid.UUID `gorm:"type:uuid"`
+	Position        int16      `gorm:"type:smallint;not null;default:0"`
+	SlideContent    `gorm:"embedded"`
+	CreatedAt       time.Time `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt       time.Time `gorm:"type:timestamptz;not null;default:now()"`
+}
+
+// GameSlide oyundaki ara slayt kopyasıdır; etabına göre dondurulur. AfterGameQuestionID NULL: etabın başı.
+type GameSlide struct {
+	ID                  uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	GameID              uuid.UUID  `gorm:"type:uuid;not null"`
+	StageID             uuid.UUID  `gorm:"type:uuid;not null"`
+	AfterGameQuestionID *uuid.UUID `gorm:"type:uuid"`
+	Position            int16      `gorm:"type:smallint;not null;default:0"`
+	SlideContent        `gorm:"embedded"`
+	CreatedAt           time.Time `gorm:"type:timestamptz;not null;default:now()"`
+}
+
+// SessionSlide oturumda gösterilmiş ara slayttır (sıradaki öğe hesabı için).
+type SessionSlide struct {
+	SessionID   uuid.UUID `gorm:"type:uuid;primaryKey"`
+	GameSlideID uuid.UUID `gorm:"type:uuid;primaryKey"`
+	ShownAt     time.Time `gorm:"type:timestamptz;not null"`
 }
 
 // SessionQuestion bir sorunun oturumdaki oynanış kaydıdır (PC §3.12).
@@ -491,6 +537,6 @@ func All() []any {
 		&User{}, &MediaAsset{}, &Theme{}, &ThemeAsset{}, &Quiz{}, &Question{}, &Option{}, &QuizTeam{},
 		&Game{}, &GameStage{}, &GameTeam{}, &StageTeam{}, &GameQuestion{}, &GameOption{},
 		&HostSession{}, &GameSession{}, &SessionQuestion{}, &Answer{}, &ScoreEvent{}, &PlayerDevice{},
-		&AccessTicket{}, &DisplaySession{}, &SessionTransition{},
+		&AccessTicket{}, &DisplaySession{}, &SessionTransition{}, &QuizSlide{}, &GameSlide{}, &SessionSlide{},
 	}
 }

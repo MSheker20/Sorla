@@ -13,6 +13,7 @@ import { canCorrectQuestion, formatClock } from './hostLogic'
 import { QuestionPreview } from './QuestionPreview'
 import { ScorePanel } from './ScorePanel'
 import { SettingsPanel } from './SettingsPanel'
+import { SlidePreview } from './SlidePreview'
 import { VideoControl } from './VideoControl'
 import { StageResults } from './StageResults'
 import { TeamList } from './TeamList'
@@ -86,6 +87,7 @@ export function SessionView({ state, receivedAt, locales, runner, connected }: S
             optionCounts={state.option_counts}
           />
         )}
+        <SlidePreview state={state} locales={contentLocales} />
         <section aria-label={t('status.label')} className={`${panelCls} flex flex-col gap-4 max-lg:order-first`}>
           <div className="flex flex-wrap items-center gap-4">
             <h2 className={headingCls}>{t(`state.${stateKey(session.status)}`)}</h2>
@@ -147,7 +149,7 @@ export function SessionView({ state, receivedAt, locales, runner, connected }: S
   )
 }
 
-const STATE_KEYS = ['lobby', 'question_shown', 'answering', 'paused', 'locked', 'revealed', 'scoreboard', 'stage_results'] as const
+const STATE_KEYS = ['lobby', 'question_shown', 'slide_shown', 'answering', 'paused', 'locked', 'revealed', 'scoreboard', 'stage_results'] as const
 type StateKey = (typeof STATE_KEYS)[number]
 function isStateKey(status: string): status is StateKey {
   return (STATE_KEYS as readonly string[]).includes(status)

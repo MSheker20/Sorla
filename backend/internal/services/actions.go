@@ -19,6 +19,7 @@ import (
 // Host eylem adları (PC §4.3).
 const (
 	ActionShowQuestion      = "show_question"
+	ActionShowSlide         = "show_slide"
 	ActionStartTimer        = "start_timer"
 	ActionPause             = "pause"
 	ActionResume            = "resume"
@@ -56,6 +57,7 @@ type ActionRequest struct {
 	Actor       Actor
 
 	QuestionID      *uuid.UUID // show_question
+	SlideID         *uuid.UUID // show_slide (nil: sıradaki)
 	Seconds         int        // add_time, reopen
 	SQID            *uuid.UUID // void_question, rekey
 	CorrectOptionID *uuid.UUID // rekey
@@ -86,12 +88,13 @@ type actionSpec struct {
 	lockParents bool
 }
 
-var nonTerminal = []string{models.StatusLobby, models.StatusQuestionShown, models.StatusAnswering, models.StatusPaused,
+var nonTerminal = []string{models.StatusLobby, models.StatusQuestionShown, models.StatusSlideShown, models.StatusAnswering, models.StatusPaused,
 	models.StatusLocked, models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}
 
 // actionSpecs PC §4.3 geçiş tablosudur.
 var actionSpecs = map[string]actionSpec{
-	ActionShowQuestion:      {from: []string{models.StatusLobby, models.StatusRevealed, models.StatusScoreboard}, target: models.StatusQuestionShown, run: runShowQuestion},
+	ActionShowQuestion:      {from: []string{models.StatusLobby, models.StatusRevealed, models.StatusScoreboard, models.StatusSlideShown}, target: models.StatusQuestionShown, run: runShowQuestion},
+	ActionShowSlide:         {from: []string{models.StatusLobby, models.StatusRevealed, models.StatusScoreboard, models.StatusSlideShown}, target: models.StatusSlideShown, run: runShowSlide},
 	ActionStartTimer:        {from: []string{models.StatusQuestionShown}, target: models.StatusAnswering, run: runStartTimer},
 	ActionPause:             {from: []string{models.StatusAnswering}, target: models.StatusPaused, run: runPause},
 	ActionResume:            {from: []string{models.StatusPaused}, target: models.StatusAnswering, run: runResume},
@@ -103,10 +106,10 @@ var actionSpecs = map[string]actionSpec{
 	ActionSkip:              {from: []string{models.StatusQuestionShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked}, target: models.StatusScoreboard, run: runSkip},
 	ActionVoidQuestion:      {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runVoidQuestion},
 	ActionRekey:             {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runRekey},
-	ActionSetLocale:         {from: []string{models.StatusLobby, models.StatusQuestionShown, models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runSetLocale},
-	ActionSetPlayersEnabled: {from: []string{models.StatusLobby, models.StatusRevealed, models.StatusScoreboard}, run: runSetPlayersEnabled},
-	ActionSetVideoPlaying:   {from: []string{models.StatusQuestionShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetVideoPlaying},
-	ActionEndStage:          {from: []string{models.StatusRevealed, models.StatusScoreboard}, target: models.StatusStageResults, run: runEndStage},
+	ActionSetLocale:         {from: []string{models.StatusLobby, models.StatusQuestionShown, models.StatusSlideShown, models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runSetLocale},
+	ActionSetPlayersEnabled: {from: []string{models.StatusLobby, models.StatusSlideShown, models.StatusRevealed, models.StatusScoreboard}, run: runSetPlayersEnabled},
+	ActionSetVideoPlaying:   {from: []string{models.StatusQuestionShown, models.StatusSlideShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetVideoPlaying},
+	ActionEndStage:          {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusSlideShown}, target: models.StatusStageResults, run: runEndStage},
 	ActionReopenStage:       {from: []string{models.StatusStageResults}, target: models.StatusScoreboard, run: runReopenStage},
 	ActionFinalize:          {from: []string{models.StatusStageResults}, target: models.StatusFinished, run: runFinalize, lockParents: true},
 	ActionAbort:             {from: nonTerminal, target: models.StatusAborted, run: runAbort, lockParents: true},
@@ -267,7 +270,8 @@ func runShowQuestion(t *txn) error {
 	if err != nil {
 		return err
 	}
-	if comp.JoinMode == models.JoinOpen && t.s.Status == models.StatusLobby {
+	// İlk soru (lobiden ya da lobiden açılan slayttan): açık girişte en az bir etkin grup gerekir.
+	if comp.JoinMode == models.JoinOpen && t.s.CurrentSQID == nil {
 		sts, err := t.r.ListStageTeams(t.s.StageID)
 		if err != nil {
 			return err
@@ -828,6 +832,17 @@ func runSetVideoPlaying(t *txn) error {
 	if t.req.Playing == nil {
 		return ErrValidation
 	}
+	if t.s.Status == models.StatusSlideShown {
+		sl, err := t.r.FindGameSlide(*t.s.CurrentSlideID)
+		if err != nil {
+			return mapRepoErr(err)
+		}
+		if sl.VideoID == nil {
+			return ErrNoVideo
+		}
+		t.s.VideoPlaying = *t.req.Playing
+		return t.record(ActionSetVideoPlaying, t.s.Status, map[string]any{"playing": *t.req.Playing}, true)
+	}
 	sq, err := t.currentSQ()
 	if err != nil {
 		return err
@@ -841,4 +856,59 @@ func runSetVideoPlaying(t *txn) error {
 	}
 	t.s.VideoPlaying = *t.req.Playing
 	return t.record(ActionSetVideoPlaying, t.s.Status, map[string]any{"playing": *t.req.Playing}, true)
+}
+
+// runShowSlide ara slaytı açar: verilen slayt (etaptaki herhangi biri, yeniden gösterim dahil) ya da
+// sıradaki gösterilmemiş slayt (NextSlide). Soru içeriği bu durumda play/display'e gitmez.
+func runShowSlide(t *txn) error {
+	var sl *models.GameSlide
+	if t.req.SlideID != nil {
+		found, err := t.r.FindGameSlide(*t.req.SlideID)
+		if err != nil || found.StageID != t.s.StageID {
+			return ErrNotFound
+		}
+		sl = found
+	} else {
+		next, err := nextSlide(t.r, t.s)
+		if err != nil {
+			return err
+		}
+		if next == nil {
+			return ErrNoSlidesLeft
+		}
+		sl = next
+	}
+	if err := t.r.MarkSlideShown(&models.SessionSlide{SessionID: t.s.ID, GameSlideID: sl.ID, ShownAt: t.now}); err != nil {
+		return err
+	}
+	t.s.CurrentSlideID = &sl.ID
+	t.s.VideoPlaying = sl.VideoID != nil && sl.VideoAutoplay
+	return t.record(ActionShowSlide, models.StatusSlideShown, map[string]any{"slide_id": sl.ID}, true)
+}
+
+// nextSlide sıradaki gösterilmemiş ara slaytı döner: son gösterilen sorunun arkasındakiler (hiç soru
+// gösterilmediyse etabın başındakiler) arasından sıradaki. Yoksa nil.
+func nextSlide(r *repository.Repo, s *models.GameSession) (*models.GameSlide, error) {
+	var anchor *uuid.UUID
+	if s.CurrentSQID != nil {
+		sq, err := r.FindSQ(*s.CurrentSQID)
+		if err != nil {
+			return nil, mapRepoErr(err)
+		}
+		anchor = &sq.GameQuestionID
+	}
+	slides, err := r.ListStageSlides(s.StageID)
+	if err != nil {
+		return nil, err
+	}
+	shown, err := r.ShownSlideIDs(s.ID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range slides {
+		if sameAnchor(slides[i].AfterGameQuestionID, anchor) && !shown[slides[i].ID] {
+			return &slides[i], nil
+		}
+	}
+	return nil, nil
 }

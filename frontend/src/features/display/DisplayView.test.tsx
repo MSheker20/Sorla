@@ -190,6 +190,13 @@ describe('soru durumları', () => {
     })
   })
 
+  it('ara slayt: başlık ve görsel ekranda, soru yok', () => {
+    renderView({ ...state({ status: 'slide_shown' }), slide: { id: 'sl', title: txt('Mola'), image_url: '/uploads/ab/s.png' } })
+    const stage = screen.getByTestId('slide-stage')
+    expect(within(stage).getByRole('heading', { name: 'Mola' })).toBeInTheDocument()
+    expect(stage.querySelector('img')?.getAttribute('src')).toBe('/uploads/ab/s.png')
+  })
+
   it('görsel yüklenemezse yer tutucu gösterir, soru etkilenmez', async () => {
     const { container } = renderView(
       state({ status: 'question_shown', question: question({ image_url: '/uploads/x.png' }) }),

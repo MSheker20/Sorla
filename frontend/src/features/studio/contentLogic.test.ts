@@ -18,6 +18,9 @@ import {
   suggestIdentity,
   validateQuestion,
   validatePlan,
+  slidePayload,
+  slideValues,
+  validateSlide,
 } from './contentLogic'
 
 describe('moveId', () => {
@@ -176,5 +179,28 @@ describe('hata kodu çevirileri (PC §8.4–8.5)', () => {
   })
   it('errors ad alanı kayıtlıdır', () => {
     expect(NAMESPACES).toContain('errors')
+  })
+})
+
+describe('ara slayt', () => {
+  const locales = ['tr', 'en'] as const
+  it('başlık, görsel ya da videodan biri gerekir', () => {
+    expect(validateSlide(slideValues(undefined), locales, 'tr')).toEqual({ slide: 'slide_empty' })
+    expect(validateSlide({ ...slideValues(undefined), title: { en: 'Break' } }, locales, 'tr')).toEqual({})
+    expect(validateSlide({ ...slideValues(undefined), imageAssetId: 'img' }, locales, 'tr')).toEqual({})
+    expect(validateSlide({ ...slideValues(undefined), videoUrl: 'https://vimeo.com/1' }, locales, 'tr')).toEqual({ video: 'invalid_video_url' })
+    expect(validateSlide({ ...slideValues(undefined), title: { tr: 'x'.repeat(121) } }, locales, 'tr')).toEqual({ 'title.tr': 'too_long' })
+  })
+  it('yük video kimliğini ve bağlandığı soruyu taşır', () => {
+    const v = { ...slideValues(undefined), title: { tr: ' Ara ' }, videoUrl: 'https://youtu.be/dQw4w9WgXcQ', videoStart: '1:30' }
+    expect(slidePayload(v, locales, 'q1')).toEqual({
+      after_question_id: 'q1',
+      title: { tr: 'Ara' },
+      image_asset_id: null,
+      video_url: 'dQw4w9WgXcQ',
+      video_start_sec: 90,
+      video_end_sec: null,
+      video_autoplay: false,
+    })
   })
 })

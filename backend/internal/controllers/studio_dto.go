@@ -302,3 +302,28 @@ func toGameListDTO(rows []repository.GameListRow) []gameListItemDTO {
 	}
 	return out
 }
+
+type slideDTO struct {
+	ID              uuid.UUID            `json:"id"`
+	QuizID          uuid.UUID            `json:"quiz_id"`
+	AfterQuestionID *uuid.UUID           `json:"after_question_id"`
+	Position        int16                `json:"position"`
+	Title           models.LocalizedText `json:"title"`
+	ImageAssetID    *uuid.UUID           `json:"image_asset_id"`
+	VideoID         *string              `json:"video_id"`
+	VideoStartSec   *int                 `json:"video_start_sec"`
+	VideoEndSec     *int                 `json:"video_end_sec"`
+	VideoAutoplay   bool                 `json:"video_autoplay"`
+	CreatedAt       time.Time            `json:"created_at"`
+	UpdatedAt       time.Time            `json:"updated_at"`
+}
+
+func toSlideDTO(v models.QuizSlide) slideDTO {
+	title := v.Title
+	if title == nil {
+		title = models.LocalizedText{}
+	}
+	return slideDTO{ID: v.ID, QuizID: v.QuizID, AfterQuestionID: v.AfterQuestionID, Position: v.Position, Title: title,
+		ImageAssetID: v.ImageAssetID, VideoID: v.VideoID, VideoStartSec: v.VideoStartSec, VideoEndSec: v.VideoEndSec,
+		VideoAutoplay: v.VideoAutoplay, CreatedAt: v.CreatedAt.UTC(), UpdatedAt: v.UpdatedAt.UTC()}
+}

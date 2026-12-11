@@ -11,7 +11,7 @@ import { embedUrl, YOUTUBE_ORIGIN } from './youtube'
  * Tıklama kapalıdır; aksi halde ekrandaki oynatıcı host'un durumundan sapar. Sesi yalnız display çalar.
  * Video değişince üst bileşen `key` ile yeni örnek açar.
  */
-export function QuestionVideo({ video, below = false }: { video: DisplayVideo; below?: boolean }): JSX.Element {
+export function QuestionVideo({ video, below = false, sizeClass }: { video: DisplayVideo; below?: boolean; sizeClass?: string }): JSX.Element {
   const { t } = useTranslation('display')
   const ref = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)
@@ -44,7 +44,7 @@ export function QuestionVideo({ video, below = false }: { video: DisplayVideo; b
     ref.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: [] }), YOUTUBE_ORIGIN)
   }, [ready, video.playing])
 
-  const size = below ? 'h-[24rem] max-h-[32vh] w-full' : 'h-[27rem] max-h-[40vh] w-[36rem] max-w-[40vw]'
+  const size = sizeClass ?? (below ? 'h-[24rem] max-h-[32vh] w-full' : 'h-[27rem] max-h-[40vh] w-[36rem] max-w-[40vw]')
   return (
     <div
       data-testid="question-video"

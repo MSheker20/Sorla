@@ -2,6 +2,7 @@ package services
 
 import (
 	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/google/uuid"
 	"net/url"
 	"regexp"
 	"strings"
@@ -84,6 +85,27 @@ func videoOf(q *models.GameQuestion, s *models.GameSession) *QuestionVideo {
 	if q.VideoID == nil {
 		return nil
 	}
+	// slide_shown'da oynatma durumu slaydındır; soru videosu duruyor sayılır.
 	return &QuestionVideo{ID: *q.VideoID, StartSec: q.VideoStartSec, EndSec: q.VideoEndSec, Autoplay: q.VideoAutoplay,
-		Playing: s.VideoPlaying}
+		Playing: s.VideoPlaying && s.Status != models.StatusSlideShown}
+}
+
+// SlideView ara slayt içeriğidir: display'e ekrandaki slayt, host'a ekrandaki ve sıradaki slayt.
+type SlideView struct {
+	ID           uuid.UUID            `json:"id"`
+	Title        models.LocalizedText `json:"title"`
+	ImageAssetID *uuid.UUID           `json:"image_asset_id,omitempty"`
+	Video        *QuestionVideo       `json:"video,omitempty"`
+}
+
+func slideView(sl *models.GameSlide, playing bool) *SlideView {
+	v := &SlideView{ID: sl.ID, Title: sl.Title, ImageAssetID: sl.ImageAssetID}
+	if v.Title == nil {
+		v.Title = models.LocalizedText{}
+	}
+	if sl.VideoID != nil {
+		v.Video = &QuestionVideo{ID: *sl.VideoID, StartSec: sl.VideoStartSec, EndSec: sl.VideoEndSec, Autoplay: sl.VideoAutoplay,
+			Playing: playing}
+	}
+	return v
 }

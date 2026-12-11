@@ -30,7 +30,8 @@
   },
   "waiting": {
     "lobby": "Soru bekleniyor",
-    "no_session": "Oturum bekleniyor"
+    "no_session": "Oturum bekleniyor",
+    "slide": "Ekrana bakın"
   },
   "chip": {
     "not_started": "Süre başlamadı",
