@@ -14,6 +14,8 @@ vi.mock('@/api/client', async (importOriginal) => {
 })
 
 let themes: StudioTheme[]
+const PACK_SLOTS = ['join', 'question', 'start', 'tick', 'tick_end', 'lock', 'answer', 'correct', 'wrong', 'board', 'stage', 'final', 'offline']
+const PACK_ASSETS = Object.fromEntries(PACK_SLOTS.map((s) => [`sound_${s}`, { media_id: `sys-${s}`, url: `/uploads/aa/sys-${s}.mp3` }]))
 let media: MediaAsset[]
 
 function setup(extra: Record<string, (c: Call) => unknown> = {}): Call[] {
@@ -188,11 +190,9 @@ describe('tema ekranı', () => {
     expect(body.assets).toEqual({ sound_join: 'aud-2', logo: 'img-1' })
   })
 
-  it('Sorla ses paketi uygulanınca 13 ses yuvası paketinkilerle değişir; logo korunur, kayıt PATCH ile gider', async () => {
-    const slots = ['join', 'question', 'start', 'tick', 'tick_end', 'lock', 'answer', 'correct', 'wrong', 'board', 'stage', 'final', 'offline']
-    const packAssets = Object.fromEntries(slots.map((s) => [`sound_${s}`, { media_id: `sys-${s}`, url: `/uploads/aa/sys-${s}.mp3` }]))
+  it('ses paketi doğrudan seçilir: özel yuvalar "Özel" görünür; Sorla Sade 13 yuvayı doldurur, logo korunur', async () => {
     themes = [
-      makeTheme('s1', 'Sorla Sade', { system: true, assets: packAssets }),
+      makeTheme('s1', 'Sorla Sade', { system: true, assets: PACK_ASSETS }),
       makeTheme('s2', 'Klasik', { system: true }),
       makeTheme('t1', 'Okul teması', {
         assets: { logo: { media_id: 'img-1', url: media[0]?.url ?? '' }, sound_join: { media_id: 'aud-2', url: media[2]?.url ?? '' } },
@@ -202,17 +202,43 @@ describe('tema ekranı', () => {
     const user = userEvent.setup()
     renderStudio('/studio/themes')
     await user.click(await screen.findByRole('button', { name: 'Düzenle: Okul teması' }))
-    const pack = await screen.findByRole('combobox', { name: 'Sorla ses paketi' })
-    expect(within(pack).getAllByRole('option').map((o) => o.textContent)).toEqual(['Sorla Sade'])
-    await user.click(screen.getByRole('button', { name: 'Ses paketini uygula' }))
-    expect(screen.getByText('Sorla Sade uygulandı. Kaydetmeyi unutmayın.')).toBeInTheDocument()
+    const group = screen.getByRole('group', { name: 'Ses paketi' })
+    const sade = await within(group).findByRole('radio', { name: 'Sorla Sade' })
+    expect(within(group).getAllByRole('radio').map((r) => r.closest('label')?.textContent)).toEqual([
+      'Damga (yerleşik)',
+      'Sorla Sade',
+      'Özel (Gelişmiş → Sesler)',
+    ])
+    expect(within(group).getByRole('radio', { name: 'Özel (Gelişmiş → Sesler)' })).toBeChecked()
+    await user.click(sade)
+    expect(sade).toBeChecked()
+    expect(within(group).queryByRole('radio', { name: /Özel/ })).toBeNull()
     expect(screen.getAllByText('Sorla ses paketi', { selector: 'span' })).toHaveLength(13)
     await user.click(screen.getByRole('button', { name: 'Kaydet' }))
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'PATCH')).toBe(true)
     })
     const body = calls.find((c) => c.method === 'PATCH')?.body as { assets: Record<string, string> }
-    expect(body.assets).toEqual({ logo: 'img-1', ...Object.fromEntries(slots.map((s) => [`sound_${s}`, `sys-${s}`])) })
+    expect(body.assets).toEqual({ logo: 'img-1', ...Object.fromEntries(PACK_SLOTS.map((s) => [`sound_${s}`, `sys-${s}`])) })
+  })
+
+  it('paketli temada Damga seçilince ses yuvaları boşalır (yerleşik sentez)', async () => {
+    themes = [
+      makeTheme('s1', 'Sorla Egzotik', { system: true, assets: PACK_ASSETS }),
+      makeTheme('t1', 'Okul teması', { assets: PACK_ASSETS }),
+    ]
+    const calls = setup({ 'PATCH /themes/t1': () => themes[1] })
+    const user = userEvent.setup()
+    renderStudio('/studio/themes')
+    await user.click(await screen.findByRole('button', { name: 'Düzenle: Okul teması' }))
+    const group = screen.getByRole('group', { name: 'Ses paketi' })
+    expect(await within(group).findByRole('radio', { name: 'Sorla Egzotik' })).toBeChecked()
+    await user.click(within(group).getByRole('radio', { name: 'Damga (yerleşik)' }))
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === 'PATCH')).toBe(true)
+    })
+    expect((calls.find((c) => c.method === 'PATCH')?.body as { assets: Record<string, string> }).assets).toEqual({})
   })
 
   it('seçili görsel için Kırp ve şekil diyaloğu açılır; yuvarlak şekil oranı 1:1 kilitler', async () => {

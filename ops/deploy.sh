@@ -31,6 +31,10 @@ fi
 "${compose[@]}" pull --quiet
 "${compose[@]}" up -d --remove-orphans --wait --wait-timeout 300
 
+# Sorla ses paketleri (sistem temaları; DESIGN §7.5): eksikse açılır, varsa hiçbir şey yazılmaz.
+# api servisinin ortamı ve /uploads volume'ü kullanılır; yönetici bilgisi gerekmez.
+"${compose[@]}" run --rm --no-deps --entrypoint /app/seed api sound-packs
+
 # Küçük disk: bir haftadan eski, kullanılmayan imajları sil (önceki etiketler geri dönüş için kalır).
 docker image prune -f --filter "until=168h" >/dev/null
 

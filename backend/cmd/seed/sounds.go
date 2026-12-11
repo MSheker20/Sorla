@@ -7,9 +7,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"strings"
 
+	"github.com/MSheker20/Sorla/backend/internal/config"
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
 	"github.com/MSheker20/Sorla/backend/internal/services"
@@ -39,6 +41,40 @@ var soundPacks = []soundPack{
 		Text: "#1f1a14", Primary: "#b8431a", OnPrimary: "#fbf7ee", Accent: "#b8431a"}},
 	{dir: "egzotik", name: "Sorla Egzotik", colors: services.ThemeColors{Background: "#14110d", Surface: "#221d17",
 		Text: "#f3ecdc", Primary: "#e0894f", OnPrimary: "#14110d", Accent: "#e0894f"}},
+}
+
+// runSoundPacks `seed sound-packs`: yalnız eksik ses paketlerini açar; yönetici bilgisi ve demo yoktur,
+// üretimde de çalışır (ops/deploy.sh). Paketler varsa hiçbir şey yazmaz.
+func runSoundPacks(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
+	if len(args) > 0 {
+		fmt.Fprintln(stderr, "kullanım: seed sound-packs")
+		return exitUsage
+	}
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		fmt.Fprintln(stderr, "seed:", err)
+		return exitError
+	}
+	db, err := repository.Open(cfg.DatabaseURL)
+	if err != nil {
+		fmt.Fprintln(stderr, "seed:", err)
+		return exitError
+	}
+	if err := models.MigrateFor(db, cfg.IsProduction()); err != nil {
+		fmt.Fprintln(stderr, "seed: migrate:", err)
+		return exitError
+	}
+	created, err := ensureSoundPacks(context.Background(), db, uploadDir(getenv, cfg.IsProduction()))
+	if err != nil {
+		fmt.Fprintln(stderr, "seed sound-packs:", err)
+		return exitError
+	}
+	if len(created) == 0 {
+		fmt.Fprintln(stdout, "ses paketleri: mevcut, değişiklik yok")
+	} else {
+		fmt.Fprintf(stdout, "ses paketleri: oluşturuldu %s\n", strings.Join(created, ", "))
+	}
+	return exitOK
 }
 
 // uploadDir API ile aynı kökü seçer (cmd/api newMedia): UPLOAD_DIR, yoksa üretimde /uploads, geliştirmede ./uploads.

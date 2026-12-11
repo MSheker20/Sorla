@@ -15,8 +15,12 @@ import {
   FONT_SLOTS,
   IMAGE_SLOTS,
   MAX_THEME_NAME,
+  SOUND_PACK_CUSTOM,
+  SOUND_PACK_DAMGA,
   SOUND_SLOTS,
   applySoundPack,
+  clearSounds,
+  currentSoundPack,
   emptyThemeValues,
   soundPacks,
   parseContrastFailures,
@@ -203,6 +207,8 @@ export function ThemeEditor({ theme, initial, onDone, onCancel }: ThemeEditorPro
         </div>
       </fieldset>
 
+      <SoundPackPicker values={values} onChange={setValues} />
+
       <details className="flex flex-col gap-4">
         <summary className="min-h-11 cursor-pointer font-bold">{t('theme.advanced')}</summary>
         <p className={helpCls}>{t('theme.advanced_help')}</p>
@@ -229,11 +235,6 @@ export function ThemeEditor({ theme, initial, onDone, onCancel }: ThemeEditorPro
         <fieldset className="flex flex-col gap-3">
           <legend className={labelCls}>{t('theme.sounds')}</legend>
           <p className={helpCls}>{t('theme.sounds_help')}</p>
-          <SoundPackPicker
-            onApply={(pack) => {
-              setValues((v) => applySoundPack(v, pack))
-            }}
-          />
           <div className="grid gap-3 md:grid-cols-2">
             {SOUND_SLOTS.map((slot) => (
               <SlotPicker
@@ -273,53 +274,52 @@ export function ThemeEditor({ theme, initial, onDone, onCancel }: ThemeEditorPro
   )
 }
 
-/** Sorla ses paketi (sistem teması) seçilip uygulanır: 13 ses yuvası paketinkilerle değişir; kayıt ayrıca yapılır. */
-function SoundPackPicker({ onApply }: { onApply: (pack: StudioTheme) => void }): JSX.Element | null {
+/**
+ * Ses paketi seçimi (DESIGN §7.5): Damga (yerleşik sentez, ses yuvaları boş) ya da bir Sorla paketi (sistem
+ * teması; 13 yuva onun medyası). Seçim forma hemen yazılır, kayıt ayrıca yapılır. Yuvalar elle değiştiyse "Özel".
+ */
+function SoundPackPicker({
+  values,
+  onChange,
+}: {
+  values: ThemeFormValues
+  onChange: (f: (v: ThemeFormValues) => ThemeFormValues) => void
+}): JSX.Element {
   const { t } = useTranslation('studio')
   const uid = useId()
   const themes = useQuery({ queryKey: studioKeys.themes(), queryFn: listThemes })
   const packs = soundPacks(themes.data ?? [])
-  const [picked, setPicked] = useState('')
-  const [applied, setApplied] = useState<string | null>(null)
-  if (packs.length === 0) return null
-  const current = packs.find((p) => p.id === picked) ?? packs[0]
+  const current = currentSoundPack(values, packs)
+  const option = (value: string, label: string, pick: () => void, disabled = false): JSX.Element => (
+    <label key={value} className={`flex min-h-11 items-center gap-2 ${disabled ? 'opacity-70' : 'cursor-pointer'}`}>
+      <input
+        type="radio"
+        name={`${uid}-pack`}
+        value={value}
+        checked={current === value}
+        disabled={disabled}
+        className="size-5"
+        onChange={pick}
+      />
+      <span>{label}</span>
+    </label>
+  )
   return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={`${uid}-pack`} className={labelCls}>
-        {t('theme.sound_pack')}
-      </label>
-      <div className="flex flex-wrap gap-2">
-        <select
-          id={`${uid}-pack`}
-          className={`${inputCls} max-w-xs`}
-          value={current?.id ?? ''}
-          onChange={(e) => {
-            setPicked(e.target.value)
-            setApplied(null)
-          }}
-        >
-          {packs.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className={btnSecondary}
-          onClick={() => {
-            if (current === undefined) return
-            onApply(current)
-            setApplied(current.name)
-          }}
-        >
-          {t('theme.sound_pack_apply')}
-        </button>
+    <fieldset className="flex flex-col gap-2">
+      <legend className={labelCls}>{t('theme.sound_pack')}</legend>
+      <p className={helpCls}>{t('theme.sound_pack_help')}</p>
+      <div className="flex flex-wrap gap-x-6 gap-y-1">
+        {option(SOUND_PACK_DAMGA, t('theme.sound_pack_damga'), () => {
+          onChange(clearSounds)
+        })}
+        {packs.map((p) =>
+          option(p.id, p.name, () => {
+            onChange((v) => applySoundPack(v, p))
+          }),
+        )}
+        {current === SOUND_PACK_CUSTOM && option(SOUND_PACK_CUSTOM, t('theme.sound_pack_custom'), () => undefined, true)}
       </div>
-      <p role="status" className={helpCls}>
-        {applied === null ? t('theme.sound_pack_help') : t('theme.sound_pack_applied', { name: applied })}
-      </p>
-    </div>
+    </fieldset>
   )
 }
 
