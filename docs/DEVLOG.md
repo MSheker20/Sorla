@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-11 — Display medya boyutu ve video başlatma
+
+**Yapılanlar:** Alt yerleşimde medya artık tam genişlik ince şerit değil: soru üstte, medya solda 16:9 büyük, şıklar sağda tek sütun (5–6 şıkta iki sütun), süre halkası küçülüp soru satırına geçer. Eski düzen sığmadığı için `FitToHeight` her şeyi ~%75'e küçültüyordu. Yan yerleşimde kutu 16:9 (48×27 rem): video bantsız dolar. Video: komutlar oynatıcının `onReady`'sinden önce gidip kayboluyordu; artık hazır olmak beklenir, oynatıcı durumu (`infoDelivery.playerState`) izlenir, oynamıyorsa `playVideo` saniyede bir yinelenir, 3. denemede sessize alınıp oynatılır (sesli otomatik oynatma engeli).
+**Doğrulama:** Vitest 520, `display-layout` + `full-flow` e2e. Geçici e2e: 1080p ekran görüntüleri (altta medya 423×240 → 846×476 px, yanda video 556×311 → 740×416 px); otomatik oynatmalı video START'lı ve START'sız açılışta oynuyor (durum 1), host durdur/oynat çalışıyor.
+**Açık konular:** sessize alma yedeği gerçek bir otomatik oynatma engeliyle denenmedi (headless Chromium engellemiyor); sessiz başlayan video sonradan sesli açılmaz.
+
 ## 2026-12-11 — Soru tipleri: çok doğrulu, doğru/yanlış, değer tahmini
 
 **Yapılanlar:** Çoktan seçmeli soruda birden çok doğru şık işaretlenebilir (tek doğru indeksi kaldırıldı, migration `0006_multiple_correct.sql`; hata kodu `exactly_one_correct_required` → `correct_option_required`; reveal'da `correct_option_ids`). Yeni tipler (migration `0007_question_types.sql`): `true_false` (iki sabit şık, metinleri sunucu yazar) ve `numeric` değer tahmini (`questions/game_questions.correct_value`, `answers.numeric_value`, `answers.option_id` ve `session_questions.correct_option_id` NULL olabilir). Play'de sayı girişi, display'de reveal'da doğru değer ve uzaklığa göre sıralı tahminler, host'ta perdeli doğru değer ve sayı ile cevap girişi; stüdyoda tip seçici.

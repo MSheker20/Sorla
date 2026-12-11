@@ -139,24 +139,26 @@ describe('soru durumları', () => {
     )
     const box = screen.getByTestId('question-image')
     expect(box.className).toContain('h-[27rem]')
-    expect(box.className).toContain('w-[36rem]')
+    // 16:9 kutu: video bantsız dolar, yatay görsel küçülmez.
+    expect(box.className).toContain('w-[48rem]')
     expect(box.className).toContain('overflow-hidden')
-    expect(box.className).toContain('max-h-[40vh]')
-    expect(box.className).toContain('max-w-[40vw]')
     expect(container.querySelector('img')?.className).toContain('object-contain')
     expect(container.querySelector<HTMLElement>('ul.d-options')?.style.getPropertyValue('--d-opt-row')).toBe('9.5rem')
   })
 
-  it('image_layout=below: görsel sorunun altında tam genişlik, soru kutusu satırda tek', () => {
-    renderView(
+  it('image_layout=below: görsel sorunun altında solda büyük, şıklar sağda tek sütun', () => {
+    const { container } = renderView(
       state({ status: 'question_shown', question: question({ image_url: '/uploads/logo.png', image_layout: 'below' }) }),
     )
     const box = screen.getByTestId('question-image')
     expect(box.dataset.layout).toBe('below')
-    expect(box.className).toContain('w-full')
-    // Görsel başlık satırında değil, onun kardeşi olarak altta durur.
+    expect(box.className).toContain('aspect-video')
+    // Görsel başlık satırında değil, altta şıklarla yan yana durur.
     const headingRow = screen.getByRole('heading', { level: 1 }).closest('.flex.shrink-0.items-start')
     expect(headingRow?.contains(box)).toBe(false)
+    const grid = container.querySelector<HTMLElement>('ul.d-options')
+    expect(box.parentElement?.contains(grid ?? null)).toBe(true)
+    expect(grid?.style.gridTemplateColumns).toContain('repeat(1,')
   })
 
   it('video: görselin yerinde gizlilik kipli YouTube oynatıcısı; host durumu postMessage ile uygulanır', async () => {
@@ -166,7 +168,7 @@ describe('soru durumları', () => {
     const box = screen.getByTestId('question-video')
     expect(box.dataset.layout).toBe('below')
     expect(screen.queryByTestId('question-image')).toBeNull()
-    expect(container.querySelector<HTMLElement>('ul.d-options')?.style.getPropertyValue('--d-opt-row')).toBe('9.5rem')
+    expect(container.querySelector<HTMLElement>('ul.d-options')?.style.getPropertyValue('--d-opt-row')).toBe('6.5rem')
     const frame = box.querySelector('iframe')
     if (frame === null) throw new Error('iframe yok')
     const src = new URL(frame.src)
@@ -179,8 +181,13 @@ describe('soru durumları', () => {
     const win = frame.contentWindow
     if (win === null) throw new Error('contentWindow yok')
     const post = vi.spyOn(win, 'postMessage').mockImplementation(() => undefined)
-    // Oynatıcı hazır: YouTube kökünden ilk mesaj gelir.
-    window.dispatchEvent(new MessageEvent('message', { origin: 'https://www.youtube-nocookie.com', source: win, data: '{}' }))
+    // İlk mesaj (initialDelivery) henüz hazır demek değildir: komut gönderilmez.
+    const yt = (data: string): void => {
+      window.dispatchEvent(new MessageEvent('message', { origin: 'https://www.youtube-nocookie.com', source: win, data }))
+    }
+    yt('{"event":"initialDelivery","info":{}}')
+    expect(post).not.toHaveBeenCalledWith(expect.stringContaining('Video'), expect.anything())
+    yt('{"event":"onReady"}')
     await waitFor(() => {
       expect(post).toHaveBeenCalledWith(expect.stringContaining('pauseVideo'), 'https://www.youtube-nocookie.com')
     })
@@ -188,6 +195,39 @@ describe('soru durumları', () => {
     await waitFor(() => {
       expect(post).toHaveBeenCalledWith(expect.stringContaining('playVideo'), 'https://www.youtube-nocookie.com')
     })
+  })
+
+  it('video: oynatıcı oynamıyorsa playVideo yinelenir, 3. denemede sessize alınır', () => {
+    vi.useFakeTimers()
+    try {
+      const video = { id: 'dQw4w9WgXcQ', playing: true }
+      renderView(state({ status: 'question_shown', question: question({ video }) }))
+      const win = screen.getByTestId('question-video').querySelector('iframe')?.contentWindow
+      if (win === null || win === undefined) throw new Error('contentWindow yok')
+      const post = vi.spyOn(win, 'postMessage').mockImplementation(() => undefined)
+      const yt = (data: string): void => {
+        act(() => {
+          window.dispatchEvent(new MessageEvent('message', { origin: 'https://www.youtube-nocookie.com', source: win, data }))
+        })
+      }
+      yt('{"event":"onReady"}')
+      yt('{"event":"infoDelivery","info":{"playerState":-1}}')
+      const calls = (fn: string): number => post.mock.calls.filter(([m]) => typeof m === 'string' && m.includes(`"${fn}"`)).length
+      expect(calls('playVideo')).toBe(1)
+      act(() => {
+        vi.advanceTimersByTime(3000)
+      })
+      expect(calls('playVideo')).toBe(4)
+      expect(calls('mute')).toBe(1)
+      // Oynamaya başlayınca yineleme durur.
+      yt('{"event":"infoDelivery","info":{"playerState":1}}')
+      act(() => {
+        vi.advanceTimersByTime(3000)
+      })
+      expect(calls('playVideo')).toBe(4)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('ara slayt: başlık ve görsel ekranda, soru yok', () => {
