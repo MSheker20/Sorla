@@ -9,9 +9,9 @@
 ## 2026-12-11 — Display: aynı sekmeye yeni bilet
 
 **Yapılanlar:** Display açıkken aynı sekmeye yeni `/display#t=…` yapıştırılınca yalnız `#` değiştiği için sayfa yüklenmiyor, bağlantı kancası yeniden çalışmıyordu; ekran eski oyunda ya da "oturum bulunamadı"da kalıyordu. Artık `hashchange` ile yeni `t` gelince sayfa yenilenir (eski sorgu önbelleği ve SSE temizlenir).
-**Kararlar:** dış denetim raporundaki (`agy-report.md`) display bulguları kodla karşılaştırıldı; rapor eski bir sürümü (`#k=`, `displayConnect`) anlatıyor. D-01 (geçici hatada token silinmesi), D-02 (ses açılmayınca Başlat katmanı), D-04 (akış açıkken hatalı çekimde yoklama) zaten düzeltilmiş ve testli; yalnız D-03 geçerliydi. D-06'nın dayandığı "latin-ext önyüklenir" kuralı DESIGN'da yok.
+**Kararlar:** dış denetim raporundaki (`agy-report.md`) display bulguları kodla karşılaştırıldı; rapor eski bir sürümü (`#k=`, `displayConnect`) anlatıyor. D-01 (geçici hatada token silinmesi), D-02 (ses açılmayınca Başlat katmanı), D-04 (akış açıkken hatalı çekimde yoklama) zaten düzeltilmiş ve testli; yalnız D-03 geçerliydi. D-06 da geçerli: DESIGN §3.2 `latin-ext` alt kümesinin önyüklenmesini şart koşuyor, `index.html`'de önyükleme yok.
 **Doğrulama:** Vitest display 139 (yeni: hashchange testi), tsc, lint.
-**Açık konular:** D-05 (yoğun olayda istek iptali, aynı anahtarla çok ekranın ortak hız sınırı) kodla denetlenmedi; yazı tipi önyüklemesi yok. Tarayıcıda gerçek biletle denenmedi.
+**Açık konular:** D-05 (yoğun olayda istek iptali, aynı anahtarla çok ekranın ortak hız sınırı) kodla denetlenmedi; D-06 (yazı tipi önyüklemesi) yapılmadı. Tarayıcıda gerçek biletle denenmedi.
 
 ## 2026-12-11 — Display medya boyutu ve video başlatma
 
