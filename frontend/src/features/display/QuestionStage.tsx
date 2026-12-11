@@ -282,7 +282,9 @@ function OptionGrid(props: OptionGridProps): JSX.Element {
   return (
     <ul
       // Açılışta tahta bir kez sarsılır (DESIGN §6, cevap açılışı); azaltılmış harekette CSS kapatır.
-      className={`d-options grid list-none gap-5 p-0 ${props.revealed ? 'd-shake' : ''}`}
+      // Yanlış şık `d-fall` ile 1.25rem düşüp eğilir (transform yerleşime girmez): alt boşluk FitToHeight ölçümüne
+      // girsin diye burada ayrılır, yoksa alt sıradaki kart ve cevap veren grup alanı kabın alt kenarında kırpılır.
+      className={`d-options grid list-none gap-5 p-0 ${props.revealed ? 'd-shake pb-[2.25rem]' : ''}`}
       style={{
         ...(hasImage ? ({ '--d-opt-row': '9.5rem' } as CSSProperties) : {}),
         gridTemplateColumns: `repeat(${String(columns)}, minmax(0, 1fr))`,
