@@ -225,6 +225,16 @@ describe('soru durumları', () => {
         vi.advanceTimersByTime(3000)
       })
       expect(calls('playVideo')).toBe(4)
+      // Yüklemede takılırsa (Safari) 3 sn sonra yeniden denenir.
+      yt('{"event":"infoDelivery","info":{"playerState":3}}')
+      act(() => {
+        vi.advanceTimersByTime(2000)
+      })
+      expect(calls('playVideo')).toBe(4)
+      act(() => {
+        vi.advanceTimersByTime(1000)
+      })
+      expect(calls('playVideo')).toBe(5)
     } finally {
       vi.useRealTimers()
     }

@@ -55,10 +55,13 @@ export function QuestionVideo({ video, below = false, sizeClass }: { video: Disp
     }
     command(video.playing ? 'playVideo' : 'pauseVideo')
     let attempts = 0
+    let buffering = 0
     const id = window.setInterval(() => {
       const st = playerState.current
+      // Safari sesli oynatmayı engelleyince oynatıcı "yükleniyor"da (3) takılır: 3 sn'den uzun yükleme oynamıyor sayılır.
+      buffering = st === 3 ? buffering + 1 : 0
       if (video.playing) {
-        if (st === 1 || st === 3 || st === 0) return
+        if (st === 1 || st === 0 || (st === 3 && buffering < 3)) return
         attempts += 1
         if (attempts === 3) command('mute')
         command('playVideo')
