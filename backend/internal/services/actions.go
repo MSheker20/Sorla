@@ -32,6 +32,7 @@ const (
 	ActionRekey             = "rekey"
 	ActionSetLocale         = "set_locale"
 	ActionSetPlayersEnabled = "set_players_enabled"
+	ActionSetVideoPlaying   = "set_video_playing"
 	ActionEndStage          = "end_stage"
 	ActionReopenStage       = "reopen_stage"
 	ActionFinalize          = "finalize"
@@ -61,6 +62,7 @@ type ActionRequest struct {
 	Reason          string     // void_question, rekey
 	Locale          string     // set_locale
 	Enabled         *bool      // set_players_enabled
+	Playing         *bool      // set_video_playing
 	Confirm         string     // abort: "ABORT"
 	// TieResolution finalize'da elle eşitlik kararıdır (ilerleyen grup kimlikleri); nil = verilmedi.
 	TieResolution []uuid.UUID
@@ -103,6 +105,7 @@ var actionSpecs = map[string]actionSpec{
 	ActionRekey:             {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runRekey},
 	ActionSetLocale:         {from: []string{models.StatusLobby, models.StatusQuestionShown, models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runSetLocale},
 	ActionSetPlayersEnabled: {from: []string{models.StatusLobby, models.StatusRevealed, models.StatusScoreboard}, run: runSetPlayersEnabled},
+	ActionSetVideoPlaying:   {from: []string{models.StatusQuestionShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetVideoPlaying},
 	ActionEndStage:          {from: []string{models.StatusRevealed, models.StatusScoreboard}, target: models.StatusStageResults, run: runEndStage},
 	ActionReopenStage:       {from: []string{models.StatusStageResults}, target: models.StatusScoreboard, run: runReopenStage},
 	ActionFinalize:          {from: []string{models.StatusStageResults}, target: models.StatusFinished, run: runFinalize, lockParents: true},
@@ -363,6 +366,7 @@ func runShowQuestion(t *txn) error {
 	}
 	t.s.CurrentSQID = &sq.ID
 	t.s.AnswersOpenAt, t.s.DeadlineAt, t.s.PausedRemainingMS = nil, nil, nil
+	t.s.VideoPlaying = q.VideoID != nil && q.VideoAutoplay
 	return t.record(ActionShowQuestion, models.StatusQuestionShown, map[string]any{"question_id": q.ID}, true)
 }
 
@@ -817,4 +821,24 @@ func runAbort(t *txn) error {
 	now := t.now
 	t.s.EndedAt = &now
 	return t.record(ActionAbort, models.StatusAborted, nil, true)
+}
+
+// runSetVideoPlaying geçerli sorunun videosunu display'de oynatır/durdurur; video yoksa no_video.
+func runSetVideoPlaying(t *txn) error {
+	if t.req.Playing == nil {
+		return ErrValidation
+	}
+	sq, err := t.currentSQ()
+	if err != nil {
+		return err
+	}
+	q, err := t.r.FindGameQuestion(sq.GameQuestionID)
+	if err != nil {
+		return mapRepoErr(err)
+	}
+	if q.VideoID == nil {
+		return ErrNoVideo
+	}
+	t.s.VideoPlaying = *t.req.Playing
+	return t.record(ActionSetVideoPlaying, t.s.Status, map[string]any{"playing": *t.req.Playing}, true)
 }

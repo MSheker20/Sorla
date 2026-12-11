@@ -13,6 +13,7 @@ import { canCorrectQuestion, formatClock } from './hostLogic'
 import { QuestionPreview } from './QuestionPreview'
 import { ScorePanel } from './ScorePanel'
 import { SettingsPanel } from './SettingsPanel'
+import { VideoControl } from './VideoControl'
 import { StageResults } from './StageResults'
 import { TeamList } from './TeamList'
 import type { HostRunner } from './useHostRunner'
@@ -102,6 +103,7 @@ export function SessionView({ state, receivedAt, locales, runner, connected }: S
             )}
           </div>
           <DisplayNow state={state} />
+          <VideoControl state={state} runner={runner} connected={connected} />
           <ControlBar
             state={state}
             runner={runner}

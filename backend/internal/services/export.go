@@ -297,6 +297,9 @@ type ExportQuestion struct {
 	AnswerMode      *string              `json:"answer_mode"`
 	AudioStorageKey *string              `json:"audio_storage_key"`
 	ImageStorageKey *string              `json:"image_storage_key"`
+	VideoID         *string              `json:"video_id,omitempty"`
+	VideoStartSec   *int                 `json:"video_start_sec,omitempty"`
+	VideoEndSec     *int                 `json:"video_end_sec,omitempty"`
 	Options         []ExportOption       `json:"options"`
 }
 
@@ -399,7 +402,8 @@ func (s *Studio) ExportQuiz(ctx context.Context, quizID uuid.UUID) (*QuizExport,
 		}
 		out.Questions = append(out.Questions, ExportQuestion{Position: int(qq.Position), Type: qq.Type, Text: qq.Text,
 			Passage: qq.Passage, Explanation: qq.Explanation, TimeLimitSec: int(qq.TimeLimitSec), Points: qq.Points,
-			AnswerMode: qq.AnswerMode, AudioStorageKey: key(qq.AudioAssetID), ImageStorageKey: key(qq.ImageAssetID), Options: opts})
+			AnswerMode: qq.AnswerMode, AudioStorageKey: key(qq.AudioAssetID), ImageStorageKey: key(qq.ImageAssetID),
+			VideoID: qq.VideoID, VideoStartSec: qq.VideoStartSec, VideoEndSec: qq.VideoEndSec, Options: opts})
 	}
 	return out, nil
 }

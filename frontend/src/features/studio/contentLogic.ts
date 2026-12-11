@@ -23,7 +23,15 @@ export const TEAM_FILLS = ['solid', 'ring'] as const
 export const DEFAULT_TIME = 20
 export const DEFAULT_POINTS = 10
 
-export type FieldCode = 'required' | 'too_long' | 'not_integer' | 'out_of_range' | 'option_count' | 'one_correct'
+export type FieldCode =
+  | 'required'
+  | 'too_long'
+  | 'not_integer'
+  | 'out_of_range'
+  | 'option_count'
+  | 'one_correct'
+  | 'invalid_video_url'
+  | 'video_range'
 /** Alan yolu → hata kodu (`studio:form.error.<kod>`). */
 export type Errors = Record<string, FieldCode>
 
@@ -206,7 +214,59 @@ export interface QuestionFormValues {
   audioAssetId: string | null
   imageAssetId: string | null
   imageLayout: ImageLayout
+  /** YouTube adresi ya da kimliği (boş = video yok); görselle birlikte olmaz. */
+  videoUrl: string
+  /** Saniye ya da dk:sn ("90", "1:30"); boş = baştan / sonuna kadar. */
+  videoStart: string
+  videoEnd: string
+  videoAutoplay: boolean
 }
+
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/
+
+/** Sunucudaki ParseYouTubeID'nin aynası (anında geri bildirim için; karar sunucudadır). */
+export function parseYouTubeId(raw: string): string | null {
+  const s = raw.trim()
+  if (YOUTUBE_ID.test(s)) return s
+  let u: URL
+  try {
+    u = new URL(s.includes('://') ? s : `https://${s}`)
+  } catch {
+    return null
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
+  const host = u.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '')
+  let id: string
+  if (host === 'youtu.be') id = u.pathname.replace(/^\/+|\/+$/g, '')
+  else if (host === 'youtube.com' || host === 'music.youtube.com' || host === 'youtube-nocookie.com') {
+    id =
+      u.pathname === '/watch'
+        ? (u.searchParams.get('v') ?? '')
+        : (/^\/(?:shorts|embed|live|v)\/([^/]+)\/?$/.exec(u.pathname)?.[1] ?? '')
+  } else return null
+  return YOUTUBE_ID.test(id) ? id : null
+}
+
+/** "90" ya da "1:30" → saniye; boş → null; geçersiz → NaN. */
+export function parseSeconds(raw: string): number | null {
+  const s = raw.trim()
+  if (s === '') return null
+  const m = /^(?:(\d{1,4}):)?(\d{1,5})$/.exec(s)
+  if (m === null) return Number.NaN
+  const min = m[1] === undefined ? 0 : Number(m[1])
+  const sec = Number(m[2])
+  if (m[1] !== undefined && sec > 59) return Number.NaN
+  return min * 60 + sec
+}
+
+/** Saniyeyi forma "dk:sn" olarak yazar (60 altı düz saniye). */
+export function formatSeconds(n: number | null): string {
+  if (n === null) return ''
+  if (n < 60) return String(n)
+  return `${String(Math.floor(n / 60))}:${String(n % 60).padStart(2, '0')}`
+}
+
+const VIDEO_MAX_SEC = 86400
 
 let optionSeq = 0
 
@@ -230,6 +290,10 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
       audioAssetId: null,
       imageAssetId: null,
       imageLayout: 'side',
+      videoUrl: '',
+      videoStart: '',
+      videoEnd: '',
+      videoAutoplay: false,
     }
   }
   const options = [...q.options].sort((a, b) => a.position - b.position)
@@ -245,6 +309,10 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
     audioAssetId: q.audio_asset_id,
     imageAssetId: q.image_asset_id,
     imageLayout: q.image_layout,
+    videoUrl: q.video_id === null ? '' : `https://youtu.be/${q.video_id}`,
+    videoStart: formatSeconds(q.video_start_sec),
+    videoEnd: formatSeconds(q.video_end_sec),
+    videoAutoplay: q.video_autoplay,
   }
 }
 
@@ -262,6 +330,13 @@ export function validateQuestion(v: QuestionFormValues, locales: readonly Locale
   const pts = toInt(v.points)
   if (pts === null) errors.points = 'not_integer'
   else if (pts < POINTS_MIN || pts > POINTS_MAX) errors.points = 'out_of_range'
+  if (v.videoUrl.trim() !== '') {
+    if (parseYouTubeId(v.videoUrl) === null) errors.video = 'invalid_video_url'
+    const start = parseSeconds(v.videoStart)
+    const end = parseSeconds(v.videoEnd)
+    const bad = (n: number | null, min: number): boolean => n !== null && (Number.isNaN(n) || n < min || n > VIDEO_MAX_SEC)
+    if (bad(start, 0) || bad(end, 1) || (start !== null && end !== null && end <= start)) errors.video_range = 'video_range'
+  }
   return errors
 }
 
@@ -281,6 +356,7 @@ export function questionPayload(v: QuestionFormValues, locales: readonly Locale[
     audio_asset_id: v.audioAssetId,
     image_asset_id: v.imageAssetId,
     image_layout: v.imageLayout,
+    ...videoPayload(v),
     options: v.options.map((o) => {
       const opt: QuestionInput['options'][number] = {
         text: pick(o.text, locales),
@@ -290,6 +366,22 @@ export function questionPayload(v: QuestionFormValues, locales: readonly Locale[
       if (o.id !== undefined) opt.id = o.id
       return opt
     }),
+  }
+}
+
+function videoPayload(v: QuestionFormValues): Pick<QuestionInput, 'video_url' | 'video_start_sec' | 'video_end_sec' | 'video_autoplay'> {
+  const raw = v.videoUrl.trim()
+  if (raw === '') return { video_url: '', video_start_sec: null, video_end_sec: null, video_autoplay: false }
+  const num = (s: string): number | null => {
+    const n = parseSeconds(s)
+    return n === null || Number.isNaN(n) ? null : n
+  }
+  // Kimlik çıkarılabiliyorsa yalnız kimlik gönderilir: kayıt sonrası imza aynı kalır.
+  return {
+    video_url: parseYouTubeId(raw) ?? raw,
+    video_start_sec: num(v.videoStart),
+    video_end_sec: num(v.videoEnd),
+    video_autoplay: v.videoAutoplay,
   }
 }
 

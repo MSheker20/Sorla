@@ -4,6 +4,9 @@ import { NAMESPACES, resources } from '@/i18n'
 
 import {
   formatJoinCode,
+  formatSeconds,
+  parseSeconds,
+  parseYouTubeId,
   missingTranslations,
   moveId,
   newOption,
@@ -99,6 +102,39 @@ describe('soru doğrulama ve yük', () => {
   })
 })
 
+describe('YouTube videosu', () => {
+  const ID = 'dQw4w9WgXcQ'
+  it('adres biçimlerinden kimlik çıkarır, başka alan adını reddeder', () => {
+    for (const u of [ID, `https://www.youtube.com/watch?v=${ID}&t=4s`, `youtu.be/${ID}`, `https://youtube.com/shorts/${ID}`, `https://m.youtube.com/watch?v=${ID}`]) {
+      expect(parseYouTubeId(u)).toBe(ID)
+    }
+    for (const u of ['', 'abc', `https://evil.com/watch?v=${ID}`, `https://youtube.com.evil.com/watch?v=${ID}`, 'javascript:alert(1)']) {
+      expect(parseYouTubeId(u)).toBeNull()
+    }
+  })
+
+  it('saniye ve dk:sn', () => {
+    expect(parseSeconds('')).toBeNull()
+    expect(parseSeconds('90')).toBe(90)
+    expect(parseSeconds('1:30')).toBe(90)
+    expect(parseSeconds('1:75')).toBeNaN()
+    expect(parseSeconds('abc')).toBeNaN()
+    expect(formatSeconds(90)).toBe('1:30')
+    expect(formatSeconds(5)).toBe('5')
+    expect(formatSeconds(null)).toBe('')
+  })
+
+  it('doğrulama ve yük: kimlik gönderilir, aralık denetlenir, boş adres videoyu kaldırır', () => {
+    const v = { ...questionValues(undefined), videoUrl: `https://youtu.be/${ID}`, videoStart: '0:10', videoEnd: '40', videoAutoplay: true }
+    const p = questionPayload(v, ['tr'])
+    expect(p).toMatchObject({ video_url: ID, video_start_sec: 10, video_end_sec: 40, video_autoplay: true })
+    expect(validateQuestion({ ...v, videoUrl: 'nope' }, ['tr'], 'tr').video).toBe('invalid_video_url')
+    expect(validateQuestion({ ...v, videoEnd: '5' }, ['tr'], 'tr').video_range).toBe('video_range')
+    expect(validateQuestion(v, ['tr'], 'tr').video_range).toBeUndefined()
+    expect(questionPayload({ ...v, videoUrl: ' ' }, ['tr'])).toMatchObject({ video_url: '', video_autoplay: false, video_start_sec: null })
+  })
+})
+
 describe('katılım kodu biçimi', () => {
   it('8 karakteri 4-4 gösterir', () => {
     expect(formatJoinCode('abcd2345')).toBe('ABCD-2345')
@@ -123,6 +159,9 @@ describe('hata kodu çevirileri (PC §8.4–8.5)', () => {
     'question_limit',
     'exactly_one_correct_required',
     'option_count',
+    'invalid_video_url',
+    'video_with_image',
+    'no_video',
     'missing_default_locale',
     'asset_kind_mismatch',
     'unsupported_locale',

@@ -46,7 +46,6 @@ Not: Bu liste henüz yapılmamış işleri ve fikirleri toplar. Karar durumları
 25. **(P3) csvsafe görünmez/tam genişlik baş karakterleri:** U+FF1D (tam genişlik `=`), NBSP ve benzeri görünmez/eşdeğer karakterlerle başlayan hücreler bazı elektronik tablolarda formül sayılabilir mi araştırılmalı; gerekiyorsa `Cell` tetikleyici kümesi Unicode normalizasyonuyla genişletilir.
 
 ### Öncelikli yeni özellikler (2026-12-10)
-28. **(P1) Video medyası (YouTube gömme):** Sorla'da şu an görsel ve ses var; soruya YouTube videosu gömülebilmeli. Display'de oynatma, play'e video/medya gitmez (sızıntı kuralı), gömme için CSP ve gizlilik (`youtube-nocookie`), süre/otomatik oynatma kararları açık.
 29. **(P1) Sorular arası ara slayt (resim/video):** Yarışma sırasında iki soru arasına (ör. 3. sorudan 4.'ye geçmeden) host'un gösterdiği resim ya da video eklenebilmeli. Quiz'de sıralı öğe olarak tanımlanır, oyuna dondurulur; durum makinesi ve display olayı gerekir (PC §4); puanlamaya girmez.
 
 ### Tema (Faz 3b'den ertelenenler, 2026-12-01)

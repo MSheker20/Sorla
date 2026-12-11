@@ -110,6 +110,11 @@ export function canSetPlayersEnabled(status: string): boolean {
   return status === 'lobby' || status === 'revealed' || status === 'scoreboard'
 }
 
+/** `set_video_playing`: soru ekrandayken (question_shown … revealed). */
+export function canSetVideoPlaying(status: string): boolean {
+  return ['question_shown', 'answering', 'paused', 'locked', 'revealed'].includes(status)
+}
+
 /** `set_locale`: answering/paused/locked iken 409 `not_allowed_during_answering`. */
 export function canSetLocale(status: string): boolean {
   return ['lobby', 'question_shown', 'revealed', 'scoreboard', 'stage_results'].includes(status)

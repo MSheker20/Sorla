@@ -61,21 +61,22 @@ type HostOption struct {
 
 // HostQuestion host soru görünümü: doğru cevap her zaman vardır.
 type HostQuestion struct {
-	SQID                 uuid.UUID            `json:"sq_id"`
-	GameQuestionID       uuid.UUID            `json:"game_question_id"`
-	Ordinal              int16                `json:"ordinal"`
-	Total                int64                `json:"total"`
-	Status               string               `json:"status"`
-	AnswerMode           string               `json:"answer_mode"`
-	Points               int                  `json:"points"`
-	TimeLimitSec         int16                `json:"time_limit_sec"`
-	Text                 models.LocalizedText `json:"text"`
-	Passage              models.LocalizedText `json:"passage"`
-	ImageURL             string               `json:"image_url,omitempty"`
-	Explanation          models.LocalizedText `json:"explanation"`
-	Options              []HostOption         `json:"options"`
-	CorrectOptionID      uuid.UUID            `json:"correct_option_id"`
-	ExtensionSecondsUsed int                  `json:"extension_seconds_used"`
+	SQID                 uuid.UUID               `json:"sq_id"`
+	GameQuestionID       uuid.UUID               `json:"game_question_id"`
+	Ordinal              int16                   `json:"ordinal"`
+	Total                int64                   `json:"total"`
+	Status               string                  `json:"status"`
+	AnswerMode           string                  `json:"answer_mode"`
+	Points               int                     `json:"points"`
+	TimeLimitSec         int16                   `json:"time_limit_sec"`
+	Text                 models.LocalizedText    `json:"text"`
+	Passage              models.LocalizedText    `json:"passage"`
+	ImageURL             string                  `json:"image_url,omitempty"`
+	Video                *services.QuestionVideo `json:"video,omitempty"`
+	Explanation          models.LocalizedText    `json:"explanation"`
+	Options              []HostOption            `json:"options"`
+	CorrectOptionID      uuid.UUID               `json:"correct_option_id"`
+	ExtensionSecondsUsed int                     `json:"extension_seconds_used"`
 }
 
 // HostNext sıradaki sorunun önizlemesi (metin + doğru şık).
@@ -192,7 +193,7 @@ func NewHostState(in HostInput) *HostState {
 	if q := v.Question; q != nil {
 		hq := &HostQuestion{SQID: q.SQID, GameQuestionID: q.GameQuestionID, Ordinal: q.Ordinal, Total: in.Total, Status: q.Status,
 			AnswerMode: q.AnswerMode, Points: q.Points, TimeLimitSec: q.TimeLimitSec, Text: q.Text, Passage: q.Passage,
-			Explanation: q.Explanation, ImageURL: mediaURL(in.Media, q.ImageAssetID), Options: []HostOption{},
+			Explanation: q.Explanation, ImageURL: mediaURL(in.Media, q.ImageAssetID), Video: q.Video, Options: []HostOption{},
 			CorrectOptionID: q.CorrectOptionID, ExtensionSecondsUsed: q.ExtensionSecondsUsed}
 		for _, o := range q.Options {
 			hq.Options = append(hq.Options, HostOption{ID: o.ID, Label: optionLabel(o.Position), Text: o.Text, IsCorrect: o.IsCorrect})

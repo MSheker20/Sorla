@@ -216,7 +216,7 @@ func (e *env) currentSQ() *models.SessionQuestion {
 func (e *env) request(action string, mods ...func(*ActionRequest)) ActionRequest {
 	s := e.session()
 	req := ActionRequest{SessionID: e.sid, Action: action, FromVersion: s.Version, RequestID: uuid.New(),
-		Actor: HostActor(e.host), Seconds: 10, Reason: "test", Locale: "en", Enabled: ptr(false), Confirm: "ABORT"}
+		Actor: HostActor(e.host), Seconds: 10, Reason: "test", Locale: "en", Enabled: ptr(false), Playing: ptr(true), Confirm: "ABORT"}
 	if s.CurrentSQID != nil {
 		sqID := *s.CurrentSQID
 		req.SQID = &sqID

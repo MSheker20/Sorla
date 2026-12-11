@@ -11,7 +11,7 @@ import (
 
 // sessionStateColumns oyun durumu yazımında güncellenen sütunlardır.
 var sessionStateColumns = []string{
-	"status", "version", "rev", "current_sq_id", "content_locale", "players_enabled", "answers_open_at",
+	"status", "version", "rev", "current_sq_id", "content_locale", "players_enabled", "video_playing", "answers_open_at",
 	"deadline_at", "paused_remaining_ms", "tie_resolution", "ended_at", "updated_at",
 }
 

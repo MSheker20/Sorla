@@ -265,10 +265,15 @@ type Question struct {
 	AnswerMode   *string       `gorm:"type:varchar(8)"`
 	AudioAssetID *uuid.UUID    `gorm:"type:uuid"`
 	ImageAssetID *uuid.UUID    `gorm:"type:uuid"`
-	// ImageLayout display'de görselin yeri: side (sorunun yanında) | below (soru üstte, görsel altta).
-	ImageLayout string    `gorm:"type:varchar(8);not null;default:side"`
-	CreatedAt   time.Time `gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedAt   time.Time `gorm:"type:timestamptz;not null;default:now()"`
+	// ImageLayout display'de görselin (ya da videonun) yeri: side (sorunun yanında) | below (soru üstte, medya altta).
+	ImageLayout string `gorm:"type:varchar(8);not null;default:side"`
+	// VideoID YouTube video kimliği (11 karakter); görselle birlikte olamaz.
+	VideoID       *string   `gorm:"type:varchar(11)"`
+	VideoStartSec *int      `gorm:"type:integer"`
+	VideoEndSec   *int      `gorm:"type:integer"`
+	VideoAutoplay bool      `gorm:"not null;default:false"`
+	CreatedAt     time.Time `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt     time.Time `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 // Option şıktır (PC §3.9). IsCorrect JSON'a asla doğrudan çıkmaz (PC §5).
@@ -300,6 +305,10 @@ type GameQuestion struct {
 	AudioAssetID     *uuid.UUID    `gorm:"type:uuid"`
 	ImageAssetID     *uuid.UUID    `gorm:"type:uuid"`
 	ImageLayout      string        `gorm:"type:varchar(8);not null;default:side"`
+	VideoID          *string       `gorm:"type:varchar(11)"`
+	VideoStartSec    *int          `gorm:"type:integer"`
+	VideoEndSec      *int          `gorm:"type:integer"`
+	VideoAutoplay    bool          `gorm:"not null;default:false"`
 	CreatedAt        time.Time     `gorm:"type:timestamptz;not null;default:now()"`
 }
 
@@ -325,10 +334,13 @@ type GameSession struct {
 	// eylemleri ve puan olayı yazan işlemler artırır; cevap kabulü ve host cevap girişi artırmaz.
 	Version int64 `gorm:"not null;default:1"`
 	// Rev her başarılı değişiklikte artar (cevaplar dahil): SSE olay kimliği ve görünüm tazeliği.
-	Rev                  int64      `gorm:"not null;default:1"`
-	CurrentSQID          *uuid.UUID `gorm:"column:current_sq_id;type:uuid"`
-	ContentLocale        string     `gorm:"type:varchar(5);not null"`
-	PlayersEnabled       bool       `gorm:"not null"`
+	Rev            int64      `gorm:"not null;default:1"`
+	CurrentSQID    *uuid.UUID `gorm:"column:current_sq_id;type:uuid"`
+	ContentLocale  string     `gorm:"type:varchar(5);not null"`
+	PlayersEnabled bool       `gorm:"not null"`
+	// VideoPlaying geçerli sorunun videosu display'de oynuyor mu; show_question'da sorunun
+	// otomatik oynatma ayarıyla başlar, host set_video_playing ile değiştirir.
+	VideoPlaying         bool       `gorm:"not null;default:false"`
 	AnswersOpenAt        *time.Time `gorm:"type:timestamptz"`
 	DeadlineAt           *time.Time `gorm:"type:timestamptz"`
 	PausedRemainingMS    *int       `gorm:"column:paused_remaining_ms;type:integer"`
