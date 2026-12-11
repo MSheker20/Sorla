@@ -63,7 +63,7 @@
   "invalid_status": "Yarışma bu durumdayken bu işlem yapılamaz.",
   "no_open_session": "Açık oturum yok.",
   "missing_default_locale": "Varsayılan dilde metin zorunlu.",
-  "exactly_one_correct_required": "Tam olarak bir doğru şık işaretlenmeli.",
+  "correct_option_required": "En az bir doğru şık işaretlenmeli.",
   "option_count": "Şık sayısı 2 ile 6 arasında olmalı.",
   "order_mismatch": "Sıralama listesi mevcut kayıtlarla eşleşmiyor. Sayfayı yenileyin.",
   "stage_limit": "Etap sayısı sınırına ulaşıldı.",

@@ -427,6 +427,7 @@ type hostAnswerBody struct {
 	SQID      uuid.UUID `json:"sq_id"`
 	TeamID    uuid.UUID `json:"team_id"`
 	OptionID  uuid.UUID `json:"option_id"`
+	Value     *float64  `json:"value"`
 	RequestID string    `json:"request_id"`
 }
 
@@ -443,7 +444,7 @@ func (h *hostController) submitAnswer(c *gin.Context) {
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	if body.SQID == uuid.Nil || body.TeamID == uuid.Nil || body.OptionID == uuid.Nil {
+	if body.SQID == uuid.Nil || body.TeamID == uuid.Nil || (body.OptionID == uuid.Nil) == (body.Value == nil) {
 		invalid(c)
 		return
 	}
@@ -452,7 +453,7 @@ func (h *hostController) submitAnswer(c *gin.Context) {
 		return
 	}
 	res, err := h.d.Game.SubmitHostAnswer(c.Request.Context(), services.HostAnswerRequest{SessionID: sessionID(c),
-		SQID: body.SQID, TeamID: body.TeamID, OptionID: body.OptionID, RequestID: rid, HostSessionID: middleware.HostFrom(c).SessionID})
+		SQID: body.SQID, TeamID: body.TeamID, OptionID: body.OptionID, Value: body.Value, RequestID: rid, HostSessionID: middleware.HostFrom(c).SessionID})
 	if err != nil {
 		Fail(c, err)
 		return
@@ -463,6 +464,7 @@ func (h *hostController) submitAnswer(c *gin.Context) {
 type overrideBody struct {
 	SQID      uuid.UUID `json:"sq_id"`
 	OptionID  uuid.UUID `json:"option_id"`
+	Value     *float64  `json:"value"`
 	Reason    string    `json:"reason"`
 	RequestID string    `json:"request_id"`
 }
@@ -477,7 +479,7 @@ func (h *hostController) overrideAnswer(c *gin.Context) {
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	if body.SQID == uuid.Nil || body.OptionID == uuid.Nil {
+	if body.SQID == uuid.Nil || (body.OptionID == uuid.Nil) == (body.Value == nil) {
 		invalid(c)
 		return
 	}
@@ -486,7 +488,7 @@ func (h *hostController) overrideAnswer(c *gin.Context) {
 		return
 	}
 	res, err := h.d.Game.OverrideAnswer(c.Request.Context(), services.OverrideAnswerRequest{SessionID: sessionID(c), TeamID: teamID,
-		SQID: body.SQID, OptionID: body.OptionID, Reason: body.Reason, RequestID: rid, HostSessionID: middleware.HostFrom(c).SessionID})
+		SQID: body.SQID, OptionID: body.OptionID, Value: body.Value, Reason: body.Reason, RequestID: rid, HostSessionID: middleware.HostFrom(c).SessionID})
 	if err != nil {
 		Fail(c, err)
 		return

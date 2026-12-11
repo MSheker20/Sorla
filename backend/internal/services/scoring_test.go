@@ -13,9 +13,9 @@ import (
 func TestFixedRule(t *testing.T) {
 	a, b, c, w := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	correct, wrong := uuid.New(), uuid.New()
-	in := scoring.Input{QuestionPoints: 10, CorrectOptionID: correct, Teams: []uuid.UUID{a, b, c},
-		Answers: []scoring.AnswerView{{TeamID: a, OptionID: correct, Source: "player"}, {TeamID: b, OptionID: wrong},
-			{TeamID: w, OptionID: correct}, {TeamID: c, OptionID: correct, Source: "host"}}}
+	in := scoring.Input{QuestionPoints: 10, CorrectOptionIDs: []uuid.UUID{correct}, Teams: []uuid.UUID{a, b, c},
+		Answers: []scoring.AnswerView{{TeamID: a, OptionID: &correct, Source: "player"}, {TeamID: b, OptionID: &wrong},
+			{TeamID: w, OptionID: &correct}, {TeamID: c, OptionID: &correct, Source: "host"}}}
 	d, err := scoring.Fixed{}.Score(in)
 	require.NoError(t, err)
 	require.Equal(t, []scoring.Delta{{TeamID: a, Points: 10}, {TeamID: c, Points: 10}}, d, "çekilen grup (w) puan almaz; yanlış 0")
@@ -153,7 +153,7 @@ func TestRekeyAndVoid(t *testing.T) {
 	})
 	sq2, err := testStore.Repo(e.ctx).FindSQ(sq.ID)
 	require.NoError(t, err)
-	require.Equal(t, newCorrect, sq2.CorrectOptionID)
+	require.Equal(t, &newCorrect, sq2.CorrectOptionID)
 	require.EqualValues(t, 2, sq2.ScoringGeneration)
 	opt, err := testStore.Repo(e.ctx).FindGameOption(newCorrect)
 	require.NoError(t, err)

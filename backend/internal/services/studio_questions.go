@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"time"
 
@@ -44,11 +45,13 @@ type QuestionInput struct {
 	ImageAssetID *uuid.UUID           `json:"image_asset_id"`
 	ImageLayout  string               `json:"image_layout"` // boş = side
 	// VideoURL YouTube adresi ya da kimliği (boş = video yok); görselle birlikte olamaz.
-	VideoURL      string        `json:"video_url"`
-	VideoStartSec *int          `json:"video_start_sec"`
-	VideoEndSec   *int          `json:"video_end_sec"`
-	VideoAutoplay bool          `json:"video_autoplay"`
-	Options       []OptionInput `json:"options"`
+	VideoURL      string `json:"video_url"`
+	VideoStartSec *int   `json:"video_start_sec"`
+	VideoEndSec   *int   `json:"video_end_sec"`
+	VideoAutoplay bool   `json:"video_autoplay"`
+	// CorrectValue değer tahmininde (numeric) zorunlu doğru sayıdır; diğer tiplerde yok sayılır.
+	CorrectValue *float64      `json:"correct_value"`
+	Options      []OptionInput `json:"options"`
 	// AfterQuestionID verilirse (yalnız POST) yeni soru o sorunun hemen arkasına eklenir.
 	AfterQuestionID *uuid.UUID `json:"after_question_id"`
 }
@@ -84,10 +87,17 @@ func buildQuestion(r *repository.Repo, c *models.Quiz, in QuestionInput, existin
 		switch {
 		case errors.Is(err, questiontypes.ErrOptionCount):
 			return nil, ErrOptionCount
-		case errors.Is(err, questiontypes.ErrExactlyOneCorrect):
-			return nil, ErrExactlyOneCorrect
+		case errors.Is(err, questiontypes.ErrNoCorrect):
+			return nil, ErrNoCorrect
 		}
 		return nil, err
+	}
+	var correctValue *float64
+	if typ == questiontypes.Numeric {
+		if in.CorrectValue == nil || math.Abs(*in.CorrectValue) > maxNumericAnswer {
+			return nil, ErrValidation
+		}
+		correctValue = in.CorrectValue
 	}
 	text, err := normalizeText(in.Text, ruleQuestion, c.ContentLocales, c.DefaultLocale)
 	if err != nil {
@@ -130,6 +140,9 @@ func buildQuestion(r *repository.Repo, c *models.Quiz, in QuestionInput, existin
 	seen := map[uuid.UUID]bool{}
 	checks := []assetCheck{{in.AudioAssetID, "audio"}, {in.ImageAssetID, "image"}}
 	for i, o := range in.Options {
+		if typ == questiontypes.TrueFalse {
+			o.Text = trueFalseText(i, c.ContentLocales)
+		}
 		ot, err := normalizeText(o.Text, ruleOption, c.ContentLocales, c.DefaultLocale)
 		if err != nil {
 			return nil, err
@@ -151,7 +164,7 @@ func buildQuestion(r *repository.Repo, c *models.Quiz, in QuestionInput, existin
 		"time_limit_sec": int16(limit), "points": pts, "answer_mode": in.AnswerMode,
 		"audio_asset_id": in.AudioAssetID, "image_asset_id": in.ImageAssetID,
 		"image_layout": layout, "video_id": videoID, "video_start_sec": videoStart, "video_end_sec": videoEnd,
-		"video_autoplay": videoAuto,
+		"video_autoplay": videoAuto, "correct_value": correctValue,
 	}}, nil
 }
 
@@ -171,6 +184,7 @@ func questionFromFields(quizID uuid.UUID, pos int16, f map[string]any) models.Qu
 	q.VideoStartSec = f["video_start_sec"].(*int)
 	q.VideoEndSec = f["video_end_sec"].(*int)
 	q.VideoAutoplay = f["video_autoplay"].(bool)
+	q.CorrectValue = f["correct_value"].(*float64)
 	return q
 }
 
@@ -474,4 +488,15 @@ func (s *Studio) DuplicateQuestion(ctx context.Context, id uuid.UUID) (*Question
 		return nil, err
 	}
 	return out, nil
+}
+
+// trueFalseText doğru/yanlış şıkkının quiz dillerindeki sabit metnidir.
+func trueFalseText(i int, locales models.StringArray) models.LocalizedText {
+	out := models.LocalizedText{}
+	for _, l := range locales {
+		if v, ok := questiontypes.TrueFalseLabels[i][l]; ok {
+			out[l] = v
+		}
+	}
+	return out
 }

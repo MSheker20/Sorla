@@ -19,7 +19,11 @@ func Fail(c *gin.Context, err error) {
 	var aa *services.AlreadyAnsweredError
 	if errors.As(err, &aa) {
 		// Grubun kendi cevabının option_id'si (PC §4.7 adım 5): doğruluk bilgisi yoktur.
-		c.JSON(http.StatusConflict, gin.H{"success": false, "error": "already_answered", "option_id": aa.OptionID})
+		body := gin.H{"success": false, "error": "already_answered", "option_id": aa.OptionID}
+		if aa.Value != nil {
+			body["value"] = aa.Value // değer tahmini cevabı
+		}
+		c.JSON(http.StatusConflict, body)
 		return
 	}
 	var gop *services.GameOpenError

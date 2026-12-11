@@ -1,4 +1,4 @@
-import { apiRequest, newRequestId } from '@/api/client'
+import { apiRequest, choiceBody, newRequestId, type AnswerChoice } from '@/api/client'
 import { setSession } from '@/api/session'
 import type {
   DisplaySessionInfo,
@@ -16,13 +16,13 @@ const enc = encodeURIComponent
 /** Host cevap düzeltmesi (override; PC §4.7, §8.9). `revealed` öncesi, neden zorunlu. */
 export function hostOverrideAnswer(
   sessionId: string,
-  input: { sqId: string; teamId: string; optionId: string; reason: string },
+  input: { sqId: string; teamId: string; optionId: AnswerChoice; reason: string },
   requestId: string = newRequestId(),
 ): Promise<HostAnswerResponse> {
   return apiRequest<HostAnswerResponse>(`/host/game/${enc(sessionId)}/answers/${enc(input.teamId)}`, {
     method: 'PUT',
     auth: 'host',
-    body: { sq_id: input.sqId, option_id: input.optionId, reason: input.reason, request_id: requestId },
+    body: { sq_id: input.sqId, ...choiceBody(input.optionId), reason: input.reason, request_id: requestId },
   })
 }
 

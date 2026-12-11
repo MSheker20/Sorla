@@ -63,7 +63,7 @@
   "invalid_status": "This action is not possible in the competition's current status.",
   "no_open_session": "There is no open session.",
   "missing_default_locale": "Text in the default language is required.",
-  "exactly_one_correct_required": "Exactly one correct option must be marked.",
+  "correct_option_required": "At least one correct option must be marked.",
   "option_count": "A question needs between 2 and 6 options.",
   "order_mismatch": "The order list does not match the current records. Reload the page.",
   "stage_limit": "The stage limit has been reached.",

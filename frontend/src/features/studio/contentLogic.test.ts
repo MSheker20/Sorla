@@ -19,6 +19,7 @@ import {
   validateQuestion,
   validatePlan,
   slideMove,
+  withType,
   slidePayload,
   slideValues,
   validateSlide,
@@ -73,8 +74,8 @@ describe('soru doğrulama ve yük', () => {
     expect(Object.keys(validateQuestion(v, ['tr', 'en'], 'tr')).sort()).toEqual([`option.${v.options[0]?.key ?? ''}.tr`, `option.${v.options[1]?.key ?? ''}.tr`, 'text.tr'].sort())
     const one = { ...v, options: v.options.slice(0, 1) }
     expect(validateQuestion(one, ['tr'], 'tr').options).toBe('option_count')
-    const noCorrect = { ...v, correctKey: 'yok' }
-    expect(validateQuestion(noCorrect, ['tr'], 'tr').correct).toBe('one_correct')
+    const noCorrect = { ...v, correctKeys: ['yok'] }
+    expect(validateQuestion(noCorrect, ['tr'], 'tr').correct).toBe('correct_required')
     const seven = { ...v, options: [...v.options, newOption(), newOption(), newOption(), newOption(), newOption()] }
     expect(validateQuestion(seven, ['tr'], 'tr').options).toBe('option_count')
   })
@@ -161,7 +162,7 @@ describe('hata kodu çevirileri (PC §8.4–8.5)', () => {
     'team_color_taken',
     'team_shape_taken',
     'question_limit',
-    'exactly_one_correct_required',
+    'correct_option_required',
     'option_count',
     'invalid_video_url',
     'video_with_image',
@@ -220,5 +221,30 @@ describe('slideMove', () => {
     expect(slideMove(qs, slides, 'b', 1)).toEqual({ after: 'q2', position: 0 })
     expect(slideMove(qs, slides, 'h', -1)).toBeNull()
     expect(slideMove(qs, [{ id: 'z', after_question_id: 'q2', position: 0 }], 'z', 1)).toBeNull()
+  })
+})
+
+describe('doğru/yanlış tipi', () => {
+  it('geçişte iki sabit şık kalır, kimlikler korunur, tek doğru seçilir', () => {
+    const base = questionValues(undefined)
+    const three = { ...base, options: [...base.options, { key: 'k3', text: { tr: 'C' }, audioAssetId: null }] }
+    const tf = withType(three, 'true_false')
+    expect(tf.options.map((o) => o.text)).toEqual([{ tr: 'Doğru', en: 'True' }, { tr: 'Yanlış', en: 'False' }])
+    expect(tf.options[0]?.key).toBe(base.options[0]?.key)
+    expect(tf.correctKeys).toHaveLength(1)
+    expect(validateQuestion({ ...tf, text: { tr: 'Soru' } }, ['tr'], 'tr')).toEqual({})
+    expect(questionPayload({ ...tf, text: { tr: 'Soru' } }, ['tr']).type).toBe('true_false')
+  })
+})
+
+describe('değer tahmini tipi', () => {
+  it('doğru değer zorunlu, şıklar gönderilmez, virgül kabul edilir', () => {
+    const v = withType({ ...questionValues(undefined), text: { tr: 'Kaç?' } }, 'numeric')
+    expect(validateQuestion(v, ['tr'], 'tr').correct).toBe('value_required')
+    const ok = { ...v, correctValue: '3,5' }
+    expect(validateQuestion(ok, ['tr'], 'tr')).toEqual({})
+    const body = questionPayload(ok, ['tr'])
+    expect(body.correct_value).toBe(3.5)
+    expect(body.options).toEqual([])
   })
 })

@@ -1,3 +1,4 @@
+import { parseDecimal } from '@/lib/decimal'
 import type { AnswerMode, ImageLayout, Locale, Question, QuestionInput, QuizSlide, QuizTeam, SlideInput, StagePlanInput, TeamInput, TeamPatchInput } from '@/api/types'
 import { TEAM_SHAPES } from '@/components/team/shapes'
 
@@ -29,7 +30,8 @@ export type FieldCode =
   | 'not_integer'
   | 'out_of_range'
   | 'option_count'
-  | 'one_correct'
+  | 'correct_required'
+  | 'value_required'
   | 'invalid_video_url'
   | 'video_range'
   | 'slide_empty'
@@ -203,7 +205,17 @@ export interface OptionValues {
   audioAssetId: string | null
 }
 
+export type QuestionType = 'multiple_choice' | 'true_false' | 'numeric'
+export const QUESTION_TYPES: readonly QuestionType[] = ['multiple_choice', 'true_false', 'numeric']
+
+/** Doğru/yanlış şıklarının sabit metinleri (sunucu da aynısını yazar; questiontypes.TrueFalseLabels). */
+export const TRUE_FALSE_LABELS: readonly Record<string, string>[] = [
+  { tr: 'Doğru', en: 'True' },
+  { tr: 'Yanlış', en: 'False' },
+]
+
 export interface QuestionFormValues {
+  type: QuestionType
   text: Record<string, string>
   passage: Record<string, string>
   explanation: Record<string, string>
@@ -211,7 +223,10 @@ export interface QuestionFormValues {
   points: string
   answerMode: AnswerMode | ''
   options: OptionValues[]
-  correctKey: string
+  /** Doğru işaretli şıkların anahtarları (en az bir; grup yine tek şık seçer). */
+  correctKeys: string[]
+  /** Değer tahmininin doğru sayısı (ham metin; virgül ya da nokta). */
+  correctValue: string
   audioAssetId: string | null
   imageAssetId: string | null
   imageLayout: ImageLayout
@@ -280,6 +295,7 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
   if (q === undefined) {
     const options = [newOption(), newOption()]
     return {
+      type: 'multiple_choice',
       text: {},
       passage: {},
       explanation: {},
@@ -287,7 +303,8 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
       points: String(DEFAULT_POINTS),
       answerMode: '',
       options,
-      correctKey: options[0]?.key ?? '',
+      correctKeys: options[0] !== undefined ? [options[0].key] : [],
+      correctValue: '',
       audioAssetId: null,
       imageAssetId: null,
       imageLayout: 'side',
@@ -299,6 +316,7 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
   }
   const options = [...q.options].sort((a, b) => a.position - b.position)
   return {
+    type: q.type === 'true_false' || q.type === 'numeric' ? q.type : 'multiple_choice',
     text: { ...q.text },
     passage: { ...q.passage },
     explanation: { ...q.explanation },
@@ -306,7 +324,8 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
     points: String(q.points),
     answerMode: q.answer_mode ?? '',
     options: options.map((o) => ({ key: o.id, id: o.id, text: { ...o.text }, audioAssetId: o.audio_asset_id })),
-    correctKey: options.find((o) => o.is_correct)?.id ?? '',
+    correctKeys: options.filter((o) => o.is_correct).map((o) => o.id),
+    correctValue: q.correct_value !== undefined ? String(q.correct_value) : '',
     audioAssetId: q.audio_asset_id,
     imageAssetId: q.image_asset_id,
     imageLayout: q.image_layout,
@@ -319,9 +338,17 @@ export function validateQuestion(v: QuestionFormValues, locales: readonly Locale
   textErrors(errors, 'text', v.text, locales, def, MAX_QUESTION, true)
   textErrors(errors, 'passage', v.passage, locales, def, MAX_PASSAGE, false)
   textErrors(errors, 'explanation', v.explanation, locales, def, MAX_EXPLANATION, false)
-  if (v.options.length < MIN_OPTIONS || v.options.length > MAX_OPTIONS) errors.options = 'option_count'
-  for (const o of v.options) textErrors(errors, `option.${o.key}`, o.text, locales, def, MAX_OPTION, true)
-  if (!v.options.some((o) => o.key === v.correctKey)) errors.correct = 'one_correct'
+  if (v.type === 'numeric') {
+    // Değer tahmininde şık yoktur; yalnız doğru sayı gerekir.
+    if (parseDecimal(v.correctValue) === null) errors.correct = 'value_required'
+  } else {
+    if (v.options.length < MIN_OPTIONS || v.options.length > MAX_OPTIONS) errors.options = 'option_count'
+    // Doğru/yanlış şık metinleri sabittir (sunucu yazar); yalnız tek doğru şık gerekir.
+    if (v.type === 'true_false') {
+      if (v.correctKeys.length !== 1) errors.correct = 'correct_required'
+    } else for (const o of v.options) textErrors(errors, `option.${o.key}`, o.text, locales, def, MAX_OPTION, true)
+    if (!v.options.some((o) => v.correctKeys.includes(o.key))) errors.correct = 'correct_required'
+  }
   const time = toInt(v.timeLimit)
   if (time === null) errors.time = 'not_integer'
   else if (time < TIME_MIN || time > TIME_MAX) errors.time = 'out_of_range'
@@ -384,7 +411,8 @@ export function slidePayload(v: SlideFormValues, locales: readonly Locale[], aft
  */
 export function questionPayload(v: QuestionFormValues, locales: readonly Locale[]): QuestionInput {
   return {
-    type: 'multiple_choice',
+    type: v.type,
+    ...(v.type === 'numeric' ? { correct_value: parseDecimal(v.correctValue) ?? 0 } : {}),
     text: pick(v.text, locales),
     passage: pick(v.passage, locales),
     explanation: pick(v.explanation, locales),
@@ -395,10 +423,10 @@ export function questionPayload(v: QuestionFormValues, locales: readonly Locale[
     image_asset_id: v.imageAssetId,
     image_layout: v.imageLayout,
     ...videoPayload(v),
-    options: v.options.map((o) => {
+    options: (v.type === 'numeric' ? [] : v.options).map((o) => {
       const opt: QuestionInput['options'][number] = {
         text: pick(o.text, locales),
-        is_correct: o.key === v.correctKey,
+        is_correct: v.correctKeys.includes(o.key),
         audio_asset_id: o.audioAssetId,
       }
       if (o.id !== undefined) opt.id = o.id
@@ -438,7 +466,7 @@ export function missingTranslations(
     const parts: MissingPart[] = []
     if (filled(v.text, def) && !filled(v.text, loc)) parts.push('text')
     if (filled(v.passage, def) && !filled(v.passage, loc)) parts.push('passage')
-    if (v.options.some((o) => filled(o.text, def) && !filled(o.text, loc))) parts.push('options')
+    if (v.type === 'multiple_choice' && v.options.some((o) => filled(o.text, def) && !filled(o.text, loc))) parts.push('options')
     if (filled(v.explanation, def) && !filled(v.explanation, loc)) parts.push('explanation')
     if (parts.length > 0) out.push({ locale: loc, parts })
   }
@@ -485,4 +513,16 @@ export function slideMove(
   }
   const next = questionIds[qi + 1]
   return next === undefined ? null : { after: next, position: 0 }
+}
+
+/**
+ * Soru tipini değiştirir. Doğru/yanlışa geçerken ilk iki şık (kimlikleriyle; sunucu yeniden yaratmasın)
+ * sabit metinlerle kalır ve ilki doğru işaretlenir; çoktan seçmeliye dönüşte şıklar düzenlenebilir kalır.
+ */
+export function withType(v: QuestionFormValues, type: QuestionType): QuestionFormValues {
+  if (type === v.type) return v
+  if (type !== 'true_false') return { ...v, type }
+  const options = [0, 1].map((i) => ({ ...(v.options[i] ?? newOption()), text: { ...TRUE_FALSE_LABELS[i] }, audioAssetId: v.options[i]?.audioAssetId ?? null }))
+  const first = options.find((o) => v.correctKeys.includes(o.key)) ?? options[0]
+  return { ...v, type, options, correctKeys: first !== undefined ? [first.key] : [] }
 }

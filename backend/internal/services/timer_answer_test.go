@@ -214,7 +214,7 @@ func TestFirstAnswerIsFinal(t *testing.T) {
 	require.ErrorIs(t, err, ErrAlreadyAnswered)
 	var ae *AlreadyAnsweredError
 	require.True(t, errors.As(err, &ae))
-	require.Equal(t, req.OptionID, ae.OptionID)
+	require.Equal(t, &req.OptionID, ae.OptionID)
 
 	// Aynı request_id başka grup: request_id_reused.
 	req3 := req

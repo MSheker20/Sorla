@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/MSheker20/Sorla/backend/internal/services/questiontypes"
 	"github.com/google/uuid"
 )
 
@@ -24,6 +26,7 @@ type PlayerAnswerRequest struct {
 	DeviceID  uuid.UUID
 	SQID      uuid.UUID
 	OptionID  uuid.UUID
+	Value     *float64 // değer tahmini; şıklı soruda nil
 	RequestID uuid.UUID
 }
 
@@ -33,6 +36,7 @@ type HostAnswerRequest struct {
 	SQID          uuid.UUID
 	TeamID        uuid.UUID
 	OptionID      uuid.UUID
+	Value         *float64
 	RequestID     uuid.UUID
 	HostSessionID uuid.UUID
 }
@@ -43,6 +47,7 @@ type OverrideAnswerRequest struct {
 	TeamID        uuid.UUID
 	SQID          uuid.UUID
 	OptionID      uuid.UUID
+	Value         *float64
 	Reason        string
 	RequestID     uuid.UUID
 	HostSessionID uuid.UUID
@@ -99,11 +104,11 @@ func (g *Game) SubmitPlayerAnswer(ctx context.Context, req PlayerAnswerRequest) 
 		if sq.AnswerMode == models.ModeHost {
 			return ErrAnswerModeForbidsPlayers
 		}
-		if err := checkTeamAndOption(r, s, sq, req.TeamID, req.OptionID); err != nil {
+		if err := checkTeamAndChoice(r, s, sq, req.TeamID, req.OptionID, req.Value); err != nil {
 			return err
 		}
 		accepted := g.clock.Now()
-		a := &models.Answer{SessionID: s.ID, SQID: sq.ID, TeamID: req.TeamID, OptionID: req.OptionID,
+		a := &models.Answer{SessionID: s.ID, SQID: sq.ID, TeamID: req.TeamID, OptionID: optionPtr(req.OptionID), NumericValue: req.Value,
 			Source: models.SourcePlayer, PlayerDeviceID: &req.DeviceID, AcceptedAt: accepted,
 			RequestID: req.RequestID, CreatedAt: accepted}
 		if sq.FirstOpenedAt != nil {
@@ -145,12 +150,12 @@ func (g *Game) SubmitHostAnswer(ctx context.Context, req HostAnswerRequest) (*An
 		if sq.AnswerMode == models.ModePlayers {
 			return ErrAnswerModeForbidsHost
 		}
-		if err := checkTeamAndOption(r, s, sq, req.TeamID, req.OptionID); err != nil {
+		if err := checkTeamAndChoice(r, s, sq, req.TeamID, req.OptionID, req.Value); err != nil {
 			return err
 		}
 		now := g.clock.Now()
 		hid := req.HostSessionID
-		a := &models.Answer{SessionID: s.ID, SQID: sq.ID, TeamID: req.TeamID, OptionID: req.OptionID,
+		a := &models.Answer{SessionID: s.ID, SQID: sq.ID, TeamID: req.TeamID, OptionID: optionPtr(req.OptionID), NumericValue: req.Value,
 			Source: models.SourceHost, HostSessionID: &hid, AcceptedAt: now, RequestID: req.RequestID, CreatedAt: now}
 		res, err = insertAnswer(r, a)
 		return err
@@ -189,7 +194,7 @@ func (g *Game) OverrideAnswer(ctx context.Context, req OverrideAnswerRequest) (*
 		if err != nil {
 			return err
 		}
-		if err := checkTeamAndOption(r, s, sq, req.TeamID, req.OptionID); err != nil {
+		if err := checkTeamAndChoice(r, s, sq, req.TeamID, req.OptionID, req.Value); err != nil {
 			return err
 		}
 		now := g.clock.Now()
@@ -201,7 +206,7 @@ func (g *Game) OverrideAnswer(ctx context.Context, req OverrideAnswerRequest) (*
 		} else if !errors.Is(err, repository.ErrNotFound) {
 			return err
 		}
-		a := &models.Answer{SessionID: s.ID, SQID: sq.ID, TeamID: req.TeamID, OptionID: req.OptionID,
+		a := &models.Answer{SessionID: s.ID, SQID: sq.ID, TeamID: req.TeamID, OptionID: optionPtr(req.OptionID), NumericValue: req.Value,
 			Source: models.SourceHost, HostSessionID: &hid, AcceptedAt: now, RequestID: req.RequestID, CreatedAt: now}
 		ok, err := r.InsertAnswer(a)
 		if err != nil {
@@ -285,7 +290,38 @@ func hostAnswerTarget(r *repository.Repo, s *models.GameSession, sqID uuid.UUID)
 	}
 }
 
-func checkTeamAndOption(r *repository.Repo, s *models.GameSession, sq *models.SessionQuestion, teamID, optionID uuid.UUID) error {
+// maxNumericAnswer değer tahmini cevabının mutlak üst sınırıdır (stüdyodaki doğru değerle aynı).
+const maxNumericAnswer = 1e15
+
+// optionPtr boş kimliği (değer tahmini cevabı) nil'e çevirir.
+func optionPtr(id uuid.UUID) *uuid.UUID {
+	if id == uuid.Nil {
+		return nil
+	}
+	return &id
+}
+
+// checkTeamAndChoice grubu ve cevabın soru tipine uygunluğunu doğrular: değer tahmininde yalnız sayı,
+// şıklı soruda yalnız bu sorunun şıkkı kabul edilir.
+func checkTeamAndChoice(r *repository.Repo, s *models.GameSession, sq *models.SessionQuestion, teamID, optionID uuid.UUID, value *float64) error {
+	q, err := r.FindGameQuestion(sq.GameQuestionID)
+	if err != nil {
+		return err
+	}
+	if q.Type == questiontypes.Numeric {
+		if optionID != uuid.Nil {
+			return ErrOptionNotInQuestion
+		}
+		if value == nil || math.Abs(*value) > maxNumericAnswer {
+			return ErrValidation
+		}
+	} else if value != nil {
+		return ErrValidation
+	}
+	return checkTeamAndOption(r, s, sq, teamID, optionID, q.Type == questiontypes.Numeric)
+}
+
+func checkTeamAndOption(r *repository.Repo, s *models.GameSession, sq *models.SessionQuestion, teamID, optionID uuid.UUID, noOption bool) error {
 	st, err := r.FindStageTeam(s.StageID, teamID)
 	if errors.Is(err, repository.ErrNotFound) {
 		return ErrTeamNotInStage
@@ -295,6 +331,9 @@ func checkTeamAndOption(r *repository.Repo, s *models.GameSession, sq *models.Se
 	}
 	if st.Status != models.StageTeamActive {
 		return ErrTeamNotInStage
+	}
+	if noOption {
+		return nil
 	}
 	opt, err := r.FindGameOption(optionID)
 	if errors.Is(err, repository.ErrNotFound) {
@@ -341,7 +380,7 @@ func insertAnswer(r *repository.Repo, a *models.Answer) (*AnswerResult, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load conflicting answer: %w", err)
 	}
-	return nil, &AlreadyAnsweredError{OptionID: ex.OptionID}
+	return nil, &AlreadyAnsweredError{OptionID: ex.OptionID, Value: ex.NumericValue}
 }
 
 // afterAnswer kabul sonrası yalnızca rev'i artırır ve bildirir; version (host'un iyimser kilidi)

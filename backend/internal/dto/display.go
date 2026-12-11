@@ -46,6 +46,7 @@ type DisplayQuestion struct {
 	SQID            uuid.UUID       `json:"sq_id"`
 	Ordinal         int16           `json:"ordinal"`
 	Total           int64           `json:"total"`
+	Type            string          `json:"type"`
 	Text            Text            `json:"text"`
 	Passage         *Text           `json:"passage,omitempty"`
 	ImageURL        string          `json:"image_url,omitempty"`
@@ -54,7 +55,11 @@ type DisplayQuestion struct {
 	AudioURL        string          `json:"audio_url,omitempty"`
 	Options         []DisplayOption `json:"options"`
 	CorrectOptionID *uuid.UUID      `json:"correct_option_id,omitempty"`
-	Explanation     *Text           `json:"explanation,omitempty"`
+	// CorrectOptionIDs tüm doğru şıklar (birden çok olabilir); yalnızca revealed.
+	CorrectOptionIDs []uuid.UUID `json:"correct_option_ids,omitempty"`
+	// CorrectValue değer tahmininin doğru değeri; yalnızca revealed.
+	CorrectValue *float64 `json:"correct_value,omitempty"`
+	Explanation  *Text    `json:"explanation,omitempty"`
 }
 
 // DisplayVideo YouTube videosu: kimlik, isteğe bağlı aralık ve host'un oynat/durdur durumu.
@@ -89,6 +94,7 @@ type DisplayTeam struct {
 	Connected     *bool      `json:"connected,omitempty"`
 	Answered      *bool      `json:"answered,omitempty"`
 	OptionID      *uuid.UUID `json:"option_id,omitempty"`
+	Value         *float64   `json:"value,omitempty"` // değer tahmini; yalnızca revealed
 	QuestionDelta *int       `json:"question_delta,omitempty"`
 }
 
@@ -171,6 +177,9 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 				o := opt
 				dt.OptionID = &o
 			}
+			if val, ok := v.TeamValues[t.ID]; ok {
+				dt.Value = &val
+			}
 		}
 		if d, ok := v.QuestionDeltas[t.ID]; ok {
 			d := d
@@ -200,7 +209,7 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 		return st
 	}
 	q := v.Question
-	dq := &DisplayQuestion{SQID: q.SQID, Ordinal: v.Ordinal, Total: v.TotalQuestions, Text: fromResolved(q.Text),
+	dq := &DisplayQuestion{SQID: q.SQID, Ordinal: v.Ordinal, Total: v.TotalQuestions, Type: q.Type, Text: fromResolved(q.Text),
 		Passage: fromResolvedPtr(q.Passage), ImageURL: mediaURL(in.Media, q.ImageAssetID),
 		AudioURL: mediaURL(in.Media, q.AudioAssetID), Options: []DisplayOption{}}
 	if q.Video != nil {
@@ -214,8 +223,9 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 			AudioURL: mediaURL(in.Media, o.AudioAssetID)})
 	}
 	if q.Reveal != nil && revealed {
-		id := q.Reveal.CorrectOptionID
-		dq.CorrectOptionID = &id
+		dq.CorrectOptionID = q.Reveal.CorrectOptionID
+		dq.CorrectValue = q.Reveal.CorrectValue
+		dq.CorrectOptionIDs = q.Reveal.CorrectOptionIDs
 		dq.Explanation = fromResolvedPtr(q.Reveal.Explanation)
 	}
 	st.Question = dq

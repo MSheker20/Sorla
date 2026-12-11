@@ -331,7 +331,7 @@ func TestRepoGameQueries(t *testing.T) {
 	assert.EqualValues(t, 2, sqs[0].ScoringGeneration)
 
 	// Cevaplar.
-	a := &models.Answer{SessionID: f.session.ID, SQID: f.sq.ID, TeamID: f.team.ID, OptionID: f.opts[0].ID, Source: models.SourcePlayer,
+	a := &models.Answer{SessionID: f.session.ID, SQID: f.sq.ID, TeamID: f.team.ID, OptionID: &f.opts[0].ID, Source: models.SourcePlayer,
 		AcceptedAt: now, RequestID: uuid.New()}
 	ok, err := r.InsertAnswer(a)
 	require.NoError(t, err)
@@ -478,7 +478,7 @@ func TestRepoGameQueries(t *testing.T) {
 	s2 := models.GameSession{GameID: f.game.ID, StageID: f.stage.ID, ContentLocale: "tr", PlayersEnabled: true, Status: models.StatusLobby}
 	require.NoError(t, r.CreateSession(&s2))
 	sq2 := models.SessionQuestion{SessionID: s2.ID, GameQuestionID: f.q.ID, Ordinal: 1, Status: models.SQShown, AnswerMode: models.ModeBoth,
-		Points: 10, CorrectOptionID: f.opts[1].ID, ScoringRule: "fixed", ShownAt: now}
+		Points: 10, CorrectOptionID: &f.opts[1].ID, ScoringRule: "fixed", ShownAt: now}
 	require.NoError(t, r.CreateSQ(&sq2))
 	ls, err := r.FindLatestSession(f.game.ID)
 	require.NoError(t, err)

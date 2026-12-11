@@ -228,7 +228,7 @@ func (s *Studio) StreamAnswersCSV(ctx context.Context, se *SessionExport, w *csv
 			ms = csvsafe.Int(*x.ResponseMS)
 		}
 		n++
-		if err := w.Write(csvsafe.Int(x.Ordinal), csvsafe.Text(q), csvsafe.Text(t), csvsafe.Text(optionLabel(x.OptionPos)),
+		if err := w.Write(csvsafe.Int(x.Ordinal), csvsafe.Text(q), csvsafe.Text(t), csvsafe.Text(answerLabel(x)),
 			csvsafe.Text(strconv.FormatBool(x.Correct)), csvsafe.Text(x.Source), csvsafe.Text(fmtTime(x.AcceptedAt)), ms,
 			csvsafe.Text(strconv.FormatBool(x.Voided))); err != nil {
 			return err
@@ -406,4 +406,12 @@ func (s *Studio) ExportQuiz(ctx context.Context, quizID uuid.UUID) (*QuizExport,
 			VideoID: qq.VideoID, VideoStartSec: qq.VideoStartSec, VideoEndSec: qq.VideoEndSec, Options: opts})
 	}
 	return out, nil
+}
+
+// answerLabel cevap sütunu: şık harfi ya da değer tahmini sayısı.
+func answerLabel(x repository.AnswerExportRow) string {
+	if x.Value != nil {
+		return strconv.FormatFloat(*x.Value, 'f', -1, 64)
+	}
+	return optionLabel(x.OptionPos)
 }

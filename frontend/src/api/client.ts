@@ -296,11 +296,18 @@ export function getPlayState(lang?: string, signal?: AbortSignal): Promise<PlayS
   return apiRequest<PlayState>('/play/state', opts)
 }
 
-export function postPlayAnswer(sqId: string, optionId: string, requestId: string = newRequestId()): Promise<PlayAnswerResponse> {
+/** Cevap: şık kimliği ya da (değer tahmininde) sayı. */
+export type AnswerChoice = string | number
+
+export function choiceBody(choice: AnswerChoice): { option_id: string } | { value: number } {
+  return typeof choice === 'number' ? { value: choice } : { option_id: choice }
+}
+
+export function postPlayAnswer(sqId: string, choice: AnswerChoice, requestId: string = newRequestId()): Promise<PlayAnswerResponse> {
   return apiRequest<PlayAnswerResponse>('/play/answers', {
     method: 'POST',
     auth: 'play',
-    body: { sq_id: sqId, option_id: optionId, request_id: requestId },
+    body: { sq_id: sqId, ...choiceBody(choice), request_id: requestId },
   })
 }
 
@@ -372,13 +379,13 @@ export function hostAction(
 
 export function hostSubmitAnswer(
   sessionId: string,
-  input: { sqId: string; teamId: string; optionId: string },
+  input: { sqId: string; teamId: string; optionId: AnswerChoice },
   requestId: string = newRequestId(),
 ): Promise<HostAnswerResponse> {
   return apiRequest<HostAnswerResponse>(`/host/game/${encodeURIComponent(sessionId)}/answers`, {
     method: 'POST',
     auth: 'host',
-    body: { sq_id: input.sqId, team_id: input.teamId, option_id: input.optionId, request_id: requestId },
+    body: { sq_id: input.sqId, team_id: input.teamId, ...choiceBody(input.optionId), request_id: requestId },
   })
 }
 

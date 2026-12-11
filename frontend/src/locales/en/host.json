@@ -78,7 +78,8 @@
     "veiled": "Correct option veiled",
     "show_correct": "Show correct",
     "hide_correct": "Veil",
-    "correct": "Correct"
+    "correct": "Correct",
+    "correct_value": "Correct value"
   },
   "answer": {
     "legend": "Answer option",
@@ -86,7 +87,8 @@
     "reason": "Reason",
     "save": "Save answer",
     "override": "Change answer",
-    "delete": "Delete answer"
+    "delete": "Delete answer",
+    "value": "Estimate (number)"
   },
   "teams": {
     "label": "Teams",

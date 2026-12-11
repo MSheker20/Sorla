@@ -133,12 +133,17 @@
     "locked": "Cevaplar kilitlendi",
     "revealed": "Cevap açıldı. Doğru şık: {{label}}",
     "revealed_plain": "Cevap açıldı",
-    "lobby": "Katılım ekranı"
+    "lobby": "Katılım ekranı",
+    "revealed_value": "Doğru değer: {{value}}"
   },
   "pin_chip": "PIN {{pin}}",
   "intro": {
     "question": "Soru",
     "of": "/ {{total}}"
   },
-  "video_title": "Soru videosu"
+  "video_title": "Soru videosu",
+  "numeric": {
+    "correct": "Doğru değer",
+    "guesses": "Grupların tahminleri"
+  }
 }

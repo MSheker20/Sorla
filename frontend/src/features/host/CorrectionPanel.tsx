@@ -52,6 +52,8 @@ export function CorrectionPanel({ session, question, locales, runner, connected 
     <section aria-label={t('corrections.label')} className={`${panelCls} flex flex-col gap-3`}>
       <h2 className={headingCls}>{t('corrections.label')}</h2>
       <div className="flex flex-wrap gap-3">
+        {/* Değer tahmininde doğru değer sonradan değiştirilemez (rekey yalnız şıklı sorular). */}
+        {question.type !== 'numeric' && (
         <button
           type="button"
           className={btnSecondary}
@@ -63,6 +65,7 @@ export function CorrectionPanel({ session, question, locales, runner, connected 
         >
           {t('corrections.rekey')}
         </button>
+        )}
         <button
           type="button"
           className={btnDanger}
@@ -87,7 +90,8 @@ export function CorrectionPanel({ session, question, locales, runner, connected 
             <fieldset className="flex flex-col gap-1">
               <legend className="text-sm font-semibold">{t('corrections.rekey_new')}</legend>
               {question.options
-                .filter((o) => o.id !== question.correct_option_id)
+                // Rekey doğru kümesini tek şıkka indirir; zaten tek doğru olan şık seçenek değildir.
+                .filter((o) => !(o.is_correct && question.options.filter((x) => x.is_correct).length === 1))
                 .map((o) => (
                   <label key={o.id} className="flex min-h-[2.75rem] cursor-pointer items-center gap-3 rounded-1 px-2 hover:bg-paper">
                     <input

@@ -21,7 +21,7 @@ func TestFail(t *testing.T) {
 	}{
 		{"not_revealed iç kapı 403 forbidden", services.ErrNotRevealed, http.StatusForbidden, `{"success":false,"error":"forbidden"}`, ""},
 		{"çakışma", services.ErrVersionConflict, http.StatusConflict, `{"success":false,"error":"version_conflict"}`, ""},
-		{"already_answered kendi option_id", &services.AlreadyAnsweredError{OptionID: opt}, http.StatusConflict,
+		{"already_answered kendi option_id", &services.AlreadyAnsweredError{OptionID: &opt}, http.StatusConflict,
 			`{"success":false,"error":"already_answered","option_id":"` + opt.String() + `"}`, ""},
 		{"açık oyun kimliği", &services.GameOpenError{GameID: opt}, http.StatusConflict,
 			`{"success":false,"error":"game_open","game_id":"` + opt.String() + `"}`, ""},

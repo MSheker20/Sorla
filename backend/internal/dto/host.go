@@ -63,6 +63,7 @@ type HostOption struct {
 type HostQuestion struct {
 	SQID                 uuid.UUID               `json:"sq_id"`
 	GameQuestionID       uuid.UUID               `json:"game_question_id"`
+	Type                 string                  `json:"type"`
 	Ordinal              int16                   `json:"ordinal"`
 	Total                int64                   `json:"total"`
 	Status               string                  `json:"status"`
@@ -75,7 +76,8 @@ type HostQuestion struct {
 	Video                *services.QuestionVideo `json:"video,omitempty"`
 	Explanation          models.LocalizedText    `json:"explanation"`
 	Options              []HostOption            `json:"options"`
-	CorrectOptionID      uuid.UUID               `json:"correct_option_id"`
+	CorrectOptionID      *uuid.UUID              `json:"correct_option_id"`
+	CorrectValue         *float64                `json:"correct_value,omitempty"`
 	ExtensionSecondsUsed int                     `json:"extension_seconds_used"`
 }
 
@@ -88,10 +90,11 @@ type HostNext struct {
 
 // HostAnswer grubun geçerli cevabı (canlı).
 type HostAnswer struct {
-	OptionID   uuid.UUID `json:"option_id"`
-	Source     string    `json:"source"`
-	AcceptedAt time.Time `json:"accepted_at"`
-	ResponseMS *int      `json:"response_ms"`
+	OptionID   *uuid.UUID `json:"option_id"`
+	Value      *float64   `json:"value,omitempty"`
+	Source     string     `json:"source"`
+	AcceptedAt time.Time  `json:"accepted_at"`
+	ResponseMS *int       `json:"response_ms"`
 }
 
 // HostTeam host grup satırı. Katılım kodu YOK (yalnızca admin, PC §5.1).
@@ -194,7 +197,7 @@ func NewHostState(in HostInput) *HostState {
 	st.Session = hs
 
 	if q := v.Question; q != nil {
-		hq := &HostQuestion{SQID: q.SQID, GameQuestionID: q.GameQuestionID, Ordinal: q.Ordinal, Total: in.Total, Status: q.Status,
+		hq := &HostQuestion{SQID: q.SQID, GameQuestionID: q.GameQuestionID, Type: q.Type, CorrectValue: q.CorrectValue, Ordinal: q.Ordinal, Total: in.Total, Status: q.Status,
 			AnswerMode: q.AnswerMode, Points: q.Points, TimeLimitSec: q.TimeLimitSec, Text: q.Text, Passage: q.Passage,
 			Explanation: q.Explanation, ImageURL: mediaURL(in.Media, q.ImageAssetID), Video: q.Video, Options: []HostOption{},
 			CorrectOptionID: q.CorrectOptionID, ExtensionSecondsUsed: q.ExtensionSecondsUsed}
@@ -219,7 +222,7 @@ func NewHostState(in HostInput) *HostState {
 			LogoURL: mediaURL(in.Media, t.LogoAssetID), Status: t.Status, ConnectedDevices: t.ConnectedDevices,
 			Total: row.Total, QuestionDelta: row.QuestionDelta, Rank: row.Rank}
 		if a := row.Answer; a != nil {
-			ht.Answer = &HostAnswer{OptionID: a.OptionID, Source: a.Source, AcceptedAt: a.AcceptedAt, ResponseMS: a.ResponseMS}
+			ht.Answer = &HostAnswer{OptionID: a.OptionID, Value: a.NumericValue, Source: a.Source, AcceptedAt: a.AcceptedAt, ResponseMS: a.ResponseMS}
 		}
 		st.Teams = append(st.Teams, ht)
 	}
@@ -278,25 +281,27 @@ func NewScoreEvent(e models.ScoreEvent) ScoreEvent {
 
 // HostAnswerResponse host cevap yanıtı.
 type HostAnswerResponse struct {
-	ID         uuid.UUID `json:"id"`
-	SQID       uuid.UUID `json:"sq_id"`
-	TeamID     uuid.UUID `json:"team_id"`
-	OptionID   uuid.UUID `json:"option_id"`
-	Source     string    `json:"source"`
-	AcceptedAt time.Time `json:"accepted_at"`
-	ResponseMS *int      `json:"response_ms"`
+	ID         uuid.UUID  `json:"id"`
+	SQID       uuid.UUID  `json:"sq_id"`
+	TeamID     uuid.UUID  `json:"team_id"`
+	OptionID   *uuid.UUID `json:"option_id"`
+	Value      *float64   `json:"value,omitempty"`
+	Source     string     `json:"source"`
+	AcceptedAt time.Time  `json:"accepted_at"`
+	ResponseMS *int       `json:"response_ms"`
 }
 
 // NewHostAnswer cevabı DTO'ya çevirir.
 func NewHostAnswer(a models.Answer) HostAnswerResponse {
-	return HostAnswerResponse{ID: a.ID, SQID: a.SQID, TeamID: a.TeamID, OptionID: a.OptionID, Source: a.Source,
+	return HostAnswerResponse{ID: a.ID, SQID: a.SQID, TeamID: a.TeamID, OptionID: a.OptionID, Value: a.NumericValue, Source: a.Source,
 		AcceptedAt: a.AcceptedAt, ResponseMS: a.ResponseMS}
 }
 
 // PlayAnswerResponse POST /play/answers yanıtı: yalnızca grubun kendi bilgisi.
 type PlayAnswerResponse struct {
-	OptionID   uuid.UUID `json:"option_id"`
-	AcceptedAt time.Time `json:"accepted_at"`
+	OptionID   *uuid.UUID `json:"option_id,omitempty"`
+	Value      *float64   `json:"value,omitempty"`
+	AcceptedAt time.Time  `json:"accepted_at"`
 }
 
 // contentLocales nil dilimi JSON'da null yerine [] yazar.

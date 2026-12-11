@@ -1,6 +1,8 @@
 import { useState, type CSSProperties, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { correctIdsOf } from '@/lib/correctOptions'
+import { formatDecimal } from '@/lib/decimal'
 import type { DisplayOption, DisplayState, DisplayTeam } from '@/api/types'
 import { OptionShape } from '@/components/OptionTile'
 import { optionPos } from '@/components/optionPos'
@@ -49,7 +51,8 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
   const status = session.status
   const revealed = status === 'revealed'
   // Doğru şık yalnız `revealed` iken okunur: öncesinde alan gelse bile işaretlenmez (anti-spoiler).
-  const correctId = revealed ? question.correct_option_id : undefined
+  const known = correctIdsOf(question)
+  const correctIds = revealed && known.length > 0 ? known : undefined
   const explanation = revealed ? question.explanation?.text : undefined
   const hasPassage = question.passage !== undefined && question.passage.text !== ''
   const closing = isClosing(status, session.remaining_ms)
@@ -159,19 +162,23 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
               </div>
             )}
 
-            <OptionGrid
-              options={question.options}
-              locked={status === 'locked'}
-              correctId={correctId}
-              revealed={revealed}
-              picks={picks}
-              counts={counts}
-              totalPicks={totalPicks}
-              singleColumn={hasPassage}
-              hasImage={hasImage}
-              lang={i18n.language}
-              enterDelay={enterDelay}
-            />
+            {question.type === 'numeric' ? (
+              revealed && <NumericReveal correct={question.correct_value} teams={state.teams} lang={i18n.language} />
+            ) : (
+              <OptionGrid
+                options={question.options}
+                locked={status === 'locked'}
+                correctIds={correctIds}
+                revealed={revealed}
+                picks={picks}
+                counts={counts}
+                totalPicks={totalPicks}
+                singleColumn={hasPassage}
+                hasImage={hasImage}
+                lang={i18n.language}
+                enterDelay={enterDelay}
+              />
+            )}
 
             {revealed && explanation !== undefined && explanation !== '' && (
               <p
@@ -271,7 +278,7 @@ interface OptionGridProps {
   options: readonly DisplayOption[]
   locked: boolean
   revealed: boolean
-  correctId: string | undefined
+  correctIds: readonly string[] | undefined
   picks: Map<string, DisplayTeam[]>
   counts: Record<string, number>
   totalPicks: number
@@ -321,7 +328,7 @@ function OptionCard({
   wide,
   locked,
   revealed,
-  correctId,
+  correctIds,
   picks,
   counts,
   totalPicks,
@@ -335,8 +342,8 @@ function OptionCard({
   const { t } = useTranslation('display')
   const text = option.text.text
   const size = OPTION_TIER[textTier(text.length, [45, 90, 200])]
-  // `correctId` yalnız revealed iken dolu gelir; yoksa ne doğru ne yanlış işareti taşırız.
-  const verdict = revealed && correctId !== undefined ? (option.id === correctId ? 'correct' : 'wrong') : undefined
+  // `correctIds` yalnız revealed iken dolu gelir; yoksa ne doğru ne yanlış işareti taşırız.
+  const verdict = revealed && correctIds !== undefined ? (correctIds.includes(option.id) ? 'correct' : 'wrong') : undefined
   const chosen = picks.get(option.id) ?? []
   const count = counts[option.id] ?? 0
   const pct = totalPicks > 0 ? Math.round((count / totalPicks) * 100) : 0
@@ -468,5 +475,35 @@ function AnswerStrip({ teams, answered, enabled }: AnswerStripProps): JSX.Elemen
         {t('answers.count', { answered, total: teams.length })}
       </p>
     </div>
+  )
+}
+
+/** Değer tahmini reveal'ı: doğru değer ve grupların tahminleri, doğruya uzaklık sırasıyla; puan alanlar işaretli. */
+function NumericReveal({ correct, teams, lang }: { correct: number | undefined; teams: readonly DisplayTeam[]; lang: string }): JSX.Element | null {
+  const { t } = useTranslation('display')
+  if (correct === undefined) return null
+  const guesses = teams
+    .filter((team): team is DisplayTeam & { value: number } => team.value !== undefined)
+    .sort((a, b) => Math.abs(a.value - correct) - Math.abs(b.value - correct) || a.number - b.number)
+  return (
+    <section className="flex min-h-0 flex-1 flex-col gap-4" data-testid="numeric-reveal">
+      <p className="font-mono text-d-meta font-semibold text-ink-muted">{t('numeric.correct')}</p>
+      <p className="text-[6rem] leading-none font-extrabold tabular-nums">{formatDecimal(correct, lang)}</p>
+      <ol className="flex list-none flex-wrap gap-3 p-0" aria-label={t('numeric.guesses')}>
+        {guesses.map((team) => {
+          const won = (team.question_delta ?? 0) > 0
+          return (
+            <li
+              key={team.id}
+              data-verdict={won ? 'correct' : undefined}
+              className={`flex items-center gap-2 rounded-1 px-3 py-2 ${won ? 'bg-ok text-paper' : 'bg-paper-2 text-ink'}`}
+            >
+              <PickedTeam team={team} lang={lang} />
+              <span className="font-mono text-d-meta font-bold tabular-nums">{formatDecimal(team.value, lang)}</span>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
   )
 }

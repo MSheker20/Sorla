@@ -87,7 +87,7 @@ func newFixture(t *testing.T) *fixture {
 	f.session = models.GameSession{GameID: f.game.ID, StageID: f.stage.ID, ContentLocale: "tr", PlayersEnabled: true, Status: models.StatusRevealed}
 	require.NoError(t, testDB.Create(&f.session).Error)
 	f.sq = models.SessionQuestion{SessionID: f.session.ID, GameQuestionID: f.q.ID, Ordinal: 1, Status: models.SQRevealed,
-		AnswerMode: models.ModePlayers, Points: 10, CorrectOptionID: f.opts[0].ID, ScoringRule: "fixed", ShownAt: now}
+		AnswerMode: models.ModePlayers, Points: 10, CorrectOptionID: &f.opts[0].ID, ScoringRule: "fixed", ShownAt: now}
 	require.NoError(t, testDB.Create(&f.sq).Error)
 	return f
 }
@@ -134,8 +134,8 @@ func TestCheckConstraints(t *testing.T) {
 	require.NoError(t, testDB.Create(&q).Error)
 	require.Error(t, testDB.Exec(`UPDATE questions SET time_limit_sec = 4 WHERE id = ?`, q.ID).Error)
 	require.Error(t, testDB.Exec(`UPDATE questions SET points = 0 WHERE id = ?`, q.ID).Error)
-	// Tam bir doğru şık: ikinci doğru şık kısmi benzersiz indeksle reddedilir.
-	require.Error(t, testDB.Exec(`UPDATE game_options SET is_correct = true WHERE id = ?`, f.opts[1].ID).Error)
+	// Birden çok doğru şık serbesttir (0006).
+	require.NoError(t, testDB.Exec(`UPDATE game_options SET is_correct = true WHERE id = ?`, f.opts[1].ID).Error)
 	// Bir oyunda en fazla bir açık oturum.
 	s2 := models.GameSession{GameID: f.game.ID, StageID: f.stage.ID, ContentLocale: "tr", PlayersEnabled: true}
 	err := testDB.Create(&s2).Error
@@ -180,12 +180,12 @@ func TestAnswerPartialUniqueAndInsertIgnore(t *testing.T) {
 	f := newFixture(t)
 	r := New(testDB).Repo(context.Background())
 	now := time.Now().UTC()
-	a1 := &models.Answer{SessionID: f.session.ID, SQID: f.sq.ID, TeamID: f.team.ID, OptionID: f.opts[0].ID, Source: models.SourcePlayer,
+	a1 := &models.Answer{SessionID: f.session.ID, SQID: f.sq.ID, TeamID: f.team.ID, OptionID: &f.opts[0].ID, Source: models.SourcePlayer,
 		AcceptedAt: now, RequestID: uuid.New()}
 	ok, err := r.InsertAnswer(a1)
 	require.NoError(t, err)
 	require.True(t, ok)
-	a2 := &models.Answer{SessionID: f.session.ID, SQID: f.sq.ID, TeamID: f.team.ID, OptionID: f.opts[1].ID, Source: models.SourcePlayer,
+	a2 := &models.Answer{SessionID: f.session.ID, SQID: f.sq.ID, TeamID: f.team.ID, OptionID: &f.opts[1].ID, Source: models.SourcePlayer,
 		AcceptedAt: now, RequestID: uuid.New()}
 	ok, err = r.InsertAnswer(a2)
 	require.NoError(t, err)

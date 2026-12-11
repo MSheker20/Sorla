@@ -18,10 +18,10 @@ func TestRevealGateIsDoubleChecked(t *testing.T) {
 	view := func(status string) *services.PublicView {
 		return &services.PublicView{ServerNow: time.Now(), Status: status, ContentLocale: "tr",
 			Standings: []services.Standing{{TeamID: team, Rank: 1}},
-			OwnAnswer: &services.OwnAnswer{OptionID: correct, Correct: ptr(true)},
+			OwnAnswer: &services.OwnAnswer{OptionID: &correct, Correct: ptr(true)},
 			Question: &services.PublicQuestion{SQID: uuid.New(), Text: services.ResolvedText{Text: "s", Locale: "tr"},
 				Options: []services.PublicOption{{ID: correct, Text: services.ResolvedText{Text: "a", Locale: "tr"}}},
-				Reveal:  &services.PublicReveal{CorrectOptionID: correct, Explanation: &services.ResolvedText{Text: "gizli", Locale: "tr"}}}}
+				Reveal:  &services.PublicReveal{CorrectOptionID: &correct, Explanation: &services.ResolvedText{Text: "gizli", Locale: "tr"}}}}
 	}
 	dir := &services.Directory{DefaultLocale: "tr", Teams: []services.TeamInfo{{ID: team, Number: 1, Name: models.LocalizedText{"tr": "G"}}}}
 	self := dir.Teams[0]

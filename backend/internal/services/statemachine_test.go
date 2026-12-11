@@ -262,7 +262,7 @@ func TestSetLocaleValidation(t *testing.T) {
 
 func TestErrorCodes(t *testing.T) {
 	require.Equal(t, "invalid_transition", Code(ErrInvalidTransition))
-	err := error(&AlreadyAnsweredError{OptionID: uuid.New()})
+	err := error(&AlreadyAnsweredError{OptionID: new(uuid.New())})
 	require.True(t, errors.Is(err, ErrAlreadyAnswered))
 	require.Equal(t, "already_answered", Code(err))
 	require.Equal(t, "", Code(errors.New("x")))

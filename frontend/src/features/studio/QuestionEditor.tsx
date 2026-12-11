@@ -22,8 +22,10 @@ import {
   newOption,
   optionLetter,
   questionPayload,
+  QUESTION_TYPES,
   questionValues,
   validateQuestion,
+  withType,
   type Errors,
   type QuestionFormValues,
 } from './contentLogic'
@@ -36,6 +38,11 @@ import { btnSecondary, errorCls, helpCls, inputCls, labelCls } from './ui'
 import { VideoFields } from './VideoFields'
 
 const AUTOSAVE_MS = 800
+
+/** Doğru işaretini açar/kapatır; birden çok doğru şık olabilir. */
+function toggleKey(keys: readonly string[], key: string): string[] {
+  return keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]
+}
 const PILL = 'inline-flex min-h-11 items-center rounded-pill border-(length:--bw-2) border-ink px-4 text-sm font-semibold'
 const ICON_BTN =
   'inline-flex size-10 shrink-0 items-center justify-center rounded-1 border-(length:--bw-2) border-ink text-md font-bold hover:bg-paper-2 disabled:cursor-not-allowed disabled:opacity-40'
@@ -198,7 +205,7 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
           const opt = values.options[letterCode(e)]
           if (opt !== undefined) {
             e.preventDefault()
-            patch({ correctKey: opt.key })
+            patch({ correctKeys: toggleKey(values.correctKeys, opt.key) })
           }
         }
       }}
@@ -342,6 +349,53 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
           />
         </div>
 
+        {values.type === 'numeric' ? (
+          <div className="flex flex-col gap-2">
+            <label htmlFor={`${uid}-value`} className={labelCls}>
+              {t('question.correct_value')}
+            </label>
+            <input
+              id={`${uid}-value`}
+              type="text"
+              inputMode="decimal"
+              className={`${inputCls} max-w-60 tabular-nums`}
+              value={values.correctValue}
+              aria-invalid={shown.correct !== undefined}
+              aria-describedby={`${uid}-value-help`}
+              onChange={(e) => {
+                patch({ correctValue: e.target.value })
+              }}
+            />
+            <p id={`${uid}-value-help`} className="text-sm text-ink-muted">
+              {t('question.correct_value_help')}
+            </p>
+            {shown.correct !== undefined && <p className={errorCls}>{dyn(`form.error.${shown.correct}`)}</p>}
+          </div>
+        ) : values.type === 'true_false' ? (
+          <fieldset className="flex flex-col gap-3">
+            <legend className="pb-2 font-mono text-xs font-semibold uppercase tracking-wide text-ink-muted">{t('question.tf_answer')}</legend>
+            <div className="flex flex-wrap gap-3">
+              {values.options.map((o, i) => {
+                const correct = values.correctKeys.includes(o.key)
+                return (
+                  <button
+                    key={o.key}
+                    type="button"
+                    aria-pressed={correct}
+                    className={`${MARK_BTN} min-h-12 px-6 text-md ${correct ? 'bg-ok text-paper' : 'bg-transparent text-ink hover:bg-paper-2'}`}
+                    onClick={() => {
+                      patch({ correctKeys: [o.key] })
+                    }}
+                  >
+                    {correct ? '✓ ' : ''}
+                    {t(i === 0 ? 'question.tf_true' : 'question.tf_false')}
+                  </button>
+                )
+              })}
+            </div>
+            {shown.correct !== undefined && <p className={errorCls}>{dyn(`form.error.${shown.correct}`)}</p>}
+          </fieldset>
+        ) : (
         <fieldset className="flex flex-col gap-3" aria-describedby={`${uid}-opts-help`}>
           <legend className="pb-2 font-mono text-xs font-semibold uppercase tracking-wide text-ink-muted">{t('question.options')}</legend>
           <p id={`${uid}-opts-help`} className="sr-only">
@@ -350,7 +404,7 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
           <div className="grid gap-3 2xl:grid-cols-2">
             {values.options.map((o, i) => {
               const letter = optionLetter(i)
-              const correct = values.correctKey === o.key
+              const correct = values.correctKeys.includes(o.key)
               const fieldId = `${uid}-opt-${o.key}`
               const code = shown[`option.${o.key}.${lang}`]
               const hasAudio = o.audioAssetId !== null
@@ -400,7 +454,7 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
                       aria-keyshortcuts={`Alt+${String(i + 1)}`}
                       className={`${MARK_BTN} ${correct ? 'bg-ok text-paper' : 'bg-transparent text-ink hover:bg-paper-2'}`}
                       onClick={() => {
-                        patch({ correctKey: o.key })
+                        patch({ correctKeys: toggleKey(values.correctKeys, o.key) })
                       }}
                     >
                       {correct ? `✓ ${t('question.correct_mark')}` : t('question.correct_mark')}
@@ -412,7 +466,8 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
                       aria-label={t('question.remove_option', { letter })}
                       onClick={() => {
                         const rest = values.options.filter((x) => x.key !== o.key)
-                        patch({ options: rest, correctKey: correct ? (rest[0]?.key ?? '') : values.correctKey })
+                        const keys = values.correctKeys.filter((k) => k !== o.key)
+                        patch({ options: rest, correctKeys: keys.length > 0 || rest[0] === undefined ? keys : [rest[0].key] })
                       }}
                     >
                       <span aria-hidden="true">✕</span>
@@ -454,9 +509,30 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
             </div>
           )}
         </fieldset>
+        )}
       </div>
 
       <aside aria-label={t('editor.settings')} className="flex flex-col gap-4 self-start rounded-2 border-(length:--bw-2) border-ink bg-paper-2 p-4">
+        <div className="flex flex-col gap-2">
+          <label htmlFor={`${uid}-type`} className={labelCls}>
+            {t('question.type')}
+          </label>
+          <select
+            id={`${uid}-type`}
+            className={inputCls}
+            value={values.type}
+            onChange={(e) => {
+              const next = QUESTION_TYPES.find((x) => x === e.target.value)
+              if (next !== undefined) setValues((v) => withType(v, next))
+            }}
+          >
+            {QUESTION_TYPES.map((x) => (
+              <option key={x} value={x}>
+                {t(`question.types.${x}`)}
+              </option>
+            ))}
+          </select>
+        </div>
         <div className="flex flex-col gap-2">
           <label htmlFor={`${uid}-time`} className={labelCls}>
             {t('question.time_limit')}

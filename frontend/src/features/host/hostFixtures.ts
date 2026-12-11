@@ -24,6 +24,7 @@ export function makeQuestion(over: Partial<HostQuestion> = {}): HostQuestion {
   return {
     sq_id: 'sq-1',
     game_question_id: 'q-1',
+    type: 'multiple_choice',
     ordinal: 1,
     total: 3,
     status: 'shown',

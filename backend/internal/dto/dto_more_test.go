@@ -78,12 +78,12 @@ func TestHostStateAlwaysCarriesAnswerButNoAudio(t *testing.T) {
 		LastTransition: &models.SessionTransition{Action: "system_deadline", ActorType: &actor, CreatedAt: now},
 		Question: &services.HostQuestion{SQID: sqID, GameQuestionID: qID, Ordinal: 2, Status: models.SQRevealed, AnswerMode: models.ModeBoth,
 			Points: 10, TimeLimitSec: 20, Text: models.LocalizedText{"tr": "Soru"}, Explanation: models.LocalizedText{"tr": "Açıklama"},
-			ImageAssetID: &f.img, CorrectOptionID: f.correct, ExtensionSecondsUsed: 15,
+			ImageAssetID: &f.img, CorrectOptionID: &f.correct, ExtensionSecondsUsed: 15,
 			Options: []services.HostOption{{ID: f.correct, Position: 0, Text: models.LocalizedText{"tr": "Doğru"}, IsCorrect: true},
 				{ID: f.wrong, Position: 1, Text: models.LocalizedText{"tr": "Yanlış"}}}},
 		NextQuestion: &services.HostNextQuestion{GameQuestionID: nextID, Text: models.LocalizedText{"tr": "Sonraki"}, CorrectOptionID: &f.wrong},
 		Teams: []services.HostTeamRow{{TeamID: f.team1, Total: 20, QuestionDelta: 10, Rank: 1,
-			Answer: &models.Answer{OptionID: f.correct, Source: models.SourcePlayer, AcceptedAt: now, ResponseMS: &rms}}},
+			Answer: &models.Answer{OptionID: &f.correct, Source: models.SourcePlayer, AcceptedAt: now, ResponseMS: &rms}}},
 		OptionCounts: map[uuid.UUID]int{f.correct: 1},
 		Results: &services.StageResults{Ranking: []services.RankRow{{TeamID: f.team1, Total: 20, Correct: 2, Rank: 1}, {TeamID: f.team2, Rank: 2}},
 			Tie: &services.Tie{Rank: 2, TeamIDs: []uuid.UUID{f.team2}, Slots: 1}},
@@ -92,7 +92,7 @@ func TestHostStateAlwaysCarriesAnswerButNoAudio(t *testing.T) {
 	assert.Equal(t, now, st.ServerNow, "görünümün sunucu zamanı kullanılır")
 	require.NotNil(t, st.Session.LastTransition)
 	assert.Equal(t, "system", st.Session.LastTransition.ActorType)
-	assert.Equal(t, f.correct, st.Question.CorrectOptionID)
+	assert.Equal(t, &f.correct, st.Question.CorrectOptionID)
 	assert.True(t, st.Question.Options[0].IsCorrect)
 	assert.Equal(t, "B", st.Question.Options[1].Label)
 	assert.Equal(t, "/uploads/im/img", st.Question.ImageURL)
@@ -137,7 +137,7 @@ func TestScoreEventAndAnswerDTOs(t *testing.T) {
 	assert.NotContains(t, string(raw), "gizli-anahtar", "idempotency anahtarı istemciye gitmez")
 
 	dev := uuid.New()
-	a := models.Answer{ID: uuid.New(), SQID: sq, TeamID: uuid.New(), OptionID: uuid.New(), Source: models.SourceHost,
+	a := models.Answer{ID: uuid.New(), SQID: sq, TeamID: uuid.New(), OptionID: new(uuid.New()), Source: models.SourceHost,
 		PlayerDeviceID: &dev, RequestID: uuid.New()}
 	ha := NewHostAnswer(a)
 	assert.Equal(t, a.OptionID, ha.OptionID)
@@ -154,11 +154,11 @@ func publicView(f fixture, status string) *services.PublicView {
 		TeamChoices:     map[uuid.UUID]uuid.UUID{f.team1: f.correct},
 		OptionCounts:    map[uuid.UUID]int{f.correct: 1},
 		QuestionDeltas:  map[uuid.UUID]int{f.team1: 10},
-		OwnAnswer:       &services.OwnAnswer{OptionID: f.correct, Correct: ptr(true)},
+		OwnAnswer:       &services.OwnAnswer{OptionID: &f.correct, Correct: ptr(true)},
 		Question: &services.PublicQuestion{SQID: uuid.New(), Text: services.ResolvedText{Text: "Q", Locale: "en"},
 			Passage: &services.ResolvedText{Text: "P", Locale: "en"}, ImageAssetID: &f.img, AudioAssetID: &f.qAudio,
 			Options: []services.PublicOption{{ID: f.correct, Position: 0, AudioAssetID: &f.oAudio}, {ID: f.wrong, Position: 1}},
-			Reveal:  &services.PublicReveal{CorrectOptionID: f.correct, Explanation: &services.ResolvedText{Text: "E", Locale: "en"}}},
+			Reveal:  &services.PublicReveal{CorrectOptionID: &f.correct, Explanation: &services.ResolvedText{Text: "E", Locale: "en"}}},
 	}
 }
 

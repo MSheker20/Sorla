@@ -77,6 +77,7 @@ function answeringState(): PlayState {
     session: base.session === null ? null : { ...base.session, remaining_ms: 20_000 },
     question: {
       sq_id: 'sq1',
+      type: 'multiple_choice',
       ordinal: 1,
       total: 5,
       options: [

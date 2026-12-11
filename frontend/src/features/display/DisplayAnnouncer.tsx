@@ -1,3 +1,5 @@
+import { correctIdsOf } from '@/lib/correctOptions'
+import { formatDecimal } from '@/lib/decimal'
 import { useState, type JSX, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -74,8 +76,10 @@ function statusMessage(
     case 'locked':
       return prev.timeUpFor === sqId ? '' : t('announce.locked')
     case 'revealed': {
-      const correct = question?.options.find((option) => option.id === question.correct_option_id)
-      return correct === undefined ? t('announce.revealed_plain') : t('announce.revealed', { label: correct.label })
+      if (question?.correct_value !== undefined) return t('announce.revealed_value', { value: formatDecimal(question.correct_value, uiLang) })
+      const ids = correctIdsOf(question)
+      const labels = question?.options.filter((option) => ids.includes(option.id)).map((option) => option.label) ?? []
+      return labels.length === 0 ? t('announce.revealed_plain') : t('announce.revealed', { label: labels.join(', ') })
     }
     case 'scoreboard':
       return t('board.scoreboard')

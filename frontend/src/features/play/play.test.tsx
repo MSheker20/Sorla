@@ -71,6 +71,7 @@ function makeState(
     },
     question: {
       sq_id: 'sq1',
+      type: 'multiple_choice',
       ordinal: 2,
       total: 5,
       options: [

@@ -1,3 +1,5 @@
+import { correctIdsOf } from '@/lib/correctOptions'
+import { formatDecimal, parseDecimal } from '@/lib/decimal'
 import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -68,13 +70,16 @@ export function QuestionPanel({
   const localAnswer =
     answer.accepted !== null && answer.accepted.sqId === question.sq_id ? answer.accepted : null
   const myOptionId = serverAnswer?.option_id ?? localAnswer?.optionId ?? null
-  const hasAnswer = myOptionId !== null
+  const numeric = question.type === 'numeric'
+  const myValue = serverAnswer?.value ?? localAnswer?.value ?? null
+  const hasAnswer = myOptionId !== null || myValue !== null
+  const fmt = (n: number): string => formatDecimal(n, i18n.language)
   const revealed = status === 'revealed'
   const myIndex = question.options.findIndex((o) => o.id === myOptionId)
   const myOption = question.options[myIndex]
   const correctIndex = question.options.findIndex((o) => o.id === question.correct_option_id)
   const correctOption = question.options[correctIndex]
-  const isRight = revealed && (serverAnswer?.correct ?? (hasAnswer && myOptionId === question.correct_option_id))
+  const isRight = revealed && (serverAnswer?.correct ?? (myOptionId !== null && correctIdsOf(question).includes(myOptionId)))
 
   const timeLeft = remaining === null || remaining > 0
   const interactive =
@@ -184,6 +189,10 @@ export function QuestionPanel({
           ) : (
             <p className="text-lg">{t('result.no_points')}</p>
           )}
+          {numeric && myValue !== null && <p className="text-lg">{t('result.your_value', { value: fmt(myValue) })}</p>}
+          {numeric && question.correct_value !== undefined && (
+            <p className="text-xl font-bold">{t('result.correct_value', { value: fmt(question.correct_value) })}</p>
+          )}
           {!isRight && correctOption !== undefined && (
             <>
               <p className="text-lg font-bold">{t('result.correct_is', { letter: correctOption.label })}</p>
@@ -193,6 +202,20 @@ export function QuestionPanel({
             </>
           )}
         </section>
+      ) : numeric ? (
+        hasAnswer && myValue !== null ? (
+          <section className="flex flex-1 flex-col items-center justify-center gap-4">
+            <p className="text-3xl font-extrabold tabular-nums">{fmt(myValue)}</p>
+            <p className="text-xl font-bold">{t('numeric.submitted', { value: fmt(myValue) })}</p>
+          </section>
+        ) : (
+          <NumericForm
+            disabled={!interactive}
+            onSubmit={(v) => {
+              if (interactive) answer.submit(question.sq_id, v)
+            }}
+          />
+        )
       ) : hasAnswer && myOption !== undefined ? (
         <section
           aria-label={t('option.submitted', { letter: myOption.label })}
@@ -260,5 +283,55 @@ export function QuestionPanel({
         </div>
       </div>
     </div>
+  )
+}
+
+/** Değer tahmini girişi: ondalık (virgül ya da nokta), birim yok; gönderim tek seferdir. */
+function NumericForm({ disabled, onSubmit }: { disabled: boolean; onSubmit: (value: number) => void }): JSX.Element {
+  const { t } = useTranslation('play')
+  const [raw, setRaw] = useState('')
+  const [invalid, setInvalid] = useState(false)
+  return (
+    <form
+      className="flex flex-1 flex-col justify-center gap-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const v = parseDecimal(raw)
+        setInvalid(v === null)
+        if (v !== null) onSubmit(v)
+      }}
+    >
+      <label htmlFor="numeric-answer" className="text-lg font-bold">
+        {t('numeric.label')}
+      </label>
+      <input
+        id="numeric-answer"
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        value={raw}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? 'numeric-answer-msg' : undefined}
+        onChange={(e) => {
+          setRaw(e.target.value)
+          setInvalid(false)
+        }}
+        className="min-h-16 w-full rounded-2 border-ink bg-paper px-4 text-3xl font-bold tabular-nums aria-[invalid=true]:border-bad"
+        style={{ borderWidth: 'var(--bw-2)' }}
+      />
+      {invalid && (
+        <p id="numeric-answer-msg" className="font-bold text-bad">
+          {t('numeric.invalid')}
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={disabled || raw.trim() === ''}
+        className="min-h-16 rounded-2 border-ink bg-accent text-2xl font-extrabold text-on-accent disabled:opacity-50"
+        style={{ borderWidth: 'var(--bw-2)' }}
+      >
+        {t('numeric.submit')}
+      </button>
+    </form>
   )
 }

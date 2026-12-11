@@ -46,6 +46,7 @@ function state(available: string[]): PlayState {
     },
     question: {
       sq_id: 'sq1',
+      type: 'multiple_choice',
       ordinal: 1,
       total: 3,
       options: [

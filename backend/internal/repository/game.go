@@ -358,12 +358,16 @@ GROUP BY e.team_id`, stageID, sessionID).Scan(&rows).Error
 	return toMap(rows), nil
 }
 
-// CorrectCounts oturumda revealed (voided olmayan) sorulardaki doğru geçerli cevap sayılarını döner.
+// CorrectCounts oturumda revealed (voided olmayan) sorulardaki doğru geçerli cevap sayılarını döner;
+// değer tahmininde puan alan (en yakın) cevap doğru sayılır.
 func (r *Repo) CorrectCounts(sessionID uuid.UUID) (map[uuid.UUID]int, error) {
 	var rows []teamSum
 	err := r.db.Raw(`SELECT a.team_id, COUNT(*)::int AS n
 FROM answers a JOIN session_questions sq ON sq.id = a.sq_id
-WHERE sq.session_id = ? AND sq.status = 'revealed' AND a.voided_at IS NULL AND a.option_id = sq.correct_option_id
+LEFT JOIN game_options o ON o.id = a.option_id
+WHERE sq.session_id = ? AND sq.status = 'revealed' AND a.voided_at IS NULL
+  AND (o.is_correct OR (a.numeric_value IS NOT NULL AND (SELECT COALESCE(SUM(e.delta), 0) FROM score_events e
+    WHERE e.sq_id = sq.id AND e.team_id = a.team_id AND e.kind IN ('answer', 'reversal')) > 0))
 GROUP BY a.team_id`, sessionID).Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("correct counts: %w", err)

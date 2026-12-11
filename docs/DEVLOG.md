@@ -6,6 +6,13 @@
 
 ---
 
+## 2026-12-11 — Soru tipleri: çok doğrulu, doğru/yanlış, değer tahmini
+
+**Yapılanlar:** Çoktan seçmeli soruda birden çok doğru şık işaretlenebilir (tek doğru indeksi kaldırıldı, migration `0006_multiple_correct.sql`; hata kodu `exactly_one_correct_required` → `correct_option_required`; reveal'da `correct_option_ids`). Yeni tipler (migration `0007_question_types.sql`): `true_false` (iki sabit şık, metinleri sunucu yazar) ve `numeric` değer tahmini (`questions/game_questions.correct_value`, `answers.numeric_value`, `answers.option_id` ve `session_questions.correct_option_id` NULL olabilir). Play'de sayı girişi, display'de reveal'da doğru değer ve uzaklığa göre sıralı tahminler, host'ta perdeli doğru değer ve sayı ile cevap girişi; stüdyoda tip seçici.
+**Kararlar (kullanıcı):** çok doğruda grup tek şık seçer, doğrulardan biri yeter; tahminde en yakın grup(lar) tam puan alır (eşitlikte hepsi), diğerleri 0; ondalık var, birim yok.
+**Doğrulama:** `go test -p 1 ./...` (yeni: `TestMultipleCorrectOptions`, `TestNumericEstimate`, `TestQuestionTypesHTTP`), tsc, lint, Vitest 517. Geçici e2e: D/Y, iki doğrulu ve tahmin sorusu play + display'de uçtan uca (42,5'e 40 ve 45 eşit uzaklıkta, ikisi de +10).
+**Açık konular:** değer tahmininde rekey yok (doğru değer oyunda değiştirilemez); CSV içe aktarma yeni tipleri desteklemiyor (yalnız çoktan seçmeli, çok doğru `A,C` ile); play'de tahmin sorusunda soru metni yine yalnız display'de.
+
 ## 2026-12-11 — Sorular arası ara slayt
 
 **Yapılanlar:** Quiz'e sorular arasında gösterilen ara slayt eklenebilir (`quiz_slides`; başlık isteğe bağlı, görsel ya da YouTube videosu; migration `0005_interstitial_slides.sql`). Slayt bir sorunun arkasına bağlanır (NULL: en baş), soru taşınınca onunla gider; soru silinince önceki sorunun grubuna geçer. Oyun açılışında `game_slides` olarak dondurulur. Yeni durum `slide_shown` ve eylem `show_slide` (varsayılan: sıradaki gösterilmemiş slayt; `session_slides` izler). `set_video_playing` slayt videosunda da çalışır. Display slaytı başlık + görsel/video olarak gösterir; play yalnız "Ekrana bakın" görür, slayt içeriği almaz. Host'ta sıradaki slayt önizlemesi; İleri (Space) önce slaytı açar, "Soruyu göster"/N slaytı atlar. Stüdyoda slaytlar soru listesinde bağlı oldukları sorunun altında, "Ara slayt ekle" ve slayt editörü (video alanları soru editörüyle ortak `VideoFields`).

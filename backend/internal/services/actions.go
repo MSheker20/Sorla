@@ -12,6 +12,7 @@ import (
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/MSheker20/Sorla/backend/internal/services/questiontypes"
 	"github.com/MSheker20/Sorla/backend/internal/services/scoring"
 	"github.com/google/uuid"
 )
@@ -340,11 +341,13 @@ func runShowQuestion(t *txn) error {
 	n := 0
 	for i := range opts {
 		if opts[i].IsCorrect {
-			correct = &opts[i].ID
+			if correct == nil {
+				correct = &opts[i].ID // ilk doğru şık; doğru kümesi game_options.is_correct'tır
+			}
 			n++
 		}
 	}
-	if n != 1 {
+	if n == 0 && q.Type != questiontypes.Numeric {
 		return fmt.Errorf("question %s has %d correct options", q.ID, n)
 	}
 	mode := effectiveMode(q, stage, comp, t.s.PlayersEnabled)
@@ -355,7 +358,7 @@ func runShowQuestion(t *txn) error {
 	sq.Status = models.SQShown
 	sq.AnswerMode = mode
 	sq.Points = q.Points
-	sq.CorrectOptionID = *correct
+	sq.CorrectOptionID = correct
 	sq.ScoringRule = stage.ScoringRule
 	sq.ShownAt = t.now
 	sq.FirstOpenedAt = nil
@@ -534,8 +537,12 @@ func scoreQuestion(t *txn, sq *models.SessionQuestion) error {
 	if err != nil {
 		return err
 	}
+	correct, err := correctOptionIDs(t.r, q.ID)
+	if err != nil {
+		return err
+	}
 	in := scoring.Input{QuestionPoints: sq.Points, TimeLimit: time.Duration(q.TimeLimitSec) * time.Second,
-		CorrectOptionID: sq.CorrectOptionID, FirstOpenedAt: sq.FirstOpenedAt}
+		CorrectOptionIDs: correct, CorrectValue: q.CorrectValue, FirstOpenedAt: sq.FirstOpenedAt}
 	active := map[uuid.UUID]bool{}
 	for _, st := range sts {
 		if st.Status == models.StageTeamActive {
@@ -547,7 +554,7 @@ func scoreQuestion(t *txn, sq *models.SessionQuestion) error {
 		if !active[a.TeamID] {
 			continue // E15: çekilen grubun cevabı puanlanmaz
 		}
-		in.Answers = append(in.Answers, scoring.AnswerView{TeamID: a.TeamID, OptionID: a.OptionID, Source: a.Source, ResponseMS: a.ResponseMS})
+		in.Answers = append(in.Answers, scoring.AnswerView{TeamID: a.TeamID, OptionID: a.OptionID, Value: a.NumericValue, Source: a.Source, ResponseMS: a.ResponseMS})
 	}
 	deltas, err := rule.Score(in)
 	if err != nil {
@@ -671,13 +678,16 @@ func runRekey(t *txn) error {
 	if opt.GameQuestionID != sq.GameQuestionID {
 		return ErrOptionNotInQuestion
 	}
-	if opt.ID == sq.CorrectOptionID {
+	// Rekey doğru kümesini tek şıkka indirir; küme zaten yalnız bu şıksa değişiklik yoktur.
+	if cur, err := correctOptionIDs(t.r, sq.GameQuestionID); err != nil {
+		return err
+	} else if len(cur) == 1 && cur[0] == opt.ID {
 		return ErrValidation
 	}
 	if err := reverseAnswerEvents(t, sq, t.req.Reason); err != nil {
 		return err
 	}
-	sq.CorrectOptionID = opt.ID
+	sq.CorrectOptionID = &opt.ID
 	if err := t.r.SetCorrectGameOption(sq.GameQuestionID, opt.ID, t.now); err != nil {
 		return err
 	}
@@ -911,4 +921,19 @@ func nextSlide(r *repository.Repo, s *models.GameSession) (*models.GameSlide, er
 		}
 	}
 	return nil, nil
+}
+
+// correctOptionIDs sorunun doğru şıklarıdır (oyun kopyasında is_correct; rekey günceller).
+func correctOptionIDs(r *repository.Repo, gameQuestionID uuid.UUID) ([]uuid.UUID, error) {
+	opts, err := r.ListGameOptions(gameQuestionID)
+	if err != nil {
+		return nil, err
+	}
+	var out []uuid.UUID
+	for _, o := range opts {
+		if o.IsCorrect {
+			out = append(out, o.ID)
+		}
+	}
+	return out, nil
 }

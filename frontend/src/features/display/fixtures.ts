@@ -30,6 +30,7 @@ export function option(i: number, text?: string): DisplayOption {
 export function question(extra: Partial<DisplayQuestion> = {}): DisplayQuestion {
   return {
     sq_id: 'sq1',
+    type: 'multiple_choice',
     ordinal: 7,
     total: 12,
     text: txt('Başkent neresidir?'),

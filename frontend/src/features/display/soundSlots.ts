@@ -1,3 +1,4 @@
+import { correctIdsOf } from '@/lib/correctOptions'
 import type { DisplayState } from '@/api/types'
 
 import { stageOf } from './derive'
@@ -40,7 +41,7 @@ export interface SoundSnapshot {
 export function snapshotOf(state: DisplayState): SoundSnapshot | null {
   const session = state.session
   if (session === null) return null
-  const correctId = state.question?.correct_option_id
+  const correctIds = correctIdsOf(state.question)
   const stage = stageOf(state)
   return {
     status: session.status,
@@ -48,7 +49,7 @@ export function snapshotOf(state: DisplayState): SoundSnapshot | null {
     stageOrdinal: stage?.ordinal ?? null,
     connectedCount: state.teams.filter((team) => team.connected === true).length,
     answeredCount: state.teams.filter((team) => team.answered === true).length,
-    anyCorrect: correctId !== undefined && state.teams.some((team) => team.option_id === correctId),
+    anyCorrect: state.teams.some((team) => team.option_id !== undefined && correctIds.includes(team.option_id)),
     finalStage: stage?.isLast === true,
   }
 }

@@ -133,12 +133,17 @@
     "locked": "Answers locked",
     "revealed": "Answer revealed. Correct option: {{label}}",
     "revealed_plain": "Answer revealed",
-    "lobby": "Join screen"
+    "lobby": "Join screen",
+    "revealed_value": "Correct value: {{value}}"
   },
   "pin_chip": "PIN {{pin}}",
   "intro": {
     "question": "Question",
     "of": "/ {{total}}"
   },
-  "video_title": "Question video"
+  "video_title": "Question video",
+  "numeric": {
+    "correct": "Correct value",
+    "guesses": "Team estimates"
+  }
 }
