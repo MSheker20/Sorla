@@ -384,6 +384,7 @@
     "theme_in_use_other": "Bu tema {{count}} quiz’de kullanılıyor; önce quiz’lerdeki tema seçimini değiştirin.",
     "none_selected": "Seçilmedi.",
     "selected_unknown": "Seçili dosya (önizleme yok).",
+    "system_asset": "Sorla ses paketi",
     "choose": "Seç",
     "change": "Değiştir",
     "remove": "Kaldır",
@@ -442,6 +443,10 @@
     "sounds": "Sesler",
     "sounds_help": "Her yuvaya en çok bir ses atanır. Boş yuva varsayılan sesi çalar; ses yalnız display ekranında çalar. Yüklemeden önce dinleyerek kontrol edin; süre ve ses düzeyi denetlenmez.",
     "sound_default": "Varsayılana dön",
+    "sound_pack": "Sorla ses paketi",
+    "sound_pack_apply": "Ses paketini uygula",
+    "sound_pack_help": "Paket 13 ses yuvasının hepsini değiştirir; logo ve renkler değişmez. Kaydedince geçerli olur.",
+    "sound_pack_applied": "{{name}} uygulandı. Kaydetmeyi unutmayın.",
     "slot": {
       "logo": "Logo",
       "background_image": "Arka plan görseli",

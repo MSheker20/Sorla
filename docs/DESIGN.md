@@ -1077,6 +1077,21 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 - Her yuvada ▶ dinle, "Varsayılana dön". Boş yuva varsayılan sesi çalar; yüklenmemiş = hata değildir.
 - Yüklenen ses güvenli oynatılır: yalnız display "Başlat" katmanı sonrası, ana kazanç düğümünden.
 
+### 7.5 Sorla ses paketleri (dosyalı, sistem teması)
+
+Damga'nın kuru karakterine ek olarak, daha "yarışma ortamı" hissi veren iki hazır dosya paketi vardır (kullanıcı kararı 2026-12-11; bölüm 7 girişindeki "jingle yok" kuralının paketler için istisnası). Seed (`cmd/seed`, `sounds.go`) her çalıştırmada eksik olanı **sistem teması** olarak açar (owner_id NULL; S42): dosyalar `backend/cmd/seed/sounds/<paket>/sound_<yuva>.mp3` içinde gömülüdür, `UPLOAD_DIR`'e sistem medyası olarak yazılır.
+
+| Paket | Tema adı | Karakter | Renkler |
+|---|---|---|---|
+| `sade` | Sorla Sade | sıcak, kısa, sade UI sesleri; marimba/tahta tınılı | Kâğıt şablonu |
+| `egzotik` | Sorla Egzotik | sinematik: whoosh, riser, katmanlı vuruş | Mürekkep şablonu |
+
+- Stüdyo tema düzenleyicisinde (Gelişmiş → Sesler) **"Ses paketini uygula"**: 13 ses yuvasının tamamı paketin sistem medyasına referans olur; logo, yazı tipi ve renkler değişmez; kayıt ayrıca yapılır. Paket listesi = 13 yuvası dolu sistem temaları.
+- Sistem medyası hesabın kütüphanesinde görünmez; yuvada "Sorla ses paketi" etiketiyle dinlenir.
+- Kaynak: ElevenLabs (eleven_text_to_sound_v3) + Sade'de `offline` için Damga sentezi ve tick'ten türetilmiş `tick-end`. Kırpma ve seviye: tepe ≤ −3 dBFS (MP3 kodlama sonrası ≤ −2.4), −18 LUFS (final/stage −16); Sade `lock` kısa vuruş olduğu için ~−23 LUFS kalır.
+- MP3 seçildi (Safari/iOS OGG'yi her sürümde çalmaz). Bölüm 7.3'teki azaltılmış hareket kısaltması dosyalara uygulanmaz.
+- İki pakette `tick`, `wrong`, `board` aynı dosyadır (aynı sha256 tek medya kaydı).
+
 ---
 
 ## 8. Erişilebilirlik

@@ -2,9 +2,11 @@ package main
 
 import (
 	"bytes"
+	"io/fs"
 	"log/slog"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -266,7 +268,8 @@ func TestSeedDemoIdempotent(t *testing.T) {
 
 func TestRunDevDemoTwiceAndProductionAdmin(t *testing.T) {
 	_, dsn := isolatedDB(t, "test_seed_run")
-	base := map[string]string{"DATABASE_URL": dsn, "JWT_SECRET": testJWTSecret,
+	uploads := t.TempDir()
+	base := map[string]string{"DATABASE_URL": dsn, "JWT_SECRET": testJWTSecret, "UPLOAD_DIR": uploads,
 		"SEED_ADMIN_EMAIL": "dev@example.com", "SEED_ADMIN_PASSWORD": "gecici-sifre-2026"}
 
 	var out1, err1 bytes.Buffer
@@ -281,6 +284,7 @@ func TestRunDevDemoTwiceAndProductionAdmin(t *testing.T) {
 	require.NoError(t, err)
 	requireCounts(t, db, 1, 4, 2, 8)
 	requireUniqueIdentities(t, db)
+	requireSoundPacks(t, db, uploads)
 
 	// Üretimde yalnızca ilk yönetici oluşturulur; demo üretilmez. Şema boş başlar: üretim yolu
 	// AutoMigrate değil sürümlü SQL migration'larıdır.
@@ -288,6 +292,7 @@ func TestRunDevDemoTwiceAndProductionAdmin(t *testing.T) {
 	require.NoError(t, pre.Exec(`DROP SCHEMA test_seed_run_prod CASCADE; CREATE SCHEMA test_seed_run_prod`).Error)
 	prod := map[string]string{
 		"APP_ENV":             "production",
+		"UPLOAD_DIR":          t.TempDir(),
 		"DATABASE_URL":        prodDSN,
 		"JWT_SECRET":          testJWTSecret,
 		"SEED_ADMIN_EMAIL":    "Admin@Example.com",
@@ -345,4 +350,47 @@ func requireOneCorrectPerQuestion(t *testing.T, db *gorm.DB) {
 		SELECT q.id FROM questions q JOIN options o ON o.question_id = q.id
 		GROUP BY q.id HAVING COUNT(o.id) <> 4 OR COUNT(o.id) FILTER (WHERE o.is_correct) <> 1) x`).Scan(&bad).Error)
 	require.Equal(t, int64(0), bad)
+}
+
+// requireSoundPacks iki çalıştırmadan sonra her paketin tek sistem teması, 13 ses yuvası ve diskte
+// dosyası olduğunu, fazladan medya kaydı olmadığını doğrular (tekrar çalıştırma çoğaltmaz).
+func requireSoundPacks(t *testing.T, db *gorm.DB, uploads string) {
+	t.Helper()
+	var themes []models.Theme
+	require.NoError(t, db.Where("owner_id IS NULL").Order("name").Find(&themes).Error)
+	require.Len(t, themes, len(soundPacks))
+	used := map[string]bool{}
+	for _, th := range themes {
+		var assets []models.ThemeAsset
+		require.NoError(t, db.Where("theme_id = ?", th.ID).Find(&assets).Error)
+		require.Len(t, assets, soundPackSlots, th.Name)
+		for _, a := range assets {
+			used[a.MediaAssetID.String()] = true
+		}
+	}
+	// Paketlerde ortak dosya (aynı sha256) tek medya kaydıdır.
+	var media []models.MediaAsset
+	require.NoError(t, db.Where("owner_id IS NULL").Find(&media).Error)
+	require.Len(t, media, len(used))
+	for _, m := range media {
+		require.Equal(t, "audio", m.Kind)
+		require.Equal(t, "audio/mpeg", m.Mime)
+		_, err := os.Stat(filepath.Join(uploads, m.StorageKey[:2], m.StorageKey))
+		require.NoError(t, err, m.StorageKey)
+	}
+}
+
+func TestSoundPacksValid(t *testing.T) {
+	want := []string{"sound_answer", "sound_board", "sound_correct", "sound_final", "sound_join", "sound_lock",
+		"sound_offline", "sound_question", "sound_stage", "sound_start", "sound_tick", "sound_tick_end", "sound_wrong"}
+	for _, p := range soundPacks {
+		require.NoError(t, p.colors.CheckContrast(), p.name)
+		entries, err := fs.ReadDir(soundFS, "sounds/"+p.dir)
+		require.NoError(t, err)
+		var got []string
+		for _, e := range entries {
+			got = append(got, strings.TrimSuffix(e.Name(), ".mp3"))
+		}
+		require.Equal(t, want, got, p.dir)
+	}
 }

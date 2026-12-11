@@ -384,6 +384,7 @@
     "theme_in_use_other": "This theme is used by {{count}} quizzes; change their theme selection first.",
     "none_selected": "Nothing selected.",
     "selected_unknown": "Selected file (no preview).",
+    "system_asset": "Sorla sound pack",
     "choose": "Choose",
     "change": "Change",
     "remove": "Remove",
@@ -442,6 +443,10 @@
     "sounds": "Sounds",
     "sounds_help": "Each slot takes at most one file. An empty slot plays the default sound; sounds play only on the display screen. Listen before saving; length and loudness are not checked.",
     "sound_default": "Reset to default",
+    "sound_pack": "Sorla sound pack",
+    "sound_pack_apply": "Apply sound pack",
+    "sound_pack_help": "The pack replaces all 13 sound slots; logo and colours stay. It takes effect when you save.",
+    "sound_pack_applied": "{{name}} applied. Remember to save.",
     "slot": {
       "logo": "Logo",
       "background_image": "Background image",
