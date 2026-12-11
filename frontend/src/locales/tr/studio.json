@@ -654,6 +654,8 @@
     "deleted": "Ara slayt silindi.",
     "delete_confirm": "Bu ara slayt silinsin mi?",
     "delete_yes": "Evet, sil",
-    "image": "Görsel"
+    "image": "Görsel",
+    "move_up": "Slaytı yukarı taşı: {{title}}",
+    "move_down": "Slaytı aşağı taşı: {{title}}"
   }
 }

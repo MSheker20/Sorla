@@ -460,3 +460,29 @@ export function formatJoinCode(raw: string): string {
   const c = raw.toUpperCase().replace(/[^0-9A-Z]/g, '')
   return c.length > 4 ? `${c.slice(0, 4)}-${c.slice(4)}` : c
 }
+
+/**
+ * Ara slaytı listede bir adım taşır (soru ve slaytların birleşik sırasında). Aynı gruptaki komşu slaytla
+ * yer değiştirir; grup sınırında komşu soruyu aşar: yukarıda önceki sorunun (yoksa başın) grubunun sonuna,
+ * aşağıda sonraki sorunun grubunun başına geçer. Sınırdaysa null.
+ */
+export function slideMove(
+  questionIds: readonly string[],
+  slides: readonly Pick<QuizSlide, 'id' | 'after_question_id' | 'position'>[],
+  id: string,
+  dir: -1 | 1,
+): { after: string | null; position: number } | null {
+  const s = slides.find((x) => x.id === id)
+  if (s === undefined) return null
+  const group = slides.filter((x) => x.after_question_id === s.after_question_id).sort((a, b) => a.position - b.position)
+  const i = group.findIndex((x) => x.id === id)
+  if (group[i + dir] !== undefined) return { after: s.after_question_id, position: i + dir }
+  const qi = s.after_question_id === null ? -1 : questionIds.indexOf(s.after_question_id)
+  if (dir === -1) {
+    if (s.after_question_id === null) return null
+    const after = questionIds[qi - 1] ?? null
+    return { after, position: slides.filter((x) => x.after_question_id === after).length }
+  }
+  const next = questionIds[qi + 1]
+  return next === undefined ? null : { after: next, position: 0 }
+}
