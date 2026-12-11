@@ -14,6 +14,9 @@ const key = (code: string, extra: KeyboardEventInit = {}, target: Element = docu
   fireEvent.keyDown(target, { code, key: code === 'Slash' ? '/' : code.replace('Key', ''), ...extra })
 }
 
+// Rotalar lazy yüklenir; CI'da ilk import varsayılan 1 sn'lik waitFor süresini aşabiliyor.
+const NAV = { timeout: 5000 }
+
 beforeEach(() => {
   vi.clearAllMocks()
   setSession('admin', 'tok')
@@ -41,15 +44,15 @@ describe('stüdyo kısayolları', () => {
     key('KeyT', { altKey: true }, search)
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/studio/themes')
-    })
+    }, NAV)
     key('KeyH', { altKey: true })
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/studio/account')
-    })
+    }, NAV)
     key('KeyQ', { altKey: true })
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/studio/quizzes')
-    })
+    }, NAV)
     // Ctrl ile birlikte yok sayılır.
     key('KeyT', { altKey: true, ctrlKey: true })
     expect(router.state.location.pathname).toBe('/studio/quizzes')
@@ -72,7 +75,7 @@ describe('stüdyo kısayolları', () => {
     key('KeyN')
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/studio/quizzes/new')
-    })
+    }, NAV)
   })
 
   it('P odaktaki kartın Oyna diyaloğunu açar; kart dışında ya da alan odaktayken açmaz', async () => {
