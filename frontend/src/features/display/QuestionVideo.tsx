@@ -1,0 +1,68 @@
+import { useEffect, useRef, useState, type JSX } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import type { DisplayVideo } from '@/api/types'
+
+import { embedUrl, YOUTUBE_ORIGIN } from './youtube'
+
+/**
+ * Soru videosu (YouTube, görselin yerinde). Oynat/durdur sunucudaki oturum durumudur (`playing`):
+ * oynatıcı hazır olunca (ilk mesajı gelince) durum komutu gönderilir, sonra her değişimde yinelenir.
+ * Tıklama kapalıdır; aksi halde ekrandaki oynatıcı host'un durumundan sapar. Sesi yalnız display çalar.
+ * Video değişince üst bileşen `key` ile yeni örnek açar.
+ */
+export function QuestionVideo({ video, below = false }: { video: DisplayVideo; below?: boolean }): JSX.Element {
+  const { t } = useTranslation('display')
+  const ref = useRef<HTMLIFrameElement>(null)
+  const [ready, setReady] = useState(false)
+  const [src] = useState(() => embedUrl(video, window.location.origin))
+
+  useEffect(() => {
+    const onMessage = (e: MessageEvent): void => {
+      if (e.origin === YOUTUBE_ORIGIN && e.source === ref.current?.contentWindow) setReady(true)
+    }
+    window.addEventListener('message', onMessage)
+    return () => {
+      window.removeEventListener('message', onMessage)
+    }
+  }, [])
+
+  // Oynatıcıya "dinliyorum" denir; yanıt (ilk olay) gelene dek yinelenir: yükleme süresi bilinmez.
+  useEffect(() => {
+    if (ready) return
+    const id = window.setInterval(() => {
+      ref.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 'sorla' }), YOUTUBE_ORIGIN)
+    }, 250)
+    return () => {
+      window.clearInterval(id)
+    }
+  }, [ready])
+
+  useEffect(() => {
+    if (!ready) return
+    const func = video.playing ? 'playVideo' : 'pauseVideo'
+    ref.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: [] }), YOUTUBE_ORIGIN)
+  }, [ready, video.playing])
+
+  const size = below ? 'h-[24rem] max-h-[32vh] w-full' : 'h-[27rem] max-h-[40vh] w-[36rem] max-w-[40vw]'
+  return (
+    <div
+      data-testid="question-video"
+      data-layout={below ? 'below' : 'side'}
+      data-playing={video.playing ? 'true' : 'false'}
+      className={`${size} shrink-0 overflow-hidden rounded-2 border-[length:var(--bw-2)] border-ink bg-ink shadow-(--shadow-stamp)`}
+    >
+      <iframe
+        ref={ref}
+        src={src}
+        title={t('video_title')}
+        className="pointer-events-none size-full"
+        allow="autoplay; encrypted-media"
+        // Sayfanın no-referrer ilkesi YouTube gömmesini bozar (oynatıcı yapılandırma hatası); yalnız köken gider.
+        referrerPolicy="strict-origin-when-cross-origin"
+        sandbox="allow-scripts allow-same-origin allow-presentation"
+        tabIndex={-1}
+      />
+    </div>
+  )
+}

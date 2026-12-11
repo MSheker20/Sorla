@@ -309,5 +309,11 @@
   },
   "remove_team": {
     "title": "Grubu oyundan çıkar"
+  },
+  "video": {
+    "play": "Videoyu oynat",
+    "pause": "Videoyu durdur",
+    "playing": "Video ekranda oynuyor.",
+    "paused": "Video duruyor."
   }
 }

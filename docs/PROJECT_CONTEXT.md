@@ -309,6 +309,10 @@ Etaplar oyuna aittir. Açık giriş modunda oyunun tek etabı vardır; çok etap
 | `answer_mode` | VARCHAR(8) | NULL (etap/oyundan miras) |
 | `audio_asset_id` | UUID | NULL; FK → `media_assets` ON DELETE RESTRICT; tür `audio` |
 | `image_asset_id` | UUID | NULL; FK → `media_assets` ON DELETE RESTRICT; tür `image` |
+| `image_layout` | VARCHAR(8) | NOT NULL DEFAULT `side`; CHECK ∈ (`side`, `below`); display'de görselin ya da videonun yeri |
+| `video_id` | VARCHAR(11) | NULL; YouTube video kimliği (CHECK `^[A-Za-z0-9_-]{11}$`). Stüdyo adresi (`video_url`: watch, youtu.be, shorts, embed, live ya da çıplak kimlik; yalnız YouTube alan adları) sunucuda kimliğe çevrilir. CHECK: `video_id` ile `image_asset_id` birlikte dolu olamaz |
+| `video_start_sec`, `video_end_sec` | INTEGER | NULL; isteğe bağlı oynatma aralığı (0–86400; bitiş 1–86400 ve başlangıçtan büyük) |
+| `video_autoplay` | BOOLEAN | NOT NULL DEFAULT false; true: soru gösterilince video kendiliğinden oynar; false: host başlatır |
 | `created_at`, `updated_at` | | |
 
 - Soru tek istekte şıklarıyla birlikte oluşturulur/güncellenir (§8.5); şıklar "tam liste yerine koyma" ile yazılır. Soru her zaman düzenlenebilir ve silinebilir (oyunlar kopyasını oynatır).
@@ -322,7 +326,7 @@ Etaplar oyuna aittir. Açık giriş modunda oyunun tek etabı vardır; çok etap
 | `stage_id` | UUID | NOT NULL; FK → `game_stages.id` ON DELETE CASCADE |
 | `position` | SMALLINT | NOT NULL; etap içi sıra; UNIQUE(`stage_id`, `position`) |
 | `source_question_id` | UUID | NULL; FK → `questions.id` ON DELETE SET NULL; yalnızca bilgi (hangi sorudan kopyalandı) |
-| `type`, `text`, `passage`, `explanation`, `time_limit_sec`, `points`, `answer_mode`, `audio_asset_id`, `image_asset_id` | | `Question` ile aynı tip ve kurallar; açılıştaki değerin kopyası. Medya kayıtları kopyalanmaz, aynı `MediaAsset`'e referans verilir (FK ON DELETE RESTRICT). |
+| `type`, `text`, `passage`, `explanation`, `time_limit_sec`, `points`, `answer_mode`, `audio_asset_id`, `image_asset_id`, `image_layout`, `video_id`, `video_start_sec`, `video_end_sec`, `video_autoplay` | | `Question` ile aynı tip ve kurallar; açılıştaki değerin kopyası. Medya kayıtları kopyalanmaz, aynı `MediaAsset`'e referans verilir (FK ON DELETE RESTRICT). |
 | `created_at` | | |
 
 - Kopya, `Question.position` sırasıyla etap planının dilimlerine dağıtılır (§3.5).
@@ -377,11 +381,12 @@ Bir oyun etabının bir canlı oynanışıdır. Oyun durumunun tek kaynağıdır
 | `game_id` | UUID | NOT NULL; FK ON DELETE CASCADE |
 | `stage_id` | UUID | NOT NULL; FK → `game_stages.id` ON DELETE CASCADE |
 | `status` | VARCHAR(16) | NOT NULL DEFAULT `lobby`; CHECK ∈ (`lobby`,`question_shown`,`answering`,`paused`,`locked`,`revealed`,`scoreboard`,`stage_results`,`finished`,`aborted`) |
-| `version` | BIGINT | NOT NULL DEFAULT 1; **yalnızca host'un iyimser kilidi** için. Durum geçişlerinde (sistem geçişi `system_deadline` dahil), ayar/içerik eylemlerinde (`add_time`, `set_locale`, `set_players_enabled`, `void_question`, `rekey`) ve puan olayı yazan her işlemde (reveal puanlaması, `manual`, `reversal`, `carry_in`) +1. **Cevap kabulü ve host cevap girişi/override/silme `version`'ı artırmaz** (aksi halde cevaplar akarken host'un eylemleri sürekli `version_conflict` alırdı). |
+| `version` | BIGINT | NOT NULL DEFAULT 1; **yalnızca host'un iyimser kilidi** için. Durum geçişlerinde (sistem geçişi `system_deadline` dahil), ayar/içerik eylemlerinde (`add_time`, `set_locale`, `set_players_enabled`, `set_video_playing`, `void_question`, `rekey`) ve puan olayı yazan her işlemde (reveal puanlaması, `manual`, `reversal`, `carry_in`) +1. **Cevap kabulü ve host cevap girişi/override/silme `version`'ı artırmaz** (aksi halde cevaplar akarken host'un eylemleri sürekli `version_conflict` alırdı). |
 | `rev` | BIGINT | NOT NULL DEFAULT 1; SSE olay kimliği ve durum anlık görüntüsünün tazeliği. **Her** başarılı değişiklikte +1 (geçişler `version` ile birlikte `rev`'i de artırır; cevap kabulü yalnızca `rev`'i artırır). Cevap yolunda `FOR SHARE` kilit yükseltmesi (deadlock) yüzünden artış, cevap transaction'ı commit edildikten sonra ayrı ve atomik bir `UPDATE … SET rev = rev + 1` ile yapılır. |
 | `current_sq_id` | UUID | NULL; FK → `session_questions.id`; gösterilen/oynanan soru |
 | `content_locale` | VARCHAR(5) | NOT NULL; açılışta oyunun `default_locale`'ı; host değiştirebilir |
 | `players_enabled` | BOOLEAN | NOT NULL; açılışta oyundan kopyalanır; host soru dışı durumlarda değiştirebilir |
+| `video_playing` | BOOLEAN | NOT NULL DEFAULT false; geçerli sorunun videosu display'de oynuyor mu. `show_question` bunu sorunun `video_autoplay` değerine (videosuz soruda false) kurar; host `set_video_playing` ile değiştirir |
 | `answers_open_at` | TIMESTAMPTZ | NULL; geçerli sorunun pencere açılışı (sunucu saati) |
 | `deadline_at` | TIMESTAMPTZ | NULL; geçerli pencerenin kapanışı |
 | `paused_remaining_ms` | INTEGER | NULL; yalnızca `paused` iken dolu |
@@ -662,6 +667,7 @@ Tüm host eylemleri `POST /api/v1/host/game/:sessionId/actions/:action` ile yap�
 | `rekey` | `revealed`, `scoreboard`, `stage_results` | aynı | host | Parametre `sq_id`, `correct_option_id` (aynı soruya ait, mevcut doğru şıktan farklı), `reason`. Sorunun geri alınmamış `answer` olayları geri alınır, `sq.correct_option_id` güncellenir, `scoring_generation += 1`, kural yeniden çalıştırılır. Oyun kopyasındaki `GameOption.is_correct` aynı transaction'da güncellenir; quiz'deki `Option` değişmez (karar S39). |
 | `set_locale` | `lobby`, `question_shown`, `revealed`, `scoreboard`, `stage_results` | aynı | host | Parametre `locale` ∈ `content_locales`. `answering`/`paused`/`locked` iken 409 `not_allowed_during_answering`. |
 | `set_players_enabled` | `lobby`, `revealed`, `scoreboard` | aynı | host | Parametre `enabled`. Sonraki gösterilen sorudan itibaren etkili. |
+| `set_video_playing` | `question_shown`, `answering`, `paused`, `locked`, `revealed` | aynı | host | Parametre `playing`. Geçerli sorunun videosunu display'de oynatır/durdurur; videosuz soruda 409 `no_video`. Süreyi etkilemez. |
 | `end_stage` | `revealed`, `scoreboard` | `stage_results` | host | Gösterilmemiş sorular olduğu gibi kalır (oynanmadı). Sıralama hesaplanır ve yanıtta döner (§6.6). En az bir `revealed` soru yoksa 409 `no_scored_questions`. |
 | `reopen_stage` | `stage_results` | `scoreboard` | host | Yanlışlıkla bitirmeyi geri alır; `tie_resolution` temizlenir. |
 | `finalize` | `stage_results` | `finished` | host | Kesme noktasında çözülmemiş eşitlik varsa `tie_resolution` parametresi zorunludur (§6.6), yoksa 409 `tie_unresolved`. `StageTeam.status/final_rank` yazılır; etap → `completed`; ilerleyen gruplar sonraki etabın `StageTeam`'ine eklenir; `carry_points` ise `carry_in` olayları sonraki etabın oturumu açılınca yazılır (§6.5). Son etapsa oyun → `finished` (`finished_at = now`, `pin = NULL`). |
@@ -677,7 +683,7 @@ Bir eylem tablodaki kaynak durumlar dışında çağrılırsa 409 `invalid_trans
   - Eylemin hedef durumu ile güncel durum aynıysa ve eylem durum değiştiren bir eylemse (ör. iki host cihazı aynı anda `reveal`) → 200 + güncel durum, yeni geçiş yazılmaz, yanıtta `"applied": false`.
   - Diğer hâller → 409 `version_conflict`. Host arayüzü güncel durumu çeker ve kullanıcıya "Durum başka bir cihazdan değişti" gösterir; eylemi otomatik yeniden denemez.
 - **Eşzamanlı iki kumanda (bilgisayar + telefon, karar K4):** aynı oyuna bağlı host oturumları eşit yetkilidir ve yukarıdaki kurallarla çakışmaz. `applied: false` yanıtı, güncel durumu uygulayan son geçişi `last_transition: {action, at, actor_type, host_session_label}` ile taşır; host arayüzü bunu **hata ekranı olarak değil**, kısa bir bilgi notu olarak gösterir ("Zaten yapıldı · Telefon"). `version_conflict` da aynı biçimde bilgi notu + durum yenilemesidir; diyalog ya da hata sayfası açılmaz. `HostState.host_devices` her host oturumunun bağlı olup olmadığını gösterir (§8.9).
-- Parametreli, durum değiştirmeyen eylemler (`add_time`, `void_question`, `rekey`, `set_locale`, `set_players_enabled`) için sürüm eşleşmesi zorunludur (aksi hâlde aynı eylem iki kez uygulanabilir).
+- Parametreli, durum değiştirmeyen eylemler (`add_time`, `void_question`, `rekey`, `set_locale`, `set_players_enabled`, `set_video_playing`) için sürüm eşleşmesi zorunludur (aksi hâlde aynı eylem iki kez uygulanabilir).
 - `request_id` biçimsizse 400 `invalid_request_id`.
 - **Kilit sırası (ölü kilit önlemi):** aynı transaction'da birden çok satır kilitleyen her yol sabit sırayı izler: **quiz → oyun → etap(lar) → oturum**. Quiz, oyun ve etap `SELECT … FOR NO KEY UPDATE` ile kilitlenir (kilitleyiciler birbirini dışlar; alt tablolara satır eklerken FK denetiminin aldığı KEY SHARE ile çakışmaz). Stüdyo içerik düzenlemeleri (soru, şık, hazır grup, sıralama, içe aktarma) yalnızca quiz satırını kilitler; oyun açılışı quiz → oyun sırasıyla kilitler. Oyun/etap satırı yazan oturum eylemleri (`finalize`, `abort`) oturumdan ÖNCE oyunu ve etabı kilitler; grup katılımı, grup çıkarma, withdraw ve etap-grup ekleme oyun → etap sırasıyla kilitler; `create_session` oyun → etap sırasıyla kilitler. Birden çok etap aynı anda kilitlenecekse kimlik sırasıyla kilitlenir.
 - **Yeniden denenebilir DB hataları:** PostgreSQL ölü kilit (`40P01`) ya da serileştirme hatası (`40001`) alan transaction kısa, artan, rastgele beklemeyle baştan çalıştırılır (toplam en çok 3 deneme; transaction gövdesi yeniden çalıştırılabilir yazılır). Denemeler tükenirse hata tek yerde (`services.Code`) 409 `version_conflict` koduna eşlenir; 500 dönmez. İstemci davranışı yukarıdaki sürüm çatışmasıyla aynıdır (durumu yenile, yeniden dene).
@@ -763,6 +769,7 @@ Gösterim: ✔ = döner, ✘ = anahtar yok, "kendi" = yalnızca isteyen grubunki
 | Oturum durumu, `version`, `server_now`, `deadline_at`, `remaining_ms` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Soru sırası (`ordinal`) ve etaptaki toplam soru sayısı | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Geçerli soru metni, metin/pasajı (`passage`) ve görseli (`image_url`) | ✘ | ✔ | ✔ | ✘ | ✘ | ✘ | ✔ |
+| Geçerli sorunun videosu (`video`: YouTube kimliği, aralık, `playing`) | ✘ | ✔ | ✔ | ✘ | ✘ | ✘ | ✔ |
 | Şıkların `id` ve harfi (`label`) | ✘ | ✔ | ✔ | ✘ | ✔ (`players_enabled` ise) | ✔ | ✔ |
 | Şık metni | ✘ | ✔ | ✔ | ✘ | ✘ | ✘ | ✔ |
 | Soru ve şık ses URL'leri (`audio_url`), temanın `sound_*` varlık URL'leri | ✘ (tema sesleri ✔) | ✔ | ✔ | ✘ (tema sesleri ✔) | ✘ | ✘ | ✘ |
@@ -1068,7 +1075,7 @@ Oyun grupları ve etap grupları (oyun, host; host token'ı yalnızca kendi oyun
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
 | GET | `/quizzes/:id/questions` | admin | → `[question (+ options)]` (`position` sırasıyla) | 404 |
-| POST | `/quizzes/:id/questions` | admin | `{type?, text, passage?, explanation?, time_limit_sec?, points?, answer_mode?, audio_asset_id?, image_asset_id?, options: [{text, is_correct, audio_asset_id?}], after_question_id?}` → question, 201 (`type` varsayılan `multiple_choice`; `time_limit_sec` 20, `points` 10; `after_question_id` verilirse o sorunun hemen arkasına, yoksa sona eklenir) | 400 `exactly_one_correct_required`, 400 `option_count` (2–6), 400 `asset_kind_mismatch`, 409 `question_limit` (quiz başına 200) |
+| POST | `/quizzes/:id/questions` | admin | `{type?, text, passage?, explanation?, time_limit_sec?, points?, answer_mode?, audio_asset_id?, image_asset_id?, image_layout?, video_url?, video_start_sec?, video_end_sec?, video_autoplay?, options: [{text, is_correct, audio_asset_id?}], after_question_id?}` → question, 201 (`type` varsayılan `multiple_choice`; `time_limit_sec` 20, `points` 10; `after_question_id` verilirse o sorunun hemen arkasına, yoksa sona eklenir) | 400 `exactly_one_correct_required`, 400 `option_count` (2–6), 400 `asset_kind_mismatch`, 400 `invalid_video_url`, 400 `video_with_image`, 409 `question_limit` (quiz başına 200) |
 | GET | `/questions/:id` | admin | → question | 404 |
 | PUT | `/questions/:id` | admin | POST gövdesiyle tam değiştirme; `options` tam liste (kimliği olan şık güncellenir, olmayan eklenir, listede olmayan silinir) → question | 400 (POST ile aynı), 404 |
 | DELETE | `/questions/:id` | admin | → `{}`; konumlar sıkıştırılır | 404 |
@@ -1344,14 +1351,15 @@ Bellek sınırı: kova ve başarısızlık haritalarının her biri en çok 100.
 ```
 Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
   img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self';
-  object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+  object-src 'none'; base-uri 'self'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none';
+  form-action 'self'
 Strict-Transport-Security: max-age=31536000; includeSubDomains
 X-Content-Type-Options: nosniff
 Referrer-Policy: no-referrer
 Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
 Cross-Origin-Opener-Policy: same-origin
 ```
-`style-src 'unsafe-inline'` motion kütüphanesinin satır içi stil yazması ve tema renklerinin CSS değişkeni olarak satır içi atanması içindir. Harici yazı tipi/CDN yoktur; yazı tipleri self-host edilir.
+`style-src 'unsafe-inline'` motion kütüphanesinin satır içi stil yazması ve tema renklerinin CSS değişkeni olarak satır içi atanması içindir. Harici yazı tipi/CDN yoktur; yazı tipleri self-host edilir. Tek dış çerçeve soru videosudur: yalnız display'de, `www.youtube-nocookie.com` gömmesi (betik yüklenmez, oynat/durdur `postMessage` ile); çerçeve `referrerpolicy="strict-origin-when-cross-origin"` taşır (sayfanın `no-referrer` ilkesi YouTube oynatıcısını bozar) ve `sandbox="allow-scripts allow-same-origin allow-presentation"` ile açılır. Video internet bağlantısı gerektirir.
 
 ### 9.9 Gizli bilgiler
 

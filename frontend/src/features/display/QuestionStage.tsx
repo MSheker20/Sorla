@@ -7,6 +7,7 @@ import { optionPos } from '@/components/optionPos'
 import { TeamMark } from '@/components/team/TeamMark'
 
 import { FitToHeight } from './FitToHeight'
+import { QuestionVideo } from './QuestionVideo'
 import { groupByOption, isClosing, sortByNumber, textTier, timeLimitOf } from './derive'
 import { formatDelta, formatNumber } from './format'
 import { TimerRing } from './TimerRing'
@@ -63,9 +64,17 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
   const crowded = questionLen > 160 && longestOption > 90
   const tier = textTier(questionLen, hasPassage ? [60, 110, 180] : [90, 160, 260])
   const questionSize = QUESTION_TIER[crowded ? Math.min(tier + 1, 4) : tier] ?? QUESTION_TIER[0]
-  const hasImage = question.image_url !== undefined && question.image_url !== ''
-  // below: soru tam genişlik üstte, görsel altında; side (varsayılan): görsel sorunun yanında.
+  const video = question.video
+  // Video görselin yerini alır (ikisi birlikte olmaz); yerleşim ve şık satırı kuralları aynıdır.
+  const hasImage = (question.image_url !== undefined && question.image_url !== '') || video !== undefined
+  // below: soru tam genişlik üstte, medya altında; side (varsayılan): medya sorunun yanında.
   const imageBelow = hasImage && question.image_layout === 'below'
+  const media = (below: boolean): JSX.Element =>
+    video !== undefined ? (
+      <QuestionVideo key={`${video.id}-${String(video.start_sec)}-${String(video.end_sec)}`} video={video} below={below} />
+    ) : (
+      <QuestionImage url={question.image_url ?? ''} below={below} />
+    )
   // Uzun soruda ya da yanda görsel varken halka küçülür; yazıya genişlik kalır.
   const compactRing = questionLen > 160 || (hasImage && !imageBelow)
   const stamp = lockStamp(status, session.remaining_ms)
@@ -104,7 +113,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
                   {question.text.text}
                 </h1>
               </div>
-              {hasImage && !imageBelow && <QuestionImage url={question.image_url ?? ''} />}
+              {hasImage && !imageBelow && media(false)}
               {!hasPassage && (
                 <div className="flex flex-col items-center gap-3">
                   {compactRing ? (
@@ -133,7 +142,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
               )}
             </div>
 
-            {imageBelow && <QuestionImage url={question.image_url ?? ''} below />}
+            {imageBelow && media(true)}
 
             {hasPassage && (
               <div className="flex shrink-0 items-center gap-6">

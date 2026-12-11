@@ -147,7 +147,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
   }
 
   const meta = (q: Question): string =>
-    [t('question.meta_time', { n: q.time_limit_sec }), q.image_asset_id !== null && t('question.meta_image'), q.audio_asset_id !== null && t('question.meta_audio')]
+    [t('question.meta_time', { n: q.time_limit_sec }), q.image_asset_id !== null && t('question.meta_image'), q.video_id !== null && t('question.meta_video'), q.audio_asset_id !== null && t('question.meta_audio')]
       .filter(Boolean)
       .join(' · ')
   const warn = (q: Question): boolean => (q.text[def] ?? '').trim() === '' || q.options.some((o) => (o.text[def] ?? '').trim() === '')

@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { I18nextProvider } from 'react-i18next'
@@ -157,6 +157,37 @@ describe('soru durumları', () => {
     // Görsel başlık satırında değil, onun kardeşi olarak altta durur.
     const headingRow = screen.getByRole('heading', { level: 1 }).closest('.flex.shrink-0.items-start')
     expect(headingRow?.contains(box)).toBe(false)
+  })
+
+  it('video: görselin yerinde gizlilik kipli YouTube oynatıcısı; host durumu postMessage ile uygulanır', async () => {
+    const video = { id: 'dQw4w9WgXcQ', start_sec: 10, end_sec: 40, playing: false }
+    const view = renderView(state({ status: 'question_shown', question: question({ video, image_layout: 'below' }) }))
+    const container = view.container
+    const box = screen.getByTestId('question-video')
+    expect(box.dataset.layout).toBe('below')
+    expect(screen.queryByTestId('question-image')).toBeNull()
+    expect(container.querySelector<HTMLElement>('ul.d-options')?.style.getPropertyValue('--d-opt-row')).toBe('9.5rem')
+    const frame = box.querySelector('iframe')
+    if (frame === null) throw new Error('iframe yok')
+    const src = new URL(frame.src)
+    expect(src.origin).toBe('https://www.youtube-nocookie.com')
+    expect(src.pathname).toBe('/embed/dQw4w9WgXcQ')
+    expect(src.searchParams.get('start')).toBe('10')
+    expect(src.searchParams.get('end')).toBe('40')
+    expect(frame.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin')
+
+    const win = frame.contentWindow
+    if (win === null) throw new Error('contentWindow yok')
+    const post = vi.spyOn(win, 'postMessage').mockImplementation(() => undefined)
+    // Oynatıcı hazır: YouTube kökünden ilk mesaj gelir.
+    window.dispatchEvent(new MessageEvent('message', { origin: 'https://www.youtube-nocookie.com', source: win, data: '{}' }))
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledWith(expect.stringContaining('pauseVideo'), 'https://www.youtube-nocookie.com')
+    })
+    view.update(state({ status: 'question_shown', question: question({ video: { ...video, playing: true }, image_layout: 'below' }) }))
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledWith(expect.stringContaining('playVideo'), 'https://www.youtube-nocookie.com')
+    })
   })
 
   it('görsel yüklenemezse yer tutucu gösterir, soru etkilenmez', async () => {

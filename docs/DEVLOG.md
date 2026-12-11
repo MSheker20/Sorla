@@ -6,6 +6,15 @@
 
 ---
 
+## 2026-12-11 — Soruya YouTube videosu
+
+**Yapılanlar:** Soruya görselin yerine YouTube videosu eklenebilir (`video_id`, isteğe bağlı başlangıç/bitiş saniyesi, `video_autoplay`; migration `0004_question_video.sql`, görsel+video CHECK ile birlikte olamaz). Stüdyo adresi (`video_url`) sunucuda kimliğe çevrilir (`ParseYouTubeID`, yalnız YouTube alan adları). Oturumda `video_playing`: `show_question` sorunun otomatik oynatma ayarıyla kurar, host yeni `set_video_playing` eylemiyle oynatır/durdurur. Display `youtube-nocookie` iframe'i açar ve durumu `postMessage` ile uygular (betik yüklenmez, tıklama kapalı); play video bilgisi almaz. CSP'ye `frame-src https://www.youtube-nocookie.com`.
+**Kararlar (kullanıcı):** oynatma modu soru başına seçilir (otomatik / host başlatır), host her iki modda da durdurabilir; görsel ya da video; başlangıç/bitiş seçilebilir.
+**Doğrulama:** `go test -p 1 ./...`, tsc, lint, Vitest 506, e2e 15/15. Gerçek YouTube oynatıcısıyla geçici e2e: host Oynat → oynatıcı durumu 1 (oynuyor), Durdur → 2; play sayfasında video kimliği yok.
+**Açık konular:** display yeniden bağlanınca video baştan (aralığın başından) başlar; internet yoksa video açılmaz; CSP yalnız nginx'te (vite dev'de denenmedi).
+
+---
+
 ## 2026-12-06 — Faz 5: sürümlü migration, üretim compose, yedek ve dağıtım akışı
 
 **Yapılanlar:** Üretim şeması artık gömülü SQL migration'larıyla kurulur (`internal/models/migrations/0001_baseline.sql`, `models.MigrateSQL`: `schema_migrations`, danışma kilidi, tek transaction). Baseline, AutoMigrate + `schemaExtras` şemasının `pg_dump --schema-only` çıktısıdır. `APP_ENV=production` iken api ve seed `MigrateFor` ile SQL yolunu, aksi hâlde AutoMigrate'i kullanır. `TestMigrateSQLMatchesAutoMigrate` iki yolu sütun, indeks, kısıt, fonksiyon ve tetikleyici düzeyinde karşılaştırır (bir indeksi silerek kırıldığı görüldü). `/health/ready` açılıştaki migration bitmeden 503 döner. Yeni: `docker-compose.prod.yml`, `ops/{deploy,backup,restore}.sh`, `ops/env.prod.example`, `ops/edge/` (ortak Caddy), `.github/workflows/deploy.yml` (GHCR + SSH, AlterF1 düzeni).

@@ -32,6 +32,7 @@ var expectedTable = map[string]struct {
 	ActionRekey:             {[]string{"revealed", "scoreboard", "stage_results"}, ""},
 	ActionSetLocale:         {[]string{"lobby", "question_shown", "revealed", "scoreboard", "stage_results"}, ""},
 	ActionSetPlayersEnabled: {[]string{"lobby", "revealed", "scoreboard"}, ""},
+	ActionSetVideoPlaying:   {[]string{"question_shown", "answering", "paused", "locked", "revealed"}, ""},
 	ActionEndStage:          {[]string{"revealed", "scoreboard"}, "stage_results"},
 	ActionReopenStage:       {[]string{"stage_results"}, "scoreboard"},
 	ActionFinalize:          {[]string{"stage_results"}, "finished"},
@@ -58,6 +59,9 @@ func TestTransitionTable(t *testing.T) {
 			t.Run(action+"/from_"+status, func(t *testing.T) {
 				e := newEnv(t, envOpts{})
 				e.driveTo(status)
+				if action == ActionSetVideoPlaying {
+					require.NoError(t, e.db.Exec(`UPDATE game_questions SET video_id = 'dQw4w9WgXcQ' WHERE game_id = ?`, e.game.ID).Error)
+				}
 				before := e.session()
 				req := e.request(action)
 				res, err := e.g.Act(e.ctx, req)

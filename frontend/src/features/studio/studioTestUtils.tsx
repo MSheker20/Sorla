@@ -120,6 +120,10 @@ export function makeQuestion(id: string, text: string, over: Partial<Question> =
     audio_asset_id: null,
     image_asset_id: null,
     image_layout: 'side',
+    video_id: null,
+    video_start_sec: null,
+    video_end_sec: null,
+    video_autoplay: false,
     options: [
       { id: 'o1', position: 0, text: { tr: 'İstanbul' }, is_correct: false, audio_asset_id: null },
       { id: 'o2', position: 1, text: { tr: 'Edirne' }, is_correct: true, audio_asset_id: 'aud-1' },

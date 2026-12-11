@@ -75,6 +75,7 @@ type PublicQuestion struct {
 	Passage        *ResolvedText  `json:"passage,omitempty"`
 	ImageAssetID   *uuid.UUID     `json:"image_asset_id,omitempty"`
 	ImageLayout    string         `json:"image_layout,omitempty"`
+	Video          *QuestionVideo `json:"video,omitempty"`          // yalnızca display
 	AudioAssetID   *uuid.UUID     `json:"audio_asset_id,omitempty"` // yalnızca display (S25)
 	Options        []PublicOption `json:"options"`
 	Reveal         *PublicReveal  `json:"reveal,omitempty"`
@@ -330,6 +331,7 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		pq.Text = resolve(q.Text, locale, comp.DefaultLocale)
 		pq.Passage = resolvePtr(q.Passage, locale, comp.DefaultLocale)
 		pq.ImageAssetID, pq.AudioAssetID, pq.ImageLayout = q.ImageAssetID, q.AudioAssetID, q.ImageLayout
+		pq.Video = videoOf(q, s)
 	}
 	for _, o := range opts {
 		po := PublicOption{ID: o.ID, Position: o.Position}
@@ -372,6 +374,8 @@ type HostQuestion struct {
 	Passage              models.LocalizedText
 	Explanation          models.LocalizedText
 	ImageAssetID         *uuid.UUID
+	ImageLayout          string
+	Video                *QuestionVideo
 	Options              []HostOption
 	CorrectOptionID      uuid.UUID
 	ExtensionSecondsUsed int
@@ -502,7 +506,8 @@ func hostQuestion(r *repository.Repo, s *models.GameSession, sq *models.SessionQ
 	}
 	hq := &HostQuestion{SQID: sq.ID, GameQuestionID: q.ID, Ordinal: sq.Ordinal, Status: sq.Status, AnswerMode: sq.AnswerMode,
 		Points: sq.Points, TimeLimitSec: q.TimeLimitSec, Text: q.Text, Passage: q.Passage, Explanation: q.Explanation,
-		ImageAssetID: q.ImageAssetID, CorrectOptionID: sq.CorrectOptionID, ExtensionSecondsUsed: used}
+		ImageAssetID: q.ImageAssetID, ImageLayout: q.ImageLayout, Video: videoOf(q, s), CorrectOptionID: sq.CorrectOptionID,
+		ExtensionSecondsUsed: used}
 	for _, o := range opts {
 		hq.Options = append(hq.Options, HostOption{ID: o.ID, Position: o.Position, Text: o.Text, IsCorrect: o.ID == sq.CorrectOptionID})
 	}

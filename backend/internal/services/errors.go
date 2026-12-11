@@ -68,6 +68,9 @@ var (
 	ErrOptionCount          = newErr("option_count")
 	ErrExactlyOneCorrect    = newErr("exactly_one_correct_required")
 	ErrAssetKindMismatch    = newErr("asset_kind_mismatch")
+	ErrInvalidVideoURL      = newErr("invalid_video_url")
+	ErrVideoWithImage       = newErr("video_with_image")
+	ErrNoVideo              = newErr("no_video")
 
 	// Dosya/içe aktarma hataları (PC §8.5, §8.6).
 	ErrFileMissing          = newErr("file_missing")

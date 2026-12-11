@@ -185,12 +185,21 @@ export interface DisplayQuestion {
   image_url?: string
   /** Görselin yeri; yoksa side. */
   image_layout?: ImageLayout
+  /** YouTube videosu (görselle birlikte olmaz); playing host'un oynat/durdur durumu. */
+  video?: DisplayVideo
   audio_url?: string
   options: DisplayOption[]
   /** Yalnızca revealed. */
   correct_option_id?: Uuid
   /** Yalnızca revealed. */
   explanation?: Text
+}
+
+export interface DisplayVideo {
+  id: string
+  start_sec?: number
+  end_sec?: number
+  playing: boolean
 }
 
 export interface DisplayTeam {
@@ -277,10 +286,19 @@ export interface HostQuestion {
   text: LocalizedText
   passage: LocalizedText
   image_url?: string
+  video?: HostVideo
   explanation: LocalizedText
   options: HostOption[]
   correct_option_id: Uuid
   extension_seconds_used: number
+}
+
+export interface HostVideo {
+  id: string
+  start_sec?: number
+  end_sec?: number
+  autoplay: boolean
+  playing: boolean
 }
 
 export interface HostNext {
@@ -628,6 +646,10 @@ export interface Question {
   audio_asset_id: Uuid | null
   image_asset_id: Uuid | null
   image_layout: ImageLayout
+  video_id: string | null
+  video_start_sec: number | null
+  video_end_sec: number | null
+  video_autoplay: boolean
   options: QuestionOption[]
   created_at: Timestamp
   updated_at: Timestamp
@@ -655,6 +677,11 @@ export interface QuestionInput {
   audio_asset_id?: Uuid | null
   image_asset_id?: Uuid | null
   image_layout?: ImageLayout
+  /** YouTube adresi ya da kimliği; boş = video yok. Görselle birlikte gönderilemez. */
+  video_url?: string
+  video_start_sec?: number | null
+  video_end_sec?: number | null
+  video_autoplay?: boolean
   options: QuestionOptionInput[]
   /** Yalnız POST: verilirse o sorunun hemen arkasına eklenir. */
   after_question_id?: Uuid

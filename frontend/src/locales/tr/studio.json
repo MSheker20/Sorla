@@ -67,7 +67,9 @@
       "not_integer": "Tam sayı girin.",
       "out_of_range": "{{min}} ile {{max}} arasında olmalı.",
       "option_count": "Şık sayısı {{min}} ile {{max}} arasında olmalı.",
-      "one_correct": "Tam olarak bir doğru şık seçin."
+      "one_correct": "Tam olarak bir doğru şık seçin.",
+      "invalid_video_url": "Geçerli bir YouTube adresi girin.",
+      "video_range": "Başlangıç ve bitiş geçerli olmalı; bitiş başlangıçtan sonra gelmeli."
     },
     "theme": "Tema",
     "theme_default": "Yerleşik Sorla teması",
@@ -239,7 +241,18 @@
     "passage": "Pasaj (isteğe bağlı)",
     "meta_time": "{{n}} sn",
     "meta_image": "görsel",
-    "meta_audio": "ses"
+    "meta_audio": "ses",
+    "image_or_video": "Bu soruda video var; görsel eklemek için önce video adresini silin.",
+    "video": "YouTube videosu",
+    "video_help": "YouTube adresini yapıştırın (görselin yerine display'de gösterilir). Görsel varsa video eklenemez.",
+    "video_start": "Başlangıç",
+    "video_end": "Bitiş",
+    "video_end_placeholder": "son",
+    "video_range_help": "Saniye ya da dk:sn (ör. 90 ya da 1:30). Boş: baştan / sonuna kadar.",
+    "video_playback": "Oynatma",
+    "video_playback_host": "Host başlatır",
+    "video_playback_auto": "Soru gösterilince otomatik oynar",
+    "meta_video": "video"
   },
   "import": {
     "open": "CSV'den içe aktar",

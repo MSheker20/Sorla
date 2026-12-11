@@ -109,5 +109,8 @@
   "team_not_in_game": "Grup bu oyunda değil.",
   "invalid_ticket": "Bağlantı geçersiz ya da süresi dolmuş.",
   "account_disabled": "Bu hesap dondurulmuş. Platform yöneticisiyle görüşün.",
-  "theme_read_only": "Hazır temalar düzenlenemez ve silinemez."
+  "theme_read_only": "Hazır temalar düzenlenemez ve silinemez.",
+  "invalid_video_url": "Geçerli bir YouTube adresi girin.",
+  "video_with_image": "Bir soruda görsel ve video birlikte olamaz.",
+  "no_video": "Bu soruda video yok."
 }

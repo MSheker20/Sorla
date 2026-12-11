@@ -309,5 +309,11 @@
   },
   "remove_team": {
     "title": "Remove team from game"
+  },
+  "video": {
+    "play": "Play video",
+    "pause": "Pause video",
+    "playing": "The video is playing on the display.",
+    "paused": "The video is paused."
   }
 }

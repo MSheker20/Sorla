@@ -164,6 +164,7 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
   const shown: Errors = attempted ? errors : {}
   const status = saving ? 'saving' : errorCode !== null ? 'error' : dirty ? (invalid ? 'invalid' : 'dirty') : savedId === null ? 'new' : 'saved'
   const missing = missingTranslations(values, locales, def)
+  const hasVideo = values.videoUrl.trim() !== ''
   const letterCode = (e: KeyboardEvent): number => {
     const m = /^Digit([1-6])$/.exec(e.code)
     return m?.[1] !== undefined ? Number(m[1]) - 1 : -1
@@ -288,15 +289,101 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="flex flex-col gap-3">
-            <MediaPicker
-              kind="image"
-              label={t('question.image')}
-              value={values.imageAssetId}
-              onChange={(id) => {
-                patch({ imageAssetId: id })
-              }}
-            />
-            {values.imageAssetId !== null && (
+            {hasVideo ? (
+              <p className={helpCls}>{t('question.image_or_video')}</p>
+            ) : (
+              <MediaPicker
+                kind="image"
+                label={t('question.image')}
+                value={values.imageAssetId}
+                onChange={(id) => {
+                  patch({ imageAssetId: id })
+                }}
+              />
+            )}
+            {values.imageAssetId === null && (
+              <div className="flex flex-col gap-2">
+                <label htmlFor={`${uid}-video`} className={labelCls}>
+                  {t('question.video')}
+                </label>
+                <input
+                  id={`${uid}-video`}
+                  type="url"
+                  inputMode="url"
+                  placeholder="https://youtu.be/…"
+                  className={inputCls}
+                  value={values.videoUrl}
+                  aria-invalid={shown.video !== undefined}
+                  aria-describedby={`${uid}-video-msg`}
+                  onChange={(e) => {
+                    patch({ videoUrl: e.target.value })
+                  }}
+                />
+                <p id={`${uid}-video-msg`} className={shown.video !== undefined ? errorCls : helpCls}>
+                  {shown.video !== undefined ? t('form.error.invalid_video_url') : t('question.video_help')}
+                </p>
+                {hasVideo && (
+                  <>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="flex flex-col gap-1">
+                        <label htmlFor={`${uid}-vstart`} className={labelCls}>
+                          {t('question.video_start')}
+                        </label>
+                        <input
+                          id={`${uid}-vstart`}
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="0:00"
+                          className={inputCls}
+                          value={values.videoStart}
+                          aria-invalid={shown.video_range !== undefined}
+                          aria-describedby={`${uid}-vrange-msg`}
+                          onChange={(e) => {
+                            patch({ videoStart: e.target.value })
+                          }}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label htmlFor={`${uid}-vend`} className={labelCls}>
+                          {t('question.video_end')}
+                        </label>
+                        <input
+                          id={`${uid}-vend`}
+                          type="text"
+                          inputMode="numeric"
+                          placeholder={t('question.video_end_placeholder')}
+                          className={inputCls}
+                          value={values.videoEnd}
+                          aria-invalid={shown.video_range !== undefined}
+                          aria-describedby={`${uid}-vrange-msg`}
+                          onChange={(e) => {
+                            patch({ videoEnd: e.target.value })
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <p id={`${uid}-vrange-msg`} className={shown.video_range !== undefined ? errorCls : helpCls}>
+                      {shown.video_range !== undefined ? t('form.error.video_range') : t('question.video_range_help')}
+                    </p>
+                    <label htmlFor={`${uid}-vplay`} className={labelCls}>
+                      {t('question.video_playback')}
+                    </label>
+                    <select
+                      id={`${uid}-vplay`}
+                      className={inputCls}
+                      value={values.videoAutoplay ? 'auto' : 'host'}
+                      onChange={(e) => {
+                        patch({ videoAutoplay: e.target.value === 'auto' })
+                      }}
+                    >
+                      <option value="host">{t('question.video_playback_host')}</option>
+                      <option value="auto">{t('question.video_playback_auto')}</option>
+                    </select>
+                  </>
+                )}
+              </div>
+            )}
+            {(values.imageAssetId !== null || hasVideo) && (
               <div className="flex flex-col gap-2">
                 <label htmlFor={`${uid}-layout`} className={labelCls}>
                   {t('question.image_layout')}

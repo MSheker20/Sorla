@@ -163,7 +163,7 @@ func TestMapError(t *testing.T) {
 		services.ErrStageLimit, services.ErrOrderMismatch, services.ErrTeamLimit, services.ErrTeamColorTaken,
 		services.ErrTeamShapeTaken, services.ErrStageTeamLimit, services.ErrStageNotEditable,
 		services.ErrQuestionLimit, services.ErrOptionCount, services.ErrExactlyOneCorrect,
-		services.ErrAssetKindMismatch, services.ErrFileMissing, services.ErrFileTooLarge,
+		services.ErrAssetKindMismatch, services.ErrInvalidVideoURL, services.ErrVideoWithImage, services.ErrNoVideo, services.ErrFileMissing, services.ErrFileTooLarge,
 		services.ErrUnsupportedMediaType, services.ErrImportInvalid, services.ErrInvalidStatus,
 		services.ErrNoOpenSession, services.ErrGameOpen, services.ErrGameFinished, services.ErrQuizNotReady,
 		services.ErrStagesNotAllowed, services.ErrAdvanceWithoutNext, services.ErrTeamAlreadyInGame,
