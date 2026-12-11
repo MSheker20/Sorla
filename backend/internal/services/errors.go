@@ -66,7 +66,7 @@ var (
 	ErrStageNotEditable     = newErr("stage_not_editable")
 	ErrQuestionLimit        = newErr("question_limit")
 	ErrOptionCount          = newErr("option_count")
-	ErrExactlyOneCorrect    = newErr("exactly_one_correct_required")
+	ErrNoCorrect            = newErr("correct_option_required")
 	ErrAssetKindMismatch    = newErr("asset_kind_mismatch")
 	ErrInvalidVideoURL      = newErr("invalid_video_url")
 	ErrVideoWithImage       = newErr("video_with_image")
@@ -107,7 +107,8 @@ var (
 // AlreadyAnsweredError grubun mevcut cevabının option_id'sini taşır (PC §4.7 adım 5).
 // Bu grubun kendi bilgisidir; doğruluk bilgisi içermez.
 type AlreadyAnsweredError struct {
-	OptionID uuid.UUID
+	OptionID *uuid.UUID
+	Value    *float64
 }
 
 func (e *AlreadyAnsweredError) Error() string { return ErrAlreadyAnswered.Code }

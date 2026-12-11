@@ -298,6 +298,26 @@ describe('revealed', () => {
     const { container } = renderView(s)
     expect(container.querySelector('[data-verdict]')).toBeNull()
   })
+
+  it('değer tahmini: doğru değer ve tahminler uzaklık sırasıyla, puan alan işaretli', () => {
+    const s = state({
+      status: 'revealed',
+      question: question({ type: 'numeric', options: [], correct_value: 42.5 }),
+      teams: [team(1, { value: 100, total: 0, rank: 3 }), team(2, { value: 40, question_delta: 10, total: 10, rank: 1 }), team(3, { value: 45, question_delta: 10, total: 10, rank: 1 })],
+    })
+    const { container } = renderView(s)
+    const reveal = container.querySelector('[data-testid="numeric-reveal"]')
+    expect(reveal?.textContent).toContain('42,5')
+    const items = [...(reveal?.querySelectorAll('li') ?? [])].map((li) => li.getAttribute('data-verdict'))
+    expect(items).toEqual(['correct', 'correct', null])
+  })
+
+  it('birden çok doğru şık: hepsi doğru işaretlenir', () => {
+    const s = revealedState()
+    if (s.question !== undefined) s.question.correct_option_ids = ['oa', 'ob']
+    const { container } = renderView(s)
+    expect(container.querySelectorAll('[data-verdict="correct"]')).toHaveLength(2)
+  })
 })
 
 describe('sıralama görünümleri', () => {

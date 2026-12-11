@@ -24,8 +24,8 @@ func TestMultipleChoiceValidate(t *testing.T) {
 		{"1 şık", mk(true), ErrOptionCount},
 		{"7 şık", mk(true, false, false, false, false, false, false), ErrOptionCount},
 		{"boş", nil, ErrOptionCount},
-		{"doğru yok", mk(false, false), ErrExactlyOneCorrect},
-		{"iki doğru", mk(true, true), ErrExactlyOneCorrect},
+		{"doğru yok", mk(false, false), ErrNoCorrect},
+		{"iki doğru", mk(true, true), nil},
 	}
 	typ, ok := Lookup("")
 	assert.True(t, ok, "boş ad varsayılan tiptir")

@@ -300,7 +300,8 @@ Etaplar oyuna aittir. Açık giriş modunda oyunun tek etabı vardır; çok etap
 | `id` | UUID | PK |
 | `quiz_id` | UUID | NOT NULL; FK ON DELETE CASCADE |
 | `position` | SMALLINT | NOT NULL; UNIQUE(`quiz_id`, `position`) |
-| `type` | VARCHAR(20) | NOT NULL DEFAULT `multiple_choice`; CHECK ∈ (`multiple_choice`). Yeni tip eklemek: CHECK genişletilir, `services/questiontypes` altına tip doğrulayıcısı eklenir. |
+| `type` | VARCHAR(20) | NOT NULL DEFAULT `multiple_choice`; CHECK ∈ (`multiple_choice`, `true_false`, `numeric`). `true_false`: tam 2 şık (0 Doğru, 1 Yanlış; metinleri sunucu yazar), tam 1 doğru. `numeric` (değer tahmini): şık yok, `correct_value` zorunlu. Yeni tip eklemek: CHECK genişletilir, `services/questiontypes` altına tip doğrulayıcısı eklenir. |
+| `correct_value` | DOUBLE PRECISION | NULL; yalnız `numeric`'te dolu ve zorunlu (CHECK `(type = 'numeric') = (correct_value IS NOT NULL)`); ondalık olabilir, birim yok, \|değer\| ≤ 1e15. Sızıntı kapsamında (§5). |
 | `text` | LocalizedText | NOT NULL; soru cümlesi, 1–280 rune |
 | `passage` | LocalizedText | NULL; isteğe bağlı metin/pasaj (şiir, paragraf, alıntı), 1–600 rune. Satır sonları korunur (düz metin; HTML/markdown yorumlanmaz). `text` ile aynı anda, `question_shown`'dan itibaren display'de görünür (§5). |
 | `explanation` | LocalizedText | NULL; cevap açıldıktan sonra display'de gösterilir (sızıntı kapsamında, §5) |
@@ -326,7 +327,7 @@ Etaplar oyuna aittir. Açık giriş modunda oyunun tek etabı vardır; çok etap
 | `stage_id` | UUID | NOT NULL; FK → `game_stages.id` ON DELETE CASCADE |
 | `position` | SMALLINT | NOT NULL; etap içi sıra; UNIQUE(`stage_id`, `position`) |
 | `source_question_id` | UUID | NULL; FK → `questions.id` ON DELETE SET NULL; yalnızca bilgi (hangi sorudan kopyalandı) |
-| `type`, `text`, `passage`, `explanation`, `time_limit_sec`, `points`, `answer_mode`, `audio_asset_id`, `image_asset_id`, `image_layout`, `video_id`, `video_start_sec`, `video_end_sec`, `video_autoplay` | | `Question` ile aynı tip ve kurallar; açılıştaki değerin kopyası. Medya kayıtları kopyalanmaz, aynı `MediaAsset`'e referans verilir (FK ON DELETE RESTRICT). |
+| `type`, `correct_value`, `text`, `passage`, `explanation`, `time_limit_sec`, `points`, `answer_mode`, `audio_asset_id`, `image_asset_id`, `image_layout`, `video_id`, `video_start_sec`, `video_end_sec`, `video_autoplay` | | `Question` ile aynı tip ve kurallar; açılıştaki değerin kopyası. Medya kayıtları kopyalanmaz, aynı `MediaAsset`'e referans verilir (FK ON DELETE RESTRICT). |
 | `created_at` | | |
 
 - Kopya, `Question.position` sırasıyla etap planının dilimlerine dağıtılır (§3.5).
@@ -362,7 +363,7 @@ Başlık, görsel ya da videodan en az biri gerekir (400 `slide_empty`); quiz ba
 
 **`GameOption`** (oyundaki kopya): `id` (UUID v4, **yeni** rastgele kimlik; içerik şıkkının kimliği oyuna taşınmaz), `game_question_id` (NOT NULL; FK → `game_questions.id` ON DELETE CASCADE), `position`, `text`, `is_correct`, `audio_asset_id` — kurallar `Option` ile aynı; `created_at`, `updated_at` (`rekey` `is_correct`'i değiştirir).
 
-- Soru başına 2–6 şık; tam 1 `is_correct = true` (çoklu doğru yok, S03). Her iki tabloda kısmi benzersiz indeks: UNIQUE(`question_id`) WHERE `is_correct` (oyun tablosunda `game_question_id`). "En az bir doğru" servis katmanında doğrulanır (400 `exactly_one_correct_required`).
+- Çoktan seçmelide soru başına 2–6 şık ve **en az 1** `is_correct = true` (birden çok doğru olabilir, S03; grup yine tek şık seçer, doğrulardan herhangi biri tam puan). Doğru/yanlışta 2 şık, tam 1 doğru; değer tahmininde şık yoktur. Servis doğrular (400 `correct_option_required`, 400 `option_count`). Tek doğru indeksi migration 0006 ile kaldırıldı.
 - Şık sırası yazıldığı gibidir; karıştırma yoktur (S04).
 
 ### 3.10 `MediaAsset`
@@ -429,7 +430,7 @@ Oturumda bir sorunun oynanış kaydı. Soru içeriği burada kopyalanmaz; oyunun
 | `status` | VARCHAR(12) | NOT NULL; CHECK ∈ (`shown`,`answering`,`locked`,`revealed`,`skipped`,`voided`) |
 | `answer_mode` | VARCHAR(8) | NOT NULL; gösterim anında çözülen etkin mod (§4.6), sonra değişmez |
 | `points` | INTEGER | NOT NULL; gösterim anındaki `GameQuestion.points` kopyası (puan hesabı sabit kalsın) |
-| `correct_option_id` | UUID | NOT NULL; gösterim anındaki doğru şık; `rekey` ile değişir |
+| `correct_option_id` | UUID | NULL; gösterim anındaki ilk doğru şık (doğru kümesi `game_options.is_correct`); değer tahmininde NULL; `rekey` ile değişir |
 | `scoring_rule` | VARCHAR(40) | NOT NULL; gösterim anındaki etap kuralı |
 | `shown_at` | TIMESTAMPTZ | NOT NULL |
 | `first_opened_at` | TIMESTAMPTZ | NULL; ilk pencere açılışı (hız ölçümünün tabanı) |
@@ -448,7 +449,8 @@ Oturumda bir sorunun oynanış kaydı. Soru içeriği burada kopyalanmaz; oyunun
 | `session_id` | UUID | NOT NULL; FK ON DELETE CASCADE |
 | `sq_id` | UUID | NOT NULL; FK → `session_questions.id` ON DELETE CASCADE |
 | `team_id` | UUID | NOT NULL; FK → `game_teams.id` ON DELETE RESTRICT |
-| `option_id` | UUID | NOT NULL; FK → `game_options.id` ON DELETE RESTRICT; `sq.game_question_id`'ye ait olmalı (servis doğrular, 400 `option_not_in_question`) |
+| `option_id` | UUID | NULL; FK → `game_options.id` ON DELETE RESTRICT; `sq.game_question_id`'ye ait olmalı (servis doğrular, 400 `option_not_in_question`) |
+| `numeric_value` | DOUBLE PRECISION | NULL; değer tahmini cevabı. CHECK: `option_id` ile `numeric_value`'dan tam biri dolu. Tahmin sorusuna şık, şıklı soruya sayı gönderilirse 400 (`option_not_in_question` / `validation_failed`). Uçlarda gövde alanı `value`. |
 | `source` | VARCHAR(8) | NOT NULL; CHECK ∈ (`player`,`host`) |
 | `player_device_id` | UUID | NULL; `source = player` iken dolu |
 | `host_session_id` | UUID | NULL; `source = host` iken dolu |
@@ -862,7 +864,8 @@ type Rule interface {
 type Input struct {
 	QuestionPoints  int           // SessionQuestion.points
 	TimeLimit       time.Duration // soru süresi
-	CorrectOptionID uuid.UUID
+	CorrectOptionIDs []uuid.UUID // birden çok doğru olabilir
+	CorrectValue     *float64    // değer tahmini; doluysa şıklar yok sayılır
 	FirstOpenedAt   *time.Time    // pencere hiç açılmadıysa nil (host modu)
 	Teams           []uuid.UUID   // etapta active gruplar
 	Answers         []AnswerView  // yalnızca geçerli (voided olmayan) cevaplar
@@ -870,7 +873,8 @@ type Input struct {
 
 type AnswerView struct {
 	TeamID     uuid.UUID
-	OptionID   uuid.UUID
+	OptionID   *uuid.UUID     // şıklı soruda
+	Value      *float64       // değer tahmininde
 	Source     string         // "player" | "host"
 	ResponseMS *int           // host kaynaklıda nil
 }
@@ -893,7 +897,8 @@ type Registry interface {
 
 ### 6.2 İlk sürüm kuralı: `fixed@1`
 
-- Cevabı `CorrectOptionID`'ye eşit olan her gruba `+QuestionPoints`.
+- Cevabı `CorrectOptionIDs` içinde olan her gruba `+QuestionPoints`.
+- Değer tahmininde (`CorrectValue` dolu): doğru değere en yakın grup(lar)a `+QuestionPoints` (eşit uzaklıkta hepsine), diğerlerine değişim yok.
 - Yanlış cevap ve cevapsızlık: değişim yok.
 - Kaynak (`player`/`host`) ve süre etkisizdir.
 - Sonra eklenecek örnekler (ilk sürümde yok): `negative@1` (yanlışa `-QuestionPoints/2`, aşağı yuvarlanmış), `speed@1` (hız bonusu; yalnızca `player` kaynaklı cevaplarda).
@@ -1094,7 +1099,7 @@ Oyun grupları ve etap grupları (oyun, host; host token'ı yalnızca kendi oyun
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
 | GET | `/quizzes/:id/questions` | admin | → `[question (+ options)]` (`position` sırasıyla) | 404 |
-| POST | `/quizzes/:id/questions` | admin | `{type?, text, passage?, explanation?, time_limit_sec?, points?, answer_mode?, audio_asset_id?, image_asset_id?, image_layout?, video_url?, video_start_sec?, video_end_sec?, video_autoplay?, options: [{text, is_correct, audio_asset_id?}], after_question_id?}` → question, 201 (`type` varsayılan `multiple_choice`; `time_limit_sec` 20, `points` 10; `after_question_id` verilirse o sorunun hemen arkasına, yoksa sona eklenir) | 400 `exactly_one_correct_required`, 400 `option_count` (2–6), 400 `asset_kind_mismatch`, 400 `invalid_video_url`, 400 `video_with_image`, 409 `question_limit` (quiz başına 200) |
+| POST | `/quizzes/:id/questions` | admin | `{type?, text, passage?, explanation?, time_limit_sec?, points?, answer_mode?, audio_asset_id?, image_asset_id?, image_layout?, video_url?, video_start_sec?, video_end_sec?, video_autoplay?, correct_value?, options: [{text, is_correct, audio_asset_id?}], after_question_id?}` → question, 201 (`type` varsayılan `multiple_choice`; `time_limit_sec` 20, `points` 10; `after_question_id` verilirse o sorunun hemen arkasına, yoksa sona eklenir) | 400 `correct_option_required`, 400 `option_count` (2–6), 400 `asset_kind_mismatch`, 400 `invalid_video_url`, 400 `video_with_image`, 409 `question_limit` (quiz başına 200) |
 | GET | `/questions/:id` | admin | → question | 404 |
 | PUT | `/questions/:id` | admin | POST gövdesiyle tam değiştirme; `options` tam liste (kimliği olan şık güncellenir, olmayan eklenir, listede olmayan silinir) → question | 400 (POST ile aynı), 404 |
 | DELETE | `/questions/:id` | admin | → `{}`; konumlar sıkıştırılır | 404 |
@@ -1117,7 +1122,7 @@ Sorular her zaman düzenlenebilir ve silinebilir; açık ya da geçmiş oyunlar 
 - **Dosya:** bellekte ayrıştırılır (diske yazılmaz, rastgele ad gerekmez); en çok 1 MiB, 200 veri satırı, 40 sütun. UTF-8 (BOM tolere edilir; geçersiz UTF-8 ya da NUL baytı reddedilir). `encoding/csv`, katı tırnak kuralı. Ayırıcı başlık satırından seçilir: `,` (varsayılan) ya da `;` (Türkçe Excel). Boş satırlar atlanır; başlıktan kısa satır boş hücreyle tamamlanır, uzun satır hatadır.
 - **Sütunlar** (başlık küçük harf, sırası serbest, ihtiyaç duyulmayan isteğe bağlı sütun atlanabilir; `<dil>` = `tr`, `en`): `text_<dil>`, `passage_<dil>`, `option1_<dil>` … `option6_<dil>`, `correct`, `time_limit_sec`, `points`, `answer_mode`, `explanation_<dil>`. Zorunlu: `text_<varsayılan dil>`, `option1_<varsayılan dil>`, `option2_<varsayılan dil>`, `correct`. Quiz'in `content_locales` dışındaki dil sütunları bulunabilir ama dolu hücre `unsupported_locale` olur.
 - **Hücre kuralları** soru oluşturmayla aynıdır (§3.1; tek doğrulama kaynağı `buildQuestion`): soru ≤ 280, pasaj ≤ 600 (satır sonu serbest), şık ≤ 140, açıklama ≤ 1000 rune; soru/şıkta satır sonu ve kontrol karakteri yok; süre 5–300, puan 1–10000, `answer_mode` `players|host|both` (boş = varsayılan). Şıklar 1'den başlayıp aralıksız dolu olmalı (2–6). `correct` = doğru şıkkın numarası (`1`–`6`) ya da harfi (`A`–`F`). Medya (ses/görsel) CSV ile bağlanmaz.
-- **Hata raporu:** `row` dosyadaki satır numarasıdır (başlık = 1; çok satırlı hücrede kaydın başladığı satır), 0 = dosya düzeyi; `column` sütun adı (`""` satır düzeyi, `#<sıra>` adı bilinmeyen sütun). Hücre içeriği yanıtta ve logda yer almaz; en çok 100 hata listelenir, `error_count` toplamdır. Hata kodları: `invalid_encoding`, `invalid_csv`, `too_many_columns`, `too_many_rows`, `unknown_column`, `duplicate_column`, `missing_column`, `empty_file`, `too_long` (rune sınırı), ayrıca `validation_failed`, `missing_default_locale`, `unsupported_locale`, `option_count`, `exactly_one_correct_required`, `question_limit` (quiz'de toplam 200 aşılırsa; `row` 0).
+- **Hata raporu:** `row` dosyadaki satır numarasıdır (başlık = 1; çok satırlı hücrede kaydın başladığı satır), 0 = dosya düzeyi; `column` sütun adı (`""` satır düzeyi, `#<sıra>` adı bilinmeyen sütun). Hücre içeriği yanıtta ve logda yer almaz; en çok 100 hata listelenir, `error_count` toplamdır. Hata kodları: `invalid_encoding`, `invalid_csv`, `too_many_columns`, `too_many_rows`, `unknown_column`, `duplicate_column`, `missing_column`, `empty_file`, `too_long` (rune sınırı), ayrıca `validation_failed`, `missing_default_locale`, `unsupported_locale`, `option_count`, `correct_option_required`, `question_limit` (quiz'de toplam 200 aşılırsa; `row` 0).
 - **Önizleme** DB'ye yazmaz (her zaman 200). **Commit** tek transaction'dır ve quiz satırını kilitler: tek hata varsa hiçbir kayıt yazılmaz. Sorular quiz'in sonuna dosya sırasıyla eklenir; açık oyunu olan quiz'de de izinlidir (oyunu etkilemez, E20).
 - **Formül karakteriyle başlayan hücreler** (`=`, `+`, `-`, `@`) içe aktarmada olduğu gibi kabul edilir (soru metnidir); CSV enjeksiyonu koruması dışa aktarmadadır (§8.12).
 
@@ -1488,7 +1493,7 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 |---|---|---|---|
 | S01 | Host paneline nasıl girilir; admin JWT'si oyun kontrol uçlarını doğrudan kullanabilir mi? | Karar | (REDESIGN K1, K4) Host PIN'i yoktur. Host oturumu yalnızca admin JWT'siyle (oyun açılışı ya da "Host paneline git") veya bir host oturumunun ürettiği tek kullanımlık eşleştirme biletiyle açılır (§3.15, §9.3). Oyun kontrol uçları yalnız host token kabul eder; admin JWT ile yalnızca `abort` ve oyunu bitirme (`finish`) yapılır. |
 | S02 | Kaç yönetici hesabı olacak; içerik sahibine özel mi? | Karar | **S42 ile değişti.** Eski karar: Tek yönetici hesabı (§3.2); yönetici ekleme/listeleme/silme ucu ve ekranı yoktur, sahiplik denetimi yoktur. Hesap `cmd/seed` ile oluşur, şifre stüdyodan değişir. |
-| S03 | Birden çok doğru şık (ya da "hepsi doğru") desteklenecek mi? | Karar | Hayır; tam 1 doğru. |
+| S03 | Birden çok doğru şık (ya da "hepsi doğru") desteklenecek mi? | Karar | Evet (2026-12-11): en az 1 doğru; grup tek şık seçer, doğrulardan herhangi biri tam puan. `rekey` kümeyi tek şıkka indirir; değer tahmininde rekey yoktur. |
 | S04 | Şıklar grup ya da oturum başına karıştırılmalı mı? | Karar | Hayır; yazıldığı sıra. |
 | S05 | Grup, pencere açıkken cevabını değiştirebilmeli mi? | Karar | Hayır; ilk cevap kesin, ikinci gönderim 409 `already_answered`. "Değiştir/geri al" arayüzü ve bunu açan ayar yoktur (§4.7). |
 | S06 | Kesinleşmiş etap yeniden açılabilmeli mi (sonraki etap başlamadıysa)? | Açık | Hayır (varsayılan). Üretim öncesi gözden geçirilecek (ROADMAP açık kararlar). |

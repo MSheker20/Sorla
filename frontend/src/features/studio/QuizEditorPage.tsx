@@ -217,7 +217,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
   }
 
   const meta = (q: Question): string =>
-    [t('question.meta_time', { n: q.time_limit_sec }), q.image_asset_id !== null && t('question.meta_image'), q.video_id !== null && t('question.meta_video'), q.audio_asset_id !== null && t('question.meta_audio')]
+    [q.type === 'true_false' && t('question.meta_tf'), q.type === 'numeric' && t('question.meta_numeric'), t('question.meta_time', { n: q.time_limit_sec }), q.image_asset_id !== null && t('question.meta_image'), q.video_id !== null && t('question.meta_video'), q.audio_asset_id !== null && t('question.meta_audio')]
       .filter(Boolean)
       .join(' · ')
   const slideText = (s: QuizSlide): string =>

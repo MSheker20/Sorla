@@ -162,7 +162,7 @@ func TestMapError(t *testing.T) {
 		services.ErrCannotReverseReversal, services.ErrMissingDefaultLocale, services.ErrConfirmationMismatch,
 		services.ErrStageLimit, services.ErrOrderMismatch, services.ErrTeamLimit, services.ErrTeamColorTaken,
 		services.ErrTeamShapeTaken, services.ErrStageTeamLimit, services.ErrStageNotEditable,
-		services.ErrQuestionLimit, services.ErrOptionCount, services.ErrExactlyOneCorrect,
+		services.ErrQuestionLimit, services.ErrOptionCount, services.ErrNoCorrect,
 		services.ErrAssetKindMismatch, services.ErrInvalidVideoURL, services.ErrVideoWithImage, services.ErrNoVideo, services.ErrSlideEmpty, services.ErrSlideLimit, services.ErrNoSlidesLeft, services.ErrFileMissing, services.ErrFileTooLarge,
 		services.ErrUnsupportedMediaType, services.ErrImportInvalid, services.ErrInvalidStatus,
 		services.ErrNoOpenSession, services.ErrGameOpen, services.ErrGameFinished, services.ErrQuizNotReady,

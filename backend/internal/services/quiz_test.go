@@ -528,9 +528,9 @@ func TestQuestionCRUD(t *testing.T) {
 	_, err = s.CreateQuestion(ctx, se.quiz, bad)
 	require.ErrorIs(t, err, ErrOptionCount)
 	bad = mcq("x", 0, 3)
-	bad.Options[1].IsCorrect = true
+	bad.Options[0].IsCorrect = false
 	_, err = s.CreateQuestion(ctx, se.quiz, bad)
-	require.ErrorIs(t, err, ErrExactlyOneCorrect)
+	require.ErrorIs(t, err, ErrNoCorrect)
 	tl := 2
 	bad = mcq("x", 0, 2)
 	bad.TimeLimitSec = &tl
@@ -1066,7 +1066,7 @@ func TestImportExportResults(t *testing.T) {
 	sq, err := testStore.Repo(ctx).FindSQ(*s.CurrentSQID)
 	require.NoError(t, err)
 	_, err = se.game.SubmitPlayerAnswer(ctx, PlayerAnswerRequest{SessionID: sess.ID, TeamID: j.Team.ID, DeviceID: j.DeviceID,
-		SQID: sq.ID, OptionID: sq.CorrectOptionID, RequestID: uuid.New()})
+		SQID: sq.ID, OptionID: *sq.CorrectOptionID, RequestID: uuid.New()})
 	require.NoError(t, err)
 	act(ActionReveal)
 

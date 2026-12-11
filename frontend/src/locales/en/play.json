@@ -63,7 +63,9 @@
     "delta": "{{value}} pts",
     "no_points": "No points on this question",
     "correct_is": "Correct answer: {{letter}}",
-    "title": "Result"
+    "title": "Result",
+    "correct_value": "Correct value: {{value}}",
+    "your_value": "Your estimate: {{value}}"
   },
   "rank": {
     "label": "Your rank",
@@ -106,5 +108,11 @@
     "standings_one": "Standings: your team is {{rank}} of {{teams}}, {{count}} point",
     "standings_other": "Standings: your team is {{rank}} of {{teams}}, {{count}} points"
   },
-  "leave": "Join another game"
+  "leave": "Join another game",
+  "numeric": {
+    "label": "Your estimate",
+    "submit": "Send",
+    "invalid": "Enter a valid number.",
+    "submitted": "Your estimate: {{value}} · locked"
+  }
 }

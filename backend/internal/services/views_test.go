@@ -63,7 +63,7 @@ func TestLeakGateBeforeReveal(t *testing.T) {
 			hv, err := e.g.HostState(e.ctx, e.sid)
 			require.NoError(t, err)
 			if status != models.StatusLobby {
-				require.Equal(t, e.opts[e.qs[0][0].ID][0].ID, hv.Question.CorrectOptionID)
+				require.Equal(t, &e.opts[e.qs[0][0].ID][0].ID, hv.Question.CorrectOptionID)
 			}
 			require.NotNil(t, hv.NextQuestion)
 			require.NotNil(t, hv.NextQuestion.CorrectOptionID)
@@ -89,7 +89,7 @@ func TestLeakGateRevealedAndAfter(t *testing.T) {
 
 	dv, _ := publicJSON(t, e, AudienceDisplay, 0)
 	require.NotNil(t, dv.Question.Reveal)
-	require.Equal(t, correct, dv.Question.Reveal.CorrectOptionID)
+	require.Equal(t, &correct, dv.Question.Reveal.CorrectOptionID)
 	require.NotNil(t, dv.Question.Reveal.Explanation)
 	require.Equal(t, 2, len(dv.TeamChoices))
 	require.Equal(t, 10, dv.QuestionDeltas[e.teams[0].ID])

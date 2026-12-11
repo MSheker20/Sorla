@@ -58,7 +58,8 @@ type AnswerExportRow struct {
 	Ordinal      int
 	QuestionText models.LocalizedText
 	TeamName     models.LocalizedText
-	OptionPos    *int // şık konumu (0 tabanlı); şık silinmişse nil
+	OptionPos    *int     // şık konumu (0 tabanlı); şık silinmişse nil
+	Value        *float64 // değer tahmini cevabı
 	Correct      bool
 	Source       string
 	AcceptedAt   time.Time
@@ -69,7 +70,9 @@ type AnswerExportRow struct {
 // StreamAnswers oturumun tüm cevaplarını (iptal edilenler dahil) soru sırası, kabul zamanı sırasıyla
 // tek tek fn'e verir. fn hata dönerse akış durur.
 func (r *Repo) StreamAnswers(sessionID uuid.UUID, fn func(AnswerExportRow) error) error {
-	rows, err := r.db.Raw(`SELECT sq.ordinal, q.text, t.name, o.position, (a.option_id = sq.correct_option_id),
+	rows, err := r.db.Raw(`SELECT sq.ordinal, q.text, t.name, o.position, a.numeric_value, (o.is_correct IS TRUE OR (a.numeric_value IS NOT NULL
+         AND (SELECT COALESCE(SUM(e.delta), 0) FROM score_events e WHERE e.sq_id = sq.id AND e.team_id = a.team_id
+              AND e.kind IN ('answer', 'reversal')) > 0)),
        a.source, a.accepted_at, a.response_ms, (a.voided_at IS NOT NULL)
 FROM answers a
 JOIN session_questions sq ON sq.id = a.sq_id
@@ -85,7 +88,7 @@ ORDER BY sq.ordinal, a.accepted_at, a.id`, sessionID).Rows()
 	for rows.Next() {
 		var x AnswerExportRow
 		var pos, ms sql.NullInt64
-		if err := rows.Scan(&x.Ordinal, &x.QuestionText, &x.TeamName, &pos, &x.Correct, &x.Source, &x.AcceptedAt, &ms, &x.Voided); err != nil {
+		if err := rows.Scan(&x.Ordinal, &x.QuestionText, &x.TeamName, &pos, &x.Value, &x.Correct, &x.Source, &x.AcceptedAt, &ms, &x.Voided); err != nil {
 			return fmt.Errorf("scan answer row: %w", err)
 		}
 		if pos.Valid {

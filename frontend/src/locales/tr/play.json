@@ -63,7 +63,9 @@
     "delta": "{{value}} puan",
     "no_points": "Bu soruda puan yok",
     "correct_is": "Doğru cevap: {{letter}}",
-    "title": "Sonuç"
+    "title": "Sonuç",
+    "correct_value": "Doğru değer: {{value}}",
+    "your_value": "Tahmininiz: {{value}}"
   },
   "rank": {
     "label": "Sıran",
@@ -106,5 +108,11 @@
     "standings_one": "Sıralama: grubunuz {{teams}} içinde {{rank}}. sırada, {{count}} puan",
     "standings_other": "Sıralama: grubunuz {{teams}} içinde {{rank}}. sırada, {{count}} puan"
   },
-  "leave": "Başka oyuna katıl"
+  "leave": "Başka oyuna katıl",
+  "numeric": {
+    "label": "Tahmininiz",
+    "submit": "Gönder",
+    "invalid": "Geçerli bir sayı girin.",
+    "submitted": "Tahmininiz: {{value}} · kilitlendi"
+  }
 }

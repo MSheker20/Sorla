@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
@@ -63,14 +64,18 @@ type PublicOption struct {
 
 // PublicReveal reveal sonrası açılan alanlar.
 type PublicReveal struct {
-	CorrectOptionID uuid.UUID     `json:"correct_option_id"`
-	Explanation     *ResolvedText `json:"explanation,omitempty"`
+	CorrectOptionID *uuid.UUID `json:"correct_option_id,omitempty"` // ilk doğru şık (geriye uyum); değer tahmininde yok
+	CorrectValue    *float64   `json:"correct_value,omitempty"`     // yalnız değer tahmini
+	// CorrectOptionIDs tüm doğru şıklardır; birden çok olabilir.
+	CorrectOptionIDs []uuid.UUID   `json:"correct_option_ids,omitempty"`
+	Explanation      *ResolvedText `json:"explanation,omitempty"`
 }
 
 // PublicQuestion play/display soru içeriği.
 type PublicQuestion struct {
 	SQID           uuid.UUID      `json:"sq_id"`
 	GameQuestionID uuid.UUID      `json:"game_question_id"`
+	Type           string         `json:"type"` // play cevap girişini seçer; sızıntı değildir
 	Text           ResolvedText   `json:"text"`
 	Passage        *ResolvedText  `json:"passage,omitempty"`
 	ImageAssetID   *uuid.UUID     `json:"image_asset_id,omitempty"`
@@ -83,9 +88,10 @@ type PublicQuestion struct {
 
 // OwnAnswer play: grubun kendi cevabı; Correct yalnızca revealed'da.
 type OwnAnswer struct {
-	OptionID   uuid.UUID `json:"option_id"`
-	AcceptedAt time.Time `json:"accepted_at"`
-	Correct    *bool     `json:"correct,omitempty"`
+	OptionID   *uuid.UUID `json:"option_id,omitempty"`
+	Value      *float64   `json:"value,omitempty"` // değer tahmini
+	AcceptedAt time.Time  `json:"accepted_at"`
+	Correct    *bool      `json:"correct,omitempty"`
 }
 
 // Standing toplam puan ve sıra.
@@ -126,6 +132,7 @@ type PublicView struct {
 	Question        *PublicQuestion         `json:"question,omitempty"`
 	AnsweredTeamIDs []uuid.UUID             `json:"answered_team_ids,omitempty"`
 	TeamChoices     map[uuid.UUID]uuid.UUID `json:"team_choices,omitempty"`
+	TeamValues      map[uuid.UUID]float64   `json:"team_values,omitempty"` // değer tahmini; yalnız revealed
 	OptionCounts    map[uuid.UUID]int       `json:"option_counts,omitempty"`
 	QuestionDeltas  map[uuid.UUID]int       `json:"question_deltas,omitempty"`
 	OwnAnswer       *OwnAnswer              `json:"own_answer,omitempty"`
@@ -174,7 +181,10 @@ func (g *Game) PublicCorrectAnswer(ctx context.Context, sessionID uuid.UUID) (uu
 	if !revealVisible(s, sq) {
 		return uuid.Nil, ErrNotRevealed
 	}
-	return sq.CorrectOptionID, nil
+	if sq.CorrectOptionID == nil {
+		return uuid.Nil, nil
+	}
+	return *sq.CorrectOptionID, nil
 }
 
 // publicStage etap bağlamını üretir: sıra, etap sayısı, ilerleme kuralı ve önceki etaptan puan taşıma.
@@ -279,9 +289,12 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 	if req.Audience == AudiencePlay {
 		for _, a := range answers {
 			if a.TeamID == req.TeamID {
-				own := &OwnAnswer{OptionID: a.OptionID, AcceptedAt: a.AcceptedAt}
+				own := &OwnAnswer{OptionID: a.OptionID, Value: a.NumericValue, AcceptedAt: a.AcceptedAt}
 				if revealed {
-					c := a.OptionID == sq.CorrectOptionID
+					c, err := answerCorrect(r, sq, &a)
+					if err != nil {
+						return nil, err
+					}
 					own.Correct = &c
 				}
 				v.OwnAnswer = own
@@ -306,10 +319,15 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		}
 		if revealed {
 			v.TeamChoices = map[uuid.UUID]uuid.UUID{}
+			v.TeamValues = map[uuid.UUID]float64{}
 			v.OptionCounts = map[uuid.UUID]int{}
 			for _, a := range answers {
-				v.TeamChoices[a.TeamID] = a.OptionID
-				v.OptionCounts[a.OptionID]++
+				if a.OptionID != nil {
+					v.TeamChoices[a.TeamID] = *a.OptionID
+					v.OptionCounts[*a.OptionID]++
+				} else if a.NumericValue != nil {
+					v.TeamValues[a.TeamID] = *a.NumericValue
+				}
 			}
 			if v.QuestionDeltas, err = r.QuestionDeltas(sq.ID); err != nil {
 				return nil, err
@@ -335,7 +353,7 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 	// Play hiçbir durumda soru/şık metni, pasaj, açıklama ya da soru medyası almaz (PC §5.1, K3):
 	// bu alanlar yalnızca display için doldurulur.
 	display := req.Audience == AudienceDisplay
-	pq := &PublicQuestion{SQID: sq.ID, GameQuestionID: q.ID}
+	pq := &PublicQuestion{SQID: sq.ID, GameQuestionID: q.ID, Type: q.Type}
 	if display {
 		pq.Text = resolve(q.Text, locale, comp.DefaultLocale)
 		pq.Passage = resolvePtr(q.Passage, locale, comp.DefaultLocale)
@@ -351,7 +369,12 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		pq.Options = append(pq.Options, po)
 	}
 	if revealed {
-		pq.Reveal = &PublicReveal{CorrectOptionID: sq.CorrectOptionID}
+		pq.Reveal = &PublicReveal{CorrectOptionID: sq.CorrectOptionID, CorrectValue: q.CorrectValue}
+		for _, o := range opts {
+			if o.IsCorrect {
+				pq.Reveal.CorrectOptionIDs = append(pq.Reveal.CorrectOptionIDs, o.ID)
+			}
+		}
 		if display {
 			pq.Reveal.Explanation = resolvePtr(q.Explanation, locale, comp.DefaultLocale)
 		}
@@ -374,6 +397,7 @@ type HostOption struct {
 type HostQuestion struct {
 	SQID                 uuid.UUID
 	GameQuestionID       uuid.UUID
+	Type                 string
 	Ordinal              int16
 	Status               string
 	AnswerMode           string
@@ -386,7 +410,8 @@ type HostQuestion struct {
 	ImageLayout          string
 	Video                *QuestionVideo
 	Options              []HostOption
-	CorrectOptionID      uuid.UUID
+	CorrectOptionID      *uuid.UUID
+	CorrectValue         *float64
 	ExtensionSecondsUsed int
 }
 
@@ -482,7 +507,9 @@ func (g *Game) HostState(ctx context.Context, sessionID uuid.UUID) (*HostView, e
 		}
 		for i := range list {
 			answers[list[i].TeamID] = &list[i]
-			v.OptionCounts[list[i].OptionID]++
+			if list[i].OptionID != nil {
+				v.OptionCounts[*list[i].OptionID]++
+			}
 		}
 		if deltas, err = r.QuestionDeltas(sq.ID); err != nil {
 			return nil, err
@@ -532,12 +559,12 @@ func hostQuestion(r *repository.Repo, s *models.GameSession, sq *models.SessionQ
 	if err != nil {
 		return nil, err
 	}
-	hq := &HostQuestion{SQID: sq.ID, GameQuestionID: q.ID, Ordinal: sq.Ordinal, Status: sq.Status, AnswerMode: sq.AnswerMode,
+	hq := &HostQuestion{SQID: sq.ID, GameQuestionID: q.ID, Type: q.Type, Ordinal: sq.Ordinal, Status: sq.Status, AnswerMode: sq.AnswerMode,
 		Points: sq.Points, TimeLimitSec: q.TimeLimitSec, Text: q.Text, Passage: q.Passage, Explanation: q.Explanation,
-		ImageAssetID: q.ImageAssetID, ImageLayout: q.ImageLayout, Video: videoOf(q, s), CorrectOptionID: sq.CorrectOptionID,
+		ImageAssetID: q.ImageAssetID, ImageLayout: q.ImageLayout, Video: videoOf(q, s), CorrectOptionID: sq.CorrectOptionID, CorrectValue: q.CorrectValue,
 		ExtensionSecondsUsed: used}
 	for _, o := range opts {
-		hq.Options = append(hq.Options, HostOption{ID: o.ID, Position: o.Position, Text: o.Text, IsCorrect: o.ID == sq.CorrectOptionID})
+		hq.Options = append(hq.Options, HostOption{ID: o.ID, Position: o.Position, Text: o.Text, IsCorrect: o.IsCorrect})
 	}
 	return hq, nil
 }
@@ -583,10 +610,27 @@ func nextQuestion(r *repository.Repo, s *models.GameSession) (*HostNextQuestion,
 	}
 	nq := &HostNextQuestion{GameQuestionID: pick.ID, Text: pick.Text}
 	for i := range opts {
-		if opts[i].IsCorrect {
+		if opts[i].IsCorrect && nq.CorrectOptionID == nil {
 			id := opts[i].ID
 			nq.CorrectOptionID = &id
 		}
 	}
 	return nq, nil
+}
+
+// answerCorrect cevabın doğru sayılıp sayılmadığını söyler: şıklı soruda doğru kümesinde mi,
+// değer tahmininde puan aldı mı (en yakın grup(lar)).
+func answerCorrect(r *repository.Repo, sq *models.SessionQuestion, a *models.Answer) (bool, error) {
+	if a.OptionID == nil {
+		deltas, err := r.QuestionDeltas(sq.ID)
+		if err != nil {
+			return false, err
+		}
+		return deltas[a.TeamID] > 0, nil
+	}
+	correct, err := correctOptionIDs(r, sq.GameQuestionID)
+	if err != nil {
+		return false, err
+	}
+	return slices.Contains(correct, *a.OptionID), nil
 }

@@ -54,16 +54,21 @@ type PlayQuestion struct {
 	SQID            uuid.UUID    `json:"sq_id"`
 	Ordinal         int16        `json:"ordinal"`
 	Total           int64        `json:"total"`
+	Type            string       `json:"type"`
 	Options         []PlayOption `json:"options"`
 	CanAnswer       bool         `json:"can_answer"`
 	CorrectOptionID *uuid.UUID   `json:"correct_option_id,omitempty"`
+	// CorrectOptionIDs tüm doğru şıklar; yalnızca revealed.
+	CorrectOptionIDs []uuid.UUID `json:"correct_option_ids,omitempty"`
+	CorrectValue     *float64    `json:"correct_value,omitempty"`
 }
 
 // PlayAnswer grubun kendi cevabı; Correct yalnızca revealed iken dolar.
 type PlayAnswer struct {
-	OptionID   uuid.UUID `json:"option_id"`
-	AcceptedAt time.Time `json:"accepted_at"`
-	Correct    *bool     `json:"correct,omitempty"`
+	OptionID   *uuid.UUID `json:"option_id,omitempty"`
+	Value      *float64   `json:"value,omitempty"`
+	AcceptedAt time.Time  `json:"accepted_at"`
+	Correct    *bool      `json:"correct,omitempty"`
 }
 
 // ScoreRow puan tablosu satırı.
@@ -155,7 +160,7 @@ func NewPlayState(in PlayInput) *PlayState {
 	}
 
 	if v.OwnAnswer != nil {
-		a := &PlayAnswer{OptionID: v.OwnAnswer.OptionID, AcceptedAt: v.OwnAnswer.AcceptedAt}
+		a := &PlayAnswer{OptionID: v.OwnAnswer.OptionID, Value: v.OwnAnswer.Value, AcceptedAt: v.OwnAnswer.AcceptedAt}
 		if v.Status == models.StatusRevealed {
 			a.Correct = v.OwnAnswer.Correct
 		}
@@ -170,15 +175,16 @@ func NewPlayState(in PlayInput) *PlayState {
 		return st
 	}
 	q := v.Question
-	pq := &PlayQuestion{SQID: q.SQID, Ordinal: v.Ordinal, Total: v.TotalQuestions, Options: []PlayOption{},
+	pq := &PlayQuestion{SQID: q.SQID, Ordinal: v.Ordinal, Total: v.TotalQuestions, Type: q.Type, Options: []PlayOption{},
 		CanAnswer: in.CanAnswer}
 	for _, o := range q.Options {
 		pq.Options = append(pq.Options, PlayOption{ID: o.ID, Label: optionLabel(o.Position)})
 	}
 	// Tek kapı: doğru cevap yalnızca servis Reveal döndürdüyse VE oturum revealed ise.
 	if q.Reveal != nil && v.Status == models.StatusRevealed {
-		id := q.Reveal.CorrectOptionID
-		pq.CorrectOptionID = &id
+		pq.CorrectOptionID = q.Reveal.CorrectOptionID
+		pq.CorrectValue = q.Reveal.CorrectValue
+		pq.CorrectOptionIDs = q.Reveal.CorrectOptionIDs
 	}
 	st.Question = pq
 	return st

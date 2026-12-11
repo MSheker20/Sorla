@@ -1,3 +1,4 @@
+import { formatDecimal } from '@/lib/decimal'
 import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -16,7 +17,7 @@ interface QuestionPreviewProps {
  * Üst bileşen `key` ile soru/durum değişince bileşeni sıfırlar (yeniden perdelenir).
  */
 export function QuestionPreview({ question, locales, optionCounts }: QuestionPreviewProps): JSX.Element {
-  const { t } = useTranslation('host')
+  const { t, i18n } = useTranslation('host')
   const [unveiled, setUnveiled] = useState(false)
   const passage = pickText(question.passage, locales)
 
@@ -30,7 +31,7 @@ export function QuestionPreview({ question, locales, optionCounts }: QuestionPre
       {passage !== '' && <p className="mt-2 whitespace-pre-line text-ink-muted">{passage}</p>}
       <ol className="mt-4 grid gap-2 md:grid-cols-2">
         {question.options.map((opt) => {
-          const correct = opt.id === question.correct_option_id
+          const correct = opt.is_correct
           const veiled = correct && !unveiled
           return (
             <li
@@ -68,6 +69,30 @@ export function QuestionPreview({ question, locales, optionCounts }: QuestionPre
           )
         })}
       </ol>
+      {question.type === 'numeric' && question.correct_value !== undefined && (
+        <p className="mt-4 flex min-h-[2.75rem] items-center gap-3 rounded-1 border-(length:--bw-1) border-line px-3 py-2">
+          <span className="font-semibold">{t('question.correct_value')}</span>
+          {unveiled ? (
+            <span className="flex-1 font-mono font-bold text-ok tabular-nums">{formatDecimal(question.correct_value, i18n.language)}</span>
+          ) : (
+            <span
+              role="img"
+              aria-label={t('question.veiled')}
+              className="min-h-[1.5rem] flex-1 rounded-1 bg-[repeating-linear-gradient(45deg,var(--c-line)_0_4px,transparent_4px_8px)]"
+            />
+          )}
+          <button
+            type="button"
+            aria-pressed={unveiled}
+            className="min-h-[2.75rem] shrink-0 rounded-1 border-(length:--bw-1) border-ink px-3 text-sm font-semibold hover:bg-paper-2"
+            onClick={() => {
+              setUnveiled((v) => !v)
+            }}
+          >
+            {unveiled ? t('question.hide_correct') : t('question.show_correct')}
+          </button>
+        </p>
+      )}
     </section>
   )
 }

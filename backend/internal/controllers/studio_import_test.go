@@ -167,7 +167,7 @@ func TestImportCommitIsAtomicAndRowNumbersExact(t *testing.T) {
 	assert.Equal(t, "validation_failed", errs[0]["code"])
 	assert.EqualValues(t, 8, errs[1]["row"])
 	assert.Equal(t, "correct", errs[1]["column"])
-	assert.Equal(t, "exactly_one_correct_required", errs[1]["code"])
+	assert.Equal(t, "correct_option_required", errs[1]["code"])
 
 	// Commit: hiçbir kayıt yazılmaz (yarım yazma yok), 422 + aynı rapor.
 	rec := im.upload(im.path+"?mode=commit", "q.csv", content, im.tok)
@@ -352,8 +352,8 @@ func TestImportCellRulesMatchQuestionRules(t *testing.T) {
 		{"içerik dili dışında dil", func(m map[string]string) { m["text_en"] = "Question" }, "text_en", "unsupported_locale"},
 		{"tek şık", func(m map[string]string) { m["option2_tr"] = "" }, "", "option_count"},
 		{"şık boşluğu", func(m map[string]string) { m["option2_tr"] = ""; m["option3_tr"] = "C" }, "option3_tr", "validation_failed"},
-		{"doğru şık yok", func(m map[string]string) { m["correct"] = "" }, "correct", "exactly_one_correct_required"},
-		{"doğru şık olmayan şığı gösterir", func(m map[string]string) { m["correct"] = "3" }, "correct", "exactly_one_correct_required"},
+		{"doğru şık yok", func(m map[string]string) { m["correct"] = "" }, "correct", "correct_option_required"},
+		{"doğru şık olmayan şığı gösterir", func(m map[string]string) { m["correct"] = "3" }, "correct", "correct_option_required"},
 		{"süre 4", func(m map[string]string) { m["time_limit_sec"] = "4" }, "time_limit_sec", "validation_failed"},
 		{"süre 301", func(m map[string]string) { m["time_limit_sec"] = "301" }, "time_limit_sec", "validation_failed"},
 		{"puan 0", func(m map[string]string) { m["points"] = "0" }, "points", "validation_failed"},

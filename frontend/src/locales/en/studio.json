@@ -67,10 +67,11 @@
       "not_integer": "Enter a whole number.",
       "out_of_range": "Must be between {{min}} and {{max}}.",
       "option_count": "Options must be between {{min}} and {{max}}.",
-      "one_correct": "Select exactly one correct option.",
+      "correct_required": "Select at least one correct option.",
       "invalid_video_url": "Enter a valid YouTube link.",
       "video_range": "Start and end must be valid, and the end must come after the start.",
-      "slide_empty": "Add at least a title, an image or a video."
+      "slide_empty": "Add at least a title, an image or a video.",
+      "value_required": "Enter the correct value as a number."
     },
     "theme": "Theme",
     "theme_default": "Built-in Sorla theme",
@@ -253,7 +254,20 @@
     "video_playback": "Playback",
     "video_playback_host": "Host starts it",
     "video_playback_auto": "Plays automatically when the question is shown",
-    "meta_video": "video"
+    "meta_video": "video",
+    "type": "Question type",
+    "types": {
+      "multiple_choice": "Multiple choice",
+      "true_false": "True / False",
+      "numeric": "Numeric estimate"
+    },
+    "tf_answer": "Correct answer",
+    "tf_true": "True",
+    "tf_false": "False",
+    "meta_tf": "T/F",
+    "correct_value": "Correct value",
+    "correct_value_help": "Decimals allowed (3.5 or 3,5); no unit. The closest guess(es) score.",
+    "meta_numeric": "Est."
   },
   "import": {
     "open": "Import from CSV",

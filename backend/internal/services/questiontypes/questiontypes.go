@@ -6,12 +6,24 @@ import "errors"
 
 // Doğrulama hataları; services bunları kararlı kodlara çevirir.
 var (
-	ErrOptionCount       = errors.New("questiontypes: option count out of range")
-	ErrExactlyOneCorrect = errors.New("questiontypes: exactly one correct option required")
+	ErrOptionCount = errors.New("questiontypes: option count out of range")
+	ErrNoCorrect   = errors.New("questiontypes: at least one correct option required")
 )
 
-// MultipleChoice çoktan seçmeli tipin adıdır (şimdilik tek tip).
-const MultipleChoice = "multiple_choice"
+// Soru tipleri.
+const (
+	MultipleChoice = "multiple_choice"
+	// TrueFalse iki sabit şıklıdır: 0 "Doğru", 1 "Yanlış"; metinleri sunucu yazar (TrueFalseLabels).
+	TrueFalse = "true_false"
+	// Numeric değer tahminidir: şık yoktur; doğru değer soruda (correct_value) durur.
+	Numeric = "numeric"
+)
+
+// TrueFalseLabels doğru/yanlış şıklarının dil başına sabit metinleridir (şık sırasıyla).
+var TrueFalseLabels = [2]map[string]string{
+	{"tr": "Doğru", "en": "True"},
+	{"tr": "Yanlış", "en": "False"},
+}
 
 // Option doğrulama için şıkkın tipten bağımsız görünümüdür.
 type Option struct{ IsCorrect bool }
@@ -26,7 +38,8 @@ type multipleChoice struct{}
 
 func (multipleChoice) Name() string { return MultipleChoice }
 
-// Validate 2–6 şık ve tam 1 doğru şık ister (PC §3.9, S03).
+// Validate 2–6 şık ve en az 1 doğru şık ister (PC §3.9). Birden çok doğru şıkta grup yine tek şık
+// seçer; doğrulardan herhangi biri tam puandır.
 func (multipleChoice) Validate(opts []Option) error {
 	if len(opts) < 2 || len(opts) > 6 {
 		return ErrOptionCount
@@ -37,13 +50,40 @@ func (multipleChoice) Validate(opts []Option) error {
 			n++
 		}
 	}
-	if n != 1 {
-		return ErrExactlyOneCorrect
+	if n == 0 {
+		return ErrNoCorrect
 	}
 	return nil
 }
 
-var registry = map[string]Type{MultipleChoice: multipleChoice{}}
+type trueFalse struct{}
+
+func (trueFalse) Name() string { return TrueFalse }
+
+// Validate tam 2 şık ve tam 1 doğru şık ister.
+func (trueFalse) Validate(opts []Option) error {
+	if len(opts) != 2 {
+		return ErrOptionCount
+	}
+	if opts[0].IsCorrect == opts[1].IsCorrect {
+		return ErrNoCorrect
+	}
+	return nil
+}
+
+type numeric struct{}
+
+func (numeric) Name() string { return Numeric }
+
+// Validate şık istemez (doğru değer ayrı doğrulanır).
+func (numeric) Validate(opts []Option) error {
+	if len(opts) != 0 {
+		return ErrOptionCount
+	}
+	return nil
+}
+
+var registry = map[string]Type{MultipleChoice: multipleChoice{}, TrueFalse: trueFalse{}, Numeric: numeric{}}
 
 // Lookup tip adından doğrulayıcıyı döner; boş ad varsayılan tiptir. Bilinmeyen tip için ok=false.
 func Lookup(name string) (Type, bool) {

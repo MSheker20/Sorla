@@ -8,6 +8,7 @@ import { TeamBadge } from '@/components/team/TeamBadge'
 
 import { AnswerEditor } from './AnswerEditor'
 import { ConfirmRemove } from './Controllers'
+import { formatDecimal } from '@/lib/decimal'
 import { hostSubmitAnswer } from '@/api/client'
 
 import { hostRemoveTeam } from './hostApi'
@@ -26,7 +27,7 @@ interface TeamListProps {
 
 /** Sağ bölge: gruplar, bağlantı, cevap durumu (host seçimi görür), puan ve cevap girişi. */
 export function TeamList({ state, locales, runner, connected }: TeamListProps): JSX.Element {
-  const { t } = useTranslation('host')
+  const { t, i18n } = useTranslation('host')
   const queryClient = useQueryClient()
   // Klavyeyle seçili grup (1–9, 0); cevap penceresinde `set_locale` kapalı olduğundan D ile çakışmaz.
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -91,6 +92,8 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
   }, [editable, idle, state.teams, selectedId, session, question, runnerRun])
 
   const optionLabel = (team: HostTeam): string | null => {
+    const v = team.answer?.value
+    if (v !== undefined) return formatDecimal(v, i18n.language)
     const id = team.answer?.option_id
     return question?.options.find((o) => o.id === id)?.label ?? null
   }

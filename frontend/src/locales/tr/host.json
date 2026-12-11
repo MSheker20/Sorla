@@ -78,7 +78,8 @@
     "veiled": "Doğru şık perdeli",
     "show_correct": "Doğruyu göster",
     "hide_correct": "Perdele",
-    "correct": "Doğru"
+    "correct": "Doğru",
+    "correct_value": "Doğru değer"
   },
   "answer": {
     "legend": "Cevap şıkkı",
@@ -86,7 +87,8 @@
     "reason": "Neden",
     "save": "Cevabı kaydet",
     "override": "Cevabı değiştir",
-    "delete": "Cevabı sil"
+    "delete": "Cevabı sil",
+    "value": "Tahmin (sayı)"
   },
   "teams": {
     "label": "Gruplar",

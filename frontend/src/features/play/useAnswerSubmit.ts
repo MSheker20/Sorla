@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
 
-import { isApiError, newRequestId, postPlayAnswer } from '@/api/client'
+import { isApiError, newRequestId, postPlayAnswer, type AnswerChoice } from '@/api/client'
 import { liveKeys } from '@/api/queryKeys'
 import type { PlayAnswerResponse, Uuid } from '@/api/types'
 
@@ -10,7 +10,7 @@ export const RETRY_DELAY_MS = 1_000
 
 export interface AnswerSubmit {
   /** Bu soru için bu cihazda kabul edilen cevap (sunucu durumu gelene dek). */
-  accepted: { sqId: Uuid; optionId: Uuid; acceptedAt: string } | null
+  accepted: { sqId: Uuid; optionId: Uuid | null; value: number | null; acceptedAt: string } | null
   /** Gönderilen/uçuştaki şık. */
   pendingOptionId: Uuid | null
   sending: boolean
@@ -20,7 +20,8 @@ export interface AnswerSubmit {
   errorCode: string | null
   /** 409 already_answered: cevap başka cihazdan alındı. */
   other_device: boolean
-  submit: (sqId: Uuid, optionId: Uuid) => void
+  /** Şık kimliği ya da (değer tahmininde) sayı. */
+  submit: (sqId: Uuid, choice: AnswerChoice) => void
 }
 
 function wait(ms: number): Promise<void> {
@@ -36,7 +37,7 @@ export function useAnswerSubmit(): AnswerSubmit {
   const queryClient = useQueryClient()
   const inFlight = useRef(false)
   const [accepted, setAccepted] = useState<AnswerSubmit['accepted']>(null)
-  const [pendingOptionId, setPending] = useState<Uuid | null>(null)
+  const [pending, setPending] = useState<AnswerChoice | null>(null)
   const [errorCode, setErrorCode] = useState<string | null>(null)
   const [other_device, setOtherDevice] = useState(false)
   const [forSqId, setForSqId] = useState<Uuid | null>(null)
@@ -46,10 +47,10 @@ export function useAnswerSubmit(): AnswerSubmit {
   }, [queryClient])
 
   const submit = useCallback(
-    (sqId: Uuid, optionId: Uuid) => {
+    (sqId: Uuid, choice: AnswerChoice) => {
       if (inFlight.current) return
       inFlight.current = true
-      setPending(optionId)
+      setPending(choice)
       setForSqId(sqId)
       setErrorCode(null)
       setOtherDevice(false)
@@ -57,10 +58,11 @@ export function useAnswerSubmit(): AnswerSubmit {
       const run = async (): Promise<void> => {
         for (let attempt = 0; ; attempt++) {
           try {
-            const res: PlayAnswerResponse = await postPlayAnswer(sqId, optionId, requestId)
+            const res: PlayAnswerResponse = await postPlayAnswer(sqId, choice, requestId)
             setAccepted({
               sqId,
-              optionId: res.option_id,
+              optionId: res.option_id ?? null,
+              value: res.value ?? null,
               acceptedAt: res.accepted_at,
             })
             if (typeof navigator.vibrate === 'function') navigator.vibrate(20)
@@ -76,7 +78,9 @@ export function useAnswerSubmit(): AnswerSubmit {
               setOtherDevice(true)
               // 409 yanıtı grubun kendi cevabını taşır; durum yenilenene dek onu göster.
               const own = isApiError(err) ? err.details?.option_id : undefined
-              if (typeof own === 'string' && own !== '') setAccepted({ sqId, optionId: own, acceptedAt: '' })
+              const ownValue = isApiError(err) ? err.details?.value : undefined
+              if (typeof own === 'string' && own !== '') setAccepted({ sqId, optionId: own, value: null, acceptedAt: '' })
+              else if (typeof ownValue === 'number') setAccepted({ sqId, optionId: null, value: ownValue, acceptedAt: '' })
             } else {
               setErrorCode(code)
             }
@@ -96,8 +100,8 @@ export function useAnswerSubmit(): AnswerSubmit {
 
   return {
     accepted,
-    pendingOptionId,
-    sending: pendingOptionId !== null,
+    pendingOptionId: typeof pending === 'string' ? pending : null,
+    sending: pending !== null,
     forSqId,
     errorCode,
     other_device,

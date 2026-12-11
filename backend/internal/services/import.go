@@ -343,22 +343,26 @@ func (ic *importCtx) row(r *repository.Repo, row int, cell func(string) string) 
 		opts = append(opts, OptionInput{Text: t})
 	}
 
-	// Doğru şık: 1–6 ya da A–F.
-	correct := -1
-	switch v := strings.ToUpper(cell("correct")); {
-	case len(v) == 1 && v[0] >= 'A' && v[0] <= 'F':
-		correct = int(v[0] - 'A')
-	case v != "":
-		if n, err := strconv.Atoi(v); err == nil && n >= 1 && n <= importMaxOptions {
-			correct = n - 1
+	// Doğru şık(lar): 1–6 ya da A–F; birden çoksa virgülle ("A,C").
+	marked := 0
+	for _, part := range strings.Split(strings.ToUpper(cell("correct")), ",") {
+		v := strings.TrimSpace(part)
+		correct := -1
+		switch {
+		case len(v) == 1 && v[0] >= 'A' && v[0] <= 'F':
+			correct = int(v[0] - 'A')
+		case v != "":
+			if n, err := strconv.Atoi(v); err == nil && n >= 1 && n <= importMaxOptions {
+				correct = n - 1
+			}
+		}
+		if correct >= 0 && correct < len(opts) {
+			opts[correct].IsCorrect = true
+			marked++
 		}
 	}
-	if correct < 0 || correct >= len(opts) {
-		if len(opts) >= 2 || correct < 0 {
-			ic.add(row, "correct", "exactly_one_correct_required")
-		}
-	} else {
-		opts[correct].IsCorrect = true
+	if marked == 0 {
+		ic.add(row, "correct", "correct_option_required")
 	}
 	in.Options = opts
 

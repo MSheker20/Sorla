@@ -214,9 +214,17 @@ func schemaExtras() []string {
 		fk("questions", "audio_asset_id", "media_assets", "RESTRICT"),
 		fk("questions", "image_asset_id", "media_assets", "RESTRICT"),
 		`CREATE UNIQUE INDEX IF NOT EXISTS questions_quiz_position_key ON questions (quiz_id, position)`,
-		check("questions", "type", inList("type", "multiple_choice")),
+		// Tip listesi genişledi: eski geliştirme şemasındaki kısıt yeniden kurulur (üretimde 0007).
+		`DO $$ BEGIN
+IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_questions_type'
+  AND conrelid = 'questions'::regclass AND pg_get_constraintdef(oid) NOT LIKE '%numeric%') THEN
+  ALTER TABLE questions DROP CONSTRAINT chk_questions_type;
+END IF;
+END $$`,
+		check("questions", "type", inList("type", "multiple_choice", "true_false", "numeric")),
 		check("questions", "time_limit_sec", "time_limit_sec BETWEEN 5 AND 300"),
 		check("questions", "points", "points BETWEEN 1 AND 10000"),
+		check("questions", "correct_value", "(type = 'numeric') = (correct_value IS NOT NULL)"),
 		check("questions", "answer_mode", "answer_mode IS NULL OR "+inList("answer_mode", modes...)),
 		check("questions", "image_layout", inList("image_layout", "side", "below")),
 		check("questions", "video_id", videoIDCheck),
@@ -228,7 +236,8 @@ func schemaExtras() []string {
 		fk("options", "audio_asset_id", "media_assets", "RESTRICT"),
 		check("options", "position", "position BETWEEN 0 AND 5"),
 		`CREATE UNIQUE INDEX IF NOT EXISTS options_question_position_key ON options (question_id, position)`,
-		`CREATE UNIQUE INDEX IF NOT EXISTS options_one_correct_per_question ON options (question_id) WHERE is_correct`,
+		// Birden çok doğru şık serbest (önceden tekti; eski şemada kaldırılır, üretimde 0006).
+		`DROP INDEX IF EXISTS options_one_correct_per_question`,
 
 		// --- game_questions
 		fk("game_questions", "game_id", "games", "CASCADE"),
@@ -237,9 +246,17 @@ func schemaExtras() []string {
 		fk("game_questions", "audio_asset_id", "media_assets", "RESTRICT"),
 		fk("game_questions", "image_asset_id", "media_assets", "RESTRICT"),
 		`CREATE UNIQUE INDEX IF NOT EXISTS game_questions_stage_position_key ON game_questions (stage_id, position)`,
-		check("game_questions", "type", inList("type", "multiple_choice")),
+		// Tip listesi genişledi: eski geliştirme şemasındaki kısıt yeniden kurulur (üretimde 0007).
+		`DO $$ BEGIN
+IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_game_questions_type'
+  AND conrelid = 'game_questions'::regclass AND pg_get_constraintdef(oid) NOT LIKE '%numeric%') THEN
+  ALTER TABLE game_questions DROP CONSTRAINT chk_game_questions_type;
+END IF;
+END $$`,
+		check("game_questions", "type", inList("type", "multiple_choice", "true_false", "numeric")),
 		check("game_questions", "answer_mode", "answer_mode IS NULL OR "+inList("answer_mode", modes...)),
 		check("game_questions", "image_layout", inList("image_layout", "side", "below")),
+		check("game_questions", "correct_value", "(type = 'numeric') = (correct_value IS NOT NULL)"),
 		check("game_questions", "video_id", videoIDCheck),
 		check("game_questions", "media", "video_id IS NULL OR image_asset_id IS NULL"),
 		check("game_questions", "video_range", videoRangeCheck),
@@ -249,7 +266,8 @@ func schemaExtras() []string {
 		fk("game_options", "audio_asset_id", "media_assets", "RESTRICT"),
 		check("game_options", "position", "position BETWEEN 0 AND 5"),
 		`CREATE UNIQUE INDEX IF NOT EXISTS game_options_question_position_key ON game_options (game_question_id, position)`,
-		`CREATE UNIQUE INDEX IF NOT EXISTS game_options_one_correct_per_question ON game_options (game_question_id) WHERE is_correct`,
+		// Birden çok doğru şık serbest (önceden tekti; eski şemada kaldırılır, üretimde 0006).
+		`DROP INDEX IF EXISTS game_options_one_correct_per_question`,
 
 		// --- host_sessions
 		fk("host_sessions", "game_id", "games", "CASCADE"),
@@ -310,6 +328,7 @@ END $$`,
 		fk("answers", "team_id", "game_teams", "RESTRICT"),
 		fk("answers", "option_id", "game_options", "RESTRICT"),
 		check("answers", "source", inList("source", SourcePlayer, SourceHost)),
+		check("answers", "choice", "(option_id IS NULL) <> (numeric_value IS NULL)"),
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintAnswerOneValid + ` ON answers (sq_id, team_id) WHERE voided_at IS NULL`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintAnswerRequest + ` ON answers (session_id, request_id)`,
 		`CREATE INDEX IF NOT EXISTS answers_sq_voided_idx ON answers (sq_id, voided_at)`,

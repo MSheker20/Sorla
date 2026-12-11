@@ -225,6 +225,7 @@ func (p *playController) state(c *gin.Context) {
 type answerBody struct {
 	SQID      uuid.UUID `json:"sq_id"`
 	OptionID  uuid.UUID `json:"option_id"`
+	Value     *float64  `json:"value"` // değer tahmini (option_id yerine)
 	RequestID string    `json:"request_id"`
 }
 
@@ -234,7 +235,7 @@ func (p *playController) answer(c *gin.Context) {
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	if body.SQID == uuid.Nil || body.OptionID == uuid.Nil {
+	if body.SQID == uuid.Nil || (body.OptionID == uuid.Nil) == (body.Value == nil) {
 		invalid(c)
 		return
 	}
@@ -253,7 +254,7 @@ func (p *playController) answer(c *gin.Context) {
 		return
 	}
 	res, err := p.d.Game.SubmitPlayerAnswer(c.Request.Context(), services.PlayerAnswerRequest{SessionID: s.ID,
-		TeamID: pr.TeamID, DeviceID: pr.DeviceID, SQID: body.SQID, OptionID: body.OptionID, RequestID: rid})
+		TeamID: pr.TeamID, DeviceID: pr.DeviceID, SQID: body.SQID, OptionID: body.OptionID, Value: body.Value, RequestID: rid})
 	if err != nil {
 		Fail(c, err)
 		return
@@ -262,7 +263,7 @@ func (p *playController) answer(c *gin.Context) {
 	if res.Replayed {
 		status = http.StatusOK
 	}
-	Respond(c, status, dto.PlayAnswerResponse{OptionID: res.Answer.OptionID, AcceptedAt: res.Answer.AcceptedAt})
+	Respond(c, status, dto.PlayAnswerResponse{OptionID: res.Answer.OptionID, Value: res.Answer.NumericValue, AcceptedAt: res.Answer.AcceptedAt})
 }
 
 // leave DELETE /play/session: cihazı iptal eder.

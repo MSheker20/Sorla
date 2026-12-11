@@ -255,10 +255,12 @@ type StageTeam struct {
 
 // Question sorudur (PC §3.8).
 type Question struct {
-	ID           uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	QuizID       uuid.UUID     `gorm:"type:uuid;not null"`
-	Position     int16         `gorm:"type:smallint;not null"`
-	Type         string        `gorm:"type:varchar(20);not null;default:multiple_choice"`
+	ID       uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	QuizID   uuid.UUID `gorm:"type:uuid;not null"`
+	Position int16     `gorm:"type:smallint;not null"`
+	Type     string    `gorm:"type:varchar(20);not null;default:multiple_choice"`
+	// CorrectValue yalnız değer tahmini (numeric) sorusunda dolu: doğru sayı (ondalık olabilir).
+	CorrectValue *float64      `gorm:"type:double precision"`
 	Text         LocalizedText `gorm:"type:jsonb;not null"`
 	Passage      LocalizedText `gorm:"type:jsonb"`
 	Explanation  LocalizedText `gorm:"type:jsonb" json:"-"`
@@ -298,6 +300,7 @@ type GameQuestion struct {
 	Position         int16         `gorm:"type:smallint;not null"`
 	SourceQuestionID *uuid.UUID    `gorm:"type:uuid"`
 	Type             string        `gorm:"type:varchar(20);not null;default:multiple_choice"`
+	CorrectValue     *float64      `gorm:"type:double precision"` // numeric; rekey günceller
 	Text             LocalizedText `gorm:"type:jsonb;not null"`
 	Passage          LocalizedText `gorm:"type:jsonb"`
 	Explanation      LocalizedText `gorm:"type:jsonb" json:"-"`
@@ -405,14 +408,15 @@ type SessionSlide struct {
 
 // SessionQuestion bir sorunun oturumdaki oynanış kaydıdır (PC §3.12).
 type SessionQuestion struct {
-	ID                uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	SessionID         uuid.UUID  `gorm:"type:uuid;not null"`
-	GameQuestionID    uuid.UUID  `gorm:"type:uuid;not null"`
-	Ordinal           int16      `gorm:"type:smallint;not null"`
-	Status            string     `gorm:"type:varchar(12);not null"`
-	AnswerMode        string     `gorm:"type:varchar(8);not null"`
-	Points            int        `gorm:"not null"`
-	CorrectOptionID   uuid.UUID  `gorm:"type:uuid;not null" json:"-"`
+	ID             uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	SessionID      uuid.UUID `gorm:"type:uuid;not null"`
+	GameQuestionID uuid.UUID `gorm:"type:uuid;not null"`
+	Ordinal        int16     `gorm:"type:smallint;not null"`
+	Status         string    `gorm:"type:varchar(12);not null"`
+	AnswerMode     string    `gorm:"type:varchar(8);not null"`
+	Points         int       `gorm:"not null"`
+	// CorrectOptionID ilk doğru şıktır; değer tahmini sorusunda NULL (doğru değer GameQuestion'dadır).
+	CorrectOptionID   *uuid.UUID `gorm:"type:uuid" json:"-"`
 	ScoringRule       string     `gorm:"type:varchar(40);not null"`
 	ShownAt           time.Time  `gorm:"type:timestamptz;not null"`
 	FirstOpenedAt     *time.Time `gorm:"type:timestamptz"`
@@ -426,11 +430,13 @@ func (SessionQuestion) TableName() string { return "session_questions" }
 
 // Answer bir grubun bir sorudaki cevabıdır (PC §3.13).
 type Answer struct {
-	ID                  uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	SessionID           uuid.UUID  `gorm:"type:uuid;not null"`
-	SQID                uuid.UUID  `gorm:"column:sq_id;type:uuid;not null"`
-	TeamID              uuid.UUID  `gorm:"type:uuid;not null"`
-	OptionID            uuid.UUID  `gorm:"type:uuid;not null"`
+	ID        uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	SessionID uuid.UUID `gorm:"type:uuid;not null"`
+	SQID      uuid.UUID `gorm:"column:sq_id;type:uuid;not null"`
+	TeamID    uuid.UUID `gorm:"type:uuid;not null"`
+	// OptionID şıklı sorularda, NumericValue değer tahmininde doludur (biri ve yalnız biri).
+	OptionID            *uuid.UUID `gorm:"type:uuid"`
+	NumericValue        *float64   `gorm:"type:double precision"`
 	Source              string     `gorm:"type:varchar(8);not null"`
 	PlayerDeviceID      *uuid.UUID `gorm:"type:uuid"`
 	HostSessionID       *uuid.UUID `gorm:"type:uuid"`

@@ -76,7 +76,7 @@ func newExportFixture(t *testing.T) *exportFixture {
 		var opts []models.GameOption
 		require.NoError(t, testDB.Where("game_question_id = ?", q).Order("position").Find(&opts).Error)
 		sq := models.SessionQuestion{SessionID: sess.ID, GameQuestionID: uuid.MustParse(q), Ordinal: int16(i + 1), Status: models.SQRevealed,
-			AnswerMode: "players", Points: 10, CorrectOptionID: opts[0].ID, ScoringRule: "fixed", ShownAt: base}
+			AnswerMode: "players", Points: 10, CorrectOptionID: &opts[0].ID, ScoringRule: "fixed", ShownAt: base}
 		require.NoError(t, testDB.Create(&sq).Error)
 		f.sqIDs = append(f.sqIDs, sq.ID)
 		ms := 1500 + i
@@ -85,7 +85,7 @@ func newExportFixture(t *testing.T) *exportFixture {
 			if g == 1 {
 				opt = opts[1]
 			}
-			a := models.Answer{SessionID: sess.ID, SQID: sq.ID, TeamID: f.teamIDs[g], OptionID: opt.ID, Source: "player",
+			a := models.Answer{SessionID: sess.ID, SQID: sq.ID, TeamID: f.teamIDs[g], OptionID: &opt.ID, Source: "player",
 				AcceptedAt: base.Add(time.Duration(g) * time.Second), ResponseMS: &ms, RequestID: uuid.New()}
 			if i == 1 && g == 1 {
 				v := base.Add(time.Minute)
@@ -272,7 +272,7 @@ func TestExportAnswersStreamsLargeSession(t *testing.T) {
 	rows := make([]models.Answer, extra)
 	base := time.Date(2026, 1, 15, 22, 0, 0, 0, time.UTC)
 	for i := range rows {
-		rows[i] = models.Answer{SessionID: f.sid, SQID: sq.ID, TeamID: f.teamIDs[2], OptionID: opt.ID, Source: "host",
+		rows[i] = models.Answer{SessionID: f.sid, SQID: sq.ID, TeamID: f.teamIDs[2], OptionID: &opt.ID, Source: "host",
 			AcceptedAt: base.Add(time.Duration(i) * time.Millisecond), RequestID: uuid.New(), VoidedAt: &base}
 	}
 	require.NoError(t, testDB.CreateInBatches(rows, 300).Error)

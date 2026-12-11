@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { hostDeleteAnswer, hostSubmitAnswer } from '@/api/client'
 import type { HostQuestion, HostSession, HostTeam } from '@/api/types'
+import { parseDecimal } from '@/lib/decimal'
 
 import { hostOverrideAnswer } from './hostApi'
 import { pickText } from './hostLogic'
@@ -26,21 +27,27 @@ export function AnswerEditor({ session, question, team, locales, runner, onClose
   const { t } = useTranslation('host')
   const existing = team.answer
   const [optionId, setOptionId] = useState(initialOption ?? existing?.option_id ?? '')
+  const [raw, setRaw] = useState(existing?.value !== undefined ? String(existing.value) : '')
   const [reason, setReason] = useState('')
+  const numeric = question.type === 'numeric'
+  const value = numeric ? parseDecimal(raw) : null
+  // Değer tahmininde cevap sayıdır; şıklı soruda şık kimliği.
+  const choice = numeric ? value : optionId === '' ? null : optionId
   const overriding = existing !== null
   const reasonOk = !overriding || (reason.trim().length >= 1 && reason.length <= 200)
-  const canSubmit = optionId !== '' && reasonOk && !(overriding && optionId === existing.option_id)
+  const unchanged = overriding && (numeric ? value === (existing.value ?? null) : optionId === existing.option_id)
+  const canSubmit = choice !== null && reasonOk && !unchanged
 
   const submit = (e: SyntheticEvent): void => {
     e.preventDefault()
     if (!canSubmit) return
-    const key = `answer:${team.id}:${optionId}`
+    const key = `answer:${team.id}:${String(choice)}`
     void runner
       .run(key, async (requestId) => {
         if (overriding) {
-          await hostOverrideAnswer(session.id, { sqId: question.sq_id, teamId: team.id, optionId, reason: reason.trim() }, requestId)
+          await hostOverrideAnswer(session.id, { sqId: question.sq_id, teamId: team.id, optionId: choice, reason: reason.trim() }, requestId)
         } else {
-          await hostSubmitAnswer(session.id, { sqId: question.sq_id, teamId: team.id, optionId }, requestId)
+          await hostSubmitAnswer(session.id, { sqId: question.sq_id, teamId: team.id, optionId: choice }, requestId)
         }
       })
       .then((ok) => {
@@ -62,6 +69,24 @@ export function AnswerEditor({ session, question, team, locales, runner, onClose
   const fieldName = `answer-${team.id}`
   return (
     <form className="mt-2 flex flex-col gap-2 rounded-1 border-(length:--bw-1) border-line p-3" onSubmit={submit}>
+      {numeric ? (
+        <>
+          <label htmlFor={`${fieldName}-value`} className="text-sm font-semibold">
+            {t('answer.value')}
+          </label>
+          <input
+            id={`${fieldName}-value`}
+            className={`${inputCls} tabular-nums`}
+            inputMode="decimal"
+            autoComplete="off"
+            value={raw}
+            aria-invalid={raw.trim() !== '' && value === null}
+            onChange={(e) => {
+              setRaw(e.target.value)
+            }}
+          />
+        </>
+      ) : (
       <fieldset className="flex flex-col gap-1">
         <legend className="text-sm font-semibold">{overriding ? t('answer.override_legend') : t('answer.legend')}</legend>
         {question.options.map((opt) => (
@@ -81,6 +106,7 @@ export function AnswerEditor({ session, question, team, locales, runner, onClose
           </label>
         ))}
       </fieldset>
+      )}
       {overriding && (
         <>
           <label htmlFor={`${fieldName}-reason`} className="text-sm font-semibold">

@@ -249,7 +249,7 @@ var statusByCode = map[string]int{
 	"order_mismatch":               http.StatusBadRequest,
 	"stage_team_limit":             http.StatusBadRequest,
 	"option_count":                 http.StatusBadRequest,
-	"exactly_one_correct_required": http.StatusBadRequest,
+	"correct_option_required":      http.StatusBadRequest,
 	"asset_kind_mismatch":          http.StatusBadRequest,
 	"invalid_video_url":            http.StatusBadRequest,
 	"video_with_image":             http.StatusBadRequest,

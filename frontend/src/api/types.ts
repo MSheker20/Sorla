@@ -76,14 +76,22 @@ export interface PlayOption {
   label: string
 }
 
+/** Soru tipi; değer tahmininde (`numeric`) şık yoktur, grup sayı girer. */
+export type QuestionKind = 'multiple_choice' | 'true_false' | 'numeric'
+
 export interface PlayQuestion {
   sq_id: Uuid
   ordinal: number
   total: number
+  type: QuestionKind
   options: PlayOption[]
   can_answer: boolean
   /** Yalnızca revealed. */
   correct_option_id?: Uuid
+  /** Yalnızca revealed: tüm doğru şıklar (birden çok olabilir; herhangi biri doğrudur). */
+  correct_option_ids?: Uuid[]
+  /** Yalnızca revealed, değer tahmini. */
+  correct_value?: number
 }
 
 export interface PlayGame {
@@ -92,7 +100,9 @@ export interface PlayGame {
 }
 
 export interface PlayAnswer {
-  option_id: Uuid
+  option_id?: Uuid
+  /** Değer tahmini cevabı. */
+  value?: number
   accepted_at: Timestamp
   /** Yalnızca revealed. */
   correct?: boolean
@@ -114,7 +124,8 @@ export interface PlayState {
 }
 
 export interface PlayAnswerResponse {
-  option_id: Uuid
+  option_id?: Uuid
+  value?: number
   accepted_at: Timestamp
 }
 
@@ -180,6 +191,7 @@ export interface DisplayQuestion {
   sq_id: Uuid
   ordinal: number
   total: number
+  type: QuestionKind
   text: Text
   passage?: Text
   image_url?: string
@@ -191,6 +203,10 @@ export interface DisplayQuestion {
   options: DisplayOption[]
   /** Yalnızca revealed. */
   correct_option_id?: Uuid
+  /** Yalnızca revealed: tüm doğru şıklar (birden çok olabilir; herhangi biri doğrudur). */
+  correct_option_ids?: Uuid[]
+  /** Yalnızca revealed, değer tahmini. */
+  correct_value?: number
   /** Yalnızca revealed. */
   explanation?: Text
 }
@@ -225,6 +241,8 @@ export interface DisplayTeam {
   answered?: boolean
   /** Yalnızca revealed. */
   option_id?: Uuid
+  /** Yalnızca revealed, değer tahmini. */
+  value?: number
   question_delta?: number
 }
 
@@ -286,6 +304,7 @@ export interface HostOption {
 export interface HostQuestion {
   sq_id: Uuid
   game_question_id: Uuid
+  type: QuestionKind
   ordinal: number
   total: number
   status: string
@@ -298,7 +317,9 @@ export interface HostQuestion {
   video?: HostVideo
   explanation: LocalizedText
   options: HostOption[]
-  correct_option_id: Uuid
+  /** Değer tahmininde null. */
+  correct_option_id: Uuid | null
+  correct_value?: number
   extension_seconds_used: number
 }
 
@@ -324,7 +345,8 @@ export interface HostNext {
 }
 
 export interface HostAnswer {
-  option_id: Uuid
+  option_id: Uuid | null
+  value?: number
   source: string
   accepted_at: Timestamp
   response_ms: number | null
@@ -410,7 +432,8 @@ export interface HostAnswerResponse {
   id: Uuid
   sq_id: Uuid
   team_id: Uuid
-  option_id: Uuid
+  option_id: Uuid | null
+  value?: number
   source: string
   accepted_at: Timestamp
   response_ms: number | null
@@ -669,6 +692,8 @@ export interface Question {
   video_start_sec: number | null
   video_end_sec: number | null
   video_autoplay: boolean
+  /** Yalnız değer tahmini: doğru sayı. */
+  correct_value?: number
   options: QuestionOption[]
   created_at: Timestamp
   updated_at: Timestamp
@@ -729,6 +754,8 @@ export interface QuestionInput {
   video_start_sec?: number | null
   video_end_sec?: number | null
   video_autoplay?: boolean
+  /** Değer tahmininde zorunlu doğru sayı. */
+  correct_value?: number
   options: QuestionOptionInput[]
   /** Yalnız POST: verilirse o sorunun hemen arkasına eklenir. */
   after_question_id?: Uuid

@@ -325,7 +325,7 @@ func TestAdminErrorCodesMapped(t *testing.T) {
 func TestStudioErrorStatusMapping(t *testing.T) {
 	want := map[*services.Error]int{
 		services.ErrMissingDefaultLocale: 400, services.ErrConfirmationMismatch: 400, services.ErrOrderMismatch: 400,
-		services.ErrStageTeamLimit: 400, services.ErrOptionCount: 400, services.ErrExactlyOneCorrect: 400, services.ErrAssetKindMismatch: 400,
+		services.ErrStageTeamLimit: 400, services.ErrOptionCount: 400, services.ErrNoCorrect: 400, services.ErrAssetKindMismatch: 400,
 		services.ErrUnsupportedLocale: 400, services.ErrStagesNotAllowed: 400, services.ErrStageLimit: 400,
 		services.ErrGameOpen: 409, services.ErrTeamLimit: 409, services.ErrGameFinished: 409,
 		services.ErrQuizNotReady: 422, services.ErrInvalidTicket: 401, services.ErrInvalidPIN: 404, services.ErrTeamNameTaken: 409,
