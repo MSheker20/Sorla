@@ -2,7 +2,7 @@ import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { StageInfo } from './derive'
-import { useReducedMotion } from './useReducedMotion'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 
 interface StageIntroProps {
   stage: StageInfo

@@ -8,7 +8,7 @@ import type { ScoreStatus } from './derive'
 import { cutInfo, sortByRank, type CutInfo, type StageInfo } from './derive'
 import { formatDelta, formatNumber } from './format'
 import { canAnimate, FLIP_ENTRY_DELAY_MS, FLIP_MS, useFlip } from './useFlip'
-import { useReducedMotion } from './useReducedMotion'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 
 interface BoardProps {
   status: ScoreStatus

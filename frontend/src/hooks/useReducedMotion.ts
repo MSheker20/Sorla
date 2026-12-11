@@ -15,7 +15,7 @@ function snapshot(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia(QUERY).matches
 }
 
-/** Display'de yalnız sistem tercihi geçerlidir; host'tan uzaktan ayar yoktur (DESIGN §6). */
+/** Yalnız sistem tercihi geçerlidir; display'de host'tan uzaktan ayar yoktur (DESIGN §6). */
 export function useReducedMotion(): boolean {
   return useSyncExternalStore(subscribe, snapshot, () => false)
 }

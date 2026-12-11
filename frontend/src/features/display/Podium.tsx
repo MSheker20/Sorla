@@ -6,7 +6,7 @@ import { TeamMark } from '@/components/team/TeamMark'
 
 import { sortByRank } from './derive'
 import { formatNumber } from './format'
-import { useReducedMotion } from './useReducedMotion'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 
 interface PodiumProps {
   teams: readonly DisplayTeam[]

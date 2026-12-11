@@ -17,6 +17,13 @@ const URL = `/studio/quizzes/${QUIZ_ID}`
 let questions: Question[]
 let media: MediaAsset[]
 
+/** jsdom'da DragEvent yok; imleç konumu (clientY) elle verilir. */
+function dragOverAt(createEvent: typeof import('@testing-library/react').createEvent, el: HTMLElement, dataTransfer: object): Event {
+  const ev = createEvent.dragOver(el, { dataTransfer })
+  Object.defineProperty(ev, 'clientY', { value: 0 })
+  return ev
+}
+
 function setup(extra: Record<string, (c: Call) => unknown> = {}): Call[] {
   return mockApi({
     'GET /me': () => ME,
@@ -139,13 +146,29 @@ describe('quiz editörü', () => {
     const items = within(strip()).getAllByRole('listitem')
     const data: Record<string, string> = {}
     const dataTransfer = { effectAllowed: '', setData: (k: string, v: string) => (data[k] = v), getData: (k: string) => data[k] ?? '' }
-    const { fireEvent } = await import('@testing-library/react')
+    const { createEvent, fireEvent } = await import('@testing-library/react')
     fireEvent.dragStart(items[2] as HTMLElement, { dataTransfer })
-    fireEvent.dragOver(items[0] as HTMLElement, { dataTransfer })
+    fireEvent(items[0] as HTMLElement, dragOverAt(createEvent, items[0] as HTMLElement, dataTransfer))
+    // Bırakmadan önce yer açılır: sürüklenen kart önizlemede başa geçer.
+    expect(within(strip()).getAllByRole('listitem')[0]).toHaveTextContent('Dağ?')
     fireEvent.drop(items[0] as HTMLElement, { dataTransfer })
     await waitFor(() => {
       expect(calls.find((c) => c.path.endsWith('/order'))?.body).toEqual({ question_ids: ['q3', 'q1', 'q2'] })
     })
+  })
+
+  it('liste dışına bırakılan sürükleme sırayı geri alır ve kaydetmez', async () => {
+    const calls = setup()
+    renderStudio(URL)
+    await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')
+    const items = within(strip()).getAllByRole('listitem')
+    const dataTransfer = { effectAllowed: '', setData: () => undefined, getData: () => '' }
+    const { createEvent, fireEvent } = await import('@testing-library/react')
+    fireEvent.dragStart(items[2] as HTMLElement, { dataTransfer })
+    fireEvent(items[0] as HTMLElement, dragOverAt(createEvent, items[0] as HTMLElement, dataTransfer))
+    fireEvent.dragEnd(items[2] as HTMLElement, { dataTransfer })
+    expect(within(strip()).getAllByRole('listitem')[2]).toHaveTextContent('Dağ?')
+    expect(calls.some((c) => c.path.endsWith('/order'))).toBe(false)
   })
 
   it('yeni soru geçerli olunca after_question_id ile POST edilir', async () => {
