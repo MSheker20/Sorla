@@ -407,7 +407,7 @@ export function questionPayload(v: QuestionFormValues, locales: readonly Locale[
   }
 }
 
-function videoPayload(v: VideoValues): Pick<QuestionInput, 'video_url' | 'video_start_sec' | 'video_end_sec' | 'video_autoplay'> {
+function videoPayload(v: VideoValues): Pick<SlideInput, 'video_url' | 'video_start_sec' | 'video_end_sec' | 'video_autoplay'> {
   const raw = v.videoUrl.trim()
   if (raw === '') return { video_url: '', video_start_sec: null, video_end_sec: null, video_autoplay: false }
   const num = (s: string): number | null => {
