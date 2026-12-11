@@ -19,3 +19,18 @@ export function embedUrl(video: Pick<DisplayVideo, 'id' | 'start_sec' | 'end_sec
   if (video.end_sec !== undefined) p.set('end', String(video.end_sec))
   return `${YOUTUBE_ORIGIN}/embed/${encodeURIComponent(video.id)}?${p.toString()}`
 }
+
+/** YouTube oynatıcı mesajından olay adı ve (varsa) oynatıcı durumu; çözülemezse null. */
+export function parsePlayerMessage(data: unknown): { event: string; state?: number } | null {
+  if (typeof data !== 'string') return null
+  try {
+    const parsed: unknown = JSON.parse(data)
+    if (typeof parsed !== 'object' || parsed === null) return null
+    const { event, info } = parsed as { event?: unknown; info?: unknown }
+    if (typeof event !== 'string') return null
+    const state = typeof info === 'object' && info !== null ? (info as { playerState?: unknown }).playerState : undefined
+    return typeof state === 'number' ? { event, state } : { event }
+  } catch {
+    return null
+  }
+}

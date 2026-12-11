@@ -72,12 +72,16 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
   const hasImage = (question.image_url !== undefined && question.image_url !== '') || video !== undefined
   // below: soru tam genişlik üstte, medya altında; side (varsayılan): medya sorunun yanında.
   const imageBelow = hasImage && question.image_layout === 'below'
-  const media = (below: boolean): JSX.Element =>
-    video !== undefined ? (
-      <QuestionVideo key={`${video.id}-${String(video.start_sec)}-${String(video.end_sec)}`} video={video} below={below} />
+  // Alt yerleşimde (pasaj yoksa) medya solda büyük, şıklar sağda sütun: medya şıkların altına sıkışıp küçülmez.
+  const beside = imageBelow && !hasPassage
+  const media = (below: boolean): JSX.Element => {
+    const size = !below ? MEDIA_SIDE : beside ? MEDIA_BESIDE : MEDIA_BELOW
+    return video !== undefined ? (
+      <QuestionVideo key={`${video.id}-${String(video.start_sec)}-${String(video.end_sec)}`} video={video} below={below} sizeClass={size} />
     ) : (
-      <QuestionImage url={question.image_url ?? ''} below={below} />
+      <QuestionImage url={question.image_url ?? ''} below={below} sizeClass={size} />
     )
+  }
   // Uzun soruda ya da yanda görsel varken halka küçülür; yazıya genişlik kalır.
   const compactRing = questionLen > 160 || (hasImage && !imageBelow)
   const stamp = lockStamp(status, session.remaining_ms)
@@ -117,7 +121,8 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
                 </h1>
               </div>
               {hasImage && !imageBelow && media(false)}
-              {!hasPassage && (
+              {beside && <SmallRing status={status} closing={closing} stamp={stamp} sqId={question.sq_id} remainingMs={session.remaining_ms} timeLimitMs={timeLimitOf(state)} receivedAt={receivedAt} />}
+              {!hasPassage && !beside && (
                 <div className="flex flex-col items-center gap-3">
                   {compactRing ? (
                     <div className="shrink-0" style={{ width: '14rem', height: '14rem' }}>
@@ -145,26 +150,21 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
               )}
             </div>
 
-            {imageBelow && media(true)}
+            {imageBelow && !beside && media(true)}
 
             {hasPassage && (
-              <div className="flex shrink-0 items-center gap-6">
-                <div className="origin-left scale-[0.5]" style={{ width: '10rem', height: '10rem' }}>
-                  <TimerRing
-                    status={status}
-                    sqId={question.sq_id}
-                    remainingMs={session.remaining_ms}
-                    timeLimitMs={timeLimitOf(state)}
-                    receivedAt={receivedAt}
-                  />
-                </div>
-                <StatusChips status={status} closing={closing} stamp={stamp} />
-              </div>
+              <SmallRing status={status} closing={closing} stamp={stamp} sqId={question.sq_id} remainingMs={session.remaining_ms} timeLimitMs={timeLimitOf(state)} receivedAt={receivedAt} />
             )}
 
             {question.type === 'numeric' ? (
-              revealed && <NumericReveal correct={question.correct_value} teams={state.teams} lang={i18n.language} />
+              <>
+                {beside && media(true)}
+                {revealed && <NumericReveal correct={question.correct_value} teams={state.teams} lang={i18n.language} />}
+              </>
             ) : (
+              <div className={beside ? 'flex items-start gap-6' : 'contents'}>
+              {beside && media(true)}
+              <div className={beside ? 'min-w-0 flex-1' : 'contents'}>
               <OptionGrid
                 options={question.options}
                 locked={status === 'locked'}
@@ -173,11 +173,14 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
                 picks={picks}
                 counts={counts}
                 totalPicks={totalPicks}
-                singleColumn={hasPassage}
+                singleColumn={hasPassage || (beside && question.options.length <= 4)}
                 hasImage={hasImage}
+                rowMin={beside ? '6.5rem' : undefined}
                 lang={i18n.language}
                 enterDelay={enterDelay}
               />
+              </div>
+              </div>
             )}
 
             {revealed && explanation !== undefined && explanation !== '' && (
@@ -248,11 +251,15 @@ function StatusChips({
   return null
 }
 
-function QuestionImage({ url, below = false }: { url: string; below?: boolean }): JSX.Element {
+/** Medya kutuları (rem ekranla ölçeklenir, display.css): yanda ve altta 16:9; pasajlı altta tam genişlik şerit. */
+const MEDIA_SIDE = 'h-[27rem] w-[48rem]'
+const MEDIA_BESIDE = 'h-[30rem] aspect-video'
+const MEDIA_BELOW = 'h-[24rem] max-h-[32vh] w-full'
+
+function QuestionImage({ url, below = false, sizeClass }: { url: string; below?: boolean; sizeClass: string }): JSX.Element {
   const { t } = useTranslation('display')
   const [failed, setFailed] = useState(false)
-  // below: sorunun altında tam genişlik şerit; yükseklik şıklara yer bırakır.
-  const size = below ? 'h-[24rem] max-h-[32vh] w-full' : 'h-[27rem] max-h-[40vh] w-[36rem] max-w-[40vw]'
+  const size = sizeClass
   return (
     <div data-testid="question-image" data-layout={below ? 'below' : 'side'}
       className={`flex ${size} shrink-0 items-center justify-center overflow-hidden rounded-2 border-[length:var(--bw-2)] border-ink bg-paper-2 shadow-(--shadow-stamp)`}>
@@ -285,6 +292,8 @@ interface OptionGridProps {
   singleColumn: boolean
   /** Görselli soruda şık satırı 9.5 rem (152 px): DESIGN §5.1.2. */
   hasImage: boolean
+  /** Satır tabanını ezer (alt yerleşimde şıklar medyanın yanında sütun olduğunda daha alçak). */
+  rowMin?: string | undefined
   lang: string
   /** Şık dağıtma başlangıcı (ms); soru geçişi töreni sürerken onun sonuna kayar. */
   enterDelay: number
@@ -302,7 +311,7 @@ function OptionGrid(props: OptionGridProps): JSX.Element {
       // girsin diye burada ayrılır, yoksa alt sıradaki kart ve cevap veren grup alanı kabın alt kenarında kırpılır.
       className={`d-options grid list-none gap-5 p-0 ${props.revealed ? 'd-shake pb-[2.25rem]' : ''}`}
       style={{
-        ...(hasImage ? ({ '--d-opt-row': '9.5rem' } as CSSProperties) : {}),
+        ...(props.rowMin !== undefined ? ({ '--d-opt-row': props.rowMin } as CSSProperties) : hasImage ? ({ '--d-opt-row': '9.5rem' } as CSSProperties) : {}),
         gridTemplateColumns: `repeat(${String(columns)}, minmax(0, 1fr))`,
         // Satır en az --d-opt-row, içerik uzunsa büyür (metin kırpılmaz); 4:3 gibi uzun ekranda taban büyür (display.css).
         gridTemplateRows: `repeat(${String(rows)}, minmax(var(--d-opt-row), auto))`,
@@ -505,5 +514,27 @@ function NumericReveal({ correct, teams, lang }: { correct: number | undefined; 
         })}
       </ol>
     </section>
+  )
+}
+
+interface SmallRingProps {
+  status: string
+  closing: boolean
+  stamp: LockStamp | null
+  sqId: string
+  remainingMs: number | null
+  timeLimitMs: number | null
+  receivedAt: number
+}
+
+/** Yarı boy süre halkası + durum çipleri (pasajlı soru ve alt yerleşimli medya: yer medyaya/pasaja kalır). */
+function SmallRing({ status, closing, stamp, sqId, remainingMs, timeLimitMs, receivedAt }: SmallRingProps): JSX.Element {
+  return (
+    <div className="flex shrink-0 items-center gap-6">
+      <div className="origin-left scale-[0.5]" style={{ width: '10rem', height: '10rem' }}>
+        <TimerRing status={status} sqId={sqId} remainingMs={remainingMs} timeLimitMs={timeLimitMs} receivedAt={receivedAt} />
+      </div>
+      <StatusChips status={status} closing={closing} stamp={stamp} />
+    </div>
   )
 }

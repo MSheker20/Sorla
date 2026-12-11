@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { DisplayVideo } from '@/api/types'
 
-import { embedUrl, YOUTUBE_ORIGIN } from './youtube'
+import { embedUrl, parsePlayerMessage, YOUTUBE_ORIGIN } from './youtube'
 
 /**
  * Soru videosu (YouTube, görselin yerinde). Oynat/durdur sunucudaki oturum durumudur (`playing`):
@@ -16,10 +16,17 @@ export function QuestionVideo({ video, below = false, sizeClass }: { video: Disp
   const ref = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)
   const [src] = useState(() => embedUrl(video, window.location.origin))
+  // Oynatıcının bildirdiği son durum (YT: -1 başlamadı, 0 bitti, 1 oynuyor, 2 durdu, 3 yükleniyor, 5 hazır).
+  const playerState = useRef<number | null>(null)
 
   useEffect(() => {
     const onMessage = (e: MessageEvent): void => {
-      if (e.origin === YOUTUBE_ORIGIN && e.source === ref.current?.contentWindow) setReady(true)
+      if (e.origin !== YOUTUBE_ORIGIN || e.source !== ref.current?.contentWindow) return
+      const msg = parsePlayerMessage(e.data)
+      if (msg === null) return
+      if (typeof msg.state === 'number') playerState.current = msg.state
+      // İlk mesaj (initialDelivery) gelince oynatıcı henüz komut almaz; onReady ya da durum bilgisi beklenir.
+      if (msg.event === 'onReady' || (msg.event === 'infoDelivery' && typeof msg.state === 'number')) setReady(true)
     }
     window.addEventListener('message', onMessage)
     return () => {
@@ -27,21 +34,39 @@ export function QuestionVideo({ video, below = false, sizeClass }: { video: Disp
     }
   }, [])
 
-  // Oynatıcıya "dinliyorum" denir; yanıt (ilk olay) gelene dek yinelenir: yükleme süresi bilinmez.
+  // Oynatıcıya "dinliyorum" denir; yanıt (onReady) gelene dek yinelenir: yükleme süresi bilinmez.
   useEffect(() => {
     if (ready) return
     const id = window.setInterval(() => {
-      ref.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 'sorla' }), YOUTUBE_ORIGIN)
+      send(ref.current, { event: 'listening', id: 'sorla' })
     }, 250)
     return () => {
       window.clearInterval(id)
     }
   }, [ready])
 
+  // İstenen durum (host'un oynat/durdur'u) hemen gönderilir, sonra oynatıcının gerçek durumu izlenerek
+  // tutturulur: komut kaybolursa yinelenir. Sesli otomatik oynatma engellenirse (sayfa START'sız açıldı)
+  // birkaç denemeden sonra sessize alınıp oynatılır; video hiç başlamamaktansa sessiz oynar.
   useEffect(() => {
     if (!ready) return
-    const func = video.playing ? 'playVideo' : 'pauseVideo'
-    ref.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: [] }), YOUTUBE_ORIGIN)
+    const command = (func: string): void => {
+      send(ref.current, { event: 'command', func, args: [] })
+    }
+    command(video.playing ? 'playVideo' : 'pauseVideo')
+    let attempts = 0
+    const id = window.setInterval(() => {
+      const st = playerState.current
+      if (video.playing) {
+        if (st === 1 || st === 3 || st === 0) return
+        attempts += 1
+        if (attempts === 3) command('mute')
+        command('playVideo')
+      } else if (st === 1 || st === 3) command('pauseVideo')
+    }, 1000)
+    return () => {
+      window.clearInterval(id)
+    }
   }, [ready, video.playing])
 
   const size = sizeClass ?? (below ? 'h-[24rem] max-h-[32vh] w-full' : 'h-[27rem] max-h-[40vh] w-[36rem] max-w-[40vw]')
@@ -65,4 +90,8 @@ export function QuestionVideo({ video, below = false, sizeClass }: { video: Disp
       />
     </div>
   )
+}
+
+function send(frame: HTMLIFrameElement | null, msg: object): void {
+  frame?.contentWindow?.postMessage(JSON.stringify(msg), YOUTUBE_ORIGIN)
 }
