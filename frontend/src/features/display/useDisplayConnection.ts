@@ -63,9 +63,15 @@ export function useDisplayConnection(): ConnectionPhase {
       attempting.current = true
       void attempt(ticket)
     }
+    // Aynı sekmeye yeni `#t=` yapıştırılınca sayfa yüklenmez; temiz başlangıç için yenilenir (eski sorgu/SSE kalmasın).
+    const onHash = (): void => {
+      if (new URLSearchParams(window.location.hash.replace(/^#/, '')).get('t')) window.location.reload()
+    }
+    window.addEventListener('hashchange', onHash)
     return () => {
       alive.current = false
       clearTimeout(timer.current)
+      window.removeEventListener('hashchange', onHash)
     }
   }, [])
 

@@ -6,6 +6,13 @@
 
 ---
 
+## 2026-12-11 — Display: aynı sekmeye yeni bilet
+
+**Yapılanlar:** Display açıkken aynı sekmeye yeni `/display#t=…` yapıştırılınca yalnız `#` değiştiği için sayfa yüklenmiyor, bağlantı kancası yeniden çalışmıyordu; ekran eski oyunda ya da "oturum bulunamadı"da kalıyordu. Artık `hashchange` ile yeni `t` gelince sayfa yenilenir (eski sorgu önbelleği ve SSE temizlenir).
+**Kararlar:** dış denetim raporundaki (`agy-report.md`) display bulguları kodla karşılaştırıldı; rapor eski bir sürümü (`#k=`, `displayConnect`) anlatıyor. D-01 (geçici hatada token silinmesi), D-02 (ses açılmayınca Başlat katmanı), D-04 (akış açıkken hatalı çekimde yoklama) zaten düzeltilmiş ve testli; yalnız D-03 geçerliydi. D-06 da geçerli: DESIGN §3.2 `latin-ext` alt kümesinin önyüklenmesini şart koşuyor, `index.html`'de önyükleme yok.
+**Doğrulama:** Vitest display 139 (yeni: hashchange testi), tsc, lint.
+**Açık konular:** D-05 (yoğun olayda istek iptali, aynı anahtarla çok ekranın ortak hız sınırı) kodla denetlenmedi; D-06 (yazı tipi önyüklemesi) yapılmadı. Tarayıcıda gerçek biletle denenmedi.
+
 ## 2026-12-11 — Display medya boyutu ve video başlatma
 
 **Yapılanlar:** Alt yerleşimde medya artık tam genişlik ince şerit değil: soru üstte, medya solda 16:9 büyük, şıklar sağda tek sütun (5–6 şıkta iki sütun), süre halkası küçülüp soru satırına geçer. Eski düzen sığmadığı için `FitToHeight` her şeyi ~%75'e küçültüyordu. Yan yerleşimde kutu 16:9 (48×27 rem): video bantsız dolar. Video: komutlar oynatıcının `onReady`'sinden önce gidip kayboluyordu; artık hazır olmak beklenir, oynatıcı durumu (`infoDelivery.playerState`) izlenir, oynamıyorsa `playVideo` saniyede bir yinelenir, 3. denemede sessize alınıp oynatılır (sesli otomatik oynatma engeli).

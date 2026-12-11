@@ -159,4 +159,18 @@ describe('DisplayPage bağlantısı', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
   })
+  it('aynı sekmeye yeni #t= yapıştırılınca sayfayı yeniler', async () => {
+    installFetch({ stateStatus: 200, events: 'open', calls: [] })
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bu ekran için oturum bulunamadı' })).toBeInTheDocument()
+    const reload = vi.fn()
+    const real = window.location
+    Object.defineProperty(window, 'location', { configurable: true, value: { hash: '#t=sdt_new', reload } })
+    try {
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+      expect(reload).toHaveBeenCalledOnce()
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: real })
+    }
+  })
 })
