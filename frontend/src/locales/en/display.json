@@ -141,6 +141,7 @@
     "question": "Question",
     "of": "/ {{total}}"
   },
+  "video_tap": "Tap the video to play",
   "video_title": "Question video",
   "numeric": {
     "correct": "Correct value",
