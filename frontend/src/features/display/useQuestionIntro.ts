@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { DisplayState } from '@/api/types'
 
 import { canAnimate } from './useFlip'
-import { useReducedMotion } from './useReducedMotion'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 
 /** Numara kartı ekranı tamamen örttüğü an: alttaki içerik bu andan sonra yeni soruya geçer (display.css d-intro-*). */
 const COVER_MS = 700

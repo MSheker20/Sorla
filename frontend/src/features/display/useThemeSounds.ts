@@ -5,7 +5,7 @@ import { safeAssetUrl } from '@/lib/theme'
 
 import { audioEngine } from './audioEngine'
 import { ceilSeconds, CLOSING_MS } from './derive'
-import { useReducedMotion } from './useReducedMotion'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { detectSlots, slotAssetKey, snapshotOf, type SoundSlot, type SoundSnapshot } from './soundSlots'
 
 /** Aynı anda en çok bu kadar ses çalar; yenisi en eskiyi keser (DESIGN §7.2). */

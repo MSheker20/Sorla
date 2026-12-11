@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useCountdown } from '@/hooks/useLiveState'
 
 import { ceilSeconds, formatClock, isClosing } from './derive'
-import { useReducedMotion } from './useReducedMotion'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 
 interface TimerRingProps {
   status: string

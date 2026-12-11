@@ -7,7 +7,7 @@ import { TeamMark } from '@/components/team/TeamMark'
 import { sortByNumber, type StageInfo } from './derive'
 import { QrCode } from './QrCode'
 import { StageIntro } from './StageIntro'
-import { useReducedMotion } from './useReducedMotion'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 
 interface LobbyViewProps {
   state: DisplayState

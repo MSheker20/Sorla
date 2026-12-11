@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState, type JSX, type KeyboardEvent } from 'react'
+import { Fragment, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
@@ -16,6 +16,7 @@ import { SlideEditor } from './SlideEditor'
 import { deleteQuestion, duplicateQuestion, invalidateContent, listQuestions, listSlides, reorderQuestions, studioKeys, updateSlide } from './studioApi'
 import { resolveText } from './studioLogic'
 import { useToast } from './toastContext'
+import { useFlip } from './useFlip'
 import { btnPrimary, btnSecondary, errorCls, helpCls, panelCls } from './ui'
 
 /** Rota: /studio/quizzes/:quizId — Kahoot tarzı editör (soru şeridi + slayt + ayarlar; DESIGN §5.4). */
@@ -49,10 +50,15 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
   const [sel, setSel] = useState<Selection | null>(null)
   const [importing, setImporting] = useState(false)
   const [announce, setAnnounce] = useState('')
-  const dragId = useRef<string | null>(null)
+  // Sürüklenen soru ve bırakılınca oluşacak sıranın önizlemesi; kayıt bitene kadar ekranda kalır.
+  const [drag, setDrag] = useState<string | null>(null)
+  const [preview, setPreview] = useState<string[] | null>(null)
+  const listRef = useRef<HTMLOListElement>(null)
   const slidesQuery = useQuery({ queryKey: studioKeys.slides(quiz.id), queryFn: () => listSlides(quiz.id), retry: false })
   const questions = query.data ?? []
   const slides = slidesQuery.data ?? []
+  const shown = preview === null ? questions : preview.flatMap((id) => questions.filter((q) => q.id === id))
+  useFlip(listRef, [...shown.map((q) => q.id), ...slides.map((s) => `${s.id}:${s.after_question_id ?? ''}:${String(s.position)}`)].join())
   const slidesAfter = (after: string | null): QuizSlide[] => slides.filter((s) => s.after_question_id === after).sort((a, b) => a.position - b.position)
   const def = quiz.default_locale
   const textOf = (q: Question): string => resolveText(q.text, [i18n.language, def]) || t('question.untitled')
@@ -70,6 +76,9 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
     },
     onError: async () => {
       await qc.invalidateQueries({ queryKey: studioKeys.questions(quiz.id) })
+    },
+    onSettled: () => {
+      setPreview(null)
     },
   })
   const duplicate = useMutation({
@@ -138,6 +147,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
       return (
         <li
           key={s.id}
+          data-flip={s.id}
           className={`group flex items-stretch gap-1 rounded-2 border-(length:--bw-2) border-dashed ${current?.id === s.id ? 'border-accent bg-paper' : 'border-line'}`}
         >
           <button
@@ -159,7 +169,10 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
       )
     })
   const apply = (next: string[] | null, id: string): void => {
-    if (next === null || reorder.isPending) return
+    if (next === null || reorder.isPending) {
+      setPreview(null)
+      return
+    }
     setAnnounce(t('question.moved', { position: next.indexOf(id) + 1, total: next.length }))
     reorder.mutate(next)
   }
@@ -231,83 +244,97 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
       </div>
       <div className="flex min-w-0 flex-col gap-3">
         <ErrorAlert error={reorder.error ?? duplicate.error ?? remove.error ?? moveSlide.error} />
-        <ol aria-label={t('question.list')} className="flex max-h-[70dvh] flex-col gap-2 overflow-y-auto">
+        <ol
+          ref={listRef}
+          aria-label={t('question.list')}
+          className="relative flex max-h-[70dvh] flex-col gap-2 overflow-y-auto"
+          onDragOver={(e) => {
+            if (drag !== null) e.preventDefault()
+          }}
+          onDrop={(e) => {
+            if (drag === null || preview === null) return
+            e.preventDefault()
+            setDrag(null)
+            apply(preview.join() === questions.map((x) => x.id).join() ? null : preview, drag)
+          }}
+        >
           {slideItems(null)}
-          {questions.map((q, i) => [
-            <li
-              key={q.id}
-              draggable
-              className={`group flex items-stretch gap-1 rounded-2 border-(length:--bw-2) ${current?.id === q.id ? 'border-accent bg-paper' : 'border-line bg-transparent'}`}
-              onDragStart={(e) => {
-                dragId.current = q.id
-                e.dataTransfer.effectAllowed = 'move'
-              }}
-              onDragOver={(e) => {
-                e.preventDefault()
-              }}
-              onDrop={(e) => {
-                e.preventDefault()
-                const id = dragId.current
-                dragId.current = null
-                if (id !== null)
-                  apply(
-                    moveTo(
-                      questions.map((x) => x.id),
-                      id,
-                      i,
-                    ),
-                    id,
-                  )
-              }}
-            >
-              <button
-                type="button"
-                className="flex min-h-14 min-w-0 flex-1 flex-col items-start gap-1 rounded-1 p-2 text-left hover:bg-paper-2"
-                aria-current={current?.id === q.id ? 'true' : undefined}
-                onClick={() => {
-                  select(q)
+          {shown.map((q, i) => (
+            <Fragment key={q.id}>
+              <li
+                data-flip={q.id}
+                draggable={!busy}
+                className={`group flex items-stretch gap-1 rounded-2 border-(length:--bw-2) ${current?.id === q.id ? 'border-accent bg-paper' : 'border-line bg-transparent'} ${drag === q.id ? 'opacity-50' : ''}`}
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = 'move'
+                  e.dataTransfer.setData('text/plain', q.id)
+                  setDrag(q.id)
+                  setPreview(questions.map((x) => x.id))
+                }}
+                onDragOver={(e) => {
+                  if (drag === null || preview === null || drag === q.id) return
+                  // Kart, imleç hedefin ortasını geçince yer değiştirir; eşit olmayan yüksekliklerde titremeyi önler.
+                  const from = preview.indexOf(drag)
+                  const r = e.currentTarget.getBoundingClientRect()
+                  const mid = r.top + r.height / 2
+                  if (from < i ? e.clientY >= mid : e.clientY <= mid) setPreview(moveTo(preview, drag, i) ?? preview)
+                }}
+                onDragEnd={() => {
+                  // Bırakma liste dışında kaldıysa önizleme geri kayar.
+                  if (drag === null) return
+                  setDrag(null)
+                  setPreview(null)
                 }}
               >
-                <span className="font-mono text-xs font-bold text-ink-muted">
-                  {String(i + 1).padStart(2, '0')}
-                  {warn(q) && (
-                    <span className="ml-2 text-warn" role="img" aria-label={t('editor.incomplete')}>
-                      ⚠
-                    </span>
-                  )}
-                </span>
-                <span className="w-full text-sm leading-tight font-semibold break-words">{truncate(textOf(q), 60)}</span>
-                <span className="font-mono text-xs text-ink-muted">{meta(q)}</span>
-              </button>
-              <div
-                className={`flex flex-col justify-center ${current?.id === q.id ? '' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}
-              >
                 <button
                   type="button"
-                  className="min-h-7 min-w-8 rounded-1 text-sm hover:bg-paper-2 disabled:opacity-40"
-                  disabled={i === 0 || busy}
-                  aria-label={t('question.move_up', { n: i + 1 })}
+                  className="flex min-h-14 min-w-0 flex-1 flex-col items-start gap-1 rounded-1 p-2 text-left hover:bg-paper-2"
+                  aria-current={current?.id === q.id ? 'true' : undefined}
                   onClick={() => {
-                    move(q, -1)
+                    select(q)
                   }}
                 >
-                  <span aria-hidden="true">↑</span>
+                  <span className="font-mono text-xs font-bold text-ink-muted">
+                    {String(i + 1).padStart(2, '0')}
+                    {warn(q) && (
+                      <span className="ml-2 text-warn" role="img" aria-label={t('editor.incomplete')}>
+                        ⚠
+                      </span>
+                    )}
+                  </span>
+                  <span className="w-full text-sm leading-tight font-semibold break-words">{truncate(textOf(q), 60)}</span>
+                  <span className="font-mono text-xs text-ink-muted">{meta(q)}</span>
                 </button>
-                <button
-                  type="button"
-                  className="min-h-7 min-w-8 rounded-1 text-sm hover:bg-paper-2 disabled:opacity-40"
-                  disabled={i === questions.length - 1 || busy}
-                  aria-label={t('question.move_down', { n: i + 1 })}
-                  onClick={() => {
-                    move(q, 1)
-                  }}
+                <div
+                  className={`flex flex-col justify-center ${current?.id === q.id ? '' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}
                 >
-                  <span aria-hidden="true">↓</span>
-                </button>
-              </div>
-            </li>,
-            ...slideItems(q.id),
-          ])}
+                  <button
+                    type="button"
+                    className="min-h-7 min-w-8 rounded-1 text-sm hover:bg-paper-2 disabled:opacity-40"
+                    disabled={i === 0 || busy}
+                    aria-label={t('question.move_up', { n: i + 1 })}
+                    onClick={() => {
+                      move(q, -1)
+                    }}
+                  >
+                    <span aria-hidden="true">↑</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="min-h-7 min-w-8 rounded-1 text-sm hover:bg-paper-2 disabled:opacity-40"
+                    disabled={i === shown.length - 1 || busy}
+                    aria-label={t('question.move_down', { n: i + 1 })}
+                    onClick={() => {
+                      move(q, 1)
+                    }}
+                  >
+                    <span aria-hidden="true">↓</span>
+                  </button>
+                </div>
+              </li>
+              {slideItems(q.id)}
+            </Fragment>
+          ))}
         </ol>
         <div className="flex flex-col gap-2">
           <button type="button" className={`${btnSecondary} border-dashed`} aria-keyshortcuts="Control+Enter" onClick={addAfter}>
