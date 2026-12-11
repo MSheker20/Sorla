@@ -141,6 +141,7 @@
     "question": "Soru",
     "of": "/ {{total}}"
   },
+  "video_tap": "Başlatmak için videoya dokunun",
   "video_title": "Soru videosu",
   "numeric": {
     "correct": "Doğru değer",

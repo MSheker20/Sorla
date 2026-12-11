@@ -197,7 +197,7 @@ describe('soru durumları', () => {
     })
   })
 
-  it('video: oynatıcı oynamıyorsa playVideo yinelenir, 3. denemede sessize alınır', () => {
+  it('video: oynatıcı oynamıyorsa playVideo yinelenir, 3. denemede ses kapatılmadan oynatıcı dokunulabilir olur', () => {
     vi.useFakeTimers()
     try {
       const video = { id: 'dQw4w9WgXcQ', playing: true }
@@ -214,17 +214,24 @@ describe('soru durumları', () => {
       yt('{"event":"infoDelivery","info":{"playerState":-1}}')
       const calls = (fn: string): number => post.mock.calls.filter(([m]) => typeof m === 'string' && m.includes(`"${fn}"`)).length
       expect(calls('playVideo')).toBe(1)
+      const box = screen.getByTestId('question-video')
+      expect(box.dataset.stuck).toBe('false')
       act(() => {
         vi.advanceTimersByTime(3000)
       })
       expect(calls('playVideo')).toBe(4)
-      expect(calls('mute')).toBe(1)
-      // Oynamaya başlayınca yineleme durur.
+      expect(calls('mute')).toBe(0)
+      expect(box.dataset.stuck).toBe('true')
+      expect(box.querySelector('iframe')?.className).not.toContain('pointer-events-none')
+      expect(within(box).getByText(/videoya dokunun|Tap the video/)).toBeTruthy()
+      // Oynamaya başlayınca (sunucu dokundu) yineleme durur, oynatıcı yeniden tıklanamaz olur.
       yt('{"event":"infoDelivery","info":{"playerState":1}}')
       act(() => {
         vi.advanceTimersByTime(3000)
       })
       expect(calls('playVideo')).toBe(4)
+      expect(box.dataset.stuck).toBe('false')
+      expect(box.querySelector('iframe')?.className).toContain('pointer-events-none')
       // Yüklemede takılırsa (Safari) 3 sn sonra yeniden denenir.
       yt('{"event":"infoDelivery","info":{"playerState":3}}')
       act(() => {
