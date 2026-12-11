@@ -215,6 +215,9 @@ type txn struct {
 func (t *txn) record(action, to string, params map[string]any, withRequest bool) error {
 	from := t.s.Status
 	t.s.Status = to
+	if to != models.StatusSlideShown {
+		t.s.CurrentSlideID = nil // slayt yalnız slide_shown'da ekrandadır
+	}
 	t.s.Version++
 	t.s.Rev++
 	t.s.UpdatedAt = t.now

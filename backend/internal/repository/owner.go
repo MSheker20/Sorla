@@ -15,6 +15,7 @@ const (
 	OwnedSession  = "session"
 	OwnedTheme    = "theme"
 	OwnedMedia    = "media"
+	OwnedSlide    = "slide"
 )
 
 var ownerQueries = map[string]string{
@@ -26,6 +27,7 @@ var ownerQueries = map[string]string{
   JOIN quizzes q ON q.id = g.quiz_id WHERE s.id = ?`,
 	OwnedTheme: `SELECT owner_id FROM themes WHERE id = ?`,
 	OwnedMedia: `SELECT owner_id FROM media_assets WHERE id = ?`,
+	OwnedSlide: `SELECT q.owner_id FROM quiz_slides x JOIN quizzes q ON q.id = x.quiz_id WHERE x.id = ?`,
 }
 
 // OwnerOf kaydın sahibini döner. found=false: kayıt yok. owner=nil: sistem kaydı (tema/medya).

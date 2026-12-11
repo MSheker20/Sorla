@@ -86,6 +86,7 @@ var ownedPrefixes = []struct{ prefix, kind string }{
 	{"/sessions/:id", repository.OwnedSession},
 	{"/themes/:id", repository.OwnedTheme},
 	{"/media/:id", repository.OwnedMedia},
+	{"/slides/:id", repository.OwnedSlide},
 }
 
 func (r *registrar) add(g *gin.RouterGroup, method, path, auth string, h ...gin.HandlerFunc) {
@@ -121,7 +122,7 @@ func Register(api *gin.RouterGroup, d Deps) []RouteInfo {
 // yanıtlar (sistem uçları etkilenmez).
 func RegisterUnavailable(api *gin.RouterGroup) {
 	h := func(c *gin.Context) { RespondError(c, http.StatusServiceUnavailable, "db_unavailable") }
-	for _, p := range []string{"/host", "/play", "/display", "/auth", "/me", "/quizzes", "/quiz-teams", "/games", "/sessions", "/questions", "/scoring-rules", "/media", "/themes"} {
+	for _, p := range []string{"/host", "/play", "/display", "/auth", "/me", "/quizzes", "/quiz-teams", "/games", "/sessions", "/questions", "/slides", "/scoring-rules", "/media", "/themes"} {
 		api.Any(p+"/*path", h)
 	}
 }

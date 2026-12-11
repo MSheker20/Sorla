@@ -22,7 +22,8 @@
     "scoreboard": "Scoreboard",
     "stage_results": "Stage results",
     "unknown": "Unknown state",
-    "paused_badge": "PAUSED"
+    "paused_badge": "PAUSED",
+    "slide_shown": "Slide"
   },
   "controls": {
     "label": "Actions",
@@ -42,7 +43,8 @@
     "finalize": "Finalize stage",
     "skip": "Skip question",
     "reopen": "Reopen timer (30 s)",
-    "abort": "Abort session"
+    "abort": "Abort session",
+    "show_slide": "Show slide"
   },
   "reasons": {
     "offline": "Actions are unavailable while offline.",
@@ -192,7 +194,8 @@
       "reveal": "Answer",
       "between": "Between questions (scoreboard)",
       "stage_results": "Stage results",
-      "stage_end": "Stage close"
+      "stage_end": "Stage close",
+      "slide": "Slide"
     }
   },
   "announce": {
@@ -315,5 +318,11 @@
     "pause": "Pause video",
     "playing": "The video is playing on the display.",
     "paused": "The video is paused."
+  },
+  "slide": {
+    "current": "On screen: slide",
+    "next": "Up next: slide",
+    "image": "Image",
+    "video": "Video"
   }
 }

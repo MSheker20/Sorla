@@ -261,11 +261,38 @@ func schemaExtras() []string {
 		fk("game_sessions", "game_id", "games", "CASCADE"),
 		fk("game_sessions", "stage_id", "game_stages", "CASCADE"),
 		fk("game_sessions", "created_by_host_session", "host_sessions", "SET NULL"),
-		check("game_sessions", "status", inList("status", StatusLobby, StatusQuestionShown, StatusAnswering, StatusPaused,
+		// slide_shown sonradan eklendi: eski geliştirme şemasındaki kısıt yeniden kurulur (üretimde 0005).
+		`DO $$ BEGIN
+IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_game_sessions_status'
+  AND conrelid = 'game_sessions'::regclass AND pg_get_constraintdef(oid) NOT LIKE '%slide_shown%') THEN
+  ALTER TABLE game_sessions DROP CONSTRAINT chk_game_sessions_status;
+END IF;
+END $$`,
+		check("game_sessions", "status", inList("status", StatusLobby, StatusQuestionShown, StatusSlideShown, StatusAnswering, StatusPaused,
 			StatusLocked, StatusRevealed, StatusScoreboard, StatusStageResults, StatusFinished, StatusAborted)),
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintSessionOnePerGame + ` ON game_sessions (game_id) WHERE status NOT IN ('finished','aborted')`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintSessionStageFinished + ` ON game_sessions (stage_id) WHERE status = 'finished'`,
 		`CREATE INDEX IF NOT EXISTS game_sessions_status_idx ON game_sessions (status)`,
+
+		// --- ara slaytlar
+		fk("quiz_slides", "quiz_id", "quizzes", "CASCADE"),
+		fk("quiz_slides", "after_question_id", "questions", "SET NULL"),
+		fk("quiz_slides", "image_asset_id", "media_assets", "RESTRICT"),
+		check("quiz_slides", "video_id", videoIDCheck),
+		check("quiz_slides", "media", "video_id IS NULL OR image_asset_id IS NULL"),
+		check("quiz_slides", "video_range", videoRangeCheck),
+		`CREATE INDEX IF NOT EXISTS quiz_slides_quiz_idx ON quiz_slides (quiz_id)`,
+		fk("game_slides", "game_id", "games", "CASCADE"),
+		fk("game_slides", "stage_id", "game_stages", "CASCADE"),
+		fk("game_slides", "after_game_question_id", "game_questions", "CASCADE"),
+		fk("game_slides", "image_asset_id", "media_assets", "RESTRICT"),
+		check("game_slides", "video_id", videoIDCheck),
+		check("game_slides", "media", "video_id IS NULL OR image_asset_id IS NULL"),
+		check("game_slides", "video_range", videoRangeCheck),
+		`CREATE INDEX IF NOT EXISTS game_slides_stage_idx ON game_slides (stage_id)`,
+		fk("session_slides", "session_id", "game_sessions", "CASCADE"),
+		fk("session_slides", "game_slide_id", "game_slides", "CASCADE"),
+		fk("game_sessions", "current_slide_id", "game_slides", "SET NULL"),
 
 		// --- session_questions
 		fk("session_questions", "session_id", "game_sessions", "CASCADE"),

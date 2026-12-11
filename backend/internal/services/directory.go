@@ -164,6 +164,9 @@ func (g *Game) MediaURLs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]st
 // MediaIDs görünümün soru ve şık medya kimlikleridir (display dışı görünümde ses zaten boştur).
 func (v *PublicView) MediaIDs() []uuid.UUID {
 	var ids []uuid.UUID
+	if v.Slide != nil && v.Slide.ImageAssetID != nil {
+		ids = append(ids, *v.Slide.ImageAssetID)
+	}
 	if v.Question == nil {
 		return ids
 	}
@@ -183,10 +186,16 @@ func (v *PublicView) MediaIDs() []uuid.UUID {
 
 // MediaIDs host görünümünün görsel kimlikleridir; host ses indirmez (S25).
 func (v *HostView) MediaIDs() []uuid.UUID {
+	var ids []uuid.UUID
 	if v.Question != nil && v.Question.ImageAssetID != nil {
-		return []uuid.UUID{*v.Question.ImageAssetID}
+		ids = append(ids, *v.Question.ImageAssetID)
 	}
-	return nil
+	for _, sl := range []*SlideView{v.Slide, v.NextSlide} {
+		if sl != nil && sl.ImageAssetID != nil {
+			ids = append(ids, *sl.ImageAssetID)
+		}
+	}
+	return ids
 }
 
 // SessionGameID oturumun oyununu döner (host kapsam kontrolü; tembel kapanış yapmaz).

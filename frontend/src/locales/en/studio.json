@@ -69,7 +69,8 @@
       "option_count": "Options must be between {{min}} and {{max}}.",
       "one_correct": "Select exactly one correct option.",
       "invalid_video_url": "Enter a valid YouTube link.",
-      "video_range": "Start and end must be valid, and the end must come after the start."
+      "video_range": "Start and end must be valid, and the end must come after the start.",
+      "slide_empty": "Add at least a title, an image or a video."
     },
     "theme": "Theme",
     "theme_default": "Built-in Sorla theme",
@@ -640,5 +641,19 @@
     "save": "Crop and use",
     "export_failed": "The cropped image could not be created or exceeds the size limit.",
     "label": "{{name}} (cropped)"
+  },
+  "slide": {
+    "label": "Slide",
+    "add": "Add slide",
+    "new": "New slide",
+    "edit": "Edit slide",
+    "help": "Shown on screen after the previous question; it does not change question numbers. Needs a title, an image or a video.",
+    "title_in": "Title ({{language}})",
+    "save": "Save slide",
+    "saved": "Slide saved.",
+    "deleted": "Slide deleted.",
+    "delete_confirm": "Delete this slide?",
+    "delete_yes": "Yes, delete",
+    "image": "Image"
   }
 }

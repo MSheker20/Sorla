@@ -79,6 +79,8 @@ type envOpts struct {
 	carry     bool
 	timeLimit int16
 	clock     Clock
+	// slides: ilk etaba bir baş slaytı ve ilk sorunun arkasına iki ara slayt eklenir.
+	slides bool
 }
 
 type env struct {
@@ -93,6 +95,7 @@ type env struct {
 	stages []models.GameStage
 	teams  []models.GameTeam
 	qs     [][]models.GameQuestion
+	slides []models.GameSlide
 	opts   map[uuid.UUID][]models.GameOption // [0] doğru şık
 	host   uuid.UUID
 	sid    uuid.UUID
@@ -157,6 +160,15 @@ func newEnv(t *testing.T, o envOpts) *env {
 			}
 		}
 		e.qs = append(e.qs, qs)
+		if o.slides && i == 0 {
+			first := qs[0].ID
+			for k, after := range []*uuid.UUID{nil, &first, &first} {
+				sl := models.GameSlide{GameID: e.game.ID, StageID: st.ID, AfterGameQuestionID: after, Position: int16(k),
+					SlideContent: models.SlideContent{Title: models.LocalizedText{"tr": fmt.Sprintf("Slayt %d", k)}}}
+				e.create(&sl)
+				e.slides = append(e.slides, sl)
+			}
+		}
 	}
 	if o.advance != nil && o.stages == 1 {
 		require.NoError(t, e.db.Model(&models.GameStage{}).Where("id = ?", e.stages[0].ID).Update("advance_count", *o.advance).Error)
@@ -259,6 +271,7 @@ var statusPaths = map[string][]string{
 	models.StatusStageResults:  {ActionShowQuestion, ActionStartTimer, ActionClose, ActionReveal, ActionEndStage},
 	models.StatusFinished:      {ActionShowQuestion, ActionStartTimer, ActionClose, ActionReveal, ActionEndStage, ActionFinalize},
 	models.StatusAborted:       {ActionAbort},
+	models.StatusSlideShown:    {ActionShowQuestion, ActionStartTimer, ActionClose, ActionReveal, ActionShowSlide},
 }
 
 // driveTo yeni açılmış oturumu verilen duruma getirir.

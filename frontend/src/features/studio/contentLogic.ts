@@ -1,4 +1,4 @@
-import type { AnswerMode, ImageLayout, Locale, Question, QuestionInput, QuizTeam, StagePlanInput, TeamInput, TeamPatchInput } from '@/api/types'
+import type { AnswerMode, ImageLayout, Locale, Question, QuestionInput, QuizSlide, QuizTeam, SlideInput, StagePlanInput, TeamInput, TeamPatchInput } from '@/api/types'
 import { TEAM_SHAPES } from '@/components/team/shapes'
 
 import { pick, runeCount } from './studioLogic'
@@ -32,6 +32,7 @@ export type FieldCode =
   | 'one_correct'
   | 'invalid_video_url'
   | 'video_range'
+  | 'slide_empty'
 /** Alan yolu → hata kodu (`studio:form.error.<kod>`). */
 export type Errors = Record<string, FieldCode>
 
@@ -309,10 +310,7 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
     audioAssetId: q.audio_asset_id,
     imageAssetId: q.image_asset_id,
     imageLayout: q.image_layout,
-    videoUrl: q.video_id === null ? '' : `https://youtu.be/${q.video_id}`,
-    videoStart: formatSeconds(q.video_start_sec),
-    videoEnd: formatSeconds(q.video_end_sec),
-    videoAutoplay: q.video_autoplay,
+    ...videoValues(q),
   }
 }
 
@@ -330,14 +328,54 @@ export function validateQuestion(v: QuestionFormValues, locales: readonly Locale
   const pts = toInt(v.points)
   if (pts === null) errors.points = 'not_integer'
   else if (pts < POINTS_MIN || pts > POINTS_MAX) errors.points = 'out_of_range'
-  if (v.videoUrl.trim() !== '') {
-    if (parseYouTubeId(v.videoUrl) === null) errors.video = 'invalid_video_url'
-    const start = parseSeconds(v.videoStart)
-    const end = parseSeconds(v.videoEnd)
-    const bad = (n: number | null, min: number): boolean => n !== null && (Number.isNaN(n) || n < min || n > VIDEO_MAX_SEC)
-    if (bad(start, 0) || bad(end, 1) || (start !== null && end !== null && end <= start)) errors.video_range = 'video_range'
-  }
+  videoErrors(errors, v)
   return errors
+}
+
+/** Video alanları (soru ve ara slaytta ortak). */
+export type VideoValues = Pick<QuestionFormValues, 'videoUrl' | 'videoStart' | 'videoEnd' | 'videoAutoplay'>
+
+function videoErrors(errors: Errors, v: VideoValues): void {
+  if (v.videoUrl.trim() === '') return
+  if (parseYouTubeId(v.videoUrl) === null) errors.video = 'invalid_video_url'
+  const start = parseSeconds(v.videoStart)
+  const end = parseSeconds(v.videoEnd)
+  const bad = (n: number | null, min: number): boolean => n !== null && (Number.isNaN(n) || n < min || n > VIDEO_MAX_SEC)
+  if (bad(start, 0) || bad(end, 1) || (start !== null && end !== null && end <= start)) errors.video_range = 'video_range'
+}
+
+function videoValues(x: { video_id: string | null; video_start_sec: number | null; video_end_sec: number | null; video_autoplay: boolean }): VideoValues {
+  return {
+    videoUrl: x.video_id === null ? '' : `https://youtu.be/${x.video_id}`,
+    videoStart: formatSeconds(x.video_start_sec),
+    videoEnd: formatSeconds(x.video_end_sec),
+    videoAutoplay: x.video_autoplay,
+  }
+}
+
+export const MAX_SLIDE_TITLE = 120
+
+export interface SlideFormValues extends VideoValues {
+  title: Record<string, string>
+  imageAssetId: string | null
+}
+
+export function slideValues(s: QuizSlide | undefined): SlideFormValues {
+  if (s === undefined) return { title: {}, imageAssetId: null, videoUrl: '', videoStart: '', videoEnd: '', videoAutoplay: false }
+  return { title: { ...s.title }, imageAssetId: s.image_asset_id, ...videoValues(s) }
+}
+
+/** Başlık isteğe bağlı; başlık, görsel ya da videodan biri gerekir (sunucu: slide_empty). */
+export function validateSlide(v: SlideFormValues, locales: readonly Locale[], def: Locale): Errors {
+  const errors: Errors = {}
+  textErrors(errors, 'title', v.title, locales, def, MAX_SLIDE_TITLE, false)
+  videoErrors(errors, v)
+  if (Object.keys(pick(v.title, locales)).length === 0 && v.imageAssetId === null && v.videoUrl.trim() === '') errors.slide = 'slide_empty'
+  return errors
+}
+
+export function slidePayload(v: SlideFormValues, locales: readonly Locale[], afterQuestionId: string | null): SlideInput {
+  return { after_question_id: afterQuestionId, title: pick(v.title, locales), image_asset_id: v.imageAssetId, ...videoPayload(v) }
 }
 
 /**
@@ -369,7 +407,7 @@ export function questionPayload(v: QuestionFormValues, locales: readonly Locale[
   }
 }
 
-function videoPayload(v: QuestionFormValues): Pick<QuestionInput, 'video_url' | 'video_start_sec' | 'video_end_sec' | 'video_autoplay'> {
+function videoPayload(v: VideoValues): Pick<SlideInput, 'video_url' | 'video_start_sec' | 'video_end_sec' | 'video_autoplay'> {
   const raw = v.videoUrl.trim()
   if (raw === '') return { video_url: '', video_start_sec: null, video_end_sec: null, video_autoplay: false }
   const num = (s: string): number | null => {

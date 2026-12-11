@@ -737,6 +737,17 @@ func (s *Studio) openGameTx(r *repository.Repo, quizID uuid.UUID, in OpenGameInp
 	if err := repository.CreateRows(r, gos); err != nil {
 		return nil, nil, err
 	}
+	slides, err := r.ListQuizSlides(quiz.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	byQuestion := make(map[uuid.UUID]models.GameQuestion, len(gqs))
+	for _, gq := range gqs {
+		byQuestion[*gq.SourceQuestionID] = gq
+	}
+	if err := repository.CreateRows(r, copyGameSlides(slides, g.ID, stages[0].ID, byQuestion, now)); err != nil {
+		return nil, nil, err
+	}
 	if err := repository.CreateRows(r, gts); err != nil {
 		return nil, nil, err
 	}

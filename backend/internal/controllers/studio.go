@@ -58,6 +58,11 @@ func registerStudio(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.HandlerF
 	add(http.MethodDelete, "/questions/:id", s.deleteQuestion)
 	add(http.MethodPost, "/questions/:id/duplicate", s.duplicateQuestion)
 
+	add(http.MethodGet, "/quizzes/:id/slides", s.listSlides)
+	add(http.MethodPost, "/quizzes/:id/slides", s.createSlide)
+	add(http.MethodPut, "/slides/:id", s.updateSlide)
+	add(http.MethodDelete, "/slides/:id", s.deleteSlide)
+
 	s.registerThemes(add)
 
 	registerStudioIO(g, reg, d, lim)
@@ -596,4 +601,67 @@ func (s *studioController) duplicateQuestion(c *gin.Context) {
 		return
 	}
 	Respond(c, http.StatusCreated, toQuestionDTO(*v))
+}
+
+func (s *studioController) listSlides(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	vs, err := s.d.Studio.ListSlides(c.Request.Context(), id)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	out := make([]slideDTO, len(vs))
+	for i, v := range vs {
+		out[i] = toSlideDTO(v)
+	}
+	Respond(c, http.StatusOK, out)
+}
+
+func (s *studioController) createSlide(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	var body services.SlideInput
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	v, err := s.d.Studio.CreateSlide(c.Request.Context(), id, body)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusCreated, toSlideDTO(*v))
+}
+
+func (s *studioController) updateSlide(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	var body services.SlideInput
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	v, err := s.d.Studio.UpdateSlide(c.Request.Context(), id, body)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, toSlideDTO(*v))
+}
+
+func (s *studioController) deleteSlide(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	if err := s.d.Studio.DeleteSlide(c.Request.Context(), id); err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{})
 }

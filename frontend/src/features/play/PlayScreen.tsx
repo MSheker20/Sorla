@@ -92,6 +92,12 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
         <WaitingMark state={state} />
       </Message>
     )
+  } else if (status === 'slide_shown') {
+    body = (
+      <Message title={t('waiting.slide')}>
+        <WaitingMark state={state} />
+      </Message>
+    )
   } else if (status === 'scoreboard') {
     body = (
       <>

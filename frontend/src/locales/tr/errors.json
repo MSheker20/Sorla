@@ -112,5 +112,8 @@
   "theme_read_only": "Hazır temalar düzenlenemez ve silinemez.",
   "invalid_video_url": "Geçerli bir YouTube adresi girin.",
   "video_with_image": "Bir soruda görsel ve video birlikte olamaz.",
-  "no_video": "Bu soruda video yok."
+  "no_video": "Bu soruda video yok.",
+  "slide_empty": "Ara slayta başlık, görsel ya da video ekleyin.",
+  "slide_limit": "Bu quiz için ara slayt sınırına ulaşıldı.",
+  "no_slides_left": "Gösterilecek ara slayt kalmadı."
 }

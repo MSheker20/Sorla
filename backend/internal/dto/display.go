@@ -65,6 +65,14 @@ type DisplayVideo struct {
 	Playing  bool   `json:"playing"`
 }
 
+// DisplaySlide ekrandaki ara slayt (slide_shown): isteğe bağlı başlık ve görsel ya da video.
+type DisplaySlide struct {
+	ID       uuid.UUID     `json:"id"`
+	Title    *Text         `json:"title,omitempty"`
+	ImageURL string        `json:"image_url,omitempty"`
+	Video    *DisplayVideo `json:"video,omitempty"`
+}
+
 // DisplayTeam display grup satırı. İşaretçi alanlar yalnızca izinli durumlarda dolar:
 // Connected (lobby), Answered (answering/paused/locked/revealed), OptionID ve QuestionDelta (revealed
 // ya da son sorunun puanı için scoreboard/stage_results/finished).
@@ -91,6 +99,7 @@ type DisplayState struct {
 	Join         *DisplayJoin     `json:"join,omitempty"`
 	Stage        *DisplayStage    `json:"stage,omitempty"`
 	Question     *DisplayQuestion `json:"question,omitempty"`
+	Slide        *DisplaySlide    `json:"slide,omitempty"`
 	Teams        []DisplayTeam    `json:"teams"`
 	OptionCounts map[string]int   `json:"option_counts,omitempty"`
 	Theme        *Theme           `json:"theme,omitempty"`
@@ -175,6 +184,17 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 		for id, n := range v.OptionCounts {
 			st.OptionCounts[id.String()] = n
 		}
+	}
+	if sl := v.Slide; sl != nil {
+		ds := &DisplaySlide{ID: sl.ID, ImageURL: mediaURL(in.Media, sl.ImageAssetID)}
+		if len(sl.Title) > 0 {
+			t := ResolveText(sl.Title, v.ContentLocale, in.Dir.DefaultLocale)
+			ds.Title = &t
+		}
+		if sl.Video != nil {
+			ds.Video = &DisplayVideo{ID: sl.Video.ID, StartSec: sl.Video.StartSec, EndSec: sl.Video.EndSec, Playing: sl.Video.Playing}
+		}
+		st.Slide = ds
 	}
 	if v.Question == nil {
 		return st

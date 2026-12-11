@@ -33,6 +33,7 @@ import { MediaPicker } from './MediaParts'
 import { createQuestion, invalidateContent, studioKeys, updateQuestion } from './studioApi'
 import { ANSWER_MODES } from './studioLogic'
 import { btnSecondary, errorCls, helpCls, inputCls, labelCls } from './ui'
+import { VideoFields } from './VideoFields'
 
 const AUTOSAVE_MS = 800
 const PILL = 'inline-flex min-h-11 items-center rounded-pill border-(length:--bw-2) border-ink px-4 text-sm font-semibold'
@@ -303,84 +304,13 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
             )}
             {values.imageAssetId === null && (
               <div className="flex flex-col gap-2">
-                <label htmlFor={`${uid}-video`} className={labelCls}>
-                  {t('question.video')}
-                </label>
-                <input
-                  id={`${uid}-video`}
-                  type="url"
-                  inputMode="url"
-                  placeholder="https://youtu.be/…"
-                  className={inputCls}
-                  value={values.videoUrl}
-                  aria-invalid={shown.video !== undefined}
-                  aria-describedby={`${uid}-video-msg`}
-                  onChange={(e) => {
-                    patch({ videoUrl: e.target.value })
+                <VideoFields
+                  values={values}
+                  errors={shown}
+                  onChange={(p) => {
+                    patch(p)
                   }}
                 />
-                <p id={`${uid}-video-msg`} className={shown.video !== undefined ? errorCls : helpCls}>
-                  {shown.video !== undefined ? t('form.error.invalid_video_url') : t('question.video_help')}
-                </p>
-                {hasVideo && (
-                  <>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="flex flex-col gap-1">
-                        <label htmlFor={`${uid}-vstart`} className={labelCls}>
-                          {t('question.video_start')}
-                        </label>
-                        <input
-                          id={`${uid}-vstart`}
-                          type="text"
-                          inputMode="numeric"
-                          placeholder="0:00"
-                          className={inputCls}
-                          value={values.videoStart}
-                          aria-invalid={shown.video_range !== undefined}
-                          aria-describedby={`${uid}-vrange-msg`}
-                          onChange={(e) => {
-                            patch({ videoStart: e.target.value })
-                          }}
-                        />
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <label htmlFor={`${uid}-vend`} className={labelCls}>
-                          {t('question.video_end')}
-                        </label>
-                        <input
-                          id={`${uid}-vend`}
-                          type="text"
-                          inputMode="numeric"
-                          placeholder={t('question.video_end_placeholder')}
-                          className={inputCls}
-                          value={values.videoEnd}
-                          aria-invalid={shown.video_range !== undefined}
-                          aria-describedby={`${uid}-vrange-msg`}
-                          onChange={(e) => {
-                            patch({ videoEnd: e.target.value })
-                          }}
-                        />
-                      </div>
-                    </div>
-                    <p id={`${uid}-vrange-msg`} className={shown.video_range !== undefined ? errorCls : helpCls}>
-                      {shown.video_range !== undefined ? t('form.error.video_range') : t('question.video_range_help')}
-                    </p>
-                    <label htmlFor={`${uid}-vplay`} className={labelCls}>
-                      {t('question.video_playback')}
-                    </label>
-                    <select
-                      id={`${uid}-vplay`}
-                      className={inputCls}
-                      value={values.videoAutoplay ? 'auto' : 'host'}
-                      onChange={(e) => {
-                        patch({ videoAutoplay: e.target.value === 'auto' })
-                      }}
-                    >
-                      <option value="host">{t('question.video_playback_host')}</option>
-                      <option value="auto">{t('question.video_playback_auto')}</option>
-                    </select>
-                  </>
-                )}
               </div>
             )}
             {(values.imageAssetId !== null || hasVideo) && (

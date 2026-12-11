@@ -24,6 +24,7 @@ import { Aborted, HostWaitingChip, OfflineBanner } from './Notices'
 import { Podium } from './Podium'
 import { QuestionIntro } from './QuestionIntro'
 import { QuestionStage } from './QuestionStage'
+import { SlideStage } from './SlideStage'
 import { TopBar } from './TopBar'
 import { useDelayedFlag } from './useDelayedFlag'
 import { useThemeSounds } from './useThemeSounds'
@@ -163,6 +164,7 @@ function DisplayScene({
             enterDelayMs={enterDelayMs}
           />
         )}
+        {view === 'slide' && state.slide !== undefined && <SlideStage slide={state.slide} />}
         {view === 'scores' && isScoreStatus(status) && (
           <ScoresView status={status} state={state} rankBefore={baseline.ranks} stage={stage} />
         )}

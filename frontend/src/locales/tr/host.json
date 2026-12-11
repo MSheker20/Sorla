@@ -22,7 +22,8 @@
     "scoreboard": "Puan tablosu",
     "stage_results": "Etap sonucu",
     "unknown": "Bilinmeyen durum",
-    "paused_badge": "DURAKLATILDI"
+    "paused_badge": "DURAKLATILDI",
+    "slide_shown": "Ara slayt"
   },
   "controls": {
     "label": "Eylemler",
@@ -42,7 +43,8 @@
     "finalize": "Etabı kesinleştir",
     "skip": "Soruyu atla",
     "reopen": "Süreyi yeniden aç (30 sn)",
-    "abort": "Oturumu iptal et"
+    "abort": "Oturumu iptal et",
+    "show_slide": "Ara slaytı göster"
   },
   "reasons": {
     "offline": "Bağlantı yokken işlem yapılamaz.",
@@ -192,7 +194,8 @@
       "reveal": "Cevap",
       "between": "Soru arası (puan tablosu)",
       "stage_results": "Etap sonucu",
-      "stage_end": "Etap kapanışı"
+      "stage_end": "Etap kapanışı",
+      "slide": "Ara slayt"
     }
   },
   "announce": {
@@ -315,5 +318,11 @@
     "pause": "Videoyu durdur",
     "playing": "Video ekranda oynuyor.",
     "paused": "Video duruyor."
+  },
+  "slide": {
+    "current": "Ekranda: ara slayt",
+    "next": "Sıradaki: ara slayt",
+    "image": "Görsel",
+    "video": "Video"
   }
 }

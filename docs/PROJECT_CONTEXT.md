@@ -331,6 +331,21 @@ Etaplar oyuna aittir. Açık giriş modunda oyunun tek etabı vardır; çok etap
 
 - Kopya, `Question.position` sırasıyla etap planının dilimlerine dağıtılır (§3.5).
 
+#### 3.8a `QuizSlide`, `GameSlide`, `SessionSlide` (ara slayt)
+
+Sorular arasında display'de gösterilen, cevap ve puan içermeyen içerik. Soru numarasını ve "Soru N / M" sayacını etkilemez.
+
+| Alan | Tip | Kısıt / not |
+|---|---|---|
+| `quiz_id` / (`game_id`, `stage_id`) | UUID | quiz silinince CASCADE; oyun kopyası etabına bağlıdır |
+| `after_question_id` / `after_game_question_id` | UUID | NULL: ilk sorudan (etabın başından) önce. Quiz'de soru silinirse slaytlar servis tarafından önceki sorunun (yoksa başın) grubunun sonuna taşınır; FK `SET NULL` yalnız güvenlik ağıdır |
+| `position` | SMALLINT | aynı sorunun arkasındaki slaytların sırası (0'dan) |
+| `title` | JSONB `LocalizedText` | isteğe bağlı, dil başına en çok 120 karakter |
+| `image_asset_id` | UUID | NULL; FK → `media_assets` RESTRICT, tür `image` |
+| `video_id`, `video_start_sec`, `video_end_sec`, `video_autoplay` | | soru videosuyla aynı kurallar (§3.8); görselle birlikte olamaz (CHECK) |
+
+Başlık, görsel ya da videodan en az biri gerekir (400 `slide_empty`); quiz başına en çok 100 slayt (409 `slide_limit`). Oyun açılışında slaytlar bağlı oldukları sorunun kopyasının etabına dondurulur; baştaki slaytlar ilk etabın başına gider. `session_slides (session_id, game_slide_id, shown_at)` oturumda gösterilen slaytları tutar.
+
 ### 3.9 `Option` ve `GameOption` (şık)
 
 **`Option`** (içerik):
@@ -383,10 +398,11 @@ Bir oyun etabının bir canlı oynanışıdır. Oyun durumunun tek kaynağıdır
 | `status` | VARCHAR(16) | NOT NULL DEFAULT `lobby`; CHECK ∈ (`lobby`,`question_shown`,`answering`,`paused`,`locked`,`revealed`,`scoreboard`,`stage_results`,`finished`,`aborted`) |
 | `version` | BIGINT | NOT NULL DEFAULT 1; **yalnızca host'un iyimser kilidi** için. Durum geçişlerinde (sistem geçişi `system_deadline` dahil), ayar/içerik eylemlerinde (`add_time`, `set_locale`, `set_players_enabled`, `set_video_playing`, `void_question`, `rekey`) ve puan olayı yazan her işlemde (reveal puanlaması, `manual`, `reversal`, `carry_in`) +1. **Cevap kabulü ve host cevap girişi/override/silme `version`'ı artırmaz** (aksi halde cevaplar akarken host'un eylemleri sürekli `version_conflict` alırdı). |
 | `rev` | BIGINT | NOT NULL DEFAULT 1; SSE olay kimliği ve durum anlık görüntüsünün tazeliği. **Her** başarılı değişiklikte +1 (geçişler `version` ile birlikte `rev`'i de artırır; cevap kabulü yalnızca `rev`'i artırır). Cevap yolunda `FOR SHARE` kilit yükseltmesi (deadlock) yüzünden artış, cevap transaction'ı commit edildikten sonra ayrı ve atomik bir `UPDATE … SET rev = rev + 1` ile yapılır. |
-| `current_sq_id` | UUID | NULL; FK → `session_questions.id`; gösterilen/oynanan soru |
+| `current_sq_id` | UUID | NULL; FK → `session_questions.id`; gösterilen/oynanan soru (ara slayt sırasında son gösterilen soruda kalır) |
+| `current_slide_id` | UUID | NULL; FK → `game_slides.id` SET NULL; yalnız `slide_shown` iken dolu, başka duruma geçişte temizlenir |
 | `content_locale` | VARCHAR(5) | NOT NULL; açılışta oyunun `default_locale`'ı; host değiştirebilir |
 | `players_enabled` | BOOLEAN | NOT NULL; açılışta oyundan kopyalanır; host soru dışı durumlarda değiştirebilir |
-| `video_playing` | BOOLEAN | NOT NULL DEFAULT false; geçerli sorunun videosu display'de oynuyor mu. `show_question` bunu sorunun `video_autoplay` değerine (videosuz soruda false) kurar; host `set_video_playing` ile değiştirir |
+| `video_playing` | BOOLEAN | NOT NULL DEFAULT false; ekrandaki sorunun ya da ara slaydın videosu display'de oynuyor mu. `show_question`/`show_slide` bunu öğenin `video_autoplay` değerine (videosuzda false) kurar; host `set_video_playing` ile değiştirir |
 | `answers_open_at` | TIMESTAMPTZ | NULL; geçerli sorunun pencere açılışı (sunucu saati) |
 | `deadline_at` | TIMESTAMPTZ | NULL; geçerli pencerenin kapanışı |
 | `paused_remaining_ms` | INTEGER | NULL; yalnızca `paused` iken dolu |
@@ -596,6 +612,7 @@ Quiz ──< Question ──< Option                     (içerik)
 |---|---|---|---|
 | `lobby` | Oturum açık, gruplar bağlanıyor | Gruplar ve bağlantı durumları, katılım talimatı | Yok |
 | `question_shown` | Soru ve şıklar görünür, süre başlamadı | Soru, şıklar, sorunun sesi çalınabilir | Yok |
+| `slide_shown` | Sorular arasında ara slayt (§3.8a) ekranda | Slayt başlığı ve görseli/videosu; soru içeriği yok | Yok |
 | `answering` | Pencere açık, geri sayım işliyor | Geri sayım, hangi grup cevapladı (şıksız) | `player` (mod izin veriyorsa, son tarihe kadar) ve `host` |
 | `paused` | Pencere donduruldu | "Duraklatıldı", kalan süre sabit | Yalnızca `host` |
 | `locked` | Pencere kapandı, cevap açılmadı | "Süre doldu", kim cevapladı | Yalnızca `host` (geç yazım) |
@@ -652,7 +669,8 @@ Tüm host eylemleri `POST /api/v1/host/game/:sessionId/actions/:action` ile yap�
 | Eylem | Kaynak durum(lar) | Hedef | Tetikleyen | Ön koşul / yan etki |
 |---|---|---|---|---|
 | `create_session` | — | `lobby` | sistem (oyun açılışı), host | İlk etabın oturumu oyun açılışında (`POST /quizzes/:id/games`, §3.3) aynı transaction'da açılır. Sonraki etaplar ve `abort` sonrası yeniden açma: `POST /host/game/sessions {stage_id}`. Oyun `open`; etap `pending`; önceki etap (varsa) `completed`; açık oturum yok; hazır grup modunda etapta ≥ 2 `active` grup (409 `not_enough_teams`; açık girişte lobide 0 grupla açılır, gruplar katıldıkça eklenir). Etap → `live`. |
-| `show_question` | `lobby`, `revealed`, `scoreboard` | `question_shown` | host | Parametre `question_id` isteğe bağlı; yoksa etapta `position` sırasıyla henüz `SessionQuestion`'ı olmayan ilk soru, o da yoksa ilk `skipped` soru. Açık girişte etapta `active` grup yoksa 409 `not_enough_teams`. Hiç soru kalmadıysa 409 `no_questions_left`. `SessionQuestion` oluşturulur (`status = shown`, `answer_mode`, `points`, `correct_option_id`, `scoring_rule` dondurulur). |
+| `show_slide` | `lobby`, `revealed`, `scoreboard`, `slide_shown` | `slide_shown` | host | Parametre `slide_id` isteğe bağlı (etaptaki herhangi bir slayt, yeniden gösterim dahil); yoksa son gösterilen sorunun (hiç soru gösterilmediyse etabın başının) arkasındaki ilk gösterilmemiş slayt, o da yoksa 409 `no_slides_left`. `current_slide_id` kurulur, `current_sq_id` değişmez; `video_playing` slaydın `video_autoplay` değerine kurulur. Host görünümündeki `next_slide` bu varsayılanı gösterir; arayüz "İleri"de önce slaytı açar. |
+| `show_question` | `lobby`, `revealed`, `scoreboard`, `slide_shown` | `question_shown` | host | Parametre `question_id` isteğe bağlı; yoksa etapta `position` sırasıyla henüz `SessionQuestion`'ı olmayan ilk soru, o da yoksa ilk `skipped` soru. Açık girişte etapta `active` grup yoksa 409 `not_enough_teams`. Hiç soru kalmadıysa 409 `no_questions_left`. `SessionQuestion` oluşturulur (`status = shown`, `answer_mode`, `points`, `correct_option_id`, `scoring_rule` dondurulur). |
 | `start_timer` | `question_shown` | `answering` | host | `answers_open_at = now`, `deadline_at = now + time_limit_sec`; `sq.first_opened_at` boşsa `now`; `sq.status = answering`. Sistem zamanlayıcısı kurulur. |
 | `pause` | `answering` | `paused` | host | `paused_remaining_ms = max(0, deadline_at - now)`; `deadline_at = NULL`. Kalan < 500 ms ise 409 `too_late_to_pause`. |
 | `resume` | `paused` | `answering` | host | `deadline_at = now + paused_remaining_ms`; `paused_remaining_ms = NULL`. |
@@ -665,10 +683,10 @@ Tüm host eylemleri `POST /api/v1/host/game/:sessionId/actions/:action` ile yap�
 | `skip` | `question_shown`, `answering`, `paused`, `locked` | `scoreboard` | host | `sq.status = skipped`; varsa geçerli cevapların hepsi `voided_at = now`, `void_reason = 'question_skipped'`. Puan olayı yoktur (henüz puanlanmadı). Display bu soruda doğru cevabı **göstermez**. |
 | `void_question` | `revealed`, `scoreboard`, `stage_results` | aynı | host | Parametre `sq_id` (oturumdaki revealed bir soru), `reason`. O sorunun geri alınmamış tüm `answer` olayları için `reversal` olayı yazılır; `sq.status = voided`. Durum değişmez, `version` artar. |
 | `rekey` | `revealed`, `scoreboard`, `stage_results` | aynı | host | Parametre `sq_id`, `correct_option_id` (aynı soruya ait, mevcut doğru şıktan farklı), `reason`. Sorunun geri alınmamış `answer` olayları geri alınır, `sq.correct_option_id` güncellenir, `scoring_generation += 1`, kural yeniden çalıştırılır. Oyun kopyasındaki `GameOption.is_correct` aynı transaction'da güncellenir; quiz'deki `Option` değişmez (karar S39). |
-| `set_locale` | `lobby`, `question_shown`, `revealed`, `scoreboard`, `stage_results` | aynı | host | Parametre `locale` ∈ `content_locales`. `answering`/`paused`/`locked` iken 409 `not_allowed_during_answering`. |
-| `set_players_enabled` | `lobby`, `revealed`, `scoreboard` | aynı | host | Parametre `enabled`. Sonraki gösterilen sorudan itibaren etkili. |
-| `set_video_playing` | `question_shown`, `answering`, `paused`, `locked`, `revealed` | aynı | host | Parametre `playing`. Geçerli sorunun videosunu display'de oynatır/durdurur; videosuz soruda 409 `no_video`. Süreyi etkilemez. |
-| `end_stage` | `revealed`, `scoreboard` | `stage_results` | host | Gösterilmemiş sorular olduğu gibi kalır (oynanmadı). Sıralama hesaplanır ve yanıtta döner (§6.6). En az bir `revealed` soru yoksa 409 `no_scored_questions`. |
+| `set_locale` | `lobby`, `question_shown`, `slide_shown`, `revealed`, `scoreboard`, `stage_results` | aynı | host | Parametre `locale` ∈ `content_locales`. `answering`/`paused`/`locked` iken 409 `not_allowed_during_answering`. |
+| `set_players_enabled` | `lobby`, `slide_shown`, `revealed`, `scoreboard` | aynı | host | Parametre `enabled`. Sonraki gösterilen sorudan itibaren etkili. |
+| `set_video_playing` | `question_shown`, `slide_shown`, `answering`, `paused`, `locked`, `revealed` | aynı | host | Parametre `playing`. Ekrandaki ara slaydın (`slide_shown`) ya da geçerli sorunun videosunu display'de oynatır/durdurur; videosuz soruda 409 `no_video`. Süreyi etkilemez. |
+| `end_stage` | `revealed`, `scoreboard`, `slide_shown` | `stage_results` | host | Gösterilmemiş sorular olduğu gibi kalır (oynanmadı). Sıralama hesaplanır ve yanıtta döner (§6.6). En az bir `revealed` soru yoksa 409 `no_scored_questions`. |
 | `reopen_stage` | `stage_results` | `scoreboard` | host | Yanlışlıkla bitirmeyi geri alır; `tie_resolution` temizlenir. |
 | `finalize` | `stage_results` | `finished` | host | Kesme noktasında çözülmemiş eşitlik varsa `tie_resolution` parametresi zorunludur (§6.6), yoksa 409 `tie_unresolved`. `StageTeam.status/final_rank` yazılır; etap → `completed`; ilerleyen gruplar sonraki etabın `StageTeam`'ine eklenir; `carry_points` ise `carry_in` olayları sonraki etabın oturumu açılınca yazılır (§6.5). Son etapsa oyun → `finished` (`finished_at = now`, `pin = NULL`). |
 | `abort` | sonlu olmayan her durum | `aborted` | host, admin | Gövdede `{"confirm": "ABORT"}`. Etap → `pending` (oturum yeniden açılabilir); oturumun puan olayları kalır ama hiçbir sıralamaya katılmaz. Tüm player cihazları geçerliliğini korur. |
@@ -770,6 +788,7 @@ Gösterim: ✔ = döner, ✘ = anahtar yok, "kendi" = yalnızca isteyen grubunki
 | Soru sırası (`ordinal`) ve etaptaki toplam soru sayısı | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Geçerli soru metni, metin/pasajı (`passage`) ve görseli (`image_url`) | ✘ | ✔ | ✔ | ✘ | ✘ | ✘ | ✔ |
 | Geçerli sorunun videosu (`video`: YouTube kimliği, aralık, `playing`) | ✘ | ✔ | ✔ | ✘ | ✘ | ✘ | ✔ |
+| Ekrandaki ara slayt (`slide`: başlık, görsel, video) | ✘ | ✘ | ✘ | ✘ (yalnız `slide_shown`'da ✔) | ✘ | ✘ | ✔ (+ sıradaki slayt `next_slide`) |
 | Şıkların `id` ve harfi (`label`) | ✘ | ✔ | ✔ | ✘ | ✔ (`players_enabled` ise) | ✔ | ✔ |
 | Şık metni | ✘ | ✔ | ✔ | ✘ | ✘ | ✘ | ✔ |
 | Soru ve şık ses URL'leri (`audio_url`), temanın `sound_*` varlık URL'leri | ✘ (tema sesleri ✔) | ✔ | ✔ | ✘ (tema sesleri ✔) | ✘ | ✘ | ✘ |
@@ -1081,6 +1100,10 @@ Oyun grupları ve etap grupları (oyun, host; host token'ı yalnızca kendi oyun
 | DELETE | `/questions/:id` | admin | → `{}`; konumlar sıkıştırılır | 404 |
 | PUT | `/quizzes/:id/questions/order` | admin | `{question_ids}` (tam liste; soru şeritlerinin sürükle-bırak sırası) → questions | 400 `order_mismatch` |
 | POST | `/questions/:id/duplicate` | admin | → question, 201; yeni kimliklerle aslının hemen arkasına | 409 `question_limit` |
+| GET | `/quizzes/:id/slides` | admin | → `[slide]` (§3.8a) | 404 |
+| POST | `/quizzes/:id/slides` | admin | `{after_question_id, position?, title?, image_asset_id?, video_url?, video_start_sec?, video_end_sec?, video_autoplay?}` → slide, 201 (`position` yoksa grubun sonuna) | 400 `slide_empty`, 400 `invalid_video_url`, 400 `video_with_image`, 400 `asset_kind_mismatch`, 400 `validation_failed` (başka quiz'in sorusu), 409 `slide_limit` |
+| PUT | `/slides/:id` | admin | POST gövdesiyle tam değiştirme → slide | 400 (POST ile aynı), 404 |
+| DELETE | `/slides/:id` | admin | → `{}` | 404 |
 
 Sorular her zaman düzenlenebilir ve silinebilir; açık ya da geçmiş oyunlar kendi kopyalarını oynatır (§3.8). Soru editörü her alan değişikliğinde değil, açık kayıtla ya da soru değiştirilirken (şerit seçimi) `PUT` gönderir (DESIGN.md §5.4).
 

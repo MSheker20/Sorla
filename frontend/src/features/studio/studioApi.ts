@@ -20,6 +20,8 @@ import type {
   OpenGameInput,
   OpenGameResult,
   Question,
+  QuizSlide,
+  SlideInput,
   QuestionInput,
   Quiz,
   QuizInput,
@@ -48,6 +50,7 @@ export const studioKeys = {
   scoringRules: () => ['studio', 'scoring-rules'] as const,
   teams: (quizId: string) => ['studio', 'teams', quizId] as const,
   questions: (quizId: string) => ['studio', 'questions', quizId] as const,
+  slides: (quizId: string) => ['studio', 'slides', quizId] as const,
   media: () => ['studio', 'media'] as const,
   mediaList: (kind: MediaKind | '') => ['studio', 'media', 'list', kind] as const,
   themes: () => ['studio', 'themes'] as const,
@@ -214,6 +217,22 @@ export function rotateTeamCode(id: string): Promise<{ join_code: string }> {
 }
 
 // ---- Soru (PC §8.5) ----
+
+export function listSlides(quizId: string): Promise<QuizSlide[]> {
+  return apiRequest<QuizSlide[]>(`/quizzes/${enc(quizId)}/slides`, { auth: 'admin' })
+}
+
+export function createSlide(quizId: string, input: SlideInput): Promise<QuizSlide> {
+  return apiRequest<QuizSlide>(`/quizzes/${enc(quizId)}/slides`, { method: 'POST', auth: 'admin', body: input })
+}
+
+export function updateSlide(id: string, input: SlideInput): Promise<QuizSlide> {
+  return apiRequest<QuizSlide>(`/slides/${enc(id)}`, { method: 'PUT', auth: 'admin', body: input })
+}
+
+export function deleteSlide(id: string): Promise<Empty> {
+  return apiRequest<Empty>(`/slides/${enc(id)}`, { method: 'DELETE', auth: 'admin' })
+}
 
 export function listQuestions(quizId: string): Promise<Question[]> {
   return apiRequest<Question[]>(`/quizzes/${enc(quizId)}/questions`, { auth: 'admin' })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { availableControls, formatClock, pickText } from './hostLogic'
+import { availableControls, formatClock, pickText, shortcutFor } from './hostLogic'
 import { makeState } from './hostFixtures'
 
 const ids = (status: string, withNext = true): string[] => {
@@ -55,5 +55,20 @@ describe('pickText varsayılan dil sırası', () => {
   it('istenen dil boşsa sıradaki dolu dilden alır', () => {
     expect(pickText({ tr: '', en: 'Hello', de: 'Hallo' }, ['tr', 'en'])).toBe('Hello')
     expect(pickText({ tr: '', en: 'Hello' }, ['en', 'tr'])).toBe('Hello')
+  })
+})
+
+describe('ara slayt', () => {
+  const next_slide = { id: 'sl', title: { tr: 'Ara' } }
+  const slideIds = (status: string): string[] => availableControls(makeState(status, { next_slide })).map((c) => c.id)
+  it('sıradaki slayt varsa İleri önce slaytı açar, soruya geçiş atlama olarak kalır', () => {
+    expect(slideIds('lobby')).toEqual(['show_slide', 'show_question', 'abort'])
+    expect(slideIds('revealed')).toEqual(['show_scoreboard', 'show_slide', 'show_question', 'end_stage', 'abort'])
+    expect(slideIds('scoreboard')).toEqual(['show_slide', 'show_question', 'end_stage', 'abort'])
+    expect(slideIds('slide_shown')).toEqual(['show_slide', 'show_question', 'end_stage', 'abort'])
+    expect(ids('slide_shown')).toEqual(['show_question', 'end_stage', 'abort'])
+    expect(shortcutFor(makeState('scoreboard', { next_slide }), ' ')).toEqual({ kind: 'control', id: 'show_slide' })
+    expect(shortcutFor(makeState('slide_shown'), ' ')).toEqual({ kind: 'control', id: 'show_question' })
+    expect(shortcutFor(makeState('slide_shown', { next_slide }), 'n')).toEqual({ kind: 'control', id: 'show_question' })
   })
 })

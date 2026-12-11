@@ -134,17 +134,20 @@ type HostResults struct {
 
 // HostState GET /host/game/state ve eylem yanıtlarındaki durum (PC §8.9).
 type HostState struct {
-	ServerNow        time.Time      `json:"server_now"`
-	Game             HostGame       `json:"game"`
-	HostDevices      []HostDevice   `json:"host_devices"`
-	DisplayConnected bool           `json:"display_connected"`
-	Session          *HostSession   `json:"session"`
-	Question         *HostQuestion  `json:"question,omitempty"`
-	NextQuestion     *HostNext      `json:"next_question,omitempty"`
-	Teams            []HostTeam     `json:"teams"`
-	OptionCounts     map[string]int `json:"option_counts"`
-	Results          *HostResults   `json:"results,omitempty"`
-	Theme            *Theme         `json:"theme,omitempty"`
+	ServerNow        time.Time     `json:"server_now"`
+	Game             HostGame      `json:"game"`
+	HostDevices      []HostDevice  `json:"host_devices"`
+	DisplayConnected bool          `json:"display_connected"`
+	Session          *HostSession  `json:"session"`
+	Question         *HostQuestion `json:"question,omitempty"`
+	NextQuestion     *HostNext     `json:"next_question,omitempty"`
+	// Slide ekrandaki ara slayt (slide_shown); NextSlide "İleri"nin açacağı slayt.
+	Slide        *HostSlide     `json:"slide,omitempty"`
+	NextSlide    *HostSlide     `json:"next_slide,omitempty"`
+	Teams        []HostTeam     `json:"teams"`
+	OptionCounts map[string]int `json:"option_counts"`
+	Results      *HostResults   `json:"results,omitempty"`
+	Theme        *Theme         `json:"theme,omitempty"`
 }
 
 // HostInput HostState üretimi için servis çıktılarıdır.
@@ -200,6 +203,8 @@ func NewHostState(in HostInput) *HostState {
 		}
 		st.Question = hq
 	}
+	st.Slide = hostSlide(v.Slide, in.Media)
+	st.NextSlide = hostSlide(v.NextSlide, in.Media)
 	if n := v.NextQuestion; n != nil {
 		st.NextQuestion = &HostNext{GameQuestionID: n.GameQuestionID, Text: n.Text, CorrectOptionID: n.CorrectOptionID}
 	}
@@ -300,4 +305,19 @@ func contentLocales(l []string) []string {
 		return []string{}
 	}
 	return l
+}
+
+// HostSlide ara slayt (başlık tüm dillerde, görsel adresi, video).
+type HostSlide struct {
+	ID       uuid.UUID               `json:"id"`
+	Title    models.LocalizedText    `json:"title"`
+	ImageURL string                  `json:"image_url,omitempty"`
+	Video    *services.QuestionVideo `json:"video,omitempty"`
+}
+
+func hostSlide(v *services.SlideView, media map[uuid.UUID]string) *HostSlide {
+	if v == nil {
+		return nil
+	}
+	return &HostSlide{ID: v.ID, Title: v.Title, ImageURL: mediaURL(media, v.ImageAssetID), Video: v.Video}
 }

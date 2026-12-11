@@ -69,7 +69,8 @@
       "option_count": "Şık sayısı {{min}} ile {{max}} arasında olmalı.",
       "one_correct": "Tam olarak bir doğru şık seçin.",
       "invalid_video_url": "Geçerli bir YouTube adresi girin.",
-      "video_range": "Başlangıç ve bitiş geçerli olmalı; bitiş başlangıçtan sonra gelmeli."
+      "video_range": "Başlangıç ve bitiş geçerli olmalı; bitiş başlangıçtan sonra gelmeli.",
+      "slide_empty": "Başlık, görsel ya da videodan en az birini ekleyin."
     },
     "theme": "Tema",
     "theme_default": "Yerleşik Sorla teması",
@@ -640,5 +641,19 @@
     "save": "Kırp ve kullan",
     "export_failed": "Kırpılmış görsel oluşturulamadı ya da boyut sınırını aşıyor.",
     "label": "{{name}} (kırpılmış)"
+  },
+  "slide": {
+    "label": "Ara slayt",
+    "add": "Ara slayt ekle",
+    "new": "Yeni ara slayt",
+    "edit": "Ara slaytı düzenle",
+    "help": "Önceki sorudan sonra ekranda gösterilir; soru numarasını etkilemez. Başlık, görsel ya da videodan en az biri gerekir.",
+    "title_in": "Başlık ({{language}})",
+    "save": "Slaytı kaydet",
+    "saved": "Ara slayt kaydedildi.",
+    "deleted": "Ara slayt silindi.",
+    "delete_confirm": "Bu ara slayt silinsin mi?",
+    "delete_yes": "Evet, sil",
+    "image": "Görsel"
   }
 }

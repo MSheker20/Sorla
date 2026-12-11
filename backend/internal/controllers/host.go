@@ -351,6 +351,7 @@ type actionBody struct {
 	FromVersion     *int64     `json:"from_version"`
 	RequestID       string     `json:"request_id"`
 	QuestionID      *uuid.UUID `json:"question_id"`
+	SlideID         *uuid.UUID `json:"slide_id"`
 	Seconds         int        `json:"seconds"`
 	SQID            *uuid.UUID `json:"sq_id"`
 	CorrectOptionID *uuid.UUID `json:"correct_option_id"`
@@ -406,7 +407,7 @@ func (h *hostController) action(c *gin.Context) {
 	sid := sessionID(c)
 	res, err := h.d.Game.Act(c.Request.Context(), services.ActionRequest{SessionID: sid, Action: name,
 		FromVersion: *body.FromVersion, RequestID: rid, Actor: services.HostActor(middleware.HostFrom(c).SessionID),
-		QuestionID: body.QuestionID, Seconds: body.Seconds, SQID: body.SQID, CorrectOptionID: body.CorrectOptionID,
+		QuestionID: body.QuestionID, SlideID: body.SlideID, Seconds: body.Seconds, SQID: body.SQID, CorrectOptionID: body.CorrectOptionID,
 		Reason: body.Reason, Locale: body.Locale, Enabled: body.Enabled, Playing: body.Playing, Confirm: body.Confirm, TieResolution: body.tieIDs()})
 	if err != nil {
 		Fail(c, err)
