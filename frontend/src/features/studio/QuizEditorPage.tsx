@@ -6,14 +6,14 @@ import { isApiError } from '@/api/client'
 import type { Question, Quiz, QuizSlide } from '@/api/types'
 
 import { ConfirmInline } from './ConfirmInline'
-import { moveId, moveTo, truncate } from './contentLogic'
+import { moveId, moveTo, slideMove, slidePayload, slideValues, truncate } from './contentLogic'
 import { ErrorAlert } from './ErrorAlert'
 import { errorText } from './errorText'
 import { ImportPanel } from './ImportPanel'
 import { QuestionEditor } from './QuestionEditor'
 import { QuizFrame } from './QuizFrame'
 import { SlideEditor } from './SlideEditor'
-import { deleteQuestion, duplicateQuestion, invalidateContent, listQuestions, listSlides, reorderQuestions, studioKeys } from './studioApi'
+import { deleteQuestion, duplicateQuestion, invalidateContent, listQuestions, listSlides, reorderQuestions, studioKeys, updateSlide } from './studioApi'
 import { resolveText } from './studioLogic'
 import { useToast } from './toastContext'
 import { btnPrimary, btnSecondary, errorCls, helpCls, panelCls } from './ui'
@@ -35,6 +35,11 @@ interface Selection {
 }
 
 let draftSeq = 0
+/** Taslak editörünün kimliği; her çağrıda yeni. */
+function draftKey(prefix: string): string {
+  draftSeq += 1
+  return `${prefix}-${String(draftSeq)}`
+}
 
 function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
@@ -88,39 +93,71 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
       await qc.invalidateQueries({ queryKey: studioKeys.questions(quiz.id) })
     },
   })
-  const busy = reorder.isPending || duplicate.isPending || remove.isPending
+  const moveSlide = useMutation({
+    mutationFn: ({ s, to }: { s: QuizSlide; to: { after: string | null; position: number } }) =>
+      updateSlide(s.id, { ...slidePayload(slideValues(s), quiz.content_locales, to.after), position: to.position }),
+    onSuccess: async (saved) => {
+      setSel((cur) => (cur?.id === saved.id ? { key: saved.id, id: saved.id, slide: { after: saved.after_question_id } } : cur))
+      await qc.invalidateQueries({ queryKey: studioKeys.slides(quiz.id) })
+    },
+  })
+  const busy = reorder.isPending || duplicate.isPending || remove.isPending || moveSlide.isPending
 
   const select = (q: Question): void => {
     setSel({ key: q.id, id: q.id })
   }
   const addAfter = (): void => {
-    draftSeq += 1
-    setSel({ key: `draft-${String(draftSeq)}`, id: null, ...(currentQuestion !== undefined ? { afterId: currentQuestion.id } : {}) })
+    setSel({ key: draftKey('draft'), id: null, ...(currentQuestion !== undefined ? { afterId: currentQuestion.id } : {}) })
   }
   const addSlide = (): void => {
-    draftSeq += 1
     const after = currentQuestion?.id ?? (current?.slide !== undefined ? current.slide.after : (questions.at(-1)?.id ?? null))
-    setSel({ key: `slide-draft-${String(draftSeq)}`, id: null, slide: { after } })
+    setSel({ key: draftKey('slide-draft'), id: null, slide: { after } })
   }
   const selectSlide = (s: QuizSlide): void => {
     setSel({ key: s.id, id: s.id, slide: { after: s.after_question_id } })
   }
   const slideItems = (after: string | null): JSX.Element[] =>
-    slidesAfter(after).map((s) => (
-      <li key={s.id} className={`rounded-2 border-(length:--bw-2) border-dashed ${current?.id === s.id ? 'border-accent bg-paper' : 'border-line'}`}>
-        <button
-          type="button"
-          className="flex min-h-11 w-full min-w-0 flex-col items-start gap-0.5 rounded-1 p-2 text-left hover:bg-paper-2"
-          aria-current={current?.id === s.id ? 'true' : undefined}
-          onClick={() => {
-            selectSlide(s)
-          }}
+    slidesAfter(after).map((s) => {
+      const ids = questions.map((q) => q.id)
+      const arrow = (dir: -1 | 1): JSX.Element => {
+        const to = slideMove(ids, slides, s.id, dir)
+        return (
+          <button
+            type="button"
+            className="min-h-7 min-w-8 rounded-1 text-sm hover:bg-paper-2 disabled:opacity-40"
+            disabled={to === null || busy}
+            aria-label={t(dir === -1 ? 'slide.move_up' : 'slide.move_down', { title: truncate(slideText(s), 40) })}
+            onClick={() => {
+              if (to !== null) moveSlide.mutate({ s, to })
+            }}
+          >
+            <span aria-hidden="true">{dir === -1 ? '↑' : '↓'}</span>
+          </button>
+        )
+      }
+      return (
+        <li
+          key={s.id}
+          className={`group flex items-stretch gap-1 rounded-2 border-(length:--bw-2) border-dashed ${current?.id === s.id ? 'border-accent bg-paper' : 'border-line'}`}
         >
-          <span className="font-mono text-xs font-bold text-ink-muted">{t('slide.label')}</span>
-          <span className="w-full text-sm leading-tight break-words">{truncate(slideText(s), 60)}</span>
-        </button>
-      </li>
-    ))
+          <button
+            type="button"
+            className="flex min-h-11 min-w-0 flex-1 flex-col items-start gap-0.5 rounded-1 p-2 text-left hover:bg-paper-2"
+            aria-current={current?.id === s.id ? 'true' : undefined}
+            onClick={() => {
+              selectSlide(s)
+            }}
+          >
+            <span className="font-mono text-xs font-bold text-ink-muted">{t('slide.label')}</span>
+            <span className="w-full text-sm leading-tight break-words">{truncate(slideText(s), 60)}</span>
+          </button>
+          <div className={`flex flex-col justify-center ${current?.id === s.id ? '' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}>
+            {arrow(-1)}
+            {arrow(1)}
+          </div>
+        </li>
+      )
+    })
   const apply = (next: string[] | null, id: string): void => {
     if (next === null || reorder.isPending) return
     setAnnounce(t('question.moved', { position: next.indexOf(id) + 1, total: next.length }))
@@ -193,7 +230,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
         {announce}
       </div>
       <div className="flex min-w-0 flex-col gap-3">
-        <ErrorAlert error={reorder.error ?? duplicate.error ?? remove.error} />
+        <ErrorAlert error={reorder.error ?? duplicate.error ?? remove.error ?? moveSlide.error} />
         <ol aria-label={t('question.list')} className="flex max-h-[70dvh] flex-col gap-2 overflow-y-auto">
           {slideItems(null)}
           {questions.map((q, i) => [

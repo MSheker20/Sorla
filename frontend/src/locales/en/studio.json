@@ -654,6 +654,8 @@
     "deleted": "Slide deleted.",
     "delete_confirm": "Delete this slide?",
     "delete_yes": "Yes, delete",
-    "image": "Image"
+    "image": "Image",
+    "move_up": "Move slide up: {{title}}",
+    "move_down": "Move slide down: {{title}}"
   }
 }

@@ -11,7 +11,7 @@
 **Yapılanlar:** Quiz'e sorular arasında gösterilen ara slayt eklenebilir (`quiz_slides`; başlık isteğe bağlı, görsel ya da YouTube videosu; migration `0005_interstitial_slides.sql`). Slayt bir sorunun arkasına bağlanır (NULL: en baş), soru taşınınca onunla gider; soru silinince önceki sorunun grubuna geçer. Oyun açılışında `game_slides` olarak dondurulur. Yeni durum `slide_shown` ve eylem `show_slide` (varsayılan: sıradaki gösterilmemiş slayt; `session_slides` izler). `set_video_playing` slayt videosunda da çalışır. Display slaytı başlık + görsel/video olarak gösterir; play yalnız "Ekrana bakın" görür, slayt içeriği almaz. Host'ta sıradaki slayt önizlemesi; İleri (Space) önce slaytı açar, "Soruyu göster"/N slaytı atlar. Stüdyoda slaytlar soru listesinde bağlı oldukları sorunun altında, "Ara slayt ekle" ve slayt editörü (video alanları soru editörüyle ortak `VideoFields`).
 **Kararlar (kullanıcı):** soru listesinde ayrı öğe; içerik görsel, YouTube videosu ve başlık; sırası gelince otomatik (İleri önce slayt), host atlayabilir.
 **Doğrulama:** `go test -p 1 ./...`, tsc, lint, Vitest 510. Geçici e2e: stüdyodan slayt kaydı, host önizlemesi, Space → display'de slayt (başlık + görsel), Space → soru 1.
-**Açık konular:** quiz JSON dışa aktarımı slaytları içermiyor; slaytlar listede sürüklenemez (bağlı soruyla taşınır, PUT ile yer değiştirilir).
+**Açık konular:** quiz JSON dışa aktarımı slaytları içermiyor. Slaytlar listede ↑/↓ ile taşınır (grup sınırında komşu soruyu aşar); sürükle-bırak yok.
 
 ## 2026-12-11 — Soruya YouTube videosu
 

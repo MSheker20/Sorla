@@ -18,6 +18,7 @@ import {
   suggestIdentity,
   validateQuestion,
   validatePlan,
+  slideMove,
   slidePayload,
   slideValues,
   validateSlide,
@@ -202,5 +203,22 @@ describe('ara slayt', () => {
       video_end_sec: null,
       video_autoplay: false,
     })
+  })
+})
+
+describe('slideMove', () => {
+  const qs = ['q1', 'q2']
+  const slides = [
+    { id: 'h', after_question_id: null, position: 0 },
+    { id: 'a', after_question_id: 'q1', position: 0 },
+    { id: 'b', after_question_id: 'q1', position: 1 },
+  ]
+  it('grup içinde yer değiştirir, sınırda soruyu aşar', () => {
+    expect(slideMove(qs, slides, 'b', -1)).toEqual({ after: 'q1', position: 0 })
+    expect(slideMove(qs, slides, 'a', -1)).toEqual({ after: null, position: 1 })
+    expect(slideMove(qs, slides, 'h', 1)).toEqual({ after: 'q1', position: 0 })
+    expect(slideMove(qs, slides, 'b', 1)).toEqual({ after: 'q2', position: 0 })
+    expect(slideMove(qs, slides, 'h', -1)).toBeNull()
+    expect(slideMove(qs, [{ id: 'z', after_question_id: 'q2', position: 0 }], 'z', 1)).toBeNull()
   })
 })
