@@ -105,5 +105,5 @@ export const hostKeys = {
   stageTeams: (stageId: string) => ['host', 'stage-teams', stageId] as const,
   sessions: () => ['host', 'sessions'] as const,
   displays: () => ['host', 'display-sessions'] as const,
-  scoreEvents: (sessionId: string, rev: number) => ['host', 'score-events', sessionId, rev] as const,
+  scoreEvents: (sessionId: string, version: number) => ['host', 'score-events', sessionId, version] as const,
 }
