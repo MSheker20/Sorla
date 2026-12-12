@@ -131,6 +131,9 @@
     --c-bad: light-dark(oklch(0.44 0.17 25), oklch(0.68 0.17 25));
     --c-warn: light-dark(oklch(0.48 0.12 80), oklch(0.8 0.15 85));
     --c-focus: light-dark(oklch(0.5 0.15 250), oklch(0.78 0.12 240));
+    /* ok/warn/bad zemin üstündeki yazı: varsayılan kâğıt/mürekkep değerleri. Tema --c-paper'ı ezse de
+       değişmez; ok/warn/bad light-dark ile şemaya bağlı olduğundan her şemada okunur kalır. */
+    --c-on-status: light-dark(oklch(0.955 0.018 85), oklch(0.19 0.012 70));
 
     /* Marka (DESIGN §3.1.2; tema anahtarları primary, on_primary, accent) */
     --c-accent: light-dark(oklch(0.55 0.19 38), oklch(0.72 0.17 45));
@@ -304,6 +307,7 @@
   --color-bad: var(--c-bad);
   --color-warn: var(--c-warn);
   --color-focus: var(--c-focus);
+  --color-on-status: var(--c-on-status);
   --color-group: var(--g-color);
   --color-opt: var(--opt-color);
   --color-opt-on: var(--opt-on);
@@ -383,8 +387,10 @@
   h3 {
     text-wrap: balance;
   }
+  /* Çift halka (DESIGN §8.2): odak rengi zeminle yakın olsa da dıştaki zemin halkası onu ayırır. */
   :focus-visible {
     outline: var(--bw-2) solid var(--c-focus);
-    outline-offset: 2px;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 calc(var(--bw-2) + 3px + 2px) var(--c-paper);
   }
 }

@@ -365,7 +365,7 @@ function OptionCard({
   const delay = motion === 'd-deal' ? (enterDelay > 0 ? enterDelay : 320) + index * 90 : motion === 'd-settle' ? index * 40 : index * 60
   const surface =
     verdict === 'correct'
-      ? 'bg-ok text-paper border-[length:var(--bw-3)] border-ink shadow-(--shadow-stamp)'
+      ? 'bg-ok text-on-status border-[length:var(--bw-3)] border-ink shadow-(--shadow-stamp)'
       : verdict === 'wrong'
         ? 'd-hatch text-ink-muted border-[length:var(--bw-2)] border-line'
         : locked
@@ -505,7 +505,7 @@ function NumericReveal({ correct, teams, lang }: { correct: number | undefined; 
             <li
               key={team.id}
               data-verdict={won ? 'correct' : undefined}
-              className={`flex items-center gap-2 rounded-1 px-3 py-2 ${won ? 'bg-ok text-paper' : 'bg-paper-2 text-ink'}`}
+              className={`flex items-center gap-2 rounded-1 px-3 py-2 ${won ? 'bg-ok text-on-status' : 'bg-paper-2 text-ink'}`}
             >
               <PickedTeam team={team} lang={lang} />
               <span className="font-mono text-d-meta font-bold tabular-nums">{formatDecimal(team.value, lang)}</span>
