@@ -52,7 +52,12 @@ export function DisplayView(props: DisplayViewProps): JSX.Element {
   return (
     <>
       <DisplayAnnouncer state={props.state} receivedAt={props.receivedAt} />
-      <DisplayScene {...props} state={shown} enterDelayMs={intro?.covered === true ? INTRO_ENTER_DELAY_MS : 0} />
+      <DisplayScene
+        {...props}
+        state={shown}
+        enterDelayMs={intro?.covered === true ? INTRO_ENTER_DELAY_MS : 0}
+        holdMedia={intro !== null}
+      />
       {intro !== null && <QuestionIntro key={intro.sq} state={props.state} />}
     </>
   )
@@ -63,7 +68,8 @@ function DisplayScene({
   connected,
   receivedAt,
   enterDelayMs,
-}: DisplayViewProps & { enterDelayMs: number }): JSX.Element {
+  holdMedia,
+}: DisplayViewProps & { enterDelayMs: number; holdMedia: boolean }): JSX.Element {
   const { t, i18n } = useTranslation('display')
   const session = state.session
   const view = deriveView(state)
@@ -78,7 +84,8 @@ function DisplayScene({
   }, [locale, i18n])
 
   const tracks = collectTracks(state.question)
-  const audio = useQuestionAudio(state.question?.sq_id, status, tracks)
+  // Soru sesi tören perdesi kalkınca başlar (perde arkasında çalmaz).
+  const audio = useQuestionAudio(state.question?.sq_id, holdMedia ? '' : status, tracks)
 
   // Soru öncesi sıralar: puan tablosunda sıra değişimi çipi için (render sırasında türetilen durum).
   const [baseline, setBaseline] = useState<{ key: string; ranks: Map<string, number> }>({
@@ -162,6 +169,7 @@ function DisplayScene({
             audioBlocked={audio.blocked}
             onUnlockAudio={audio.unlock}
             enterDelayMs={enterDelayMs}
+            holdMedia={holdMedia}
           />
         )}
         {view === 'slide' && state.slide !== undefined && <SlideStage slide={state.slide} />}

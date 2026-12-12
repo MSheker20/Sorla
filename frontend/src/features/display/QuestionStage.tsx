@@ -34,10 +34,12 @@ interface QuestionStageProps {
   onUnlockAudio: () => void
   /** Soru geçişi töreni sürüyorsa şıklar bu kadar sonra dağıtılır (ms). Soru ilk çizildiğinde sabitlenir. */
   enterDelayMs?: number
+  /** Tören perdesi ekrandayken video oynatılmaz; perde kalkınca sunucunun oynat durumu uygulanır. */
+  holdMedia?: boolean
 }
 
 /** Soru sayfası: question_shown, answering, paused, locked, revealed (DESIGN §5.1.2–5.1.5). */
-export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, enterDelayMs = 0 }: QuestionStageProps): JSX.Element {
+export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, enterDelayMs = 0, holdMedia = false }: QuestionStageProps): JSX.Element {
   const { t, i18n } = useTranslation('display')
   const session = state.session
   const question = state.question
@@ -77,7 +79,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
   const media = (below: boolean): JSX.Element => {
     const size = !below ? MEDIA_SIDE : beside ? MEDIA_BESIDE : MEDIA_BELOW
     return video !== undefined ? (
-      <QuestionVideo key={`${video.id}-${String(video.start_sec)}-${String(video.end_sec)}`} video={video} below={below} sizeClass={size} />
+      <QuestionVideo key={`${video.id}-${String(video.start_sec)}-${String(video.end_sec)}`} video={holdMedia ? { ...video, playing: false } : video} below={below} sizeClass={size} />
     ) : (
       <QuestionImage url={question.image_url ?? ''} below={below} sizeClass={size} />
     )
@@ -531,7 +533,7 @@ interface SmallRingProps {
 function SmallRing({ status, closing, stamp, sqId, remainingMs, timeLimitMs, receivedAt }: SmallRingProps): JSX.Element {
   return (
     <div className="flex shrink-0 items-center gap-6">
-      <div className="origin-left scale-[0.5]" style={{ width: '10rem', height: '10rem' }}>
+      <div className="origin-top-left scale-[0.5]" style={{ width: '10rem', height: '10rem' }}>
         <TimerRing status={status} sqId={sqId} remainingMs={remainingMs} timeLimitMs={timeLimitMs} receivedAt={receivedAt} />
       </div>
       <StatusChips status={status} closing={closing} stamp={stamp} />
