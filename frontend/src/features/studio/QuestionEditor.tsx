@@ -59,6 +59,8 @@ interface QuestionEditorProps {
   onSaved: (saved: Question, created: boolean) => void
   /** Kaydedilmiş soruda ayarlar paneline eklenen eylemler (çoğalt/sil); `dirty` iken çoğaltma kapatılmalıdır. */
   actions?: (state: { dirty: boolean }) => ReactNode
+  /** Editör bırakılırsa kaybolacak değişiklik var mı (geçersiz ya da kaydı başarısız); sayfa onay ister. */
+  onUnsafeChange?: (unsafe: boolean) => void
 }
 
 /** Kayıt imzası: şık kimlikleri hariç yük; kimlik dolunca "değişti" sayılmaz. */
@@ -73,7 +75,7 @@ function signature(v: QuestionFormValues, locales: readonly string[]): string {
  * Otomatik kayıt: değişiklik 800 ms durunca ya da bileşen sökülünce (soru şeridi değişince) `PUT`;
  * geçersiz durum (zorunlu alan boş vb.) kaydedilmez ve uyarı gösterilir.
  */
-export function QuestionEditor({ quiz, question, afterId, number, onSaved, actions }: QuestionEditorProps): JSX.Element {
+export function QuestionEditor({ quiz, question, afterId, number, onSaved, actions, onUnsafeChange }: QuestionEditorProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const uid = useId()
   const qc = useQueryClient()
@@ -170,6 +172,14 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
   const invalid = Object.keys(errors).length > 0
   const dirty = signature(values, locales) !== savedSig
   const shown: Errors = attempted ? errors : {}
+  // Geçerli değişiklik söküm sırasında yazılır (yukarıda); geçersiz ya da hata almış olan yazılamaz.
+  const unsafe = (dirty && invalid) || errorCode !== null
+  useEffect(() => {
+    onUnsafeChange?.(unsafe)
+    return () => {
+      onUnsafeChange?.(false)
+    }
+  }, [unsafe, onUnsafeChange])
   const status = saving ? 'saving' : errorCode !== null ? 'error' : dirty ? (invalid ? 'invalid' : 'dirty') : savedId === null ? 'new' : 'saved'
   const missing = missingTranslations(values, locales, def)
   const hasVideo = values.videoUrl.trim() !== ''
