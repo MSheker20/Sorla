@@ -136,6 +136,9 @@ type PublicView struct {
 	OptionCounts    map[uuid.UUID]int       `json:"option_counts,omitempty"`
 	QuestionDeltas  map[uuid.UUID]int       `json:"question_deltas,omitempty"`
 	OwnAnswer       *OwnAnswer              `json:"own_answer,omitempty"`
+	// PlayerMayAnswer play: answering + oyuncular açık + mod player'a izinli + grubun geçerli cevabı yok.
+	// Grubun etapta aktif olması ayrıca (rehberden) kontrol edilir; kesin karar cevap POST'undadır (PC §8.10).
+	PlayerMayAnswer bool `json:"-"`
 	// Slide yalnız display'de ve slide_shown iken dolar (play ara slayt içeriği almaz).
 	Slide     *SlideView `json:"slide,omitempty"`
 	Standings []Standing `json:"standings"`
@@ -300,6 +303,7 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 				v.OwnAnswer = own
 			}
 		}
+		v.PlayerMayAnswer = s.Status == models.StatusAnswering && s.PlayersEnabled && sq.AnswerMode != models.ModeHost && v.OwnAnswer == nil
 		if revealed {
 			deltas, err := r.QuestionDeltas(sq.ID)
 			if err != nil {

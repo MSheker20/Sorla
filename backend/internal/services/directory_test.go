@@ -37,14 +37,17 @@ func TestDirectoryThemeAndMedia(t *testing.T) {
 	e.create(&models.PlayerDevice{TeamID: e.teams[0].ID, GameID: e.game.ID, TokenHash: randHex(64), LastSeenAt: t0})
 
 	// Oturum yokken (stageID nil) grup listesi boş.
-	d, err := e.g.Directory(e.ctx, e.game.ID, uuid.Nil)
+	d, err := e.g.Directory(e.ctx, e.game.ID, uuid.Nil, true)
 	require.NoError(t, err)
 	assert.Empty(t, d.Teams)
 	assert.Equal(t, []string{"tr", "en"}, d.ContentLocales)
 	require.NotNil(t, d.Theme)
 	assert.Equal(t, logo, d.Theme.Assets["logo"])
 
-	d, err = e.g.Directory(e.ctx, e.game.ID, e.stages[0].ID)
+	d, err = e.g.Directory(e.ctx, e.game.ID, e.stages[0].ID, false)
+	require.NoError(t, err)
+	assert.Equal(t, 0, d.Teams[0].ConnectedDevices, "devices=false cihaz saymaz")
+	d, err = e.g.Directory(e.ctx, e.game.ID, e.stages[0].ID, true)
 	require.NoError(t, err)
 	require.Len(t, d.Teams, 3)
 	assert.Equal(t, 1, d.Teams[0].Number)
@@ -62,11 +65,11 @@ func TestDirectoryThemeAndMedia(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, empty)
 
-	_, err = e.g.Directory(e.ctx, uuid.New(), uuid.Nil)
+	_, err = e.g.Directory(e.ctx, uuid.New(), uuid.Nil, false)
 	assert.ErrorIs(t, err, ErrNotFound)
 	// Temasız yarışma: rehber temasız döner (FK, silinen temada theme_id'yi NULL yapar).
 	require.NoError(t, e.db.Model(&models.Game{}).Where("id = ?", e.game.ID).Update("theme_id", nil).Error)
-	d, err = e.g.Directory(e.ctx, e.game.ID, uuid.Nil)
+	d, err = e.g.Directory(e.ctx, e.game.ID, uuid.Nil, false)
 	require.NoError(t, err)
 	assert.Nil(t, d.Theme)
 
@@ -91,7 +94,7 @@ func TestViewMediaIDs(t *testing.T) {
 	assert.Equal(t, []uuid.UUID{img}, (&HostView{Question: &HostQuestion{ImageAssetID: &img}}).MediaIDs())
 }
 
-func TestSessionLookupsAndPlayerContext(t *testing.T) {
+func TestSessionLookupsAndPlayerMayAnswer(t *testing.T) {
 	e := newEnv(t, envOpts{mode: models.ModePlayers})
 	s, err := e.g.OpenSession(e.ctx, e.game.ID)
 	require.NoError(t, err)
@@ -115,9 +118,9 @@ func TestSessionLookupsAndPlayerContext(t *testing.T) {
 
 	can := func(team int) bool {
 		t.Helper()
-		pc, err := e.g.PlayerContext(e.ctx, e.sid, e.teams[team].ID)
+		v, err := e.g.PublicState(e.ctx, PublicViewRequest{SessionID: e.sid, Audience: AudiencePlay, TeamID: e.teams[team].ID})
 		require.NoError(t, err)
-		return pc.CanAnswer
+		return v.PlayerMayAnswer
 	}
 	assert.False(t, can(0), "lobby")
 	e.must(ActionShowQuestion)
@@ -128,16 +131,9 @@ func TestSessionLookupsAndPlayerContext(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, can(0), "grubun geçerli cevabı var")
 	assert.True(t, can(1))
-	pc, err := e.g.PlayerContext(e.ctx, e.sid, uuid.New())
-	require.NoError(t, err)
-	assert.False(t, pc.CanAnswer, "etapta olmayan grup")
-	require.NoError(t, e.db.Model(&models.StageTeam{}).Where("team_id = ?", e.teams[2].ID).Update("status", models.StageTeamWithdrawn).Error)
-	assert.False(t, can(2), "çekilmiş grup")
 	// Host modu soruda player cevap veremez.
 	require.NoError(t, e.db.Model(&models.SessionQuestion{}).Where("id = ?", e.currentSQ().ID).Update("answer_mode", models.ModeHost).Error)
 	assert.False(t, can(1))
-	_, err = e.g.PlayerContext(e.ctx, uuid.New(), e.teams[0].ID)
-	assert.ErrorIs(t, err, ErrNotFound)
 
 	// Puan olayları listesi (host görünümü).
 	evs, err := e.g.ListScoreEvents(e.ctx, e.sid)
