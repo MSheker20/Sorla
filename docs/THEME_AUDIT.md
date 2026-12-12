@@ -22,6 +22,7 @@ Bulgu = gözlenen sapma; **Karar** = önce seçilmesi gereken kaynak çatışmas
    - Görsel/ses için sürükle-bırak alanı yok; "Seçilmedi. [Seç]" kutusu var.
    - Soru şeridinde küçük slayt önizlemesi ve ⚠ eksik işareti yok; ↑/↓ okları her kartta görünür.
    - Sağ panel uzun (pasaj ve açıklama her dilde açık); DESIGN "açılır" diyor.
+   - **2026-12-12 (kullanıcı kararı, prototipten ayrılır):** sağ panel kaldırıldı; editör tek sütun. Ayarlar tek çerçevede hap düğmelerle (tip, süre, puan, medya, daha fazla) açılan bölmelerde; "Önizle" gerçek display sahnesini gösterir; Çoğalt/Sil dil satırında. 16:9 düzenlenebilir slayt yerine önizleme seçildi. Bkz. DESIGN §5.4.
 2. **Kabuk ve marka:** sol menüde Sorla işareti yok, düz mono "Sorla Stüdyo" yazısı var (prototip: halka işareti + Archivo 800). Menüde **Medya** var; DESIGN ve prototipte yalnız Quizler, Temalar, Hesap. Kısayol ipuçları menüde yok (prototip `G Q`, `G T`).
 3. **Quiz kütüphanesi:** arama ayrı satırda, "Yeni quiz" sağ üstte tek başına (prototip: ikisi aynı satırda, ikon ve `N` ipucuyla). Kapak yer tutucusu gri `paper-2` + baş harf; DESIGN "tema `primary` düz zemin + baş harf" diyor. Kart sayaçları mono çip değil düz metin.
 4. **⋯ menüsü:** artık görünüyor (25850de) ama `<details>`: dışarı tıklayınca kapanmıyor, ok tuşlarıyla gezilmiyor, gölgesi yok. Host'taki `ActionsMenu` (ARIA menü düğmesi) ile aynı bileşene geçmeli. DESIGN'daki "Dışa aktar (JSON)" ve "Sil" öğeleri menüde yok.
@@ -61,7 +62,7 @@ Bulgu = gözlenen sapma; **Karar** = önce seçilmesi gereken kaynak çatışmas
 
 1. A kararları (K-A1…K-A4) → `index.css` token'ları ve DESIGN §3.1/3.4/3.5 güncellenir.
 2. Ortak `components/ui` (düğme, alan, panel, çip, menü) → studio ve host `ui.ts` buna bağlanır; host bu adımla stüdyoya yaklaşır.
-3. Soru editörünün prototipe göre yeniden düzeni (slayt + `OptionTile` + dil sekmesi + üst çubuk + sürükle-bırak).
+3. ~~Soru editörünün prototipe göre yeniden düzeni~~ — 2026-12-12 yerine tek sütunlu sade editör + display önizlemesi yapıldı (B.1).
 4. Display lobi yerleşimi ve açık giriş etap metinleri; `--d-*` token'larına geçiş; 1080p/4K tam sayfa taşma e2e kontrolü.
 5. Kabuk/marka (Sorla işareti, menü öğeleri), kütüphane üst satırı, kapak yer tutucusu, ⋯ menüsünün `ActionsMenu`'ye geçişi.
 
