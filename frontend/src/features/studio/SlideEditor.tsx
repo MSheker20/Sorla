@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { Quiz, QuizSlide } from '@/api/types'
@@ -11,6 +11,7 @@ import { LocalizedFields } from './LocalizedFields'
 import { MediaPicker } from './MediaParts'
 import { createSlide, deleteSlide, invalidateContent, studioKeys, updateSlide } from './studioApi'
 import { useToast } from './toastContext'
+import { useDirty } from './useUnsavedChanges'
 import { btnPrimary, errorCls, helpCls, panelCls } from './ui'
 import { VideoFields } from './VideoFields'
 
@@ -21,13 +22,15 @@ interface SlideEditorProps {
   afterId: string | null
   onSaved: (saved: QuizSlide) => void
   onDeleted: () => void
+  /** Kaydedilmemiş değişiklik var mı; sayfa öğe değişiminde onay ister. */
+  onUnsafeChange?: (unsafe: boolean) => void
 }
 
 /**
  * Ara slayt editörü: isteğe bağlı başlık ve görsel ya da YouTube videosu. Sorular arasında display'de
  * gösterilir; soru numarasını etkilemez. Soru editöründen farklı olarak açık "Kaydet" ile yazılır.
  */
-export function SlideEditor({ quiz, slide, afterId, onSaved, onDeleted }: SlideEditorProps): JSX.Element {
+export function SlideEditor({ quiz, slide, afterId, onSaved, onDeleted, onUnsafeChange }: SlideEditorProps): JSX.Element {
   const { t } = useTranslation('studio')
   const qc = useQueryClient()
   const notify = useToast()
@@ -38,6 +41,13 @@ export function SlideEditor({ quiz, slide, afterId, onSaved, onDeleted }: SlideE
   const patch = (p: Partial<SlideFormValues>): void => {
     setValues((v) => ({ ...v, ...p }))
   }
+  const { dirty, reset } = useDirty(values)
+  useEffect(() => {
+    onUnsafeChange?.(dirty)
+    return () => {
+      onUnsafeChange?.(false)
+    }
+  }, [dirty, onUnsafeChange])
   const errors = validateSlide(values, locales, def)
   const shown = attempted ? errors : {}
   const hasVideo = values.videoUrl.trim() !== ''
@@ -48,6 +58,7 @@ export function SlideEditor({ quiz, slide, afterId, onSaved, onDeleted }: SlideE
       return slide === undefined ? createSlide(quiz.id, body) : updateSlide(slide.id, body)
     },
     onSuccess: async (saved) => {
+      reset()
       notify(t('slide.saved'))
       await invalidateContent(qc, quiz.id, [studioKeys.slides(quiz.id)])
       onSaved(saved)

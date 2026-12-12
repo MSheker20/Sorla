@@ -16,8 +16,10 @@ import { SlideEditor } from './SlideEditor'
 import { deleteQuestion, duplicateQuestion, invalidateContent, listQuestions, listSlides, reorderQuestions, studioKeys, updateSlide } from './studioApi'
 import { resolveText } from './studioLogic'
 import { useToast } from './toastContext'
+import { UnsavedChangesPrompt } from './UnsavedChanges'
 import { useFlip } from './useFlip'
 import { btnPrimary, btnSecondary, errorCls, helpCls, panelCls } from './ui'
+import { useUnsavedChanges } from './useUnsavedChanges'
 
 /** Rota: /studio/quizzes/:quizId — Kahoot tarzı editör (soru şeridi + slayt + ayarlar; DESIGN §5.4). */
 export default function QuizEditorPage(): JSX.Element {
@@ -112,18 +114,35 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
   })
   const busy = reorder.isPending || duplicate.isPending || remove.isPending || moveSlide.isPending
 
+  // Açık editörde kaybolacak değişiklik varken başka öğeye geçiş onay ister (rota değişimi için de).
+  const [unsafe, setUnsafe] = useState(false)
+  const [pending, setPending] = useState<(() => void) | null>(null)
+  const routeBlocker = useUnsavedChanges(unsafe)
+  const leave = (go: () => void): void => {
+    if (unsafe) setPending(() => go)
+    else go()
+  }
+  const slideSel = (s: QuizSlide): Selection => ({ key: s.id, id: s.id, slide: { after: s.after_question_id } })
   const select = (q: Question): void => {
-    setSel({ key: q.id, id: q.id })
+    leave(() => {
+      setSel({ key: q.id, id: q.id })
+    })
   }
   const addAfter = (): void => {
-    setSel({ key: draftKey('draft'), id: null, ...(currentQuestion !== undefined ? { afterId: currentQuestion.id } : {}) })
+    leave(() => {
+      setSel({ key: draftKey('draft'), id: null, ...(currentQuestion !== undefined ? { afterId: currentQuestion.id } : {}) })
+    })
   }
   const addSlide = (): void => {
     const after = currentQuestion?.id ?? (current?.slide !== undefined ? current.slide.after : (questions.at(-1)?.id ?? null))
-    setSel({ key: draftKey('slide-draft'), id: null, slide: { after } })
+    leave(() => {
+      setSel({ key: draftKey('slide-draft'), id: null, slide: { after } })
+    })
   }
   const selectSlide = (s: QuizSlide): void => {
-    setSel({ key: s.id, id: s.id, slide: { after: s.after_question_id } })
+    leave(() => {
+      setSel(slideSel(s))
+    })
   }
   const slideItems = (after: string | null): JSX.Element[] =>
     slidesAfter(after).map((s) => {
@@ -360,6 +379,20 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
       </div>
 
       <div className="flex min-w-0 flex-col gap-5">
+        <UnsavedChangesPrompt
+          open={pending !== null || routeBlocker.state === 'blocked'}
+          onLeave={() => {
+            const go = pending
+            setPending(null)
+            setUnsafe(false)
+            if (go !== null) go()
+            else routeBlocker.proceed?.()
+          }}
+          onStay={() => {
+            setPending(null)
+            routeBlocker.reset?.()
+          }}
+        />
         {importing && (
           <ImportPanel
             quiz={quiz}
@@ -375,8 +408,9 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
             {...(currentSlide !== undefined ? { slide: currentSlide } : {})}
             afterId={current.slide.after}
             onSaved={(saved) => {
-              selectSlide(saved)
+              setSel(slideSel(saved))
             }}
+            onUnsafeChange={setUnsafe}
             onDeleted={() => {
               const q = questions.find((x) => x.id === current.slide?.after) ?? questions[0]
               setSel(q !== undefined ? { key: q.id, id: q.id } : null)
@@ -392,6 +426,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
             onSaved={(saved, created) => {
               if (created) setSel((s) => (s?.key === current.key ? { key: current.key, id: saved.id } : s))
             }}
+            onUnsafeChange={setUnsafe}
             actions={({ dirty }) => (
               <>
                 <button
