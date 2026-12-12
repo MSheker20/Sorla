@@ -193,6 +193,10 @@
     "list_title_other": "Prepared teams ({{count}})"
   },
   "question": {
+    "preview": "Live preview",
+    "preview_reveal": "Show answer",
+    "preview_enlarge": "Enlarge",
+    "preview_close": "Close",
     "new": "New question",
     "edit": "Edit question",
     "correct_private": "The correct option is visible only in this studio; players and the display do not see it until the host reveals the answer.",

@@ -38,6 +38,13 @@ describe('parseThemeColors', () => {
 })
 
 describe('buildThemeCss', () => {
+  it('scopes tokens to the supplied selector and keeps :root as the default', () => {
+    const css = buildThemeCss(theme(), '[data-preview="q"]')
+    expect(css).toContain('[data-preview="q"]{')
+    expect(css).not.toContain(':root')
+    expect(css).toContain('--c-paper:#101820')
+    expect(buildThemeCss(theme())).toContain(':root{')
+  })
   it('yalnız bilinen tokenları yazar ve bilinmeyen anahtarı yok sayar', () => {
     const css = buildThemeCss(theme({ colors: { ...COLORS, evil: '#000000', '--c-bad': '#ff0000' } }))
     expect(css).toContain('--c-paper:#101820')

@@ -32,6 +32,7 @@ import {
 import { errorText, studioText } from './errorText'
 import { LocalizedFields } from './LocalizedFields'
 import { MediaPicker } from './MediaParts'
+import { QuestionLivePreview } from './QuestionLivePreview'
 import { createQuestion, invalidateContent, studioKeys, updateQuestion } from './studioApi'
 import { ANSWER_MODES } from './studioLogic'
 import { btnSecondary, errorCls, helpCls, inputCls, labelCls } from './ui'
@@ -55,6 +56,8 @@ interface QuestionEditorProps {
   afterId?: string
   /** Şeritteki sıra (üstte "SORU n"); yeni taslakta yok. */
   number?: number
+  /** Quiz'deki kayıtlı soru sayısı (önizlemedeki "n / toplam"). */
+  total?: number
   /** Sunucu soruyu yazınca (ilk kayıtta `created`) çağrılır; üst bileşen seçimi/önbelleği günceller. */
   onSaved: (saved: Question, created: boolean) => void
   /** Kaydedilmiş soruda ayarlar paneline eklenen eylemler (çoğalt/sil); `dirty` iken çoğaltma kapatılmalıdır. */
@@ -75,7 +78,7 @@ function signature(v: QuestionFormValues, locales: readonly string[]): string {
  * Otomatik kayıt: değişiklik 800 ms durunca ya da bileşen sökülünce (soru şeridi değişince) `PUT`;
  * geçersiz durum (zorunlu alan boş vb.) kaydedilmez ve uyarı gösterilir.
  */
-export function QuestionEditor({ quiz, question, afterId, number, onSaved, actions, onUnsafeChange }: QuestionEditorProps): JSX.Element {
+export function QuestionEditor({ quiz, question, afterId, number, total = 0, onSaved, actions, onUnsafeChange }: QuestionEditorProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const uid = useId()
   const qc = useQueryClient()
@@ -206,7 +209,7 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
     <div
       role="group"
       aria-label={savedId === null ? t('question.new') : t('question.edit')}
-      className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_17rem]"
+      className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]"
       onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
           e.preventDefault()
@@ -523,6 +526,7 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
       </div>
 
       <aside aria-label={t('editor.settings')} className="flex flex-col gap-4 self-start rounded-2 border-(length:--bw-2) border-ink bg-paper-2 p-4">
+        <QuestionLivePreview quiz={quiz} values={values} lang={lang} ordinal={number ?? total + 1} total={number === undefined ? total + 1 : total} />
         <div className="flex flex-col gap-2">
           <label htmlFor={`${uid}-type`} className={labelCls}>
             {t('question.type')}

@@ -106,7 +106,7 @@ function fontCss(theme: Theme): { faces: string; sans: string | null } {
 }
 
 /** Tema için üretilen CSS; geçerli bir şey yoksa boş dize. Saf fonksiyon (test edilebilir). */
-export function buildThemeCss(theme: Theme | null | undefined): string {
+export function buildThemeCss(theme: Theme | null | undefined, selector = ':root'): string {
   if (!theme) return ''
   const decls: string[] = []
   const colors = parseThemeColors(theme.colors)
@@ -119,7 +119,7 @@ export function buildThemeCss(theme: Theme | null | undefined): string {
   const font = fontCss(theme)
   if (font.sans !== null) decls.push(`--f-sans:${font.sans}`)
   if (decls.length === 0) return ''
-  return `${font.faces}:root{${decls.join(';')}}`
+  return `${font.faces}${selector}{${decls.join(';')}}`
 }
 
 /**
