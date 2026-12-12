@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router'
 
 import { hostLogout, isApiError } from '@/api/client'
 import { getToken } from '@/api/session'
+import type { HostState } from '@/api/types'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { LiveAnnouncer } from '@/components/LiveAnnouncer'
 import { ShortcutHelp } from '@/components/ShortcutHelp'
@@ -34,7 +35,6 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
   const [dialog, setDialog] = useState<'pair' | 'controllers' | null>(null)
   const [pairedNote, setPairedNote] = useState(false)
   const state = live.data
-  const announced = useHostAnnouncement(state, live.receivedAt)
   const locales = [i18n.language, 'tr', 'en']
   const title = game.data ? resolveTitle(game.data.game.title, locales) : ''
   const session = state?.session ?? null
@@ -112,12 +112,6 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
     body = <StageStart runner={runner} connected={live.connected} locales={locales} lastStatus={last} />
   }
 
-  const a = announced.announcement
-  let announcedText = ''
-  if (a?.kind === 'state') announcedText = t('announce.state', { state: t(`state.${announcedStateKey(a.status)}`) })
-  else if (a?.kind === 'remaining') announcedText = t('announce.remaining', { count: a.seconds })
-  else if (a?.kind === 'time_up') announcedText = t('announce.time_up')
-
   let noticeText = ''
   if (notice?.kind === 'conflict') {
     if (!notice.already) noticeText = t('notice.changed')
@@ -126,7 +120,7 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
 
   return (
     <div className="min-h-dvh bg-paper text-ink" data-game-id={gameId}>
-      <LiveAnnouncer message={announcedText} nonce={announced.nonce} />
+      <HostAnnouncer state={state} receivedAt={live.receivedAt} />
       <ShortcutHelp context="host" />
       <a
         href="#host-main"
@@ -241,6 +235,21 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
 }
 
 const STATE_KEYS = ['question_shown', 'answering', 'paused', 'locked', 'revealed', 'scoreboard', 'stage_results'] as const
+/**
+ * Duyuru bölgesi ayrı yaprak bileşendir: geri sayım (250 ms) yalnız bunu yeniden çizer, panelin
+ * tamamını değil (DisplayAnnouncer ile aynı desen).
+ */
+function HostAnnouncer({ state, receivedAt }: { state: HostState | undefined; receivedAt: number }): JSX.Element {
+  const { t } = useTranslation('host')
+  const announced = useHostAnnouncement(state, receivedAt)
+  const a = announced.announcement
+  let text = ''
+  if (a?.kind === 'state') text = t('announce.state', { state: t(`state.${announcedStateKey(a.status)}`) })
+  else if (a?.kind === 'remaining') text = t('announce.remaining', { count: a.seconds })
+  else if (a?.kind === 'time_up') text = t('announce.time_up')
+  return <LiveAnnouncer message={text} nonce={announced.nonce} />
+}
+
 function announcedStateKey(status: string): (typeof STATE_KEYS)[number] {
   return STATE_KEYS.find((k) => k === status) ?? 'question_shown'
 }

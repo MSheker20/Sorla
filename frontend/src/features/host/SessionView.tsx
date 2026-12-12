@@ -43,10 +43,8 @@ export function SessionView({ state, receivedAt, locales, runner, connected }: S
     setTieStatus(session?.status)
     setTieSelection([])
   }
-  const remaining = useCountdown(session?.status === 'answering' ? session.remaining_ms : null, receivedAt)
   if (session === null) return null
 
-  const shownMs = session.status === 'answering' ? remaining : session.remaining_ms
   // Okuma sırası PC §3.1: oturum içerik dili → yarışmanın varsayılan dili → arayüz/sabit sıra.
   const contentLocales = [session.content_locale, ...(session.default_locale === undefined ? [] : [session.default_locale]), ...locales]
   const tie = state.results?.tie ?? null
@@ -65,19 +63,31 @@ export function SessionView({ state, receivedAt, locales, runner, connected }: S
             type="button"
             role="tab"
             aria-selected={tab === name}
+            tabIndex={tab === name ? 0 : -1}
             className={`${tab === name ? btnPrimary : btnSecondary} flex-1`}
             onClick={() => {
               setTab(name)
             }}
+            onKeyDown={(e) => {
+              // Sekme deseni (WAI-ARIA): Sol/Sağ komşu sekmeye geçer ve onu odaklar.
+              if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+              e.preventDefault()
+              const step = e.key === 'ArrowRight' ? 1 : -1
+              const next = TABS[(TABS.indexOf(name) + step + TABS.length) % TABS.length] ?? name
+              setTab(next)
+              e.currentTarget.parentElement?.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus()
+            }}
+            data-tab={name}
           >
             {t(`tabs.${name}`)}
           </button>
         ))}
       </div>
       <div className="flex flex-col gap-4 lg:col-span-8">
-        <div className={`flex flex-col gap-4 ${show('question')}`}>
+        {/* Durum kartı (durum, süre, birincil eylem) telefonda her sekmede en üsttedir; yalnız soru parçaları sekmeye bağlıdır. */}
+        <div className="flex flex-col gap-4">
         {pin !== undefined && (
-          <section aria-label={t('lobby.pin_label')} className={`${panelCls} flex flex-wrap items-baseline gap-4`}>
+          <section aria-label={t('lobby.pin_label')} className={`${panelCls} flex flex-wrap items-baseline gap-4 ${show('question')}`}>
             <span className="text-sm font-semibold text-ink-muted">{t('lobby.pin_label')}</span>
             <span data-testid="game-pin" className="font-mono text-3xl font-bold tracking-widest">
               {pin}
@@ -86,29 +96,25 @@ export function SessionView({ state, receivedAt, locales, runner, connected }: S
           </section>
         )}
         {question !== undefined && (
-          <QuestionPreview
-            key={`${question.sq_id}:${session.status}`}
-            question={question}
-            locales={contentLocales}
-            optionCounts={state.option_counts}
-          />
+          <div className={show('question')}>
+            <QuestionPreview
+              key={`${question.sq_id}:${session.status}`}
+              question={question}
+              locales={contentLocales}
+              optionCounts={state.option_counts}
+            />
+          </div>
         )}
-        <SlidePreview state={state} locales={contentLocales} />
+        <div className={show('question')}>
+          <SlidePreview state={state} locales={contentLocales} />
+        </div>
         <section aria-label={t('status.label')} className={`${panelCls} flex flex-col gap-4 max-lg:order-first`}>
           <div className="flex flex-wrap items-center gap-4">
             <h2 className={headingCls}>{t(`state.${stateKey(session.status)}`)}</h2>
             {session.status === 'paused' && (
               <span className="rounded-1 border-(length:--bw-1) border-warn px-2 font-bold text-warn">{t('state.paused_badge')}</span>
             )}
-            {shownMs !== null && (
-              <span
-                role="timer"
-                aria-label={t('status.time_left')}
-                className={`font-mono text-3xl font-bold ${shownMs <= 5000 && session.status === 'answering' ? 'text-warn' : ''}`}
-              >
-                {formatClock(shownMs)}
-              </span>
-            )}
+            <TimeLeft status={session.status} remainingMs={session.remaining_ms} receivedAt={receivedAt} />
           </div>
           <DisplayNow state={state} />
           <VideoControl state={state} runner={runner} connected={connected} />
@@ -122,14 +128,16 @@ export function SessionView({ state, receivedAt, locales, runner, connected }: S
           <ActionsMenu state={state} locales={locales} connected={connected} disabled={runner.pending !== null} />
         </section>
         {session.status === 'stage_results' && (
-          <StageResults
-            state={state}
-            locales={locales}
-            selection={tieSelection}
-            onToggle={(id) => {
-              setTieSelection((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))
-            }}
-          />
+          <div className={show('question')}>
+            <StageResults
+              state={state}
+              locales={locales}
+              selection={tieSelection}
+              onToggle={(id) => {
+                setTieSelection((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))
+              }}
+            />
+          </div>
         )}
         </div>
         <div className={`flex flex-col gap-4 ${show('fix')}`}>
@@ -157,6 +165,23 @@ export function SessionView({ state, receivedAt, locales, runner, connected }: S
 
 const STATE_KEYS = ['lobby', 'question_shown', 'slide_shown', 'answering', 'paused', 'locked', 'revealed', 'scoreboard', 'stage_results'] as const
 type StateKey = (typeof STATE_KEYS)[number]
+/** Kalan süre ayrı yaprak bileşendir: 250 ms'lik geri sayım yalnız bunu yeniden çizer, oturum görünümünü değil. */
+function TimeLeft({ status, remainingMs, receivedAt }: { status: string; remainingMs: number | null; receivedAt: number }): JSX.Element | null {
+  const { t } = useTranslation('host')
+  const ticking = useCountdown(status === 'answering' ? remainingMs : null, receivedAt)
+  const shownMs = status === 'answering' ? ticking : remainingMs
+  if (shownMs === null) return null
+  return (
+    <span
+      role="timer"
+      aria-label={t('status.time_left')}
+      className={`font-mono text-3xl font-bold ${shownMs <= 5000 && status === 'answering' ? 'text-warn' : ''}`}
+    >
+      {formatClock(shownMs)}
+    </span>
+  )
+}
+
 function isStateKey(status: string): status is StateKey {
   return (STATE_KEYS as readonly string[]).includes(status)
 }
