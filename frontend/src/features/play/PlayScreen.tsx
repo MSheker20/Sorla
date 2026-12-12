@@ -62,12 +62,23 @@ function WaitingMark({ state }: { state: PlayState }): JSX.Element {
   )
 }
 
+/** Duyuru bölgesi ayrı yaprak bileşendir: geri sayım (250 ms) yalnız bunu yeniden çizer, ekranın tamamını değil. */
+function PlayAnnouncer({ state, receivedAt }: { state: PlayState; receivedAt: number }): JSX.Element {
+  const { t } = useTranslation('play')
+  const announced = usePlayAnnouncement(state, receivedAt)
+  return (
+    <LiveAnnouncer
+      message={announced.announcement === null ? '' : t(announced.announcement.key, announced.announcement.options ?? {})}
+      nonce={announced.nonce}
+    />
+  )
+}
+
 /** Oturum durumuna göre play ekranı (DESIGN §5.3). Saf görünüm: veri `usePlayState` ile üst bileşenden gelir. */
 export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX.Element {
   const { t } = useTranslation('play')
   const session = state.session
   const status = session?.status ?? null
-  const announced = usePlayAnnouncement(state, receivedAt)
   const total = findOwnRow(state)?.total
   const logoUrl = themeLogoUrl(state.theme)
   // Play'de is_last yok; son etap = etap sırası etap sayısına eşit.
@@ -153,10 +164,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[37.5rem] flex-col bg-paper text-ink">
-      <LiveAnnouncer
-        message={announced.announcement === null ? '' : t(announced.announcement.key, announced.announcement.options ?? {})}
-        nonce={announced.nonce}
-      />
+      <PlayAnnouncer state={state} receivedAt={receivedAt} />
       <div className="sticky top-0 z-(--z-sticky) bg-paper">
         {offline && (
           <p role="alert" className="bg-warn px-4 py-2 text-sm font-bold text-ink">

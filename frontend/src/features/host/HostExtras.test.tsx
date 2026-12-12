@@ -226,6 +226,33 @@ describe('klavye kısayolları', () => {
   })
 })
 
+describe('telefon sekmeleri', () => {
+  it('durum kartı (süre ve eylemler) her sekmede görünür; soru önizlemesi yalnız Soru sekmesinde', async () => {
+    signIn(makeState('answering'))
+    renderHost()
+    fireEvent.click(await screen.findByRole('tab', { name: 'Gruplar' }))
+    const status = screen.getByRole('region', { name: 'Durum' })
+    let el: HTMLElement | null = status
+    while (el !== null) {
+      expect(el.className).not.toContain('max-lg:hidden')
+      el = el.parentElement
+    }
+    expect(within(status).getByRole('timer', { name: 'Kalan süre' })).toBeInTheDocument()
+  })
+
+  it('Sol/Sağ ok tuşları sekmeler arasında gezinir ve odağı taşır', async () => {
+    signIn(makeState('answering'))
+    renderHost()
+    const question = await screen.findByRole('tab', { name: 'Soru' })
+    fireEvent.keyDown(question, { key: 'ArrowRight' })
+    expect(screen.getByRole('tab', { name: 'Gruplar' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Gruplar' })).toHaveFocus()
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Gruplar' }), { key: 'ArrowLeft' })
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Soru' }), { key: 'ArrowLeft' })
+    expect(screen.getByRole('tab', { name: 'Düzelt' })).toHaveAttribute('aria-selected', 'true')
+  })
+})
+
 describe('shortcutFor', () => {
   it('durum başına Boşluk eşlemesi ve izin dışı eylemlerin elenmesi', () => {
     const id = (status: string, key = ' '): string | null => {
