@@ -99,7 +99,7 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
   } else if (live_) {
     body = (
       <SessionView
-        key={`${session?.id ?? ''}:${session?.status ?? ''}`}
+        key={session?.id ?? ''}
         state={state}
         receivedAt={live.receivedAt}
         locales={locales}

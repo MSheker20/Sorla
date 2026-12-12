@@ -31,12 +31,18 @@ interface SessionViewProps {
   connected: boolean
 }
 
-/** Açık oturumun iki bölgeli görünümü: sol akış, sağ gruplar. Durum değişince yeniden kurulur (key). */
+/** Açık oturumun iki bölgeli görünümü: sol akış, sağ gruplar. Oturum değişince yeniden kurulur (key); durum değişiminde sekme ve girdiler korunur. */
 export function SessionView({ state, receivedAt, locales, runner, connected }: SessionViewProps): JSX.Element | null {
   const { t } = useTranslation('host')
   const [tieSelection, setTieSelection] = useState<string[]>([])
   const [tab, setTab] = useState<Tab>('question')
   const session = state.session
+  // Eşitlik seçimi yalnız o stage_results anına aittir; durum değişince sıfırlanır.
+  const [tieStatus, setTieStatus] = useState(session?.status)
+  if (tieStatus !== session?.status) {
+    setTieStatus(session?.status)
+    setTieSelection([])
+  }
   const remaining = useCountdown(session?.status === 'answering' ? session.remaining_ms : null, receivedAt)
   if (session === null) return null
 

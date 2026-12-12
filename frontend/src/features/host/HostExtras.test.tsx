@@ -179,6 +179,16 @@ describe('klavye kısayolları', () => {
     expect(api.hostAction).toHaveBeenCalledWith('sess-1', 'start_timer', 7, {}, expect.any(String))
   })
 
+  it('durum değişince telefon sekmesi korunur (görünüm yeniden kurulmaz)', async () => {
+    signIn(makeState('question_shown'))
+    api.hostAction.mockResolvedValue({ applied: true, state: makeState('answering') })
+    renderHost()
+    fireEvent.click(await screen.findByRole('tab', { name: 'Gruplar' }))
+    fireEvent.keyDown(document.body, { key: ' ' })
+    expect(await screen.findByRole('heading', { name: 'Süre akıyor' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Gruplar' })).toHaveAttribute('aria-selected', 'true')
+  })
+
   it('odak button ya da input içindeyken kısayol çalışmaz', async () => {
     const user = userEvent.setup()
     signIn(makeState('answering'))
