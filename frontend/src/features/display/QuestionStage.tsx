@@ -81,7 +81,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
     return video !== undefined ? (
       <QuestionVideo key={`${video.id}-${String(video.start_sec)}-${String(video.end_sec)}`} video={holdMedia ? { ...video, playing: false } : video} below={below} sizeClass={size} />
     ) : (
-      <QuestionImage url={question.image_url ?? ''} below={below} sizeClass={size} />
+      <QuestionImage key={question.image_url} url={question.image_url ?? ''} below={below} sizeClass={size} />
     )
   }
   // Uzun soruda ya da yanda görsel varken halka küçülür; yazıya genişlik kalır.

@@ -47,7 +47,7 @@ Değişen ana kural: "oynanmış soru düzenlenemez" → oyun açıldığında s
 | Alan | Bugün | Hedef |
 |---|---|---|
 | Stüdyo kabuğu | Form ağırlıklı sayfalar | Sol menü (Quizler, Temalar, Hesap); quiz kartları (kapak görseli, soru sayısı, son oynanma), tek tık "Oyna" |
-| Soru editörü | Liste + ayrı form, medya ayrı sayfadan | Kahoot tarzı: solda soru şeritleri (sürükle-bırak sırala), ortada soru "slaytı" (önizleme gibi), sağda ayarlar (süre, puan, cevap modu). Görsel/ses **sürükle-bırak ile o anda yükle**. |
+| Soru editörü | Liste + ayrı form, medya ayrı sayfadan | Solda soru şeritleri (sürükle-bırak sırala), sağda tek sütunlu sade editör: soru metni ve şıklar, üstte tek çerçevede ayar düğmeleri (tip, süre, puan, medya, daha fazla, önizle) ve gerçek display önizlemesi. Görsel/ses **sürükle-bırak ile o anda yükle**. (2026-12-12: önce planlanan "sağda ayarlar" paneli kaldırıldı; DESIGN §5.4) |
 | Tema | Renk alanları formu | Hazır tema galerisi + birkaç düğme (ana renk, zemin görseli, logo, yazı tipi); önizleme gerçek display görünümüyle |
 | Oyun başlatma | Oturum/etap/anahtar adımları | "Oyna" → mod seç (açık / hazır gruplar) → host paneli açılır; "Ekranı aç" ikinci pencere |
 | Host | Masaüstü ≥1024 px | Masaüstü + telefon; büyük birincil düğme, klavye kısayolları her durumda görünür |

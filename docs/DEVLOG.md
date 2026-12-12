@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-12 — Soru editörü: canlı display önizlemesi ve tek sütunlu sade düzen
+
+**Yapılanlar:** Soru editörüne önizleme eklendi: kaydedilmemiş form değerleri (`previewLogic.ts`, Codex ile) `DisplayState`'e çevrilip display'in gerçek `QuestionStage` bileşeniyle 1920×1080 kutuda çizilir ve sütuna ölçeklenir. Quiz teması `buildThemeCss(theme, selector)` ile yalnız kutuya uygulanır; display boyut tokenları `[data-display-preview]` kapsamında da geçerli. "Cevabı göster" doğruyu yalnız istenince işaretler; ses, video ve geri sayım çalışmaz. Ardından editör tek sütuna indi: sağ panel kalktı; tip, süre, puan, medya, "Daha fazla" ve "Önizle" tek çerçevede hap düğmeler (satırı doldurur, dar ekranda sarar); her düğme altında kendi bölmesini açar, kapalı bölmede hata varsa düğme uyarı rengine döner. Çoğalt/Sil dil satırında. Şık ve medya ızgaraları `@container` ile sütun genişliğine göre diziliyor. Codex incelemesinden: önizlemede tema fontu ve şık satırı yüksekliği düzeltildi; `QuestionStage` görsel URL değişince hata durumunu sıfırlıyor (`key`).
+**Kararlar (kullanıcı):** editör P0 prototipten ve eski DESIGN §5.4'teki üç sütunlu slayt editöründen bilerek ayrılır; düzenlenebilir 16:9 slayt yerine istenince açılan önizleme. DESIGN §5.4, REDESIGN, ROADMAP ve THEME_AUDIT buna göre güncellendi.
+**Açık konular:** görsel yalnız yüklenmiş medya sayfalarından çözülür; görsel "altta" yerleşiminde `max-h-[32vh]` editör penceresine göre hesaplanır; doğru/yanlış ve sayısal tipler yeni düzende tarayıcıda denenmedi; `StudioShortcuts.test.tsx` bir kez kararsız düştü.
+
 ## 2026-12-11 — Ses paketleri canlıda: dağıtımda seed, düzenleyicide doğrudan seçim
 
 **Yapılanlar:** Paketler canlıda yoktu: dağıtım seed çalıştırmıyordu, üretimde seed de `SEED_ADMIN_*` olmadan paketlere gelmeden duruyordu (bu bilgiler sunucuda tutulmaz). Yeni `seed sound-packs` alt komutu yalnız eksik paketleri açar (yönetici/demo yok, varsa yazmaz); `ops/deploy.sh` `up --wait` sonrası `run --rm --no-deps --entrypoint /app/seed api sound-packs` çalıştırır (api ortamı ve `/uploads` volume'ü). Tema düzenleyicide ses paketi seçimi Gelişmiş'ten çıktı: radyo grubu *Damga (yerleşik)* / Sorla Sade / Sorla Egzotik; elle değişmiş yuvalar *Özel* görünür; seçim hemen forma yazılır.

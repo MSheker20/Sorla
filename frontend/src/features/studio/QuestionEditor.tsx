@@ -32,12 +32,15 @@ import {
 import { errorText, studioText } from './errorText'
 import { LocalizedFields } from './LocalizedFields'
 import { MediaPicker } from './MediaParts'
+import { QuestionLivePreview } from './QuestionLivePreview'
 import { createQuestion, invalidateContent, studioKeys, updateQuestion } from './studioApi'
 import { ANSWER_MODES } from './studioLogic'
 import { btnSecondary, errorCls, helpCls, inputCls, labelCls } from './ui'
 import { VideoFields } from './VideoFields'
 
 const AUTOSAVE_MS = 800
+
+type Panel = 'type' | 'time' | 'points' | 'media' | 'more'
 
 /** Doğru işaretini açar/kapatır; birden çok doğru şık olabilir. */
 function toggleKey(keys: readonly string[], key: string): string[] {
@@ -55,6 +58,8 @@ interface QuestionEditorProps {
   afterId?: string
   /** Şeritteki sıra (üstte "SORU n"); yeni taslakta yok. */
   number?: number
+  /** Quiz'deki kayıtlı soru sayısı (önizlemedeki "n / toplam"). */
+  total?: number
   /** Sunucu soruyu yazınca (ilk kayıtta `created`) çağrılır; üst bileşen seçimi/önbelleği günceller. */
   onSaved: (saved: Question, created: boolean) => void
   /** Kaydedilmiş soruda ayarlar paneline eklenen eylemler (çoğalt/sil); `dirty` iken çoğaltma kapatılmalıdır. */
@@ -75,7 +80,7 @@ function signature(v: QuestionFormValues, locales: readonly string[]): string {
  * Otomatik kayıt: değişiklik 800 ms durunca ya da bileşen sökülünce (soru şeridi değişince) `PUT`;
  * geçersiz durum (zorunlu alan boş vb.) kaydedilmez ve uyarı gösterilir.
  */
-export function QuestionEditor({ quiz, question, afterId, number, onSaved, actions, onUnsafeChange }: QuestionEditorProps): JSX.Element {
+export function QuestionEditor({ quiz, question, afterId, number, total = 0, onSaved, actions, onUnsafeChange }: QuestionEditorProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const uid = useId()
   const qc = useQueryClient()
@@ -89,6 +94,8 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
   const [attempted, setAttempted] = useState(false)
   const [lang, setLang] = useState<Locale>(def)
   const [audioOpen, setAudioOpen] = useState<string | null>(null)
+  const [panel, setPanel] = useState<Panel | null>(null)
+  const [previewOpen, setPreviewOpen] = useState(false)
   const latest = useRef(values)
   const lastSig = useRef(savedSig)
   const idRef = useRef(savedId)
@@ -202,11 +209,21 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
     setAudioOpen((cur) => (cur === key ? null : key))
   }
 
+  const has = (prefix: string): boolean => Object.keys(shown).some((k) => k.startsWith(prefix))
+  const hasMedia = values.imageAssetId !== null || values.audioAssetId !== null || hasVideo
+  const chipList: [Panel, string, boolean][] = [
+    ['type', t(`question.types.${values.type}`), false],
+    ['time', t('question.chip_time', { n: values.timeLimit }), shown.time !== undefined],
+    ['points', t('question.chip_points', { n: values.points }), shown.points !== undefined],
+    ['media', `${t('question.chip_media')}${hasMedia ? ' ●' : ''}`, has('video')],
+    ['more', t('question.chip_more'), has('explanation') || has('passage')],
+  ]
+
   return (
     <div
       role="group"
       aria-label={savedId === null ? t('question.new') : t('question.edit')}
-      className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_17rem]"
+      className="flex w-full min-w-0 flex-col gap-5"
       onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
           e.preventDefault()
@@ -220,7 +237,7 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
         }
       }}
     >
-      <div className="flex min-w-0 flex-col gap-5">
+      <div className="@container flex min-w-0 flex-col gap-5">
         <div className="flex flex-wrap items-center gap-3">
           {locales.length > 1 && (
             <div role="group" aria-label={t('editor.content_language')} className="flex flex-wrap gap-2">
@@ -276,8 +293,231 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
                 {t('editor.save_now')}
               </button>
             )}
+            {savedId !== null && actions !== undefined && <div className="flex flex-wrap gap-2">{actions({ dirty })}</div>}
           </div>
         </div>
+
+        <div className="flex flex-col gap-3">
+          <div role="group" aria-label={t('editor.settings')} className="flex flex-wrap items-center gap-2 rounded-2 border-(length:--bw-1) border-line bg-paper-2 p-2 [&>button]:flex-auto [&>button]:justify-center">
+            {chipList.map(([id, label, warn]) => (
+              <button
+                key={id}
+                type="button"
+                aria-expanded={panel === id}
+                aria-controls={`${uid}-panel`}
+                className={`${PILL} ${panel === id ? 'bg-ink text-paper' : warn ? 'border-warn text-warn hover:bg-paper' : 'bg-transparent text-ink hover:bg-paper'}`}
+                onClick={() => {
+                  setPanel((cur) => (cur === id ? null : id))
+                }}
+              >
+                {label}
+                {warn && panel !== id ? ' !' : ''}
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-expanded={previewOpen}
+              className={`${PILL} ${previewOpen ? 'bg-ink text-paper' : 'bg-transparent text-ink hover:bg-paper'}`}
+              onClick={() => {
+                setPreviewOpen((v) => !v)
+              }}
+            >
+              {t('question.preview')}
+            </button>
+          </div>
+          {panel !== null && (
+            <div id={`${uid}-panel`} className="@container flex flex-col gap-4 rounded-2 border-(length:--bw-2) border-ink bg-paper-2 p-4">
+              {panel === 'type' && (
+                <div className="flex flex-col gap-2">
+                  <label htmlFor={`${uid}-type`} className={labelCls}>
+                    {t('question.type')}
+                  </label>
+                  <select
+                    id={`${uid}-type`}
+                    className={inputCls}
+                    value={values.type}
+                    onChange={(e) => {
+                      const next = QUESTION_TYPES.find((x) => x === e.target.value)
+                      if (next !== undefined) setValues((v) => withType(v, next))
+                    }}
+                  >
+                    {QUESTION_TYPES.map((x) => (
+                      <option key={x} value={x}>
+                        {t(`question.types.${x}`)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {panel === 'time' && (
+                <div className="flex flex-col gap-2">
+                  <label htmlFor={`${uid}-time`} className={labelCls}>
+                    {t('question.time_limit')}
+                  </label>
+                  <input
+                    id={`${uid}-time`}
+                    type="text"
+                    inputMode="numeric"
+                    className={inputCls}
+                    value={values.timeLimit}
+                    aria-invalid={shown.time !== undefined}
+                    aria-describedby={`${uid}-time-msg`}
+                    onChange={(e) => {
+                      patch({ timeLimit: e.target.value })
+                    }}
+                  />
+                  {numberMsg('time', TIME_MIN, TIME_MAX)}
+                </div>
+              )}
+              {panel === 'points' && (
+                <div className="flex flex-col gap-2">
+                  <label htmlFor={`${uid}-points`} className={labelCls}>
+                    {t('question.points')}
+                  </label>
+                  <input
+                    id={`${uid}-points`}
+                    type="text"
+                    inputMode="numeric"
+                    className={inputCls}
+                    value={values.points}
+                    aria-invalid={shown.points !== undefined}
+                    aria-describedby={`${uid}-points-msg`}
+                    onChange={(e) => {
+                      patch({ points: e.target.value })
+                    }}
+                  />
+                  {numberMsg('points', POINTS_MIN, POINTS_MAX)}
+                </div>
+              )}
+              {panel === 'media' && (
+              <div className="grid gap-4 @2xl:grid-cols-2">
+                <div className="flex flex-col gap-3">
+                  {hasVideo ? (
+                    <p className={helpCls}>{t('question.image_or_video')}</p>
+                  ) : (
+                    <MediaPicker
+                      kind="image"
+                      label={t('question.image')}
+                      value={values.imageAssetId}
+                      onChange={(id) => {
+                        patch({ imageAssetId: id })
+                      }}
+                    />
+                  )}
+                  {values.imageAssetId === null && (
+                    <div className="flex flex-col gap-2">
+                      <VideoFields
+                        values={values}
+                        errors={shown}
+                        onChange={(p) => {
+                          patch(p)
+                        }}
+                      />
+                    </div>
+                  )}
+                  {(values.imageAssetId !== null || hasVideo) && (
+                    <div className="flex flex-col gap-2">
+                      <label htmlFor={`${uid}-layout`} className={labelCls}>
+                        {t('question.image_layout')}
+                      </label>
+                      <select
+                        id={`${uid}-layout`}
+                        className={inputCls}
+                        value={values.imageLayout}
+                        onChange={(e) => {
+                          patch({ imageLayout: e.target.value === 'below' ? 'below' : 'side' })
+                        }}
+                      >
+                        <option value="side">{t('question.image_layout_side')}</option>
+                        <option value="below">{t('question.image_layout_below')}</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+                <MediaPicker
+                  kind="audio"
+                  label={t('question.audio')}
+                  value={values.audioAssetId}
+                  onChange={(id) => {
+                    patch({ audioAssetId: id })
+                  }}
+                />
+              </div>
+              )}
+              {panel === 'more' && (
+                <>
+                  <div className="flex flex-col gap-2">
+                    <label htmlFor={`${uid}-mode`} className={labelCls}>
+                      {t('form.answer_mode')}
+                    </label>
+                    <select
+                      id={`${uid}-mode`}
+                      className={inputCls}
+                      value={values.answerMode}
+                      onChange={(e) => {
+                        patch({ answerMode: ANSWER_MODES.find((m) => m === e.target.value) ?? '' })
+                      }}
+                    >
+                      <option value="">{t('question.inherit', { mode: dyn(`answer_mode.${quiz.answer_mode}`) })}</option>
+                      {ANSWER_MODES.map((m) => (
+                        <option key={m} value={m}>
+                          {dyn(`answer_mode.${m}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <LocalizedFields
+                    labelKey="question.explanation_in"
+                    locales={locales}
+                    defaultLocale={def}
+                    only={lang}
+                    values={values.explanation}
+                    onChange={(explanation) => {
+                      patch({ explanation })
+                    }}
+                    max={MAX_EXPLANATION}
+                    errorPrefix="explanation"
+                    errors={shown}
+                    multiline
+                    rows={3}
+                  />
+                  <details className="flex flex-col gap-2" open={(values.passage[lang] ?? '') !== '' || shown[`passage.${lang}`] !== undefined}>
+                    <summary className="min-h-11 cursor-pointer content-center text-sm font-bold">{t('question.passage')}</summary>
+                    <LocalizedFields
+                      labelKey="question.passage_in"
+                      locales={locales}
+                      defaultLocale={def}
+                      only={lang}
+                      values={values.passage}
+                      onChange={(passage) => {
+                        patch({ passage })
+                      }}
+                      max={MAX_PASSAGE}
+                      errorPrefix="passage"
+                      errors={shown}
+                      multiline
+                      rows={4}
+                    />
+                  </details>
+                </>
+              )}
+            </div>
+          )}
+          <div aria-live="polite">
+            {missing.map((m) => (
+              <p key={m.locale} className="text-sm font-semibold text-warn">
+                {t('question.missing_translation', {
+                  language: dyn(`locale.${m.locale}`),
+                  parts: m.parts.map((p) => dyn(`question.part.${p}`)).join(', '),
+                })}
+              </p>
+            ))}
+          </div>
+          </div>
+
+        {previewOpen && (
+          <QuestionLivePreview quiz={quiz} values={values} lang={lang} ordinal={number ?? total + 1} total={number === undefined ? total + 1 : total} />
+        )}
 
         <div className="flex flex-col gap-2">
           {number !== undefined && (
@@ -302,60 +542,6 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
             rows={2}
             labelClassName="sr-only"
             fieldClassName={`${inputCls} min-h-24 resize-y rounded-2 text-2xl leading-tight font-bold`}
-          />
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="flex flex-col gap-3">
-            {hasVideo ? (
-              <p className={helpCls}>{t('question.image_or_video')}</p>
-            ) : (
-              <MediaPicker
-                kind="image"
-                label={t('question.image')}
-                value={values.imageAssetId}
-                onChange={(id) => {
-                  patch({ imageAssetId: id })
-                }}
-              />
-            )}
-            {values.imageAssetId === null && (
-              <div className="flex flex-col gap-2">
-                <VideoFields
-                  values={values}
-                  errors={shown}
-                  onChange={(p) => {
-                    patch(p)
-                  }}
-                />
-              </div>
-            )}
-            {(values.imageAssetId !== null || hasVideo) && (
-              <div className="flex flex-col gap-2">
-                <label htmlFor={`${uid}-layout`} className={labelCls}>
-                  {t('question.image_layout')}
-                </label>
-                <select
-                  id={`${uid}-layout`}
-                  className={inputCls}
-                  value={values.imageLayout}
-                  onChange={(e) => {
-                    patch({ imageLayout: e.target.value === 'below' ? 'below' : 'side' })
-                  }}
-                >
-                  <option value="side">{t('question.image_layout_side')}</option>
-                  <option value="below">{t('question.image_layout_below')}</option>
-                </select>
-              </div>
-            )}
-          </div>
-          <MediaPicker
-            kind="audio"
-            label={t('question.audio')}
-            value={values.audioAssetId}
-            onChange={(id) => {
-              patch({ audioAssetId: id })
-            }}
           />
         </div>
 
@@ -411,7 +597,7 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
           <p id={`${uid}-opts-help`} className="sr-only">
             {t('question.options_help', { min: MIN_OPTIONS, max: MAX_OPTIONS })} {t('question.correct_private')}
           </p>
-          <div className="grid gap-3 2xl:grid-cols-2">
+          <div className="grid gap-3 @2xl:grid-cols-2">
             {values.options.map((o, i) => {
               const letter = optionLetter(i)
               const correct = values.correctKeys.includes(o.key)
@@ -520,130 +706,8 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
           )}
         </fieldset>
         )}
-      </div>
 
-      <aside aria-label={t('editor.settings')} className="flex flex-col gap-4 self-start rounded-2 border-(length:--bw-2) border-ink bg-paper-2 p-4">
-        <div className="flex flex-col gap-2">
-          <label htmlFor={`${uid}-type`} className={labelCls}>
-            {t('question.type')}
-          </label>
-          <select
-            id={`${uid}-type`}
-            className={inputCls}
-            value={values.type}
-            onChange={(e) => {
-              const next = QUESTION_TYPES.find((x) => x === e.target.value)
-              if (next !== undefined) setValues((v) => withType(v, next))
-            }}
-          >
-            {QUESTION_TYPES.map((x) => (
-              <option key={x} value={x}>
-                {t(`question.types.${x}`)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor={`${uid}-time`} className={labelCls}>
-            {t('question.time_limit')}
-          </label>
-          <input
-            id={`${uid}-time`}
-            type="text"
-            inputMode="numeric"
-            className={inputCls}
-            value={values.timeLimit}
-            aria-invalid={shown.time !== undefined}
-            aria-describedby={`${uid}-time-msg`}
-            onChange={(e) => {
-              patch({ timeLimit: e.target.value })
-            }}
-          />
-          {numberMsg('time', TIME_MIN, TIME_MAX)}
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor={`${uid}-points`} className={labelCls}>
-            {t('question.points')}
-          </label>
-          <input
-            id={`${uid}-points`}
-            type="text"
-            inputMode="numeric"
-            className={inputCls}
-            value={values.points}
-            aria-invalid={shown.points !== undefined}
-            aria-describedby={`${uid}-points-msg`}
-            onChange={(e) => {
-              patch({ points: e.target.value })
-            }}
-          />
-          {numberMsg('points', POINTS_MIN, POINTS_MAX)}
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor={`${uid}-mode`} className={labelCls}>
-            {t('form.answer_mode')}
-          </label>
-          <select
-            id={`${uid}-mode`}
-            className={inputCls}
-            value={values.answerMode}
-            onChange={(e) => {
-              patch({ answerMode: ANSWER_MODES.find((m) => m === e.target.value) ?? '' })
-            }}
-          >
-            <option value="">{t('question.inherit', { mode: dyn(`answer_mode.${quiz.answer_mode}`) })}</option>
-            {ANSWER_MODES.map((m) => (
-              <option key={m} value={m}>
-                {dyn(`answer_mode.${m}`)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <LocalizedFields
-          labelKey="question.explanation_in"
-          locales={locales}
-          defaultLocale={def}
-          only={lang}
-          values={values.explanation}
-          onChange={(explanation) => {
-            patch({ explanation })
-          }}
-          max={MAX_EXPLANATION}
-          errorPrefix="explanation"
-          errors={shown}
-          multiline
-          rows={3}
-        />
-        <details className="flex flex-col gap-2" open={(values.passage[lang] ?? '') !== '' || shown[`passage.${lang}`] !== undefined}>
-          <summary className="min-h-11 cursor-pointer content-center text-sm font-bold">{t('question.passage')}</summary>
-          <LocalizedFields
-            labelKey="question.passage_in"
-            locales={locales}
-            defaultLocale={def}
-            only={lang}
-            values={values.passage}
-            onChange={(passage) => {
-              patch({ passage })
-            }}
-            max={MAX_PASSAGE}
-            errorPrefix="passage"
-            errors={shown}
-            multiline
-            rows={4}
-          />
-        </details>
-        <div aria-live="polite">
-          {missing.map((m) => (
-            <p key={m.locale} className="text-sm font-semibold text-warn">
-              {t('question.missing_translation', {
-                language: dyn(`locale.${m.locale}`),
-                parts: m.parts.map((p) => dyn(`question.part.${p}`)).join(', '),
-              })}
-            </p>
-          ))}
-        </div>
-        {savedId !== null && actions !== undefined && <div className="flex flex-wrap gap-2 [&>*]:flex-1">{actions({ dirty })}</div>}
-      </aside>
+      </div>
     </div>
   )
 }

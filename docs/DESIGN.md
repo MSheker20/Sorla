@@ -895,7 +895,7 @@ Adresler: `/play` (PIN ya da kod girişi), `/play#p=<PIN>` (display lobisindeki 
 
 Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + slayt editörü**. Yoğun ama sakin, `--t-sm`/`--t-md`. Stüdyo kromu yerleşik temadadır (bölüm 4.2); quiz teması yalnız önizlemelerde görünür.
 
-**Kabuk:** sol menü (232 px, daraltılınca 64 px simge şeridi): Sorla işareti, **Quizler**, **Temalar**, **Hesap**; altta dil seçici (TR | EN) ve çıkış. Üst çubuk bağlama göre: kütüphanede arama + "Yeni quiz"; editörde quiz adı (yerinde düzenlenir), kayıt durumu ("Kaydedildi" / "Kaydediliyor…"), "Önizle", birincil **"Oyna"**.
+**Kabuk:** sol menü (232 px, daraltılınca 64 px simge şeridi): Sorla işareti, **Quizler**, **Temalar**, **Hesap**; altta dil seçici (TR | EN) ve çıkış. Üst çubuk bağlama göre: kütüphanede arama + "Yeni quiz"; editörde quiz adı ve birincil **"Oyna"** (açık oyun varsa "Devam"); kayıt durumu ve "Önizle" soru editörünün içindedir (aşağıda).
 
 **Quizler (kütüphane):**
 ```
@@ -914,28 +914,31 @@ Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + sl
 
 **Oyun başlatma diyaloğu ("Oyna"):** iki büyük seçim kartı: **Açık giriş** ("Oyuncular PIN ile girer, grup adını kendileri yazar") ve **Hazır gruplar** ("Basılı kartlarla; isteğe bağlı çok etaplı"). Hazır gruplar seçilince: grup listesi (işaretli, varsayılan tümü) ve "Etap planı" bölümü (varsayılan tek etap; "Etap ekle" ile satır: ad, soru sayısı, ilk X geçer, puan taşı; dilim toplamı soru sayısını aşarsa satır içi hata; PC §3.5). Önceki oyunun planı ve modu önceden doldurulur. Hazırlık sorunları (`readiness`) diyalogda satır satır listelenir ve "Başlat"ı kapatır. "Başlat" → oyun açılır, aynı pencerede host paneli gelir (PC §8.3).
 
-**Quiz editörü (Kahoot tarzı slayt editörü):**
+**Quiz editörü (tek sütunlu sade editör; 2026-12-12, P0 prototipten bilerek ayrılır):**
 ```
-┌ Üst: ← Quizler · [Quiz adı_____] · Kaydedildi ✓ · [Önizle] [▶ Oyna] ───────────────┐
-├ Soru şeritleri (220) ┬ Slayt (esnek, 16:9) ──────────────────────┬ Ayarlar (320) ───┤
-│ ┌ 1 ───────────────┐ │ ┌──────────────────────────────────────┐ │ Süre      [20 sn▾]│
-│ │ [küçük slayt]    │ │ │ Sorunuzu yazın…        (soru metni)  │ │ Puan      [10   ]│
-│ └──────────────────┘ │ │                                      │ │ Cevap modu        │
-│ ┌ 2 ◉ seçili ──────┐ │ │   ┌──────────────────────────────┐   │ │ (●) Gruplar       │
-│ │ [küçük slayt]    │ │ │   │  Görseli sürükle bırak       │   │ │ ( ) Host  ( ) İkisi│
-│ └──────────────────┘ │ │   │  ya da tıkla · ♪ ses ekle    │   │ │ Metin/pasaj  [+]  │
-│ ┌ 3 ⚠ ─────────────┐ │ │   └──────────────────────────────┘   │ │ Açıklama     [+]  │
-│ │ [küçük slayt]    │ │ │ ┌▲ A ──────────┐ ┌◆ B ──────────┐     │ │ Dil  TR | EN ●    │
-│ └──────────────────┘ │ │ │ Şık metni  ✓ │ │ Şık metni  ○ │     │ │ ───────────────── │
-│ [+ Soru ekle]        │ │ └──────────────┘ └──────────────┘     │ │ Sığma: display ✓  │
-│ [CSV içe aktar]      │ │ ┌● C ──────────┐ ┌■ D ──────────┐     │ │ [Çoğalt] [Sil]    │
-│                      │ │ └──────────────┘ └──────────────┘     │ │                   │
-└──────────────────────┴──────────────────────────────────────────┴───────────────────┘
+┌ Soru şeritleri (240) ┬ Editör (esnek, tam genişlik) ─────────────────────────────────────┐
+│ ┌ 01 ──────────────┐ │ (Türkçe) (İngilizce · eksik)          ● Kaydedildi [Çoğalt] [Sil] │
+│ │ Soru metni…  ↑↓  │ │ ┌───────────────────────────────────────────────────────────────┐ │
+│ │ 20 sn            │ │ │ (Çoktan seçmeli) (20 sn) (10 puan) (Medya) (Daha fazla) (Önizle)│ │
+│ └──────────────────┘ │ └───────────────────────────────────────────────────────────────┘ │
+│ ┌ 02 ──────────────┐ │ ┌ açık bölme (seçili düğmenin ayarları) ────────────────────────┐ │
+│ │ …                │ │ └───────────────────────────────────────────────────────────────┘ │
+│ └──────────────────┘ │ [ Önizleme: gerçek display sahnesi, 16:9 ]  [Cevabı göster]       │
+│ [+ Soru ekle]        │ SORU 1                                                            │
+│ [+ Ara slayt ekle]   │ ┌ Soru metni ─────────────────────────────────────────────────┐   │
+│ [CSV'den içe aktar]  │ └─────────────────────────────────────────────────────────────┘   │
+│                      │ ŞIKLAR VE DOĞRU CEVAP                                             │
+│                      │ ┌▲ A  Şık metni        ♪ [✓ Doğru] ✕┐ ┌◆ B  Şık metni   ♪ [Doğru] ✕┐│
+│                      │ ┌● C  …                              ┐ ┌■ D  …                      ┐│
+│                      │ [+ Şık ekle]                                                      │
+└──────────────────────┴───────────────────────────────────────────────────────────────────┘
 ```
-- **Soru şeritleri (sol):** her soru küçük bir slayt önizlemesi (numara, ilk satır, görsel küçük resmi); sürükle-bırak ile sıralanır (bırakınca `PUT /quizzes/:id/questions/order`); klavyeyle `Alt+↑/↓` taşır. Eksik/hatalı soru ⚠ ile işaretlenir (ör. varsayılan dilde metin yok). Altta "+ Soru ekle" (seçili sorunun arkasına) ve "CSV içe aktar" (önizlemeli diyalog, PC §8.5).
-- **Slayt (orta):** sorunun display'de nasıl görüneceğinin düzenlenebilir hâli; display ile aynı yerleşim oranları ve şık kimlikleri (bölüm 3.1.5). Soru metni doğrudan slayt üstünde yazılır (karakter sayacı: 120 üstü "uzun", 220 üstü "çok uzun", 280 sert sınır; PC §3.1). Şıklar slayt üstünde 2×2 kartlar; her kartta metin alanı, "doğru" işaretçisi (tek seçim, radyo semantiği), şık sesi için ♪ düğmesi; "Şık ekle" 6'ya, "kaldır" 2'ye kadar.
-- **Satır içi medya:** görsel alanına dosya **sürükle-bırak** ya da tıkla-seç; yükleme slayt üstünde ilerleme çubuğuyla anında `POST /media`'ya gider ve dönen kimlik soruya bağlanır (ayrı medya sayfasına gidilmez). Görsel slayt üstünde display'deki sabit görsel kutusunda (`object-fit: contain`, bölüm 5.1.2) görünür; "Değiştir", "Kaldır". Ses: ♪ düğmesi ya da ses dosyasını slayta bırakmak soru sesini bağlar; ▶ dinle. Doğrulama hataları (biçim, boyut, `unsupported_media_type`, `file_too_large`) bırakılan yerde satır içi gösterilir. Önceden yüklenmiş medya için "Kütüphaneden seç" küçük bağlantısı (son yüklenenler, `GET /media`).
-- **Ayarlar (sağ):** süre (5–300; hazır değerler 10/20/30/60/90/120 + serbest), puan (1–10000), cevap modu (miras alınan değer gri yazılır), metin/pasaj ve açıklama alanları (açılır), içerik dili sekmesi (`content_locales`; eksik çeviri ●), sığma uyarıları (display için gerçek bileşenle ölçülür; play'de metin olmadığından play sığması yoktur), "Çoğalt", "Sil".
+- **Soru şeritleri (sol):** her soru numara, ilk satır ve süre/medya satırıyla; sürükle-bırak ile sıralanır (bırakınca `PUT /quizzes/:id/questions/order`); klavyeyle `Alt+↑/↓` taşır. Eksik/hatalı soru ⚠ ile işaretlenir (ör. varsayılan dilde metin yok). Altta "+ Soru ekle" (seçili sorunun arkasına), "+ Ara slayt ekle" ve "CSV'den içe aktar" (önizlemeli diyalog, PC §8.5).
+- **Üst satır:** içerik dili sekmesi (`content_locales`; eksik çeviri "· eksik"), sağda kayıt durumu, gerekirse "Şimdi kaydet"/"Yeniden dene", kayıtlı soruda **Çoğalt** ve **Sil**.
+- **Ayar menüsü:** ince kenarlıklı, hafif zeminli tek çerçeve içinde hap düğmeler; satırı tam doldurur, düğmeler genişliği paylaşır, dar ekranda alt satıra geçer. Sıra: **Soru tipi** (etiket seçili tip) · **Süre** ("20 sn"; 5–300) · **Puan** ("10 puan"; 1–10000) · **Medya** (görsel ya da YouTube, görselin yeri, soru sesi; bağlıysa "●") · **Daha fazla** (cevap modu, açıklama, pasaj) · **Önizle**. Düğmeye basınca altında o ayarın bölmesi açılır (aynı anda tek bölme; yeniden basınca kapanır). Kapalı bölmedeki bir alanda doğrulama hatası varsa düğme `--c-warn` rengine döner ve "!" alır.
+- **Önizle:** kaydedilmemiş form değerleri display'in gerçek `QuestionStage` bileşeniyle 1920×1080 kutuda çizilip sütuna ölçeklenir (`[data-display-preview]` display boyut tokenlarını alır); quiz teması yalnız bu kutuya uygulanır, stüdyo kromu yerleşik temada kalır. "Cevabı göster" doğru şıkkı (ve açıklama, değer tahmininin doğrusu) yalnız istenince işaretler. Önizleme ses çalmaz, video oynatmaz, geri sayım işletmez; `inert` + `aria-hidden` (odak formda kalır).
+- **Soru metni ve şıklar:** soru metni büyük alanda (karakter sayacı: 280 sert sınır; PC §3.1). Şıklar harf + renk + şekil pulu (bölüm 3.1.5), satır içi metin, ♪ şık sesi, "✓ Doğru" işaretçisi (birden çok doğru olabilir), ✕ kaldır; "Şık ekle" 6'ya, kaldır 2'ye kadar. Şıklar ve medya alanları sütun genişliğine göre (`@container`) dizilir: dar sütunda alt alta, geniş sütunda 2×2. Doğru/yanlış tipinde iki büyük seçim düğmesi, değer tahmininde tek sayı alanı.
+- **Satır içi medya** (Medya bölmesi): görsel alanına dosya **sürükle-bırak** ya da tıkla-seç; yükleme anında `POST /media`'ya gider ve dönen kimlik soruya bağlanır (ayrı medya sayfasına gidilmez). Görsel varken video eklenemez (ve tersi). Doğrulama hataları (biçim, boyut, `unsupported_media_type`, `file_too_large`) bırakılan yerde satır içi gösterilir. Önceden yüklenmiş medya kütüphaneden seçilir (`GET /media`).
 - **Kayıt modeli:** otomatik kayıt; değişiklik 800 ms durunca ya da soru şeridi değişince `PUT` gönderilir; üst çubukta durum. Ağ hatasında "Kaydedilemedi · Yeniden dene" ve değişiklik yerelde tutulur; sayfadan çıkarken kaydedilmemiş değişiklik varsa uyarı. Açık oyunu olan quiz'de üstte bilgi bandı: "Bu quiz'in açık bir oyunu var; değişiklikler o oyunu etkilemez."
 - **Quiz ayarları** (üst çubukta quiz adının yanındaki ⚙): açıklama, içerik dilleri ve varsayılan dil, varsayılan cevap modu, oyuncu girişi, varsayılan katılım modu, tema seçimi (galeri küçük kartları), kapak görseli (sürükle-bırak), **Hazır gruplar** sekmesi (aşağıda).
 

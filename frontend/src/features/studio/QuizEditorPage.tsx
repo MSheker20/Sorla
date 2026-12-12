@@ -420,6 +420,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
           <QuestionEditor
             key={current.key}
             quiz={quiz}
+            total={questions.length}
             {...(index >= 0 ? { number: index + 1 } : {})}
             {...(currentQuestion !== undefined ? { question: currentQuestion } : {})}
             {...(current.afterId !== undefined ? { afterId: current.afterId } : {})}

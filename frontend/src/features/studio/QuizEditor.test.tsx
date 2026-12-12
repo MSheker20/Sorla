@@ -78,6 +78,7 @@ describe('quiz editörü', () => {
     renderStudio(URL)
     const text = await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')
     await user.type(text, ' Evet')
+    await user.click(screen.getByRole('button', { name: /^Medya/ }))
     await user.click(screen.getByRole('button', { name: 'Seç: Soru sesi' }))
     await user.click(await screen.findByRole('button', { name: 'Dosyayı seç: Gong' }))
     await user.click(screen.getByRole('button', { name: 'Şimdi kaydet' }))

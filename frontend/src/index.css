@@ -259,6 +259,10 @@
   /* Display (projeksiyon): ölçek viewport'la büyür */
   html[data-screen='display'] {
     font-size: calc(100vw / 120);
+  }
+  /* Stüdyo önizlemesi 1920×1080 kutuda aynı ölçüyü kullanır (rem 16 px = 1920/120). */
+  html[data-screen='display'],
+  [data-display-preview] {
     --s-1: 0.25rem;
     --s-2: 0.5rem;
     --s-3: 0.75rem;

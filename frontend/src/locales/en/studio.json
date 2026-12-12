@@ -193,6 +193,12 @@
     "list_title_other": "Prepared teams ({{count}})"
   },
   "question": {
+    "chip_time": "{{n}} s",
+    "chip_points": "{{n}} points",
+    "chip_media": "Media",
+    "chip_more": "More",
+    "preview": "Preview",
+    "preview_reveal": "Show answer",
     "new": "New question",
     "edit": "Edit question",
     "correct_private": "The correct option is visible only in this studio; players and the display do not see it until the host reveals the answer.",
