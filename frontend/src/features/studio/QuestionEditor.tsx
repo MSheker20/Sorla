@@ -392,7 +392,7 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
                     key={o.key}
                     type="button"
                     aria-pressed={correct}
-                    className={`${MARK_BTN} min-h-12 px-6 text-md ${correct ? 'bg-ok text-paper' : 'bg-transparent text-ink hover:bg-paper-2'}`}
+                    className={`${MARK_BTN} min-h-12 px-6 text-md ${correct ? 'bg-ok text-on-status' : 'bg-transparent text-ink hover:bg-paper-2'}`}
                     onClick={() => {
                       patch({ correctKeys: [o.key] })
                     }}
@@ -462,7 +462,7 @@ export function QuestionEditor({ quiz, question, afterId, number, onSaved, actio
                       aria-pressed={correct}
                       aria-label={t('question.correct_n', { letter })}
                       aria-keyshortcuts={`Alt+${String(i + 1)}`}
-                      className={`${MARK_BTN} ${correct ? 'bg-ok text-paper' : 'bg-transparent text-ink hover:bg-paper-2'}`}
+                      className={`${MARK_BTN} ${correct ? 'bg-ok text-on-status' : 'bg-transparent text-ink hover:bg-paper-2'}`}
                       onClick={() => {
                         patch({ correctKeys: toggleKey(values.correctKeys, o.key) })
                       }}
