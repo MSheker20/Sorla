@@ -37,6 +37,13 @@ function wrap(ui: JSX.Element): JSX.Element {
   )
 }
 
+const THEME_STYLE_ID = 'theme-overrides'
+const THEME = {
+  colors: { background: '#101820', surface: '#1b2733', text: '#f2f2f2', primary: '#ffb000', on_primary: '#101820', accent: '#00a6a6' },
+  font_family: 'system',
+  assets: {},
+}
+
 const TEAM = {
   id: 't1',
   number: 3,
@@ -137,8 +144,7 @@ describe('kod girişi', () => {
     playJoinMock.mockResolvedValue({})
     const user = userEvent.setup()
     render(wrap(<JoinScreen />))
-    await user.click(screen.getByRole('button', { name: 'I have a team card' }))
-    const input = screen.getByLabelText('Team code')
+    const input = screen.getByLabelText('PIN or team code')
     expect(screen.getByRole('button', { name: 'Join' })).toBeDisabled()
     await user.type(input, 'ab12-cd34')
     expect(input).toHaveValue('AB12-CD34')
@@ -171,9 +177,8 @@ describe('PIN ile açık giriş', () => {
     const onJoined = vi.fn()
     const user = userEvent.setup()
     render(wrap(<JoinScreen onJoined={onJoined} />))
-    const pin = screen.getByLabelText('Game PIN')
-    expect(pin).toHaveAttribute('inputmode', 'numeric')
-    await user.type(pin, '12a3456')
+    const pin = screen.getByLabelText('PIN or team code')
+    await user.type(pin, '123456')
     expect(pin).toHaveValue('123456')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(playPinMock).toHaveBeenCalledWith('123456')
@@ -185,6 +190,32 @@ describe('PIN ile açık giriş', () => {
     await waitFor(() => {
       expect(onJoined).toHaveBeenCalled()
     })
+  })
+
+  it('tek alan: 7 rakam gönderilemez; 8 rakam grup kodu sayılır', async () => {
+    playJoinMock.mockResolvedValue({})
+    const user = userEvent.setup()
+    render(wrap(<JoinScreen />))
+    const input = screen.getByLabelText('PIN or team code')
+    await user.type(input, '1234567')
+    expect(screen.getByRole('button', { name: 'Join' })).toBeDisabled()
+    await user.type(input, '8')
+    expect(input).toHaveValue('1234-5678')
+    await user.click(screen.getByRole('button', { name: 'Join' }))
+    expect(playJoinMock).toHaveBeenCalledWith({ code: '12345678' })
+    expect(playPinMock).not.toHaveBeenCalled()
+  })
+
+  it('grup adı 24 karakterle sınırlıdır ve sayaç gösterilir; PIN yanıtındaki tema uygulanır', async () => {
+    playPinMock.mockResolvedValue({ game_id: 'g1', title: 'Quiz night', theme: THEME })
+    const user = userEvent.setup()
+    render(wrap(<JoinScreen initialPin="123456" />))
+    const name = await screen.findByLabelText('Team name')
+    expect(screen.getByText('0/24')).toBeInTheDocument()
+    await user.type(name, 'a'.repeat(30))
+    expect(name).toHaveValue('a'.repeat(24))
+    expect(screen.getByText('24/24')).toBeInTheDocument()
+    expect(document.getElementById(THEME_STYLE_ID)).not.toBeNull()
   })
 
   it('#p= ile gelen PIN otomatik doğrulanıp ad adımına geçer', async () => {
@@ -209,7 +240,7 @@ describe('PIN ile açık giriş', () => {
     playPinMock.mockRejectedValue(new ApiError('rate_limited', 429, 30))
     const user = userEvent.setup()
     render(wrap(<JoinScreen />))
-    await user.type(screen.getByLabelText('Game PIN'), '111111')
+    await user.type(screen.getByLabelText('PIN or team code'), '111111')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 30 seconds.')
   })
