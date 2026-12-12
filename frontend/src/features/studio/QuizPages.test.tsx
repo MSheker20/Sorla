@@ -226,7 +226,7 @@ describe('CSV içe aktarma', () => {
     renderStudio(`/studio/quizzes/${QUIZ_ID}`)
     await user.click(await screen.findByRole('button', { name: "CSV'den içe aktar" }))
     await user.upload(screen.getByLabelText('CSV dosyası'), new File(['a'], 'sorular.csv', { type: 'text/csv' }))
-    await user.click(screen.getByRole('button', { name: 'Önizle' }))
+    await user.click(within(screen.getByRole('region', { name: "CSV'den içe aktar" })).getByRole('button', { name: 'Önizle' }))
     await waitFor(() => {
       expect(client.apiUpload).toHaveBeenCalledWith(`${Q}/questions/import`, expect.any(FormData), { auth: 'admin', query: { mode: 'preview' } })
     })

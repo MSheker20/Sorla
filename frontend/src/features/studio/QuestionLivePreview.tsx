@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { Quiz } from '@/api/types'
-import { Dialog } from '@/components/Dialog'
 import '@/features/display/display.css'
 import { QuestionStage } from '@/features/display/QuestionStage'
 import { buildThemeCss, safeAssetUrl } from '@/lib/theme'
@@ -71,64 +70,25 @@ function Stage({ quiz, values, lang, ordinal, total, revealed }: Props & { revea
   )
 }
 
-/** Soru editörü canlı önizlemesi: display'de nasıl görüneceği; doğru cevap yalnız istenince işaretlenir. */
+/** Soru editörü önizlemesi: display'de nasıl görüneceği; doğru cevap yalnız istenince işaretlenir. */
 export function QuestionLivePreview(props: Props): JSX.Element {
   const { t } = useTranslation('studio')
   const [revealed, setRevealed] = useState(false)
-  const [big, setBig] = useState(false)
-  const reveal = (
-    <button
-      type="button"
-      aria-pressed={revealed}
-      className={btnSecondary}
-      onClick={() => {
-        setRevealed((v) => !v)
-      }}
-    >
-      {t('question.preview_reveal')}
-    </button>
-  )
   return (
     <section aria-label={t('question.preview')} className="flex flex-col gap-2">
-      <span className="font-mono text-xs font-semibold uppercase tracking-wide text-ink-muted">{t('question.preview')}</span>
       <Stage {...props} revealed={revealed} />
-      <div className="flex flex-wrap gap-2 [&>*]:flex-1">
-        {reveal}
+      <div>
         <button
           type="button"
+          aria-pressed={revealed}
           className={btnSecondary}
           onClick={() => {
-            setBig(true)
+            setRevealed((v) => !v)
           }}
         >
-          {t('question.preview_enlarge')}
+          {t('question.preview_reveal')}
         </button>
       </div>
-      {big && (
-        <Dialog
-          title={t('question.preview')}
-          className="max-w-6xl"
-          onClose={() => {
-            setBig(false)
-          }}
-        >
-          <div className="flex flex-col gap-3">
-            <Stage {...props} revealed={revealed} />
-            <div className="flex justify-between gap-2">
-              {reveal}
-              <button
-                type="button"
-                className={btnSecondary}
-                onClick={() => {
-                  setBig(false)
-                }}
-              >
-                {t('question.preview_close')}
-              </button>
-            </div>
-          </div>
-        </Dialog>
-      )}
     </section>
   )
 }

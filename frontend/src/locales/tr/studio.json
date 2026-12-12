@@ -193,10 +193,12 @@
     "list_title_other": "Hazır gruplar ({{count}})"
   },
   "question": {
-    "preview": "Canlı önizleme",
+    "chip_time": "{{n}} sn",
+    "chip_points": "{{n}} puan",
+    "chip_media": "Medya",
+    "chip_more": "Daha fazla",
+    "preview": "Önizle",
     "preview_reveal": "Cevabı göster",
-    "preview_enlarge": "Büyüt",
-    "preview_close": "Kapat",
     "new": "Yeni soru",
     "edit": "Soruyu düzenle",
     "correct_private": "Doğru şık yalnız bu stüdyoda görünür; yarışmacı ve ekran, sunucu cevabı açana dek bunu görmez.",
