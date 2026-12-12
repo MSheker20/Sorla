@@ -389,6 +389,19 @@ FOR EACH STATEMENT EXECUTE FUNCTION sorla_score_events_immutable()`,
 		check("session_transitions", "actor_type", "actor_type IS NULL OR "+inList("actor_type", ActorHost, ActorSystem, ActorAdmin)),
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintTransitionRequest + ` ON session_transitions (session_id, request_id)`,
 		`CREATE INDEX IF NOT EXISTS session_transitions_session_idx ON session_transitions (session_id, version_after)`,
+
+		// --- sorgu index'leri (0008): canlı durumda son oturum, display listesi, idempotency araması,
+		// grup silme kontrolü ve oyunla büyüyen tablolarda medya kullanım sayımı.
+		`CREATE INDEX IF NOT EXISTS game_sessions_game_created_idx ON game_sessions (game_id, created_at DESC, id DESC)`,
+		`CREATE INDEX IF NOT EXISTS game_sessions_stage_idx ON game_sessions (stage_id)`,
+		`CREATE INDEX IF NOT EXISTS display_sessions_game_idx ON display_sessions (game_id)`,
+		`CREATE INDEX IF NOT EXISTS session_transitions_request_idx ON session_transitions (request_id)`,
+		`CREATE INDEX IF NOT EXISTS answers_team_idx ON answers (team_id)`,
+		`CREATE INDEX IF NOT EXISTS game_questions_audio_idx ON game_questions (audio_asset_id) WHERE audio_asset_id IS NOT NULL`,
+		`CREATE INDEX IF NOT EXISTS game_questions_image_idx ON game_questions (image_asset_id) WHERE image_asset_id IS NOT NULL`,
+		`CREATE INDEX IF NOT EXISTS game_options_audio_idx ON game_options (audio_asset_id) WHERE audio_asset_id IS NOT NULL`,
+		`CREATE INDEX IF NOT EXISTS game_slides_image_idx ON game_slides (image_asset_id) WHERE image_asset_id IS NOT NULL`,
+		`CREATE INDEX IF NOT EXISTS game_teams_logo_idx ON game_teams (logo_asset_id) WHERE logo_asset_id IS NOT NULL`,
 	}
 	return s
 }

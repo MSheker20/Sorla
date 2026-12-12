@@ -113,6 +113,33 @@ describe('quiz editörü', () => {
     expect(calls.some((c) => c.method === 'PUT')).toBe(false)
   })
 
+  it('geçersiz değişiklikle başka soruya geçmek onay ister; "Kal" editörde tutar, "Ayrıl" geçer', async () => {
+    setup()
+    const user = userEvent.setup()
+    renderStudio(URL)
+    await user.clear(await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)'))
+    await user.click(screen.getByRole('button', { name: /^02\s*Nehir\?/ }))
+    const prompt = screen.getByRole('alertdialog', { name: 'Kaydedilmemiş değişiklikler var' })
+    await user.click(within(prompt).getByRole('button', { name: 'Burada kal' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Soru metni (Türkçe) (zorunlu)')).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: /^02\s*Nehir\?/ }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Ayrıl, değişiklikleri at' }))
+    expect(await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')).toHaveValue('Nehir?')
+  })
+
+  it('kaydedilmemiş ara slaytla başka soruya geçmek onay ister', async () => {
+    setup()
+    const user = userEvent.setup()
+    renderStudio(URL)
+    await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')
+    await user.click(screen.getByRole('button', { name: 'Ara slayt ekle' }))
+    await user.type(await screen.findByLabelText(/^Başlık \(Türkçe\)/), 'Mola')
+    await user.click(screen.getByRole('button', { name: /^02\s*Nehir\?/ }))
+    expect(screen.getByRole('alertdialog', { name: 'Kaydedilmemiş değişiklikler var' })).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Başlık \(Türkçe\)/)).toHaveValue('Mola')
+  })
+
   it('kayıt hatası "Kaydedilemedi" ve yeniden dene gösterir', async () => {
     setup({
       'PUT /questions/q1': () => {

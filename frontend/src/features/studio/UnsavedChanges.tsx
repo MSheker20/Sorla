@@ -1,19 +1,23 @@
 import { useEffect, useRef, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Blocker } from 'react-router'
 
 import { btnDanger, btnSecondary, helpCls } from './ui'
 import { useUnsavedChanges } from './useUnsavedChanges'
 
-/** Engel açıkken "Ayrıl / Kal" onayı. Odak güvenli seçenek olan "Kal"a gider. */
-export function UnsavedChangesPrompt({ blocker }: { blocker: Blocker }): JSX.Element | null {
+interface PromptProps {
+  open: boolean
+  onLeave: () => void
+  onStay: () => void
+}
+
+/** "Ayrıl / Kal" onayı (rota engeli ya da editörde öğe değişimi). Odak güvenli seçenek olan "Kal"a gider. */
+export function UnsavedChangesPrompt({ open, onLeave, onStay }: PromptProps): JSX.Element | null {
   const { t } = useTranslation('studio')
   const stayRef = useRef<HTMLButtonElement>(null)
-  const blocked = blocker.state === 'blocked'
   useEffect(() => {
-    if (blocked) stayRef.current?.focus()
-  }, [blocked])
-  if (blocker.state !== 'blocked') return null
+    if (open) stayRef.current?.focus()
+  }, [open])
+  if (!open) return null
   return (
     <div
       role="alertdialog"
@@ -23,7 +27,7 @@ export function UnsavedChangesPrompt({ blocker }: { blocker: Blocker }): JSX.Ele
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation()
-          blocker.reset()
+          onStay()
         }
       }}
     >
@@ -35,9 +39,7 @@ export function UnsavedChangesPrompt({ blocker }: { blocker: Blocker }): JSX.Ele
         <button
           type="button"
           className={btnDanger}
-          onClick={() => {
-            blocker.proceed()
-          }}
+          onClick={onLeave}
         >
           {t('unsaved.leave')}
         </button>
@@ -45,9 +47,7 @@ export function UnsavedChangesPrompt({ blocker }: { blocker: Blocker }): JSX.Ele
           ref={stayRef}
           type="button"
           className={btnSecondary}
-          onClick={() => {
-            blocker.reset()
-          }}
+          onClick={onStay}
         >
           {t('unsaved.stay')}
         </button>
@@ -59,5 +59,5 @@ export function UnsavedChangesPrompt({ blocker }: { blocker: Blocker }): JSX.Ele
 /** Kısayol: kirli bayrağını verince hem engeli kurar hem uyarıyı çizer. */
 export function UnsavedGuard({ dirty }: { dirty: boolean }): JSX.Element {
   const blocker = useUnsavedChanges(dirty)
-  return <UnsavedChangesPrompt blocker={blocker} />
+  return <UnsavedChangesPrompt open={blocker.state === 'blocked'} onLeave={() => blocker.proceed?.()} onStay={() => blocker.reset?.()} />
 }

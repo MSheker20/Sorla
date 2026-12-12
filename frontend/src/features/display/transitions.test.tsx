@@ -137,6 +137,27 @@ describe('soru geçişi töreni', () => {
     }
   })
 
+  it('tören sürerken süre başlarsa perde hemen kalkar', () => {
+    mockReduced(false)
+    vi.useFakeTimers()
+    Element.prototype.animate = vi.fn() as never
+    try {
+      const q = question({ sq_id: 'sq-yeni' })
+      const { rerender } = render(view(state({ status: 'scoreboard', teams: ranked(30, 20) })))
+      rerender(view(state({ status: 'question_shown', teams: ranked(30, 20), question: q })))
+      expect(screen.getByTestId('question-intro')).toBeInTheDocument()
+      act(() => {
+        vi.advanceTimersByTime(300)
+      })
+      rerender(view(state({ status: 'answering', teams: ranked(30, 20), question: q })))
+      expect(screen.queryByTestId('question-intro')).toBeNull()
+      expect(screen.queryByTestId('board')).toBeNull()
+    } finally {
+      delete (Element.prototype as { animate?: unknown }).animate
+      vi.useRealTimers()
+    }
+  })
+
   it('ilk çizimde (yeniden bağlanma) tören yok', () => {
     mockReduced(false)
     Element.prototype.animate = vi.fn() as never

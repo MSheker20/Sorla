@@ -108,7 +108,7 @@ sorla.msheker.dev {
 | `TRUSTED_PROXIES` | api | Hayır (ama üretimde **boş bırakılmaz**) | `172.16.0.0/12` | Gin'in güvendiği proxy ağı; gerçek istemci IP'si (oran sınırı, PIN/katılım kilidi, log) için gerekir. **UYARI:** `APP_ENV=production` iken boşsa API reddetmez, başlangıçta belirgin `warn` loglar: tüm istemciler vekilin IP'siyle görünür ve IP başına sınırlar herkesi birlikte vurur (PC §9.5) |
 | `MEDIA_DECODE_CONCURRENCY` | api | Hayır | `1` | Aynı anda çözülen görsel sayısı (1–8; bellek koruması, PC §9.6) |
 | `WEB_BIND` | compose | Hayır | `127.0.0.1:8080` | Host proxy kullanılırsa web'in bağlandığı adres |
-| `API_TARGET` | web | Evet | `http://api:8080` | nginx şablonunun doldurulduğu upstream |
+| `API_UPSTREAM` | web | Hayır | `api:8080` | nginx `upstream` sunucusu (`ana_makine:port`, şemasız; keepalive) |
 | `API_TAG`, `WEB_TAG` | compose | Evet | `<kısa-commit>` | Dağıtılan imaj etiketleri (`latest` kullanılmaz) |
 | `TZ` | hepsi | Hayır | `Europe/Istanbul` | Log zaman damgaları; oyun süreleri UTC/sunucu saati ile bağımsızdır |
 
@@ -164,7 +164,7 @@ Backend (CovertGift düzeninin Sorla uyarlaması; kopya değil, taslak):
 - Seed ikilisinin imaja nasıl girdiği Bölüm 6 notundaki açık karara bağlıdır.
 
 Frontend:
-- Derleme: `node:26-alpine` (LTS), `npm ci && npm run build`. Çalışma: `nginxinc/nginx-unprivileged:1.31-alpine`; `nginx.conf.template` açılışta `API_TARGET` ile doldurulur (imajın `/etc/nginx/templates` mekanizması). Dinleme 8080.
+- Derleme: `node:26-alpine` (LTS), `npm ci && npm run build`. Çalışma: `nginxinc/nginx-unprivileged:1.31-alpine`; `nginx.conf.template` açılışta `API_UPSTREAM` ile doldurulur (imajın `/etc/nginx/templates` mekanizması). Dinleme 8080.
 - Etiket: `sorla-web:<kısa-commit>`; `latest` kullanılmaz, eski etiketler geri dönüş için saklanır.
 
 İmaj dağıtımı **[KARAR]**:
@@ -185,7 +185,7 @@ Referans: CovertGift `frontend/nginx.conf.template`. Sorla'da bu noktalar korunu
    - `proxy_*` ve `add_header` ayarları genel API bloğundan **miras almaz**; her `location`'da tekrarlanır (CovertGift'te belgelenen tuzak).
 2. **gzip yalnızca statik dosyalara:** `gzip_types text/css application/javascript text/javascript application/manifest+json;` (SVG logo kabul edilmediği için kullanıcı SVG'si yoktur; arayüz simgeleri gerekirse eklenir). `text/event-stream` ve `application/json` **listede olmaz** (tamponlama + BREACH). Ters proxy önde olduğundan `gzip_proxied any`. Host proxy (Seçenek A/B) kullanılıyorsa onun sıkıştırma ayarı da event-stream'e uygulanmamalıdır.
 3. **Gövde sınırı:** genel API bloğunda `client_max_body_size 64k` (uygulama sınırıyla aynı, 64 KiB). **Yalnızca** yükleme rotası için ayrı blok: `location ~ ^/api/v1/media$ { client_max_body_size 12m; ... }` (PC: gövde sınırı yalnızca bu rotada 12 MiB). Regex blok, genel `/api/` önek bloğundan önce kazanır (regex `location` önek `location`'dan önceliklidir; yine de `^~` ile önek bloğu korunmuyorsa sırayı doğrulayın). Host proxy (Caddy `request_body max_size` / nginx `client_max_body_size`) de bu rotada 12 MiB'den küçük olmamalı; yoksa üst katman 413 verir. Yükleme isteği uzun sürebileceğinden bu bloğun `proxy_read_timeout`'u SSE bloğundan ayrı ve kısa (örn. `60s`) tutulur.
-4. **Dev uçları dışarıya kapalı:** `location ~* ^/api/v1/dev(/|$) { return 404; }` blok API bloğundan **önce**. Üretimde API bu rotaları hiç kaydetmez; nginx engeli savunma derinliğidir. Engel yalnızca ölü bir hedefle (`API_TARGET=http://127.0.0.1:9`) yerelde denenir; canlıya istek atıp denenmez.
+4. **Dev uçları dışarıya kapalı:** `location ~* ^/api/v1/dev(/|$) { return 404; }` blok API bloğundan **önce**. Üretimde API bu rotaları hiç kaydetmez; nginx engeli savunma derinliğidir. Engel yalnızca ölü bir hedefle (`API_UPSTREAM=127.0.0.1:9`) yerelde denenir; canlıya istek atıp denenmez.
 5. **Güvenlik başlıkları** (PC "Güvenlik başlıkları"; tüm HTML ve API yanıtları, sunucu düzeyinde `always`):
    - `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`
    - `X-Content-Type-Options: nosniff`

@@ -10,8 +10,8 @@ COPY . .
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.31-alpine
-# Şablon açılışta API_TARGET ile doldurulur ve varsayılan siteyi değiştirir.
+# Şablon açılışta API_UPSTREAM ile doldurulur ve varsayılan siteyi değiştirir.
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
-ENV API_TARGET=http://api:8080
+ENV API_UPSTREAM=api:8080
 EXPOSE 5173

@@ -101,7 +101,7 @@ export function OfflineBanner(): JSX.Element {
   return (
     <div
       role="alert"
-      className="fixed inset-x-0 top-0 z-(--z-lock) flex h-[7rem] items-center justify-center bg-warn px-(--safe-x) font-mono text-[3rem] font-semibold text-paper uppercase"
+      className="fixed inset-x-0 top-0 z-(--z-lock) flex h-[7rem] items-center justify-center bg-warn px-(--safe-x) font-mono text-[3rem] font-semibold text-on-status uppercase"
     >
       <span>{t('offline.banner')}</span>
       <span aria-hidden="true" className="ml-8 tabular-nums">

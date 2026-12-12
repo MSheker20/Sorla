@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/MSheker20/Sorla/backend/internal/dto"
+	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/services"
 	"github.com/google/uuid"
 )
@@ -16,7 +17,7 @@ func (b *stateBuilder) play(ctx context.Context, p *services.PlayerPrincipal, la
 	}
 	in := dto.PlayInput{TeamID: p.TeamID, Now: b.game.Now(), Lang: lang}
 	if s == nil {
-		if in.Dir, err = b.game.Directory(ctx, p.GameID, uuid.Nil); err != nil {
+		if in.Dir, err = b.game.Directory(ctx, p.GameID, uuid.Nil, false); err != nil {
 			return nil, err
 		}
 	} else {
@@ -24,14 +25,9 @@ func (b *stateBuilder) play(ctx context.Context, p *services.PlayerPrincipal, la
 			TeamID: p.TeamID, Locale: lang}); err != nil {
 			return nil, err
 		}
-		if in.Dir, err = b.game.Directory(ctx, p.GameID, s.StageID); err != nil {
+		if in.Dir, err = b.game.Directory(ctx, p.GameID, s.StageID, false); err != nil {
 			return nil, err
 		}
-		pc, err := b.game.PlayerContext(ctx, s.ID, p.TeamID)
-		if err != nil {
-			return nil, err
-		}
-		in.CanAnswer = pc.CanAnswer
 		in.HostConnected = b.presence.HostConnected(s.ID)
 	}
 	found := false
@@ -48,6 +44,8 @@ func (b *stateBuilder) play(ctx context.Context, p *services.PlayerPrincipal, la
 		}
 		in.Self = *ti
 	}
+	// Etapta olmayan grubun (TeamInfo) durumu boştur; aktif sayılmaz.
+	in.CanAnswer = in.View != nil && in.View.PlayerMayAnswer && in.Self.Status == models.StageTeamActive
 	// Sızıntı kapısı: PublicState revealed dışında Reveal üretmez; lang yalnızca play'de uygulanır.
 	var viewMedia []uuid.UUID
 	if in.View != nil {
@@ -74,14 +72,15 @@ func (b *stateBuilder) display(ctx context.Context, p *services.DisplayPrincipal
 	}
 	in := dto.DisplayInput{Now: b.game.Now(), PublicOrigin: origin}
 	if s == nil {
-		if in.Dir, err = b.game.Directory(ctx, p.GameID, uuid.Nil); err != nil {
+		if in.Dir, err = b.game.Directory(ctx, p.GameID, uuid.Nil, false); err != nil {
 			return nil, err
 		}
 	} else {
 		if in.View, err = b.game.PublicState(ctx, services.PublicViewRequest{SessionID: s.ID, Audience: services.AudienceDisplay}); err != nil {
 			return nil, err
 		}
-		if in.Dir, err = b.game.Directory(ctx, p.GameID, s.StageID); err != nil {
+		// Display bağlı cihaz işaretini yalnız lobide gösterir.
+		if in.Dir, err = b.game.Directory(ctx, p.GameID, s.StageID, s.Status == models.StatusLobby); err != nil {
 			return nil, err
 		}
 		in.HostConnected = b.presence.HostConnected(s.ID)
@@ -112,7 +111,7 @@ func (b *stateBuilder) host(ctx context.Context, p *services.HostPrincipal, sess
 		}
 		in.HostConnected = b.presence.HostConnected(sessionID)
 	}
-	dir, err := b.game.Directory(ctx, p.GameID, stageID)
+	dir, err := b.game.Directory(ctx, p.GameID, stageID, true)
 	if err != nil {
 		return nil, err
 	}

@@ -179,6 +179,16 @@ describe('klavye kısayolları', () => {
     expect(api.hostAction).toHaveBeenCalledWith('sess-1', 'start_timer', 7, {}, expect.any(String))
   })
 
+  it('durum değişince telefon sekmesi korunur (görünüm yeniden kurulmaz)', async () => {
+    signIn(makeState('question_shown'))
+    api.hostAction.mockResolvedValue({ applied: true, state: makeState('answering') })
+    renderHost()
+    fireEvent.click(await screen.findByRole('tab', { name: 'Gruplar' }))
+    fireEvent.keyDown(document.body, { key: ' ' })
+    expect(await screen.findByRole('heading', { name: 'Süre akıyor' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Gruplar' })).toHaveAttribute('aria-selected', 'true')
+  })
+
   it('odak button ya da input içindeyken kısayol çalışmaz', async () => {
     const user = userEvent.setup()
     signIn(makeState('answering'))
@@ -213,6 +223,33 @@ describe('klavye kısayolları', () => {
     fireEvent.keyDown(document.body, { key: 'r' })
     fireEvent.keyDown(document.body, { key: 'a' })
     expect(api.hostAction).not.toHaveBeenCalled()
+  })
+})
+
+describe('telefon sekmeleri', () => {
+  it('durum kartı (süre ve eylemler) her sekmede görünür; soru önizlemesi yalnız Soru sekmesinde', async () => {
+    signIn(makeState('answering'))
+    renderHost()
+    fireEvent.click(await screen.findByRole('tab', { name: 'Gruplar' }))
+    const status = screen.getByRole('region', { name: 'Durum' })
+    let el: HTMLElement | null = status
+    while (el !== null) {
+      expect(el.className).not.toContain('max-lg:hidden')
+      el = el.parentElement
+    }
+    expect(within(status).getByRole('timer', { name: 'Kalan süre' })).toBeInTheDocument()
+  })
+
+  it('Sol/Sağ ok tuşları sekmeler arasında gezinir ve odağı taşır', async () => {
+    signIn(makeState('answering'))
+    renderHost()
+    const question = await screen.findByRole('tab', { name: 'Soru' })
+    fireEvent.keyDown(question, { key: 'ArrowRight' })
+    expect(screen.getByRole('tab', { name: 'Gruplar' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Gruplar' })).toHaveFocus()
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Gruplar' }), { key: 'ArrowLeft' })
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Soru' }), { key: 'ArrowLeft' })
+    expect(screen.getByRole('tab', { name: 'Düzelt' })).toHaveAttribute('aria-selected', 'true')
   })
 })
 

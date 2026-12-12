@@ -10,14 +10,18 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import { ApiError, isApiError, playJoin, playPin } from '@/api/client'
+import type { Theme } from '@/api/types'
+import { useThemeOverride } from '@/lib/theme'
 
 import { CODE_LENGTH, formatCode, normalizeCode } from './code'
 import { translateError } from './errors'
 
 export const PIN_LENGTH = 6
-export const TEAM_NAME_MAX = 60
+/** Sunucu sınırı (CleanTeamName): 1–24 karakter (rune). */
+export const TEAM_NAME_MAX = 24
 
-type Step = 'pin' | 'name' | 'code'
+/** entry: tek alan (6 rakam = PIN, 8 karakter = grup kodu; DESIGN §5.3). name: PIN sonrası grup adı. */
+type Step = 'entry' | 'name'
 
 interface JoinScreenProps {
   /** `#c=` ile gelen grup kodu: katılım otomatik denenir (hazır gruplar). */
@@ -34,24 +38,27 @@ function normalizePin(raw: string): string {
   return raw.replace(/\D/g, '').slice(0, PIN_LENGTH)
 }
 
+const isPin = (v: string): boolean => v.length === PIN_LENGTH && /^\d+$/.test(v)
+
 /**
- * Katılım ekranı (DESIGN §5.3 "Katılım"): açık girişte PIN → grup adı, hazır gruplarda grup kodu.
+ * Katılım ekranı (DESIGN §5.3 "Katılım"): tek alan; 6 rakam PIN → grup adı (açık giriş), 8 karakter grup kodu (hazır gruplar).
  * Başarıda token oturuma yazılır; üst bileşen oturumu izler.
  */
 export function JoinScreen({ initialCode = null, initialPin = null, revoked = false, onJoined }: JoinScreenProps): JSX.Element {
   const { t, i18n } = useTranslation(['play', 'errors'])
   const startCode = normalizeCode(initialCode ?? '')
   const startPin = normalizePin(initialPin ?? '')
-  const [step, setStep] = useState<Step>(startCode !== '' ? 'code' : 'pin')
-  const [code, setCode] = useState(startCode)
-  const [pin, setPin] = useState(startPin)
+  const [step, setStep] = useState<Step>('entry')
+  const [entry, setEntry] = useState(startCode !== '' ? startCode : startPin)
   const [pinOk, setPinOk] = useState<{ pin: string; title: string } | null>(null)
+  const [theme, setTheme] = useState<Theme | undefined>(undefined)
   const [teamName, setTeamName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<{ code: string; retryAfter: number | null } | null>(null)
   const inFlight = useRef(false)
   const autoTried = useRef(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  useThemeOverride(theme)
 
   // Adım değişince odak yeni alana gider (ekran okuyucu ve klavye için).
   useEffect(() => {
@@ -92,6 +99,7 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
       run(async () => {
         const res = await playPin(value)
         setPinOk({ pin: value, title: typeof res.title === 'string' ? res.title : res.title.text })
+        setTheme(res.theme)
         setStep('name')
         setBusy(false)
       }),
@@ -115,51 +123,46 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
 
   function onSubmit(e: SyntheticEvent<HTMLFormElement>): void {
     e.preventDefault()
-    if (step === 'code' && code.length === CODE_LENGTH) void joinWithCode(code)
-    else if (step === 'pin' && pin.length === PIN_LENGTH) void checkPin(pin)
+    if (step === 'entry' && isPin(entry)) void checkPin(entry)
+    else if (step === 'entry' && entry.length === CODE_LENGTH) void joinWithCode(entry)
     else if (step === 'name' && pinOk !== null && teamName.trim() !== '') {
       void run(
         async () => {
           await playJoin({ pin: pinOk.pin, teamName: teamName.trim() })
           onJoined?.()
         },
-        // PIN artık geçersiz (oyun bitti/PIN değişti): PIN adımına dön.
+        // PIN artık geçersiz (oyun bitti/PIN değişti): giriş alanına dön.
         (c) => {
-          if (c === 'invalid_pin' || c === 'game_not_joinable') setStep('pin')
+          if (c === 'invalid_pin' || c === 'game_not_joinable') setStep('entry')
         },
       )
     }
   }
 
-  function switchStep(next: Step): void {
-    setError(null)
-    setStep(next)
-  }
-
-  const heading =
-    step === 'code' ? t('play:join.heading') : step === 'pin' ? t('play:join.pin_heading') : t('play:join.name_heading')
+  const entryIsPin = isPin(entry)
+  const heading = step === 'entry' ? t('play:join.entry_heading') : t('play:join.name_heading')
   const submitDisabled =
     busy ||
-    (step === 'code' && code.length !== CODE_LENGTH) ||
-    (step === 'pin' && pin.length !== PIN_LENGTH) ||
+    (step === 'entry' && !entryIsPin && entry.length !== CODE_LENGTH) ||
     (step === 'name' && teamName.trim() === '')
   const submitLabel = busy
     ? t('play:join.submitting')
-    : step === 'pin'
+    : step === 'entry' && entryIsPin
       ? t('play:join.pin_submit')
       : t('play:join.submit')
-  const hint = step === 'code' ? t('play:join.hint') : step === 'pin' ? t('play:join.pin_hint') : t('play:join.name_hint')
-  const label = step === 'code' ? t('play:join.label') : step === 'pin' ? t('play:join.pin_label') : t('play:join.name_label')
+  const hint = step === 'entry' ? t('play:join.entry_hint') : t('play:join.name_hint')
+  const label = step === 'entry' ? t('play:join.entry_label') : t('play:join.name_label')
+  const nameLength = Array.from(teamName).length
 
   function onChange(e: ChangeEvent<HTMLInputElement>): void {
     const v = e.target.value
-    if (step === 'code') setCode(normalizeCode(v))
-    else if (step === 'pin') setPin(normalizePin(v))
-    else setTeamName(v)
+    if (step === 'entry') setEntry(normalizeCode(v))
+    // Sınır karakter (rune) sayısıyla uygulanır; maxLength UTF-16 birimi sayardı.
+    else setTeamName(Array.from(v).slice(0, TEAM_NAME_MAX).join(''))
     if (error !== null) setError(null)
   }
 
-  const monoInput = step !== 'name'
+  const monoInput = step === 'entry'
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[37.5rem] flex-col justify-center gap-5 bg-paper px-4 py-6 text-ink">
       <h1 className="text-2xl font-extrabold">{t('play:title')}</h1>
@@ -182,17 +185,15 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
           id="play-input"
           name={step}
           type="text"
-          inputMode={step === 'pin' ? 'numeric' : step === 'code' ? 'text' : 'text'}
-          autoCapitalize={step === 'code' ? 'characters' : 'sentences'}
+          inputMode="text"
+          autoCapitalize={step === 'entry' ? 'characters' : 'sentences'}
           autoComplete="off"
           autoCorrect="off"
           spellCheck={false}
-          placeholder={step === 'code' ? 'ABCD-EFGH' : step === 'pin' ? '000000' : undefined}
-          maxLength={step === 'name' ? TEAM_NAME_MAX : undefined}
           aria-label={label}
-          aria-describedby="play-input-hint"
+          aria-describedby={step === 'name' ? 'play-input-hint play-input-count' : 'play-input-hint'}
           aria-invalid={error !== null}
-          value={step === 'code' ? formatCode(code) : step === 'pin' ? pin : teamName}
+          value={step === 'entry' ? (/^\d*$/.test(entry) && entry.length <= PIN_LENGTH ? entry : formatCode(entry)) : teamName}
           onChange={onChange}
           disabled={busy}
           className={`min-h-[4.5rem] w-full rounded-2 border-ink bg-paper px-4 text-center text-3xl font-bold text-ink shadow-(--shadow-press) ${
@@ -203,6 +204,11 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
         <p id="play-input-hint" className="text-sm text-ink-muted">
           {hint}
         </p>
+        {step === 'name' && (
+          <p id="play-input-count" className="text-right font-mono text-sm text-ink-muted">
+            {nameLength}/{TEAM_NAME_MAX}
+          </p>
+        )}
         {error !== null && (
           <div role="alert" className="border-bad bg-paper-2 p-3" style={{ borderWidth: 'var(--bw-2)' }}>
             <p className="font-bold">{translateError(i18n, error.code)}</p>
@@ -218,17 +224,6 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
         >
           {submitLabel}
         </button>
-        {step !== 'name' && (
-          <button
-            type="button"
-            onClick={() => {
-              switchStep(step === 'pin' ? 'code' : 'pin')
-            }}
-            className="min-h-11 text-sm font-bold underline"
-          >
-            {step === 'pin' ? t('play:join.use_code') : t('play:join.use_pin')}
-          </button>
-        )}
       </form>
     </main>
   )
