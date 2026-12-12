@@ -44,6 +44,8 @@ export function useQuestionIntro(state: DisplayState): QuestionIntroState {
     }
     setTrack({ sq, prev: state })
   }
+  // Süre başladı (ya da soru geçildi): tören geri sayımı ve canlı ekranı örtmez.
+  if (intro !== null && status !== 'question_shown') setIntro(null)
 
   const introSq = intro?.sq ?? null
   useEffect(() => {
