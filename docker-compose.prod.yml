@@ -76,7 +76,7 @@ services:
       api:
         condition: service_started
     environment:
-      API_TARGET: http://api:8080
+      API_UPSTREAM: api:8080
       TZ: ${TZ:-Europe/Istanbul}
     volumes:
       - sorla_uploads:/uploads:ro

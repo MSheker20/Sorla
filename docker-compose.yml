@@ -96,7 +96,7 @@ services:
       api:
         condition: service_started
     environment:
-      API_TARGET: http://api:8080
+      API_UPSTREAM: api:8080
     volumes:
       # Medya, API'nin yazdığı volume'ün salt okunur görünümüdür (nginx /uploads/).
       - sorla_uploads:/uploads:ro
