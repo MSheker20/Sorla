@@ -36,9 +36,10 @@ export function ScorePanel({ state, locales, runner, connected }: ScorePanelProp
   const [reverseReason, setReverseReason] = useState('')
 
   const sessionId = session?.id ?? ''
-  const rev = session?.rev ?? 0
+  // Puan olayı yazan her işlem version'ı artırır; yalnız rev'i artıran cevaplar listeyi değiştirmez.
+  const version = session?.version ?? 0
   const events = useQuery({
-    queryKey: hostKeys.scoreEvents(sessionId, rev),
+    queryKey: hostKeys.scoreEvents(sessionId, version),
     queryFn: ({ signal }) => getHostScoreEvents(sessionId, signal),
     enabled: session !== null,
     placeholderData: keepPreviousData,

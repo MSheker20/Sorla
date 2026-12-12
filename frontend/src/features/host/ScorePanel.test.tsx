@@ -66,6 +66,27 @@ beforeEach(() => {
 })
 
 describe('ScorePanel', () => {
+  it('yalnız rev artınca (cevap) olaylar yeniden çekilmez; version artınca çekilir', async () => {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, 'tr')
+    const base = makeState('answering')
+    const session = base.session
+    if (session === null) throw new Error('fixture session yok')
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const panel = (rev: number, version: number) => (
+      <I18nextProvider i18n={createI18n()}>
+        <QueryClientProvider client={qc}>
+          <ScorePanel state={{ ...base, session: { ...session, rev, version } }} locales={['tr']} runner={runner()} connected />
+        </QueryClientProvider>
+      </I18nextProvider>
+    )
+    const { rerender } = render(panel(9, 7))
+    await waitFor(() => { expect(api.getHostScoreEvents).toHaveBeenCalledTimes(1) })
+    rerender(panel(10, 7))
+    rerender(panel(11, 7))
+    rerender(panel(12, 8))
+    await waitFor(() => { expect(api.getHostScoreEvents).toHaveBeenCalledTimes(2) })
+  })
+
   it('olay yokken boş ileti gösterir', async () => {
     setup()
     expect(await screen.findByText('Henüz puan olayı yok.')).toBeInTheDocument()
