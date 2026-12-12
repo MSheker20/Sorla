@@ -71,7 +71,8 @@ func (d *Directory) MediaIDs(includeSounds bool) []uuid.UUID {
 }
 
 // Directory oyunun rehberini üretir. stageID uuid.Nil ise (oturum yok) grup listesi boştur.
-func (g *Game) Directory(ctx context.Context, gameID, stageID uuid.UUID) (*Directory, error) {
+// devices false ise bağlı cihaz sayıları sorgulanmaz (ConnectedDevices 0 kalır; play kullanmaz).
+func (g *Game) Directory(ctx context.Context, gameID, stageID uuid.UUID, devices bool) (*Directory, error) {
 	r := g.store.Repo(ctx)
 	comp, err := r.FindGame(gameID)
 	if err != nil {
@@ -100,9 +101,11 @@ func (g *Game) Directory(ctx context.Context, gameID, stageID uuid.UUID) (*Direc
 	for _, t := range teams {
 		byID[t.ID] = t
 	}
-	counts, err := r.CountActiveDevicesByTeam(ids)
-	if err != nil {
-		return nil, err
+	counts := map[uuid.UUID]int{}
+	if devices {
+		if counts, err = r.CountActiveDevicesByTeam(ids); err != nil {
+			return nil, err
+		}
 	}
 	for _, st := range sts {
 		t, ok := byID[st.TeamID]
@@ -223,47 +226,6 @@ func (g *Game) LatestSession(ctx context.Context, gameID uuid.UUID) (*models.Gam
 		return nil, nil
 	}
 	return s, err
-}
-
-// PlayerContext player'ın isteyen grup için kararıdır.
-type PlayerContext struct {
-	CanAnswer bool
-}
-
-// PlayerContext sunucunun o anki kararını verir: durum answering + oyuncular açık + etkin mod
-// player'a izin veriyor + grup etapta aktif + grubun geçerli cevabı yok (PC §8.10). Kesin karar
-// cevap POST'undadır.
-func (g *Game) PlayerContext(ctx context.Context, sessionID, teamID uuid.UUID) (*PlayerContext, error) {
-	r := g.store.Repo(ctx)
-	s, err := r.FindSession(sessionID)
-	if err != nil {
-		return nil, mapRepoErr(err)
-	}
-	pc := &PlayerContext{}
-	if s.Status != models.StatusAnswering || !s.PlayersEnabled || s.CurrentSQID == nil {
-		return pc, nil
-	}
-	sq, err := r.FindSQ(*s.CurrentSQID)
-	if err != nil {
-		return nil, mapRepoErr(err)
-	}
-	if sq.AnswerMode == models.ModeHost {
-		return pc, nil
-	}
-	st, err := r.FindStageTeam(s.StageID, teamID)
-	if errors.Is(err, repository.ErrNotFound) || (err == nil && st.Status != models.StageTeamActive) {
-		return pc, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	if _, err := r.FindValidAnswer(sq.ID, teamID); err == nil {
-		return pc, nil
-	} else if !errors.Is(err, repository.ErrNotFound) {
-		return nil, err
-	}
-	pc.CanAnswer = true
-	return pc, nil
 }
 
 // TeamInfo tek grubun kimliğini döner (oturum yokken player'ın kendi grubu için); Number 0'dır.
