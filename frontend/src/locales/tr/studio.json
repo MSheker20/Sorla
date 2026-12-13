@@ -453,6 +453,21 @@
     "sound_pack_help": "Display ekranında çalan sesler. Seçim kaydedince geçerli olur; tek tek yuvalar Gelişmiş → Sesler'de.",
     "sound_pack_damga": "Damga (yerleşik)",
     "sound_pack_custom": "Özel (Gelişmiş → Sesler)",
+    "sound_pack_listen": "{{name}} dinle",
+    "sound_pack_stop": "{{name}} önizlemesini durdur",
+    "sound_pack_selected": "Seçili",
+    "sound_pack_damga_help": "Sentezle üretilen kısa, kuru sesler.",
+    "sound_pack_custom_help": "Yuvalar tek tek seçilmiş.",
+    "sound_pack_pick": "Seç",
+    "sound_pack_open": "Sesler",
+    "sound_pack_all": "{{name}}: tüm sesleri dene",
+    "sound_pack_close": "Kapat",
+    "sound_pack_desc": {
+      "sade": "Sıcak, kısa, tahta tınılı sesler.",
+      "egzotik": "Sinematik: whoosh, yükselen gerilim, katmanlı vuruş.",
+      "gerilim": "Gergin stüdyo havası: koyu synth, bas vuruş.",
+      "kalem": "Kalem tıkı, sayfa çevirme, zımba, silgi."
+    },
     "slot": {
       "logo": "Logo",
       "background_image": "Arka plan görseli",

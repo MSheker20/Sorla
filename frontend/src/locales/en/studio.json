@@ -453,6 +453,21 @@
     "sound_pack_help": "Sounds played on the display screen. The choice takes effect when you save; single slots are under Advanced → Sounds.",
     "sound_pack_damga": "Damga (built-in)",
     "sound_pack_custom": "Custom (Advanced → Sounds)",
+    "sound_pack_listen": "Listen to {{name}}",
+    "sound_pack_stop": "Stop {{name}} preview",
+    "sound_pack_selected": "Selected",
+    "sound_pack_damga_help": "Short, dry synthesized sounds.",
+    "sound_pack_custom_help": "Slots were picked one by one.",
+    "sound_pack_pick": "Choose",
+    "sound_pack_open": "Sounds",
+    "sound_pack_all": "{{name}}: try every sound",
+    "sound_pack_close": "Close",
+    "sound_pack_desc": {
+      "sade": "Warm, short, wooden sounds.",
+      "egzotik": "Cinematic: whooshes, risers, layered hits.",
+      "gerilim": "Tense studio feel: dark synth, bass hits.",
+      "kalem": "Pencil taps, page flips, stapler, eraser."
+    },
     "slot": {
       "logo": "Logo",
       "background_image": "Background image",

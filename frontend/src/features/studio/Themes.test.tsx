@@ -204,7 +204,7 @@ describe('tema ekranı', () => {
     await user.click(await screen.findByRole('button', { name: 'Düzenle: Okul teması' }))
     const group = screen.getByRole('group', { name: 'Ses paketi' })
     const sade = await within(group).findByRole('radio', { name: 'Sorla Sade' })
-    expect(within(group).getAllByRole('radio').map((r) => r.closest('label')?.textContent)).toEqual([
+    expect(within(group).getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual([
       'Damga (yerleşik)',
       'Sorla Sade',
       'Özel (Gelişmiş → Sesler)',
@@ -239,6 +239,37 @@ describe('tema ekranı', () => {
       expect(calls.some((c) => c.method === 'PATCH')).toBe(true)
     })
     expect((calls.find((c) => c.method === 'PATCH')?.body as { assets: Record<string, string> }).assets).toEqual({})
+  })
+
+  it('Sesler penceresi paketin 13 sesini seçimi değiştirmeden tek tek çalar; ikinci basış durdurur', async () => {
+    themes = [makeTheme('s1', 'Sorla Egzotik', { system: true, assets: PACK_ASSETS }), makeTheme('t1', 'Okul teması')]
+    setup()
+    const played: string[] = []
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+      played.push(this.src)
+      return Promise.resolve()
+    })
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
+    const user = userEvent.setup()
+    renderStudio('/studio/themes')
+    await user.click(await screen.findByRole('button', { name: 'Düzenle: Okul teması' }))
+    const group = screen.getByRole('group', { name: 'Ses paketi' })
+    await user.click(await within(group).findByRole('button', { name: 'Sorla Egzotik: tüm sesleri dene' }))
+    const dialog = screen.getByRole('dialog', { name: 'Sorla Egzotik' })
+    expect(within(dialog).getAllByRole('listitem')).toHaveLength(13)
+    await user.click(within(dialog).getByRole('button', { name: 'Ses: final dinle' }))
+    const stop = within(dialog).getByRole('button', { name: 'Ses: final önizlemesini durdur' })
+    expect(stop).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => {
+      expect(played.at(-1)).toMatch(/sys-final\.mp3$/)
+    })
+    await user.click(stop)
+    expect(pause).toHaveBeenCalled()
+    await user.click(within(dialog).getByRole('button', { name: 'Kapat' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(within(group).getByRole('radio', { name: 'Damga (yerleşik)' })).toBeChecked()
+    play.mockRestore()
+    pause.mockRestore()
   })
 
   it('seçili görsel için Kırp ve şekil diyaloğu açılır; yuvarlak şekil oranı 1:1 kilitler', async () => {
