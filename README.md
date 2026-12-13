@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <b>2026.12.1 “Tebeşir” · Beta</b><br>
   <a href="https://sorla.msheker.dev">sorla.msheker.dev</a> ·
   <a href="docs/PROJECT_CONTEXT.md">Şartname</a> ·
   <a href="docs/DESIGN.md">Tasarım</a> ·
@@ -39,7 +40,7 @@ Sorla, okulların, kulüplerin ve toplulukların canlı sunduğu çok gruplu, ç
   </tr>
   <tr>
     <td align="center">Quiz listesi</td>
-    <td align="center">Soru düzenleyici: şıklar, doğru cevap, süre, puan, ses ve görsel</td>
+    <td align="center">Soru düzenleyici: şıklar, doğru cevap, süre, puan, medya ve canlı önizleme</td>
   </tr>
   <tr>
     <td colspan="2"><img src="docs/screenshots/04-studio-teams.png" alt="Stüdyo: hazır gruplar"></td>
@@ -98,10 +99,12 @@ Sorla, okulların, kulüplerin ve toplulukların canlı sunduğu çok gruplu, ç
 - **Cevap sızıntısı yok.** Doğru cevap, sunucu "cevabı aç" diyene kadar play ve display istemcilerine hiçbir yanıtta, SSE olayında ya da logda gitmez. Play hiçbir durumda soru metni ve medyası almaz. Bu, arayüzde gizleyerek değil sunucuda yapılır ve entegrasyon testleriyle korunur.
 - **Süre sunucunun.** Geri sayım ve cevap penceresi sunucu zaman damgalarıyla belirlenir; geç gelen cevap reddedilir (küçük bir tolerans dışında).
 - **Çift kumanda.** Sunucu PC'den ve telefondan aynı anda yönetebilir; çakışmalar sürüm numarasıyla çözülür. Telefon, host ekranındaki tek kullanımlık QR ile eşleşir.
+- **Zengin içerik.** Sorulara görsel, video ve ses; şıklara ses eklenebilir. Soru aralarına ara slaytlar konur, stüdyoda canlı önizleme vardır.
+- **Temalar ve ses paketleri.** Renk, logo ve ses paketi (ör. Gerilim, Kalem) quiz başına seçilir.
 - **Değişmez puan kaydı.** Puan düzeltme ve geri alma yeni olay ekler; satır silinmez.
 - **Çok hesap.** Her okul, kulüp ya da kişi kendi hesabında çalışır; içerik hesaba özeldir. Hesapları yalnız platform sahibi açar ([docs/ACCOUNTS.md](docs/ACCOUNTS.md)).
 - **Türkçe ve İngilizce.** Arayüz tarayıcı dilinde açılır; soru içeriği iki dilde girilebilir.
-- **Özgün görsel kimlik.** Tema, logo ve sesler stüdyodan; ayrıntı [docs/DESIGN.md](docs/DESIGN.md).
+- **Özgün görsel kimlik.** Ayrıntı [docs/DESIGN.md](docs/DESIGN.md); sürüm notları uygulamadaki "Yenilikler" sayfasında.
 
 ## Mimari
 
