@@ -1178,6 +1178,7 @@ Uygulama: `src/components/Wordmark.tsx` (boyut yalnız `font-size` ile; ekran ok
 - **Display köşesi:** sol alt köşede her zaman küçük ve sessiz Sorla wordmark'ı + imza ("Sorla ile" yazılmaz).
 - **Yapımcı imzası:** `by MSheker`, IBM Plex Mono, `ink-muted`, çevrilmez. Yerleri: açılış sayfası altı, studio kenar çubuğu, display köşesi. Favicon'da imza yoktur.
 - Studio'da kenar çubuğu ve giriş kartının başında wordmark + bölüm adı ("Stüdyo").
+- **Sürüm ve beta:** sürüm `YYYY.AA.N` + kırtasiye temalı kod adı (`2026.12.1 “Tebeşir”`), tek kaynak `frontend/src/lib/changelog.ts`. Beta süresince wordmark yanında küçük mono "Beta" rozeti ve imzanın altında sürüm satırı (`sürüm · Beta · Yenilikler`) yalnız açılış sayfası ve studio'da görünür; display, host ve play temiz kalır. `/changelog` herkese açık sürüm notlarıdır (TR/EN). Studio, son görülen sürüm (`localStorage sorla.lastSeenVersion`) güncel değilse bir kez "Neler yeni" penceresi açar.
 
 ### 9.4 Yönetici logo yüklemesi
 - **Tek logo** (`logo` tema varlığı), varyant yok. PNG, JPEG veya WebP; ≤ **5 MiB**; tercihen ≥ 512 px genişlik. **SVG kabul edilmez** (415; PC §9.6). Sunucu doğrulaması bayt imzası + boyut + rastgele dosya adı.

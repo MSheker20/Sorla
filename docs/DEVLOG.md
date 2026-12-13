@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-13 — Sürüm adları, sürüm notları ve beta işareti
+
+**Yapılanlar:** Sürüm notlarının tek kaynağı `frontend/src/lib/changelog.ts` (sürüm, kod adı, tarih, TR/EN maddeler; ilk girdi sitedeki sürüm). Açılış sayfası ve studio'da wordmark yanında "Beta" rozeti ve imza altında sürüm satırı (`2026.12.1 “Tebeşir” · Beta · Yenilikler`); herkese açık `/changelog` sayfası; studio'da son görülen sürüm güncel değilse bir kez "Neler yeni" penceresi (otomasyon tarayıcısında açılmaz). DESIGN §9.3'e işlendi. Agent kuralı: kullanıcıya görünen değişikliğin sürüm notu PR'dan önce yazılır (CLAUDE.md, CODING_RULES §9 ve PR listesi, §10).
+**Kararlar (kullanıcı):** sürüm biçimi tarih + kod adı (`YYYY.AA.N`, kırtasiye teması); changelog ayrı sayfa + güncelleme sonrası pencere; beta işareti yalnız açılış ve studio'da. Backend `/api/v1/version` commit SHA'sını döndürmeye devam eder (deploy duman testi SHA'yı arıyor).
+**Doğrulama:** Vitest 568, tsc, eslint.
+
 ## 2026-12-13 — Yeni ses paketleri: Sorla Gerilim ve Sorla Kalem
 
 **Yapılanlar:** İki yeni sistem ses paketi (13'er yuva) `backend/cmd/seed/sounds/{gerilim,kalem}/` altına eklendi, `soundPacks` listesine girdi; seed ve `seed sound-packs` eksik olanları açar, stüdyo paketleri kendiliğinden listeler (ön yüz değişmedi). Renkler stüdyo şablonlarından: Gerilim = Gece, Kalem = Defter. Sesler ElevenLabs (sound effects v3) ile yuva başına 4'e kadar aday üretildi, dinleme sayfasında yuva yuva seçildi; sondaki sessizlik kırpıldı, yuva başına azami süre ve 150 ms fade, sabit kazançla −18 LUFS (final/stage −16) hedeflendi, tepe −3.5 dBFS'te tutuldu (limiter yok; geçici sesi baskın kısa seslerde LUFS hedefin altında kalır). DESIGN §7.5 tablosu güncellendi.

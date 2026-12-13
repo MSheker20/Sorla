@@ -370,6 +370,7 @@ frontend/src/
 - Öneri (kullanıcı onayı bekliyor): Commit biçimi Conventional Commits'tir: `<tür>(<kapsam>): <özet>`; özet emir kipinde, nokta yok, en çok ~50 karakter; kapsamlar örn. `api`, `ui`, `db`, `realtime`, `auth`, `i18n`.
 - Gövde "ne"yi değil "neden"i anlatır; kırıcı değişiklik `!` veya `BREAKING CHANGE:` altbilgisiyle belirtilir.
 - Bir commit bir mantıksal değişikliktir; commit'te derlenmeyen veya testi kıran durum bırakılmaz.
+- **Sürüm notu:** kullanıcının fark edeceği her değişiklik (yeni özellik, görünür düzeltme, davranış değişikliği) PR açılmadan önce `frontend/src/lib/changelog.ts` içine TR ve EN olarak yazılır. Aynı ay içindeki yayımlanmamış girdi varsa maddeler ona eklenir; yoksa en üste yeni girdi açılır (`YYYY.AA.N`, yeni kırtasiye kod adı, tarih). İç değişiklikler (refactor, test, CI, doküman) yazılmaz. Maddeler son kullanıcı dilindedir, kısa ve teknik terimsizdir. Yayımlanan sürüm `vYYYY.AA.N` git etiketiyle işaretlenir.
 - Öneri: Birleştirmeden önce yerel geçmiş toparlanır (anlamsız "wip/fix" commit'leri birleştirilir); paylaşılmış dalda geçmiş yeniden yazılmaz.
 
 PR kontrol listesi:
@@ -381,6 +382,7 @@ PR kontrol listesi:
 - [ ] Sabit renk yok; token yalnızca `index.css`'te.
 - [ ] Sır, `.env`, PIN, yükleme dosyası yok.
 - [ ] `docs/DEVLOG.md` girdisi eklendi; ROADMAP durumu gerekiyorsa güncellendi.
+- [ ] Kullanıcıya görünen değişiklikse `frontend/src/lib/changelog.ts` sürüm notu TR/EN eklendi (§9).
 - [ ] Ekran değişikliğinde ekran görüntüsü veya tarayıcıda doğrulama notu var.
 
 Commit edilmeyecekler: `.env` ve türevleri, `JWT_SECRET`, yönetici şifreleri, host PIN'leri, `/uploads` içeriği ve gerçek kullanıcı verisi, derleme çıktıları (`dist/`, derlenmiş ikili), `node_modules`, yerel veritabanı dökümleri, editör/OS dosyaları, kimlik bilgisi içeren `.claude/settings.local.json`, test çıktıları ve kapsam raporları.
@@ -397,6 +399,7 @@ Commit edilmeyecekler: `.env` ve türevleri, `JWT_SECRET`, yönetici şifreleri,
 - Yalnızca Claude kullanılır; `antigravity` ve genel `ecc` eklentileri bu projede kapalıdır, projeye özel `.claude/` skill'leri kullanılır.
 - Ajan raporu kanıt değildir: diff'i oku, testi/derlemeyi kendin çalıştır, raporda "yapıldı" denen dosyanın gerçekten değiştiğini doğrula, sonra kabul et.
 - Ajan kendi alanı dışına yazmışsa değişiklik geri alınır ve sahibine yönlendirilir.
+- PR'a giden işi yapan ajan, kullanıcıya görünen değişiklik için sürüm notunu da yazar (§9); ana oturum PR'dan önce notun varlığını denetler.
 - Öneri: Ajan commit/push/dağıtım yapmaz; bunlar onay gerektirir ve ana oturumda yapılır.
 - Ajanlar yalnızca kendi görev tanımındaki skill'leri çağırır; güvenlik ve eşzamanlılık değişikliği incelemesi ayrı bir ajanla (veya ikinci bir geçişle) yapılır.
 

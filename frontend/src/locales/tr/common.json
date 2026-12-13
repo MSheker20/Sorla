@@ -65,5 +65,13 @@
       "display_start": "Başlat katmanını geç",
       "play_option": "İlgili şık (yalnız süre akarken)"
     }
+  },
+  "release": {
+    "beta": "Beta",
+    "whats_new": "Yenilikler",
+    "title": "Sürüm notları",
+    "dialog_title": "Neler yeni: {{name}}",
+    "see_all": "Tüm sürüm notları",
+    "close": "Tamam"
   }
 }
