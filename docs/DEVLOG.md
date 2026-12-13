@@ -6,6 +6,13 @@
 
 ---
 
+## 2026-12-13 — Yeni ses paketleri: Sorla Gerilim ve Sorla Kalem
+
+**Yapılanlar:** İki yeni sistem ses paketi (13'er yuva) `backend/cmd/seed/sounds/{gerilim,kalem}/` altına eklendi, `soundPacks` listesine girdi; seed ve `seed sound-packs` eksik olanları açar, stüdyo paketleri kendiliğinden listeler (ön yüz değişmedi). Renkler stüdyo şablonlarından: Gerilim = Gece, Kalem = Defter. Sesler ElevenLabs (sound effects v3) ile yuva başına 4'e kadar aday üretildi, dinleme sayfasında yuva yuva seçildi; sondaki sessizlik kırpıldı, yuva başına azami süre ve 150 ms fade, sabit kazançla −18 LUFS (final/stage −16) hedeflendi, tepe −3.5 dBFS'te tutuldu (limiter yok; geçici sesi baskın kısa seslerde LUFS hedefin altında kalır). DESIGN §7.5 tablosu güncellendi.
+**Kararlar (kullanıcı):** "Kim Milyoner Olmak İster" havası istendi; adı ve müziği gerçek bir TV programına ait olduğundan kopyalanmadı, özgün gergin stüdyo sesleriyle "Sorla Gerilim" adı verildi. İkinci paket kalem-kâğıt teması.
+Tema düzenleyicide ses paketi seçimi radyo listesinden kart ızgarasına geçti (`soundPackLogic.ts`, `SoundPackPreview.tsx`): kartın tamamı tıklanır, köşede "Seç"/"✓ Seçili" etiketi, kartta kısa açıklama ve **Sesler** düğmesi; Sesler açılır penceresi 13 yuvayı seçimi değiştirmeden tek tek dinletir (Damga için display sentezi). Seçili kartın kenarı, gölgesi ve etiketi vurgu renginde.
+**Doğrulama:** `go test ./cmd/seed/...` (4 tema × 13 yuva), tsc, lint, `Themes.test.tsx` 16 (yeni: önizleme çalar/durdurur, seçim değişmez). Demo stüdyoda önizleme tarayıcıda denendi (mp3'ler yüklendi, düğme durumu doğru); canlı oyunla deneme yapılmadı.
+
 ## 2026-12-12 — Soru editörü: canlı display önizlemesi ve tek sütunlu sade düzen
 
 **Yapılanlar:** Soru editörüne önizleme eklendi: kaydedilmemiş form değerleri (`previewLogic.ts`, Codex ile) `DisplayState`'e çevrilip display'in gerçek `QuestionStage` bileşeniyle 1920×1080 kutuda çizilir ve sütuna ölçeklenir. Quiz teması `buildThemeCss(theme, selector)` ile yalnız kutuya uygulanır; display boyut tokenları `[data-display-preview]` kapsamında da geçerli. "Cevabı göster" doğruyu yalnız istenince işaretler; ses, video ve geri sayım çalışmaz. Ardından editör tek sütuna indi: sağ panel kalktı; tip, süre, puan, medya, "Daha fazla" ve "Önizle" tek çerçevede hap düğmeler (satırı doldurur, dar ekranda sarar); her düğme altında kendi bölmesini açar, kapalı bölmede hata varsa düğme uyarı rengine döner. Çoğalt/Sil dil satırında. Şık ve medya ızgaraları `@container` ile sütun genişliğine göre diziliyor. Codex incelemesinden: önizlemede tema fontu ve şık satırı yüksekliği düzeltildi; `QuestionStage` görsel URL değişince hata durumunu sıfırlıyor (`key`).

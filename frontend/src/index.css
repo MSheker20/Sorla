@@ -144,6 +144,8 @@
     --shadow-stamp: 4px 4px 0 0 var(--c-ink);
     --shadow-press: 1px 1px 0 0 var(--c-ink);
     --shadow-lift: 6px 6px 0 0 var(--c-ink);
+    /* Seçili kart (ses paketi): kenarla aynı vurgu renginde damga */
+    --shadow-stamp-accent: 4px 4px 0 0 var(--c-accent);
   }
 
   :root {

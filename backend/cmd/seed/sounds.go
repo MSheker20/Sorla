@@ -35,12 +35,17 @@ type soundPack struct {
 	colors services.ThemeColors
 }
 
-// soundPacks renkleri stüdyo şablonlarıyla aynıdır: Sade = Kâğıt, Egzotik = Mürekkep (themeTemplates.ts).
+// soundPacks renkleri stüdyo şablonlarıyla aynıdır: Sade = Kâğıt, Egzotik = Mürekkep,
+// Gerilim = Gece, Kalem = Defter (themeTemplates.ts).
 var soundPacks = []soundPack{
 	{dir: "sade", name: "Sorla Sade", colors: services.ThemeColors{Background: "#fbf7ee", Surface: "#f1ebdc",
 		Text: "#1f1a14", Primary: "#b8431a", OnPrimary: "#fbf7ee", Accent: "#b8431a"}},
 	{dir: "egzotik", name: "Sorla Egzotik", colors: services.ThemeColors{Background: "#14110d", Surface: "#221d17",
 		Text: "#f3ecdc", Primary: "#e0894f", OnPrimary: "#14110d", Accent: "#e0894f"}},
+	{dir: "gerilim", name: "Sorla Gerilim", colors: services.ThemeColors{Background: "#0f1420", Surface: "#1a2132",
+		Text: "#eef2fa", Primary: "#8db3ff", OnPrimary: "#0f1420", Accent: "#ffb86b"}},
+	{dir: "kalem", name: "Sorla Kalem", colors: services.ThemeColors{Background: "#f4f8fc", Surface: "#e4edf7",
+		Text: "#14202e", Primary: "#1f5fae", OnPrimary: "#f4f8fc", Accent: "#b4400a"}},
 }
 
 // runSoundPacks `seed sound-packs`: yalnız eksik ses paketlerini açar; yönetici bilgisi ve demo yoktur,

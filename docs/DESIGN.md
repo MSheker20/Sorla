@@ -1082,14 +1082,16 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 
 ### 7.5 Sorla ses paketleri (dosyalı, sistem teması)
 
-Damga'nın kuru karakterine ek olarak, daha "yarışma ortamı" hissi veren iki hazır dosya paketi vardır (kullanıcı kararı 2026-12-11; bölüm 7 girişindeki "jingle yok" kuralının paketler için istisnası). Seed (`cmd/seed`, `sounds.go`) her çalıştırmada, ayrıca `ops/deploy.sh` her dağıtımda `seed sound-packs` ile (yönetici bilgisi gerekmez) eksik olanı **sistem teması** olarak açar; sistem temaları bütün hesaplara görünür (owner_id NULL; S42): dosyalar `backend/cmd/seed/sounds/<paket>/sound_<yuva>.mp3` içinde gömülüdür, `UPLOAD_DIR`'e sistem medyası olarak yazılır.
+Damga'nın kuru karakterine ek olarak, daha "yarışma ortamı" hissi veren hazır dosya paketleri vardır (kullanıcı kararı 2026-12-11, Gerilim ve Kalem 2026-12-13; bölüm 7 girişindeki "jingle yok" kuralının paketler için istisnası). Seed (`cmd/seed`, `sounds.go`) her çalıştırmada, ayrıca `ops/deploy.sh` her dağıtımda `seed sound-packs` ile (yönetici bilgisi gerekmez) eksik olanı **sistem teması** olarak açar; sistem temaları bütün hesaplara görünür (owner_id NULL; S42): dosyalar `backend/cmd/seed/sounds/<paket>/sound_<yuva>.mp3` içinde gömülüdür, `UPLOAD_DIR`'e sistem medyası olarak yazılır.
 
 | Paket | Tema adı | Karakter | Renkler |
 |---|---|---|---|
 | `sade` | Sorla Sade | sıcak, kısa, sade UI sesleri; marimba/tahta tınılı | Kâğıt şablonu |
 | `egzotik` | Sorla Egzotik | sinematik: whoosh, riser, katmanlı vuruş | Mürekkep şablonu |
+| `gerilim` | Sorla Gerilim | gergin stüdyo: koyu synth, bas vuruş, riser (özgün; belirli bir TV programını taklit etmez) | Gece şablonu |
+| `kalem` | Sorla Kalem | kalem-kâğıt: kalem tıkı, sayfa çevirme, zımba, silgi | Defter şablonu |
 
-- Stüdyo tema düzenleyicisinde (Gelişmiş'in dışında) **"Ses paketi"** seçimi: *Damga (yerleşik)* ses yuvalarını boşaltır; bir Sorla paketi 13 ses yuvasının tamamını paketin sistem medyasına bağlar. Logo, yazı tipi ve renkler değişmez; kayıt ayrıca yapılır. Yuvalar tek tek değiştirildiyse seçim *Özel* görünür. Paket listesi = 13 yuvası dolu sistem temaları.
+- Stüdyo tema düzenleyicisinde (Gelişmiş'in dışında) **"Ses paketi"** seçimi: *Damga (yerleşik)* ses yuvalarını boşaltır; bir Sorla paketi 13 ses yuvasının tamamını paketin sistem medyasına bağlar. Logo, yazı tipi ve renkler değişmez; kayıt ayrıca yapılır. Yuvalar tek tek değiştirildiyse seçim *Özel* görünür. Paket listesi = 13 yuvası dolu sistem temaları. Seçenekler radyo listesi değil **kart ızgarasıdır** (gizli radyo, klavyeyle oklarla gezilir; seçili kartın kenarı ve damga gölgesi vurgu renginde (`--shadow-stamp-accent`); köşe etiketi; renk gösterilmez, paket yalnız sesleri değiştirir). Kartın tamamı tıklanır; sağ üst köşedeki etiket seçili değilken "Seç", seçiliyken "✓ Seçili" (vurgu renginde) yazar. Kartta tek düğme **Sesler**dir; Sesler açılır pencerede paketin 13 sesini (iki sütun) seçimi değiştirmeden tek tek dinletir, yeniden basmak durdurur, aynı anda tek ses çalar. Damga önizlemesi display sentezini kullanır.
 - Sistem medyası hesabın kütüphanesinde görünmez; yuvada "Sorla ses paketi" etiketiyle dinlenir.
 - Kaynak: ElevenLabs (eleven_text_to_sound_v3) + Sade'de `offline` için Damga sentezi ve tick'ten türetilmiş `tick-end`. Kırpma ve seviye: tepe ≤ −3 dBFS (MP3 kodlama sonrası ≤ −2.4), −18 LUFS (final/stage −16); Sade `lock` kısa vuruş olduğu için ~−23 LUFS kalır.
 - MP3 seçildi (Safari/iOS OGG'yi her sürümde çalmaz). Bölüm 7.3'teki azaltılmış hareket kısaltması dosyalara uygulanmaz.

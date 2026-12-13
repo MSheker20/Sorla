@@ -32,6 +32,8 @@ import {
   type ThemeErrors,
   type ThemeFormValues,
 } from './themeLogic'
+import { SoundPackDialog } from './SoundPackPreview'
+import { packSounds, useSoundPackPreview, type PackSounds } from './soundPackLogic'
 import { ContrastReport, ServerContrastFailures, ThemePreview } from './ThemeParts'
 import { useToast } from './toastContext'
 import { UnsavedGuard } from './UnsavedChanges'
@@ -285,43 +287,130 @@ function SoundPackPicker({
   values: ThemeFormValues
   onChange: (f: (v: ThemeFormValues) => ThemeFormValues) => void
 }): JSX.Element {
-  const { t } = useTranslation('studio')
+  const { t, i18n } = useTranslation('studio')
   const uid = useId()
   const themes = useQuery({ queryKey: studioKeys.themes(), queryFn: listThemes })
   const packs = soundPacks(themes.data ?? [])
   const current = currentSoundPack(values, packs)
-  const option = (value: string, label: string, pick: () => void, disabled = false): JSX.Element => (
-    <label key={value} className={`flex min-h-11 items-center gap-2 ${disabled ? 'opacity-70' : 'cursor-pointer'}`}>
-      <input
-        type="radio"
-        name={`${uid}-pack`}
-        value={value}
-        checked={current === value}
-        disabled={disabled}
-        className="size-5"
-        onChange={pick}
-      />
-      <span>{label}</span>
-    </label>
-  )
+  const preview = useSoundPackPreview()
+  const [open, setOpen] = useState<{ key: string; name: string; sounds: PackSounds } | null>(null)
+  const option = (
+    value: string,
+    label: string,
+    pick: () => void,
+    detail: JSX.Element | null,
+    sounds?: PackSounds,
+  ): JSX.Element => {
+    const disabled = sounds === undefined
+    return (
+      <div key={value} className={PACK_CARD}>
+        <label className="flex cursor-pointer flex-col gap-1 after:absolute after:inset-0 after:content-['']">
+          <input
+            type="radio"
+            name={`${uid}-pack`}
+            value={value}
+            checked={current === value}
+            disabled={disabled}
+            aria-label={label}
+            className="sr-only"
+            onChange={pick}
+          />
+          <span className="font-bold">{label}</span>
+          {detail}
+        </label>
+        <div className="relative z-10 mt-auto flex flex-wrap items-center gap-2">
+          {sounds !== undefined && (
+            <>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-label={t('theme.sound_pack_all', { name: label })}
+                className={`${btnSecondary} px-3`}
+                onClick={() => {
+                  setOpen({ key: value, name: label, sounds })
+                }}
+              >
+                {t('theme.sound_pack_open')}
+              </button>
+            </>
+          )}
+        </div>
+        {!disabled && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-3 right-3 z-10 rounded-1 border-(length:--bw-1) border-line bg-paper px-2 py-0.5 text-xs font-bold text-ink group-hover:border-ink group-has-checked:border-accent group-has-checked:bg-accent group-has-checked:text-on-accent"
+          >
+            {current === value ? `✓ ${t('theme.sound_pack_selected')}` : t('theme.sound_pack_pick')}
+          </span>
+        )}
+      </div>
+    )
+  }
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className={labelCls}>{t('theme.sound_pack')}</legend>
       <p className={helpCls}>{t('theme.sound_pack_help')}</p>
-      <div className="flex flex-wrap gap-x-6 gap-y-1">
-        {option(SOUND_PACK_DAMGA, t('theme.sound_pack_damga'), () => {
-          onChange(clearSounds)
-        })}
-        {packs.map((p) =>
-          option(p.id, p.name, () => {
-            onChange((v) => applySoundPack(v, p))
-          }),
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-3">
+        {option(
+          SOUND_PACK_DAMGA,
+          t('theme.sound_pack_damga'),
+          () => {
+            onChange(clearSounds)
+          },
+          <span className={helpCls}>{t('theme.sound_pack_damga_help')}</span>,
+          null,
         )}
-        {current === SOUND_PACK_CUSTOM && option(SOUND_PACK_CUSTOM, t('theme.sound_pack_custom'), () => undefined, true)}
+        {packs.map((p) =>
+          option(
+            p.id,
+            p.name,
+            () => {
+              onChange((v) => applySoundPack(v, p))
+            },
+            packDescription(i18n, p.name),
+            packSounds(p),
+          ),
+        )}
+        {current === SOUND_PACK_CUSTOM &&
+          option(
+            SOUND_PACK_CUSTOM,
+            t('theme.sound_pack_custom'),
+            () => undefined,
+            <span className={helpCls}>{t('theme.sound_pack_custom_help')}</span>,
+          )}
       </div>
+      {open !== null && (
+        <SoundPackDialog
+          packKey={open.key}
+          name={open.name}
+          sounds={open.sounds}
+          preview={preview}
+          onClose={() => {
+            setOpen(null)
+          }}
+        />
+      )}
     </fieldset>
   )
 }
+
+/** Seed paket adı → açıklama anahtarı (sounds.go). Bilinmeyen sistem paketi açıklamasız görünür. */
+const PACK_DESCRIPTIONS: Record<string, string | undefined> = {
+  'Sorla Sade': 'sade',
+  'Sorla Egzotik': 'egzotik',
+  'Sorla Gerilim': 'gerilim',
+  'Sorla Kalem': 'kalem',
+}
+
+function packDescription(i18n: Parameters<typeof studioText>[0], name: string): JSX.Element | null {
+  const key = PACK_DESCRIPTIONS[name]
+  if (key === undefined) return null
+  return <span className={helpCls}>{studioText(i18n, `theme.sound_pack_desc.${key}`)}</span>
+}
+
+/** Ses paketi kartı: radyo gizli, etiket `after:` ile tüm kartı kaplar; düğmeler üstte (z-10). Seçili kart koyu kenar + damga gölgesi. */
+const PACK_CARD =
+  'group relative flex min-h-28 flex-col gap-3 rounded-2 border-(length:--bw-2) border-line bg-paper p-3 text-ink has-checked:border-accent has-checked:bg-paper-2 has-checked:shadow-(--shadow-stamp-accent) has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus has-[input:disabled]:opacity-70'
 
 function SlotPicker({
   slot,

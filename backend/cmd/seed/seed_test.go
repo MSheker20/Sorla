@@ -404,7 +404,7 @@ func TestRunSoundPacksProductionWithoutAdmin(t *testing.T) {
 
 	var out, errb bytes.Buffer
 	require.Equal(t, exitOK, run([]string{"sound-packs"}, env(prod), &out, &errb), errb.String())
-	require.Contains(t, out.String(), "oluşturuldu Sorla Sade, Sorla Egzotik")
+	require.Contains(t, out.String(), "oluşturuldu Sorla Sade, Sorla Egzotik, Sorla Gerilim, Sorla Kalem")
 	out.Reset()
 	require.Equal(t, exitOK, run([]string{"sound-packs"}, env(prod), &out, &errb), errb.String())
 	require.Contains(t, out.String(), "mevcut")
