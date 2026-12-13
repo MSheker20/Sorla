@@ -4,11 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet, useNavigate } from 'react-router'
 
 import { Signature, Wordmark } from '@/components/Wordmark'
+import { BetaBadge, VersionLine } from '@/components/ReleaseInfo'
 import { ShortcutHelp } from '@/components/ShortcutHelp'
 
 import { getMe, studioKeys } from './studioApi'
 import { ToastProvider } from './Toast'
 import { btnSecondary } from './ui'
+import { WhatsNew } from './WhatsNew'
 
 const NAV_ITEM =
   'flex min-h-11 items-center rounded-2 border-(length:--bw-2) border-transparent px-3 text-sm font-bold text-ink hover:bg-paper-2 aria-[current=page]:border-ink aria-[current=page]:bg-ink aria-[current=page]:text-paper'
@@ -54,6 +56,7 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
   return (
     <ToastProvider>
       <ShortcutHelp context="studio" />
+      <WhatsNew />
       <div className="min-h-dvh bg-paper text-ink lg:flex">
         <a
           href="#studio-main"
@@ -65,6 +68,7 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
           <p className="flex items-center gap-2">
             <Wordmark className="text-2xl" />
             <span className="font-mono text-sm font-bold whitespace-nowrap">{t('section_name')}</span>
+            <BetaBadge />
           </p>
           <nav aria-label={t('nav.label')} className="flex flex-wrap gap-1 lg:flex-1 lg:flex-col">
             {NAV_LINKS.map(([key, to]) => (
@@ -83,6 +87,7 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
               {t('topbar.logout')}
             </button>
             <Signature className="hidden text-xs lg:inline" withSource />
+            <VersionLine className="hidden text-xs lg:inline" />
             <p className="hidden text-xs text-ink-muted lg:block">
               <kbd className="rounded-1 border-(length:--bw-2) border-ink px-1 font-mono">?</kbd> {t('nav.shortcuts_hint')}
             </p>
@@ -93,6 +98,7 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
             <Outlet />
             <footer className="mt-10 lg:hidden">
               <Signature className="text-xs" withSource />
+              <VersionLine className="block text-xs" />
             </footer>
           </div>
         </main>

@@ -6,6 +6,7 @@ import { RouterProvider } from 'react-router/dom'
 import { describe, expect, it } from 'vitest'
 
 import { createI18n, LANGUAGE_STORAGE_KEY } from '@/i18n'
+import { CURRENT } from '@/lib/changelog'
 
 import { routes } from './routes'
 
@@ -65,5 +66,22 @@ describe('yer tutucu ekranlar (play, studio)', () => {
         name: 'The page or record you are looking for was not found.',
       }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('sürüm ve beta', () => {
+  it('açılış sayfası beta rozetini ve sürüm satırını gösterir', async () => {
+    renderAt('/', 'tr')
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.getAllByText(/Beta/).length).toBeGreaterThan(0)
+    expect(screen.getByText(new RegExp(CURRENT.version.replaceAll('.', '\\.')))).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Yenilikler' })).toHaveAttribute('href', '/changelog')
+  })
+
+  it('/changelog güncel sürümün notlarını dile göre listeler', async () => {
+    renderAt('/changelog', 'en')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Release notes' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: new RegExp(CURRENT.codename) })).toBeInTheDocument()
+    expect(screen.getByText(CURRENT.items.en[0] as string)).toBeInTheDocument()
   })
 })

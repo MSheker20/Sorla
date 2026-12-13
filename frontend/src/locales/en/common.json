@@ -65,5 +65,13 @@
       "display_start": "Dismiss the start overlay",
       "play_option": "Matching option (only while answering)"
     }
+  },
+  "release": {
+    "beta": "Beta",
+    "whats_new": "What's new",
+    "title": "Release notes",
+    "dialog_title": "What's new: {{name}}",
+    "see_all": "All release notes",
+    "close": "Got it"
   }
 }

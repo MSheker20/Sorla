@@ -1,0 +1,54 @@
+/**
+ * Sürüm notları: tek kaynak. Sitedeki sürüm, dizinin ilk (en yeni) girdisidir.
+ * Sürüm biçimi `YYYY.AA.N` (N: o aydaki sıra), kod adı okul/kırtasiye temalı tek kelime.
+ * Kullanıcının fark edeceği her değişiklik PR öncesi buraya yazılır (CODING_RULES §9).
+ */
+export interface Release {
+  version: string
+  codename: string
+  /** ISO tarih (YYYY-AA-GG). */
+  date: string
+  items: { tr: string[]; en: string[] }
+}
+
+/** Beta bitince false yapılır; rozet ve "Beta" ibaresi kalkar. */
+export const BETA: boolean = true
+
+export const RELEASES: readonly Release[] = [
+  {
+    version: '2026.12.1',
+    codename: 'Tebeşir',
+    date: '2026-12-13',
+    items: {
+      tr: [
+        'İlk açık beta: stüdyo, salon ekranı, sunucu masası ve grup ekranı birlikte çalışıyor.',
+        'Açık giriş (oyun PIN’i/QR) ve hazır gruplarla çok etaplı eleme.',
+        'Sorulara görsel, video ve ses; soru aralarına ara slaytlar.',
+        'Temalar ve ses paketleri; sade soru editörü ve canlı önizleme.',
+        'Sürüm notları sayfası ve beta işareti.',
+      ],
+      en: [
+        'First open beta: studio, hall display, host desk and team screen work together.',
+        'Open join (game PIN/QR) and prepared teams with multi-stage elimination.',
+        'Images, video and audio on questions; interstitial slides between questions.',
+        'Themes and sound packs; simpler question editor with live preview.',
+        'Release notes page and beta label.',
+      ],
+    },
+  },
+]
+
+// RELEASES boş bırakılmaz; ilk girdi her zaman vardır.
+export const CURRENT = RELEASES[0] as Release
+
+/** `2026.12.1 “Tebeşir”` biçimli sürüm adı. */
+export function releaseName(r: Release): string {
+  return `${r.version} “${r.codename}”`
+}
+
+export const LAST_SEEN_KEY = 'sorla.lastSeenVersion'
+
+/** Stüdyoda "Neler yeni" penceresi: son görülen sürüm güncel değilse açılır. */
+export function shouldShowWhatsNew(lastSeen: string | null, current: string = CURRENT.version): boolean {
+  return lastSeen !== current
+}

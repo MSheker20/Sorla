@@ -87,7 +87,7 @@ describe('apiRequest', () => {
     expect(getToken('play')).toBe('spk_t')
     expect(getSession('play')?.gameId).toBe('c9')
     expect(sessionStorage.getItem('sorla.session.play')).toContain('spk_t')
-    expect(localStorage.length).toBe(0)
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('sorla.session'))).toEqual([])
   })
 })
 
