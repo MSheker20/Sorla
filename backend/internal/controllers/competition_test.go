@@ -117,6 +117,90 @@ func TestCompetitionForeignQuiz(t *testing.T) {
 	errCode(t, e.do("POST", "/competitions", e.tokB, quizBody(obj{"tiebreak_quiz_id": e.quiz.ID})), 404, "not_found")
 	b := data(t, e.do("POST", "/quizzes", e.tokB, quizBody(nil)), 201)["id"].(string)
 	data(t, e.do("POST", "/quizzes/"+b+"/questions", e.tokB, qBody("B", 0, 3)), 201)
-	path := "/competitions/" + e.ids[repository.OwnedCompetition].String() + "/stages"
+	foreign := "/competitions/" + e.ids[repository.OwnedCompetition].String()
+	errCode(t, e.do("POST", foreign+"/games", e.tokB, obj{"request_id": uuid.NewString()}), 404, "not_found")
+	path := foreign + "/stages"
 	errCode(t, e.do("PUT", path, e.tokA, obj{"stages": []obj{{"quiz_id": b}}}), 400, "validation_failed")
+}
+
+func TestQuickGameContract(t *testing.T) {
+	s := newStudioEnv(t)
+	q := s.newQuiz(obj{"default_join_mode": "teams"})
+	s.newQuestion(q, "A")
+	path := "/quizzes/" + q
+	for _, key := range []string{"join_mode", "stages", "team_ids"} {
+		s.fail("POST", path+"/games", obj{"request_id": uuid.NewString(), key: nil}, 400, "validation_failed")
+	}
+	assert.True(t, s.ok("GET", path+"/readiness", nil, 200)["ready"].(bool))
+	res := s.openGame(q, obj{"host_label": "PC"})
+	g := res["game"].(obj)
+	assert.Equal(t, "open", g["join_mode"])
+	assert.Nil(t, g["competition_id"])
+	assert.Len(t, s.ok("GET", "/games/"+g["id"].(string), nil, 200)["stages"], 1)
+	for _, item := range s.ok("GET", "/quizzes", nil, 200)["items"].([]any) {
+		assert.NotContains(t, item, "team_count")
+	}
+}
+
+func TestCompetitionReadinessAndOpen(t *testing.T) {
+	s := newStudioEnv(t)
+	s.fastLimit = true
+	cid := s.ok("POST", "/competitions", quizBody(obj{"answer_mode": "both", "players_enabled": false}), 201)["id"].(string)
+	path := "/competitions/" + cid
+	ready := func() obj { return s.ok("GET", path+"/readiness", nil, 200) }
+	assert.ElementsMatch(t, []string{"no_stages", "not_enough_teams"}, ids(ready()["problems"], "code"))
+	s.fail("POST", path+"/games", obj{"request_id": uuid.NewString()}, 422, "competition_not_ready")
+	for _, name := range []string{"A", "B"} {
+		s.newTeam(cid, name, nil)
+	}
+	a := s.newQuiz(obj{"title": obj{"tr": "İlk"}, "content_locales": []string{"tr"}})
+	b := s.newQuiz(obj{"title": obj{"en": "Second"}, "content_locales": []string{"en"}, "default_locale": "en"})
+	qa := s.newQuestion(a, "Bir")["id"].(string)
+	qb := models.Question{QuizID: uuid.MustParse(b), Text: models.LocalizedText{"en": "Two"}}
+	s.create(&qb)
+	for i, v := range []string{"Yes", "No"} {
+		s.create(&models.Option{QuestionID: qb.ID, Position: int16(i), Text: models.LocalizedText{"en": v}, IsCorrect: i == 0})
+	}
+	s.create(&models.QuizSlide{QuizID: qb.QuizID, SlideContent: models.SlideContent{Title: models.LocalizedText{"en": "Intro"}}})
+	s.create(&models.QuizSlide{QuizID: qb.QuizID, AfterQuestionID: &qb.ID, SlideContent: models.SlideContent{Title: models.LocalizedText{"en": "Outro"}}})
+	stages := listData(t, s.do("PUT", path+"/stages", obj{"stages": []obj{{"quiz_id": a}, {"quiz_id": b}}}))
+	report := ready()
+	require.Equal(t, true, report["ready"], report)
+	warnings := report["warnings"].([]any)
+	require.Len(t, warnings, 2)
+	assert.Equal(t, "missing_translation", warnings[0].(obj)["code"])
+	assert.Equal(t, stages[0].(obj)["id"], warnings[0].(obj)["ref_id"])
+	assert.Equal(t, "en", warnings[0].(obj)["locale"])
+	require.NoError(t, testDB.Model(&models.Question{}).Where("id = ?", qa).Update("text", models.LocalizedText{"en": "missing"}).Error)
+	assert.Contains(t, ids(ready()["problems"], "code"), "missing_default_text")
+	require.NoError(t, testDB.Model(&models.Question{}).Where("id = ?", qa).Update("text", models.LocalizedText{"tr": "Bir"}).Error)
+	game := s.ok("POST", path+"/games", obj{"request_id": uuid.NewString()}, 201)["game"].(obj)
+	assert.Nil(t, game["quiz_id"])
+	assert.Equal(t, cid, game["competition_id"])
+	assert.Equal(t, "both", game["answer_mode"])
+	assert.Equal(t, false, game["players_enabled"])
+	gid := game["id"].(string)
+	detail := s.ok("GET", "/games/"+gid, nil, 200)
+	assert.Equal(t, cid, detail["competition_id"])
+	require.Len(t, detail["stages"], 2)
+	for i, expect := range []string{"Bir", "Two"} {
+		stage := detail["stages"].([]any)[i].(obj)
+		assert.Equal(t, []string{"İlk", "Second"}[i], stage["title"].(obj)["tr"])
+		var q models.GameQuestion
+		require.NoError(t, testDB.Where("stage_id = ?", stage["id"]).First(&q).Error)
+		assert.Equal(t, models.LocalizedText{"tr": expect, "en": expect}, q.Text)
+		var opt models.GameOption
+		require.NoError(t, testDB.Where("game_question_id = ?", q.ID).First(&opt).Error)
+		assert.Equal(t, opt.Text["tr"], opt.Text["en"])
+	}
+	var slides []models.GameSlide
+	require.NoError(t, testDB.Where("game_id = ?", gid).Find(&slides).Error)
+	require.Len(t, slides, 2)
+	for _, slide := range slides {
+		assert.Equal(t, detail["stages"].([]any)[1].(obj)["id"], slide.StageID.String())
+		assert.Equal(t, slide.Title["en"], slide.Title["tr"])
+	}
+	s.ok("DELETE", "/questions/"+qa, nil, 200)
+	assert.Contains(t, ids(ready()["problems"], "code"), "stage_empty")
+	assert.Empty(t, listData(t, s.do("GET", "/quizzes/"+a+"/games", nil)))
 }

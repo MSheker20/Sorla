@@ -281,6 +281,7 @@ var statusByCode = map[string]int{
 	"quiz_in_competition":        http.StatusConflict,
 	"game_open":                  http.StatusConflict,
 	"game_finished":              http.StatusConflict,
+	"competition_not_ready":      http.StatusUnprocessableEntity,
 	"quiz_not_ready":             http.StatusUnprocessableEntity,
 	"stages_not_allowed":         http.StatusBadRequest,
 	"advance_without_next_stage": http.StatusBadRequest,

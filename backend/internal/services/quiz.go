@@ -350,6 +350,8 @@ func (s *Studio) DeleteQuiz(ctx context.Context, id uuid.UUID, confirmTitle stri
 
 // Readiness kodları (PC §8.3).
 const (
+	ProblemNoStages           = "no_stages"
+	ProblemStageEmpty         = "stage_empty"
 	ProblemNoQuestions        = "no_questions"
 	ProblemMissingDefaultText = "missing_default_text"
 	ProblemNotEnoughTeams     = "not_enough_teams"
@@ -375,7 +377,6 @@ type Readiness struct {
 type quizContent struct {
 	questions []models.Question
 	options   map[uuid.UUID][]models.Option
-	teams     []models.QuizTeam
 }
 
 func loadQuizContent(r *repository.Repo, quizID uuid.UUID) (*quizContent, error) {
@@ -391,16 +392,12 @@ func loadQuizContent(r *repository.Repo, quizID uuid.UUID) (*quizContent, error)
 	if err != nil {
 		return nil, err
 	}
-	teams, err := r.ListQuizTeams(quizID)
-	if err != nil {
-		return nil, err
-	}
-	return &quizContent{questions: qs, options: opts, teams: teams}, nil
+	return &quizContent{questions: qs, options: opts}, nil
 }
 
 // readiness PC §3.3 oynanabilirliğini hesaplar. Zorunlu alanda varsayılan dil boşsa ya da isteğe
 // bağlı alan doluyken varsayılan dil boşsa sorun; diğer içerik dili eksikse uyarıdır.
-func readiness(q *models.Quiz, c *quizContent, joinMode string) *Readiness {
+func readiness(q *models.Quiz, c *quizContent) *Readiness {
 	out := &Readiness{Problems: []ReadinessItem{}, Warnings: []ReadinessItem{}}
 	check := func(t models.LocalizedText, required bool, refType string, refID uuid.UUID) {
 		if len(t) == 0 && !required {
@@ -429,36 +426,22 @@ func readiness(q *models.Quiz, c *quizContent, joinMode string) *Readiness {
 			check(o.Text, true, "option", o.ID)
 		}
 	}
-	if joinMode == models.JoinTeams {
-		for _, t := range c.teams {
-			check(t.Name, true, "team", t.ID)
-		}
-		if len(c.teams) < 2 {
-			out.Problems = append(out.Problems, ReadinessItem{Code: ProblemNotEnoughTeams, RefType: "quiz", RefID: q.ID})
-		}
-	}
 	out.Ready = len(out.Problems) == 0
 	return out
 }
 
-// Readiness quiz'in verilen katılım modunda oynanabilirliğini döner (boş mod: quiz varsayılanı).
-func (s *Studio) Readiness(ctx context.Context, quizID uuid.UUID, joinMode string) (*Readiness, error) {
+// Readiness hızlı oyun hazırlığını döner.
+func (s *Studio) Readiness(ctx context.Context, quizID uuid.UUID) (*Readiness, error) {
 	r := s.store.Repo(ctx)
 	q, err := r.FindQuiz(quizID)
 	if err != nil {
 		return nil, mapRepoErr(err)
 	}
-	if joinMode == "" {
-		joinMode = q.DefaultJoinMode
-	}
-	if !validJoinMode(joinMode) {
-		return nil, ErrValidation
-	}
 	c, err := loadQuizContent(r, quizID)
 	if err != nil {
 		return nil, err
 	}
-	return readiness(q, c, joinMode), nil
+	return readiness(q, c), nil
 }
 
 // ---- oyunlar (admin)
@@ -469,7 +452,7 @@ func (s *Studio) ListGames(ctx context.Context, quizID uuid.UUID) ([]repository.
 	if _, err := r.FindQuiz(quizID); err != nil {
 		return nil, mapRepoErr(err)
 	}
-	return r.ListGameRows(quizID)
+	return r.ListGameRows(models.Game{QuizID: &quizID})
 }
 
 // GetGame oyunun etap/grup/açık oturum özetini döner.
@@ -580,23 +563,12 @@ func (s *Studio) CreateHostSession(ctx context.Context, gameID uuid.UUID, label 
 
 // ---- oyun açılışı
 
-// StagePlan oyun açılışındaki bir etaptır (PC §3.5).
-type StagePlan struct {
-	Title         models.LocalizedText `json:"title"`
-	QuestionCount int                  `json:"question_count"`
-	AdvanceCount  *int                 `json:"advance_count"`
-	CarryPoints   bool                 `json:"carry_points"`
-	AnswerMode    *string              `json:"answer_mode"`
-	ScoringRule   string               `json:"scoring_rule"`
-}
-
-// OpenGameInput POST /quizzes/:id/games gövdesidir.
+// Competition uçtan belirlenir, istemci katılım modu seçemez.
 type OpenGameInput struct {
-	JoinMode  string      `json:"join_mode"`
-	Stages    []StagePlan `json:"stages"`
-	TeamIDs   []uuid.UUID `json:"team_ids"`
-	HostLabel string      `json:"host_label"`
-	RequestID uuid.UUID   `json:"request_id"`
+	Competition bool
+	TeamIDs     []uuid.UUID `json:"team_ids"`
+	HostLabel   string      `json:"host_label"`
+	RequestID   uuid.UUID   `json:"request_id"`
 }
 
 // OpenGameResult açılan oyun ve (yalnız ilk yanıtta) host token'ıdır.
@@ -609,20 +581,18 @@ type OpenGameResult struct {
 
 const pinInsertTries = 8
 
-// OpenGame quiz'den yeni oyun açar (PC §3.3): tek transaction'da quiz kilitlenir, oyun, etaplar,
-// soru/şık kopyaları ve (hazır modda) grup kopyaları yazılır, ilk etabın oturumu `lobby` açılır ve
-// isteyen cihaz için host oturumu üretilir. Aynı request_id tekrarında aynı oyun döner (token yok).
-func (s *Studio) OpenGame(ctx context.Context, quizID uuid.UUID, in OpenGameInput, cl Client) (*OpenGameResult, error) {
+// OpenGame aynı request_id tekrarında host token üretmeden mevcut oyunu döner.
+func (s *Studio) OpenGame(ctx context.Context, sourceID uuid.UUID, in OpenGameInput, cl Client) (*OpenGameResult, error) {
 	if in.RequestID == uuid.Nil {
 		return nil, ErrInvalidRequestID
 	}
-	if !validJoinMode(in.JoinMode) {
+	if !in.Competition && in.TeamIDs != nil {
 		return nil, ErrValidation
 	}
 	var lastErr error
 	for try := 0; try < pinInsertTries; try++ {
 		pin := ""
-		if in.JoinMode == models.JoinOpen {
+		if !in.Competition {
 			p, err := GeneratePIN()
 			if err != nil {
 				return nil, err
@@ -633,7 +603,7 @@ func (s *Studio) OpenGame(ctx context.Context, quizID uuid.UUID, in OpenGameInpu
 		var sess *models.GameSession
 		err := s.store.InTx(ctx, func(r *repository.Repo) error {
 			var err error
-			res, sess, err = s.openGameTx(r, quizID, in, pin, cl)
+			res, sess, err = s.openGameTx(r, sourceID, in, pin, cl)
 			return err
 		})
 		if repository.IsUniqueViolation(err, models.ConstraintGamePIN) {
@@ -651,8 +621,17 @@ func (s *Studio) OpenGame(ctx context.Context, quizID uuid.UUID, in OpenGameInpu
 	return nil, fmt.Errorf("open game: no unique pin found: %w", lastErr)
 }
 
-func (s *Studio) openGameTx(r *repository.Repo, quizID uuid.UUID, in OpenGameInput, pin string, cl Client) (*OpenGameResult, *models.GameSession, error) {
-	quiz, err := r.LockQuiz(quizID) // kilit sırası: quiz → oyun → etap → oturum
+func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameInput, pin string, cl Client) (*OpenGameResult, *models.GameSession, error) {
+	var quiz *models.Quiz
+	var competition *models.Competition
+	var err error
+	findOpen := r.FindOpenGameOfQuiz
+	if in.Competition {
+		competition, err = r.LockCompetition(sourceID)
+		findOpen = r.FindOpenGameOfCompetition
+	} else {
+		quiz, err = r.LockQuiz(sourceID)
+	}
 	if err != nil {
 		return nil, nil, mapRepoErr(err)
 	}
@@ -665,53 +644,60 @@ func (s *Studio) openGameTx(r *repository.Repo, quizID uuid.UUID, in OpenGameInp
 		if err != nil {
 			return nil, nil, err
 		}
-		if g.QuizID == nil || *g.QuizID != quizID {
+		priorSource := g.QuizID
+		if in.Competition {
+			priorSource = g.CompetitionID
+		}
+		if priorSource == nil || *priorSource != sourceID {
 			return nil, nil, ErrRequestIDReused
 		}
 		return &OpenGameResult{Game: *g, Replayed: true}, nil, nil
 	} else if !errors.Is(err, repository.ErrNotFound) {
 		return nil, nil, err
 	}
-	if g, err := r.FindOpenGameOfQuiz(quizID); err == nil {
+	if g, err := findOpen(sourceID); err == nil {
 		return nil, nil, &GameOpenError{GameID: g.ID}
 	} else if !errors.Is(err, repository.ErrNotFound) {
 		return nil, nil, err
 	}
-	content, err := loadQuizContent(r, quizID)
-	if err != nil {
-		return nil, nil, err
-	}
-	if !readiness(quiz, content, in.JoinMode).Ready {
-		return nil, nil, ErrQuizNotReady
-	}
-	stages, err := s.buildStages(quiz, in, len(content.questions))
-	if err != nil {
-		return nil, nil, err
-	}
-	teams, err := pickTeams(content.teams, in)
-	if err != nil {
-		return nil, nil, err
+	var plan *gamePlan
+	var teams []models.CompetitionTeam
+	if competition != nil {
+		plan, err = competitionPlan(r, competition, true)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !plan.report.Ready {
+			return nil, nil, ErrCompetitionNotReady
+		}
+		teams, err = pickTeams(plan.teams, in)
+		if err != nil {
+			return nil, nil, err
+		}
+	} else {
+		plan, err = quickPlan(r, quiz)
+		if err != nil {
+			return nil, nil, err
+		}
 	}
 	now := s.clock.Now()
-	g := &models.Game{ID: uuid.New(), QuizID: &quizID, JoinMode: in.JoinMode, Status: models.GameOpen, Title: quiz.Title,
-		ContentLocales: quiz.ContentLocales, DefaultLocale: quiz.DefaultLocale, AnswerMode: quiz.AnswerMode,
-		PlayersEnabled: quiz.PlayersEnabled, ThemeID: quiz.ThemeID, StartedAt: now, CreatedAt: now, UpdatedAt: now}
+	g := &plan.game
+	g.ID, g.Status, g.StartedAt, g.CreatedAt, g.UpdatedAt = uuid.New(), models.GameOpen, now, now, now
+	stages := plan.stages
 	if pin != "" {
 		g.PIN = &pin
 	}
 	if err := r.CreateGame(g); err != nil {
-		if repository.IsUniqueViolation(err, models.ConstraintGameOpenPerQuiz) {
+		if repository.IsUniqueViolation(err, models.ConstraintGameOpenPerQuiz) || repository.IsUniqueViolation(err, models.ConstraintGameOpenPerCompetition) {
 			return nil, nil, ErrGameOpen
 		}
 		return nil, nil, err // PIN çakışması OpenGame'de yeniden denenir
 	}
 	var gqs []models.GameQuestion
 	var gos []models.GameOption
-	next := 0
 	for i := range stages {
 		stages[i].ID, stages[i].GameID, stages[i].CreatedAt, stages[i].UpdatedAt = uuid.New(), g.ID, now, now
-		n := in.stageQuestionCount(i, len(content.questions))
-		for j, q := range content.questions[next : next+n] {
+		for j, q := range plan.questions[i] {
 			src := q.ID
 			gq := models.GameQuestion{ID: uuid.New(), GameID: g.ID, StageID: stages[i].ID, Position: int16(j),
 				SourceQuestionID: &src, Type: q.Type, Text: q.Text, Passage: q.Passage, Explanation: q.Explanation,
@@ -719,18 +705,17 @@ func (s *Studio) openGameTx(r *repository.Repo, quizID uuid.UUID, in OpenGameInp
 				ImageAssetID: q.ImageAssetID, ImageLayout: q.ImageLayout, VideoID: q.VideoID, VideoStartSec: q.VideoStartSec,
 				VideoEndSec: q.VideoEndSec, VideoAutoplay: q.VideoAutoplay, CorrectValue: q.CorrectValue, CreatedAt: now}
 			gqs = append(gqs, gq)
-			for _, o := range content.options[q.ID] {
+			for _, o := range plan.options[q.ID] {
 				gos = append(gos, models.GameOption{ID: uuid.New(), GameQuestionID: gq.ID, Position: o.Position, Text: o.Text,
 					IsCorrect: o.IsCorrect, AudioAssetID: o.AudioAssetID, CreatedAt: now, UpdatedAt: now})
 			}
 		}
-		next += n
 	}
 	gts := make([]models.GameTeam, len(teams))
 	sts := make([]models.StageTeam, len(teams))
 	for i, t := range teams {
 		src := t.ID
-		gts[i] = models.GameTeam{ID: uuid.New(), GameID: g.ID, QuizTeamID: &src, Name: t.Name, Color: t.Color, Shape: t.Shape,
+		gts[i] = models.GameTeam{ID: uuid.New(), GameID: g.ID, CompetitionTeamID: &src, Name: t.Name, Color: t.Color, Shape: t.Shape,
 			Fill: t.Fill, LogoAssetID: t.LogoAssetID, CreatedAt: now, UpdatedAt: now}
 		sts[i] = models.StageTeam{ID: uuid.New(), StageID: stages[0].ID, TeamID: gts[i].ID, Position: int16(i),
 			Status: models.StageTeamActive, Entry: models.EntryManual, CreatedAt: now, UpdatedAt: now}
@@ -744,15 +729,15 @@ func (s *Studio) openGameTx(r *repository.Repo, quizID uuid.UUID, in OpenGameInp
 	if err := repository.CreateRows(r, gos); err != nil {
 		return nil, nil, err
 	}
-	slides, err := r.ListQuizSlides(quiz.ID)
-	if err != nil {
-		return nil, nil, err
-	}
 	byQuestion := make(map[uuid.UUID]models.GameQuestion, len(gqs))
 	for _, gq := range gqs {
 		byQuestion[*gq.SourceQuestionID] = gq
 	}
-	if err := repository.CreateRows(r, copyGameSlides(slides, g.ID, stages[0].ID, byQuestion, now)); err != nil {
+	var slides []models.GameSlide
+	for i, src := range plan.slides {
+		slides = append(slides, copyGameSlides(src, g.ID, stages[i].ID, byQuestion, now)...)
+	}
+	if err := repository.CreateRows(r, slides); err != nil {
 		return nil, nil, err
 	}
 	if err := repository.CreateRows(r, gts); err != nil {
@@ -773,84 +758,19 @@ func (s *Studio) openGameTx(r *repository.Repo, quizID uuid.UUID, in OpenGameInp
 	return &OpenGameResult{Game: *g, HostToken: &host.Token, HostExpiresAt: &host.ExpiresAt}, sess, nil
 }
 
-// stageQuestionCount i. etabın soru sayısıdır (plan yoksa tek etap tüm soruları alır).
-func (in OpenGameInput) stageQuestionCount(i, total int) int {
-	if len(in.Stages) == 0 {
-		return total
-	}
-	return in.Stages[i].QuestionCount
-}
-
-// buildStages etap planını PC §3.5 kurallarıyla doğrular ve etap satırlarını üretir.
-func (s *Studio) buildStages(quiz *models.Quiz, in OpenGameInput, total int) ([]models.GameStage, error) {
-	if len(in.Stages) == 0 {
-		return []models.GameStage{{Position: 0, Title: quiz.Title, ScoringRule: "fixed", Status: models.StagePending}}, nil
-	}
-	if in.JoinMode == models.JoinOpen {
-		return nil, ErrStagesNotAllowed
-	}
-	if len(in.Stages) > maxStages {
-		return nil, ErrStageLimit
-	}
-	out := make([]models.GameStage, len(in.Stages))
-	sum := 0
-	for i, p := range in.Stages {
-		title, err := normalizeText(p.Title, ruleTitle, quiz.ContentLocales, quiz.DefaultLocale)
-		if err != nil {
-			return nil, err
-		}
-		if p.QuestionCount < 1 {
-			return nil, ErrValidation
-		}
-		sum += p.QuestionCount
-		if p.AnswerMode != nil && !validAnswerMode(*p.AnswerMode) {
-			return nil, ErrValidation
-		}
-		rule := p.ScoringRule
-		if rule == "" {
-			rule = "fixed"
-		}
-		if _, ok := s.rules.Get(rule); !ok {
-			return nil, ErrValidation
-		}
-		st := models.GameStage{Position: int16(i), Title: title, AnswerMode: p.AnswerMode, ScoringRule: rule, Status: models.StagePending}
-		if p.AdvanceCount != nil {
-			if i == len(in.Stages)-1 {
-				return nil, ErrAdvanceWithoutNext
-			}
-			if *p.AdvanceCount < 1 || *p.AdvanceCount > maxTeamsPerStage {
-				return nil, ErrValidation
-			}
-			n := int16(*p.AdvanceCount)
-			st.AdvanceCount, st.CarryPoints = &n, p.CarryPoints
-		}
-		out[i] = st
-	}
-	if sum > total {
-		return nil, ErrValidation
-	}
-	return out, nil
-}
-
 // pickTeams hazır modda oyuna kopyalanacak hazır grupları seçer: team_ids yoksa hepsi (konum
 // sırasıyla), varsa verilen sırayla. En az 2, ilk etapta en çok 20 grup.
-func pickTeams(all []models.QuizTeam, in OpenGameInput) ([]models.QuizTeam, error) {
-	if in.JoinMode == models.JoinOpen {
-		if len(in.TeamIDs) > 0 {
-			return nil, ErrValidation
-		}
-		return nil, nil
-	}
+func pickTeams(all []models.CompetitionTeam, in OpenGameInput) ([]models.CompetitionTeam, error) {
 	picked := all
 	if in.TeamIDs != nil {
 		if hasDuplicate(in.TeamIDs) {
 			return nil, ErrValidation
 		}
-		byID := make(map[uuid.UUID]models.QuizTeam, len(all))
+		byID := make(map[uuid.UUID]models.CompetitionTeam, len(all))
 		for _, t := range all {
 			byID[t.ID] = t
 		}
-		picked = make([]models.QuizTeam, 0, len(in.TeamIDs))
+		picked = make([]models.CompetitionTeam, 0, len(in.TeamIDs))
 		for _, id := range in.TeamIDs {
 			t, ok := byID[id]
 			if !ok {

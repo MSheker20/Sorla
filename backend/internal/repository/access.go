@@ -60,7 +60,7 @@ func (r *Repo) RevokeHostSession(id uuid.UUID, now time.Time) error {
 func (r *Repo) RevokeOpenGamesHostSessions(owner uuid.UUID, now time.Time) ([]models.HostSession, error) {
 	var out []models.HostSession
 	err := r.db.Raw(`UPDATE host_sessions SET revoked_at = ? WHERE revoked_at IS NULL
-AND game_id IN (SELECT g.id FROM games g JOIN quizzes q ON q.id = g.quiz_id WHERE g.status = 'open' AND q.owner_id = ?)
+AND game_id IN (SELECT g.id FROM games g LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id = g.competition_id WHERE g.status = 'open' AND COALESCE(q.owner_id,c.owner_id) = ?)
 RETURNING *`, now, owner).Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("revoke open game host sessions: %w", err)
@@ -85,9 +85,9 @@ func (r *Repo) FindTeam(id uuid.UUID) (*models.GameTeam, error) {
 	return &t, nil
 }
 
-// FindQuizTeamByJoinCode normalleştirilmiş kodla hazır grubu döner.
-func (r *Repo) FindQuizTeamByJoinCode(code string) (*models.QuizTeam, error) {
-	var t models.QuizTeam
+// FindCompetitionTeamByJoinCode normalleştirilmiş kodla hazır grubu döner.
+func (r *Repo) FindCompetitionTeamByJoinCode(code string) (*models.CompetitionTeam, error) {
+	var t models.CompetitionTeam
 	if err := r.db.Where("join_code = ?", code).Take(&t).Error; err != nil {
 		return nil, notFound(err)
 	}
@@ -95,9 +95,9 @@ func (r *Repo) FindQuizTeamByJoinCode(code string) (*models.QuizTeam, error) {
 }
 
 // FindGameTeamBySource açık oyundaki, verilen hazır gruptan kopyalanmış grubu döner.
-func (r *Repo) FindGameTeamBySource(gameID, quizTeamID uuid.UUID) (*models.GameTeam, error) {
+func (r *Repo) FindGameTeamBySource(gameID, competitionTeamID uuid.UUID) (*models.GameTeam, error) {
 	var t models.GameTeam
-	if err := r.db.Where("game_id = ? AND quiz_team_id = ?", gameID, quizTeamID).Take(&t).Error; err != nil {
+	if err := r.db.Where("game_id = ? AND competition_team_id = ?", gameID, competitionTeamID).Take(&t).Error; err != nil {
 		return nil, notFound(err)
 	}
 	return &t, nil

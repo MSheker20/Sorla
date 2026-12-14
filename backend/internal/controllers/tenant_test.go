@@ -59,15 +59,15 @@ func newTenantEnv(t *testing.T) *tenantEnv {
 	sess := rw.startGame(rw.hostLogin())
 
 	e := &tenantEnv{rich: rw, r: r, routes: routes, ids: map[string]uuid.UUID{
-		repository.OwnedCompetition: comp.ID,
-		repository.OwnedQuiz:        rw.quiz.ID,
-		repository.OwnedQuizTeam:    rw.qteams[0].ID,
-		repository.OwnedQuestion:    q.ID,
-		repository.OwnedGame:        rw.gm.ID,
-		repository.OwnedSession:     uuid.MustParse(sess.sid),
-		repository.OwnedTheme:       *rw.gm.ThemeID,
-		repository.OwnedMedia:       mediaID,
-		repository.OwnedSlide:       slide.ID,
+		repository.OwnedCompetition:     comp.ID,
+		repository.OwnedQuiz:            rw.quiz.ID,
+		repository.OwnedCompetitionTeam: rw.qteams[0].ID,
+		repository.OwnedQuestion:        q.ID,
+		repository.OwnedGame:            rw.gm.ID,
+		repository.OwnedSession:         uuid.MustParse(sess.sid),
+		repository.OwnedTheme:           *rw.gm.ThemeID,
+		repository.OwnedMedia:           mediaID,
+		repository.OwnedSlide:           slide.ID,
 	}}
 	e.tokA = rw.adminToken()
 	e.userB = makeAdmin(t, uniqueEmail("tenant-b"), adminPass)
@@ -99,10 +99,10 @@ func (e *tenantEnv) snapshotA() string {
 		`SELECT row_to_json(x)::text FROM quizzes x WHERE owner_id = @o`,
 		`SELECT row_to_json(x)::text FROM questions x JOIN quizzes q ON q.id = x.quiz_id WHERE q.owner_id = @o`,
 		`SELECT row_to_json(x)::text FROM quiz_slides x JOIN quizzes q ON q.id = x.quiz_id WHERE q.owner_id = @o`,
-		`SELECT row_to_json(x)::text FROM quiz_teams x JOIN quizzes q ON q.id = x.quiz_id WHERE q.owner_id = @o`,
-		`SELECT row_to_json(x)::text FROM games x JOIN quizzes q ON q.id = x.quiz_id WHERE q.owner_id = @o`,
-		`SELECT row_to_json(x)::text FROM game_sessions x JOIN games g ON g.id = x.game_id JOIN quizzes q ON q.id = g.quiz_id WHERE q.owner_id = @o`,
-		`SELECT row_to_json(x)::text FROM host_sessions x JOIN games g ON g.id = x.game_id JOIN quizzes q ON q.id = g.quiz_id WHERE q.owner_id = @o`,
+		`SELECT row_to_json(x)::text FROM competition_teams x JOIN competitions q ON q.id = x.competition_id WHERE q.owner_id = @o`,
+		`SELECT row_to_json(x)::text FROM games x LEFT JOIN quizzes q ON q.id = x.quiz_id LEFT JOIN competitions c ON c.id=x.competition_id WHERE COALESCE(q.owner_id,c.owner_id) = @o`,
+		`SELECT row_to_json(x)::text FROM game_sessions x JOIN games g ON g.id = x.game_id LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id=g.competition_id WHERE COALESCE(q.owner_id,c.owner_id) = @o`,
+		`SELECT row_to_json(x)::text FROM host_sessions x JOIN games g ON g.id = x.game_id LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id=g.competition_id WHERE COALESCE(q.owner_id,c.owner_id) = @o`,
 		`SELECT row_to_json(x)::text FROM themes x WHERE owner_id = @o`,
 		`SELECT row_to_json(x)::text FROM media_assets x WHERE owner_id = @o`,
 	} {
@@ -115,7 +115,7 @@ func (e *tenantEnv) snapshotA() string {
 
 // kindOf admin yolundaki ilk :id'nin kaynak türü (api.go ownedPrefixes ile aynı eşleme).
 func kindOf(path string) string {
-	for prefix, kind := range map[string]string{"/competitions/:id": repository.OwnedCompetition, "/quizzes/:id": repository.OwnedQuiz, "/quiz-teams/:id": repository.OwnedQuizTeam,
+	for prefix, kind := range map[string]string{"/competitions/:id": repository.OwnedCompetition, "/quizzes/:id": repository.OwnedQuiz, "/competition-teams/:id": repository.OwnedCompetitionTeam,
 		"/questions/:id": repository.OwnedQuestion, "/games/:id": repository.OwnedGame, "/sessions/:id": repository.OwnedSession,
 		"/themes/:id": repository.OwnedTheme, "/media/:id": repository.OwnedMedia, "/slides/:id": repository.OwnedSlide} {
 		if path == prefix || strings.HasPrefix(path, prefix+"/") {
@@ -202,7 +202,8 @@ func TestTenantListsAndReferences(t *testing.T) {
 	qbID := qb["id"].(string)
 	errCode(t, e.do(http.MethodPatch, "/quizzes/"+qbID, e.tokB, obj{"cover_asset_id": e.ids[repository.OwnedMedia]}),
 		http.StatusBadRequest, "validation_failed")
-	errCode(t, e.do(http.MethodPost, "/quizzes/"+qbID+"/teams", e.tokB, obj{"name": obj{"tr": "G"}, "logo_asset_id": e.ids[repository.OwnedMedia]}),
+	cb := data(t, e.do("POST", "/competitions", e.tokB, quizBody(nil)), 201)
+	errCode(t, e.do(http.MethodPost, "/competitions/"+cb["id"].(string)+"/teams", e.tokB, obj{"name": obj{"tr": "G"}, "logo_asset_id": e.ids[repository.OwnedMedia]}),
 		http.StatusBadRequest, "validation_failed")
 	errCode(t, e.do(http.MethodPost, "/themes", e.tokB, themeBody(obj{"assets": obj{"logo": e.ids[repository.OwnedMedia]}})),
 		http.StatusBadRequest, "validation_failed")

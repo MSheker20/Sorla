@@ -48,7 +48,7 @@ func (r *Repo) FindCompetition(id uuid.UUID) (*CompetitionRow, error) {
 
 func (r *Repo) LockCompetition(id uuid.UUID) (*models.Competition, error) {
 	var c models.Competition
-	if err := r.db.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).Take(&c).Error; err != nil {
+	if err := r.db.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Where("id = ?", id).Take(&c).Error; err != nil {
 		return nil, notFound(err)
 	}
 	return &c, nil
@@ -118,4 +118,41 @@ func (r *Repo) CompetitionsUsingQuiz(owner, id uuid.UUID) ([]CompetitionRef, err
 		Where("tiebreak_quiz_id = ? OR id IN (SELECT competition_id FROM competition_stages WHERE quiz_id = ?)", id, id).
 		Order("updated_at DESC, id").Scan(&refs).Error
 	return refs, err
+}
+
+func (r *Repo) TouchCompetition(id uuid.UUID, now time.Time) error {
+	return r.UpdateCompetition(id, map[string]any{"updated_at": now})
+}
+
+func (r *Repo) FindOpenGameOfCompetition(id uuid.UUID) (*models.Game, error) {
+	var game models.Game
+	if err := r.db.Where("competition_id = ? AND status = ?", id, models.GameOpen).Take(&game).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &game, nil
+}
+
+// StageQuizzes açılışta tüm kaynakları tek sorguda, sabit sırada kilitler.
+func (r *Repo) StageQuizzes(owner uuid.UUID, ids []uuid.UUID, lock bool) ([]models.Quiz, error) {
+	var rows []models.Quiz
+	query := r.db.Where("owner_id = ? AND id IN ?", owner, ids).Order("id")
+	if lock {
+		query = query.Clauses(clause.Locking{Strength: "NO KEY UPDATE"})
+	}
+	if err := query.Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("load stage quizzes: %w", err)
+	}
+	return rows, nil
+}
+
+func (r *Repo) StageContent(ids []uuid.UUID) ([]models.Question, []models.QuizSlide, error) {
+	var questions []models.Question
+	var slides []models.QuizSlide
+	if err := r.db.Where("quiz_id IN ?", ids).Order("quiz_id, position").Find(&questions).Error; err != nil {
+		return nil, nil, fmt.Errorf("load stage questions: %w", err)
+	}
+	if err := r.db.Where("quiz_id IN ?", ids).Order("quiz_id, position, created_at, id").Find(&slides).Error; err != nil {
+		return nil, nil, fmt.Errorf("load stage slides: %w", err)
+	}
+	return questions, slides, nil
 }

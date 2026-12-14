@@ -27,7 +27,6 @@ type quizDTO struct {
 	ThemeID         *uuid.UUID           `json:"theme_id"`
 	CoverAssetID    *uuid.UUID           `json:"cover_asset_id"`
 	QuestionCount   int                  `json:"question_count"`
-	TeamCount       int                  `json:"team_count"`
 	OpenGameID      *uuid.UUID           `json:"open_game_id"`
 	LastPlayedAt    *time.Time           `json:"last_played_at"`
 	// MissingDefaultCount varsayılan dilde eksik zorunlu metin sayısıdır (PC §3.1).
@@ -41,7 +40,7 @@ func toQuizDTO(r services.QuizResult) quizDTO {
 	return quizDTO{ID: q.ID, Title: q.Title, Description: q.Description, ContentLocales: []string(q.ContentLocales),
 		DefaultLocale: q.DefaultLocale, AnswerMode: q.AnswerMode, PlayersEnabled: q.PlayersEnabled,
 		DefaultJoinMode: q.DefaultJoinMode, ThemeID: q.ThemeID, CoverAssetID: q.CoverAssetID, QuestionCount: q.QuestionCount,
-		TeamCount: q.TeamCount, OpenGameID: q.OpenGameID, LastPlayedAt: utcPtr(q.LastPlayedAt),
+		OpenGameID: q.OpenGameID, LastPlayedAt: utcPtr(q.LastPlayedAt),
 		MissingDefaultCount: r.MissingDefaultCount, CreatedAt: q.CreatedAt.UTC(), UpdatedAt: q.UpdatedAt.UTC()}
 }
 
@@ -50,7 +49,6 @@ type quizListItemDTO struct {
 	Title         models.LocalizedText `json:"title"`
 	CoverURL      *string              `json:"cover_url"`
 	QuestionCount int                  `json:"question_count"`
-	TeamCount     int                  `json:"team_count"`
 	LastPlayedAt  *time.Time           `json:"last_played_at"`
 	OpenGameID    *uuid.UUID           `json:"open_game_id"`
 	UpdatedAt     time.Time            `json:"updated_at"`
@@ -59,7 +57,7 @@ type quizListItemDTO struct {
 func toQuizListDTO(rows []repository.QuizListRow, media map[uuid.UUID]string) []quizListItemDTO {
 	out := make([]quizListItemDTO, len(rows))
 	for i, r := range rows {
-		out[i] = quizListItemDTO{ID: r.ID, Title: r.Title, QuestionCount: r.QuestionCount, TeamCount: r.TeamCount,
+		out[i] = quizListItemDTO{ID: r.ID, Title: r.Title, QuestionCount: r.QuestionCount,
 			LastPlayedAt: utcPtr(r.LastPlayedAt), OpenGameID: r.OpenGameID, UpdatedAt: r.UpdatedAt.UTC()}
 		if r.CoverMediaID != nil {
 			if u, ok := media[*r.CoverMediaID]; ok {
@@ -78,10 +76,10 @@ func utcPtr(t *time.Time) *time.Time {
 	return &u
 }
 
-// quizTeamDTO hazır gruptur (giriş kodu dahil; yalnızca admin).
-type quizTeamDTO struct {
+// competitionTeamDTO hazır gruptur (giriş kodu dahil; yalnızca admin).
+type competitionTeamDTO struct {
 	ID                uuid.UUID            `json:"id"`
-	QuizID            uuid.UUID            `json:"quiz_id"`
+	CompetitionID     uuid.UUID            `json:"competition_id"`
 	Position          int16                `json:"position"`
 	Name              models.LocalizedText `json:"name"`
 	Color             string               `json:"color"`
@@ -94,34 +92,34 @@ type quizTeamDTO struct {
 	UpdatedAt         time.Time            `json:"updated_at"`
 }
 
-func toQuizTeamDTO(t models.QuizTeam) quizTeamDTO {
-	return quizTeamDTO{ID: t.ID, QuizID: t.QuizID, Position: t.Position, Name: t.Name, Color: t.Color, Shape: t.Shape,
+func toCompetitionTeamDTO(t models.CompetitionTeam) competitionTeamDTO {
+	return competitionTeamDTO{ID: t.ID, CompetitionID: t.CompetitionID, Position: t.Position, Name: t.Name, Color: t.Color, Shape: t.Shape,
 		Fill: t.Fill, LogoAssetID: t.LogoAssetID, JoinCode: t.JoinCode, JoinCodeRotatedAt: t.JoinCodeRotatedAt.UTC(),
 		CreatedAt: t.CreatedAt.UTC(), UpdatedAt: t.UpdatedAt.UTC()}
 }
 
-func toQuizTeamDTOs(ts []models.QuizTeam) []quizTeamDTO {
-	out := make([]quizTeamDTO, len(ts))
+func toCompetitionTeamDTOs(ts []models.CompetitionTeam) []competitionTeamDTO {
+	out := make([]competitionTeamDTO, len(ts))
 	for i, t := range ts {
-		out[i] = toQuizTeamDTO(t)
+		out[i] = toCompetitionTeamDTO(t)
 	}
 	return out
 }
 
 // gameTeamDTO oyundaki gruptur (host'a açık; giriş kodu yoktur).
 type gameTeamDTO struct {
-	ID          uuid.UUID            `json:"id"`
-	GameID      uuid.UUID            `json:"game_id"`
-	QuizTeamID  *uuid.UUID           `json:"quiz_team_id"`
-	Name        models.LocalizedText `json:"name"`
-	Color       string               `json:"color"`
-	Shape       string               `json:"shape"`
-	Fill        string               `json:"fill"`
-	LogoAssetID *uuid.UUID           `json:"logo_asset_id"`
+	ID                uuid.UUID            `json:"id"`
+	GameID            uuid.UUID            `json:"game_id"`
+	CompetitionTeamID *uuid.UUID           `json:"competition_team_id"`
+	Name              models.LocalizedText `json:"name"`
+	Color             string               `json:"color"`
+	Shape             string               `json:"shape"`
+	Fill              string               `json:"fill"`
+	LogoAssetID       *uuid.UUID           `json:"logo_asset_id"`
 }
 
 func toGameTeamDTO(t models.GameTeam) gameTeamDTO {
-	return gameTeamDTO{ID: t.ID, GameID: t.GameID, QuizTeamID: t.QuizTeamID, Name: t.Name, Color: t.Color, Shape: t.Shape,
+	return gameTeamDTO{ID: t.ID, GameID: t.GameID, CompetitionTeamID: t.CompetitionTeamID, Name: t.Name, Color: t.Color, Shape: t.Shape,
 		Fill: t.Fill, LogoAssetID: t.LogoAssetID}
 }
 
@@ -220,6 +218,7 @@ func toQuestionDTOs(vs []services.QuestionView) []questionDTO {
 // gameDTO oyun kaydıdır (POST /quizzes/:id/games, POST /games/:id/finish).
 type gameDTO struct {
 	ID             uuid.UUID            `json:"id"`
+	CompetitionID  *uuid.UUID           `json:"competition_id"`
 	QuizID         *uuid.UUID           `json:"quiz_id"`
 	JoinMode       string               `json:"join_mode"`
 	Status         string               `json:"status"`
@@ -235,7 +234,7 @@ type gameDTO struct {
 }
 
 func toGameDTO(g models.Game) gameDTO {
-	return gameDTO{ID: g.ID, QuizID: g.QuizID, JoinMode: g.JoinMode, Status: g.Status, PIN: g.PIN, Title: g.Title,
+	return gameDTO{ID: g.ID, QuizID: g.QuizID, CompetitionID: g.CompetitionID, JoinMode: g.JoinMode, Status: g.Status, PIN: g.PIN, Title: g.Title,
 		ContentLocales: []string(g.ContentLocales), DefaultLocale: g.DefaultLocale, AnswerMode: g.AnswerMode,
 		PlayersEnabled: g.PlayersEnabled, ThemeID: g.ThemeID, StartedAt: g.StartedAt.UTC(), FinishedAt: utcPtr(g.FinishedAt)}
 }
@@ -253,6 +252,7 @@ type gameStageDTO struct {
 // gameDetailDTO GET /games/:id yanıtıdır.
 type gameDetailDTO struct {
 	ID            uuid.UUID            `json:"id"`
+	CompetitionID *uuid.UUID           `json:"competition_id"`
 	QuizID        *uuid.UUID           `json:"quiz_id"`
 	JoinMode      string               `json:"join_mode"`
 	Status        string               `json:"status"`
@@ -267,7 +267,7 @@ type gameDetailDTO struct {
 
 func toGameDetailDTO(o *services.Overview) gameDetailDTO {
 	g := o.Game
-	out := gameDetailDTO{ID: g.ID, QuizID: g.QuizID, JoinMode: g.JoinMode, Status: g.Status, PIN: g.PIN, Title: g.Title,
+	out := gameDetailDTO{ID: g.ID, QuizID: g.QuizID, CompetitionID: g.CompetitionID, JoinMode: g.JoinMode, Status: g.Status, PIN: g.PIN, Title: g.Title,
 		Stages: make([]gameStageDTO, len(o.Stages)), TeamCount: len(o.Teams), StartedAt: g.StartedAt.UTC(),
 		FinishedAt: utcPtr(g.FinishedAt), OpenSessionID: o.OpenSessionID}
 	for i, st := range o.Stages {

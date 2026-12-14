@@ -335,8 +335,8 @@ type QuizExport struct {
 	Questions  []ExportQuestion `json:"questions"`
 }
 
-// ExportQuiz quiz'in tam içeriğini (soru, şık, hazır grup) toplar; oyunlar ve giriş kodları yoktur.
-// Quiz başına sınırlar (200 soru, 40 grup) bellekteki boyutu sınırlar.
+// ExportQuiz quiz içeriğini toplar; v2 teams alanı artık boş döner; oyunlar ve giriş kodları yoktur.
+// Quiz başına sınırlar (200 soru) bellekteki boyutu sınırlar.
 func (s *Studio) ExportQuiz(ctx context.Context, quizID uuid.UUID) (*QuizExport, error) {
 	r := s.store.Repo(ctx)
 	q, err := r.FindQuiz(quizID)
@@ -354,9 +354,6 @@ func (s *Studio) ExportQuiz(ctx context.Context, quizID uuid.UUID) (*QuizExport,
 		}
 	}
 	add(q.CoverAssetID)
-	for _, t := range c.teams {
-		add(t.LogoAssetID)
-	}
 	for _, qq := range c.questions {
 		add(qq.AudioAssetID)
 		add(qq.ImageAssetID)
@@ -377,7 +374,7 @@ func (s *Studio) ExportQuiz(ctx context.Context, quizID uuid.UUID) (*QuizExport,
 		}
 		return nil
 	}
-	out := &QuizExport{Version: 2, ExportedAt: s.clock.Now().UTC(), Teams: make([]ExportTeam, 0, len(c.teams)),
+	out := &QuizExport{Version: 2, ExportedAt: s.clock.Now().UTC(), Teams: []ExportTeam{},
 		Questions: make([]ExportQuestion, 0, len(c.questions))}
 	out.Quiz = ExportQuiz{Title: q.Title, Description: q.Description, ContentLocales: []string(q.ContentLocales),
 		DefaultLocale: q.DefaultLocale, AnswerMode: q.AnswerMode, PlayersEnabled: q.PlayersEnabled,
@@ -390,10 +387,6 @@ func (s *Studio) ExportQuiz(ctx context.Context, quizID uuid.UUID) (*QuizExport,
 		if name != "" {
 			out.Quiz.ThemeName = &name
 		}
-	}
-	for _, t := range c.teams {
-		out.Teams = append(out.Teams, ExportTeam{Position: int(t.Position), Name: t.Name, Color: t.Color, Shape: t.Shape,
-			Fill: t.Fill, LogoStorageKey: key(t.LogoAssetID)})
 	}
 	for _, qq := range c.questions {
 		opts := make([]ExportOption, 0, len(c.options[qq.ID]))

@@ -69,7 +69,7 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{}
 	f.quiz = models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Quiz"}, PlayersEnabled: true}
 	require.NoError(t, testDB.Create(&f.quiz).Error)
-	f.game = models.Game{QuizID: &f.quiz.ID, JoinMode: models.JoinTeams, Title: f.quiz.Title, ContentLocales: models.StringArray{"tr"},
+	f.game = models.Game{QuizID: &f.quiz.ID, JoinMode: models.JoinOpen, Title: f.quiz.Title, ContentLocales: models.StringArray{"tr"},
 		DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true, StartedAt: time.Now().UTC()}
 	require.NoError(t, testDB.Create(&f.game).Error)
 	f.stage = models.GameStage{GameID: f.game.ID, Position: 0, Title: models.LocalizedText{"tr": "Etap"}}
@@ -158,7 +158,7 @@ func TestCheckConstraints(t *testing.T) {
 	_, err = openGame(pin)
 	require.True(t, IsUniqueViolation(err, models.ConstraintGamePIN), "%v", err)
 	// teams modunda PIN olamaz; açık oyunda PIN 6 hane olmalı.
-	require.Error(t, testDB.Model(&models.Game{}).Where("id = ?", f.game.ID).Update("pin", "123456").Error)
+	require.Error(t, testDB.Model(&models.Game{}).Where("id = ?", f.game.ID).Updates(map[string]any{"join_mode": models.JoinTeams, "pin": "123456"}).Error)
 	_, err = openGame("12345")
 	require.Error(t, err)
 	// Bitmiş oyunun PIN'i serbest kalır.
@@ -282,6 +282,9 @@ func TestCompetitionGameSource(t *testing.T) {
 
 	g := f.game
 	g.ID, g.QuizID, g.CompetitionID = uuid.Nil, nil, &c.ID
+	require.Error(t, testDB.Create(&g).Error)
+	require.Error(t, game.Session(&gorm.Session{}).Update("join_mode", models.JoinTeams).Error)
+	g.JoinMode = models.JoinTeams
 	require.NoError(t, testDB.Create(&g).Error)
 	g.ID = uuid.Nil
 	err := testDB.Create(&g).Error

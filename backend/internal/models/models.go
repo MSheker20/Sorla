@@ -237,10 +237,10 @@ type GameStage struct {
 	UpdatedAt    time.Time     `gorm:"type:timestamptz;not null;default:now()"`
 }
 
-// QuizTeam hazır grup tanımıdır (PC §3.6).
-type QuizTeam struct {
+// CompetitionTeam hazır grup tanımıdır (PC §3.6).
+type CompetitionTeam struct {
 	ID                uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	QuizID            uuid.UUID     `gorm:"type:uuid;not null"`
+	CompetitionID     uuid.UUID     `gorm:"type:uuid;not null"`
 	Position          int16         `gorm:"type:smallint;not null"`
 	Name              LocalizedText `gorm:"type:jsonb;not null"`
 	Color             string        `gorm:"type:varchar(24);not null"`
@@ -255,17 +255,17 @@ type QuizTeam struct {
 
 // GameTeam bir oyundaki gruptur (PC §3.6).
 type GameTeam struct {
-	ID          uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	GameID      uuid.UUID     `gorm:"type:uuid;not null"`
-	QuizTeamID  *uuid.UUID    `gorm:"type:uuid"`
-	Name        LocalizedText `gorm:"type:jsonb;not null"`
-	NameKey     *string       `gorm:"type:varchar(24)"`
-	Color       string        `gorm:"type:varchar(24);not null"`
-	Shape       string        `gorm:"type:varchar(16);not null"`
-	Fill        string        `gorm:"type:varchar(8);not null;default:solid"`
-	LogoAssetID *uuid.UUID    `gorm:"type:uuid"`
-	CreatedAt   time.Time     `gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedAt   time.Time     `gorm:"type:timestamptz;not null;default:now()"`
+	ID                uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	GameID            uuid.UUID     `gorm:"type:uuid;not null"`
+	CompetitionTeamID *uuid.UUID    `gorm:"type:uuid"`
+	Name              LocalizedText `gorm:"type:jsonb;not null"`
+	NameKey           *string       `gorm:"type:varchar(24)"`
+	Color             string        `gorm:"type:varchar(24);not null"`
+	Shape             string        `gorm:"type:varchar(16);not null"`
+	Fill              string        `gorm:"type:varchar(8);not null;default:solid"`
+	LogoAssetID       *uuid.UUID    `gorm:"type:uuid"`
+	CreatedAt         time.Time     `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt         time.Time     `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 // StageTeam grubun bir etaptaki kaydıdır (PC §3.7).
@@ -572,7 +572,7 @@ type SessionTransition struct {
 // All AutoMigrate sırasıyla tüm modelleri döner.
 func All() []any {
 	return []any{
-		&User{}, &MediaAsset{}, &Theme{}, &ThemeAsset{}, &Quiz{}, &Question{}, &Option{}, &QuizTeam{},
+		&User{}, &MediaAsset{}, &Theme{}, &ThemeAsset{}, &Quiz{}, &Question{}, &Option{}, &CompetitionTeam{},
 		&Competition{}, &CompetitionStage{},
 		&Game{}, &GameStage{}, &GameTeam{}, &StageTeam{}, &GameQuestion{}, &GameOption{},
 		&HostSession{}, &GameSession{}, &SessionQuestion{}, &Answer{}, &ScoreEvent{}, &PlayerDevice{},

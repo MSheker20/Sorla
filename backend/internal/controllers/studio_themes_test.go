@@ -68,13 +68,14 @@ func TestThemeCRUD(t *testing.T) {
 	assert.EqualValues(t, 1, s.ok(http.MethodGet, "/themes/"+id, nil, http.StatusOK)["usage_count"])
 
 	// Aynı tema ikinci yarışmada da kullanılabilir.
-	comp2 := s.newQuiz(nil)
-	s.ok(http.MethodPatch, "/quizzes/"+comp2, obj{"theme_id": id}, http.StatusOK)
+	comp2 := s.ok("POST", "/competitions", quizBody(nil), 201)["id"].(string)
+	s.ok(http.MethodPatch, "/competitions/"+comp2, obj{"theme_id": id}, http.StatusOK)
 	assert.EqualValues(t, 2, s.ok(http.MethodGet, "/themes/"+id, nil, http.StatusOK)["usage_count"])
 
 	// theme_id: null varsayılana döner.
 	s.ok(http.MethodPatch, "/quizzes/"+comp, obj{"theme_id": nil}, http.StatusOK)
-	s.ok(http.MethodPatch, "/quizzes/"+comp2, obj{"theme_id": nil}, http.StatusOK)
+	s.fail("DELETE", "/themes/"+id, nil, 409, "theme_in_use")
+	s.ok(http.MethodPatch, "/competitions/"+comp2, obj{"theme_id": nil}, http.StatusOK)
 	s.ok(http.MethodDelete, "/themes/"+id, nil, http.StatusOK)
 	s.fail(http.MethodGet, "/themes/"+id, nil, http.StatusNotFound, "not_found")
 	s.fail(http.MethodDelete, "/themes/"+id, nil, http.StatusNotFound, "not_found")

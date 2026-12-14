@@ -50,7 +50,7 @@ func TestLeakLogs(t *testing.T) {
 	g.act("close", nil)
 	errCode(t, rw2.answer(cl2.players[1], sq, rw2.correctID(0), uuid.NewString()), http.StatusConflict, "answer_window_closed")
 	g.act("reveal", nil)
-	rot := data(t, rw2.call(http.MethodPost, "/quiz-teams/"+rw2.qteams[2].ID.String()+"/rotate-code", rw2.adminToken(), nil), http.StatusOK)
+	rot := data(t, rw2.call(http.MethodPost, "/competition-teams/"+rw2.qteams[2].ID.String()+"/rotate-code", rw2.adminToken(), nil), http.StatusOK)
 	newCode, _ := rot["join_code"].(string)
 	require.Len(t, newCode, 8)
 	codes = append(codes, newCode)

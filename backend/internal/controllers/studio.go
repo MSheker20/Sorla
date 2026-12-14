@@ -28,6 +28,9 @@ func registerStudio(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.HandlerF
 	add(http.MethodGet, "/competitions/:id", s.getCompetition)
 	add(http.MethodPatch, "/competitions/:id", s.patchCompetition)
 	add(http.MethodDelete, "/competitions/:id", s.deleteCompetition)
+	add(http.MethodGet, "/competitions/:id/readiness", s.competitionReadiness)
+	add(http.MethodGet, "/competitions/:id/games", s.competitionGames)
+	add(http.MethodPost, "/competitions/:id/games", s.openCompetition)
 	add(http.MethodGet, "/competitions/:id/stages", s.competitionStages)
 	add(http.MethodPut, "/competitions/:id/stages", s.replaceCompetitionStages)
 
@@ -51,12 +54,12 @@ func registerStudio(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.HandlerF
 
 	add(http.MethodGet, "/scoring-rules", s.scoringRules)
 
-	add(http.MethodGet, "/quizzes/:id/teams", s.listTeams)
-	add(http.MethodPost, "/quizzes/:id/teams", s.createTeam)
-	add(http.MethodPut, "/quizzes/:id/teams/order", s.reorderTeams)
-	add(http.MethodPatch, "/quiz-teams/:id", s.patchTeam)
-	add(http.MethodDelete, "/quiz-teams/:id", s.deleteTeam)
-	add(http.MethodPost, "/quiz-teams/:id/rotate-code", s.rotateCode)
+	add(http.MethodGet, "/competitions/:id/teams", s.listTeams)
+	add(http.MethodPost, "/competitions/:id/teams", s.createTeam)
+	add(http.MethodPut, "/competitions/:id/teams/order", s.reorderTeams)
+	add(http.MethodPatch, "/competition-teams/:id", s.patchTeam)
+	add(http.MethodDelete, "/competition-teams/:id", s.deleteTeam)
+	add(http.MethodPost, "/competition-teams/:id/rotate-code", s.rotateCode)
 
 	add(http.MethodGet, "/quizzes/:id/questions", s.listQuestions)
 	add(http.MethodPost, "/quizzes/:id/questions", s.createQuestion)
@@ -185,7 +188,7 @@ func (s *studioController) readiness(c *gin.Context) {
 	if !ok {
 		return
 	}
-	rep, err := s.d.Studio.Readiness(c.Request.Context(), id, c.Query("join_mode"))
+	rep, err := s.d.Studio.Readiness(c.Request.Context(), id)
 	if err != nil {
 		Fail(c, err)
 		return
@@ -208,31 +211,65 @@ func (s *studioController) listGames(c *gin.Context) {
 	Respond(c, http.StatusOK, toGameListDTO(rows))
 }
 
-type openGameBody struct {
-	JoinMode  string               `json:"join_mode"`
-	Stages    []services.StagePlan `json:"stages"`
-	TeamIDs   []uuid.UUID          `json:"team_ids"`
-	HostLabel string               `json:"host_label"`
-	RequestID string               `json:"request_id"`
-}
-
-// openGame POST /quizzes/:id/games → {game, host_token, host_expires_at}. Aynı request_id tekrarında
-// 200 ve host_token null (PC §8.3).
-func (s *studioController) openGame(c *gin.Context) {
+func (s *studioController) competitionReadiness(c *gin.Context) {
 	id, ok := pathUUID(c, "id")
 	if !ok {
 		return
 	}
+	report, err := s.d.Studio.CompetitionReadiness(c.Request.Context(), id)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, report)
+}
+
+func (s *studioController) competitionGames(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	rows, err := s.d.Studio.ListCompetitionGames(c.Request.Context(), id)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, toGameListDTO(rows))
+}
+
+type openGameBody struct {
+	HostLabel string `json:"host_label"`
+	RequestID string `json:"request_id"`
+}
+
+func (s *studioController) openGame(c *gin.Context) {
 	var body openGameBody
-	if !bindJSON(c, &body, false) {
+	if bindJSON(c, &body, false) {
+		s.startGame(c, body, services.OpenGameInput{})
+	}
+}
+
+func (s *studioController) openCompetition(c *gin.Context) {
+	var body struct {
+		openGameBody
+		TeamIDs []uuid.UUID `json:"team_ids"`
+	}
+	if bindJSON(c, &body, false) {
+		s.startGame(c, body.openGameBody, services.OpenGameInput{Competition: true, TeamIDs: body.TeamIDs})
+	}
+}
+
+func (s *studioController) startGame(c *gin.Context, body openGameBody, in services.OpenGameInput) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
 		return
 	}
 	rid, ok := parseRequestID(c, body.RequestID)
 	if !ok {
 		return
 	}
-	res, err := s.d.Studio.OpenGame(c.Request.Context(), id, services.OpenGameInput{JoinMode: body.JoinMode, Stages: body.Stages,
-		TeamIDs: body.TeamIDs, HostLabel: body.HostLabel, RequestID: rid}, clientOf(c))
+	in.RequestID, in.HostLabel = rid, body.HostLabel
+	res, err := s.d.Studio.OpenGame(c.Request.Context(), id, in, clientOf(c))
 	if err != nil {
 		Fail(c, err)
 		return
@@ -414,12 +451,12 @@ func (s *studioController) listTeams(c *gin.Context) {
 	if !ok {
 		return
 	}
-	ts, err := s.d.Studio.ListQuizTeams(c.Request.Context(), id)
+	ts, err := s.d.Studio.ListCompetitionTeams(c.Request.Context(), id)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusOK, toQuizTeamDTOs(ts))
+	Respond(c, http.StatusOK, toCompetitionTeamDTOs(ts))
 }
 
 func (s *studioController) createTeam(c *gin.Context) {
@@ -431,12 +468,12 @@ func (s *studioController) createTeam(c *gin.Context) {
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	t, err := s.d.Studio.CreateQuizTeam(c.Request.Context(), id, body)
+	t, err := s.d.Studio.CreateCompetitionTeam(c.Request.Context(), id, body)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusCreated, toQuizTeamDTO(*t))
+	Respond(c, http.StatusCreated, toCompetitionTeamDTO(*t))
 }
 
 func (s *studioController) patchTeam(c *gin.Context) {
@@ -448,12 +485,12 @@ func (s *studioController) patchTeam(c *gin.Context) {
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	t, err := s.d.Studio.PatchQuizTeam(c.Request.Context(), id, body)
+	t, err := s.d.Studio.PatchCompetitionTeam(c.Request.Context(), id, body)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusOK, toQuizTeamDTO(*t))
+	Respond(c, http.StatusOK, toCompetitionTeamDTO(*t))
 }
 
 func (s *studioController) deleteTeam(c *gin.Context) {
@@ -461,7 +498,7 @@ func (s *studioController) deleteTeam(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := s.d.Studio.DeleteQuizTeam(c.Request.Context(), id); err != nil {
+	if err := s.d.Studio.DeleteCompetitionTeam(c.Request.Context(), id); err != nil {
 		Fail(c, err)
 		return
 	}
@@ -479,15 +516,15 @@ func (s *studioController) reorderTeams(c *gin.Context) {
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	ts, err := s.d.Studio.ReorderQuizTeams(c.Request.Context(), id, body.TeamIDs)
+	ts, err := s.d.Studio.ReorderCompetitionTeams(c.Request.Context(), id, body.TeamIDs)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusOK, toQuizTeamDTOs(ts))
+	Respond(c, http.StatusOK, toCompetitionTeamDTOs(ts))
 }
 
-// rotateCode POST /quiz-teams/:id/rotate-code → {join_code}; açık oyundaki kopyanın cihazları iptal edilir.
+// rotateCode POST /competition-teams/:id/rotate-code → {join_code}; açık oyundaki kopyanın cihazları iptal edilir.
 func (s *studioController) rotateCode(c *gin.Context) {
 	id, ok := pathUUID(c, "id")
 	if !ok {

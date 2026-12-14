@@ -481,7 +481,7 @@ func TestEveryRouteDeclaresAuth(t *testing.T) {
 	assert.Equal(t, controllers.AuthAdmin, declared["GET /api/v1/me"])
 	for k, a := range map[string]string{
 		"POST /api/v1/quizzes/:id/games": controllers.AuthAdmin, "GET /api/v1/quizzes/:id/readiness": controllers.AuthAdmin,
-		"POST /api/v1/games/:id/host-sessions": controllers.AuthAdmin, "POST /api/v1/quiz-teams/:id/rotate-code": controllers.AuthAdmin,
+		"POST /api/v1/games/:id/host-sessions": controllers.AuthAdmin, "POST /api/v1/competition-teams/:id/rotate-code": controllers.AuthAdmin,
 		"POST /api/v1/host/pair": controllers.AuthPublic, "POST /api/v1/display/claim": controllers.AuthPublic,
 		"POST /api/v1/play/pin": controllers.AuthPublic, "POST /api/v1/play/join": controllers.AuthPublic,
 		"POST /api/v1/host/display-tickets": controllers.AuthHost, "POST /api/v1/host/pairing-tickets": controllers.AuthHost,

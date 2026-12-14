@@ -76,7 +76,7 @@ type world struct {
 	gm     models.Game
 	stage  models.GameStage
 	teams  []models.GameTeam
-	qteams []models.QuizTeam
+	qteams []models.CompetitionTeam
 	codes  []string // grup → giriş kodu
 	qs     []models.GameQuestion
 	opts   map[uuid.UUID][]models.GameOption // soru → şıklar; [0] doğru
@@ -117,6 +117,10 @@ func (w *world) seedGame(quiz models.Quiz) {
 		pin, err := services.GeneratePIN()
 		require.NoError(w.t, err)
 		w.gm.PIN = &pin
+	} else {
+		c := models.Competition{OwnerID: quiz.OwnerID, Title: quiz.Title, ContentLocales: quiz.ContentLocales, DefaultLocale: quiz.DefaultLocale, AnswerMode: quiz.AnswerMode, PlayersEnabled: quiz.PlayersEnabled, ThemeID: quiz.ThemeID}
+		w.create(&c)
+		w.gm.QuizID, w.gm.CompetitionID = nil, &c.ID
 	}
 	w.create(&w.gm)
 	w.stage = models.GameStage{GameID: w.gm.ID, Position: 0, Title: models.LocalizedText{"tr": "Etap 1"}}
@@ -129,10 +133,10 @@ func (w *world) addTeam(i int, name models.LocalizedText, logo *uuid.UUID) {
 	shapes := []string{"circle", "square", "triangle", "diamond", "plus", "star"}
 	code, err := services.GenerateJoinCode()
 	require.NoError(w.t, err)
-	qt := models.QuizTeam{QuizID: w.quiz.ID, Position: int16(i), Name: name, Color: fmt.Sprintf("team-%d", i+1), Shape: shapes[i%6],
+	qt := models.CompetitionTeam{CompetitionID: *w.gm.CompetitionID, Position: int16(i), Name: name, Color: fmt.Sprintf("team-%d", i+1), Shape: shapes[i%6],
 		JoinCode: code, LogoAssetID: logo}
 	w.create(&qt)
-	tm := models.GameTeam{GameID: w.gm.ID, QuizTeamID: &qt.ID, Name: name, Color: qt.Color, Shape: qt.Shape, LogoAssetID: logo}
+	tm := models.GameTeam{GameID: w.gm.ID, CompetitionTeamID: &qt.ID, Name: name, Color: qt.Color, Shape: qt.Shape, LogoAssetID: logo}
 	w.create(&tm)
 	w.create(&models.StageTeam{StageID: w.stage.ID, TeamID: tm.ID, Position: int16(i)})
 	w.qteams = append(w.qteams, qt)
@@ -251,7 +255,7 @@ func (w *world) otherGameHost() string {
 	q := models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Diğer"}, ContentLocales: models.StringArray{"tr"}, DefaultLocale: "tr",
 		AnswerMode: models.ModePlayers, PlayersEnabled: true, DefaultJoinMode: models.JoinTeams}
 	w.create(&q)
-	g := models.Game{QuizID: &q.ID, JoinMode: models.JoinTeams, Status: models.GameOpen, Title: q.Title, ContentLocales: q.ContentLocales,
+	g := models.Game{QuizID: &q.ID, JoinMode: models.JoinOpen, Status: models.GameOpen, Title: q.Title, ContentLocales: q.ContentLocales,
 		DefaultLocale: "tr", AnswerMode: q.AnswerMode, PlayersEnabled: true, StartedAt: time.Now().UTC()}
 	w.create(&g)
 	res, err := w.access.CreateHostSession(w.t.Context(), g.ID, "x", services.Client{})
@@ -752,8 +756,8 @@ func TestJoinDevicesAndRotate(t *testing.T) {
 	// Kod döndürme (yalnız admin): eski kod geçersiz, cihazlar iptal.
 	p := w.join(0)
 	data(t, w.call(http.MethodGet, "/play/state", p, nil), http.StatusOK)
-	errCode(t, w.call(http.MethodPost, "/quiz-teams/"+w.qteams[0].ID.String()+"/rotate-code", host, nil), http.StatusForbidden, "forbidden")
-	rot := data(t, w.call(http.MethodPost, "/quiz-teams/"+w.qteams[0].ID.String()+"/rotate-code", w.adminToken(), nil), http.StatusOK)
+	errCode(t, w.call(http.MethodPost, "/competition-teams/"+w.qteams[0].ID.String()+"/rotate-code", host, nil), http.StatusForbidden, "forbidden")
+	rot := data(t, w.call(http.MethodPost, "/competition-teams/"+w.qteams[0].ID.String()+"/rotate-code", w.adminToken(), nil), http.StatusOK)
 	newCode, _ := rot["join_code"].(string)
 	require.Len(t, newCode, 8)
 	assert.NotEqual(t, code, newCode)

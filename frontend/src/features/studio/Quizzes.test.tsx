@@ -154,7 +154,7 @@ describe('Oyna diyaloğu', () => {
     await user.click(await screen.findByRole('button', { name: 'Oyna' }))
     const dialog = await screen.findByRole('dialog', { name: 'Oyunu başlat' })
     await user.click(await within(dialog).findByRole('button', { name: 'Başlat' }))
-    expect(await within(dialog).findByText('Bu quiz’in zaten açık bir oyunu var.')).toBeInTheDocument()
+    expect(await within(dialog).findByText('Zaten açık bir oyun var.')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Açık oyuna git' }))
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/host/g5')

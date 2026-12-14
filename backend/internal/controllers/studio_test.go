@@ -59,13 +59,13 @@ func (s *studioEnv) newQuiz(extra obj) string {
 	return s.ok(http.MethodPost, "/quizzes", quizBody(extra), http.StatusCreated)["id"].(string)
 }
 
-func (s *studioEnv) newTeam(quizID, name string, extra obj) obj {
+func (s *studioEnv) newTeam(competitionID, name string, extra obj) obj {
 	s.t.Helper()
 	b := obj{"name": obj{"tr": name}}
 	for k, v := range extra {
 		b[k] = v
 	}
-	return s.ok(http.MethodPost, "/quizzes/"+quizID+"/teams", b, http.StatusCreated)
+	return s.ok(http.MethodPost, "/competitions/"+competitionID+"/teams", b, http.StatusCreated)
 }
 
 func qBody(text string, correct int, n int) obj {
@@ -117,8 +117,9 @@ func TestStudioRoutesRegisteredAsAdmin(t *testing.T) {
 		"GET /api/v1/games/:id", "POST /api/v1/games/:id/host-sessions", "GET /api/v1/games/:id/host-sessions",
 		"DELETE /api/v1/games/:id/host-sessions/:hsId", "POST /api/v1/games/:id/finish", "POST /api/v1/games/:id/sessions/current/abort",
 		"DELETE /api/v1/games/:id", "GET /api/v1/games/:id/sessions", "GET /api/v1/scoring-rules",
-		"GET /api/v1/quizzes/:id/teams", "POST /api/v1/quizzes/:id/teams", "PUT /api/v1/quizzes/:id/teams/order",
-		"PATCH /api/v1/quiz-teams/:id", "DELETE /api/v1/quiz-teams/:id", "POST /api/v1/quiz-teams/:id/rotate-code",
+		"GET /api/v1/competitions/:id/readiness", "GET /api/v1/competitions/:id/games", "POST /api/v1/competitions/:id/games",
+		"GET /api/v1/competitions/:id/teams", "POST /api/v1/competitions/:id/teams", "PUT /api/v1/competitions/:id/teams/order",
+		"PATCH /api/v1/competition-teams/:id", "DELETE /api/v1/competition-teams/:id", "POST /api/v1/competition-teams/:id/rotate-code",
 		"GET /api/v1/quizzes/:id/questions", "POST /api/v1/quizzes/:id/questions", "PUT /api/v1/quizzes/:id/questions/order",
 		"GET /api/v1/questions/:id", "PUT /api/v1/questions/:id", "DELETE /api/v1/questions/:id", "POST /api/v1/questions/:id/duplicate",
 		"POST /api/v1/quizzes/:id/questions/import", "GET /api/v1/quizzes/:id/export.json", "GET /api/v1/games/:id/results",
@@ -146,6 +147,7 @@ func TestStudioRoutesRegisteredAsAdmin(t *testing.T) {
 // Quiz → hazır grup → soru → oynanabilirlik → oyun açma (tek transaction), tekrar ve çakışma.
 func TestStudioQuizToGameHTTP(t *testing.T) {
 	s := newStudioEnv(t)
+	s.fastLimit = true
 	s.fail(http.MethodPost, "/quizzes", obj{"title": obj{"en": "x"}, "content_locales": []string{"tr", "en"}, "default_locale": "tr"},
 		http.StatusBadRequest, "missing_default_locale")
 	s.fail(http.MethodPost, "/quizzes", quizBody(obj{"extra": 1}), http.StatusBadRequest, "validation_failed")
@@ -154,44 +156,52 @@ func TestStudioQuizToGameHTTP(t *testing.T) {
 	assert.Equal(t, "open", q["default_join_mode"])
 
 	// Boş quiz oynanamaz.
-	r := s.ok(http.MethodGet, "/quizzes/"+qid+"/readiness?join_mode=teams", nil, http.StatusOK)
+	r := s.ok(http.MethodGet, "/quizzes/"+qid+"/readiness", nil, http.StatusOK)
 	assert.Equal(t, false, r["ready"])
 	assert.NotEmpty(t, r["problems"])
-	s.fail(http.MethodPost, "/quizzes/"+qid+"/games", obj{"join_mode": "teams", "request_id": uuid.NewString()},
+	s.fail(http.MethodPost, "/quizzes/"+qid+"/games", obj{"request_id": uuid.NewString()},
 		http.StatusUnprocessableEntity, "quiz_not_ready")
 
+	cid := s.ok("POST", "/competitions", quizBody(nil), 201)["id"].(string)
 	var teamIDs []string
 	for i := 0; i < 3; i++ {
-		tm := s.newTeam(qid, fmt.Sprintf("Grup %d", i+1), nil)
+		tm := s.newTeam(cid, fmt.Sprintf("Grup %d", i+1), nil)
 		require.Len(t, tm["join_code"], 8, "stüdyo grup kodunu görür")
 		teamIDs = append(teamIDs, tm["id"].(string))
 	}
 	for i := 0; i < 4; i++ {
 		s.newQuestion(qid, fmt.Sprintf("Soru %d", i+1))
 	}
-	r = s.ok(http.MethodGet, "/quizzes/"+qid+"/readiness?join_mode=teams", nil, http.StatusOK)
+	r = s.ok(http.MethodGet, "/quizzes/"+qid+"/readiness", nil, http.StatusOK)
 	assert.Equal(t, true, r["ready"], "%v", r)
 	assert.Len(t, listData(t, s.do(http.MethodGet, "/quizzes/"+qid+"/questions", nil)), 4)
 
 	rid := uuid.NewString()
-	body := obj{"join_mode": "teams", "team_ids": teamIDs, "request_id": rid, "stages": []obj{
-		{"title": obj{"tr": "Ön eleme"}, "question_count": 2, "advance_count": 2},
-		{"title": obj{"tr": "Final"}, "question_count": 2},
-	}}
-	res := s.ok(http.MethodPost, "/quizzes/"+qid+"/games", body, http.StatusCreated)
+	ordered := []string{teamIDs[2], teamIDs[0], teamIDs[1]}
+	teamPath := "/competitions/" + cid + "/teams"
+	assert.Equal(t, ordered, ids(listData(t, s.do("PUT", teamPath+"/order", obj{"team_ids": ordered})), "id"))
+	assert.Equal(t, ordered, ids(listData(t, s.do("GET", teamPath, nil)), "id"))
+	body := obj{"team_ids": teamIDs[:2], "request_id": rid}
+	listData(t, s.do("PUT", "/competitions/"+cid+"/stages", obj{"stages": []obj{
+		{"quiz_id": qid, "title": obj{"tr": "Ön eleme"}, "question_count": 2, "advance_count": 2},
+		{"quiz_id": qid, "title": obj{"tr": "Final"}, "question_count": 2},
+	}}))
+	res := s.ok(http.MethodPost, "/competitions/"+cid+"/games", body, http.StatusCreated)
 	game := res["game"].(obj)
 	gid := game["id"].(string)
 	assert.Equal(t, "teams", game["join_mode"])
 	assert.Nil(t, game["pin"])
 	hostTok, _ := res["host_token"].(string)
 	require.True(t, strings.HasPrefix(hostTok, "shk_"))
+	added := data(t, s.call("POST", "/host/game/teams", hostTok, obj{"competition_team_id": teamIDs[2]}), 201)
+	assert.Equal(t, teamIDs[2], added["competition_team_id"])
 
 	// Aynı request_id: aynı oyun, 200, token yok.
-	again := s.ok(http.MethodPost, "/quizzes/"+qid+"/games", body, http.StatusOK)
+	again := s.ok(http.MethodPost, "/competitions/"+cid+"/games", body, http.StatusOK)
 	assert.Equal(t, gid, again["game"].(obj)["id"])
 	assert.Nil(t, again["host_token"])
 	// Açık oyun varken ikinci oyun: 409 game_open (+ game_id).
-	rec := s.do(http.MethodPost, "/quizzes/"+qid+"/games", obj{"join_mode": "teams", "request_id": uuid.NewString()})
+	rec := s.do(http.MethodPost, "/competitions/"+cid+"/games", obj{"request_id": uuid.NewString()})
 	errCode(t, rec, http.StatusConflict, "game_open")
 	assert.Equal(t, gid, decode(t, rec)["game_id"])
 
@@ -223,10 +233,10 @@ func TestStudioQuizToGameHTTP(t *testing.T) {
 	assert.Equal(t, "finished", data(t, s.call(http.MethodGet, "/host/game", hostTok, nil), http.StatusOK)["game"].(obj)["status"])
 	errCode(t, s.call(http.MethodPost, "/host/display-tickets", hostTok, nil), http.StatusConflict, "game_finished")
 	s.fail(http.MethodPost, "/games/"+gid+"/host-sessions", nil, http.StatusConflict, "game_finished")
-	games := listData(t, s.do(http.MethodGet, "/quizzes/"+qid+"/games", nil))
+	games := listData(t, s.do(http.MethodGet, "/competitions/"+cid+"/games", nil))
 	require.Len(t, games, 1)
 	// Bitince yeni oyun açılabilir.
-	s.openGame(qid, obj{"join_mode": "teams"})
+	s.ok("POST", "/competitions/"+cid+"/games", obj{"request_id": uuid.NewString()}, 201)
 }
 
 // Açık giriş: oyun PIN'i + grup adı; ad Türkçe kurallı benzersiz, bitince PIN geçersiz.
@@ -236,7 +246,7 @@ func TestOpenJoinByPINHTTP(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		s.newQuestion(qid, fmt.Sprintf("GIZLI-SORU-%d", i))
 	}
-	res := s.openGame(qid, obj{"join_mode": "open"})
+	res := s.openGame(qid, obj{})
 	game := res["game"].(obj)
 	pin, _ := game["pin"].(string)
 	require.Regexp(t, `^[1-9][0-9]{5}$`, pin)
@@ -284,7 +294,7 @@ func TestPINRateLimit(t *testing.T) {
 	s := newStudioEnv(t)
 	qid := s.newQuiz(nil)
 	s.newQuestion(qid, "S")
-	pin := s.openGame(qid, obj{"join_mode": "open"})["game"].(obj)["pin"].(string)
+	pin := s.openGame(qid, obj{})["game"].(obj)["pin"].(string)
 	wrong := "100000"
 	if pin == wrong {
 		wrong = "100001"
@@ -360,7 +370,7 @@ func (s *studioEnv) openPINGame() string {
 	s.t.Helper()
 	qid := s.newQuiz(nil)
 	s.newQuestion(qid, "S")
-	return s.openGame(qid, obj{"join_mode": "open"})["game"].(obj)["pin"].(string)
+	return s.openGame(qid, obj{})["game"].(obj)["pin"].(string)
 }
 
 // PC §9.4: PIN uçlarında IP başına dakikada 60 istek (PIN + katılım ortak kova); 10 dakikada 50
@@ -430,23 +440,25 @@ func TestPINGlobalFailureWarnLog(t *testing.T) {
 }
 
 // Hazır grup oyununda host oyun grubunu ekler/çıkarır ve etap planı iki etapla oynanır.
-func TestTwoStageGameViaQuizEndpoints(t *testing.T) {
+func TestTwoStageGameViaCompetitionEndpoints(t *testing.T) {
 	s := newStudioEnv(t)
 	s.fastLimit = true
 	qid := s.newQuiz(nil)
+	cid := s.ok("POST", "/competitions", quizBody(nil), 201)["id"].(string)
 	var teamIDs, codes []string
 	for i := 0; i < 3; i++ {
-		tm := s.newTeam(qid, fmt.Sprintf("T%d", i+1), nil)
+		tm := s.newTeam(cid, fmt.Sprintf("T%d", i+1), nil)
 		teamIDs = append(teamIDs, tm["id"].(string))
 		codes = append(codes, tm["join_code"].(string))
 	}
 	for i := 0; i < 2; i++ {
 		s.newQuestion(qid, fmt.Sprintf("Q%d", i+1))
 	}
-	res := s.openGame(qid, obj{"join_mode": "teams", "team_ids": teamIDs, "stages": []obj{
-		{"title": obj{"tr": "Etap 1"}, "question_count": 1, "advance_count": 2},
-		{"title": obj{"tr": "Etap 2"}, "question_count": 1},
-	}})
+	listData(t, s.do("PUT", "/competitions/"+cid+"/stages", obj{"stages": []obj{
+		{"quiz_id": qid, "title": obj{"tr": "Etap 1"}, "question_count": 1, "advance_count": 2},
+		{"quiz_id": qid, "title": obj{"tr": "Etap 2"}, "question_count": 1},
+	}}))
+	res := s.ok("POST", "/competitions/"+cid+"/games", obj{"team_ids": teamIDs, "request_id": uuid.NewString()}, 201)
 	host := res["host_token"].(string)
 	var players []string
 	for _, c := range codes {
