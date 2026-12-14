@@ -110,6 +110,8 @@ func listData(t *testing.T, rec *httptest.ResponseRecorder) []any {
 func TestStudioRoutesRegisteredAsAdmin(t *testing.T) {
 	s := newStudioEnv(t)
 	want := []string{
+		"GET /api/v1/competitions", "POST /api/v1/competitions", "GET /api/v1/competitions/:id",
+		"PATCH /api/v1/competitions/:id", "DELETE /api/v1/competitions/:id", "GET /api/v1/competitions/:id/stages", "PUT /api/v1/competitions/:id/stages",
 		"GET /api/v1/quizzes", "POST /api/v1/quizzes", "GET /api/v1/quizzes/:id", "PATCH /api/v1/quizzes/:id", "DELETE /api/v1/quizzes/:id",
 		"GET /api/v1/quizzes/:id/readiness", "GET /api/v1/quizzes/:id/games", "POST /api/v1/quizzes/:id/games",
 		"GET /api/v1/games/:id", "POST /api/v1/games/:id/host-sessions", "GET /api/v1/games/:id/host-sessions",
@@ -134,7 +136,7 @@ func TestStudioRoutesRegisteredAsAdmin(t *testing.T) {
 		if strings.Contains(k, "/host/") {
 			continue
 		}
-		for _, gone := range []string{"/competitions", "/stages/", "/clone", "/host-pin", "/host/team-cards", "/display-keys", "/host/sessions\x00"} {
+		for _, gone := range []string{"/stages/", "/clone", "/host-pin", "/host/team-cards", "/display-keys", "/host/sessions\x00"} {
 			assert.NotContains(t, k, gone)
 		}
 	}

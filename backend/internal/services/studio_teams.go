@@ -529,7 +529,7 @@ func (s *Studio) AddGameTeam(ctx context.Context, gameID, quizTeamID uuid.UUID) 
 			return ErrValidation
 		}
 		qt, err := r.FindQuizTeam(quizTeamID)
-		if errors.Is(err, repository.ErrNotFound) || (err == nil && qt.QuizID != g.QuizID) {
+		if errors.Is(err, repository.ErrNotFound) || (err == nil && (g.QuizID == nil || qt.QuizID != *g.QuizID)) {
 			return ErrValidation
 		}
 		if err != nil {

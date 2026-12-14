@@ -86,6 +86,7 @@ var (
 	ErrNoOpenSession = newErr("no_open_session")
 
 	// Quiz/oyun ve giriş hataları (PC §3.3, §8.3, §8.8, §8.10).
+	ErrQuizInCompetition  = newErr("quiz_in_competition")
 	ErrGameOpen           = newErr("game_open")
 	ErrGameFinished       = newErr("game_finished")
 	ErrQuizNotReady       = newErr("quiz_not_ready")

@@ -69,7 +69,7 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{}
 	f.quiz = models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Quiz"}, PlayersEnabled: true}
 	require.NoError(t, testDB.Create(&f.quiz).Error)
-	f.game = models.Game{QuizID: f.quiz.ID, JoinMode: models.JoinTeams, Title: f.quiz.Title, ContentLocales: models.StringArray{"tr"},
+	f.game = models.Game{QuizID: &f.quiz.ID, JoinMode: models.JoinTeams, Title: f.quiz.Title, ContentLocales: models.StringArray{"tr"},
 		DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true, StartedAt: time.Now().UTC()}
 	require.NoError(t, testDB.Create(&f.game).Error)
 	f.stage = models.GameStage{GameID: f.game.ID, Position: 0, Title: models.LocalizedText{"tr": "Etap"}}
@@ -148,7 +148,7 @@ func TestCheckConstraints(t *testing.T) {
 	openGame := func(pin string) (models.Game, error) {
 		q := models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Q"}, PlayersEnabled: true}
 		require.NoError(t, testDB.Create(&q).Error)
-		g := models.Game{QuizID: q.ID, JoinMode: models.JoinOpen, PIN: &pin, Title: q.Title, ContentLocales: models.StringArray{"tr"},
+		g := models.Game{QuizID: &q.ID, JoinMode: models.JoinOpen, PIN: &pin, Title: q.Title, ContentLocales: models.StringArray{"tr"},
 			DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true, StartedAt: time.Now().UTC()}
 		return g, testDB.Create(&g).Error
 	}
@@ -269,4 +269,23 @@ func TestStageTotalsFormula(t *testing.T) {
 	other, err = r.StageTotals(f.stage.ID, uuid.New())
 	require.NoError(t, err)
 	require.Equal(t, 3, other[f.team.ID])
+}
+
+func TestCompetitionGameSource(t *testing.T) {
+	f := newFixture(t)
+	c := models.Competition{OwnerID: testOwner, Title: f.quiz.Title, ContentLocales: models.StringArray{"tr"}}
+	require.NoError(t, testDB.Create(&c).Error)
+	// Mevcut quiz oyununun kaynağı ne boş ne de çift olabilir.
+	game := testDB.Model(&models.Game{}).Where("id = ?", f.game.ID)
+	require.Error(t, game.Session(&gorm.Session{}).Update("quiz_id", nil).Error)
+	require.Error(t, game.Session(&gorm.Session{}).Update("competition_id", c.ID).Error)
+
+	g := f.game
+	g.ID, g.QuizID, g.CompetitionID = uuid.Nil, nil, &c.ID
+	require.NoError(t, testDB.Create(&g).Error)
+	g.ID = uuid.Nil
+	err := testDB.Create(&g).Error
+	require.True(t, IsUniqueViolation(err, "games_one_open_per_competition"), "%v", err)
+	g.Status = models.GameFinished
+	require.NoError(t, testDB.Create(&g).Error)
 }

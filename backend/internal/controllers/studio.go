@@ -23,6 +23,14 @@ func registerStudio(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.HandlerF
 	s := &studioController{d: d}
 	add := func(method, path string, h gin.HandlerFunc) { reg.add(g, method, path, AuthAdmin, lim, h) }
 
+	add(http.MethodGet, "/competitions", s.listCompetitions)
+	add(http.MethodPost, "/competitions", s.createCompetition)
+	add(http.MethodGet, "/competitions/:id", s.getCompetition)
+	add(http.MethodPatch, "/competitions/:id", s.patchCompetition)
+	add(http.MethodDelete, "/competitions/:id", s.deleteCompetition)
+	add(http.MethodGet, "/competitions/:id/stages", s.competitionStages)
+	add(http.MethodPut, "/competitions/:id/stages", s.replaceCompetitionStages)
+
 	add(http.MethodGet, "/quizzes", s.listQuizzes)
 	add(http.MethodPost, "/quizzes", s.createQuiz)
 	add(http.MethodGet, "/quizzes/:id", s.getQuiz)

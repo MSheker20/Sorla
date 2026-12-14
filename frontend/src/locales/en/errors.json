@@ -96,6 +96,7 @@
   "storage_full": "Storage is full.",
   "image_too_large_dimensions": "The image dimensions are outside the allowed range.",
   "corrupt_file": "The file is corrupt or cannot be read.",
+  "quiz_in_competition": "This quiz is used in a competition.",
   "game_open": "This quiz already has an open game.",
   "game_finished": "This game has finished.",
   "quiz_not_ready": "The quiz is not ready to open a game; fix the readiness problems.",

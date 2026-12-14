@@ -54,17 +54,20 @@ func newTenantEnv(t *testing.T) *tenantEnv {
 	mediaID, _ := rw.newMedia("image", "a.png")
 	slide := models.QuizSlide{QuizID: rw.quiz.ID, SlideContent: models.SlideContent{Title: models.LocalizedText{"tr": "A'nın slaytı"}}}
 	rw.create(&slide)
+	comp := models.Competition{OwnerID: rw.quiz.OwnerID, Title: rw.quiz.Title, ContentLocales: rw.quiz.ContentLocales, DefaultLocale: rw.quiz.DefaultLocale}
+	rw.create(&comp)
 	sess := rw.startGame(rw.hostLogin())
 
 	e := &tenantEnv{rich: rw, r: r, routes: routes, ids: map[string]uuid.UUID{
-		repository.OwnedQuiz:     rw.quiz.ID,
-		repository.OwnedQuizTeam: rw.qteams[0].ID,
-		repository.OwnedQuestion: q.ID,
-		repository.OwnedGame:     rw.gm.ID,
-		repository.OwnedSession:  uuid.MustParse(sess.sid),
-		repository.OwnedTheme:    *rw.gm.ThemeID,
-		repository.OwnedMedia:    mediaID,
-		repository.OwnedSlide:    slide.ID,
+		repository.OwnedCompetition: comp.ID,
+		repository.OwnedQuiz:        rw.quiz.ID,
+		repository.OwnedQuizTeam:    rw.qteams[0].ID,
+		repository.OwnedQuestion:    q.ID,
+		repository.OwnedGame:        rw.gm.ID,
+		repository.OwnedSession:     uuid.MustParse(sess.sid),
+		repository.OwnedTheme:       *rw.gm.ThemeID,
+		repository.OwnedMedia:       mediaID,
+		repository.OwnedSlide:       slide.ID,
 	}}
 	e.tokA = rw.adminToken()
 	e.userB = makeAdmin(t, uniqueEmail("tenant-b"), adminPass)
@@ -91,6 +94,8 @@ func (e *tenantEnv) snapshotA() string {
 	e.t.Helper()
 	var out []string
 	for _, q := range []string{
+		`SELECT row_to_json(x)::text FROM competitions x WHERE owner_id = @o`,
+		`SELECT row_to_json(x)::text FROM competition_stages x JOIN competitions c ON c.id = x.competition_id WHERE c.owner_id = @o`,
 		`SELECT row_to_json(x)::text FROM quizzes x WHERE owner_id = @o`,
 		`SELECT row_to_json(x)::text FROM questions x JOIN quizzes q ON q.id = x.quiz_id WHERE q.owner_id = @o`,
 		`SELECT row_to_json(x)::text FROM quiz_slides x JOIN quizzes q ON q.id = x.quiz_id WHERE q.owner_id = @o`,
@@ -110,7 +115,7 @@ func (e *tenantEnv) snapshotA() string {
 
 // kindOf admin yolundaki ilk :id'nin kaynak türü (api.go ownedPrefixes ile aynı eşleme).
 func kindOf(path string) string {
-	for prefix, kind := range map[string]string{"/quizzes/:id": repository.OwnedQuiz, "/quiz-teams/:id": repository.OwnedQuizTeam,
+	for prefix, kind := range map[string]string{"/competitions/:id": repository.OwnedCompetition, "/quizzes/:id": repository.OwnedQuiz, "/quiz-teams/:id": repository.OwnedQuizTeam,
 		"/questions/:id": repository.OwnedQuestion, "/games/:id": repository.OwnedGame, "/sessions/:id": repository.OwnedSession,
 		"/themes/:id": repository.OwnedTheme, "/media/:id": repository.OwnedMedia, "/slides/:id": repository.OwnedSlide} {
 		if path == prefix || strings.HasPrefix(path, prefix+"/") {

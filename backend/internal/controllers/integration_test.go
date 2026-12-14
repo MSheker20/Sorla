@@ -110,7 +110,7 @@ func (w *world) seedGame(quiz models.Quiz) {
 	w.t.Helper()
 	w.quiz = quiz
 	w.create(&w.quiz)
-	w.gm = models.Game{QuizID: w.quiz.ID, JoinMode: quiz.DefaultJoinMode, Status: models.GameOpen, Title: quiz.Title,
+	w.gm = models.Game{QuizID: &w.quiz.ID, JoinMode: quiz.DefaultJoinMode, Status: models.GameOpen, Title: quiz.Title,
 		ContentLocales: quiz.ContentLocales, DefaultLocale: quiz.DefaultLocale, AnswerMode: quiz.AnswerMode,
 		PlayersEnabled: quiz.PlayersEnabled, ThemeID: quiz.ThemeID, StartedAt: time.Now().UTC()}
 	if quiz.DefaultJoinMode == models.JoinOpen {
@@ -251,7 +251,7 @@ func (w *world) otherGameHost() string {
 	q := models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Diğer"}, ContentLocales: models.StringArray{"tr"}, DefaultLocale: "tr",
 		AnswerMode: models.ModePlayers, PlayersEnabled: true, DefaultJoinMode: models.JoinTeams}
 	w.create(&q)
-	g := models.Game{QuizID: q.ID, JoinMode: models.JoinTeams, Status: models.GameOpen, Title: q.Title, ContentLocales: q.ContentLocales,
+	g := models.Game{QuizID: &q.ID, JoinMode: models.JoinTeams, Status: models.GameOpen, Title: q.Title, ContentLocales: q.ContentLocales,
 		DefaultLocale: "tr", AnswerMode: q.AnswerMode, PlayersEnabled: true, StartedAt: time.Now().UTC()}
 	w.create(&g)
 	res, err := w.access.CreateHostSession(w.t.Context(), g.ID, "x", services.Client{})

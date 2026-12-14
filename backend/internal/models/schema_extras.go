@@ -170,7 +170,32 @@ func schemaExtras() []string {
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintQuizTeamJoinCode + ` ON quiz_teams (join_code)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS quiz_teams_quiz_position_key ON quiz_teams (quiz_id, position)`,
 
+		// --- competitions
+		`ALTER TABLE competitions ALTER COLUMN players_enabled SET DEFAULT true`,
+		fk("competitions", "owner_id", "users", "RESTRICT"),
+		fk("competitions", "theme_id", "themes", "SET NULL"),
+		fk("competitions", "cover_asset_id", "media_assets", "RESTRICT"),
+		fk("competitions", "tiebreak_quiz_id", "quizzes", "RESTRICT"),
+		check("competitions", "content_locales", "cardinality(content_locales) BETWEEN 1 AND 2 AND content_locales <@ ARRAY['tr','en']::text[]"),
+		check("competitions", "default_locale", inList("default_locale", LocaleTR, LocaleEN)+" AND default_locale = ANY(content_locales)"),
+		check("competitions", "answer_mode", inList("answer_mode", modes...)),
+		`CREATE INDEX IF NOT EXISTS competitions_owner_updated_idx ON competitions (owner_id, updated_at DESC, id)`,
+
+		// --- competition_stages
+		fk("competition_stages", "competition_id", "competitions", "CASCADE"),
+		fk("competition_stages", "quiz_id", "quizzes", "RESTRICT"),
+		check("competition_stages", "answer_mode", "answer_mode IS NULL OR "+inList("answer_mode", modes...)),
+		check("competition_stages", "question_count", "question_count IS NULL OR question_count >= 1"),
+		check("competition_stages", "advance_count", "advance_count IS NULL OR advance_count >= 1"),
+		check("competition_stages", "carry_points", "NOT carry_points OR advance_count IS NOT NULL"),
+		`CREATE UNIQUE INDEX IF NOT EXISTS competition_stages_competition_position_key ON competition_stages (competition_id, position)`,
+		`CREATE INDEX IF NOT EXISTS competition_stages_quiz_idx ON competition_stages (quiz_id)`,
+
 		// --- games
+		fk("games", "competition_id", "competitions", "CASCADE"),
+		check("games", "source", "(quiz_id IS NULL) <> (competition_id IS NULL)"),
+		`CREATE UNIQUE INDEX IF NOT EXISTS games_one_open_per_competition ON games (competition_id) WHERE status = 'open'`,
+		`CREATE INDEX IF NOT EXISTS games_competition_started_idx ON games (competition_id, started_at DESC)`,
 		fk("games", "quiz_id", "quizzes", "CASCADE"),
 		fk("games", "theme_id", "themes", "SET NULL"),
 		check("games", "join_mode", inList("join_mode", JoinOpen, JoinTeams)),

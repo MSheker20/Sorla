@@ -96,6 +96,7 @@
   "storage_full": "Depolama alanı dolu.",
   "image_too_large_dimensions": "Görsel boyutları izin verilen sınırı aşıyor ya da çok küçük.",
   "corrupt_file": "Dosya bozuk ya da okunamıyor.",
+  "quiz_in_competition": "Bu quiz bir yarışmada kullanılıyor.",
   "game_open": "Bu quiz’in zaten açık bir oyunu var.",
   "game_finished": "Bu oyun bitti.",
   "quiz_not_ready": "Quiz oyun açmaya hazır değil; hazırlık sorunlarını giderin.",

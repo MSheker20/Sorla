@@ -8,21 +8,23 @@ import (
 
 // Sahiplik denetlenen stüdyo kaynak türleri (S42). Çocuk kayıtların sahibi quiz'inkidir.
 const (
-	OwnedQuiz     = "quiz"
-	OwnedQuizTeam = "quiz_team"
-	OwnedQuestion = "question"
-	OwnedGame     = "game"
-	OwnedSession  = "session"
-	OwnedTheme    = "theme"
-	OwnedMedia    = "media"
-	OwnedSlide    = "slide"
+	OwnedCompetition = "competition"
+	OwnedQuiz        = "quiz"
+	OwnedQuizTeam    = "quiz_team"
+	OwnedQuestion    = "question"
+	OwnedGame        = "game"
+	OwnedSession     = "session"
+	OwnedTheme       = "theme"
+	OwnedMedia       = "media"
+	OwnedSlide       = "slide"
 )
 
 var ownerQueries = map[string]string{
-	OwnedQuiz:     `SELECT owner_id FROM quizzes WHERE id = ?`,
-	OwnedQuizTeam: `SELECT q.owner_id FROM quiz_teams t JOIN quizzes q ON q.id = t.quiz_id WHERE t.id = ?`,
-	OwnedQuestion: `SELECT q.owner_id FROM questions x JOIN quizzes q ON q.id = x.quiz_id WHERE x.id = ?`,
-	OwnedGame:     `SELECT q.owner_id FROM games g JOIN quizzes q ON q.id = g.quiz_id WHERE g.id = ?`,
+	OwnedCompetition: `SELECT owner_id FROM competitions WHERE id = ?`,
+	OwnedQuiz:        `SELECT owner_id FROM quizzes WHERE id = ?`,
+	OwnedQuizTeam:    `SELECT q.owner_id FROM quiz_teams t JOIN quizzes q ON q.id = t.quiz_id WHERE t.id = ?`,
+	OwnedQuestion:    `SELECT q.owner_id FROM questions x JOIN quizzes q ON q.id = x.quiz_id WHERE x.id = ?`,
+	OwnedGame:        `SELECT q.owner_id FROM games g JOIN quizzes q ON q.id = g.quiz_id WHERE g.id = ?`,
 	OwnedSession: `SELECT q.owner_id FROM game_sessions s JOIN games g ON g.id = s.game_id
   JOIN quizzes q ON q.id = g.quiz_id WHERE s.id = ?`,
 	OwnedTheme: `SELECT owner_id FROM themes WHERE id = ?`,

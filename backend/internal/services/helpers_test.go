@@ -132,7 +132,7 @@ func newEnv(t *testing.T, o envOpts) *env {
 	e.quiz = models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"}, ContentLocales: models.StringArray{"tr", "en"},
 		DefaultLocale: "tr", AnswerMode: o.mode, PlayersEnabled: true, DefaultJoinMode: models.JoinTeams}
 	e.create(&e.quiz)
-	e.game = models.Game{QuizID: e.quiz.ID, JoinMode: models.JoinTeams, Status: models.GameOpen, Title: e.quiz.Title,
+	e.game = models.Game{QuizID: &e.quiz.ID, JoinMode: models.JoinTeams, Status: models.GameOpen, Title: e.quiz.Title,
 		ContentLocales: e.quiz.ContentLocales, DefaultLocale: "tr", AnswerMode: o.mode, PlayersEnabled: true, StartedAt: t0}
 	e.create(&e.game)
 	hs := models.HostSession{GameID: e.game.ID, TokenHash: randHex(64), Origin: models.OriginAdmin, ExpiresAt: t0.Add(12 * time.Hour), LastSeenAt: t0}

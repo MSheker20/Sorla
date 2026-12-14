@@ -79,6 +79,7 @@ type registrar struct {
 
 // ownedPrefixes admin yolundaki ilk `:id`'nin hangi kaynağın kimliği olduğunu söyler (S42).
 var ownedPrefixes = []struct{ prefix, kind string }{
+	{"/competitions/:id", repository.OwnedCompetition},
 	{"/quizzes/:id", repository.OwnedQuiz},
 	{"/quiz-teams/:id", repository.OwnedQuizTeam},
 	{"/questions/:id", repository.OwnedQuestion},
@@ -122,7 +123,7 @@ func Register(api *gin.RouterGroup, d Deps) []RouteInfo {
 // yanıtlar (sistem uçları etkilenmez).
 func RegisterUnavailable(api *gin.RouterGroup) {
 	h := func(c *gin.Context) { RespondError(c, http.StatusServiceUnavailable, "db_unavailable") }
-	for _, p := range []string{"/host", "/play", "/display", "/auth", "/me", "/quizzes", "/quiz-teams", "/games", "/sessions", "/questions", "/slides", "/scoring-rules", "/media", "/themes"} {
+	for _, p := range []string{"/host", "/play", "/display", "/auth", "/me", "/competitions", "/quizzes", "/quiz-teams", "/games", "/sessions", "/questions", "/slides", "/scoring-rules", "/media", "/themes"} {
 		api.Any(p+"/*path", h)
 	}
 }

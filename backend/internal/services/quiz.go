@@ -335,6 +335,13 @@ func (s *Studio) DeleteQuiz(ctx context.Context, id uuid.UUID, confirmTitle stri
 		if strings.TrimSpace(confirmTitle) != want {
 			return ErrConfirmationMismatch
 		}
+		refs, err := r.CompetitionsUsingQuiz(q.OwnerID, id)
+		if err != nil {
+			return fmt.Errorf("find competitions using quiz: %w", err)
+		}
+		if len(refs) > 0 {
+			return &QuizInCompetitionError{Competitions: refs}
+		}
 		return mapRepoErr(r.PurgeQuiz(id))
 	})
 }
@@ -658,7 +665,7 @@ func (s *Studio) openGameTx(r *repository.Repo, quizID uuid.UUID, in OpenGameInp
 		if err != nil {
 			return nil, nil, err
 		}
-		if g.QuizID != quizID {
+		if g.QuizID == nil || *g.QuizID != quizID {
 			return nil, nil, ErrRequestIDReused
 		}
 		return &OpenGameResult{Game: *g, Replayed: true}, nil, nil
@@ -686,7 +693,7 @@ func (s *Studio) openGameTx(r *repository.Repo, quizID uuid.UUID, in OpenGameInp
 		return nil, nil, err
 	}
 	now := s.clock.Now()
-	g := &models.Game{ID: uuid.New(), QuizID: quizID, JoinMode: in.JoinMode, Status: models.GameOpen, Title: quiz.Title,
+	g := &models.Game{ID: uuid.New(), QuizID: &quizID, JoinMode: in.JoinMode, Status: models.GameOpen, Title: quiz.Title,
 		ContentLocales: quiz.ContentLocales, DefaultLocale: quiz.DefaultLocale, AnswerMode: quiz.AnswerMode,
 		PlayersEnabled: quiz.PlayersEnabled, ThemeID: quiz.ThemeID, StartedAt: now, CreatedAt: now, UpdatedAt: now}
 	if pin != "" {

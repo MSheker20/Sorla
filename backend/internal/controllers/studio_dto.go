@@ -220,7 +220,7 @@ func toQuestionDTOs(vs []services.QuestionView) []questionDTO {
 // gameDTO oyun kaydıdır (POST /quizzes/:id/games, POST /games/:id/finish).
 type gameDTO struct {
 	ID             uuid.UUID            `json:"id"`
-	QuizID         uuid.UUID            `json:"quiz_id"`
+	QuizID         *uuid.UUID           `json:"quiz_id"`
 	JoinMode       string               `json:"join_mode"`
 	Status         string               `json:"status"`
 	PIN            *string              `json:"pin"`
@@ -253,7 +253,7 @@ type gameStageDTO struct {
 // gameDetailDTO GET /games/:id yanıtıdır.
 type gameDetailDTO struct {
 	ID            uuid.UUID            `json:"id"`
-	QuizID        uuid.UUID            `json:"quiz_id"`
+	QuizID        *uuid.UUID           `json:"quiz_id"`
 	JoinMode      string               `json:"join_mode"`
 	Status        string               `json:"status"`
 	PIN           *string              `json:"pin"`

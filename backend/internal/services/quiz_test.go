@@ -235,7 +235,7 @@ func TestOpenGameSnapshot(t *testing.T) {
 	g := res.Game
 	assert.Equal(t, models.GameOpen, g.Status)
 	assert.Nil(t, g.PIN, "teams modunda PIN yok")
-	assert.Equal(t, se.quiz, g.QuizID)
+	assert.Equal(t, &se.quiz, g.QuizID)
 	require.NotEmpty(t, se.notes.got, "ilk oturum açılışı bildirilir")
 
 	r := testStore.Repo(ctx)
@@ -419,7 +419,7 @@ func TestOpenGamePINUniqueAndReleased(t *testing.T) {
 	// PIN serbest: aynı PIN'le yeni açık oyun yazılabilir.
 	q := models.Quiz{OwnerID: testOwner, Title: tx("Q", ""), PlayersEnabled: true}
 	require.NoError(t, testStore.DB().Create(&q).Error)
-	reuse := models.Game{QuizID: q.ID, JoinMode: models.JoinOpen, PIN: &pin, Title: q.Title, ContentLocales: models.StringArray{"tr"},
+	reuse := models.Game{QuizID: &q.ID, JoinMode: models.JoinOpen, PIN: &pin, Title: q.Title, ContentLocales: models.StringArray{"tr"},
 		DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true, StartedAt: t0}
 	require.NoError(t, testStore.DB().Create(&reuse).Error)
 }

@@ -132,10 +132,42 @@ type Quiz struct {
 	UpdatedAt       time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
-// Game bir quiz'in bir oynatmasıdır (PC §3.3). İçerik açılışta kopyalanır.
+type Competition struct {
+	ID             uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	OwnerID        uuid.UUID     `gorm:"type:uuid;not null"`
+	Title          LocalizedText `gorm:"type:jsonb;not null"`
+	Description    LocalizedText `gorm:"type:jsonb"`
+	ContentLocales StringArray   `gorm:"type:text[];not null;default:'{tr}'"`
+	DefaultLocale  string        `gorm:"type:varchar(5);not null;default:tr"`
+	AnswerMode     string        `gorm:"type:varchar(8);not null;default:players"`
+	// PlayersEnabled DB varsayılanı (true) schema_extras'ta kurulur; GORM default etiketi
+	// konmaz, aksi hâlde false değeri yazılamaz (GORM sıfır değeri atlar).
+	PlayersEnabled bool       `gorm:"not null"`
+	ThemeID        *uuid.UUID `gorm:"type:uuid"`
+	CoverAssetID   *uuid.UUID `gorm:"type:uuid"`
+	TiebreakQuizID *uuid.UUID `gorm:"type:uuid"`
+	CreatedAt      time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt      time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+}
+
+type CompetitionStage struct {
+	ID            uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	CompetitionID uuid.UUID     `gorm:"type:uuid;not null"`
+	Position      int16         `gorm:"type:smallint;not null"`
+	QuizID        uuid.UUID     `gorm:"type:uuid;not null"`
+	Title         LocalizedText `gorm:"type:jsonb"`
+	QuestionCount *int          `gorm:"type:integer"`
+	AdvanceCount  *int16        `gorm:"type:smallint"`
+	CarryPoints   bool          `gorm:"not null;default:false"`
+	AnswerMode    *string       `gorm:"type:varchar(8)"`
+	ScoringRule   string        `gorm:"type:varchar(40);not null;default:fixed"`
+}
+
+// Game bir quiz veya yarışmanın bir oynatmasıdır (PC §3.3). İçerik açılışta kopyalanır.
 type Game struct {
 	ID             uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	QuizID         uuid.UUID     `gorm:"type:uuid;not null"`
+	QuizID         *uuid.UUID    `gorm:"type:uuid"`
+	CompetitionID  *uuid.UUID    `gorm:"type:uuid"`
 	JoinMode       string        `gorm:"type:varchar(8);not null"`
 	Status         string        `gorm:"type:varchar(12);not null;default:open"`
 	PIN            *string       `gorm:"column:pin;type:char(6)" json:"-"`
@@ -541,6 +573,7 @@ type SessionTransition struct {
 func All() []any {
 	return []any{
 		&User{}, &MediaAsset{}, &Theme{}, &ThemeAsset{}, &Quiz{}, &Question{}, &Option{}, &QuizTeam{},
+		&Competition{}, &CompetitionStage{},
 		&Game{}, &GameStage{}, &GameTeam{}, &StageTeam{}, &GameQuestion{}, &GameOption{},
 		&HostSession{}, &GameSession{}, &SessionQuestion{}, &Answer{}, &ScoreEvent{}, &PlayerDevice{},
 		&AccessTicket{}, &DisplaySession{}, &SessionTransition{}, &QuizSlide{}, &GameSlide{}, &SessionSlide{},
