@@ -164,7 +164,7 @@ Genel kurallar:
 - CHECK: `quiz_id` ve `competition_id`'den tam olarak biri dolu; `quiz_id` doluysa `join_mode = 'open'`, `competition_id` doluysa `join_mode = 'teams'`.
 - Kısmi benzersiz indeksler: UNIQUE(`quiz_id`) WHERE `status = 'open'` ve UNIQUE(`competition_id`) WHERE `status = 'open'` — kaynak başına aynı anda en fazla bir açık oyun (karar S35; ikincisi 409 `game_open` + gövdede `game_id`). UNIQUE(`pin`) WHERE `status = 'open'` — PIN açık oyunlar arasında benzersizdir; oyun bitince `pin` NULL yapılır ve PIN yeniden kullanılabilir.
 - CHECK: `join_mode = 'open'` ise `status = 'open'` iken `pin IS NOT NULL`; `join_mode = 'teams'` ise `pin IS NULL`.
-- **Açılış tek transaction'dır** ve kaynak satırları `FOR NO KEY UPDATE` ile kilitler (içerik düzenlemeleriyle serileşir, kopya tutarlıdır). Hızlı oyun (`POST /quizzes/:id/games`, §8.3): quiz kilitlenir; tek `GameStage` (başlık quiz başlığı, tüm sorular). Yarışma oyunu (`POST /competitions/:id/games`, §8.3a): yarışma, ardından etap quiz'leri artan kimlik sırasıyla kilitlenir; `Game`'in başlık, dil, cevap modu, oyuncu girişi ve tema değerleri yarışmadan gelir; her `CompetitionStage` için bir `GameStage` (§3.5); seçilen yarışma grupları `GameTeam` olarak kopyalanır ve ilk etabın `StageTeam`'ine eklenir (§3.6, §3.7). Her iki yolda sorular, şıklar ve slaytlar `GameQuestion`/`GameOption`/`GameSlide` olarak kopyalanır (§3.8, §3.9); ilk etabın oturumu `lobby` durumunda açılır (§4.3 `create_session` yan etkileriyle); isteği yapan cihaz için bir host oturumu üretilir (§3.15).
+- **Açılış tek transaction'dır** ve kaynak satırları `FOR NO KEY UPDATE` ile kilitler (içerik düzenlemeleriyle serileşir, kopya tutarlıdır). Hızlı oyun (`POST /quizzes/:id/games`, §8.3): quiz kilitlenir; tek `GameStage` (başlık quiz başlığı, tüm sorular). Yarışma oyunu (`POST /competitions/:id/games`, §8.3a): yarışma, ardından etap quiz'leri ve varsa eşitlik quiz'i (tekrarsız) artan kimlik sırasıyla kilitlenir; eşitlik quiz'inin soruları havuza kopyalanır (§3.8); `Game`'in başlık, dil, cevap modu, oyuncu girişi ve tema değerleri yarışmadan gelir; her `CompetitionStage` için bir `GameStage` (§3.5); seçilen yarışma grupları `GameTeam` olarak kopyalanır ve ilk etabın `StageTeam`'ine eklenir (§3.6, §3.7). Her iki yolda sorular, şıklar ve slaytlar `GameQuestion`/`GameOption`/`GameSlide` olarak kopyalanır (§3.8, §3.9); ilk etabın oturumu `lobby` durumunda açılır (§4.3 `create_session` yan etkileriyle); isteği yapan cihaz için bir host oturumu üretilir (§3.15).
 - **Durumlar:** `open` → `finished`: son etap `finalize` edilince sistem yapar ya da admin `POST /games/:id/finish` ile (açık oturum yoksa; varsa 409 `session_open`). `finished` son durumdur; bitmiş oyun yeniden açılmaz (aynı quiz'den yeni oyun açılır). Tablo dışındaki her geçiş 409 `invalid_status`.
 - Oyun açıkken quiz silinemez (409 `game_open`). Bitmiş oyun `DELETE /games/:id` (`{"confirm": "DELETE"}`) ile silinebilir; açık oyunun açık oturumu varsa 409 `session_open`, yoksa açık oyun da silinebilir.
 - **Prova (karar S24):** ayrı bir prova modu, kopyalama ya da sıfırlama yoktur. Prova normal bir oyundur; işi bitince silinir ya da geçmişte kalır. Puan log'unun değişmezliği bu yolla korunur.
@@ -339,13 +339,14 @@ Etaplar oyuna aittir. Hızlı oyunun (açık giriş) tek etabı vardır; çok et
 |---|---|---|
 | `id` | UUID | PK |
 | `game_id` | UUID | NOT NULL; FK ON DELETE CASCADE |
-| `stage_id` | UUID | NOT NULL; FK → `game_stages.id` ON DELETE CASCADE |
-| `position` | SMALLINT | NOT NULL; etap içi sıra; UNIQUE(`stage_id`, `position`) |
+| `stage_id` | UUID | NULL; FK → `game_stages.id` ON DELETE CASCADE. **NULL ⇔ eşitlik havuzu sorusu** (§6.6) |
+| `position` | SMALLINT | NOT NULL; etap içi sıra; UNIQUE(`stage_id`, `position`). Havuzda havuz içi sıra; kısmi UNIQUE(`game_id`, `position`) WHERE `stage_id IS NULL` |
 | `source_question_id` | UUID | NULL; FK → `questions.id` ON DELETE SET NULL; yalnızca bilgi (hangi sorudan kopyalandı) |
 | `type`, `correct_value`, `text`, `passage`, `explanation`, `time_limit_sec`, `points`, `answer_mode`, `audio_asset_id`, `image_asset_id`, `image_layout`, `video_id`, `video_start_sec`, `video_end_sec`, `video_autoplay` | | `Question` ile aynı tip ve kurallar; açılıştaki değerin kopyası. Medya kayıtları kopyalanmaz, aynı `MediaAsset`'e referans verilir (FK ON DELETE RESTRICT). |
 | `created_at` | | |
 
 - Kopya, `Question.position` sırasıyla etap planının dilimlerine dağıtılır (§3.5).
+- **Eşitlik havuzu:** yarışmanın `tiebreak_quiz_id`'si doluysa yarışma oyunu açılışında o quiz'in soruları (slaytları değil) `stage_id = NULL` ile, `Question.position` sırasıyla havuza kopyalanır; eksik dil etap quiz'lerindeki gibi doldurulur. Havuz oyun başınadır, etaplar paylaşır; bir havuz sorusu oyunun herhangi bir oturumunda (`aborted` dahil) `SessionQuestion`'ı varsa kullanılmış sayılır ve yeniden çekilmez. Etap uçları (`total`, `question_count`, `ListGameQuestions(stage)`) havuzu saymaz. Hızlı oyunda havuz yoktur.
 
 #### 3.8a `QuizSlide`, `GameSlide`, `SessionSlide` (ara slayt)
 
@@ -452,6 +453,7 @@ Oturumda bir sorunun oynanış kaydı. Soru içeriği burada kopyalanmaz; oyunun
 | `closed_at` | TIMESTAMPTZ | NULL |
 | `revealed_at` | TIMESTAMPTZ | NULL |
 | `scoring_generation` | SMALLINT | NOT NULL DEFAULT 0; her puanlama (reveal, rekey) +1 |
+| `tiebreak_team_ids` | UUID[] | NULL; **dolu ⇔ eşitlik turu sorusu** (§6.6). `start_tiebreak` anında dondurulan eşit küme (`game_teams.id`); yalnız bu gruplar cevap verebilir. Normal soruda NULL |
 
 - UNIQUE(`session_id`, `game_question_id`) — bir soru bir oturumda bir kez oynanır; `skipped` soru yeniden gösterilirse aynı satır `shown`'a döner, yeni satır açılmaz.
 - UNIQUE(`session_id`, `ordinal`).
@@ -512,6 +514,7 @@ Oturumda bir sorunun oynanış kaydı. Soru içeriği burada kopyalanmaz; oyunun
 - Ters kayıt kuralı: `reversal` olayının `delta`'sı geri aldığı olayın `-delta`'sıdır; `team_id`, `session_id`, `stage_id`, `sq_id` aynıdır. Bir `reversal` geri alınamaz (409 `cannot_reverse_reversal`); yanlış geri almayı düzeltmek için yeni bir `manual` olay eklenir.
 - İndeksler: (`session_id`, `team_id`), (`stage_id`, `team_id`), (`sq_id`).
 - Grup toplamı = `SUM(delta) WHERE stage_id = ? AND session_id = <etabın geçerli oturumu> AND team_id = ?`. `aborted` oturumların olayları silinmez ama sıralamaya katılmaz.
+- **Eşitlik olayı:** `sq_id`'si bir eşitlik turu sorusuna (`tiebreak_team_ids IS NOT NULL`) bağlı olay (`answer`, onun `reversal`'ı ya da o soruya bağlı `manual`). Ayrı bir `kind` yoktur. Eşitlik olayları grup toplamına, `carry_in`'e ve dışa aktarmadaki `total`'e **girmez**; yalnız §6.6'daki eşitlik turu puanını oluşturur.
 
 ### 3.15 `HostSession`
 
@@ -667,6 +670,7 @@ stateDiagram-v2
     revealed --> stage_results: end_stage
     scoreboard --> stage_results: end_stage
     stage_results --> scoreboard: reopen_stage
+    stage_results --> question_shown: start_tiebreak
     stage_results --> finished: finalize
     lobby --> aborted: abort
     question_shown --> aborted: abort
@@ -698,14 +702,15 @@ Tüm host eylemleri `POST /api/v1/host/game/:sessionId/actions/:action` ile yap�
 | `reopen` | `locked` | `answering` | host | Parametre `seconds` 5–120. Yalnızca soru hiç açılmadıysa (`sq.revealed_at IS NULL`). `deadline_at = now + seconds`. Ek süre sınırına sayılır. |
 | `reveal` | `answering`, `paused`, `locked` | `revealed` | host | Açıksa önce pencereyi kapatır (`close` ile aynı yan etkiler, ayrı `SessionTransition` satırı). Puanlama aynı transaction'da çalışır (§6.3); `sq.status = revealed`, `revealed_at = now`, `scoring_generation += 1`. |
 | `show_scoreboard` | `revealed` | `scoreboard` | host | — |
-| `skip` | `question_shown`, `answering`, `paused`, `locked` | `scoreboard` | host | `sq.status = skipped`; varsa geçerli cevapların hepsi `voided_at = now`, `void_reason = 'question_skipped'`. Puan olayı yoktur (henüz puanlanmadı). Display bu soruda doğru cevabı **göstermez**. |
+| `skip` | `question_shown`, `answering`, `paused`, `locked` | `scoreboard` (eşitlik turu sorusunda `stage_results`) | host | `sq.status = skipped`; eşitlik sorusu atlanınca da kullanılmış sayılır (§3.8); varsa geçerli cevapların hepsi `voided_at = now`, `void_reason = 'question_skipped'`. Puan olayı yoktur (henüz puanlanmadı). Display bu soruda doğru cevabı **göstermez**. |
 | `void_question` | `revealed`, `scoreboard`, `stage_results` | aynı | host | Parametre `sq_id` (oturumdaki revealed bir soru), `reason`. O sorunun geri alınmamış tüm `answer` olayları için `reversal` olayı yazılır; `sq.status = voided`. Durum değişmez, `version` artar. |
 | `rekey` | `revealed`, `scoreboard`, `stage_results` | aynı | host | Parametre `sq_id`, `correct_option_id` (aynı soruya ait, mevcut doğru şıktan farklı), `reason`. Sorunun geri alınmamış `answer` olayları geri alınır, `sq.correct_option_id` güncellenir, `scoring_generation += 1`, kural yeniden çalıştırılır. Oyun kopyasındaki `GameOption.is_correct` aynı transaction'da güncellenir; quiz'deki `Option` değişmez (karar S39). |
 | `set_locale` | `lobby`, `question_shown`, `slide_shown`, `revealed`, `scoreboard`, `stage_results` | aynı | host | Parametre `locale` ∈ `content_locales`. `answering`/`paused`/`locked` iken 409 `not_allowed_during_answering`. |
 | `set_players_enabled` | `lobby`, `slide_shown`, `revealed`, `scoreboard` | aynı | host | Parametre `enabled`. Sonraki gösterilen sorudan itibaren etkili. |
 | `set_video_playing` | `question_shown`, `slide_shown`, `answering`, `paused`, `locked`, `revealed` | aynı | host | Parametre `playing`. Ekrandaki ara slaydın (`slide_shown`) ya da geçerli sorunun videosunu display'de oynatır/durdurur; videosuz soruda 409 `no_video`. Süreyi etkilemez. |
 | `end_stage` | `revealed`, `scoreboard`, `slide_shown` | `stage_results` | host | Gösterilmemiş sorular olduğu gibi kalır (oynanmadı). Sıralama hesaplanır ve yanıtta döner (§6.6). En az bir `revealed` soru yoksa 409 `no_scored_questions`. |
-| `reopen_stage` | `stage_results` | `scoreboard` | host | Yanlışlıkla bitirmeyi geri alır; `tie_resolution` temizlenir. |
+| `reopen_stage` | `stage_results` | `scoreboard` | host | Yanlışlıkla bitirmeyi geri alır; `tie_resolution` temizlenir. Oturumda eşitlik turu sorusu varsa 409 `tiebreak_started` (tur sorusu gerekiyorsa `void_question` ile geri alınır). Eşitlik çözme yolu değildir (§6.6). |
+| `start_tiebreak` | `stage_results` | `question_shown` | host | Eşitlik turu (§6.6). Kesme noktasında çözülmemiş eşitlik yoksa 409 `no_tie`; kullanılmamış havuz sorusu yoksa 409 `no_tiebreak_questions`. Havuzdan `position` sırasıyla ilk kullanılmamış soru alınır (parametre yok); `SessionQuestion` normal soru gibi oluşturulur (sıradaki `ordinal`, mod, puan, doğru şık, kural dondurulur) ve `tiebreak_team_ids` = eşit kümenin `team_ids`'i. `tie_resolution` temizlenir. Tur sorusu geçerliyken (`question_shown`…`revealed`) `show_question`, `show_slide` ve `show_scoreboard` 409 `invalid_transition`; turdan çıkış `end_stage` (`revealed`) ya da `skip`'tir. |
 | `finalize` | `stage_results` | `finished` | host | Kesme noktasında çözülmemiş eşitlik varsa `tie_resolution` parametresi zorunludur (§6.6), yoksa 409 `tie_unresolved`. `StageTeam.status/final_rank` yazılır; etap → `completed`; ilerleyen gruplar sonraki etabın `StageTeam`'ine eklenir; `carry_points` ise `carry_in` olayları sonraki etabın oturumu açılınca yazılır (§6.5). Son etapsa oyun → `finished` (`finished_at = now`, `pin = NULL`). |
 | `abort` | sonlu olmayan her durum | `aborted` | host, admin | Gövdede `{"confirm": "ABORT"}`. Etap → `pending` (oturum yeniden açılabilir); oturumun puan olayları kalır ama hiçbir sıralamaya katılmaz. Tüm player cihazları geçerliliğini korur. |
 
@@ -753,7 +758,7 @@ Player cevabı (`POST /play/answers {sq_id, option_id, request_id}`) sırası:
 1. Token → cihaz → grup; cihaz iptalse 401.
 2. `request_id` için mevcut satır varsa: aynı `team_id` ise 200 + o cevap (idempotent); başka grubunsa 409 `request_id_reused`.
 3. Oturum satırı `FOR SHARE` ile okunur (host geçişleri `FOR UPDATE` aldığı için reveal ile yarışamaz).
-4. Sırasıyla kontrol: `sq_id == session.current_sq_id` (değilse 409 `question_not_current`); `status == answering` (değilse 409 `answer_window_closed`, paused ise 409 `game_paused`); `received_at ≤ deadline_at + grace` (değilse 409 `answer_window_closed`); etkin mod player'a izin veriyor; grup bu etapta `active` (değilse 403 `team_not_in_stage`); şık bu soruya ait.
+4. Sırasıyla kontrol: `sq_id == session.current_sq_id` (değilse 409 `question_not_current`); `status == answering` (değilse 409 `answer_window_closed`, paused ise 409 `game_paused`); `received_at ≤ deadline_at + grace` (değilse 409 `answer_window_closed`); etkin mod player'a izin veriyor; grup bu etapta `active` (değilse 403 `team_not_in_stage`); eşitlik turu sorusunda grup `sq.tiebreak_team_ids` içinde (değilse 409 `not_in_tiebreak`; ret gövdesi soru hakkında bilgi taşımaz); şık bu soruya ait. Host cevap girişi ve override aynı eşit küme kuralına tabidir.
 5. `INSERT`; kısmi benzersiz indeks çakışırsa 409 `already_answered` (yanıt gövdesi `{"success":false,"error":"already_answered","option_id":"…"}`: grubun mevcut cevabının `option_id`'si **üst düzey** alandır, `data` içinde değil; bu, grubun kendi bilgisidir, sızıntı değildir).
 6. Commit sonrası `rev += 1` (`version` artmaz, §3.11), SSE `changed`.
 
@@ -774,7 +779,7 @@ Kararlar:
 | Cevap anahtarı yanlıştı | `rekey` | Etap kesinleşmediyse |
 | Soru iptal edilmeli | `void_question` | Etap kesinleşmediyse |
 | Tekil puan hatası | `manual` olay ya da `reversal` | Etap kesinleşmediyse (§6.4) |
-| Etap erken bitirildi | `reopen_stage` | `finalize` öncesi |
+| Etap erken bitirildi | `reopen_stage` | `finalize` öncesi; eşitlik turu başlamadıysa |
 | Cevap açıldı ama açılmamalıydı | **Yok.** Display'e giden bilgi geri alınamaz; `void_question` ile puan etkisi kaldırılabilir. | — |
 | Etap kesinleşti, hata fark edildi | **İlk sürümde yok** (S06, üretim öncesi gözden geçirilecek); admin sonuçları dışa aktarıp elle düzeltir. | — |
 
@@ -825,12 +830,15 @@ Gösterim: ✔ = döner, ✘ = anahtar yok, "kendi" = yalnızca isteyen grubunki
 | Oyun PIN'i ve açık giriş QR adresi (`join.pin`, `join.url`) | ✔ (açık giriş, oyun `open`) | ✔ (açık giriş; köşe kartı) | ✔ (açık giriş) | ✔ (açık giriş) | ✘ | ✘ | ✔ |
 | Hazır grupların giriş kodu | ✘ | ✘ | ✘ | ✘ | ✘ | ✘ | ✘ (yalnızca admin) |
 | `host_connected` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Eşit küme `tie: {team_ids, round}` (§6.6) | ✘ | ✔ (eşitlik sorusunda) | ✔ (eşitlik sorusunda) | ✔ (yalnız `stage_results`'ta çözülmemiş eşitlik varken) | ✔ (eşitlik sorusunda) | ✔ (eşitlik sorusunda) | ✔ |
+| Eşitlik havuzundaki sorular (kalan sayı dahil) | ✘ | ✘ | ✘ | ✘ | ✘ | ✘ | Kalan sayı + yalnız eşitlik varken sıradaki havuz sorusunun önizlemesi |
 
 Notlar:
 - Ses yalnızca display'de çalar (S25): play ve host hiçbir ses URL'si almaz, ses indirmez; `PlayState` ve `HostState`'te `audio_url` alanı yoktur ve `theme.assets` içinde `sound_*` anahtarları bulunmaz.
 - "Play" sütunu, `players_enabled = false` iken şık listesi yerine `{"players_disabled": true}` döner; grup yalnızca kendi puanını ve sıralamayı görür.
 - Play istemcisi geçerli soru `revealed` olduktan sonra bile önceki sorulara ait ayrıntı almaz; yalnızca geçerli soru.
 - Oyun PIN'i bir sır değildir (odadaki herkes görür); display'de gösterilmesi bilinçlidir. Hazır grup kodları ise grup kimliği olduğundan yalnız admin yanıtlarında bulunur.
+- Eşit grupların kimliği bir ürün kararıyla display ve play'e açıktır (TIEBREAK.md); sıralamada puanları zaten eşit görünür, cevap bilgisi taşımaz. Eşitlik sorusu bütün diğer alanlarda normal soru gibi bu tabloya tabidir; eşit kümede olmayan grubun play'inde şıklar yine döner, `can_answer = false`'tur.
 - Host yanıtı her zaman doğru cevabı içerir; host ekranının projeksiyona yansıtılmaması kullanıcı sorumluluğudur ve host arayüzü doğru şıkkı varsayılan olarak perdeli gösterir, dokununca açar (DESIGN.md §5.2).
 
 ### 5.2 Diğer sızıntı yüzeyleri
@@ -847,10 +855,11 @@ Notlar:
 1. **L1 – Alan izin listesi:** Her play ve display durum ucunun yanıtı, §5.1'deki her durumda üretilir ve JSON anahtar kümesi duruma ve **katılım moduna** (`open`, `teams`) özgü izin listesine (`testdata/leak_allowlist.json`) birebir eşit olmalıdır. İzin listesinde olmayan bir anahtar testi kırar. Kapsanan durumlar: `lobby`, `question_shown`, `answering`, `paused`, `locked`, `revealed`, `scoreboard`, `stage_results`, `finished`, `aborted`; ayrıca `players_enabled=false`. Play izin listesinin soru nesnesi yalnızca `sq_id`, `ordinal`, `total`, `options[].id`, `options[].label`, `can_answer` (ve `revealed`'da `correct_option_id`) anahtarlarını içerir.
 2. **L2 – Değer taraması:** `revealed` öncesi her durumda play ve display yanıtlarının ham baytlarında şu dizgeler geçmemelidir: `"is_correct"`, `"correct_option_id"`, `"explanation"`, sorunun `explanation` metninin herhangi bir dildeki değeri. (Doğru şıkkın `id`'si şık listesinde zaten bulunduğu için değer taraması kimlik üzerinden yapılmaz; L1 bunu kapsar.)
 3. **L2b – Play içerik taraması:** **Her** durumda (revealed dahil) play yanıtlarının ham baytlarında soru metninin, pasajın, açıklamanın ve her şık metninin herhangi bir dildeki değeri ile soru görseli ve ses `storage_key`'leri geçmemelidir.
-4. **L3 – Gelecek sorular:** Etapta 3 soru varken 1. soru `revealed` durumundayken play ve display yanıtlarında 2. ve 3. sorunun `id`'si, metni ve şık `id`'leri geçmemelidir.
+4. **L3 – Gelecek sorular:** Etapta 3 soru varken 1. soru `revealed` durumundayken play ve display yanıtlarında 2. ve 3. sorunun `id`'si, metni ve şık `id`'leri geçmemelidir. Aynı şekilde eşitlik havuzu soruları, gösterilene kadar (eşitlik bekleyen `stage_results` dahil) hiçbir play/display yanıtında geçmemelidir.
+   **L3b – Eşitlik turu:** eşitlik sorusu `answering` iken eşit kümede olmayan grubun cevabı 409 `not_in_tiebreak` alır ve gövdesi L2 dizgelerini içermez; o grubun PlayState'i `reveal` öncesi doğru cevap taşımaz. L1 izin listesi `tie` anahtarını eşitlik sorusu durumları ve `stage_results` için içerir (`teams` modu).
 5. **L4 – Skip:** `skip` edilen soru için sonraki `scoreboard` ve sonraki sorunun `question_shown` durumunda play/display yanıtında o sorunun `correct_option_id`'si ve şık doğruluğu bulunmamalıdır.
 6. **L5 – SSE:** Her iki katılım modunda tam akış (lobby → … → finished) boyunca display ve play SSE akışından okunan her olayın `data` alanı yalnızca `{"v": <int>}` ya da `{"v": <int>, "reason": "revoked"}` şemasına uymalıdır.
-7. **L6 – Hata yanıtları:** `already_answered`, `answer_window_closed`, `question_not_current` hata gövdeleri L2'deki dizgeleri içermemelidir.
+7. **L6 – Hata yanıtları:** `already_answered`, `answer_window_closed`, `question_not_current`, `not_in_tiebreak` hata gövdeleri L2'deki dizgeleri içermemelidir.
 8. **L7 – Log:** Test, `slog` çıktısını belleğe yönlendirir; tam akış boyunca log satırlarında doğru şıkkın metni (herhangi bir dilde), `is_correct` / `correct_option_id` anahtarları, ham bilet/token değerleri, oyun PIN'i ve grup kodları geçmemelidir.
 9. **L8 – Yeni uç koruması:** Router üzerinde `/api/v1/play/*` ve `/api/v1/display/*` altında kayıtlı her rotanın (GET durum uçları ile katılım/PIN/bilet uçları dahil) L1 test tablosunda karşılığı olmalıdır; olmayan rota testi kırar (yeni uç eklendiğinde sızıntı kararı zorunlu olur).
 10. **L9 – Frontend:** Playwright testi display sayfasının DOM'unda ve ağ yanıtlarında `revealed` öncesi doğru şıkkı işaretleyen hiçbir sınıf/öznitelik (`data-correct`) bulunmadığını; play sayfasının DOM'unda ve ağ yanıtlarında soru ve şık metninin hiçbir durumda bulunmadığını doğrular.
@@ -955,18 +964,21 @@ toplam(grup, etap) = Σ delta WHERE stage_id = etap AND team_id = grup
 ### 6.6 Etap sonu sıralama ve eşitlik
 
 Sıralama anahtarları (sırayla):
-1. Toplam puan (azalan).
-2. Bu etapta doğru cevaplanan soru sayısı (azalan) — `revealed` ve `voided` olmayan sorularda `option_id = correct_option_id` olan geçerli cevaplar.
-3. Eşit kalan gruplar aynı sıra numarasını alır (standart sıralama: 1, 2, 2, 4).
+1. Toplam puan (azalan; eşitlik olayları hariç, §3.14).
+2. Bu etapta doğru cevaplanan soru sayısı (azalan) — `revealed` ve `voided` olmayan **normal** sorularda `option_id = correct_option_id` olan geçerli cevaplar (eşitlik soruları sayılmaz).
+3. Eşitlik turu puanı (azalan) — oturumdaki eşitlik olaylarının toplamı (§3.14). Yalnız tura katılmış grupların değeri sıfırdan farklı olabilir; tur oynanmadıysa herkes 0'dır ve sıra değişmez.
+4. Eşit kalan gruplar aynı sıra numarasını alır (standart sıralama: 1, 2, 2, 4).
 
 Hız (cevap süresi) eşitlik bozucu **değildir**: host kaynaklı cevaplarda süre yoktur ve `both` modunda adaletsiz olur (S08).
 
 İlerleme:
 - `advance_count = K` için, sırası ≤ K olan gruplar ilerler, **eğer** K. ve K+1. sıradaki gruplar eşit değilse.
 - Kesme noktasında eşitlik varsa (sıra numarası ≤ K olan bir grup ile > K olan bir grup aynı sırada): `stage_results` yanıtı `tie: {rank, team_ids, slots}` döner (`slots` = bu eşit gruptan kaç tanesinin ilerleyeceği). Display "Eşitlik – karar bekleniyor" gösterir.
-- Host iki yoldan birini seçer:
-  - **Elle karar:** `finalize {tie_resolution: {advancing_team_ids: [...]}}` — tam `slots` adet, eşit gruptan seçilmiş. `GameSession.tie_resolution`'a `{advancing_team_ids, decided_by_host_session, decided_at}` yazılır.
-  - **Eşitlik sorusu:** `reopen_stage` ile `scoreboard`'a dönüp etabın henüz oynanmamış bir sorusunu gösterir (yedek soru). Bu soru normal puanlanır ve tüm grupların toplamına eklenir. Yalnızca eşit grupların cevap verdiği ayrı bir "eşitlik turu" ilk sürümde yoktur (S09).
+- Host iki yoldan birini seçer (karar notu `docs/TIEBREAK.md`, S09):
+  - **Eşitlik turu:** `start_tiebreak` (§4.3) eşitlik havuzundan (§3.8) bir soru gösterir. Soruyu herkes görür; **yalnız eşit kümedeki gruplar** cevap verir. Normal soru döngüsü işler (`start_timer` … `reveal`); puan olayları eşitlik olayıdır, toplama ve `carry_in`'e girmez, yalnız 3. anahtarı oluşturur. Host `end_stage` ile `stage_results`'a döner, sıralama yeniden hesaplanır. Eşitlik sürerse ya da küme daraldıysa (ör. 3 eşit grup, 1 yer; turdan sonra 2'si hâlâ eşit) host yeni bir tur başlatabilir ya da elle karar verir. Her tur tek sorudur; yeni turu her zaman host başlatır.
+  - **Elle karar** (her zaman geri düşüş; havuz yoksa, bittiyse ya da host istemezse): `finalize {tie_resolution: {advancing_team_ids: [...]}}` — tam `slots` adet, eşit gruptan seçilmiş. `GameSession.tie_resolution`'a `{advancing_team_ids, decided_by_host_session, decided_at}` yazılır.
+- Etabın oynanmamış sorusunu `reopen_stage` ile göstermek eşitlik çözme yolu **değildir** (tüm gruplar cevap verir, puan toplama ve `carry_points`'e girer); `reopen_stage` yalnız erken bitirmeyi geri alır.
+- `stage_results`'ta eşitlik turu soruları sonrasında `void_question`/`rekey` ile normal soru puanları değişirse sıralama yeniden hesaplanır; turun puanı geçerli kalır (E41).
 - Eşitlik kesme noktasında değilse (ör. 5. ve 6. eşit, K = 3) karar gerekmez; `final_rank` eşit yazılır.
 - `advance_count ≥ aktif grup sayısı` ise herkes ilerler.
 - `withdrawn` gruplar sıralamaya ve ilerlemeye katılmaz; `final_rank` NULL kalır.
@@ -1233,16 +1245,19 @@ Grup ve etap grubu uçları §8.4'tedir.
   "question": { "sq_id", "game_question_id", "ordinal", "total", "answer_mode", "points", "time_limit_sec",
                 "text": {"tr","en"}, "passage": {"tr","en"} | null, "image_url", "explanation",
                 "options": [{"id", "label", "text", "is_correct"}],
-                "correct_option_id", "extension_seconds_used" },
+                "correct_option_id", "extension_seconds_used",
+                "tiebreak_team_ids": [...] | null },
   "next_question": { "game_question_id", "text", "correct_option_id" },
   "teams": [{ "id", "number", "name", "color", "shape", "fill", "logo_url", "status", "connected_devices",
               "answer": {"option_id", "source", "accepted_at", "response_ms"} | null,
               "total", "question_delta", "rank" }],
   "option_counts": { "<option_id>": 3 },
-  "results": { "ranking": [...], "tie": {"rank", "team_ids", "slots"} | null } ,
+  "results": { "ranking": [{..., "total", "correct_count", "tiebreak_points", "rank"}], "tie": {"rank", "team_ids", "slots"} | null,
+               "tiebreak": {"rounds_played", "questions_left"} | null } ,
   "theme": { ... }
 }
 ```
+`results.tiebreak` yalnız oyunun eşitlik havuzu varsa doludur (`questions_left` = kullanılmamış havuz sorusu). `stage_results`'ta eşitlik varken ve havuz boş değilken `next_question` sıradaki havuz sorusunu önizler; tur sorusunda `question.tiebreak_team_ids` doludur ve `teams[].answer` yalnız eşit gruplar için anlamlıdır.
 Host tüm içerik dillerini ham alır (`text` LocalizedText); display'in hangi dili gösterdiğini `content_locale` belirtir. HostState'te ses URL'si yoktur; host ses indirmez, sesler display'de çalar (S25). `host_devices` ve `display_connected` host arayüzünün "diğer kumanda bağlı" ve "ekran bağlı" göstergeleridir (K4).
 
 ### 8.10 Player
@@ -1269,6 +1284,7 @@ Kod girişinde büyük/küçük harf ve boşluk/tire yok sayılır (`ab12-cd34` 
                "can_answer": bool, "correct_option_id"(yalnızca revealed)},
   "my_answer": {"option_id", "accepted_at", "correct"(yalnızca revealed)} | null,
   "my_delta"(yalnızca revealed), "scoreboard": [{"team_id","number","name","color","shape","fill","total","rank"}],
+  "tie": {"team_ids", "round"} | null (§5.1; eşitlik sorusunda ve eşitlik bekleyen stage_results'ta),
   "available_locales": ["tr","en"], "theme": {...}
 }
 ```
@@ -1283,21 +1299,21 @@ PlayState'te ses URL'si yoktur (S25). `lang` yalnızca oyun/etap/grup adlarını
 | GET | `/display/events` | display | SSE | 503 |
 | DELETE | `/display/session` | display | → `{}` (bu display oturumunu kapatır) | — |
 
-DisplayState, §5.1 Display sütunlarına göre doldurulan, grup-özel alanı olmayan durumdur: geçerli soru (`text`, `passage`, `image_url` çözülmüş metinlerle) ve şıklar (`id`, `label`, `text`), `session.time_limit_ms` (PlayState ile aynı) ve `stage` nesnesi `{name: {text,locale}, ordinal, stage_count, advance_count (null olabilir), carry_in (önceki etap puan taşıyorsa), is_last, tie_pending (yalnızca `stage_results`'ta kesme noktasında eşitlik karar beklerken true; hangi grupların eşit olduğu verilmez)}`; açık girişte `join: {pin, url}` (`url = https://<host>/play#p=<PIN>`, lobide QR kartı ve diğer durumlarda köşe kartı için); geçerli soru ve şıkların `audio_url` alanları (§5.1'e göre), `theme.assets` içindeki `sound_*` URL'leri, `teams[].answered` (`answering`/`paused`/`locked`/`revealed`; `question_shown`'da yok), `teams[].option_id` ve `option_counts` (yalnızca `revealed`), `explanation` (yalnızca `revealed`), lobby'de `teams[].connected`. Dil her zaman oturumun `content_locale`'ıdır; arayüz dili de odur (§10.1).
+DisplayState, §5.1 Display sütunlarına göre doldurulan, grup-özel alanı olmayan durumdur: geçerli soru (`text`, `passage`, `image_url` çözülmüş metinlerle) ve şıklar (`id`, `label`, `text`), `session.time_limit_ms` (PlayState ile aynı) ve `stage` nesnesi `{name: {text,locale}, ordinal, stage_count, advance_count (null olabilir), carry_in (önceki etap puan taşıyorsa), is_last, tie_pending (yalnızca `stage_results`'ta kesme noktasında eşitlik karar beklerken true)}`; üst düzey `tie: {team_ids, round} | null` (§5.1: eşitlik sorusunda ve eşitlik bekleyen `stage_results`'ta; `round` = oynanmış ya da oynanan tur sayısı, tur yoksa 0). Eşitlik sorusunda `question.ordinal`/`total` normal sayaçtır, display sayaç yerine "Eşitlik turu N" gösterir; açık girişte `join: {pin, url}` (`url = https://<host>/play#p=<PIN>`, lobide QR kartı ve diğer durumlarda köşe kartı için); geçerli soru ve şıkların `audio_url` alanları (§5.1'e göre), `theme.assets` içindeki `sound_*` URL'leri, `teams[].answered` (`answering`/`paused`/`locked`/`revealed`; `question_shown`'da yok), `teams[].option_id` ve `option_counts` (yalnızca `revealed`), `explanation` (yalnızca `revealed`), lobby'de `teams[].connected`. Dil her zaman oturumun `content_locale`'ıdır; arayüz dili de odur (§10.1).
 
 ### 8.12 Sonuçlar ve dışa aktarma
 
 | Yöntem | Yol | Rol | Yanıt |
 |---|---|---|---|
-| GET | `/games/:id/results` | admin | `{stages: [{stage_id, title, status, ranking: [{team_id, name, total, correct_count, rank, status}], tie_resolution}]}` |
-| GET | `/games/:id/results.csv` | admin | `text/csv; charset=utf-8`, UTF-8 BOM ile; sütunlar: `stage_position, stage_title, rank, team_name, total, correct_count, status` |
+| GET | `/games/:id/results` | admin | `{stages: [{stage_id, title, status, ranking: [{team_id, name, total, correct_count, tiebreak_points, rank, status}], tie_resolution}]}` |
+| GET | `/games/:id/results.csv` | admin | `text/csv; charset=utf-8`, UTF-8 BOM ile; sütunlar: `stage_position, stage_title, rank, team_name, total, correct_count, tiebreak_points, status` |
 | GET | `/sessions/:id/answers.csv` | admin | `ordinal, question_text, team_name, option_label, correct, source, accepted_at, response_ms, voided` |
 | GET | `/sessions/:id/score-events.csv` | admin | `seq, created_at, team_name, kind, delta, question_ordinal, reason, actor_type, reverses_seq` |
 | GET | `/quizzes/:id/export.json` | admin | Quiz'in tam içeriği (soru, şık, hazır grup — kodlar hariç, tema adı, medya `storage_key`'leri) — yedek/aktarma için; quiz JSON içe aktarma ilk sürümde yok (S12) |
 
 - CSV metinleri `default_locale` dilindedir. CSV formül enjeksiyonu koruması (`pkg/csvsafe`): (1) **Tüm METİN hücreleri her zaman çift tırnak içinde yazılır** (başlıklar, grup/etap/soru adı, gerekçe, `status`, `kind`, `source`, zaman, `true|false`, şık harfi); TR yerel ayarlı Excel `;` ile böler, tırnaksız `ok;=HYPERLINK(…)` iki hücreye ayrılıp ikincisi formül olurdu. (2) Değeri `=`, `+`, `-`, `@`, sekme ya da CR ile başlayan hücrenin başına `'` eklenir. (3) Hücre içinde `,`, `;`, TAB, CR ya da LF'den **hemen sonra** `=`, `+`, `-`, `@` gelirse o alt alanın başına da `'` eklenir (ayırıcıdan sonra boşluk varsa eklenmez; boşlukla başlayan hücre formül başlatmaz). Gerçek sayı sütunları (`stage_position`, `rank`, `total`, `correct_count`, `delta`, `response_ms`, `seq`, `ordinal`, `question_ordinal`, `reverses_seq`) tırnaksız sayı olarak yazılır ve kaçırılmaz (negatif puan `-5` kalır); boş sayı hücresi tırnaksız boştur. `export.json` ve `/results` JSON'u ham metindir (kaçırma yok). `Content-Disposition: attachment; filename="sorla-<kısa-id>-<results|answers|score-events|export>.csv|json"` (kısa kimlik = UUID'nin ilk 8 hanesi; dosya adı yalnızca `[a-z0-9.-]`). Yanıtlar `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`.
 - CSV'ler UTF-8 BOM ile başlar, satır sonu CRLF'tir (metin hücresindeki CR atılır, LF CRLF yazılır; baştaki `'` yine eklenir); akıtılarak yazılır (cevaplar ve puan olayları DB'den satır satır okunur, belleğe doldurulmaz). `answers.csv`: `option_label` şık konumundan harftir (`A`–`F`), `correct`/`voided` `true|false`, iptal edilmiş cevaplar da yer alır. `results.csv`: `stage_position` 1 tabanlıdır, sıralama `rank` artan; çekilmiş (`withdrawn`) grup en sonda, `rank` boş. Akış başladıktan sonra hata olursa durum kodu değişemez: istek kimliğiyle loglanır ve yanıt orada biter.
-- `/results` JSON: `{stages: [{stage_id, position, title (çok dilli), status, ranking: [{team_id, name (çok dilli), total, correct_count, rank (çekilmişte null), status}], tie_resolution}]}`; etabın kesinleşmiş ya da açık en son oturumundan hesaplanır, oturumu yoksa `ranking` boştur. `export.json` zarflıdır: `{version: 2, exported_at, quiz, teams: [{position, name, color, shape, fill, logo_storage_key}], questions: [{position, …, image_storage_key, audio_storage_key, options: [{position, text, is_correct, audio_storage_key}]}]}`; giriş kodu, oyunlar, kullanıcı/cihaz kimlikleri ve özgün dosya adları yoktur. Dışa aktarma admin yüzeyidir (doğru şık görünür); play/display/host DTO'larıyla ilgisi yoktur.
+- `/results` JSON: `{stages: [{stage_id, position, title (çok dilli), status, ranking: [{team_id, name (çok dilli), total, correct_count, tiebreak_points, rank (çekilmişte null), status}], tie_resolution}]}`; etabın kesinleşmiş ya da açık en son oturumundan hesaplanır, oturumu yoksa `ranking` boştur. `export.json` zarflıdır: `{version: 2, exported_at, quiz, teams: [{position, name, color, shape, fill, logo_storage_key}], questions: [{position, …, image_storage_key, audio_storage_key, options: [{position, text, is_correct, audio_storage_key}]}]}`; giriş kodu, oyunlar, kullanıcı/cihaz kimlikleri ve özgün dosya adları yoktur. Dışa aktarma admin yüzeyidir (doğru şık görünür); play/display/host DTO'larıyla ilgisi yoktur.
 - CSV uçları yanıt zarfı kullanmaz; hata durumunda zarflı JSON döner.
 
 ### 8.13 Sistem
@@ -1504,7 +1520,7 @@ Cross-Origin-Opener-Policy: same-origin
 | E38 | Kullanıcı medyayı silmeye çalışıyor ama soru kullanıyor | 409 `media_in_use` + `usage_count`. |
 | E39 | Display bağlantısı (bilet) yanlışlıkla paylaşıldı | Bilet tek kullanımlık ve 5 dk ömürlüdür; kullanılmışsa işe yaramaz. Display yalnızca herkese açık görünümü verir (doğru cevap reveal'dan önce yok); risk düşük. Host display oturumunu iptal eder → `revoked`. |
 | E40 | Bir soru `skip` edildikten sonra yeniden gösteriliyor | Aynı `SessionQuestion` satırı `shown`'a döner, `ordinal` değişmez; önceki iptal edilmiş cevaplar geçersiz kalır, gruplar yeniden cevap verir. |
-| E41 | Rekey/void, etap `stage_results` iken yapılıyor | İzinli; sıralama ve eşitlik yeniden hesaplanır, varsa `tie_resolution` geçersizleşir ve temizlenir. |
+| E41 | Rekey/void, etap `stage_results` iken yapılıyor | İzinli; sıralama ve eşitlik yeniden hesaplanır, varsa `tie_resolution` geçersizleşir ve temizlenir. | Oturumda eşitlik turu sorusu varsa turun puanı geçerli kalır; yeni eşit küme oluşursa host yeni tur başlatır ya da elle karar verir.
 | E42 | Son soru reveal edilmeden `end_stage` | 409 `invalid_transition` (yalnızca `revealed`/`scoreboard`'dan). Host önce `skip` ya da `reveal` yapar. |
 | E43 | Etapta hiç soru oynanmadan bitirme | 409 `no_scored_questions`; host oturumu `abort` edebilir. |
 | E44 | Açık girişte oyun başladıktan sonra katılım | Oturum `lobby`, `question_shown`, `answering`, `paused`, `locked`, `revealed` ya da `scoreboard` iken izinli: grup etabın sonuna 0 puanla eklenir, geçerli soruya pencere açıksa cevap verebilir (karar S33). `stage_results`, `finished`, `aborted`, açık oturum yokken ya da oyun bitmişse 409 `game_not_joinable`. |
@@ -1514,6 +1530,11 @@ Cross-Origin-Opener-Policy: same-origin
 | E48 | "Ekranı aç" penceresi açılır pencere engelleyicisine takıldı | Host paneli display bağlantısını ve "Bağlantıyı kopyala" düğmesini gösterir; kullanıcı bağlantıyı elle açar (bilet 5 dk geçerli, §9.3). |
 | E49 | Aynı quiz için ikinci oyun açılmak isteniyor | 409 `game_open` + açık oyunun `game_id`'si; stüdyo "Açık oyuna dön" ya da "Açık oyunu bitir" seçeneklerini sunar (karar S35). |
 | E50 | Oyun açılırken quiz eş zamanlı düzenleniyor | Açılış quiz satırını kilitlediği için ya düzenlemeden önceki ya sonraki tutarlı içerik kopyalanır; yarım kopya oluşmaz (§3.3). |
+| E51 | Eşitlik var, oyunun eşitlik havuzu yok ya da bitti | `start_tiebreak` 409 `no_tiebreak_questions`; host elle karar verir (`finalize {tie_resolution}`). |
+| E52 | Eşitlik turunda eşit kümede olmayan grup cevap gönderiyor ya da host onun için cevap giriyor | 409 `not_in_tiebreak`; play bu grupta "Bu turda izliyorsunuz" gösterir. |
+| E53 | Eşitlik turu sorusunda tüm eşit gruplar yine eşit kaldı | `end_stage` sonrası eşitlik sürer; host yeni tur başlatır ya da elle karar verir. |
+| E54 | Eşitlik turundan sonra `reopen_stage` | 409 `tiebreak_started`; tur sorusu `void_question` ile geri alınabilir. |
+| E55 | Eşitlik turu sırasında oturum `abort` ediliyor | Kullanılan havuz soruları kullanılmış kalır (§3.8); yeniden açılan oturumda eşitlik olursa sıradaki havuz sorusu çekilir. |
 
 ---
 
@@ -1531,7 +1552,7 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S06 | Kesinleşmiş etap yeniden açılabilmeli mi (sonraki etap başlamadıysa)? | Açık | Hayır (varsayılan). Üretim öncesi gözden geçirilecek (ROADMAP açık kararlar). |
 | S07 | Sıralama için önbellek/özet tablo gerekli mi? | Karar | Hayır; sıralama her istekte `SUM(delta)` ile hesaplanır (§6.4). |
 | S08 | Eşitlik bozucu olarak cevap hızı kullanılacak mı (yalnızca `players` modunda)? | Açık | Hayır (varsayılan); puan → doğru sayısı → host kararı. ROADMAP Faz 2 eşitlik testlerinden önce teyit edilecek. |
-| S09 | Yalnızca eşit grupların katıldığı ayrı bir eşitlik turu (ayrı soru havuzu) olacak mı? | Açık | Hayır (varsayılan); host elle karar verir ya da normal bir soruyu daha oynatır. ROADMAP Faz 2 eşitlik testlerinden önce teyit edilecek. |
+| S09 | Yalnızca eşit grupların katıldığı ayrı bir eşitlik turu (ayrı soru havuzu) olacak mı? | Karar | Evet (2026-12-14, `docs/TIEBREAK.md`): yarışmaya bağlı eşitlik quiz'i oyun başına havuza kopyalanır; `start_tiebreak` ile tur başına tek soru, yalnız eşit küme cevap verir, puan toplama girmez (§6.6). Elle karar geri düşüştür. |
 | S10 | Doğrulama hatalarında alan bazlı ayrıntı (`fields`) zarfa eklenecek mi? | Karar | Hayır; yalnızca kod (400 `validation_failed` ya da daha özel kod). |
 | S11 | Admin şifresinde sızmış şifre listesi kontrolü yapılacak mı? | Karar | Hayır; uzunluk kuralı (§8.2). |
 | S12 | Quiz ya da soru içe aktarma ilk sürümde olacak mı? | Karar | Quiz JSON içe aktarma ilk sürümde yok (dışa aktarma var). Soru CSV içe aktarma var; yalnızca CSV, xlsx yok (§8.5). |

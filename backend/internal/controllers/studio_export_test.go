@@ -155,13 +155,13 @@ func TestExportResultsJSONAndCSV(t *testing.T) {
 
 	rows := f.csvOf(f.do(http.MethodGet, "/games/"+f.game+"/results.csv", nil), "results.csv")
 	require.Len(t, rows, 5)
-	assert.Equal(t, []string{"stage_position", "stage_title", "rank", "team_name", "total", "correct_count", "status"}, rows[0])
+	assert.Equal(t, []string{"stage_position", "stage_title", "rank", "team_name", "total", "correct_count", "tiebreak_points", "status"}, rows[0])
 	title := "'=HYPERLINK(\"http://x\")"
-	assert.Equal(t, []string{"1", title, "1", "'=cmd|' /C calc'!A0", "10", "2", "active"}, rows[1])
-	assert.Equal(t, []string{"1", title, "2", "'-1+1", "0", "0", "active"}, rows[2])
+	assert.Equal(t, []string{"1", title, "1", "'=cmd|' /C calc'!A0", "10", "2", "0", "active"}, rows[1])
+	assert.Equal(t, []string{"1", title, "2", "'-1+1", "0", "0", "0", "active"}, rows[2])
 	// Negatif puan gerçek sayıdır: kaçırılmaz.
-	assert.Equal(t, []string{"1", title, "3", "'@SUM(A1)", "-5", "0", "active"}, rows[3])
-	assert.Equal(t, []string{"1", title, "", "'+1", "0", "0", "withdrawn"}, rows[4])
+	assert.Equal(t, []string{"1", title, "3", "'@SUM(A1)", "-5", "0", "0", "active"}, rows[3])
+	assert.Equal(t, []string{"1", title, "", "'+1", "0", "0", "0", "withdrawn"}, rows[4])
 }
 
 func TestExportResultsEmptyStageAndUnknownGame(t *testing.T) {
@@ -374,9 +374,9 @@ func TestExportCSVSubfieldInjection(t *testing.T) {
 
 	rec := f.do(http.MethodGet, "/games/"+f.game+"/results.csv", nil)
 	raw := rec.Body.String()
-	assert.Contains(t, raw, `1,"'=HYPERLINK(""http://x"")",1,"`+strings.ReplaceAll(safe, `"`, `""`)+`",10,2,"active"`+"\r\n",
+	assert.Contains(t, raw, `1,"'=HYPERLINK(""http://x"")",1,"`+strings.ReplaceAll(safe, `"`, `""`)+`",10,2,0,"active"`+"\r\n",
 		"metin tırnaklı, sayılar tırnaksız")
-	assert.Contains(t, raw, `,-5,0,"active"`, "negatif puan tırnaksız sayı")
+	assert.Contains(t, raw, `,-5,0,0,"active"`, "negatif puan tırnaksız sayı")
 	rows := f.csvOf(rec, "results.csv")
 	assert.Equal(t, safe, rows[1][3])
 

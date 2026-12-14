@@ -252,7 +252,7 @@ func copyGameSlides(slides []models.QuizSlide, gameID uuid.UUID, firstStage uuid
 				continue
 			}
 			id := gq.ID
-			gs.StageID, gs.AfterGameQuestionID = gq.StageID, &id
+			gs.StageID, gs.AfterGameQuestionID = *gq.StageID, &id // byQuestion yalnız etap sorularını tutar
 		}
 		out = append(out, gs)
 	}

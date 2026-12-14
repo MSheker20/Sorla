@@ -351,6 +351,39 @@ func runMainLeakFlow(t *testing.T, rw *rich, cl leakClients, check func(phase)) 
 	check(phase{name: "finished", playKey: "finished", playList: "play", dispKey: "finished", cur: -1})
 }
 
+// runTiebreakLeakFlow eşitlik turu (PC §5.1 tie satırı, §5.3 L3 havuz, L3b): grup0 10, grup1 ve
+// grup2 0 puanla 2. sırada eşit (1 slot). Play istemcisi grup0'dır, yani turda izleyicidir.
+func runTiebreakLeakFlow(t *testing.T, rw *rich, cl leakClients, check func(phase)) {
+	t.Helper()
+	g := rw.session(cl.host)
+	g.act("show_question", nil)
+	st := g.act("start_timer", nil)
+	sq := g.sqID(st)
+	data(t, rw.answer(cl.players[0], sq, rw.correctID(0), uuid.NewString()), http.StatusCreated)
+	data(t, rw.answer(cl.players[1], sq, rw.wrongID(0), uuid.NewString()), http.StatusCreated)
+	g.act("reveal", nil)
+	g.act("end_stage", nil)
+	// L3: havuz soruları eşitlik beklenirken de görünmez (cur = -1 → w.qs[3], w.qs[4] yasak).
+	check(phase{name: "stage_results (eşitlik)", playKey: "stage_results_tie", playList: "play", dispKey: "stage_results_tie", cur: -1})
+
+	g.act("start_tiebreak", nil)
+	check(phase{name: "tiebreak question_shown", playKey: "tiebreak_question_shown", playList: "play", dispKey: "tiebreak_question_shown", cur: 3, inQuestion: true})
+	st = g.act("start_timer", nil)
+	sq = g.sqID(st)
+	// L3b + L6: eşit kümede olmayan grubun cevabı reddedilir; gövde soru bilgisi taşımaz.
+	rec := rw.answer(cl.players[0], sq, rw.correctID(3), uuid.NewString())
+	errCode(t, rec, http.StatusConflict, "not_in_tiebreak")
+	assert.Empty(t, containsAny(rec.Body.String(), append([]string{`"is_correct"`, `"correct_option_id"`, `"explanation"`, rw.correctID(3)}, rw.secret[rw.qs[3].ID]...)),
+		"not_in_tiebreak gövdesi")
+	data(t, rw.answer(cl.players[1], sq, rw.correctID(3), uuid.NewString()), http.StatusCreated)
+	data(t, rw.answer(cl.players[2], sq, rw.wrongID(3), uuid.NewString()), http.StatusCreated)
+	check(phase{name: "tiebreak answering", playKey: "tiebreak_answering", playList: "play", dispKey: "tiebreak_answering", cur: 3, inQuestion: true})
+	g.act("reveal", nil)
+	check(phase{name: "tiebreak revealed", playKey: "tiebreak_revealed", playList: "play", dispKey: "tiebreak_revealed", cur: 3, inQuestion: true, revealed: true})
+	g.act("end_stage", nil)
+	check(phase{name: "stage_results (çözüldü)", playKey: "stage_results", playList: "play", dispKey: "stage_results", cur: -1})
+}
+
 // runPlayersOffFlow players_enabled=false (host modu) akışı ve abort.
 func runPlayersOffFlow(t *testing.T, rw *rich, cl leakClients, check func(phase)) {
 	t.Helper()
@@ -390,6 +423,14 @@ func TestLeakAllowlistAndValues(t *testing.T) {
 	cl2 := rw2.clients()
 	lc2 := newChecker(rw2, cl2)
 	runPlayersOffFlow(t, rw2, cl2, lc2.check)
+
+	rw3 := buildRich(t, worldCfg{tiebreak: true})
+	cl3 := rw3.clients()
+	lc3 := newChecker(rw3, cl3)
+	runTiebreakLeakFlow(t, rw3, cl3, lc3.check)
+	for _, s := range []string{"stage_results_tie", "tiebreak_question_shown", "tiebreak_answering", "tiebreak_revealed"} {
+		lc.seenPlay[s], lc.seenDisp[s] = lc3.seenPlay[s], lc3.seenDisp[s]
+	}
 
 	// PC §5.3 L1: her durum (ve players_enabled=false) gerçekten üretildi ve karşılaştırıldı.
 	for _, s := range append([]string{"no_session"}, leakStates...) {

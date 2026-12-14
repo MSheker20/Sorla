@@ -6,6 +6,7 @@ import (
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -343,13 +344,15 @@ func toMap(rows []teamSum) map[uuid.UUID]int {
 }
 
 // StageTotals grup toplamlarını PC §6.5 formülüyle tek sorguda hesaplar: etap bazlı
-// carry_in (ve onların geri alınması) + verilen oturumun olayları.
+// carry_in (ve onların geri alınması) + verilen oturumun olayları. Eşitlik turu sorusuna bağlı
+// olaylar toplama girmez (PC §3.14).
 func (r *Repo) StageTotals(stageID, sessionID uuid.UUID) (map[uuid.UUID]int, error) {
 	var rows []teamSum
 	err := r.db.Raw(`SELECT e.team_id, SUM(e.delta)::int AS n
 FROM score_events e
 LEFT JOIN score_events o ON o.id = e.reverses_event_id
-WHERE e.stage_id = ?
+LEFT JOIN session_questions sq ON sq.id = e.sq_id
+WHERE e.stage_id = ? AND sq.tiebreak_team_ids IS NULL
   AND (e.kind = 'carry_in' OR (e.kind = 'reversal' AND o.kind = 'carry_in') OR e.session_id = ?)
 GROUP BY e.team_id`, stageID, sessionID).Scan(&rows).Error
 	if err != nil {
@@ -365,12 +368,25 @@ func (r *Repo) CorrectCounts(sessionID uuid.UUID) (map[uuid.UUID]int, error) {
 	err := r.db.Raw(`SELECT a.team_id, COUNT(*)::int AS n
 FROM answers a JOIN session_questions sq ON sq.id = a.sq_id
 LEFT JOIN game_options o ON o.id = a.option_id
-WHERE sq.session_id = ? AND sq.status = 'revealed' AND a.voided_at IS NULL
+WHERE sq.session_id = ? AND sq.status = 'revealed' AND a.voided_at IS NULL AND sq.tiebreak_team_ids IS NULL
   AND (o.is_correct OR (a.numeric_value IS NOT NULL AND (SELECT COALESCE(SUM(e.delta), 0) FROM score_events e
     WHERE e.sq_id = sq.id AND e.team_id = a.team_id AND e.kind IN ('answer', 'reversal')) > 0))
 GROUP BY a.team_id`, sessionID).Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("correct counts: %w", err)
+	}
+	return toMap(rows), nil
+}
+
+// TiebreakTotals oturumun eşitlik turu sorularına bağlı olayların grup toplamlarıdır (PC §6.6 3. anahtar).
+func (r *Repo) TiebreakTotals(sessionID uuid.UUID) (map[uuid.UUID]int, error) {
+	var rows []teamSum
+	err := r.db.Raw(`SELECT e.team_id, SUM(e.delta)::int AS n
+FROM score_events e JOIN session_questions sq ON sq.id = e.sq_id
+WHERE sq.session_id = ? AND sq.tiebreak_team_ids IS NOT NULL
+GROUP BY e.team_id`, sessionID).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("tiebreak totals: %w", err)
 	}
 	return toMap(rows), nil
 }
@@ -509,6 +525,42 @@ func (r *Repo) ListGameQuestions(stageID uuid.UUID) ([]models.GameQuestion, erro
 		return nil, fmt.Errorf("list game questions: %w", err)
 	}
 	return out, nil
+}
+
+// NextPoolQuestion oyunun eşitlik havuzundan, oyunun hiçbir oturumunda gösterilmemiş ilk soruyu
+// döner (PC §3.8); yoksa ErrNotFound.
+func (r *Repo) NextPoolQuestion(gameID uuid.UUID) (*models.GameQuestion, error) {
+	var q models.GameQuestion
+	if err := r.poolQuery(gameID).Order("position").Take(&q).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &q, nil
+}
+
+// CountTiebreakSQs oturumdaki eşitlik turu sorusu sayısıdır (tur numarası).
+func (r *Repo) CountTiebreakSQs(sessionID uuid.UUID) (int64, error) {
+	var n int64
+	err := r.db.Model(&models.SessionQuestion{}).Where("session_id = ? AND tiebreak_team_ids IS NOT NULL", sessionID).Count(&n).Error
+	return n, err
+}
+
+// PoolLeft kullanılmamış havuz sorusu sayısıdır.
+func (r *Repo) PoolLeft(gameID uuid.UUID) (int64, error) {
+	var n int64
+	err := r.poolQuery(gameID).Count(&n).Error
+	return n, err
+}
+
+// HasPool oyunun eşitlik havuzu olup olmadığını döner.
+func (r *Repo) HasPool(gameID uuid.UUID) (bool, error) {
+	var n int64
+	err := r.db.Model(&models.GameQuestion{}).Where("game_id = ? AND stage_id IS NULL", gameID).Limit(1).Count(&n).Error
+	return n > 0, err
+}
+
+func (r *Repo) poolQuery(gameID uuid.UUID) *gorm.DB {
+	return r.db.Model(&models.GameQuestion{}).Where(`game_id = ? AND stage_id IS NULL AND NOT EXISTS (
+  SELECT 1 FROM session_questions sq WHERE sq.game_question_id = game_questions.id)`, gameID)
 }
 
 // CountGameQuestions etaptaki soru sayısını döner.

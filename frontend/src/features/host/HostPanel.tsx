@@ -133,7 +133,9 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
         <h1 className="min-w-0 flex-1 basis-40 truncate text-lg font-bold">{title !== '' ? title : t('title')}</h1>
         {live_ && state?.question !== undefined && (
           <span className="font-mono text-sm text-ink-muted">
-            {t('question.ordinal', { n: state.question.ordinal, total: state.question.total })}
+            {state.question.tiebreak_team_ids != null
+              ? t('question.tiebreak')
+              : t('question.ordinal', { n: state.question.ordinal, total: state.question.total })}
           </span>
         )}
         {state !== undefined && (

@@ -1149,3 +1149,33 @@ func TestTwoControllersRace(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, models.StatusAnswering, hv.Session.Status)
 }
+
+// Eşitlik havuzu (PC §3.8): yarışmanın eşitlik quiz'i oyun açılışında etapsız kopyalanır; etap
+// soruları ve slayt bağları etkilenmez. Quiz hem etapta hem havuzda kullanılabilir.
+func TestOpenGameCopiesTiebreakPool(t *testing.T) {
+	se := newStudioEnv(t, 3, 3)
+	ctx := se.ctx
+	r := testStore.Repo(ctx)
+	tb := se.quiz
+	_, err := se.studio.PatchCompetition(ctx, se.competition, CompetitionInput{TiebreakQuizID: Opt[*uuid.UUID]{Set: true, Val: &tb}})
+	require.NoError(t, err)
+	res := se.open(OpenGameInput{})
+	stages, err := r.ListStages(res.Game.ID)
+	require.NoError(t, err)
+	staged, err := r.ListGameQuestions(stages[0].ID)
+	require.NoError(t, err)
+	assert.Len(t, staged, 3, "havuz etap sorusu sayılmaz")
+
+	var pool []models.GameQuestion
+	require.NoError(t, testStore.DB().Where("game_id = ? AND stage_id IS NULL", res.Game.ID).Order("position").Find(&pool).Error)
+	require.Len(t, pool, len(se.qs))
+	for i, gq := range pool {
+		assert.Equal(t, int16(i), gq.Position)
+		require.NotNil(t, gq.SourceQuestionID)
+		assert.Equal(t, se.qs[i].Question.ID, *gq.SourceQuestionID)
+		assert.NotEqual(t, staged[i].ID, gq.ID)
+		opts, err := r.ListGameOptions(gq.ID)
+		require.NoError(t, err)
+		assert.Len(t, opts, len(se.qs[i].Options))
+	}
+}

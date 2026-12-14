@@ -15,6 +15,7 @@ type RankRow struct {
 	Position    int16 // StageTeam.position (grup numarası = position + 1)
 	Total       int
 	Correct     int
+	Tiebreak    int // eşitlik turu puanı (PC §6.6 3. anahtar)
 	Rank        int
 }
 
@@ -38,10 +39,11 @@ type RankInput struct {
 	Position    int16
 	Total       int
 	Correct     int
+	Tiebreak    int
 }
 
 // Rank PC §6.6 sıralamasını hesaplar: toplam puan ↓, doğru sayısı ↓; eşitler aynı sırayı alır
-// (1, 2, 2, 4). advanceCount verilmişse kesme noktasındaki eşitliği bildirir. Hız eşitlik
+// (1, 2, 2, 4); üçüncü anahtar eşitlik turu puanıdır. advanceCount verilmişse kesme noktasındaki eşitliği bildirir. Hız eşitlik
 // bozucu değildir (AÇIK SORU: S08). Saf fonksiyondur.
 func Rank(rows []RankInput, advanceCount *int16) StageResults {
 	sorted := make([]RankInput, len(rows))
@@ -54,16 +56,19 @@ func Rank(rows []RankInput, advanceCount *int16) StageResults {
 		if a.Correct != b.Correct {
 			return a.Correct > b.Correct
 		}
+		if a.Tiebreak != b.Tiebreak {
+			return a.Tiebreak > b.Tiebreak
+		}
 		return a.Position < b.Position // yalnızca belirli çıktı için; sırayı etkilemez
 	})
 	out := StageResults{Ranking: make([]RankRow, len(sorted))}
 	for i, r := range sorted {
 		rank := i + 1
-		if i > 0 && r.Total == sorted[i-1].Total && r.Correct == sorted[i-1].Correct {
+		if i > 0 && r.Total == sorted[i-1].Total && r.Correct == sorted[i-1].Correct && r.Tiebreak == sorted[i-1].Tiebreak {
 			rank = out.Ranking[i-1].Rank
 		}
 		out.Ranking[i] = RankRow{TeamID: r.TeamID, StageTeamID: r.StageTeamID, Position: r.Position,
-			Total: r.Total, Correct: r.Correct, Rank: rank}
+			Total: r.Total, Correct: r.Correct, Tiebreak: r.Tiebreak, Rank: rank}
 	}
 	if advanceCount == nil {
 		return out
@@ -102,13 +107,17 @@ func computeResults(r *repository.Repo, s *models.GameSession, stage *models.Gam
 	if err != nil {
 		return nil, err
 	}
+	tiebreak, err := r.TiebreakTotals(s.ID)
+	if err != nil {
+		return nil, err
+	}
 	rows := make([]RankInput, 0, len(sts))
 	for _, st := range sts {
 		if st.Status == models.StageTeamWithdrawn {
 			continue
 		}
 		rows = append(rows, RankInput{TeamID: st.TeamID, StageTeamID: st.ID, Position: st.Position,
-			Total: totals[st.TeamID], Correct: correct[st.TeamID]})
+			Total: totals[st.TeamID], Correct: correct[st.TeamID], Tiebreak: tiebreak[st.TeamID]})
 	}
 	res := Rank(rows, stage.AdvanceCount)
 	return &res, nil

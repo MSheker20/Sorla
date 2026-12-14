@@ -108,6 +108,7 @@ type DisplayState struct {
 	Slide        *DisplaySlide    `json:"slide,omitempty"`
 	Teams        []DisplayTeam    `json:"teams"`
 	OptionCounts map[string]int   `json:"option_counts,omitempty"`
+	Tie          *Tie             `json:"tie,omitempty"`
 	Theme        *Theme           `json:"theme,omitempty"`
 }
 
@@ -146,6 +147,7 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 		st.Stage = &DisplayStage{Name: fromResolved(sg.Name), Ordinal: sg.Ordinal, StageCount: sg.StageCount,
 			AdvanceCount: sg.AdvanceCount, CarryIn: sg.CarryIn, IsLast: sg.IsLast, TiePending: sg.TiePending}
 	}
+	st.Tie = newTie(v.Tie)
 
 	revealed := v.Status == models.StatusRevealed
 	answeredStates := revealed || v.Status == models.StatusAnswering || v.Status == models.StatusPaused || v.Status == models.StatusLocked

@@ -18,7 +18,10 @@ type gamePlan struct {
 	options   map[uuid.UUID][]models.Option
 	slides    [][]models.QuizSlide
 	teams     []models.CompetitionTeam
-	report    Readiness
+	// pool eşitlik havuzu (PC §3.8): yarışmanın eşitlik quiz'inin soruları, oyun dillerine çözülmüş.
+	pool        []models.Question
+	poolOptions map[uuid.UUID][]models.Option
+	report      Readiness
 }
 
 func quickPlan(r *repository.Repo, q *models.Quiz) (*gamePlan, error) {
@@ -72,7 +75,11 @@ func competitionPlan(r *repository.Repo, c *models.Competition, lock bool) (*gam
 	for i, s := range stages {
 		ids[i] = s.QuizID
 	}
-	quizzes, err := r.StageQuizzes(c.OwnerID, ids, lock)
+	lockIDs := ids
+	if c.TiebreakQuizID != nil {
+		lockIDs = append(slices.Clone(ids), *c.TiebreakQuizID) // aynı kimlik sorguda tekrar etmez (IN)
+	}
+	quizzes, err := r.StageQuizzes(c.OwnerID, lockIDs, lock)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +87,7 @@ func competitionPlan(r *repository.Repo, c *models.Competition, lock bool) (*gam
 	for _, q := range quizzes {
 		sources[q.ID] = q
 	}
-	for _, id := range ids {
+	for _, id := range lockIDs {
 		if _, ok := sources[id]; !ok {
 			return nil, ErrNotFound
 		}
@@ -119,6 +126,11 @@ func competitionPlan(r *repository.Repo, c *models.Competition, lock bool) (*gam
 		return nil, err
 	}
 	p.sliceStages(stages, sources, remaining, slides)
+	if c.TiebreakQuizID != nil {
+		if err := p.loadPool(r, sources[*c.TiebreakQuizID]); err != nil {
+			return nil, err
+		}
+	}
 	p.report.Ready = len(p.report.Problems) == 0
 	return p, nil
 }
@@ -178,6 +190,26 @@ func (p *gamePlan) sliceStages(stages []models.CompetitionStage, sources map[uui
 	}
 }
 
+// loadPool eşitlik quiz'inin sorularını ayrı bir şık haritasıyla yükler (quiz bir etapta da
+// kullanılıyor olabilir). Eksik varsayılan metin quiz'e bağlı sorun olarak bildirilir.
+func (p *gamePlan) loadPool(r *repository.Repo, q models.Quiz) error {
+	content, err := loadQuizContent(r, q.ID)
+	if err != nil {
+		return err
+	}
+	p.pool, p.poolOptions = content.questions, content.options
+	for i := range p.pool {
+		item := &p.pool[i]
+		item.Text = p.text("quiz", q.ID, q.DefaultLocale, item.Text, true)
+		item.Passage = p.text("quiz", q.ID, q.DefaultLocale, item.Passage, false)
+		item.Explanation = p.text("quiz", q.ID, q.DefaultLocale, item.Explanation, false)
+		for k, opt := range p.poolOptions[item.ID] {
+			p.poolOptions[item.ID][k].Text = p.text("quiz", q.ID, q.DefaultLocale, opt.Text, true)
+		}
+	}
+	return nil
+}
+
 func (p *gamePlan) problem(code, kind string, id uuid.UUID) {
 	item := ReadinessItem{Code: code, RefType: kind, RefID: id}
 	if !slices.Contains(p.report.Problems, item) {
@@ -187,18 +219,22 @@ func (p *gamePlan) problem(code, kind string, id uuid.UUID) {
 
 // stageText kaynak metni değiştirmeden yalnızca oyun dillerini kopyalar.
 func (p *gamePlan) stageText(stage uuid.UUID, def string, src models.LocalizedText, required bool) models.LocalizedText {
+	return p.text("stage", stage, def, src, required)
+}
+
+func (p *gamePlan) text(kind string, ref uuid.UUID, def string, src models.LocalizedText, required bool) models.LocalizedText {
 	if !required && len(src) == 0 {
 		return nil
 	}
 	if strings.TrimSpace(src[def]) == "" {
-		p.problem(ProblemMissingDefaultText, "stage", stage)
+		p.problem(ProblemMissingDefaultText, kind, ref)
 		return nil
 	}
 	out := models.LocalizedText{}
 	for _, locale := range p.game.ContentLocales {
 		out[locale] = src[locale]
 		if strings.TrimSpace(src[locale]) == "" {
-			warning := ReadinessItem{Code: WarningMissingTranslation, RefType: "stage", RefID: stage, Locale: locale}
+			warning := ReadinessItem{Code: WarningMissingTranslation, RefType: kind, RefID: ref, Locale: locale}
 			if !slices.Contains(p.report.Warnings, warning) {
 				p.report.Warnings = append(p.report.Warnings, warning)
 			}

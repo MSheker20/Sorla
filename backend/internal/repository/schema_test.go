@@ -76,7 +76,7 @@ func newFixture(t *testing.T) *fixture {
 	require.NoError(t, testDB.Create(&f.stage).Error)
 	f.team = models.GameTeam{GameID: f.game.ID, Name: models.LocalizedText{"tr": "A"}, Color: "team-1", Shape: "circle"}
 	require.NoError(t, testDB.Create(&f.team).Error)
-	f.q = models.GameQuestion{GameID: f.game.ID, StageID: f.stage.ID, Position: 0, Text: models.LocalizedText{"tr": "Soru?"}}
+	f.q = models.GameQuestion{GameID: f.game.ID, StageID: &f.stage.ID, Position: 0, Text: models.LocalizedText{"tr": "Soru?"}}
 	require.NoError(t, testDB.Create(&f.q).Error)
 	for i := 0; i < 2; i++ {
 		o := models.GameOption{GameQuestionID: f.q.ID, Position: int16(i), Text: models.LocalizedText{"tr": fmt.Sprintf("Ş%d", i)}, IsCorrect: i == 0}

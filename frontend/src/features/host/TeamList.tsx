@@ -45,6 +45,9 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
       await queryClient.invalidateQueries({ queryKey: liveKeys.host() })
     })
   }
+  // Eşitlik turunda yalnız eşit küme cevap verir; diğerleri izler (PC §4.7).
+  const tieSet = session?.status === 'stage_results' ? null : (question?.tiebreak_team_ids ?? null)
+  const watching = (id: string): boolean => tieSet !== null && !tieSet.includes(id)
   const answered = state.teams.filter((tm) => tm.answer !== null).length
   const editable = session !== null && question !== undefined && canEditAnswers(session.status)
 
@@ -60,7 +63,7 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
       const picked = state.teams.find((x) => x.id === selectedId)
       if (idx !== null) {
         const tm = state.teams[idx]
-        if (tm === undefined) return
+        if (tm === undefined || question.tiebreak_team_ids?.includes(tm.id) === false) return
         e.preventDefault()
         setSelectedId(tm.id)
         return
@@ -107,12 +110,13 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
           const playersOnly = question?.answer_mode === 'players'
           const canNew = !hasAnswer && !playersOnly
           const withdrawn = team.status === 'withdrawn'
-          const canEdit = editable && connected && !withdrawn && (hasAnswer || canNew)
+          const outside = watching(team.id)
+          const canEdit = editable && connected && !withdrawn && !outside && (hasAnswer || canNew)
           return (
             <li
               key={team.id}
               aria-current={selectedId === team.id ? 'true' : undefined}
-              className={`rounded-1 border-(length:--bw-1) px-3 py-1 ${selectedId === team.id ? 'border-ink bg-paper-2' : 'border-line'} ${withdrawn ? 'opacity-60' : ''}`}
+              className={`rounded-1 border-(length:--bw-1) px-3 py-1 ${selectedId === team.id ? 'border-ink bg-paper-2' : 'border-line'} ${withdrawn || outside ? 'opacity-60' : ''}`}
             >
               <div className="flex min-h-[2.75rem] flex-wrap items-center gap-3">
                 <TeamBadge
@@ -131,6 +135,7 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
                   </span>
                 )}
                 {withdrawn && <span className="shrink-0 text-xs font-bold uppercase text-ink-muted">{t('teams.withdrawn')}</span>}
+                {outside && !withdrawn && <span className="shrink-0 text-xs font-bold uppercase text-ink-muted">{t('teams.watching')}</span>}
                 <span className="w-12 shrink-0 text-right font-mono font-bold tabular-nums">{team.total}</span>
                 {removable && !withdrawn && (
                   <ConfirmRemove
@@ -143,7 +148,7 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
                     }}
                   />
                 )}
-                {editable && !withdrawn && (
+                {editable && !withdrawn && !outside && (
                   <button
                     type="button"
                     className={`${btnSecondary} px-2`}
@@ -192,7 +197,7 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
       )}
       {question !== undefined && (
         <p className="font-mono text-sm text-ink-muted">
-          {t('teams.answer_count', { answered, total: state.teams.length })}
+          {t('teams.answer_count', { answered, total: tieSet?.length ?? state.teams.length })}
         </p>
       )}
     </section>

@@ -73,7 +73,8 @@
     "not_final": "Standings are not final yet.",
     "finished_title": "Stage result",
     "name": "Stage: {{name}}",
-    "competition_finished": "Competition complete"
+    "competition_finished": "Competition complete",
+    "tie_pending": "There is a tie. The host may start a tiebreak round."
   },
   "aborted": {
     "title": "Session ended"
@@ -109,5 +110,10 @@
     "submit": "Send",
     "invalid": "Enter a valid number.",
     "submitted": "Your estimate: {{value}} · locked"
+  },
+  "tiebreak": {
+    "watching": "Tiebreak round {{round}}: you are watching this round",
+    "watching_hint": "Only the tied teams answer. Follow the question on the screen.",
+    "round": "Tiebreak round {{round}}"
   }
 }

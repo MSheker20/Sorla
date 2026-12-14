@@ -21,6 +21,19 @@ describe('availableControls (PC §4.3)', () => {
     expect(ids('stage_results')).toEqual(['finalize', 'reopen_stage', 'abort'])
   })
 
+  it('eşitlik turu (PC §4.3): havuz varsa start_tiebreak birincil, tur oynandıysa reopen_stage yok, tur sorusundan yalnız sonuçlara', () => {
+    const tied = (tiebreak: { rounds_played: number; questions_left: number } | null) =>
+      availableControls(
+        makeState('stage_results', { results: { ranking: [], tie: { rank: 2, team_ids: ['a', 'b'], slots: 1 }, tiebreak } }),
+      ).map((c) => `${c.id}${c.primary ? '*' : ''}`)
+    expect(tied({ rounds_played: 0, questions_left: 2 })).toEqual(['start_tiebreak*', 'finalize', 'reopen_stage', 'abort'])
+    expect(tied({ rounds_played: 1, questions_left: 0 })).toEqual(['finalize*', 'abort'])
+    expect(tied(null)).toEqual(['finalize*', 'reopen_stage', 'abort'])
+    const round = makeState('revealed')
+    if (round.question) round.question.tiebreak_team_ids = ['a', 'b']
+    expect(availableControls(round).map((c) => c.id)).toEqual(['end_stage', 'abort'])
+  })
+
   it('sonraki soru yoksa show_question sunulmaz ve etabı bitir birincil olur', () => {
     expect(ids('scoreboard', false)).toEqual(['end_stage', 'abort'])
     expect(ids('revealed', false)).not.toContain('show_question')

@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -142,12 +143,32 @@ type PublicView struct {
 	// Slide yalnız display'de ve slide_shown iken dolar (play ara slayt içeriği almaz).
 	Slide     *SlideView `json:"slide,omitempty"`
 	Standings []Standing `json:"standings"`
+	// Tie eşit küme (PC §5.1): eşitlik sorusunda ve eşitlik bekleyen stage_results'ta dolu.
+	Tie *PublicTie `json:"tie,omitempty"`
 }
 
 // questionStates sorunun içeriğinin görünür olduğu durumlar (play/display).
 var questionStates = []string{models.StatusQuestionShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}
 
+// PublicTie display ve play'e açık eşit küme; Round oynanmış/oynanan eşitlik turu sayısıdır.
+type PublicTie struct {
+	TeamIDs []uuid.UUID `json:"team_ids"`
+	Round   int         `json:"round"`
+}
+
 // revealVisible doğru cevabın play/display'e açılabileceği TEK kapıdır.
+func parseUUIDs(in models.StringArray) ([]uuid.UUID, error) {
+	out := make([]uuid.UUID, len(in))
+	for i, s := range in {
+		id, err := uuid.Parse(s)
+		if err != nil {
+			return nil, fmt.Errorf("parse tiebreak team id: %w", err)
+		}
+		out[i] = id
+	}
+	return out, nil
+}
+
 func revealVisible(s *models.GameSession, sq *models.SessionQuestion) bool {
 	return s.Status == models.StatusRevealed && sq != nil && sq.Status == models.SQRevealed && sq.RevealedAt != nil
 }
@@ -264,6 +285,21 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		}
 		v.Ordinal = sq.Ordinal
 	}
+	tiebreakSQ := sq != nil && sq.TiebreakTeamIDs != nil && contains(questionStates, s.Status)
+	if tiebreakSQ || (s.Status == models.StatusStageResults && res.Tie != nil) {
+		rounds, err := r.CountTiebreakSQs(s.ID)
+		if err != nil {
+			return nil, err
+		}
+		v.Tie = &PublicTie{Round: int(rounds)}
+		if tiebreakSQ {
+			if v.Tie.TeamIDs, err = parseUUIDs(sq.TiebreakTeamIDs); err != nil {
+				return nil, err
+			}
+		} else {
+			v.Tie.TeamIDs = res.Tie.TeamIDs
+		}
+	}
 	if sq == nil || !contains(questionStates, s.Status) || sq.Status == models.SQSkipped || sq.Status == models.SQVoided {
 		if req.Audience == AudienceDisplay && s.Status == models.StatusSlideShown && s.CurrentSlideID != nil {
 			sl, err := r.FindGameSlide(*s.CurrentSlideID)
@@ -303,7 +339,8 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 				v.OwnAnswer = own
 			}
 		}
-		v.PlayerMayAnswer = s.Status == models.StatusAnswering && s.PlayersEnabled && sq.AnswerMode != models.ModeHost && v.OwnAnswer == nil
+		v.PlayerMayAnswer = s.Status == models.StatusAnswering && s.PlayersEnabled && sq.AnswerMode != models.ModeHost && v.OwnAnswer == nil &&
+			(sq.TiebreakTeamIDs == nil || sq.TiebreakTeamIDs.Contains(req.TeamID.String()))
 		if revealed {
 			deltas, err := r.QuestionDeltas(sq.ID)
 			if err != nil {
@@ -417,6 +454,7 @@ type HostQuestion struct {
 	CorrectOptionID      *uuid.UUID
 	CorrectValue         *float64
 	ExtensionSecondsUsed int
+	TiebreakTeamIDs      []uuid.UUID // eşitlik turu sorusunda eşit küme; normal soruda nil
 }
 
 // HostNextQuestion sıradaki sorunun önizlemesi (metin + doğru şık).
@@ -453,6 +491,14 @@ type HostView struct {
 	Teams        []HostTeamRow
 	OptionCounts map[uuid.UUID]int
 	Results      *StageResults
+	// Tiebreak oyunun eşitlik havuzu varsa ve sonuç ekranındaysa dolu (PC §8.9 results.tiebreak).
+	Tiebreak *TiebreakInfo
+}
+
+// TiebreakInfo eşitlik havuzunun durumu.
+type TiebreakInfo struct {
+	RoundsPlayed  int
+	QuestionsLeft int
 }
 
 // HostState host görünümünü üretir.
@@ -488,6 +534,9 @@ func (g *Game) HostState(ctx context.Context, sessionID uuid.UUID) (*HostView, e
 	}
 	if s.Status == models.StatusStageResults || s.Status == models.StatusFinished {
 		v.Results = res
+		if v.Tiebreak, err = tiebreakInfo(r, s); err != nil {
+			return nil, err
+		}
 	}
 	byTeam := map[uuid.UUID]RankRow{}
 	for _, row := range res.Ranking {
@@ -535,7 +584,12 @@ func (g *Game) HostState(ctx context.Context, sessionID uuid.UUID) (*HostView, e
 			v.NextSlide = slideView(next, false)
 		}
 	}
-	if v.NextQuestion, err = nextQuestion(r, s); err != nil {
+	if s.Status == models.StatusStageResults && res.Tie != nil && v.Tiebreak != nil && v.Tiebreak.QuestionsLeft > 0 {
+		v.NextQuestion, err = nextPoolQuestion(r, s.GameID) // §5.1: yalnız eşitlik varken sıradaki havuz sorusu
+	} else {
+		v.NextQuestion, err = nextQuestion(r, s)
+	}
+	if err != nil {
 		return nil, err
 	}
 	sts, err := r.ListStageTeams(s.StageID)
@@ -570,7 +624,36 @@ func hostQuestion(r *repository.Repo, s *models.GameSession, sq *models.SessionQ
 	for _, o := range opts {
 		hq.Options = append(hq.Options, HostOption{ID: o.ID, Position: o.Position, Text: o.Text, IsCorrect: o.IsCorrect})
 	}
+	if sq.TiebreakTeamIDs != nil {
+		if hq.TiebreakTeamIDs, err = parseUUIDs(sq.TiebreakTeamIDs); err != nil {
+			return nil, err
+		}
+	}
 	return hq, nil
+}
+
+func tiebreakInfo(r *repository.Repo, s *models.GameSession) (*TiebreakInfo, error) {
+	has, err := r.HasPool(s.GameID)
+	if err != nil || !has {
+		return nil, err
+	}
+	left, err := r.PoolLeft(s.GameID)
+	if err != nil {
+		return nil, err
+	}
+	rounds, err := r.CountTiebreakSQs(s.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &TiebreakInfo{RoundsPlayed: int(rounds), QuestionsLeft: int(left)}, nil
+}
+
+func nextPoolQuestion(r *repository.Repo, gameID uuid.UUID) (*HostNextQuestion, error) {
+	q, err := r.NextPoolQuestion(gameID)
+	if err != nil {
+		return nil, err
+	}
+	return previewOf(r, q)
 }
 
 // nextQuestion show_question'ın parametresiz seçeceği soruyu önizler.
@@ -608,6 +691,10 @@ func nextQuestion(r *repository.Repo, s *models.GameSession) (*HostNextQuestion,
 	if pick == nil {
 		return nil, nil
 	}
+	return previewOf(r, pick)
+}
+
+func previewOf(r *repository.Repo, pick *models.GameQuestion) (*HostNextQuestion, error) {
 	opts, err := r.ListGameOptions(pick.ID)
 	if err != nil {
 		return nil, err

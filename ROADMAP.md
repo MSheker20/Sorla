@@ -315,7 +315,12 @@ flowchart LR
 - [x] A: yarışma şeması (0009), CRUD ve etap uçları
 - [x] B: grupların taşınması (0010 + veri göçü), yarışma oyunu açılışı, quiz sadeleşmesi, sahiplik/medya/tema denetimleri
 - [x] C: stüdyo Yarışmalar menüsü ve düzenleyicisi; quiz "Oyna" sadeleşmesi; çeviriler; e2e
-- [ ] D: eşitlik (TIEBREAK.md), ayrı PR
+- [ ] D: eşitlik (TIEBREAK.md), ayrı PR; şartname PC §6.6 ve bağlı bölümler
+  - [x] D0: şartname ve karar notu
+  - [x] D1: şema (0012: `game_questions.stage_id` NULL + havuz kısmi UNIQUE, `session_questions.tiebreak_team_ids`); yarışma oyunu açılışında havuz kopyası; medya/kullanım denetimleri havuzu kapsar
+  - [x] D2: sıralama (eşitlik olayları toplamdan ayrı, 3. anahtar), `start_tiebreak`, tur içi geçiş kısıtları, `skip`→`stage_results`, `reopen_stage` 409 `tiebreak_started`, cevap kabulünde `not_in_tiebreak`; state DTO'ları (`tie`, `tiebreak_team_ids`, `results.tiebreak`, `tiebreak_points`); CSV/JSON sonuç sütunu
+  - [x] D3: sızıntı testleri (L1 `tie`, L3 havuz, L3b, L6)
+  - [x] D4: host eşitlik paneli ve tur akışı, display "Eşitlik turu N", play izleyici ekranı, stüdyoda yarışma Genel'de eşitlik quiz'i seçimi; çeviriler, sürüm notu, e2e
 
 **Kabul kriterleri**
 - [x] Mevcut hazır gruplar ve kart kodları göçten sonra çalışır (göç testi)
@@ -359,7 +364,7 @@ flowchart LR
 | **Host yetkisi ve oyun PIN'i** | — | **KARARLI (Faz 4.5):** host PIN'i yoktur; host oturumu admin girişinden ya da tek kullanımlık telefon eşleştirme biletinden türetilir (PC "Host oturumu, telefon eşleştirme ve display biletleri"). Oyun PIN'i 6 hane, `crypto/rand`, açık oyunlar arasında benzersiz; IP başına hız sınırı ve kilit (PC "Grup kodu ve oyun PIN'i", "Hız sınırlama") |
 | **SSE yeniden bağlanma** | — | **KARARLI:** bağlanınca tam durum çekme; `Last-Event-ID` okunmaz, olay geçmişi tutulmaz (PC "Yeniden bağlanma ve kaçırılan olaylar"). Faz 4'te yük ölçümü yalnızca eşikleri ayarlar |
 | **Kesinleşmiş etabı yeniden açma (S06)** | PC varsayılanı: hayır | **Üretim öncesi gözden geçirilecek** açık karar; varsayılan korunur |
-| **Eşitlik bozucu (S08/S09)** | PC varsayılanı: puan → doğru sayısı → host kararı; ayrı eşitlik turu yok | Varsayılan korunur; **Faz 2 eşitlik testlerinden önce teyit edilecek** |
+| **Eşitlik bozucu (S08/S09)** | Puan → doğru sayısı → eşitlik turu puanı → host kararı; hız bozucu değil | S09 karar (2026-12-14, TIEBREAK.md); S08 açık, varsayılan korunur |
 | **Seed ikilisi distroless imajda** | ikinci ikili / ayrı imaj / api alt komutu | Açık; DEPLOY.md Bölüm 14; `api -healthcheck` bayrağı ile birlikte karara bağlanır (ikisi de PC'ye işlenmedi) |
 | **Çok replika** | Tek replika vs LISTEN/NOTIFY | Tek replika (CLAUDE.md); yalnızca Faz 6'da ihtiyaç doğarsa |
 | **Yük sınırı ve oran sınırlama** | Proxy düzeyi (`limit_req`) vs uygulama düzeyi | Giriş, grup kodu ve oyun PIN'i için uygulama düzeyi (Faz 2, Faz 4.5; PC "Hız sınırlama"); Faz 5'te proxy düzeyi genel sınır |

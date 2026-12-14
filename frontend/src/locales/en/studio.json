@@ -716,6 +716,10 @@
     "play_title": "Start the competition",
     "play_teams": "Teams taking part",
     "play_no_teams": "No teams yet; add teams below first.",
-    "play_team_range": "Choose between 2 and {{max}} teams for the first stage."
+    "play_team_range": "Choose between 2 and {{max}} teams for the first stage.",
+    "tiebreak_heading": "Tiebreak questions",
+    "tiebreak_help": "If a stage ends with a tie at the advance cutoff, the host can run one-question tiebreak rounds from this quiz. Questions are copied when a game opens; changes apply only to new games.",
+    "tiebreak_quiz": "Tiebreak quiz",
+    "tiebreak_none": "None (pick the team manually on a tie)"
   }
 }

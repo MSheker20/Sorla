@@ -17,6 +17,7 @@ export type ControlId =
   | 'skip'
   | 'reopen'
   | 'abort'
+  | 'start_tiebreak'
 
 export interface ControlSpec {
   id: ControlId
@@ -45,6 +46,8 @@ export function availableControls(state: HostState): ControlSpec[] {
     case 'locked':
       return [c('reveal', true), c('reopen'), c('skip'), c('abort')]
     case 'revealed':
+      // Eşitlik turu sorusundan yalnız sonuçlara dönülür (PC §4.3).
+      if (inTiebreakRound(state)) return [c('end_stage', true), c('abort')]
       return [
         c('show_scoreboard', true),
         ...(hasSlide ? [c('show_slide')] : []),
@@ -58,11 +61,23 @@ export function availableControls(state: HostState): ControlSpec[] {
       return hasNext
         ? [c('show_question', true), c('end_stage'), c('abort')]
         : [c('end_stage', true), c('abort')]
-    case 'stage_results':
-      return [c('finalize', true), c('reopen_stage'), c('abort')]
+    case 'stage_results': {
+      const results = state.results
+      const canTiebreak = results?.tie != null && (results.tiebreak?.questions_left ?? 0) > 0
+      // Tur oynandıysa etap yeniden açılamaz (tiebreak_started); elle karar her zaman geri düşüştür.
+      const reopen = (results?.tiebreak?.rounds_played ?? 0) > 0 ? [] : [c('reopen_stage')]
+      return canTiebreak
+        ? [c('start_tiebreak', true), c('finalize'), ...reopen, c('abort')]
+        : [c('finalize', true), ...reopen, c('abort')]
+    }
     default:
       return []
   }
+}
+
+/** Geçerli soru eşitlik turu sorusu mu (PC §3.12). */
+export function inTiebreakRound(state: HostState): boolean {
+  return state.question?.tiebreak_team_ids != null
 }
 
 export function isTerminalStatus(status: string): boolean {
@@ -237,6 +252,7 @@ export function displayScreenOf(status: string): DisplayScreenId | null {
 export function screenAfter(id: ControlId): DisplayScreenId | null {
   switch (id) {
     case 'show_question':
+    case 'start_tiebreak':
       return 'question'
     case 'show_slide':
       return 'slide'

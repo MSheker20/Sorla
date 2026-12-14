@@ -332,6 +332,10 @@ func checkTeamAndOption(r *repository.Repo, s *models.GameSession, sq *models.Se
 	if st.Status != models.StageTeamActive {
 		return ErrTeamNotInStage
 	}
+	// Eşitlik turu sorusunda yalnız eşit küme cevap verir (PC §4.7); ret soru bilgisi taşımaz.
+	if sq.TiebreakTeamIDs != nil && !sq.TiebreakTeamIDs.Contains(teamID.String()) {
+		return ErrNotInTiebreak
+	}
 	if noOption {
 		return nil
 	}

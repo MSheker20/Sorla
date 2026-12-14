@@ -119,8 +119,16 @@ export interface PlayState {
   /** Yalnızca revealed. */
   my_delta?: number
   scoreboard: ScoreRow[]
+  /** Eşitlik sorusunda ve eşitlik bekleyen stage_results'ta (PC §5.1). */
+  tie?: PublicTie
   available_locales: Locale[]
   theme?: Theme
+}
+
+/** Display ve play'e açık eşit küme; `round` oynanmış/oynanan eşitlik turu sayısı. */
+export interface PublicTie {
+  team_ids: Uuid[]
+  round: number
 }
 
 export interface PlayAnswerResponse {
@@ -263,6 +271,8 @@ export interface DisplayState {
   teams: DisplayTeam[]
   /** Yalnızca revealed. */
   option_counts?: Record<string, number>
+  /** Eşitlik sorusunda ve eşitlik bekleyen stage_results'ta (PC §5.1). */
+  tie?: PublicTie
   theme?: Theme
 }
 
@@ -321,6 +331,8 @@ export interface HostQuestion {
   correct_option_id: Uuid | null
   correct_value?: number
   extension_seconds_used: number
+  /** Eşitlik turu sorusunda cevap verebilecek eşit küme; normal soruda null (PC §8.9). */
+  tiebreak_team_ids: Uuid[] | null
 }
 
 export interface HostVideo {
@@ -372,6 +384,7 @@ export interface HostRank {
   team_id: Uuid
   total: number
   correct_count: number
+  tiebreak_points: number
   rank: number
 }
 
@@ -381,9 +394,16 @@ export interface HostTie {
   slots: number
 }
 
+/** Eşitlik havuzu durumu; oyunun havuzu yoksa null. */
+export interface HostTiebreak {
+  rounds_played: number
+  questions_left: number
+}
+
 export interface HostResults {
   ranking: HostRank[]
   tie: HostTie | null
+  tiebreak: HostTiebreak | null
 }
 
 /** HostState.game: PIN ve katılım adresi yalnız açık girişte ve oyun açıkken gelir. */

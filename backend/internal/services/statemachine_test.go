@@ -37,6 +37,7 @@ var expectedTable = map[string]struct {
 	ActionEndStage:          {[]string{"revealed", "scoreboard", "slide_shown"}, "stage_results"},
 	ActionReopenStage:       {[]string{"stage_results"}, "scoreboard"},
 	ActionFinalize:          {[]string{"stage_results"}, "finished"},
+	ActionStartTiebreak:     {[]string{"stage_results"}, "question_shown"},
 	ActionAbort:             {[]string{"lobby", "question_shown", "slide_shown", "answering", "paused", "locked", "revealed", "scoreboard", "stage_results"}, "aborted"},
 }
 
@@ -76,6 +77,10 @@ func TestTransitionTable(t *testing.T) {
 					after := e.session()
 					require.Equal(t, before.Version, after.Version, "geçersiz geçiş sürümü değiştirmemeli")
 					require.Equal(t, before.Status, after.Status)
+					return
+				}
+				if action == ActionStartTiebreak {
+					require.ErrorIs(t, err, ErrNoTie, "bu ortamda eşitlik yok; geçerli yol tiebreak_test.go'da")
 					return
 				}
 				require.NoError(t, err)
