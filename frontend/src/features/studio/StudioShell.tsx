@@ -17,13 +17,14 @@ const NAV_ITEM =
 
 const NAV_LINKS = [
   ['quizzes', '/studio/quizzes'],
+  ['competitions', '/studio/competitions'],
   ['themes', '/studio/themes'],
   ['media', '/studio/media'],
   ['account', '/studio/account'],
 ] as const
 
-const NAV_KEYS: Record<string, string> = { KeyQ: '/studio/quizzes', KeyT: '/studio/themes', KeyH: '/studio/account' }
-const NAV_SHORTCUT: Record<string, string> = { quizzes: 'Alt+Q', themes: 'Alt+T', account: 'Alt+H' }
+const NAV_KEYS: Record<string, string> = { KeyQ: '/studio/quizzes', KeyY: '/studio/competitions', KeyT: '/studio/themes', KeyH: '/studio/account' }
+const NAV_SHORTCUT: Record<string, string> = { quizzes: 'Alt+Q', competitions: 'Alt+Y', themes: 'Alt+T', account: 'Alt+H' }
 
 /** Kabuk (DESIGN §5.4): sol kenar menüsü (dar ekranda üstte, yapışkan) + ortalanmış içerik. */
 export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element {

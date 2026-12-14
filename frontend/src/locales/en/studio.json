@@ -11,7 +11,8 @@
     "themes": "Themes",
     "shortcuts_hint": "shortcuts",
     "media": "Media",
-    "quizzes": "Quizzes"
+    "quizzes": "Quizzes",
+    "competitions": "Competitions"
   },
   "login": {
     "title": "Studio sign-in",
@@ -98,16 +99,20 @@
     "warnings_title_one": "{{count}} warning",
     "warnings_title_other": "{{count}} warnings",
     "code": {
-      "not_enough_teams": "Prepared-teams mode needs at least 2 prepared teams.",
+      "not_enough_teams": "At least 2 fixed teams are needed.",
       "missing_default_text": "Text is missing in the default language.",
       "missing_translation": "Missing translation: {{language}}.",
-      "no_questions": "The quiz has no questions."
+      "no_questions": "The quiz has no questions.",
+      "no_stages": "The competition has no stages.",
+      "stage_empty": "No questions are left for this stage."
     },
     "ref": {
       "team": "team",
       "question": "question",
       "option": "option",
-      "quiz": "quiz"
+      "quiz": "quiz",
+      "competition": "competition",
+      "stage": "stage"
     }
   },
   "danger": {
@@ -697,5 +702,43 @@
     "image": "Image",
     "move_up": "Move slide up: {{title}}",
     "move_down": "Move slide down: {{title}}"
+  },
+  "competitions": {
+    "title": "Competitions",
+    "create": "New competition",
+    "back": "← Competitions",
+    "search": "Search competitions",
+    "untitled": "(untitled competition)",
+    "empty_title": "No competitions yet.",
+    "empty_search": "No competitions match your search.",
+    "empty_help": "A competition brings together fixed teams and ordered stages; each stage is a whole quiz or a part of one.",
+    "stages_one": "{{count}} stage",
+    "stages_other": "{{count}} stages",
+    "general": "General",
+    "stages_heading": "Stages",
+    "snapshot_note": "Questions are copied when a game opens; later edits to the quiz do not reach an open game.",
+    "stage_n": "Stage {{n}}",
+    "move_up": "Move stage {{n}} up",
+    "move_down": "Move stage {{n}} down",
+    "remove_stage": "Remove stage {{n}}",
+    "stage_quiz": "Quiz",
+    "stage_quiz_pick": "Choose a quiz…",
+    "stage_count": "Number of questions",
+    "stage_count_rest": "All remaining questions",
+    "stage_takes_one": "This stage takes {{count}} question.",
+    "stage_takes_other": "This stage takes {{count}} questions.",
+    "stage_advance": "Top teams that advance",
+    "stage_advance_all": "Everyone advances",
+    "stage_carry": "Carry points to the next stage",
+    "stage_title_in": "Stage name ({{language}}, quiz name if empty)",
+    "no_stages": "No stages yet.",
+    "add_stage": "Add stage",
+    "save_stages": "Save stages",
+    "err_quiz_required": "Choose a quiz.",
+    "err_count_invalid": "Number of questions must be a whole number of 1 or more.",
+    "err_slice_overflow": "This quiz does not have that many questions left.",
+    "err_stage_empty": "This quiz's questions were used up by earlier stages.",
+    "err_advance_invalid": "Advancing teams must be a whole number of 1 or more.",
+    "delete_title": "Delete competition"
   }
 }
