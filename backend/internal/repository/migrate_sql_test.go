@@ -128,10 +128,9 @@ func TestCompetitionTeamsMigration(t *testing.T) {
 	migrate := func() error { return db.Transaction(func(tx *gorm.DB) error { return tx.Exec(string(sql)).Error }) }
 	var id string
 	require.NoError(t, db.Raw("UPDATE games SET status='open' RETURNING id").Row().Scan(&id))
-	require.ErrorContains(t, migrate(), id)
-	require.NoError(t, db.Exec("UPDATE games SET status='finished'").Error)
-	require.NoError(t, db.Exec(`INSERT INTO games(quiz_id,join_mode,pin,title,content_locales,default_locale,answer_mode,players_enabled,started_at)
- SELECT id,'open','123456',title,content_locales,default_locale,answer_mode,players_enabled,now() FROM quizzes`).Error)
+	// Açık hazır grup oyunu da taşınır (üretim deploy'u buna takılmıştı); quiz başına tek açık oyun olduğundan hızlı oyun bitmiş.
+	require.NoError(t, db.Exec(`INSERT INTO games(quiz_id,join_mode,status,title,content_locales,default_locale,answer_mode,players_enabled,started_at)
+ SELECT id,'open','finished',title,content_locales,default_locale,answer_mode,players_enabled,now() FROM quizzes`).Error)
 	require.NoError(t, migrate())
 	var n int
 	require.NoError(t, db.Raw(`SELECT count(*) FROM competitions c JOIN competition_stages s ON s.competition_id=c.id
@@ -139,6 +138,6 @@ func TestCompetitionTeamsMigration(t *testing.T) {
  JOIN games g ON g.competition_id=c.id JOIN game_teams gt ON gt.game_id=g.id AND gt.competition_team_id=t.id
  JOIN games quick ON quick.quiz_id=q.id AND quick.competition_id IS NULL
  WHERE s.position=0 AND s.question_count IS NULL AND c.owner_id=q.owner_id AND c.title=q.title AND c.description=q.description
- AND NOT c.players_enabled AND t.join_code='ABCDEFGH' AND g.id=? AND g.quiz_id IS NULL AND g.status='finished'`, id).Row().Scan(&n))
+ AND NOT c.players_enabled AND t.join_code='ABCDEFGH' AND g.id=? AND g.quiz_id IS NULL AND g.status='open'`, id).Row().Scan(&n))
 	require.Equal(t, 1, n)
 }

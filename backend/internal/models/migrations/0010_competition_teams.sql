@@ -1,14 +1,6 @@
 LOCK TABLE games, quiz_teams IN ACCESS EXCLUSIVE MODE;
 
-DO $$
-DECLARE open_ids text;
-BEGIN
-  SELECT string_agg(id::text, ', ' ORDER BY id) INTO open_ids
-  FROM games WHERE join_mode = 'teams' AND status = 'open';
-  IF open_ids IS NOT NULL THEN
-    RAISE EXCEPTION 'Finish open team games before migration: %', open_ids;
-  END IF;
-END $$;
+-- Açık hazır grup oyunları da taşınır: sorular oyunda dondurulmuş; quiz başına tek açık oyun, yarışma başına tek açık oyuna denk.
 
 -- Son kartı silinmiş quiz'lerin de bitmiş oyunlarını koru.
 CREATE TEMP TABLE competition_backfill ON COMMIT DROP AS
