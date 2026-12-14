@@ -295,6 +295,16 @@ describe('durum ekranları', () => {
     expect(screen.getByRole('timer')).toHaveTextContent('0:20')
   })
 
+  it('eşitlik turu: eşit kümede olmayan grup şık görmez, izler; eşit grup tur etiketini görür', () => {
+    renderScreen(makeState({ tie: { team_ids: ['t2', 't3'], round: 1 } }))
+    expect(screen.queryByRole('group', { name: 'Answer options' })).not.toBeInTheDocument()
+    expect(screen.getByText('Tiebreak round 1: you are watching this round')).toBeInTheDocument()
+    cleanup()
+    renderScreen(makeState({ tie: { team_ids: ['t1', 't2'], round: 2 } }))
+    expect(optionButtons()).toHaveLength(2)
+    expect(screen.getByText(/Tiebreak round 2/)).toBeInTheDocument()
+  })
+
   it('cevap gönderildi: seçilen şık işaretli, kilitli bant, değiştirme yok', () => {
     renderScreen(
       makeState({

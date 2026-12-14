@@ -40,6 +40,7 @@ export function makeQuestion(over: Partial<HostQuestion> = {}): HostQuestion {
     ],
     correct_option_id: 'opt-b',
     extension_seconds_used: 0,
+    tiebreak_team_ids: null,
     ...over,
   }
 }

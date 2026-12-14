@@ -80,6 +80,7 @@ export default function CompetitionEditorPage(): JSX.Element {
       </div>
       <GeneralSection competition={c} />
       <StagesSection competition={c} stages={stages.data} />
+      <TiebreakSection competition={c} />
       <section aria-labelledby="competition-teams" className={`${panelCls} flex flex-col gap-4`}>
         <h2 id="competition-teams" className={headingCls}>
           {t('competitions.teams_heading')}
@@ -110,6 +111,67 @@ function GeneralSection({ competition: c }: { competition: Competition }): JSX.E
           await qc.invalidateQueries({ queryKey: competitionKeys.all() })
         }}
       />
+    </section>
+  )
+}
+
+/** Eşitlik havuzu (PC §3.14): seçilen quiz'in soruları oyun açılırken eşitlik turu için kopyalanır. */
+function TiebreakSection({ competition: c }: { competition: Competition }): JSX.Element {
+  const { t, i18n } = useTranslation('studio')
+  const qc = useQueryClient()
+  const quizzes = useQuery({ queryKey: [...studioKeys.quizzes(), 'all'], queryFn: listAllQuizzes, retry: false })
+  const [error, setError] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
+  const [pending, setPending] = useState(false)
+
+  const onChange = async (value: string): Promise<void> => {
+    setPending(true)
+    setError(null)
+    setSaved(false)
+    try {
+      const res = await patchCompetition(c.id, { tiebreak_quiz_id: value === '' ? null : value })
+      qc.setQueryData(competitionKeys.detail(c.id), res)
+      setSaved(true)
+    } catch (err) {
+      setError(isApiError(err) ? err.code : 'unknown')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <section aria-labelledby="competition-tiebreak" className={`${panelCls} flex flex-col gap-3`}>
+      <h2 id="competition-tiebreak" className={headingCls}>
+        {t('competitions.tiebreak_heading')}
+      </h2>
+      <p className={helpCls}>{t('competitions.tiebreak_help')}</p>
+      <label htmlFor="competition-tiebreak-quiz" className={labelCls}>
+        {t('competitions.tiebreak_quiz')}
+      </label>
+      <select
+        id="competition-tiebreak-quiz"
+        className={inputCls}
+        value={c.tiebreak_quiz_id ?? ''}
+        disabled={pending || quizzes.isPending}
+        onChange={(e) => {
+          void onChange(e.target.value)
+        }}
+      >
+        <option value="">{t('competitions.tiebreak_none')}</option>
+        {(quizzes.data ?? []).map((q) => (
+          <option key={q.id} value={q.id}>
+            {resolveText(q.title, [i18n.language, 'tr', 'en']) || t('quizzes.untitled')} ({t('quizzes.questions', { count: q.question_count })})
+          </option>
+        ))}
+      </select>
+      <p role="status" className={helpCls}>
+        {saved ? t('detail.saved') : ''}
+      </p>
+      {error !== null && (
+        <p role="alert" className={errorCls}>
+          {errorText(i18n, error)}
+        </p>
+      )}
     </section>
   )
 }

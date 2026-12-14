@@ -58,7 +58,10 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
   const explanation = revealed ? question.explanation?.text : undefined
   const hasPassage = question.passage !== undefined && question.passage.text !== ''
   const closing = isClosing(status, session.remaining_ms)
-  const answeredCount = state.teams.filter((team) => team.answered === true).length
+  // Eşitlik turunda yanıt şeridi yalnız eşit grupları gösterir (PC §5.1 tie).
+  const tieIds = state.tie?.team_ids
+  const stripTeams = tieIds === undefined ? state.teams : state.teams.filter((team) => tieIds.includes(team.id))
+  const answeredCount = stripTeams.filter((team) => team.answered === true).length
   const picks = revealed ? groupByOption(state.teams) : new Map<string, DisplayTeam[]>()
   const counts = revealed ? (state.option_counts ?? {}) : {}
   const totalPicks = Object.values(counts).reduce((sum, n) => sum + n, 0)
@@ -195,7 +198,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
             )}
 
             {!revealed && (
-              <AnswerStrip teams={state.teams} answered={answeredCount} enabled={status !== 'question_shown'} />
+              <AnswerStrip teams={stripTeams} answered={answeredCount} enabled={status !== 'question_shown'} />
             )}
           </div>
         </div>

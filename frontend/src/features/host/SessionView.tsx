@@ -111,6 +111,11 @@ export function SessionView({ state, receivedAt, locales, runner, connected }: S
         <section aria-label={t('status.label')} className={`${panelCls} flex flex-col gap-4 max-lg:order-first`}>
           <div className="flex flex-wrap items-center gap-4">
             <h2 className={headingCls}>{t(`state.${stateKey(session.status)}`)}</h2>
+            {question?.tiebreak_team_ids != null && session.status !== 'stage_results' && (
+              <span className="rounded-1 border-(length:--bw-1) border-warn px-2 font-bold text-warn" data-testid="tiebreak-badge">
+                {t('state.tiebreak_badge')}
+              </span>
+            )}
             {session.status === 'paused' && (
               <span className="rounded-1 border-(length:--bw-1) border-warn px-2 font-bold text-warn">{t('state.paused_badge')}</span>
             )}

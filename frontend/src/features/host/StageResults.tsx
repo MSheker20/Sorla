@@ -20,6 +20,8 @@ export function StageResults({ state, locales, selection, onToggle }: StageResul
   const results = state.results
   if (results === undefined) return null
   const tie = results.tie
+  const tiebreak = results.tiebreak
+  const showTiebreak = (tiebreak?.rounds_played ?? 0) > 0
   const team = (id: string) => state.teams.find((x) => x.id === id)
 
   return (
@@ -33,6 +35,11 @@ export function StageResults({ state, locales, selection, onToggle }: StageResul
               <span className="w-8 shrink-0 font-mono font-bold">{r.rank}</span>
               {tm ? <TeamBadge team={tm} name={pickText(tm.name, locales)} className="min-w-0 flex-1 text-sm" /> : <span className="flex-1">{r.team_id}</span>}
               <span className="shrink-0 font-mono text-sm text-ink-muted">{t('results.correct', { n: r.correct_count })}</span>
+              {showTiebreak && (
+                <span className="shrink-0 font-mono text-sm text-ink-muted" title={t('results.tiebreak_points_hint')}>
+                  {t('results.tiebreak_points', { n: r.tiebreak_points })}
+                </span>
+              )}
               <span className="w-14 shrink-0 text-right font-mono font-bold">{r.total}</span>
             </li>
           )
@@ -58,6 +65,13 @@ export function StageResults({ state, locales, selection, onToggle }: StageResul
             )
           })}
           <p className="text-sm text-ink-muted">{t('results.tie_hint', { selected: selection.length, slots: tie.slots })}</p>
+          <p className="text-sm text-ink-muted" data-testid="tiebreak-note">
+            {tiebreak === null
+              ? t('results.tiebreak_none')
+              : tiebreak.questions_left > 0
+                ? t('results.tiebreak_left', { count: tiebreak.questions_left })
+                : t('results.tiebreak_empty')}
+          </p>
         </fieldset>
       )}
     </section>

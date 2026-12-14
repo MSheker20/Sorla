@@ -23,7 +23,8 @@
     "stage_results": "Etap sonucu",
     "unknown": "Bilinmeyen durum",
     "paused_badge": "DURAKLATILDI",
-    "slide_shown": "Ara slayt"
+    "slide_shown": "Ara slayt",
+    "tiebreak_badge": "Eşitlik turu"
   },
   "controls": {
     "label": "Eylemler",
@@ -44,7 +45,8 @@
     "skip": "Soruyu atla",
     "reopen": "Süreyi yeniden aç (30 sn)",
     "abort": "Oturumu iptal et",
-    "show_slide": "Ara slaytı göster"
+    "show_slide": "Ara slaytı göster",
+    "start_tiebreak": "Eşitlik turu başlat"
   },
   "reasons": {
     "offline": "Bağlantı yokken işlem yapılamaz.",
@@ -79,7 +81,8 @@
     "show_correct": "Doğruyu göster",
     "hide_correct": "Perdele",
     "correct": "Doğru",
-    "correct_value": "Doğru değer"
+    "correct_value": "Doğru değer",
+    "tiebreak": "Eşitlik turu sorusu"
   },
   "answer": {
     "legend": "Cevap şıkkı",
@@ -106,7 +109,8 @@
     "count": "{{count}} / {{max}} grup",
     "select_hint": "1–9, 0: grup seç · A–F: şık işaretle · Delete: cevabı sil",
     "withdrawn": "Çıkarıldı",
-    "remove_confirm_live": "{{name}} oyundan çıkarılsın mı? Puanı silinmez ama sıralamaya girmez; geri alınamaz."
+    "remove_confirm_live": "{{name}} oyundan çıkarılsın mı? Puanı silinmez ama sıralamaya girmez; geri alınamaz.",
+    "watching": "İzliyor"
   },
   "score": {
     "label": "Puanlar",
@@ -151,7 +155,13 @@
     "correct": "{{n}} doğru",
     "tie_one": "Eşitlik (sıra {{rank}}): {{count}} grup ilerler",
     "tie_other": "Eşitlik (sıra {{rank}}): {{count}} grup ilerler",
-    "tie_hint": "Seçilen {{selected}} / {{slots}}"
+    "tie_hint": "Seçilen {{selected}} / {{slots}}",
+    "tiebreak_points": "Eşitlik {{n}}",
+    "tiebreak_points_hint": "Eşitlik turu puanı; toplama girmez, sıralamada doğru sayısından sonra gelir.",
+    "tiebreak_left_one": "Eşitlik turu için {{count}} soru kaldı. Tur başlatın ya da elle seçin.",
+    "tiebreak_left_other": "Eşitlik turu için {{count}} soru kaldı. Tur başlatın ya da elle seçin.",
+    "tiebreak_empty": "Eşitlik soruları bitti; ilerleyen grubu elle seçin.",
+    "tiebreak_none": "Bu yarışmaya eşitlik quiz'i bağlı değil; ilerleyen grubu elle seçin."
   },
   "log": {
     "last": "Son olay: {{action}} {{actor}}"

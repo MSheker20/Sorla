@@ -4,7 +4,8 @@
   "passage": "Passage",
   "top": {
     "question": "Question {{ordinal}} / {{total}}",
-    "stage": "Stage {{ordinal}}/{{count}}"
+    "stage": "Stage {{ordinal}}/{{count}}",
+    "tiebreak": "Tiebreak round {{round}}"
   },
   "answers": {
     "count": "{{answered}} / {{total}} answered",

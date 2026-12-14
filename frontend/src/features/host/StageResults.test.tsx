@@ -37,10 +37,11 @@ describe('StageResults', () => {
   it('sıralamayı verilen sırayla, doğru sayısı ve puanla gösterir; eşitlik yoksa kutu yoktur', () => {
     setup({
       ranking: [
-        { team_id: team2.id, rank: 1, total: 80, correct_count: 8 },
-        { team_id: team1.id, rank: 2, total: 50, correct_count: 5 },
+        { team_id: team2.id, rank: 1, total: 80, correct_count: 8, tiebreak_points: 0 },
+        { team_id: team1.id, rank: 2, total: 50, correct_count: 5, tiebreak_points: 0 },
       ],
       tie: null,
+      tiebreak: null,
     })
     const rows = within(screen.getByRole('list')).getAllByRole('listitem')
     expect(rows).toHaveLength(2)
@@ -56,11 +57,12 @@ describe('StageResults', () => {
     const { onToggle } = setup(
       {
         ranking: [
-          { team_id: team1.id, rank: 1, total: 50, correct_count: 5 },
-          { team_id: team2.id, rank: 1, total: 50, correct_count: 5 },
-          { team_id: team3.id, rank: 3, total: 10, correct_count: 1 },
+          { team_id: team1.id, rank: 1, total: 50, correct_count: 5, tiebreak_points: 0 },
+          { team_id: team2.id, rank: 1, total: 50, correct_count: 5, tiebreak_points: 0 },
+          { team_id: team3.id, rank: 3, total: 10, correct_count: 1, tiebreak_points: 0 },
         ],
         tie: { rank: 1, team_ids: [team1.id, team2.id], slots: 1 },
+        tiebreak: { rounds_played: 0, questions_left: 2 },
       },
       [team2.id],
     )
@@ -70,7 +72,23 @@ describe('StageResults', () => {
     expect(boxes[0]).not.toBeChecked()
     expect(boxes[1]).toBeChecked()
     expect(within(tie).getByText('Seçilen 1 / 1')).toBeInTheDocument()
+    expect(within(tie).getByTestId('tiebreak-note')).toHaveTextContent('Eşitlik turu için 2 soru kaldı')
     await user.click(boxes[0] as HTMLElement)
     expect(onToggle).toHaveBeenCalledWith(team1.id)
+  })
+
+  it('tur oynandıysa eşitlik puanı sütunu görünür; havuz bitince elle seçim istenir', () => {
+    setup({
+      ranking: [
+        { team_id: team1.id, rank: 1, total: 50, correct_count: 5, tiebreak_points: 10 },
+        { team_id: team2.id, rank: 2, total: 50, correct_count: 5, tiebreak_points: 0 },
+        { team_id: team3.id, rank: 2, total: 50, correct_count: 5, tiebreak_points: 0 },
+      ],
+      tie: { rank: 2, team_ids: [team2.id, team3.id], slots: 1 },
+      tiebreak: { rounds_played: 1, questions_left: 0 },
+    })
+    const rows = within(screen.getByRole('list')).getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('Eşitlik 10')
+    expect(screen.getByTestId('tiebreak-note')).toHaveTextContent('Eşitlik soruları bitti')
   })
 })

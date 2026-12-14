@@ -124,7 +124,9 @@ function DisplayScene({
   const stageLabel = stage !== null && stage.stageCount > 1 ? t('top.stage', { ordinal: stage.ordinal, count: stage.stageCount }) : undefined
   const questionLabel =
     session !== null && view === 'question'
-      ? t('top.question', {
+      ? state.tie !== undefined
+        ? t('top.tiebreak', { round: state.tie.round })
+        : t('top.question', {
           ordinal: state.question?.ordinal ?? session.ordinal,
           total: state.question?.total ?? session.total_questions,
         })

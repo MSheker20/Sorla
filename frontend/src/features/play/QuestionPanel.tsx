@@ -159,7 +159,9 @@ export function QuestionPanel({
       )}
 
       <p className="text-sm text-ink-muted">
-        {t('question.progress', { ordinal: question.ordinal, total: question.total })}
+        {state.tie !== undefined
+          ? t('tiebreak.round', { round: state.tie.round })
+          : t('question.progress', { ordinal: question.ordinal, total: question.total })}
         {!hasAnswer && !revealed && ` · ${t('question.read_on_screen')}`}
       </p>
 

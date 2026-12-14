@@ -23,7 +23,8 @@
     "stage_results": "Stage results",
     "unknown": "Unknown state",
     "paused_badge": "PAUSED",
-    "slide_shown": "Slide"
+    "slide_shown": "Slide",
+    "tiebreak_badge": "Tiebreak round"
   },
   "controls": {
     "label": "Actions",
@@ -44,7 +45,8 @@
     "skip": "Skip question",
     "reopen": "Reopen timer (30 s)",
     "abort": "Abort session",
-    "show_slide": "Show slide"
+    "show_slide": "Show slide",
+    "start_tiebreak": "Start tiebreak round"
   },
   "reasons": {
     "offline": "Actions are unavailable while offline.",
@@ -79,7 +81,8 @@
     "show_correct": "Show correct",
     "hide_correct": "Veil",
     "correct": "Correct",
-    "correct_value": "Correct value"
+    "correct_value": "Correct value",
+    "tiebreak": "Tiebreak question"
   },
   "answer": {
     "legend": "Answer option",
@@ -106,7 +109,8 @@
     "count": "{{count}} / {{max}} teams",
     "select_hint": "1–9, 0: pick team · A–F: mark option · Delete: delete answer",
     "withdrawn": "Removed",
-    "remove_confirm_live": "Remove {{name}} from the game? Its score stays but no longer counts in the ranking; this cannot be undone."
+    "remove_confirm_live": "Remove {{name}} from the game? Its score stays but no longer counts in the ranking; this cannot be undone.",
+    "watching": "Watching"
   },
   "score": {
     "label": "Scores",
@@ -151,7 +155,13 @@
     "correct": "{{n}} correct",
     "tie_one": "Tie (rank {{rank}}): {{count}} team advances",
     "tie_other": "Tie (rank {{rank}}): {{count}} teams advance",
-    "tie_hint": "Selected {{selected}} / {{slots}}"
+    "tie_hint": "Selected {{selected}} / {{slots}}",
+    "tiebreak_points": "Tiebreak {{n}}",
+    "tiebreak_points_hint": "Tiebreak round points; not added to the total, ranked after correct answers.",
+    "tiebreak_left_one": "{{count}} tiebreak question left. Start a round or pick manually.",
+    "tiebreak_left_other": "{{count}} tiebreak questions left. Start a round or pick manually.",
+    "tiebreak_empty": "No tiebreak questions left; pick the advancing team manually.",
+    "tiebreak_none": "No tiebreak quiz is linked to this competition; pick the advancing team manually."
   },
   "log": {
     "last": "Last event: {{action}} {{actor}}"

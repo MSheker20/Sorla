@@ -73,7 +73,8 @@
     "not_final": "Sıralama henüz kesinleşmedi.",
     "finished_title": "Etap sonucu",
     "name": "Etap: {{name}}",
-    "competition_finished": "Yarışma tamamlandı"
+    "competition_finished": "Yarışma tamamlandı",
+    "tie_pending": "Eşitlik var. Sunucu bir eşitlik turu başlatabilir."
   },
   "aborted": {
     "title": "Oturum sonlandırıldı"
@@ -109,5 +110,10 @@
     "submit": "Gönder",
     "invalid": "Geçerli bir sayı girin.",
     "submitted": "Tahmininiz: {{value}} · kilitlendi"
+  },
+  "tiebreak": {
+    "watching": "Eşitlik turu {{round}}: bu turda izliyorsunuz",
+    "watching_hint": "Yalnız eşit kalan gruplar cevap verir. Soruyu ekrandan takip edin.",
+    "round": "Eşitlik turu {{round}}"
   }
 }

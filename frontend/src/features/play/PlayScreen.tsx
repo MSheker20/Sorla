@@ -83,6 +83,9 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
   const logoUrl = themeLogoUrl(state.theme)
   // Play'de is_last yok; son etap = etap sırası etap sayısına eşit.
   const isFinalStage = state.stage !== undefined && state.stage.ordinal === state.stage.stage_count
+  // Eşitlik turunda eşit kümede olmayan grup izler (PC §4.7); sunucu zaten cevabı reddeder.
+  const tie = state.tie
+  const watching = tie !== undefined && !tie.team_ids.includes(state.team.id)
 
   let body: JSX.Element
   if (session === null || status === null) {
@@ -121,7 +124,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
     body = (
       <>
         <Message title={t('stage.results_title')}>
-          <p className="text-sm text-ink-muted">{t('stage.not_final')}</p>
+          <p className="text-sm text-ink-muted">{t(tie !== undefined && !watching ? 'stage.tie_pending' : 'stage.not_final')}</p>
         </Message>
         <RankCard state={state} />
         <StandingsList state={state} />
@@ -142,6 +145,12 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
         <Message title={t('disabled.title')} />
         <RankCard state={state} />
       </>
+    )
+  } else if (QUESTION_STATUSES.has(status) && tie !== undefined && watching) {
+    body = (
+      <Message title={t('tiebreak.watching', { round: tie.round })}>
+        <p className="text-sm text-ink-muted">{t('tiebreak.watching_hint')}</p>
+      </Message>
     )
   } else if (QUESTION_STATUSES.has(status) && state.question !== undefined) {
     body = (

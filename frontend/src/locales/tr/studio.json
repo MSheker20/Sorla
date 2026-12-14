@@ -716,6 +716,10 @@
     "play_title": "Yarışmayı başlat",
     "play_teams": "Katılacak gruplar",
     "play_no_teams": "Henüz grup yok; önce aşağıdan grup ekle.",
-    "play_team_range": "İlk etap için 2 ile {{max}} arasında grup seç."
+    "play_team_range": "İlk etap için 2 ile {{max}} arasında grup seç.",
+    "tiebreak_heading": "Eşitlik soruları",
+    "tiebreak_help": "Etap sonunda ilerleme sınırında eşitlik olursa sunucu bu quiz'ten tek soruluk eşitlik turları açabilir. Sorular oyun açılırken kopyalanır; değişiklik yalnız yeni oyunlara uygulanır.",
+    "tiebreak_quiz": "Eşitlik quiz'i",
+    "tiebreak_none": "Yok (eşitlikte grup elle seçilir)"
   }
 }

@@ -4,7 +4,8 @@
   "passage": "Metin",
   "top": {
     "question": "Soru {{ordinal}} / {{total}}",
-    "stage": "Etap {{ordinal}}/{{count}}"
+    "stage": "Etap {{ordinal}}/{{count}}",
+    "tiebreak": "Eşitlik turu {{round}}"
   },
   "answers": {
     "count": "{{answered}} / {{total}} yanıt",
