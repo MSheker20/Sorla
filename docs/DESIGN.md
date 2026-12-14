@@ -819,7 +819,8 @@ Adres `/host/:gameId`. **PIN yoktur:** host oturumu yönetici girişinden türet
 | `end_stage` | ControlBar; **E** kısayolu bu eyleme bağlıdır | E | tutma yok (`reopen_stage` ile geri alınır); `no_scored_questions` hatası |
 | `reopen_stage` | `stage_results` ikincil "Etabı yeniden aç" | G | tutma yok |
 | `finalize` | `stage_results` birincil | F | onay diyalogu; eşitlik varsa tam `slots` seçimi şarttır (`tie_unresolved`) |
-| `tie_resolution` | `stage_results` eşitlik paneli: eşit grupların işaret kutuları, tam `slots` adet seçilince "Kesinleştir" açılır; ya da "Eşitlik sorusu" (= `reopen_stage` + `show_question`) | — | PC §6.6 |
+| `tie_resolution` | `stage_results` eşitlik paneli: eşit grupların işaret kutuları, tam `slots` adet seçilince "Kesinleştir" açılır (elle karar, her zaman açık) | — | PC §6.6 |
+| `start_tiebreak` | `stage_results` eşitlik paneli birincil "Eşitlik turu başlat (N soru kaldı)"; havuz yoksa/bittiyse gizli, yerine "Eşitlik soruları bitti — elle karar verin" notu. Tur sorusunda ControlBar normal soru akışıdır; "Sonraki soru"/"Skor tablosu" yerine "Sonuçlara dön" (`end_stage`); cevap ızgarasında yalnız eşit gruplar | — | PC §4.3, §6.6; display başlığı "Eşitlik turu N", eşit gruplar öne çıkar, diğerleri soluk; play'de kümede olmayan grup "Bu turda izliyorsunuz" |
 | `abort` | Eylemler ▾ → "Oturumu iptal et" | — | diyalogta kullanıcı `ABORT` yazar (gövde `confirm: "ABORT"`) |
 | Cevap yazma (mod `host`/`both`) | grup satırında şık seçici (A–F radyo) | `1–9,0` grup, sonra `A–F` | mod `players` ise devre dışı: "Cevabı grup girer" (`answer_mode_forbids_host`) |
 | Cevap değiştirme / silme (override, delete) | grup satırında "Değiştir" / "Sil" | Delete | yalnız `revealed` öncesi; neden zorunlu (`already_revealed`) |

@@ -1,6 +1,6 @@
 # Karar notu: Yarışmada etap sonu eşitliği
 
-Durum: **Karar** (2026-12-14): öneri kabul edildi, yani (d) + (e) ve geri düşüş olarak (a). Alt sorular 2–4'te de öneriler kabul edildi: display eşit grupları gösterir; her tur tek sorudur ve yeni turu host başlatır; havuz soruları etaplar arasında paylaşılır, her soru oyunda bir kez oynanır. Kapsam: yalnız tasarım; kod yok. Karar verilince PC §6.6, §4.3, §3 ve S09 aynı değişiklikte güncellenir.
+Durum: **Karar** (2026-12-14): öneri kabul edildi, yani (d) + (e) ve geri düşüş olarak (a). Alt sorular 2–4'te de öneriler kabul edildi: display eşit grupları gösterir; her tur tek sorudur ve yeni turu host başlatır; havuz soruları etaplar arasında paylaşılır, her soru oyunda bir kez oynanır. Şartname işlendi (PC §3.8, §3.12, §3.14, §4.3, §4.7, §5.1, §5.3, §6.6, §8.9–8.12, E51–E55, S09); uygulama ROADMAP Faz 5.5 D adımlarında. Tasarım sadeleştirmeleri: ayrı `ScoreEvent.kind` ve `GameSession.tiebreak` alanı yok; eşitlik sorusu `SessionQuestion.tiebreak_team_ids` ile işaretlenir, eşitlik olayı soruya bağlılıktan anlaşılır. Havuz satırları `GameQuestion.stage_id = NULL`. `start_tiebreak` yalnız `stage_results`'tan başlar; turdan `end_stage` ile dönülür.
 
 ## Sorun
 
