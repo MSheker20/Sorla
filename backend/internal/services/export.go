@@ -42,6 +42,7 @@ type ResultRow struct {
 	Name         models.LocalizedText
 	Total        int
 	CorrectCount int
+	Tiebreak     int // eşitlik turu puanı (PC §6.6)
 	Rank         *int
 	Status       string
 }
@@ -108,6 +109,10 @@ func (s *Studio) GameResults(ctx context.Context, gameID uuid.UUID) (*GameResult
 		if err != nil {
 			return nil, err
 		}
+		tiebreak, err := r.TiebreakTotals(sess.ID)
+		if err != nil {
+			return nil, err
+		}
 		var in []RankInput
 		var withdrawn []StageTeamLite
 		for _, t := range sts {
@@ -115,16 +120,16 @@ func (s *Studio) GameResults(ctx context.Context, gameID uuid.UUID) (*GameResult
 				withdrawn = append(withdrawn, StageTeamLite{TeamID: t.TeamID, Status: t.Status})
 				continue
 			}
-			in = append(in, RankInput{TeamID: t.TeamID, StageTeamID: t.ID, Position: t.Position, Total: totals[t.TeamID], Correct: correct[t.TeamID]})
+			in = append(in, RankInput{TeamID: t.TeamID, StageTeamID: t.ID, Position: t.Position, Total: totals[t.TeamID], Correct: correct[t.TeamID], Tiebreak: tiebreak[t.TeamID]})
 		}
 		for _, rr := range Rank(in, nil).Ranking {
 			rank := rr.Rank
 			row.Ranking = append(row.Ranking, ResultRow{TeamID: rr.TeamID, Name: names[rr.TeamID], Total: rr.Total,
-				CorrectCount: rr.Correct, Rank: &rank, Status: models.StageTeamActive})
+				CorrectCount: rr.Correct, Tiebreak: rr.Tiebreak, Rank: &rank, Status: models.StageTeamActive})
 		}
 		for _, w := range withdrawn {
 			row.Ranking = append(row.Ranking, ResultRow{TeamID: w.TeamID, Name: names[w.TeamID], Total: totals[w.TeamID],
-				CorrectCount: correct[w.TeamID], Status: w.Status})
+				CorrectCount: correct[w.TeamID], Tiebreak: tiebreak[w.TeamID], Status: w.Status})
 		}
 		out.Stages = append(out.Stages, row)
 	}
@@ -147,7 +152,7 @@ func flushEvery(w *csvsafe.Writer, n int) error {
 // WriteResultsCSV results.csv gövdesini (başlık dahil) yazar. Metinler oyunun varsayılan dilindedir.
 func WriteResultsCSV(w *csvsafe.Writer, res *GameResults) error {
 	def := res.Game.DefaultLocale
-	if err := w.Write(header("stage_position", "stage_title", "rank", "team_name", "total", "correct_count", "status")...); err != nil {
+	if err := w.Write(header("stage_position", "stage_title", "rank", "team_name", "total", "correct_count", "tiebreak_points", "status")...); err != nil {
 		return err
 	}
 	n := 0
@@ -161,7 +166,7 @@ func WriteResultsCSV(w *csvsafe.Writer, res *GameResults) error {
 			}
 			n++
 			if err := w.Write(csvsafe.Int(int(st.Position)+1), csvsafe.Text(title), rank, csvsafe.Text(name),
-				csvsafe.Int(r.Total), csvsafe.Int(r.CorrectCount), csvsafe.Text(r.Status)); err != nil {
+				csvsafe.Int(r.Total), csvsafe.Int(r.CorrectCount), csvsafe.Int(r.Tiebreak), csvsafe.Text(r.Status)); err != nil {
 				return err
 			}
 			if err := flushEvery(w, n); err != nil {

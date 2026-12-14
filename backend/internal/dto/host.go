@@ -79,6 +79,7 @@ type HostQuestion struct {
 	CorrectOptionID      *uuid.UUID              `json:"correct_option_id"`
 	CorrectValue         *float64                `json:"correct_value,omitempty"`
 	ExtensionSecondsUsed int                     `json:"extension_seconds_used"`
+	TiebreakTeamIDs      []uuid.UUID             `json:"tiebreak_team_ids"`
 }
 
 // HostNext sıradaki sorunun önizlemesi (metin + doğru şık).
@@ -119,6 +120,7 @@ type HostRank struct {
 	TeamID       uuid.UUID `json:"team_id"`
 	Total        int       `json:"total"`
 	CorrectCount int       `json:"correct_count"`
+	Tiebreak     int       `json:"tiebreak_points"`
 	Rank         int       `json:"rank"`
 }
 
@@ -131,8 +133,15 @@ type HostTie struct {
 
 // HostResults etap sonuçları.
 type HostResults struct {
-	Ranking []HostRank `json:"ranking"`
-	Tie     *HostTie   `json:"tie"`
+	Ranking  []HostRank    `json:"ranking"`
+	Tie      *HostTie      `json:"tie"`
+	Tiebreak *HostTiebreak `json:"tiebreak"`
+}
+
+// HostTiebreak eşitlik havuzunun durumu; oyunun havuzu yoksa null.
+type HostTiebreak struct {
+	RoundsPlayed  int `json:"rounds_played"`
+	QuestionsLeft int `json:"questions_left"`
 }
 
 // HostState GET /host/game/state ve eylem yanıtlarındaki durum (PC §8.9).
@@ -200,7 +209,7 @@ func NewHostState(in HostInput) *HostState {
 		hq := &HostQuestion{SQID: q.SQID, GameQuestionID: q.GameQuestionID, Type: q.Type, CorrectValue: q.CorrectValue, Ordinal: q.Ordinal, Total: in.Total, Status: q.Status,
 			AnswerMode: q.AnswerMode, Points: q.Points, TimeLimitSec: q.TimeLimitSec, Text: q.Text, Passage: q.Passage,
 			Explanation: q.Explanation, ImageURL: mediaURL(in.Media, q.ImageAssetID), Video: q.Video, Options: []HostOption{},
-			CorrectOptionID: q.CorrectOptionID, ExtensionSecondsUsed: q.ExtensionSecondsUsed}
+			CorrectOptionID: q.CorrectOptionID, ExtensionSecondsUsed: q.ExtensionSecondsUsed, TiebreakTeamIDs: q.TiebreakTeamIDs}
 		for _, o := range q.Options {
 			hq.Options = append(hq.Options, HostOption{ID: o.ID, Label: optionLabel(o.Position), Text: o.Text, IsCorrect: o.IsCorrect})
 		}
@@ -232,10 +241,13 @@ func NewHostState(in HostInput) *HostState {
 	if res := v.Results; res != nil {
 		hr := &HostResults{Ranking: []HostRank{}}
 		for _, r := range res.Ranking {
-			hr.Ranking = append(hr.Ranking, HostRank{TeamID: r.TeamID, Total: r.Total, CorrectCount: r.Correct, Rank: r.Rank})
+			hr.Ranking = append(hr.Ranking, HostRank{TeamID: r.TeamID, Total: r.Total, CorrectCount: r.Correct, Tiebreak: r.Tiebreak, Rank: r.Rank})
 		}
 		if res.Tie != nil {
 			hr.Tie = &HostTie{Rank: res.Tie.Rank, TeamIDs: res.Tie.TeamIDs, Slots: res.Tie.Slots}
+		}
+		if tb := v.Tiebreak; tb != nil {
+			hr.Tiebreak = &HostTiebreak{RoundsPlayed: tb.RoundsPlayed, QuestionsLeft: tb.QuestionsLeft}
 		}
 		st.Results = hr
 	}

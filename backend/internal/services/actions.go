@@ -39,6 +39,7 @@ const (
 	ActionReopenStage       = "reopen_stage"
 	ActionFinalize          = "finalize"
 	ActionAbort             = "abort"
+	ActionStartTiebreak     = "start_tiebreak"
 )
 
 const (
@@ -114,6 +115,7 @@ var actionSpecs = map[string]actionSpec{
 	ActionReopenStage:       {from: []string{models.StatusStageResults}, target: models.StatusScoreboard, run: runReopenStage},
 	ActionFinalize:          {from: []string{models.StatusStageResults}, target: models.StatusFinished, run: runFinalize, lockParents: true},
 	ActionAbort:             {from: nonTerminal, target: models.StatusAborted, run: runAbort, lockParents: true},
+	ActionStartTiebreak:     {from: []string{models.StatusStageResults}, target: models.StatusQuestionShown, run: runStartTiebreak},
 }
 
 // Actions geçiş tablosundaki eylem adlarını döner.
@@ -263,6 +265,9 @@ func effectiveMode(q *models.GameQuestion, st *models.GameStage, c *models.Game,
 }
 
 func runShowQuestion(t *txn) error {
+	if err := blockInTiebreak(t); err != nil {
+		return err
+	}
 	stage, err := t.r.FindStage(t.s.StageID)
 	if err != nil {
 		return err
@@ -333,6 +338,13 @@ func runShowQuestion(t *txn) error {
 			return ErrNoQuestionsLeft
 		}
 	}
+	return showGameQuestion(t, ActionShowQuestion, q, stage, comp, existing, maxOrd+1, nil)
+}
+
+// showGameQuestion soruyu gösterir: doğru şık, mod, puan ve kural dondurulur. tiebreak doluysa
+// soru eşitlik turu sorusudur (PC §3.12).
+func showGameQuestion(t *txn, action string, q *models.GameQuestion, stage *models.GameStage, comp *models.Game,
+	existing *models.SessionQuestion, ordinal int16, tiebreak models.StringArray) error {
 	opts, err := t.r.ListGameOptions(q.ID)
 	if err != nil {
 		return err
@@ -353,7 +365,7 @@ func runShowQuestion(t *txn) error {
 	mode := effectiveMode(q, stage, comp, t.s.PlayersEnabled)
 	sq := existing
 	if sq == nil {
-		sq = &models.SessionQuestion{SessionID: t.s.ID, GameQuestionID: q.ID, Ordinal: maxOrd + 1}
+		sq = &models.SessionQuestion{SessionID: t.s.ID, GameQuestionID: q.ID, Ordinal: ordinal, TiebreakTeamIDs: tiebreak}
 	}
 	sq.Status = models.SQShown
 	sq.AnswerMode = mode
@@ -374,7 +386,72 @@ func runShowQuestion(t *txn) error {
 	t.s.CurrentSQID = &sq.ID
 	t.s.AnswersOpenAt, t.s.DeadlineAt, t.s.PausedRemainingMS = nil, nil, nil
 	t.s.VideoPlaying = q.VideoID != nil && q.VideoAutoplay
-	return t.record(ActionShowQuestion, models.StatusQuestionShown, map[string]any{"question_id": q.ID}, true)
+	return t.record(action, models.StatusQuestionShown, map[string]any{"question_id": q.ID}, true)
+}
+
+// inTiebreakRound geçerli soru eşitlik turu sorusuysa true döner; tur içinde başka soru, slayt ya
+// da skor tablosu açılmaz (PC §4.3).
+func inTiebreakRound(t *txn) (bool, error) {
+	if t.s.CurrentSQID == nil {
+		return false, nil
+	}
+	sq, err := t.currentSQ()
+	if err != nil {
+		return false, err
+	}
+	return sq.TiebreakTeamIDs != nil, nil
+}
+
+func blockInTiebreak(t *txn) error {
+	in, err := inTiebreakRound(t)
+	if err != nil {
+		return err
+	}
+	if in {
+		return ErrInvalidTransition
+	}
+	return nil
+}
+
+// runStartTiebreak eşitlik havuzundan sıradaki soruyu yalnız eşit kümenin cevaplayacağı şekilde
+// gösterir (PC §4.3, §6.6).
+func runStartTiebreak(t *txn) error {
+	stage, err := t.r.FindStage(t.s.StageID)
+	if err != nil {
+		return err
+	}
+	comp, err := t.r.FindGame(t.s.GameID)
+	if err != nil {
+		return err
+	}
+	res, err := computeResults(t.r, t.s, stage)
+	if err != nil {
+		return err
+	}
+	if res.Tie == nil {
+		return ErrNoTie
+	}
+	q, err := t.r.NextPoolQuestion(t.s.GameID)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return ErrNoTiebreakQuestions
+		}
+		return err
+	}
+	sqs, err := t.r.ListSQs(t.s.ID)
+	if err != nil {
+		return err
+	}
+	var maxOrd int16
+	for _, sq := range sqs {
+		maxOrd = max(maxOrd, sq.Ordinal)
+	}
+	ids := make(models.StringArray, len(res.Tie.TeamIDs))
+	for i, id := range res.Tie.TeamIDs {
+		ids[i] = id.String()
+	}
+	t.s.TieResolution = nil
+	return showGameQuestion(t, ActionStartTiebreak, q, stage, comp, nil, maxOrd+1, ids)
 }
 
 func runStartTimer(t *txn) error {
@@ -603,6 +680,9 @@ func reversalOf(e *models.ScoreEvent, reason string, actor Actor, now time.Time)
 }
 
 func runShowScoreboard(t *txn) error {
+	if err := blockInTiebreak(t); err != nil {
+		return err
+	}
 	return t.record(ActionShowScoreboard, models.StatusScoreboard, nil, true)
 }
 
@@ -623,6 +703,16 @@ func runSkip(t *txn) error {
 		return err
 	}
 	t.s.AnswersOpenAt, t.s.DeadlineAt, t.s.PausedRemainingMS = nil, nil, nil
+	if sq.TiebreakTeamIDs != nil { // eşitlik sorusu atlanınca sonuçlara dönülür (PC §4.3)
+		stage, err := t.r.FindStage(t.s.StageID)
+		if err != nil {
+			return err
+		}
+		if t.results, err = computeResults(t.r, t.s, stage); err != nil {
+			return err
+		}
+		return t.record(ActionSkip, models.StatusStageResults, map[string]any{"sq_id": sq.ID}, true)
+	}
 	return t.record(ActionSkip, models.StatusScoreboard, map[string]any{"sq_id": sq.ID}, true)
 }
 
@@ -750,6 +840,15 @@ func runEndStage(t *txn) error {
 }
 
 func runReopenStage(t *txn) error {
+	sqs, err := t.r.ListSQs(t.s.ID)
+	if err != nil {
+		return err
+	}
+	for _, sq := range sqs {
+		if sq.TiebreakTeamIDs != nil {
+			return ErrTiebreakStarted
+		}
+	}
 	t.s.TieResolution = nil
 	return t.record(ActionReopenStage, models.StatusScoreboard, nil, true)
 }
@@ -871,6 +970,9 @@ func runSetVideoPlaying(t *txn) error {
 // runShowSlide ara slaytı açar: verilen slayt (etaptaki herhangi biri, yeniden gösterim dahil) ya da
 // sıradaki gösterilmemiş slayt (NextSlide). Soru içeriği bu durumda play/display'e gitmez.
 func runShowSlide(t *txn) error {
+	if err := blockInTiebreak(t); err != nil {
+		return err
+	}
 	var sl *models.GameSlide
 	if t.req.SlideID != nil {
 		found, err := t.r.FindGameSlide(*t.req.SlideID)

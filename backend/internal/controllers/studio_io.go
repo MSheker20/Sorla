@@ -186,6 +186,7 @@ type resultRowDTO struct {
 	Name         any       `json:"name"`
 	Total        int       `json:"total"`
 	CorrectCount int       `json:"correct_count"`
+	Tiebreak     int       `json:"tiebreak_points"`
 	Rank         *int      `json:"rank"`
 	Status       string    `json:"status"`
 }
@@ -213,7 +214,7 @@ func (s *studioController) results(c *gin.Context) {
 	for i, st := range res.Stages {
 		rows := make([]resultRowDTO, len(st.Ranking))
 		for j, r := range st.Ranking {
-			rows[j] = resultRowDTO{TeamID: r.TeamID, Name: r.Name, Total: r.Total, CorrectCount: r.CorrectCount, Rank: r.Rank, Status: r.Status}
+			rows[j] = resultRowDTO{TeamID: r.TeamID, Name: r.Name, Total: r.Total, CorrectCount: r.CorrectCount, Tiebreak: r.Tiebreak, Rank: r.Rank, Status: r.Status}
 		}
 		var tie any
 		if len(st.TieResolution) > 0 {

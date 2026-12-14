@@ -92,3 +92,16 @@ func JoinURL(origin, pin string) string {
 	}
 	return strings.TrimRight(origin, "/") + "/play#p=" + pin
 }
+
+// Tie eşit küme (PC §5.1, §8.10, §8.11): eşitlik sorusunda ve eşitlik bekleyen stage_results'ta.
+type Tie struct {
+	TeamIDs []uuid.UUID `json:"team_ids"`
+	Round   int         `json:"round"`
+}
+
+func newTie(t *services.PublicTie) *Tie {
+	if t == nil {
+		return nil
+	}
+	return &Tie{TeamIDs: t.TeamIDs, Round: t.Round}
+}

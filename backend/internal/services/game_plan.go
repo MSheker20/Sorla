@@ -21,7 +21,7 @@ type gamePlan struct {
 	// pool eşitlik havuzu (PC §3.8): yarışmanın eşitlik quiz'inin soruları, oyun dillerine çözülmüş.
 	pool        []models.Question
 	poolOptions map[uuid.UUID][]models.Option
-	report    Readiness
+	report      Readiness
 }
 
 func quickPlan(r *repository.Repo, q *models.Quiz) (*gamePlan, error) {

@@ -33,7 +33,7 @@ func countQueries(t *testing.T, f func()) int64 {
 }
 
 // Canlı durum uçlarının sorgu bütçesi: her SSE dalgasında tüm istemciler bu uçları çağırır.
-// Sayı artarsa tekrarlanan bir okuma eklenmiş olabilir.
+// Sayı artarsa tekrarlanan bir okuma eklenmiş olabilir. 23: sıralamanın eşitlik turu puanı sorgusu (PC §6.6).
 func TestStateQueryBudget(t *testing.T) {
 	rw := buildRich(t, worldCfg{})
 	cl := rw.clients()
@@ -41,9 +41,9 @@ func TestStateQueryBudget(t *testing.T) {
 	g.act("show_question", nil)
 	g.act("start_timer", nil)
 	n := countQueries(t, func() { data(t, rw.call(http.MethodGet, "/play/state", cl.players[0], nil), http.StatusOK) })
-	assert.LessOrEqual(t, n, int64(22), "play answering")
+	assert.LessOrEqual(t, n, int64(23), "play answering")
 	n = countQueries(t, func() { data(t, rw.call(http.MethodGet, "/display/state", cl.display, nil), http.StatusOK) })
-	assert.LessOrEqual(t, n, int64(22), "display answering")
+	assert.LessOrEqual(t, n, int64(23), "display answering")
 }
 
 // can_answer grubun etapta aktif olmasını da ister (PC §8.10); çekilmiş grup cevap veremez.

@@ -81,6 +81,8 @@ type envOpts struct {
 	clock     Clock
 	// slides: ilk etaba bir baş slaytı ve ilk sorunun arkasına iki ara slayt eklenir.
 	slides bool
+	// pool: oyuna bu kadar eşitlik havuzu sorusu (stage_id NULL) eklenir; [0] doğru şık.
+	pool int
 }
 
 type env struct {
@@ -95,6 +97,7 @@ type env struct {
 	stages []models.GameStage
 	teams  []models.GameTeam
 	qs     [][]models.GameQuestion
+	pool   []models.GameQuestion
 	slides []models.GameSlide
 	opts   map[uuid.UUID][]models.GameOption // [0] doğru şık
 	host   uuid.UUID
@@ -170,6 +173,17 @@ func newEnv(t *testing.T, o envOpts) *env {
 				e.create(&sl)
 				e.slides = append(e.slides, sl)
 			}
+		}
+	}
+	for j := 0; j < o.pool; j++ {
+		q := models.GameQuestion{GameID: e.game.ID, Position: int16(j), TimeLimitSec: o.timeLimit, Points: 10,
+			Text: models.LocalizedText{"tr": fmt.Sprintf("Eşitlik %d", j)}}
+		e.create(&q)
+		e.pool = append(e.pool, q)
+		for k := 0; k < 3; k++ {
+			op := models.GameOption{GameQuestionID: q.ID, Position: int16(k), Text: models.LocalizedText{"tr": fmt.Sprintf("E-şık %d", k)}, IsCorrect: k == 0}
+			e.create(&op)
+			e.opts[q.ID] = append(e.opts[q.ID], op)
 		}
 	}
 	if o.advance != nil && o.stages == 1 {

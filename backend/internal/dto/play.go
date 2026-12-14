@@ -100,6 +100,7 @@ type PlayState struct {
 	MyAnswer         *PlayAnswer   `json:"my_answer"`
 	MyDelta          *int          `json:"my_delta,omitempty"`
 	Scoreboard       []ScoreRow    `json:"scoreboard"`
+	Tie              *Tie          `json:"tie,omitempty"`
 	AvailableLocales []string      `json:"available_locales"`
 	Theme            *Theme        `json:"theme,omitempty"`
 }
@@ -144,6 +145,7 @@ func NewPlayState(in PlayInput) *PlayState {
 	if v.Stage != nil {
 		st.Stage = &PlayStage{Name: fromResolved(v.Stage.Name), Ordinal: v.Stage.Ordinal, StageCount: v.Stage.StageCount}
 	}
+	st.Tie = newTie(v.Tie)
 
 	teams := map[uuid.UUID]services.TeamInfo{}
 	for _, t := range in.Dir.Teams {
