@@ -35,7 +35,7 @@ Tek migration içinde:
 1. Hazır grubu olan her quiz için bir `competition` oluşturulur (sahip, başlık, diller, `answer_mode`, `players_enabled`, tema ve kapak quiz'den) ve `position = 0` olan, dilimsiz tek bir etap eklenir.
 2. `quiz_teams` satırları bu yarışmaya bağlanır (`competition_id`).
 3. Aynı quiz'in `join_mode = 'teams'` oyunları yeni yarışmaya taşınır (`competition_id` dolar, `quiz_id` NULL olur). Açık giriş oyunları quiz'de kalır.
-4. Ön koşul: göç anında açık bir hazır grup oyunu olmamalı; varsa migration durur ve hangi oyunlar olduğunu söyler. Dağıtımdan önce bu oyunlar bitirilir.
+4. Açık hazır grup oyunları da taşınır (sorular oyunda dondurulmuştur); göç öncesi oyunları bitirmek gerekmez. İlk sürümdeki bu ön koşul üretim dağıtımını durdurduğu için kaldırıldı (2026-12-14).
 
 ## API
 
