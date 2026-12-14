@@ -81,7 +81,7 @@ CLAUDE.md yığınında olmayan, bu şartnamenin gerektirdiği paketler. Sürüm
 
 Genel kurallar:
 - Her tabloda `id UUID PK DEFAULT gen_random_uuid()`, `created_at TIMESTAMPTZ NOT NULL DEFAULT now()`; değiştirilebilir tablolarda `updated_at TIMESTAMPTZ NOT NULL DEFAULT now()`.
-- İki katman vardır: **içerik** (`Quiz`, `Question`, `Option`, `QuizTeam`, `Theme`, `ThemeAsset`, `MediaAsset`) ve **oyun** (`Game` ve altındaki her şey). İçerik tabloları **sert silinir** ve oyunlardan bağımsız düzenlenir; oyun, açıldığı andaki içeriğin anlık kopyasını taşır (§3.3, §3.8). Oyun verisi (oturum, cevap, puan olayı) yalnızca oyunun ya da quiz'in bütünüyle silinmesiyle (§3.19 sonundaki silme kuralı) gider.
+- İki katman vardır: **içerik** (`Quiz`, `Competition`, `CompetitionStage`, `CompetitionTeam`, `Question`, `Option`, `Theme`, `ThemeAsset`, `MediaAsset`) ve **oyun** (`Game` ve altındaki her şey). İçerik tabloları **sert silinir** ve oyunlardan bağımsız düzenlenir; oyun, açıldığı andaki içeriğin anlık kopyasını taşır (§3.3, §3.8). Oyun verisi (oturum, cevap, puan olayı) yalnızca oyunun ya da quiz'in bütünüyle silinmesiyle (§3.19 sonundaki silme kuralı) gider.
 - Metin alanları kayıttan önce baştan/sondan kırpılır; uzunluk sınırları **rune** sayısıyla ölçülür.
 - Sıralama alanları (`position`) 0'dan başlayan, aynı üst kayıt içinde benzersiz tamsayılardır; yeniden sıralama tek uçta, tek transaction'da tüm listeyi yazar.
 
@@ -130,15 +130,15 @@ Genel kurallar:
 | `default_locale` | VARCHAR(5) | NOT NULL DEFAULT `tr`; `content_locales` içinde |
 | `answer_mode` | VARCHAR(8) | NOT NULL DEFAULT `players`; CHECK ∈ (`players`,`host`,`both`); oyunun varsayılan cevap modu |
 | `players_enabled` | BOOLEAN | NOT NULL DEFAULT true; oyunun varsayılan oyuncu girişi (§4.6) |
-| `default_join_mode` | VARCHAR(8) | NOT NULL DEFAULT `open`; CHECK ∈ (`open`,`teams`); "Oyna" diyalogunda önceden seçili mod |
 | `theme_id` | UUID | NULL; FK → `themes.id` ON DELETE SET NULL; NULL ise varsayılan Sorla teması (DESIGN.md) |
 | `cover_asset_id` | UUID | NULL; FK → `media_assets.id` ON DELETE RESTRICT; tür `image`; quiz kartının kapak görseli (yoksa kart ilk sorunun görselini, o da yoksa tema rengini kullanır) |
 | `created_at`, `updated_at` | | |
 
-- Quiz başına en fazla 200 soru (409 `question_limit`) ve 40 hazır grup (409 `team_limit`).
-- **Oynanabilirlik** (oyun açılırken denetlenir; ayrıntılı liste `GET /quizzes/:id/readiness`, §8.3): en az 1 soru; tüm `LocalizedText` alanlarında `default_locale` dolu; hazır grup modunda en az 2 hazır grup ve geçerli etap planı (§3.5). Sağlanmazsa oyun açma 422 `quiz_not_ready`. Soru ve şık kuralları (2–6 şık, tam 1 doğru) yazma anında doğrulandığı için hazırlıkta yeniden çıkmaz.
+- Quiz başına en fazla 200 soru (409 `question_limit`).
+- **Quiz'den açılan oyun hızlı oyundur** (COMPETITIONS.md Y1): her zaman `join_mode = open`, tek etap, tüm sorular. Hazır gruplar ve çok etaplı eleme yalnız yarışmadadır (§3.3a).
+- **Oynanabilirlik** (oyun açılırken denetlenir; ayrıntılı liste `GET /quizzes/:id/readiness`, §8.3): en az 1 soru; tüm `LocalizedText` alanlarında `default_locale` dolu. Sağlanmazsa oyun açma 422 `quiz_not_ready`. Soru ve şık kuralları (2–6 şık, tam 1 doğru) yazma anında doğrulandığı için hazırlıkta yeniden çıkmaz.
 - Quiz her zaman düzenlenebilir; açık oyun olması da engel değildir (oyun kendi kopyasını oynatır). `content_locales`/`default_locale` değişikliği de serbesttir; `missing_default_count` (§3.1) yalnızca bir sonraki oyunu engeller.
-- Silme: `DELETE /quizzes/:id` gövdesinde `{"confirm_title": "<varsayılan dildeki başlık>"}` (yanlışsa 400 `confirmation_mismatch`); açık oyunu varsa 409 `game_open`. Quiz'in tüm geçmiş oyunları da silinir (§3.19 sonu).
+- Silme: `DELETE /quizzes/:id` gövdesinde `{"confirm_title": "<varsayılan dildeki başlık>"}` (yanlışsa 400 `confirmation_mismatch`); açık oyunu varsa 409 `game_open`; bir yarışmanın etabında ya da eşitlik quiz'i olarak kullanılıyorsa 409 `quiz_in_competition` + `competitions: [{id, title}]` (önce yarışmadan çıkarılır). Quiz'in tüm geçmiş oyunları da silinir (§3.19 sonu).
 
 İndeksler: (`updated_at DESC`).
 
@@ -147,8 +147,9 @@ Genel kurallar:
 | Alan | Tip | Kural |
 |---|---|---|
 | `id` | UUID | PK |
-| `quiz_id` | UUID | NOT NULL; FK → `quizzes.id` ON DELETE CASCADE |
-| `join_mode` | VARCHAR(8) | NOT NULL; CHECK ∈ (`open`,`teams`); açılışta seçilir, sonra değişmez |
+| `quiz_id` | UUID | NULL; FK → `quizzes.id` ON DELETE CASCADE; hızlı oyunun kaynağı |
+| `competition_id` | UUID | NULL; FK → `competitions.id` ON DELETE CASCADE; yarışma oyununun kaynağı (§3.3a) |
+| `join_mode` | VARCHAR(8) | NOT NULL; CHECK ∈ (`open`,`teams`); kaynaktan belirlenir (quiz → `open`, yarışma → `teams`), sonra değişmez |
 | `status` | VARCHAR(12) | NOT NULL DEFAULT `open`; CHECK ∈ (`open`,`finished`) |
 | `pin` | CHAR(6) | NULL; yalnızca `join_mode = open` ve `status = open` iken dolu; 6 rakam (§9.4) |
 | `title` | LocalizedText | NOT NULL; açılıştaki quiz başlığının kopyası |
@@ -160,14 +161,28 @@ Genel kurallar:
 | `finished_at` | TIMESTAMPTZ | NULL |
 | `created_at`, `updated_at` | | |
 
-- Kısmi benzersiz indeksler: UNIQUE(`quiz_id`) WHERE `status = 'open'` — quiz başına aynı anda en fazla bir açık oyun (karar S35; ikincisi 409 `game_open` + gövdede `game_id`). UNIQUE(`pin`) WHERE `status = 'open'` — PIN açık oyunlar arasında benzersizdir; oyun bitince `pin` NULL yapılır ve PIN yeniden kullanılabilir.
+- CHECK: `quiz_id` ve `competition_id`'den tam olarak biri dolu; `quiz_id` doluysa `join_mode = 'open'`, `competition_id` doluysa `join_mode = 'teams'`.
+- Kısmi benzersiz indeksler: UNIQUE(`quiz_id`) WHERE `status = 'open'` ve UNIQUE(`competition_id`) WHERE `status = 'open'` — kaynak başına aynı anda en fazla bir açık oyun (karar S35; ikincisi 409 `game_open` + gövdede `game_id`). UNIQUE(`pin`) WHERE `status = 'open'` — PIN açık oyunlar arasında benzersizdir; oyun bitince `pin` NULL yapılır ve PIN yeniden kullanılabilir.
 - CHECK: `join_mode = 'open'` ise `status = 'open'` iken `pin IS NOT NULL`; `join_mode = 'teams'` ise `pin IS NULL`.
-- **Açılış (`POST /quizzes/:id/games`, §8.3) tek transaction'dır** ve quiz satırını `FOR NO KEY UPDATE` ile kilitler (içerik düzenlemeleriyle serileşir, kopya tutarlıdır): `Game` yazılır; etap planına göre `GameStage` satırları (§3.5); quiz'in soruları ve şıkları `GameQuestion`/`GameOption` olarak kopyalanır (§3.8, §3.9); hazır modda seçilen hazır gruplar `GameTeam` olarak kopyalanır ve ilk etabın `StageTeam`'ine eklenir (§3.6, §3.7); ilk etabın oturumu `lobby` durumunda açılır (§4.3 `create_session` yan etkileriyle); isteği yapan cihaz için bir host oturumu üretilir (§3.15).
+- **Açılış tek transaction'dır** ve kaynak satırları `FOR NO KEY UPDATE` ile kilitler (içerik düzenlemeleriyle serileşir, kopya tutarlıdır). Hızlı oyun (`POST /quizzes/:id/games`, §8.3): quiz kilitlenir; tek `GameStage` (başlık quiz başlığı, tüm sorular). Yarışma oyunu (`POST /competitions/:id/games`, §8.3a): yarışma, ardından etap quiz'leri artan kimlik sırasıyla kilitlenir; `Game`'in başlık, dil, cevap modu, oyuncu girişi ve tema değerleri yarışmadan gelir; her `CompetitionStage` için bir `GameStage` (§3.5); seçilen yarışma grupları `GameTeam` olarak kopyalanır ve ilk etabın `StageTeam`'ine eklenir (§3.6, §3.7). Her iki yolda sorular, şıklar ve slaytlar `GameQuestion`/`GameOption`/`GameSlide` olarak kopyalanır (§3.8, §3.9); ilk etabın oturumu `lobby` durumunda açılır (§4.3 `create_session` yan etkileriyle); isteği yapan cihaz için bir host oturumu üretilir (§3.15).
 - **Durumlar:** `open` → `finished`: son etap `finalize` edilince sistem yapar ya da admin `POST /games/:id/finish` ile (açık oturum yoksa; varsa 409 `session_open`). `finished` son durumdur; bitmiş oyun yeniden açılmaz (aynı quiz'den yeni oyun açılır). Tablo dışındaki her geçiş 409 `invalid_status`.
 - Oyun açıkken quiz silinemez (409 `game_open`). Bitmiş oyun `DELETE /games/:id` (`{"confirm": "DELETE"}`) ile silinebilir; açık oyunun açık oturumu varsa 409 `session_open`, yoksa açık oyun da silinebilir.
 - **Prova (karar S24):** ayrı bir prova modu, kopyalama ya da sıfırlama yoktur. Prova normal bir oyundur; işi bitince silinir ya da geçmişte kalır. Puan log'unun değişmezliği bu yolla korunur.
 
-İndeksler: (`quiz_id`, `started_at DESC`).
+İndeksler: (`quiz_id`, `started_at DESC`), (`competition_id`, `started_at DESC`).
+
+### 3.3a `Competition` ve `CompetitionStage` (yarışma)
+
+Yarışma, hazır grupları ve sıralı etapları tutan içeriktir (karar ve gerekçe: COMPETITIONS.md). Quiz gibi durumu yoktur, her zaman düzenlenir; her "Oyna" yeni bir `Game` açar.
+
+**`Competition`:** `id`, `owner_id` (FK users, RESTRICT), `title` LocalizedText NOT NULL, `description` LocalizedText NULL, `content_locales`, `default_locale`, `answer_mode`, `players_enabled`, `theme_id` (FK SET NULL), `cover_asset_id` (FK RESTRICT, tür `image`) — kuralları quiz'deki eşleriyle aynıdır. `tiebreak_quiz_id` UUID NULL (FK quizzes RESTRICT; aynı hesabın quiz'i; eşitlik soruları, TIEBREAK.md). İndeks: (`owner_id`, `updated_at DESC`, `id`).
+
+**`CompetitionStage`:** `id`, `competition_id` (FK CASCADE), `position` (UNIQUE ile `competition_id`), `quiz_id` (FK RESTRICT; aynı hesabın quiz'i), `title` LocalizedText NULL (yoksa quiz başlığı), `question_count` NULL ya da ≥ 1, `advance_count`, `carry_points`, `answer_mode`, `scoring_rule` (kuralları §3.5).
+
+- **Soru dağıtımı (Y3):** sorular quiz başına bir imleçle, etap sırasıyla alınır: `question_count` verilmişse o quiz'in sıradaki N sorusu, verilmemişse kalanların tamamı. Aynı quiz ardışık etaplara bölünebilir; dilimsiz olarak ikinci kez kullanılırsa o etap boş kalır.
+- **Tema ve dil (Y4, Y6):** oyunun teması ve dilleri yarışmadandır; etap quiz'lerinin teması yok sayılır. Etap quiz'inde eksik olan yarışma dili, kopyalama sırasında quiz'in `default_locale` metniyle doldurulur (açılışı engellemez; hazırlıkta `missing_translation` uyarısı).
+- **Oynanabilirlik** (`GET /competitions/:id/readiness`): en az 1 etap (`no_stages`), her etapta ≥ 1 soru (`stage_empty`), en az 2 hazır grup (`not_enough_teams`), etap quiz'lerinde `default_locale` dolu (`missing_default_text`). Sağlanmazsa 422 `competition_not_ready`.
+- Silme: `{confirm_title}`; açık oyunu varsa 409 `game_open`. Yarışmanın geçmiş oyunları da silinir.
 
 ### 3.4 `Theme` ve `ThemeAsset`
 
@@ -208,7 +223,7 @@ Genel kurallar:
 
 ### 3.5 `GameStage` (etap)
 
-Etaplar oyuna aittir. Açık giriş modunda oyunun tek etabı vardır; çok etaplı eleme yalnız hazır grup modundadır (karar S32).
+Etaplar oyuna aittir. Hızlı oyunun (açık giriş) tek etabı vardır; çok etaplı eleme yalnız yarışma oyunundadır (karar S32). `GameStage` satırları açılışta `CompetitionStage` satırlarından kopyalanır (§3.3a).
 
 | Alan | Tip | Kural |
 |---|---|---|
@@ -224,20 +239,20 @@ Etaplar oyuna aittir. Açık giriş modunda oyunun tek etabı vardır; çok etap
 | `completed_at` | TIMESTAMPTZ | NULL |
 | `created_at`, `updated_at` | | |
 
-- **Etap planı** (oyun açılışında istek gövdesindeki `stages`, §8.3; karar S38): her öğe `{title, question_count, advance_count?, carry_points?, answer_mode?, scoring_rule?}`. Etaplar quiz'in soru listesini sırasıyla **ardışık dilimler** hâlinde alır (1. etap ilk `question_count` soru, 2. etap sonraki dilim…). Her etapta ≥ 1 soru; dilimlerin toplamı quiz'in soru sayısını aşamaz (artan sorular oyuna kopyalanmaz). En fazla 10 etap (400 `stage_limit`). Plan verilmezse tek etap: başlık quiz başlığı, tüm sorular, `advance_count` NULL. Açık giriş modunda `stages` gönderilirse 400 `stages_not_allowed`.
+- **Etap planı** yarışmada saklanır (`CompetitionStage`, §3.3a; `PUT /competitions/:id/stages`, karar S38). En fazla 10 etap (400 `stage_limit`). Oyun açılışında istek gövdesinde etap planı yoktur.
 - İlerleme kuralı kaynak etapta tanımlıdır: "bu etaptan ilk `advance_count` grup bir sonraki (`position + 1`) etaba geçer". Son etapta `advance_count` NULL olmalıdır; değilse 400 `advance_without_next_stage`. `advance_count` ilk etabın grup sayısına eşit ya da büyükse herkes geçer (hata değil).
 - `carry_points` yalnızca `advance_count` doluysa anlamlıdır; değilse kayıtta false'a çekilir.
-- Etap planı oyun açıldıktan sonra değiştirilemez (stüdyo, oyunu bir sonraki "Oyna"da önceki oyunun planıyla önceden doldurur; bu yalnız istemci kolaylığıdır).
+- Etap planı oyun açıldıktan sonra o oyunda değiştirilemez; yarışmadaki plan değişikliği yalnız sonraki oyunu etkiler.
 
-### 3.6 `QuizTeam` ve `GameTeam` (grup)
+### 3.6 `CompetitionTeam` ve `GameTeam` (grup)
 
-**`QuizTeam`** — hazır grup tanımı (içerik; yalnız hazır grup modunda kullanılır). Basılı grup kartı quiz'e aittir ve her oyunda yeniden kullanılır.
+**`CompetitionTeam`** (tablo `competition_teams`; eski adı `QuizTeam`) — hazır grup tanımı (içerik). Basılı grup kartı yarışmaya aittir ve yarışmanın her oyununda yeniden kullanılır.
 
 | Alan | Tip | Kural |
 |---|---|---|
 | `id` | UUID | PK |
-| `quiz_id` | UUID | NOT NULL; FK ON DELETE CASCADE |
-| `position` | SMALLINT | NOT NULL; UNIQUE(`quiz_id`, `position`); stüdyo listesi ve kart sırası |
+| `competition_id` | UUID | NOT NULL; FK ON DELETE CASCADE |
+| `position` | SMALLINT | NOT NULL; UNIQUE(`competition_id`, `position`); stüdyo listesi ve kart sırası |
 | `name` | LocalizedText | NOT NULL |
 | `color` | VARCHAR(24) | NOT NULL; CHECK ∈ (`team-1` … `team-20`): DESIGN.md §3.1.4 grup paletinin token anahtarı. Serbest hex kabul edilmez (renk körlüğü ve kontrast paletle garanti edilir). |
 | `shape` | VARCHAR(16) | NOT NULL; CHECK ∈ (`circle`,`square`,`triangle`,`diamond`,`plus`,`star`,`triangle_down`,`cross`,`pentagon`,`half_disc`): DESIGN.md §3.1.4'teki 10 temel şekil, aynı sırayla |
@@ -247,8 +262,8 @@ Etaplar oyuna aittir. Açık giriş modunda oyunun tek etabı vardır; çok etap
 | `join_code_rotated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() |
 | `created_at`, `updated_at` | | |
 
-- Stüdyo yeni gruba sıradaki boş kimliği önerir (grup i, 0 tabanlı: `color = team-(i+1)`, `shape` = CHECK listesinde `i mod 10` sıradaki şekil, `fill = i < 10 ? solid : ring`); admin değiştirebilir. Quiz içinde aynı `color` iki kez (409 `team_color_taken`) ve aynı (`shape`, `fill`) çifti iki kez (409 `team_shape_taken`) bulunamaz; denetim quiz satırı `FOR NO KEY UPDATE` ile kilitliyken yapılır.
-- `join_code` admin arayüzünde düz metin olarak görünür ve yazdırılır (bu yüzden özetlenmez; gerekçe §9.4). Kod, quiz'in açık hazır grup oyunundaki bu gruba (`GameTeam.quiz_team_id`) girişi sağlar; açık oyun yoksa giriş 409 `no_open_game`.
+- Stüdyo yeni gruba sıradaki boş kimliği önerir (grup i, 0 tabanlı: `color = team-(i+1)`, `shape` = CHECK listesinde `i mod 10` sıradaki şekil, `fill = i < 10 ? solid : ring`); admin değiştirebilir. Yarışma başına en fazla 40 grup (409 `team_limit`). Yarışma içinde aynı `color` iki kez (409 `team_color_taken`) ve aynı (`shape`, `fill`) çifti iki kez (409 `team_shape_taken`) bulunamaz; denetim yarışma satırı `FOR NO KEY UPDATE` ile kilitliyken yapılır.
+- `join_code` admin arayüzünde düz metin olarak görünür ve yazdırılır (bu yüzden özetlenmez; gerekçe §9.4). Kod, yarışmanın açık oyunundaki bu gruba (`GameTeam.competition_team_id`) girişi sağlar; açık oyun yoksa giriş 409 `no_open_game`.
 - Silme ve düzenleme serbesttir (oyunlar kendi kopyasını taşır). Kod döndürülünce (`rotate-code`) bu gruptan kopyalanmış, açık oyundaki `GameTeam`'in tüm cihazları iptal edilir.
 
 **`GameTeam`** — bir oyundaki grup.
@@ -257,10 +272,10 @@ Etaplar oyuna aittir. Açık giriş modunda oyunun tek etabı vardır; çok etap
 |---|---|---|
 | `id` | UUID | PK |
 | `game_id` | UUID | NOT NULL; FK ON DELETE CASCADE |
-| `quiz_team_id` | UUID | NULL; FK → `quiz_teams.id` ON DELETE SET NULL; hazır modda kaynağı (giriş kodu bu bağla çözülür); açık girişte NULL |
+| `competition_team_id` | UUID | NULL; FK → `competition_teams.id` ON DELETE SET NULL; hazır modda kaynağı (giriş kodu bu bağla çözülür); açık girişte NULL |
 | `name` | LocalizedText | NOT NULL; hazır modda kaynağın kopyası; açık girişte oyuncunun yazdığı ad yalnız `default_locale` anahtarıyla |
 | `name_key` | VARCHAR(24) | NULL; yalnız açık girişte dolu: adın karşılaştırma anahtarı (NFC, kırpılmış, iç boşluklar teke indirilmiş, Türkçe kurallı küçük harf) |
-| `color`, `shape`, `fill` | | `QuizTeam` ile aynı kurallar; hazır modda kopya, açık girişte sıradaki boş kimlik otomatik atanır |
+| `color`, `shape`, `fill` | | `CompetitionTeam` ile aynı kurallar; hazır modda kopya, açık girişte sıradaki boş kimlik otomatik atanır |
 | `logo_asset_id` | UUID | NULL; FK → `media_assets.id` ON DELETE RESTRICT; hazır modda kopya, açık girişte NULL |
 | `created_at`, `updated_at` | | |
 
@@ -589,12 +604,13 @@ Oturumda bir sorunun oynanış kaydı. Soru içeriği burada kopyalanmaz; oyunun
 ```
 Quiz ──< Question ──< Option                     (içerik)
  │  │       └── MediaAsset (audio, image)
- │  ├──< QuizTeam ── MediaAsset (logo)
  │  └── Theme ──< ThemeAsset ── MediaAsset
  │
- └──< Game ──< GameStage ──< GameQuestion ──< GameOption      (oyun)
+ ├──< CompetitionStage >── Competition ──< CompetitionTeam ── MediaAsset (logo)
+ │                              └──< Game (yarışma oyunu)
+ └──< Game (hızlı oyun) ──< GameStage ──< GameQuestion ──< GameOption      (oyun)
         │          └──< StageTeam >── GameTeam ──< PlayerDevice
-        ├──< GameTeam (quiz_team_id → QuizTeam)
+        ├──< GameTeam (competition_team_id → CompetitionTeam)
         ├──< HostSession ──< AccessTicket
         ├──< DisplaySession
         └──< GameSession ──< SessionQuestion ──< Answer
@@ -1049,14 +1065,14 @@ Tek yönetici hesabı vardır (§3.2); yönetici ekleme, listeleme ve silme uçl
 
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
-| GET | `/quizzes` | admin | `?q=&limit=&cursor=` (updated_at ↓, id ↓; `q` başlıkta büyük/küçük harf duyarsız arar) → `{items: [{id, title, cover_url, question_count, team_count, last_played_at, open_game_id, updated_at}], next_cursor}` | — |
-| POST | `/quizzes` | admin | `{title, description?, content_locales, default_locale, answer_mode?, players_enabled?, default_join_mode?, theme_id?, cover_asset_id?}` → quiz, 201 | 400 `missing_default_locale`, `unsupported_locale`, `validation_failed` (olmayan `theme_id` dahil), 400 `asset_kind_mismatch` |
+| GET | `/quizzes` | admin | `?q=&limit=&cursor=` (updated_at ↓, id ↓; `q` başlıkta büyük/küçük harf duyarsız arar) → `{items: [{id, title, cover_url, question_count, last_played_at, open_game_id, updated_at}], next_cursor}` | — |
+| POST | `/quizzes` | admin | `{title, description?, content_locales, default_locale, answer_mode?, players_enabled?, theme_id?, cover_asset_id?}` → quiz, 201 | 400 `missing_default_locale`, `unsupported_locale`, `validation_failed` (olmayan `theme_id` dahil), 400 `asset_kind_mismatch` |
 | GET | `/quizzes/:id` | admin | → quiz (+ `question_count`, `open_game_id`) | 404 |
 | PATCH | `/quizzes/:id` | admin | aynı alanlar, kısmi → quiz (+ `missing_default_count`); `description: {}` açıklamayı, `theme_id: null` temayı, `cover_asset_id: null` kapağı temizler | 400 |
-| DELETE | `/quizzes/:id` | admin | `{confirm_title}` → `{}`; oyunlarıyla birlikte silinir (§3.19) | 409 `game_open`, 400 `confirmation_mismatch` |
-| GET | `/quizzes/:id/readiness` | admin | `?join_mode=open\|teams` → `{ready: bool, problems: [{code, ref_type, ref_id}], warnings: [{code, ref_type, ref_id, locale?}]}`; `ready = problems boş`. `ref_type` ∈ `quiz`, `question`, `option`, `team`. Sorun kodları: `no_questions`, `missing_default_text`, `not_enough_teams` (yalnız `teams`: < 2 hazır grup). Uyarı kodları: `missing_translation` (+`locale`) | 404 |
+| DELETE | `/quizzes/:id` | admin | `{confirm_title}` → `{}`; oyunlarıyla birlikte silinir (§3.19) | 409 `game_open`, 409 `quiz_in_competition` (+ `competitions`), 400 `confirmation_mismatch` |
+| GET | `/quizzes/:id/readiness` | admin | → `{ready: bool, problems: [{code, ref_type, ref_id}], warnings: [{code, ref_type, ref_id, locale?}]}`; `ready = problems boş`. `ref_type` ∈ `quiz`, `question`, `option`, `team`. Sorun kodları: `no_questions`, `missing_default_text`. Uyarı kodları: `missing_translation` (+`locale`) | 404 |
 | GET | `/quizzes/:id/games` | admin | → `[{id, join_mode, status, started_at, finished_at, team_count, stage_count, winner: {name} \| null}]` (`started_at` azalan, en çok 500) | 404 |
-| POST | `/quizzes/:id/games` | admin | `{join_mode, stages?: [{title, question_count, advance_count?, carry_points?, answer_mode?, scoring_rule?}], team_ids?: [quiz_team_id…] (yalnız `teams`; yoksa tüm hazır gruplar, sıra = `position`), host_label?, request_id}` → `{game, host_token, host_expires_at}`, 201. Açılış adımları §3.3; etap planı kuralları §3.5. Aynı `request_id` ile tekrar 200 + aynı oyun (yeni host oturumu üretilmez; `host_token` yalnızca ilk yanıtta döner, tekrarında `null`) | 409 `game_open` (+ `game_id`), 422 `quiz_not_ready`, 400 `stages_not_allowed`, 400 `stage_limit`, 400 `advance_without_next_stage`, 400 `validation_failed` (dilim toplamı soru sayısını aşıyor, başka quiz'in grubu, 2'den az grup), 409 `team_color_taken`, 409 `team_shape_taken` |
+| POST | `/quizzes/:id/games` | admin | `{host_label?, request_id}` → `{game, host_token, host_expires_at}`, 201. Hızlı oyun: her zaman `join_mode = open`, tek etap (§3.3). `join_mode`, `stages` ya da `team_ids` gönderilirse 400 `validation_failed`. Aynı `request_id` ile tekrar 200 + aynı oyun (yeni host oturumu üretilmez; `host_token` yalnızca ilk yanıtta döner, tekrarında `null`) | 409 `game_open` (+ `game_id`), 422 `quiz_not_ready`, 400 `validation_failed` |
 | GET | `/games/:id` | admin | → `{id, quiz_id, join_mode, status, pin (açık oyunda), title, stages: [{id, position, title, status, advance_count, carry_points, question_count}], team_count, started_at, finished_at, open_session_id}` | 404 |
 | POST | `/games/:id/host-sessions` | admin | `{label?}` → `{host_token, expires_at}`, 201; stüdyonun "Host paneline git" eylemi (§4.9) | 404, 409 `game_finished` |
 | GET | `/games/:id/host-sessions` | admin | → `[{id, label, origin, created_at, last_seen_at, expires_at, connected}]` (yalnızca geçerli oturumlar) | 404 |
@@ -1068,31 +1084,47 @@ Tek yönetici hesabı vardır (§3.2); yönetici ekleme, listeleme ve silme uçl
 
 Stüdyo "Oyna" akışı: `POST /quizzes/:id/games` yanıtındaki `host_token` aynı pencerede host paneline aktarılır (§9.3); admin ayrıca PIN ya da şifre girmez.
 
+### 8.3a Yarışma
+
+Yarışma uçları quiz uçlarının desenini izler (sahiplik, imleçli liste, `{confirm_title}` ile silme). Kurallar §3.3a.
+
+| Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
+|---|---|---|---|---|
+| GET | `/competitions` | admin | `?q=&limit=&cursor=` → `{items, next_cursor}` | — |
+| POST | `/competitions` | admin | `{title, description?, content_locales, default_locale, answer_mode?, players_enabled?, theme_id?, cover_asset_id?, tiebreak_quiz_id?}` → competition, 201 | 400 `validation_failed`, `missing_default_locale`, `unsupported_locale`, `asset_kind_mismatch` |
+| GET / PATCH | `/competitions/:id` | admin | → competition / kısmi güncelleme | 404, 400 |
+| DELETE | `/competitions/:id` | admin | `{confirm_title}` → `{}` | 409 `game_open`, 400 `confirmation_mismatch` |
+| GET | `/competitions/:id/stages` | admin | → `[competition_stage]` (`position` sırasıyla) | 404 |
+| PUT | `/competitions/:id/stages` | admin | `{stages: [{quiz_id, title?, question_count?, advance_count?, carry_points?, answer_mode?, scoring_rule?}]}` (tam liste, sıra = dizi sırası) → stages | 400 `stage_limit`, `advance_without_next_stage`, `validation_failed` (dilim quiz'in kalan sorusunu aşıyor, başka hesabın quiz'i, bilinmeyen kural) |
+| GET | `/competitions/:id/readiness` | admin | → `{ready, problems, warnings}`; `ref_type` ∈ `competition`, `stage`, `question`, `option`, `team`. Sorunlar: `no_stages`, `stage_empty`, `not_enough_teams`, `missing_default_text`. Uyarı: `missing_translation` (+`locale`) | 404 |
+| GET | `/competitions/:id/games` | admin | → `/quizzes/:id/games` ile aynı şekil | 404 |
+| POST | `/competitions/:id/games` | admin | `{team_ids?: [competition_team_id…] (yoksa tüm gruplar, sıra = position), host_label?, request_id}` → `{game, host_token, host_expires_at}`, 201; açılış §3.3; idempotency `/quizzes/:id/games` ile aynı | 409 `game_open` (+ `game_id`), 422 `competition_not_ready`, 400 `validation_failed` (başka yarışmanın grubu, 2'den az grup), 409 `team_color_taken`, 409 `team_shape_taken` |
+
 ### 8.4 Hazır gruplar ve etap grupları
 
 Hazır gruplar (içerik, admin):
 
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
-| GET | `/quizzes/:id/teams` | admin | → `[quiz_team (+ join_code)]` (`position` sırasıyla) | 404 |
-| POST | `/quizzes/:id/teams` | admin | `{name, color?, shape?, fill?, logo_asset_id?}` → quiz_team (kod üretilir), 201; boş bırakılan `color`/`shape`/`fill` sıradaki boş kimlikle doldurulur (§3.6) | 409 `team_limit` (quiz'de en fazla 40), 409 `team_color_taken`, 409 `team_shape_taken`, 400 `asset_kind_mismatch` |
-| PATCH | `/quiz-teams/:id` | admin | kısmi (`logo_asset_id: null` logoyu kaldırır) → quiz_team; açık oyundaki kopyayı değiştirmez | 409 `team_color_taken`, 409 `team_shape_taken` |
-| DELETE | `/quiz-teams/:id` | admin | → `{}`; konumlar sıkıştırılır; açık oyundaki kopya etkilenmez (yalnız `quiz_team_id` NULL olur, kodla giriş biter) | 404 |
-| PUT | `/quizzes/:id/teams/order` | admin | `{team_ids}` (tam liste) → quiz_teams | 400 `order_mismatch` |
-| POST | `/quiz-teams/:id/rotate-code` | admin | → `{join_code}`; açık oyundaki kopyanın cihazları iptal (`revoked`) | 404 |
+| GET | `/competitions/:id/teams` | admin | → `[competition_team (+ join_code)]` (`position` sırasıyla) | 404 |
+| POST | `/competitions/:id/teams` | admin | `{name, color?, shape?, fill?, logo_asset_id?}` → competition_team (kod üretilir), 201; boş bırakılan `color`/`shape`/`fill` sıradaki boş kimlikle doldurulur (§3.6) | 409 `team_limit` (yarışmada en fazla 40), 409 `team_color_taken`, 409 `team_shape_taken`, 400 `asset_kind_mismatch` |
+| PATCH | `/competition-teams/:id` | admin | kısmi (`logo_asset_id: null` logoyu kaldırır) → competition_team; açık oyundaki kopyayı değiştirmez | 409 `team_color_taken`, 409 `team_shape_taken` |
+| DELETE | `/competition-teams/:id` | admin | → `{}`; konumlar sıkıştırılır; açık oyundaki kopya etkilenmez (yalnız `competition_team_id` NULL olur, kodla giriş biter) | 404 |
+| PUT | `/competitions/:id/teams/order` | admin | `{team_ids}` (tam liste) → competition_teams | 400 `order_mismatch` |
+| POST | `/competition-teams/:id/rotate-code` | admin | → `{join_code}`; açık oyundaki kopyanın cihazları iptal (`revoked`) | 404 |
 
 Oyun grupları ve etap grupları (oyun, host; host token'ı yalnızca kendi oyununda geçerlidir, başka oyunun kaynağı 404):
 
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
-| POST | `/host/game/teams` | host | `{quiz_team_id}` → game_team, 201; yalnız hazır grup modunda, oyun açıldıktan sonra quiz'e eklenen ya da açılışta seçilmeyen bir hazır grubu oyuna kopyalar ve güncel etabın sonuna ekler (oturum `lobby`, `revealed` ya da `scoreboard` iken; E14) | 400 `validation_failed` (açık giriş modu, başka quiz'in grubu), 409 `team_already_in_game`, 409 `team_limit`, 409 `stage_team_limit`, 409 `stage_not_editable` |
+| POST | `/host/game/teams` | host | `{competition_team_id}` → game_team, 201; yalnız yarışma oyununda, oyun açıldıktan sonra yarışmaya eklenen ya da açılışta seçilmeyen bir hazır grubu oyuna kopyalar ve güncel etabın sonuna ekler (oturum `lobby`, `revealed` ya da `scoreboard` iken; E14) | 400 `validation_failed` (hızlı oyun, başka yarışmanın grubu), 409 `team_already_in_game`, 409 `team_limit`, 409 `stage_team_limit`, 409 `stage_not_editable` |
 | DELETE | `/host/game/teams/:teamId` | host | `{reason?}` → `{deleted: bool}`; grubu çıkarır: geçmişi yoksa siler, varsa güncel etapta `withdrawn` yapar; cihazları iptal (§3.6) | 404 |
 | GET | `/host/game/teams/:teamId/devices` | host | → `[{id, label, last_seen_at}]` | 404 |
 | DELETE | `/host/game/teams/:teamId/devices/:deviceId` | host | → `{}` (`revoked`) | 404 |
 | GET | `/host/game/stages/:id/teams` | host | → `[stage_team (+ team)]` | 404 |
 | PUT | `/host/game/stages/:id/teams` | host | `{team_ids: [...]}` (oyunun grupları; sıra = `position`) → stage_teams. `pending` etapta tam değiştirme (önceki etaptan gelen `entry = advanced` kayıtlar listede kalmalı); açık oturumda (`lobby`, `revealed`, `scoreboard`) yalnızca ekleme (mevcutlar kalır, sırası değişmez, yeniler sona). `withdrawn` kayıtlar dokunulmaz ve listede olamaz | 400 `stage_team_limit` (>20), 400 `validation_failed` (tekrar, başka oyunun grubu), 409 `stage_not_editable`, 409 `team_color_taken`, 409 `team_shape_taken` |
 | POST | `/host/game/stages/:id/teams/:teamId/withdraw` | host | `{reason}` (kırpılmış 1–200 karakter) → `{id, stage_id, team_id, position, status, withdrawn_at, withdraw_reason, withdrawn_by}`; gerekçe ve çeken rol kalıcı yazılır (§3.7); zaten çekilmişse ilk kayıt döner (idempotent) | 400 `validation_failed`, 404, 409 `stage_finalized` (etap `completed`) |
-| GET | `/scoring-rules` | admin | → `["fixed"]` (Oyna diyalogundaki etap planı için) | — |
+| GET | `/scoring-rules` | admin | → `["fixed"]` (yarışma etap düzenleyicisi için) | — |
 
 ### 8.5 Soru
 
@@ -1315,7 +1347,7 @@ host token ──(Ekranı aç: display bileti, 5 dk, tek kullanım)──> displ
 
 ### 9.4 Grup kodu ve oyun PIN'i
 
-**Hazır grup giriş kodu (`QuizTeam.join_code`):**
+**Hazır grup giriş kodu (`CompetitionTeam.join_code`):**
 - Alfabe: Crockford base32 (`0123456789ABCDEFGHJKMNPQRSTVWXYZ`, 32 karakter; `I L O U` yok). 8 karakter → 32⁸ = 2⁴⁰ ≈ 1,1 × 10¹² olasılık. Üretim `crypto/rand` ile, eşit dağılımlı (modulo yanlılığı olmadan). Benzersiz indeks çakışırsa yeniden üretilir.
 - Gösterim `ABCD-EFGH`; girişte tire/boşluk atılır, küçük harf büyütülür, `O→0`, `I→1`, `L→1`.
 - Düz metin saklanır: admin kodları istediği zaman görüp yazdırabilmelidir; kod yalnızca bir grubun cevap verme yetkisini verir ve döndürülebilir. Kod quiz'e aittir; basılı kart her oyunda yeniden kullanılır. Entropi + deneme sınırı tahmini pratik olarak imkânsız kılar: IP başına 10 dakikada 20 başarısız deneme ile tek IP'den bir kodu tahmin etmek için beklenen süre milyonlarca yıldır.
@@ -1522,13 +1554,13 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S29 | Açık girişte aynı grup adına ikinci cihaz katılabilir mi? | Varsayılan | Hayır; ad benzersizdir ve grup başına tek cihaz vardır. Bir grubun birden çok cihazı gerekiyorsa hazır grup modu kullanılır (§3.6, §3.16). |
 | S30 | Telefondan host girişi nasıl olur? | Varsayılan | Bilgisayardaki host panelinin "Telefonu bağla" QR'ı: tek kullanımlık, 2 dk ömürlü eşleştirme bileti (§9.3). Telefonda yönetici şifresi ya da PIN girilmez. |
 | S31 | Eski "yarışma" verisi taşınacak mı? | Karar | Hayır; üretimde veri yoktur. Geliştirme veritabanı sıfırlanır ve `cmd/seed` yeni modele (quiz + örnek hazır gruplar) göre yeniden yazılır. |
-| S32 | Etaplar hangi katılım modunda vardır? | Varsayılan | Yalnız hazır grup modunda; açık giriş tek tur (tek etap) oynanır (§3.5). REDESIGN onayında teyit edilecek. |
+| S32 | Etaplar hangi katılım modunda vardır? | Karar (2026-12-14) | Yalnız yarışma oyununda (hazır gruplar). Quiz'den açılan hızlı oyun açık giriş, tek etaptır (§3.3, §3.3a; COMPETITIONS.md Y1–Y2). |
 | S33 | Açık girişte oyun başladıktan sonra katılım ve katılımı kilitleme | Varsayılan | Geç katılım `stage_results` öncesine dek izinli, grup 0 puanla başlar (E44). Host için ayrı "katılımı kilitle" düğmesi yoktur; istenmeyen grup çıkarılır. |
 | S34 | Açık girişte token'ı kaybolan oyuncu aynı gruba dönebilir mi? | Varsayılan | Hayır; farklı adla girer ya da host geçmişi olmayan eski grubu çıkarır (E47). Yeniden bağlanma kodu ilk sürümde yok. |
-| S35 | Bir quiz'in aynı anda birden çok açık oyunu olabilir mi? | Varsayılan | Hayır; quiz başına en fazla bir açık oyun (409 `game_open`, E49). |
+| S35 | Bir quiz'in ya da yarışmanın aynı anda birden çok açık oyunu olabilir mi? | Varsayılan | Hayır; kaynak (quiz ya da yarışma) başına en fazla bir açık oyun (409 `game_open`, E49). |
 | S36 | Oyun açılırken soru içeriği nasıl dondurulur? | Karar | Sorular ve şıklar `GameQuestion`/`GameOption` satırlarına kopyalanır (yeni şık kimlikleriyle); medya referansla paylaşılır. Quiz serbestçe düzenlenir; "oynanmış soru düzenlenemez" kuralı yoktur (§3.8). |
 | S37 | Play ekranında soru ve şık metni gösterilir mi? | Karar | Hayır; play'e soru metni, pasaj, görsel, açıklama ve şık metni hiçbir durumda gönderilmez; yalnız şık harfleri/kimlikleri, süre ve durum (§5.1, L2b). |
-| S38 | Hazır grup modunda sorular etaplara nasıl dağıtılır? | Varsayılan | Oyun açılışındaki etap planıyla, quiz soru listesinin ardışık dilimleri olarak (§3.5). Etap planı quiz'de saklanmaz; stüdyo önceki oyunun planını öneri olarak doldurur. |
+| S38 | Sorular etaplara nasıl dağıtılır? | Karar (2026-12-14) | Etap planı yarışmada saklanır; her etap bir quiz'in tamamı ya da quiz başına imleçle alınan ardışık bir dilimidir (§3.3a; COMPETITIONS.md Y3). |
 | S39 | Host'un `rekey`'i quiz içeriğini de düzeltmeli mi? | Varsayılan | Hayır; yalnız oyun kopyasını değiştirir. Admin quiz'deki aslını ayrıca düzeltir (§4.3, E21). |
 | S40 | Aynı bilgisayarda display yetkisi nasıl verilir? | Karar | Host oturumundan türetilen tek kullanımlık, 5 dk ömürlü display bileti; "Ekranı aç" ikinci pencereyi bu biletle açar, display kendi token'ını alır ve host token'ını kopyalanan `sessionStorage`'dan siler (§9.3). Kalıcı display anahtarı yoktur. |
 | S41 | Görsel kırpma ve gösterim şekli nerede tutulur? | Karar | İstemcide canvas ile görsele işlenir ve yeni varlık olarak yüklenir (§3.10); şekil saydam köşelerle görselin kendisinde taşınır, varlık ya da yuva alanı ve sunucu değişikliği yoktur. Şekil değiştirmek yeniden kırpmaktır (orijinal kütüphanede durur). Kırpma arayüzü kütüphanesiz (sürükle, ok tuşları, yakınlaştırma kaydırıcısı). |

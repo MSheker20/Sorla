@@ -895,7 +895,7 @@ Adresler: `/play` (PIN ya da kod girişi), `/play#p=<PIN>` (display lobisindeki 
 
 Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + slayt editörü**. Yoğun ama sakin, `--t-sm`/`--t-md`. Stüdyo kromu yerleşik temadadır (bölüm 4.2); quiz teması yalnız önizlemelerde görünür.
 
-**Kabuk:** sol menü (232 px, daraltılınca 64 px simge şeridi): Sorla işareti, **Quizler**, **Temalar**, **Hesap**; altta dil seçici (TR | EN) ve çıkış. Üst çubuk bağlama göre: kütüphanede arama + "Yeni quiz"; editörde quiz adı ve birincil **"Oyna"** (açık oyun varsa "Devam"); kayıt durumu ve "Önizle" soru editörünün içindedir (aşağıda).
+**Kabuk:** sol menü (232 px, daraltılınca 64 px simge şeridi): Sorla işareti, **Quizler**, **Yarışmalar**, **Temalar**, **Hesap**; altta dil seçici (TR | EN) ve çıkış. Üst çubuk bağlama göre: kütüphanede arama + "Yeni quiz"; editörde quiz adı ve birincil **"Oyna"** (açık oyun varsa "Devam"); kayıt durumu ve "Önizle" soru editörünün içindedir (aşağıda).
 
 **Quizler (kütüphane):**
 ```
@@ -912,7 +912,7 @@ Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + sl
 - **Quiz kartı:** 16:10 kapak (quiz `cover_asset_id`, yoksa ilk sorunun görseli, o da yoksa tema `primary` düz zemin + quiz adının baş harfi), ad (2 satır, ellipsis), soru sayısı, son oynanma (göreli tarih, `Intl.RelativeTimeFormat`) ya da "Hiç oynanmadı"; açık oyunu varsa `--c-warn` kenarlıklı "AÇIK OYUN" çipi ve birincil düğme "Devam" (host paneline gider). Kartın tamamı editöre gider; "Oyna" tek tıkla oyun başlatma diyaloğunu açar. `⋯` menüsü: Düzenle, Geçmiş oyunlar, Dışa aktar (JSON), Sil (`confirm_title` diyalogu).
 - Izgara 4 sütun (≥ 1440), 3 (≥ 1024); kartlar eşit yükseklik. Boş durum: tek eylemli "İlk quiz'ini oluştur".
 
-**Oyun başlatma diyaloğu ("Oyna"):** iki büyük seçim kartı: **Açık giriş** ("Oyuncular PIN ile girer, grup adını kendileri yazar") ve **Hazır gruplar** ("Basılı kartlarla; isteğe bağlı çok etaplı"). Hazır gruplar seçilince: grup listesi (işaretli, varsayılan tümü) ve "Etap planı" bölümü (varsayılan tek etap; "Etap ekle" ile satır: ad, soru sayısı, ilk X geçer, puan taşı; dilim toplamı soru sayısını aşarsa satır içi hata; PC §3.5). Önceki oyunun planı ve modu önceden doldurulur. Hazırlık sorunları (`readiness`) diyalogda satır satır listelenir ve "Başlat"ı kapatır. "Başlat" → oyun açılır, aynı pencerede host paneli gelir (PC §8.3).
+**Oyun başlatma diyaloğu ("Oyna", quiz = hızlı oyun):** mod seçimi yoktur; oyun her zaman açık giriş (PIN/QR), tek tur. Hazırlık sorunları (`readiness`) diyalogda satır satır listelenir ve "Başlat"ı kapatır. "Başlat" → oyun açılır, aynı pencerede host paneli gelir (PC §8.3). Hazır gruplar ve etaplar Yarışmalar'dadır (aşağıda).
 
 **Quiz editörü (tek sütunlu sade editör; 2026-12-12, P0 prototipten bilerek ayrılır):**
 ```
@@ -940,12 +940,18 @@ Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + sl
 - **Soru metni ve şıklar:** soru metni büyük alanda (karakter sayacı: 280 sert sınır; PC §3.1). Şıklar harf + renk + şekil pulu (bölüm 3.1.5), satır içi metin, ♪ şık sesi, "✓ Doğru" işaretçisi (birden çok doğru olabilir), ✕ kaldır; "Şık ekle" 6'ya, kaldır 2'ye kadar. Şıklar ve medya alanları sütun genişliğine göre (`@container`) dizilir: dar sütunda alt alta, geniş sütunda 2×2. Doğru/yanlış tipinde iki büyük seçim düğmesi, değer tahmininde tek sayı alanı.
 - **Satır içi medya** (Medya bölmesi): görsel alanına dosya **sürükle-bırak** ya da tıkla-seç; yükleme anında `POST /media`'ya gider ve dönen kimlik soruya bağlanır (ayrı medya sayfasına gidilmez). Görsel varken video eklenemez (ve tersi). Doğrulama hataları (biçim, boyut, `unsupported_media_type`, `file_too_large`) bırakılan yerde satır içi gösterilir. Önceden yüklenmiş medya kütüphaneden seçilir (`GET /media`).
 - **Kayıt modeli:** otomatik kayıt; değişiklik 800 ms durunca ya da soru şeridi değişince `PUT` gönderilir; üst çubukta durum. Ağ hatasında "Kaydedilemedi · Yeniden dene" ve değişiklik yerelde tutulur; sayfadan çıkarken kaydedilmemiş değişiklik varsa uyarı. Açık oyunu olan quiz'de üstte bilgi bandı: "Bu quiz'in açık bir oyunu var; değişiklikler o oyunu etkilemez."
-- **Quiz ayarları** (üst çubukta quiz adının yanındaki ⚙): açıklama, içerik dilleri ve varsayılan dil, varsayılan cevap modu, oyuncu girişi, varsayılan katılım modu, tema seçimi (galeri küçük kartları), kapak görseli (sürükle-bırak), **Hazır gruplar** sekmesi (aşağıda).
+- **Quiz ayarları** (üst çubukta quiz adının yanındaki ⚙): açıklama, içerik dilleri ve varsayılan dil, varsayılan cevap modu, oyuncu girişi, tema seçimi (galeri küçük kartları), kapak görseli (sürükle-bırak). Quiz bir yarışmada kullanılıyorsa bu yarışmalar salt okunur bir listede gösterilir.
 
-**Hazır gruplar (quiz ayarları içinde):** kimlik seçici (20 kimlik: renk anahtarı + şekil + dolgu, serbest renk yok), ad (TR/EN), logo (sürükle-bırak), giriş kodu ve **kod yenileme** (`rotate-code`; "Açık oyundaki cihazlar çıkarılır" uyarısı), sürükle-bırak sıralama, "Kartları yazdır".
-- **Grup kartı (yazdırma):** A6 yatay, düz beyaz zemin, tek yüz: solda büyük pul (şekil + renk + sıra numarası, 3 cm), grup adı (Archivo 800), altında kod `ABCD-EFGH` (IBM Plex Mono 600, en az 24 pt), sağda `/play#c=<kod>` QR'ı (en az 3 cm, sessiz alan 2 modül) ve alt satırda "sorla.msheker.dev/play". Kartta yalnızca bu grubun kodu bulunur; yazıcıda renk kaybolsa da şekil + numara okunur. Kart quiz'e aittir ve her oyunda yeniden kullanılır.
+**Yarışmalar (sol menü):** liste ekranı quiz kütüphanesinin desenindedir (kart: kapak, ad, etap sayısı, grup sayısı, son oynanma; "Oyna"/"Devam"). Yarışma düzenleyicisi üç sekmedir:
+- **Genel:** ad, açıklama, içerik dilleri ve varsayılan dil, varsayılan cevap modu, oyuncu girişi, tema, kapak, eşitlik quiz'i (TIEBREAK.md). Tema ve diller tüm etaplar için geçerlidir; etap quiz'lerinin teması kullanılmaz.
+- **Etaplar:** sürükle-bırak sıralı liste. Satır: sıra numarası, quiz seçici (hesabın quiz'leri, soru sayısıyla), etap adı (boşsa quiz adı), isteğe bağlı soru sayısı (boş = quiz'in kalanı), "ilk X geçer" (son satırda gizli), puan taşı. Aynı quiz ardışık satırlarda dilimlenir; dilim kalan soruyu aşarsa satır içi hata. Altında "Oyun açıldığında sorular kopyalanır; sonradan quiz'de yapılan değişiklik açık oyuna yansımaz" notu.
+- **Gruplar:** aşağıdaki hazır grup düzenleyicisi.
+"Oyna": hazırlık sorunları ve grup seçimi (işaretli, varsayılan tümü) aynı diyalogda; etap planı diyalogda değil, düzenleyicidedir.
 
-**Geçmiş oyunlar (quiz `⋯` → Geçmiş oyunlar):** tablo: tarih, mod, grup sayısı, kazanan, durum (açık/bitti); satırda "Sonuçlar" (sıralama + CSV indirme: sonuçlar, cevaplar, puan olayları), açık oyunda "Host paneline git" ve "Bitir", bitmiş oyunda "Sil" (`confirm: "DELETE"`).
+**Hazır gruplar (yarışma düzenleyicisinde):** kimlik seçici (20 kimlik: renk anahtarı + şekil + dolgu, serbest renk yok), ad (TR/EN), logo (sürükle-bırak), giriş kodu ve **kod yenileme** (`rotate-code`; "Açık oyundaki cihazlar çıkarılır" uyarısı), sürükle-bırak sıralama, "Kartları yazdır".
+- **Grup kartı (yazdırma):** A6 yatay, düz beyaz zemin, tek yüz: solda büyük pul (şekil + renk + sıra numarası, 3 cm), grup adı (Archivo 800), altında kod `ABCD-EFGH` (IBM Plex Mono 600, en az 24 pt), sağda `/play#c=<kod>` QR'ı (en az 3 cm, sessiz alan 2 modül) ve alt satırda "sorla.msheker.dev/play". Kartta yalnızca bu grubun kodu bulunur; yazıcıda renk kaybolsa da şekil + numara okunur. Kart yarışmaya aittir ve yarışmanın her oyununda yeniden kullanılır.
+
+**Geçmiş oyunlar (quiz ya da yarışma `⋯` → Geçmiş oyunlar):** tablo: tarih, mod, grup sayısı, kazanan, durum (açık/bitti); satırda "Sonuçlar" (sıralama + CSV indirme: sonuçlar, cevaplar, puan olayları), açık oyunda "Host paneline git" ve "Bitir", bitmiş oyunda "Sil" (`confirm: "DELETE"`).
 
 **Temalar:** galeri + birkaç ayar + gelişmiş (bölüm 4.1); kontrast raporu (S1–S3 zorunlu, K1–K12 öneriler, "öneri düzelt"; bölüm 4.3); "Projeksiyonda önizle". Bir tema açık oyunda kullanılırken de düzenlenebilir (PC §3.4).
 
@@ -962,7 +968,7 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 |---|---|---|
 | Her ekran | `?` | Kısayol haritası |
 | Her ekran | `Esc` | Diyaloğu/paneli kapat |
-| Stüdyo | `Alt+Q` / `Alt+T` / `Alt+H` | Quizler / Temalar / Hesap |
+| Stüdyo | `Alt+Q` / `Alt+Y` / `Alt+T` / `Alt+H` | Quizler / Yarışmalar / Temalar / Hesap |
 | Stüdyo · Quizler | `/` | Aramaya odaklan |
 | Stüdyo · Quizler | `N` | Yeni quiz |
 | Stüdyo · Quizler | `←↑→↓`, `Enter` | Kartlar arasında gezin, editörü aç |
@@ -974,7 +980,6 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 | Stüdyo · Editör | `Alt+1` … `Alt+6` | A–F şıkkını doğru işaretle |
 | Stüdyo · Editör | `Ctrl+S` | Hemen kaydet (otomatik kayıt zaten var) |
 | Stüdyo · Editör | `Alt+P` | Oyna diyaloğu |
-| Oyna diyaloğu | `1` / `2` | Açık giriş / Hazır gruplar |
 | Oyna diyaloğu | `Enter` | Başlat |
 | Host | `Boşluk` | Birincil eylem |
 | Host | `T` `P` `+` `L` `O` `R`(basılı) `S` `N` `X` `E` `G` `F` `D` `M` `Z` | Bölüm 5.2 eylem tablosundaki kısayollar |

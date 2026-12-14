@@ -307,6 +307,23 @@ flowchart LR
 
 ---
 
+## Faz 5.5 — Yarışma (etap sistemi quiz'den ayrılır)
+
+**Kapsam:** `docs/COMPETITIONS.md` (Y1–Y10). Quiz'den açılan oyun hızlı oyundur (açık giriş, tek tur); hazır gruplar ve çok etaplı eleme yeni **Yarışma** içeriğine taşınır. Eşitlik çözümü ayrı iş: `docs/TIEBREAK.md`.
+
+**İşler**
+- [x] A: yarışma şeması (0009), CRUD ve etap uçları
+- [ ] B: grupların taşınması (0010 + veri göçü), yarışma oyunu açılışı, quiz sadeleşmesi, sahiplik/medya/tema denetimleri
+- [ ] C: stüdyo Yarışmalar menüsü ve düzenleyicisi; quiz "Oyna" sadeleşmesi; çeviriler; e2e
+- [ ] D: eşitlik (TIEBREAK.md), ayrı PR
+
+**Kabul kriterleri**
+- [ ] Mevcut hazır gruplar ve kart kodları göçten sonra çalışır (göç testi)
+- [ ] Cevap sızıntısı testleri yarışmadan açılan oyunda da geçer
+- [ ] Bir yarışma, iki farklı quiz'den iki etapla uçtan uca oynanır (e2e)
+
+---
+
 ## Faz 6 — Sonrası: Puan Kuralı Eklentileri, Yeni Soru Tipleri
 
 **Kapsam:** Çekirdek bitmiş ve canlıda kararlıyken eklenecekler. Her biri ayrı küçük sürüm; ayrı kabul kriterleri.
