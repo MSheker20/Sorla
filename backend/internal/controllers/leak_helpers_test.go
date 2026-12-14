@@ -131,7 +131,7 @@ func buildRich(t *testing.T, cfg worldCfg) *rich {
 		explTR, explEN := "ACIKLAMA-TR-"+tag, "EXPLANATION-EN-"+tag
 		imgID, imgURL := w.newMedia("image", "gorsel.png")
 		qaID, qaURL := w.newMedia("audio", "soru-sesi.mp3")
-		q := models.GameQuestion{GameID: w.gm.ID, StageID: w.stage.ID, Position: int16(j), TimeLimitSec: cfg.timeLimit, Points: 10,
+		q := models.GameQuestion{GameID: w.gm.ID, StageID: &w.stage.ID, Position: int16(j), TimeLimitSec: cfg.timeLimit, Points: 10,
 			Text:        models.LocalizedText{"tr": fmt.Sprintf("SORU-%d-TR-%s", j+1, tag), "en": fmt.Sprintf("QUESTION-%d-EN-%s", j+1, tag)},
 			Passage:     models.LocalizedText{"tr": "PASAJ-TR-" + tag, "en": "PASSAGE-EN-" + tag},
 			Explanation: models.LocalizedText{"tr": explTR, "en": explEN}, ImageAssetID: &imgID, AudioAssetID: &qaID}

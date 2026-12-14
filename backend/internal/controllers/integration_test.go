@@ -154,7 +154,7 @@ func newWorld(t *testing.T) *world {
 		ContentLocales: models.StringArray{"tr", "en"}, DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true}, models.JoinTeams)
 	for j := 0; j < 3; j++ {
 		expl := "GIZLI-ACIKLAMA-" + uuid.NewString()
-		q := models.GameQuestion{GameID: w.gm.ID, StageID: w.stage.ID, Position: int16(j), TimeLimitSec: 20, Points: 10,
+		q := models.GameQuestion{GameID: w.gm.ID, StageID: &w.stage.ID, Position: int16(j), TimeLimitSec: 20, Points: 10,
 			Text:        models.LocalizedText{"tr": fmt.Sprintf("SORU-METNI-%d", j+1), "en": fmt.Sprintf("QUESTION-TEXT-%d", j+1)},
 			Explanation: models.LocalizedText{"tr": expl}}
 		w.create(&q)

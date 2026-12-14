@@ -327,7 +327,7 @@ type Option struct {
 type GameQuestion struct {
 	ID               uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
 	GameID           uuid.UUID     `gorm:"type:uuid;not null"`
-	StageID          uuid.UUID     `gorm:"type:uuid;not null"`
+	StageID          *uuid.UUID    `gorm:"type:uuid"` // NULL ⇔ eşitlik havuzu sorusu (PC §3.8)
 	Position         int16         `gorm:"type:smallint;not null"`
 	SourceQuestionID *uuid.UUID    `gorm:"type:uuid"`
 	Type             string        `gorm:"type:varchar(20);not null;default:multiple_choice"`
@@ -454,6 +454,8 @@ type SessionQuestion struct {
 	ClosedAt          *time.Time `gorm:"type:timestamptz"`
 	RevealedAt        *time.Time `gorm:"type:timestamptz"`
 	ScoringGeneration int16      `gorm:"type:smallint;not null;default:0"`
+	// TiebreakTeamIDs dolu ⇔ eşitlik turu sorusu; yalnız bu gruplar cevap verir (PC §3.12).
+	TiebreakTeamIDs StringArray `gorm:"type:uuid[]"`
 }
 
 // TableName GORM tablo adı.

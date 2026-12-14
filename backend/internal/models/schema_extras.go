@@ -303,6 +303,7 @@ END $$`,
 		fk("game_questions", "audio_asset_id", "media_assets", "RESTRICT"),
 		fk("game_questions", "image_asset_id", "media_assets", "RESTRICT"),
 		`CREATE UNIQUE INDEX IF NOT EXISTS game_questions_stage_position_key ON game_questions (stage_id, position)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS game_questions_pool_position_key ON game_questions (game_id, position) WHERE stage_id IS NULL`,
 		// Tip listesi genişledi: eski geliştirme şemasındaki kısıt yeniden kurulur (üretimde 0007).
 		`DO $$ BEGIN
 IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_game_questions_type'

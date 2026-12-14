@@ -150,7 +150,7 @@ func newEnv(t *testing.T, o envOpts) *env {
 		e.stages = append(e.stages, st)
 		var qs []models.GameQuestion
 		for j := 0; j < o.questions; j++ {
-			q := models.GameQuestion{GameID: e.game.ID, StageID: st.ID, Position: int16(j), TimeLimitSec: o.timeLimit, Points: 10,
+			q := models.GameQuestion{GameID: e.game.ID, StageID: &st.ID, Position: int16(j), TimeLimitSec: o.timeLimit, Points: 10,
 				Text:        models.LocalizedText{"tr": fmt.Sprintf("Soru %d-%d", i, j), "en": fmt.Sprintf("Question %d-%d", i, j)},
 				Explanation: models.LocalizedText{"tr": "GIZLI-ACIKLAMA-" + randHex(8)}}
 			e.create(&q)
