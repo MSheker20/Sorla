@@ -64,6 +64,8 @@ type worldCfg struct {
 	timeLimit  int16          // saniye; 0 ise 20
 	requestLog bool           // middleware.RequestLog zincire eklenir (L7)
 	joinMode   string         // katılım modu; boşsa teams (open: PIN'li, gruplar oyuncu girişiyle oluşur)
+	// tiebreak: etap advance_count = 2 ve w.qs[3], w.qs[4] eşitlik havuzu soruları (stage_id NULL).
+	tiebreak bool
 }
 
 // rich zengin dünya: world + sızıntı taramasında kullanılan gizli değerler.
@@ -126,12 +128,21 @@ func buildRich(t *testing.T, cfg worldCfg) *rich {
 	w.seedGame(models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"}, ContentLocales: models.StringArray{"tr", "en"},
 		DefaultLocale: "tr", AnswerMode: cfg.mode, PlayersEnabled: true, ThemeID: &theme.ID}, cfg.joinMode)
 
-	for j := 0; j < 3; j++ {
+	n := 3
+	if cfg.tiebreak {
+		n = 5
+		require.NoError(t, testDB.Model(&models.GameStage{}).Where("id = ?", w.stage.ID).Update("advance_count", 2).Error)
+	}
+	for j := 0; j < n; j++ {
 		tag := randHex(8)
 		explTR, explEN := "ACIKLAMA-TR-"+tag, "EXPLANATION-EN-"+tag
 		imgID, imgURL := w.newMedia("image", "gorsel.png")
 		qaID, qaURL := w.newMedia("audio", "soru-sesi.mp3")
-		q := models.GameQuestion{GameID: w.gm.ID, StageID: &w.stage.ID, Position: int16(j), TimeLimitSec: cfg.timeLimit, Points: 10,
+		stageID, pos := &w.stage.ID, int16(j)
+		if j >= 3 {
+			stageID, pos = nil, int16(j-3) // eşitlik havuzu
+		}
+		q := models.GameQuestion{GameID: w.gm.ID, StageID: stageID, Position: pos, TimeLimitSec: cfg.timeLimit, Points: 10,
 			Text:        models.LocalizedText{"tr": fmt.Sprintf("SORU-%d-TR-%s", j+1, tag), "en": fmt.Sprintf("QUESTION-%d-EN-%s", j+1, tag)},
 			Passage:     models.LocalizedText{"tr": "PASAJ-TR-" + tag, "en": "PASSAGE-EN-" + tag},
 			Explanation: models.LocalizedText{"tr": explTR, "en": explEN}, ImageAssetID: &imgID, AudioAssetID: &qaID}
