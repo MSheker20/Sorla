@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { API, adminToken, bearer, createQuiz, createTeams, hostAct, newScreen, openGame, png, readEnvelope, setupGame, uniq, uploadImage } from './helpers.ts'
+import { API, adminToken, bearer, createCompetition, createQuiz, createTeams, hostAct, newScreen, openGame, png, readEnvelope, setupGame, uniq, uploadImage } from './helpers.ts'
 
 // ROADMAP Faz 4.5 kabul: display düzeni 1080p ve 4K'da aynı oranda; dikey, yatay ve çok küçük görsel taşmaz.
 
@@ -39,8 +39,9 @@ test('display düzeni: QR kartı oranı ve görsel kutusu 1080p/4K', async ({ br
     })
     expect((await readEnvelope(res)).body.success).toBe(true)
   }
-  const teams = await createTeams(request, quizId, ['Layout A', 'Layout B'])
-  const game = await openGame(request, quizId, { join_mode: 'teams', team_ids: teams.map((t) => t.id) })
+  const competitionId = await createCompetition(request, quizId, { title: `Layout ${uniq()}` })
+  const teams = await createTeams(request, competitionId, ['Layout A', 'Layout B'])
+  const game = await openGame(request, { competitionId, teamIds: teams.map((t) => t.id) })
 
   const ticket = await readEnvelope<{ display_url: string }>(
     await request.post(`${API}/host/display-tickets`, { headers: bearer(game.hostToken), data: {} }),

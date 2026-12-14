@@ -13,7 +13,6 @@ import type {
   HostSessionCreated,
   HostSessionInfo,
   ImportReport,
-  JoinMode,
   MediaAsset,
   MediaKind,
   MediaPage,
@@ -27,12 +26,9 @@ import type {
   QuizInput,
   QuizPage,
   QuizPatchInput,
-  QuizTeam,
   ReadinessReport,
   SessionSummary,
   StudioTheme,
-  TeamInput,
-  TeamPatchInput,
   ThemeInput,
 } from '@/api/types'
 
@@ -41,14 +37,13 @@ export const studioKeys = {
   quizzes: () => ['studio', 'quizzes'] as const,
   quizList: (q: string) => ['studio', 'quizzes', 'list', q] as const,
   quiz: (id: string) => ['studio', 'quizzes', 'detail', id] as const,
-  readiness: (id: string, joinMode: JoinMode) => ['studio', 'quizzes', 'readiness', id, joinMode] as const,
+  readiness: (id: string) => ['studio', 'quizzes', 'readiness', id] as const,
   games: (quizId: string) => ['studio', 'games', quizId] as const,
   game: (id: string) => ['studio', 'game', id] as const,
   sessions: (gameId: string) => ['studio', 'sessions', gameId] as const,
   hostSessions: (gameId: string) => ['studio', 'host-sessions', gameId] as const,
   results: (gameId: string) => ['studio', 'results', gameId] as const,
   scoringRules: () => ['studio', 'scoring-rules'] as const,
-  teams: (quizId: string) => ['studio', 'teams', quizId] as const,
   questions: (quizId: string) => ['studio', 'questions', quizId] as const,
   slides: (quizId: string) => ['studio', 'slides', quizId] as const,
   media: () => ['studio', 'media'] as const,
@@ -121,8 +116,8 @@ export function deleteQuiz(id: string, confirmTitle: string): Promise<Empty> {
   return apiRequest<Empty>(`/quizzes/${enc(id)}`, { method: 'DELETE', auth: 'admin', body: { confirm_title: confirmTitle } })
 }
 
-export function getReadiness(id: string, joinMode: JoinMode): Promise<ReadinessReport> {
-  return apiRequest<ReadinessReport>(`/quizzes/${enc(id)}/readiness`, { auth: 'admin', query: { join_mode: joinMode } })
+export function getReadiness(id: string): Promise<ReadinessReport> {
+  return apiRequest<ReadinessReport>(`/quizzes/${enc(id)}/readiness`, { auth: 'admin' })
 }
 
 export function getScoringRules(): Promise<string[]> {
@@ -190,32 +185,6 @@ export function getResults(gameId: string): Promise<GameResults> {
   return apiRequest<GameResults>(`/games/${enc(gameId)}/results`, { auth: 'admin' })
 }
 
-// ---- Hazır gruplar (PC §8.4). `join_code` yalnız ekranda gösterilir; loglanmaz. ----
-
-export function listTeams(quizId: string): Promise<QuizTeam[]> {
-  return apiRequest<QuizTeam[]>(`/quizzes/${enc(quizId)}/teams`, { auth: 'admin' })
-}
-
-export function createTeam(quizId: string, input: TeamInput): Promise<QuizTeam> {
-  return apiRequest<QuizTeam>(`/quizzes/${enc(quizId)}/teams`, { method: 'POST', auth: 'admin', body: input })
-}
-
-export function patchTeam(id: string, patch: TeamPatchInput): Promise<QuizTeam> {
-  return apiRequest<QuizTeam>(`/quiz-teams/${enc(id)}`, { method: 'PATCH', auth: 'admin', body: patch })
-}
-
-export function deleteTeam(id: string): Promise<Empty> {
-  return apiRequest<Empty>(`/quiz-teams/${enc(id)}`, { method: 'DELETE', auth: 'admin' })
-}
-
-export function reorderTeams(quizId: string, teamIds: string[]): Promise<QuizTeam[]> {
-  return apiRequest<QuizTeam[]>(`/quizzes/${enc(quizId)}/teams/order`, { method: 'PUT', auth: 'admin', body: { team_ids: teamIds } })
-}
-
-export function rotateTeamCode(id: string): Promise<{ join_code: string }> {
-  return apiRequest<{ join_code: string }>(`/quiz-teams/${enc(id)}/rotate-code`, { method: 'POST', auth: 'admin' })
-}
-
 // ---- Soru (PC §8.5) ----
 
 export function listSlides(quizId: string): Promise<QuizSlide[]> {
@@ -262,12 +231,12 @@ export function duplicateQuestion(id: string): Promise<Question> {
   return apiRequest<Question>(`/questions/${enc(id)}/duplicate`, { method: 'POST', auth: 'admin' })
 }
 
-/** İçerik değişince quiz sayaçları (soru/grup), hazırlık raporu ve liste kartları tazelenir. */
+/** İçerik değişince quiz soru sayısı, hazırlık raporu ve liste kartları tazelenir. */
 export async function invalidateContent(qc: QueryClient, quizId: string, keys: readonly (readonly unknown[])[]): Promise<void> {
   await Promise.all([
     ...keys.map((queryKey) => qc.invalidateQueries({ queryKey })),
     qc.invalidateQueries({ queryKey: studioKeys.quiz(quizId) }),
-    qc.invalidateQueries({ queryKey: ['studio', 'quizzes', 'readiness', quizId] }),
+    qc.invalidateQueries({ queryKey: studioKeys.readiness(quizId) }),
     qc.invalidateQueries({ queryKey: ['studio', 'quizzes', 'list'] }),
   ])
 }

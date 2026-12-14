@@ -40,22 +40,24 @@ func newExportFixture(t *testing.T) *exportFixture {
 	s := newStudioEnv(t)
 	f := &exportFixture{studioEnv: s}
 	f.quiz = s.newQuiz(nil)
+	cid := s.ok("POST", "/competitions", quizBody(nil), 201)["id"].(string)
 	var qtIDs []string
 	for _, n := range evilNames {
-		qtIDs = append(qtIDs, s.newTeam(f.quiz, n, nil)["id"].(string))
+		qtIDs = append(qtIDs, s.newTeam(cid, n, nil)["id"].(string))
 	}
 	for _, txt := range []string{"=1+1 kaçtır?", "İkinci soru"} {
 		s.newQuestion(f.quiz, txt)
 	}
-	res := s.openGame(f.quiz, obj{"join_mode": "teams", "team_ids": qtIDs, "stages": []obj{
-		{"title": obj{"tr": "=HYPERLINK(\"http://x\")"}, "question_count": 2}}})
+	listData(t, s.do("PUT", "/competitions/"+cid+"/stages", obj{"stages": []obj{
+		{"quiz_id": f.quiz, "title": obj{"tr": "=HYPERLINK(\"http://x\")"}, "question_count": 2}}}))
+	res := s.ok("POST", "/competitions/"+cid+"/games", obj{"team_ids": qtIDs, "request_id": uuid.NewString()}, 201)
 	f.game = res["game"].(obj)["id"].(string)
 	var stage models.GameStage
 	require.NoError(t, testDB.Where("game_id = ?", f.game).First(&stage).Error)
 	f.stage = stage.ID.String()
 	for _, qt := range qtIDs {
 		var gt models.GameTeam
-		require.NoError(t, testDB.Where("game_id = ? AND quiz_team_id = ?", f.game, qt).First(&gt).Error)
+		require.NoError(t, testDB.Where("game_id = ? AND competition_team_id = ?", f.game, qt).First(&gt).Error)
 		f.teamIDs = append(f.teamIDs, gt.ID)
 	}
 	var gqs []models.GameQuestion
@@ -166,7 +168,7 @@ func TestExportResultsEmptyStageAndUnknownGame(t *testing.T) {
 	s := newStudioEnv(t)
 	quiz := s.newQuiz(nil)
 	s.newQuestion(quiz, "S")
-	game := s.openGame(quiz, obj{"join_mode": "open"})["game"].(obj)["id"].(string)
+	game := s.openGame(quiz, obj{})["game"].(obj)["id"].(string)
 	d := data(t, s.do(http.MethodGet, "/games/"+game+"/results", nil), http.StatusOK)
 	st := d["stages"].([]any)[0].(obj)
 	assert.Empty(t, st["ranking"])
@@ -306,8 +308,7 @@ func TestExportJSON(t *testing.T) {
 	assert.NotEmpty(t, d["exported_at"])
 	assert.Equal(t, "Bilgi Yarışması", d["quiz"].(obj)["title"].(obj)["tr"])
 	teams := d["teams"].([]any)
-	require.Len(t, teams, 4)
-	assert.EqualValues(t, 0, teams[0].(obj)["position"])
+	require.Empty(t, teams)
 	qs := d["questions"].([]any)
 	require.Len(t, qs, 2)
 	q0 := qs[0].(obj)
@@ -318,8 +319,8 @@ func TestExportJSON(t *testing.T) {
 	assert.Equal(t, true, opts[0].(obj)["is_correct"], "admin yüzeyi: doğru şık görünür")
 	assert.NotContains(t, d, "games", "oyunlar dışa aktarılmaz")
 	// Kod, PIN ve özgün dosya adı sızmaz.
-	var qts []models.QuizTeam
-	require.NoError(t, testDB.Where("quiz_id = ?", f.quiz).Find(&qts).Error)
+	var qts []models.CompetitionTeam
+	require.NoError(t, testDB.Where("competition_id = (SELECT competition_id FROM games WHERE id = ?)", f.game).Find(&qts).Error)
 	for _, team := range qts {
 		assert.NotContains(t, raw, team.JoinCode)
 	}

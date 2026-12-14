@@ -64,10 +64,11 @@ var demoBank = []demoQuestion{
 
 // demoSummary seed sonucunun stdout özetidir.
 type demoSummary struct {
-	QuizID    uuid.UUID
-	Created   bool
-	Teams     []summaryTeam
-	Questions int
+	QuizID        uuid.UUID
+	CompetitionID uuid.UUID
+	Created       bool
+	Teams         []summaryTeam
+	Questions     int
 }
 
 type summaryTeam struct {
@@ -93,18 +94,22 @@ func seedDemo(db *gorm.DB, opts demoOptions, logger *slog.Logger) (demoSummary, 
 		if err != nil {
 			return err
 		}
-		if err := ensureDemoTeams(tx, quiz, opts.Teams, logger); err != nil {
+		competition, err := demoCompetition(tx, quiz)
+		if err != nil {
+			return err
+		}
+		if err := ensureDemoTeams(tx, competition, opts.Teams, logger); err != nil {
 			return err
 		}
 		qn, err := ensureDemoQuestions(tx, quiz, opts.Questions, logger)
 		if err != nil {
 			return err
 		}
-		teams, err := loadSummaryTeams(tx, quiz.ID)
+		teams, err := loadSummaryTeams(tx, competition.ID)
 		if err != nil {
 			return err
 		}
-		sum = demoSummary{QuizID: quiz.ID, Created: created, Teams: teams, Questions: qn}
+		sum = demoSummary{QuizID: quiz.ID, CompetitionID: competition.ID, Created: created, Teams: teams, Questions: qn}
 		return nil
 	})
 	if err != nil {
@@ -131,14 +136,13 @@ func findOrCreateDemoQuiz(tx *gorm.DB) (models.Quiz, bool, error) {
 		return models.Quiz{}, false, fmt.Errorf("demo quiz sorgusu: %w", err)
 	}
 	quiz = models.Quiz{
-		OwnerID:         owner.ID,
-		Title:           models.LocalizedText{models.LocaleTR: demoTitle, models.LocaleEN: demoTitle},
-		Description:     models.LocalizedText{models.LocaleTR: "Geliştirme için örnek quiz.", models.LocaleEN: "Sample quiz for development."},
-		ContentLocales:  models.StringArray{models.LocaleTR, models.LocaleEN},
-		DefaultLocale:   models.LocaleTR,
-		AnswerMode:      models.ModePlayers,
-		PlayersEnabled:  true, // GORM sıfır değeri (false) yazmasın diye açıkça verilir
-		DefaultJoinMode: models.JoinOpen,
+		OwnerID:        owner.ID,
+		Title:          models.LocalizedText{models.LocaleTR: demoTitle, models.LocaleEN: demoTitle},
+		Description:    models.LocalizedText{models.LocaleTR: "Geliştirme için örnek quiz.", models.LocaleEN: "Sample quiz for development."},
+		ContentLocales: models.StringArray{models.LocaleTR, models.LocaleEN},
+		DefaultLocale:  models.LocaleTR,
+		AnswerMode:     models.ModePlayers,
+		PlayersEnabled: true, // GORM sıfır değeri (false) yazmasın diye açıkça verilir
 	}
 	if err := tx.Create(&quiz).Error; err != nil {
 		return models.Quiz{}, false, fmt.Errorf("demo quiz oluşturma: %w", err)
@@ -146,15 +150,30 @@ func findOrCreateDemoQuiz(tx *gorm.DB) (models.Quiz, bool, error) {
 	return quiz, true, nil
 }
 
-// ensureDemoTeams quiz'e want kadar hazır grup ekler (konum 0..want-1, kanonik kimlik). Mevcut
+func demoCompetition(tx *gorm.DB, q models.Quiz) (models.Competition, error) {
+	var c models.Competition
+	err := tx.Where("owner_id = ? AND title ->> 'tr' = ? AND id IN (SELECT competition_id FROM competition_stages WHERE quiz_id = ?)", q.OwnerID, demoTitle, q.ID).Order("created_at").First(&c).Error
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return c, err
+	}
+	c = models.Competition{OwnerID: q.OwnerID, Title: q.Title, Description: q.Description,
+		ContentLocales: q.ContentLocales, DefaultLocale: q.DefaultLocale, AnswerMode: q.AnswerMode,
+		PlayersEnabled: q.PlayersEnabled, ThemeID: q.ThemeID, CoverAssetID: q.CoverAssetID}
+	if err := tx.Create(&c).Error; err != nil {
+		return c, fmt.Errorf("demo competition: %w", err)
+	}
+	return c, tx.Create(&models.CompetitionStage{CompetitionID: c.ID, QuizID: q.ID}).Error
+}
+
+// ensureDemoTeams yarışmaya want kadar hazır grup ekler (konum 0..want-1, kanonik kimlik). Mevcut
 // grupların kodu ve kimliği değişmez; fazlalar silinmez.
-func ensureDemoTeams(tx *gorm.DB, quiz models.Quiz, want int, logger *slog.Logger) error {
-	var existing []models.QuizTeam
-	if err := tx.Where("quiz_id = ?", quiz.ID).Find(&existing).Error; err != nil {
-		return fmt.Errorf("quiz grupları: %w", err)
+func ensureDemoTeams(tx *gorm.DB, competition models.Competition, want int, logger *slog.Logger) error {
+	var existing []models.CompetitionTeam
+	if err := tx.Where("competition_id = ?", competition.ID).Find(&existing).Error; err != nil {
+		return fmt.Errorf("yarışma grupları: %w", err)
 	}
 	if len(existing) > want {
-		logger.Info("quiz'de istenenden fazla grup var; fazlalar silinmedi", "mevcut", len(existing), "istenen", want)
+		logger.Info("yarışmada istenenden fazla grup var; fazlalar silinmedi", "mevcut", len(existing), "istenen", want)
 	}
 	usedPos := map[int16]bool{}
 	usedColor := map[string]bool{}
@@ -172,8 +191,8 @@ func ensureDemoTeams(tx *gorm.DB, quiz models.Quiz, want int, logger *slog.Logge
 		if err != nil {
 			return err
 		}
-		team := models.QuizTeam{
-			QuizID:            quiz.ID,
+		team := models.CompetitionTeam{
+			CompetitionID:     competition.ID,
 			Position:          pos,
 			Name:              models.LocalizedText{models.LocaleTR: fmt.Sprintf("Grup %d", i+1), models.LocaleEN: fmt.Sprintf("Group %d", i+1)},
 			Color:             id.Color,
@@ -197,7 +216,7 @@ func uniqueJoinCode(tx *gorm.DB) (string, error) {
 			return "", err
 		}
 		var n int64
-		if err := tx.Model(&models.QuizTeam{}).Where("join_code = ?", code).Count(&n).Error; err != nil {
+		if err := tx.Model(&models.CompetitionTeam{}).Where("join_code = ?", code).Count(&n).Error; err != nil {
 			return "", fmt.Errorf("grup kodu sorgusu: %w", err)
 		}
 		if n == 0 {
@@ -256,9 +275,9 @@ func createDemoQuestion(tx *gorm.DB, quiz models.Quiz, pos int, dq demoQuestion)
 	return nil
 }
 
-func loadSummaryTeams(tx *gorm.DB, quizID uuid.UUID) ([]summaryTeam, error) {
-	var rows []models.QuizTeam
-	if err := tx.Where("quiz_id = ?", quizID).Order("position").Find(&rows).Error; err != nil {
+func loadSummaryTeams(tx *gorm.DB, competitionID uuid.UUID) ([]summaryTeam, error) {
+	var rows []models.CompetitionTeam
+	if err := tx.Where("competition_id = ?", competitionID).Order("position").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("özet grupları: %w", err)
 	}
 	out := make([]summaryTeam, 0, len(rows))
@@ -283,6 +302,7 @@ func printSummary(w io.Writer, s demoSummary) {
 		state = "oluşturuldu"
 	}
 	fmt.Fprintf(w, "Demo quiz %s: %s (id %s)\n", state, demoTitle, s.QuizID)
+	fmt.Fprintf(w, "Demo yarışma: %s (id %s)\n", demoTitle, s.CompetitionID)
 	fmt.Fprintf(w, "Sorular: %d\n", s.Questions)
 	fmt.Fprintln(w, "Hazır gruplar (teams modu kodları):")
 	for _, t := range s.Teams {

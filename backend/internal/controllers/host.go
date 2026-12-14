@@ -606,19 +606,19 @@ func (h *hostController) scoreEvents(c *gin.Context) {
 
 // ---- oyun grupları ve etap grupları (PC §8.4)
 
-// addTeam POST /host/game/teams {quiz_team_id} → game_team, 201.
+// addTeam POST /host/game/teams {competition_team_id} → game_team, 201.
 func (h *hostController) addTeam(c *gin.Context) {
 	var body struct {
-		QuizTeamID uuid.UUID `json:"quiz_team_id"`
+		CompetitionTeamID uuid.UUID `json:"competition_team_id"`
 	}
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	if body.QuizTeamID == uuid.Nil {
+	if body.CompetitionTeamID == uuid.Nil {
 		invalid(c)
 		return
 	}
-	t, err := h.d.Studio.AddGameTeam(c.Request.Context(), middleware.HostFrom(c).GameID, body.QuizTeamID)
+	t, err := h.d.Studio.AddGameTeam(c.Request.Context(), middleware.HostFrom(c).GameID, body.CompetitionTeamID)
 	if err != nil {
 		Fail(c, err)
 		return

@@ -68,9 +68,6 @@ export function QuizFrame({ children, wide = false }: { children: (quiz: Quiz) =
         <NavLink to={base} end className={TAB}>
           {t('quiz.tab.editor')}
         </NavLink>
-        <NavLink to={`${base}/teams`} className={TAB}>
-          {t('quiz.tab.teams')}
-        </NavLink>
         <NavLink to={`${base}/games`} className={TAB}>
           {t('quiz.tab.games')}
         </NavLink>

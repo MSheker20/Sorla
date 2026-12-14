@@ -46,17 +46,18 @@ func (r *revRecorder) snapshot(dst *[]uuid.UUID) []uuid.UUID {
 
 // studioEnv stüdyo servisleri ve hazır bir quiz'dir.
 type studioEnv struct {
-	t      *testing.T
-	ctx    context.Context
-	clock  *FakeClock
-	rev    *revRecorder
-	notes  *recorder
-	game   *Game
-	access *Access
-	studio *Studio
-	quiz   uuid.UUID
-	qs     []QuestionView
-	teams  []models.QuizTeam
+	t           *testing.T
+	ctx         context.Context
+	clock       *FakeClock
+	rev         *revRecorder
+	notes       *recorder
+	game        *Game
+	access      *Access
+	studio      *Studio
+	quiz        uuid.UUID
+	competition uuid.UUID
+	qs          []QuestionView
+	teams       []models.CompetitionTeam
 }
 
 func tx(tr, en string) models.LocalizedText {
@@ -83,7 +84,7 @@ func newStudioEnv(t *testing.T, questions, teams int) *studioEnv {
 	se.access = NewAccess(testStore, se.clock).WithRevoker(se.rev)
 	se.studio = NewStudio(StudioOptions{Store: testStore, Clock: se.clock, Access: se.access, Game: se.game, Revoker: se.rev})
 	q, err := se.studio.CreateQuiz(se.ctx, testOwner, QuizInput{Title: tx("Quiz "+randHex(6), "Quiz EN"), ContentLocales: []string{"tr", "en"},
-		DefaultLocale: "tr", DefaultJoinMode: models.JoinTeams})
+		DefaultLocale: "tr"})
 	require.NoError(t, err)
 	se.quiz = q.Row.ID
 	for i := 0; i < questions; i++ {
@@ -91,8 +92,14 @@ func newStudioEnv(t *testing.T, questions, teams int) *studioEnv {
 		require.NoError(t, err)
 		se.qs = append(se.qs, *v)
 	}
+	if teams > 0 {
+		locales := []string{"tr", "en"}
+		c, err := se.studio.CreateCompetition(se.ctx, testOwner, CompetitionInput{Title: &q.Row.Title, ContentLocales: &locales, DefaultLocale: &q.Row.DefaultLocale})
+		require.NoError(t, err)
+		se.competition = c.ID
+	}
 	for i := 0; i < teams; i++ {
-		tm, err := se.studio.CreateQuizTeam(se.ctx, se.quiz, TeamInput{Name: tx("Grup "+string(rune('A'+i)), "Team "+string(rune('A'+i)))})
+		tm, err := se.studio.CreateCompetitionTeam(se.ctx, se.competition, TeamInput{Name: tx("Grup "+string(rune('A'+i)), "Team "+string(rune('A'+i)))})
 		require.NoError(t, err)
 		se.teams = append(se.teams, *tm)
 	}
@@ -104,10 +111,21 @@ func (se *studioEnv) open(in OpenGameInput) *OpenGameResult {
 	if in.RequestID == uuid.Nil {
 		in.RequestID = uuid.New()
 	}
-	if in.JoinMode == "" {
-		in.JoinMode = models.JoinTeams
+	stages, err := se.studio.CompetitionStages(se.ctx, se.competition)
+	require.NoError(se.t, err)
+	if len(stages) == 0 {
+		_, err = se.studio.ReplaceCompetitionStages(se.ctx, se.competition, []CompetitionStageInput{{QuizID: se.quiz}})
+		require.NoError(se.t, err)
 	}
-	res, err := se.studio.OpenGame(se.ctx, se.quiz, in, Client{IP: "203.0.113.1", UserAgent: "test"})
+	in.Competition = true
+	res, err := se.studio.OpenGame(se.ctx, se.competition, in, Client{IP: "203.0.113.1", UserAgent: "test"})
+	require.NoError(se.t, err)
+	return res
+}
+
+func (se *studioEnv) quick() *OpenGameResult {
+	se.t.Helper()
+	res, err := se.studio.OpenGame(se.ctx, se.quiz, OpenGameInput{RequestID: uuid.New()}, Client{})
 	require.NoError(se.t, err)
 	return res
 }
@@ -126,7 +144,7 @@ func TestQuizCRUDAndList(t *testing.T) {
 
 	_, err := s.CreateQuiz(ctx, testOwner, QuizInput{Title: tx("", ""), ContentLocales: []string{"tr"}, DefaultLocale: "tr"})
 	require.ErrorIs(t, err, ErrMissingDefaultLocale)
-	_, err = s.CreateQuiz(ctx, testOwner, QuizInput{Title: tx("X", ""), ContentLocales: []string{"tr"}, DefaultLocale: "tr", DefaultJoinMode: "bogus"})
+	_, err = s.CreateQuiz(ctx, testOwner, QuizInput{Title: tx("X", ""), ContentLocales: []string{"tr"}, DefaultLocale: "tr", AnswerMode: "bogus"})
 	require.ErrorIs(t, err, ErrValidation)
 	missing := uuid.New()
 	_, err = s.CreateQuiz(ctx, testOwner, QuizInput{Title: tx("X", ""), ContentLocales: []string{"tr"}, DefaultLocale: "tr", ThemeID: &missing})
@@ -139,14 +157,14 @@ func TestQuizCRUDAndList(t *testing.T) {
 
 	title := tx("Yeni başlık "+randHex(4), "")
 	off := false
-	mode := models.JoinOpen
-	p, err := s.PatchQuiz(ctx, se.quiz, QuizPatch{Title: &title, PlayersEnabled: &off, DefaultJoinMode: &mode})
+	mode := models.ModeBoth
+	p, err := s.PatchQuiz(ctx, se.quiz, QuizPatch{Title: &title, PlayersEnabled: &off, AnswerMode: &mode})
 	require.NoError(t, err)
 	assert.Equal(t, title["tr"], p.Row.Title["tr"])
 	assert.False(t, p.Row.PlayersEnabled)
-	assert.Equal(t, models.JoinOpen, p.Row.DefaultJoinMode)
+	assert.Equal(t, models.ModeBoth, p.Row.AnswerMode)
 	bad := "x"
-	_, err = s.PatchQuiz(ctx, se.quiz, QuizPatch{DefaultJoinMode: &bad})
+	_, err = s.PatchQuiz(ctx, se.quiz, QuizPatch{AnswerMode: &bad})
 	require.ErrorIs(t, err, ErrValidation)
 	_, err = s.PatchQuiz(ctx, missing, QuizPatch{Title: &title})
 	require.ErrorIs(t, err, ErrNotFound)
@@ -186,7 +204,7 @@ func TestQuizCRUDAndList(t *testing.T) {
 func TestReadiness(t *testing.T) {
 	se := newStudioEnv(t, 0, 1)
 	ctx := se.ctx
-	r, err := se.studio.Readiness(ctx, se.quiz, "")
+	r, err := se.studio.Readiness(ctx, se.quiz)
 	require.NoError(t, err)
 	assert.False(t, r.Ready)
 	codes := map[string]bool{}
@@ -194,32 +212,30 @@ func TestReadiness(t *testing.T) {
 		codes[p.Code] = true
 	}
 	assert.True(t, codes[ProblemNoQuestions])
-	assert.True(t, codes[ProblemNotEnoughTeams], "teams modu en az 2 hazır grup ister")
+	assert.False(t, codes[ProblemNotEnoughTeams])
 
 	// Açık girişte grup gerekmez; soru eklenince hazır olur. Eksik çeviri uyarıdır.
 	in := mcq("tek", 0, 2)
 	in.Text = tx("Yalnız TR", "")
 	_, err = se.studio.CreateQuestion(ctx, se.quiz, in)
 	require.NoError(t, err)
-	r, err = se.studio.Readiness(ctx, se.quiz, models.JoinOpen)
+	r, err = se.studio.Readiness(ctx, se.quiz)
 	require.NoError(t, err)
 	assert.True(t, r.Ready, "%+v", r.Problems)
 	require.NotEmpty(t, r.Warnings)
 	assert.Equal(t, WarningMissingTranslation, r.Warnings[0].Code)
 	assert.Equal(t, "en", r.Warnings[0].Locale)
 
-	_, err = se.studio.Readiness(ctx, se.quiz, "bogus")
-	require.ErrorIs(t, err, ErrValidation)
-	_, err = se.studio.Readiness(ctx, uuid.New(), "")
+	_, err = se.studio.Readiness(ctx, uuid.New())
 	require.ErrorIs(t, err, ErrNotFound)
 
 	// Varsayılan dilde boş zorunlu metin (doğrudan DB) sorun olur ve oyun açılamaz.
 	require.NoError(t, testStore.DB().Model(&models.Quiz{}).Where("id = ?", se.quiz).Update("title", models.LocalizedText{"en": "only en"}).Error)
-	r, err = se.studio.Readiness(ctx, se.quiz, models.JoinOpen)
+	r, err = se.studio.Readiness(ctx, se.quiz)
 	require.NoError(t, err)
 	require.False(t, r.Ready)
 	assert.Equal(t, ProblemMissingDefaultText, r.Problems[0].Code)
-	_, err = se.studio.OpenGame(ctx, se.quiz, OpenGameInput{JoinMode: models.JoinOpen, RequestID: uuid.New()}, Client{})
+	_, err = se.studio.OpenGame(ctx, se.quiz, OpenGameInput{RequestID: uuid.New()}, Client{})
 	require.ErrorIs(t, err, ErrQuizNotReady)
 }
 
@@ -235,7 +251,7 @@ func TestOpenGameSnapshot(t *testing.T) {
 	g := res.Game
 	assert.Equal(t, models.GameOpen, g.Status)
 	assert.Nil(t, g.PIN, "teams modunda PIN yok")
-	assert.Equal(t, se.quiz, g.QuizID)
+	assert.Equal(t, &se.competition, g.CompetitionID)
 	require.NotEmpty(t, se.notes.got, "ilk oturum açılışı bildirilir")
 
 	r := testStore.Repo(ctx)
@@ -257,7 +273,8 @@ func TestOpenGameSnapshot(t *testing.T) {
 		for j, o := range opts {
 			assert.NotEqual(t, src.Options[j].ID, o.ID)
 			assert.Equal(t, src.Options[j].IsCorrect, o.IsCorrect)
-			assert.Equal(t, src.Options[j].Text, o.Text)
+			assert.Equal(t, src.Options[j].Text["tr"], o.Text["tr"])
+			assert.Equal(t, o.Text["tr"], o.Text["en"])
 		}
 	}
 	teams, err := r.ListGameTeams(g.ID)
@@ -265,8 +282,8 @@ func TestOpenGameSnapshot(t *testing.T) {
 	require.Len(t, teams, 3)
 	src := map[uuid.UUID]bool{}
 	for _, tm := range teams {
-		require.NotNil(t, tm.QuizTeamID)
-		src[*tm.QuizTeamID] = true
+		require.NotNil(t, tm.CompetitionTeamID)
+		src[*tm.CompetitionTeamID] = true
 	}
 	for _, qt := range se.teams {
 		assert.True(t, src[qt.ID])
@@ -289,20 +306,20 @@ func TestOpenGameSnapshot(t *testing.T) {
 	assert.Len(t, opts, 3)
 
 	// Aynı request_id tekrarında aynı oyun, token yok.
-	again, err := se.studio.OpenGame(ctx, se.quiz, OpenGameInput{JoinMode: models.JoinTeams, RequestID: mustReq(t, r, sess.ID)}, Client{})
+	again, err := se.studio.OpenGame(ctx, se.competition, OpenGameInput{Competition: true, RequestID: mustReq(t, r, sess.ID)}, Client{})
 	require.NoError(t, err)
 	assert.True(t, again.Replayed)
 	assert.Nil(t, again.HostToken)
 	assert.Equal(t, g.ID, again.Game.ID)
 
 	// İkinci açık oyun: 409 game_open (oyun kimliğiyle).
-	_, err = se.studio.OpenGame(ctx, se.quiz, OpenGameInput{JoinMode: models.JoinTeams, RequestID: uuid.New()}, Client{})
+	_, err = se.studio.OpenGame(ctx, se.competition, OpenGameInput{Competition: true, RequestID: uuid.New()}, Client{})
 	var gop *GameOpenError
 	require.ErrorAs(t, err, &gop)
 	assert.Equal(t, g.ID, gop.GameID)
 	assert.Equal(t, "game_open", Code(err))
-	// Açık oyunu olan quiz silinemez.
-	require.ErrorAs(t, se.studio.DeleteQuiz(ctx, se.quiz, ""), &gop)
+	// Açık oyunu olan yarışma silinemez.
+	require.ErrorAs(t, se.studio.DeleteCompetition(ctx, se.competition, g.Title["tr"]), &gop)
 }
 
 func mustReq(t *testing.T, r *repository.Repo, sessionID uuid.UUID) uuid.UUID {
@@ -316,51 +333,30 @@ func mustReq(t *testing.T, r *repository.Repo, sessionID uuid.UUID) uuid.UUID {
 func TestOpenGameValidation(t *testing.T) {
 	se := newStudioEnv(t, 4, 3)
 	ctx := se.ctx
-	_, err := se.studio.OpenGame(ctx, se.quiz, OpenGameInput{JoinMode: models.JoinTeams}, Client{})
+	_, err := se.studio.OpenGame(ctx, se.competition, OpenGameInput{Competition: true}, Client{})
 	require.ErrorIs(t, err, ErrInvalidRequestID)
-	open := func(in OpenGameInput) error {
-		in.RequestID = uuid.New()
-		_, err := se.studio.OpenGame(ctx, se.quiz, in, Client{})
+	two, zero, badMode := int16(2), int16(0), "x"
+	count := func(n int) *int { return &n }
+	set := func(stages ...CompetitionStageInput) error {
+		for i := range stages {
+			stages[i].QuizID = se.quiz
+		}
+		_, err := se.studio.ReplaceCompetitionStages(ctx, se.competition, stages)
 		return err
 	}
-	two := 2
-	zero := 0
-	badMode := "x"
-	cases := []struct {
-		name string
-		in   OpenGameInput
-		want error
-	}{
-		{"mod yok", OpenGameInput{JoinMode: ""}, ErrValidation},
-		{"açık girişte etap", OpenGameInput{JoinMode: models.JoinOpen, Stages: []StagePlan{{Title: tx("E", ""), QuestionCount: 1}}}, ErrStagesNotAllowed},
-		{"açık girişte grup", OpenGameInput{JoinMode: models.JoinOpen, TeamIDs: []uuid.UUID{se.teams[0].ID}}, ErrValidation},
-		{"son etapta advance", OpenGameInput{JoinMode: models.JoinTeams, Stages: []StagePlan{{Title: tx("E", ""), QuestionCount: 2, AdvanceCount: &two}}}, ErrAdvanceWithoutNext},
-		{"advance 0", OpenGameInput{JoinMode: models.JoinTeams, Stages: []StagePlan{{Title: tx("E", ""), QuestionCount: 2, AdvanceCount: &zero}, {Title: tx("F", ""), QuestionCount: 1}}}, ErrValidation},
-		{"soru sayısı 0", OpenGameInput{JoinMode: models.JoinTeams, Stages: []StagePlan{{Title: tx("E", ""), QuestionCount: 0}}}, ErrValidation},
-		{"soru toplamı fazla", OpenGameInput{JoinMode: models.JoinTeams, Stages: []StagePlan{{Title: tx("E", ""), QuestionCount: 3}, {Title: tx("F", ""), QuestionCount: 3}}}, ErrValidation},
-		{"başlıksız etap", OpenGameInput{JoinMode: models.JoinTeams, Stages: []StagePlan{{QuestionCount: 1}}}, ErrMissingDefaultLocale},
-		{"bilinmeyen kural", OpenGameInput{JoinMode: models.JoinTeams, Stages: []StagePlan{{Title: tx("E", ""), QuestionCount: 1, ScoringRule: "nope"}}}, ErrValidation},
-		{"geçersiz cevap modu", OpenGameInput{JoinMode: models.JoinTeams, Stages: []StagePlan{{Title: tx("E", ""), QuestionCount: 1, AnswerMode: &badMode}}}, ErrValidation},
-		{"tek grup", OpenGameInput{JoinMode: models.JoinTeams, TeamIDs: []uuid.UUID{se.teams[0].ID}}, ErrValidation},
-		{"yinelenen grup", OpenGameInput{JoinMode: models.JoinTeams, TeamIDs: []uuid.UUID{se.teams[0].ID, se.teams[0].ID}}, ErrValidation},
-		{"yabancı grup", OpenGameInput{JoinMode: models.JoinTeams, TeamIDs: []uuid.UUID{se.teams[0].ID, uuid.New()}}, ErrValidation},
+	require.ErrorIs(t, set(CompetitionStageInput{AdvanceCount: &two}), ErrAdvanceWithoutNext)
+	require.ErrorIs(t, set(make([]CompetitionStageInput, 11)...), ErrStageLimit)
+	for _, bad := range []CompetitionStageInput{{QuestionCount: count(0)}, {QuestionCount: count(5)}, {ScoringRule: "nope"}, {AnswerMode: &badMode}, {AdvanceCount: &zero, QuestionCount: count(1)}} {
+		require.ErrorIs(t, set(bad, CompetitionStageInput{}), ErrValidation)
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			require.ErrorIs(t, open(c.in), c.want)
-		})
+	require.NoError(t, set(CompetitionStageInput{Title: tx("Bir", ""), QuestionCount: count(3), AdvanceCount: &two, CarryPoints: true}, CompetitionStageInput{Title: tx("İki", "")}))
+	for _, ids := range [][]uuid.UUID{{se.teams[0].ID}, {se.teams[0].ID, se.teams[0].ID}, {se.teams[0].ID, uuid.New()}} {
+		_, err := se.studio.OpenGame(ctx, se.competition, OpenGameInput{Competition: true, TeamIDs: ids, RequestID: uuid.New()}, Client{})
+		require.ErrorIs(t, err, ErrValidation)
 	}
-	many := make([]StagePlan, 11)
-	for i := range many {
-		many[i] = StagePlan{Title: tx("E", ""), QuestionCount: 1}
-	}
-	require.ErrorIs(t, open(OpenGameInput{JoinMode: models.JoinTeams, Stages: many}), ErrStageLimit)
-	_, err = se.studio.OpenGame(ctx, uuid.New(), OpenGameInput{JoinMode: models.JoinTeams, RequestID: uuid.New()}, Client{})
+	_, err = se.studio.OpenGame(ctx, uuid.New(), OpenGameInput{Competition: true, RequestID: uuid.New()}, Client{})
 	require.ErrorIs(t, err, ErrNotFound)
-
-	// Çok etaplı plan: soru dağılımı ve seçilen grup sırası.
-	res := se.open(OpenGameInput{Stages: []StagePlan{{Title: tx("Bir", ""), QuestionCount: 3, AdvanceCount: &two, CarryPoints: true},
-		{Title: tx("İki", ""), QuestionCount: 1}}, TeamIDs: []uuid.UUID{se.teams[2].ID, se.teams[0].ID}})
+	res := se.open(OpenGameInput{TeamIDs: []uuid.UUID{se.teams[2].ID, se.teams[0].ID}})
 	r := testStore.Repo(ctx)
 	stages, err := r.ListStages(res.Game.ID)
 	require.NoError(t, err)
@@ -374,19 +370,24 @@ func TestOpenGameValidation(t *testing.T) {
 	require.NoError(t, err)
 	assert.EqualValues(t, 3, n0)
 	assert.EqualValues(t, 1, n1)
+	finalQuestions, err := r.ListGameQuestions(stages[1].ID)
+	require.NoError(t, err)
+	require.Len(t, finalQuestions, 1)
+	assert.Equal(t, &se.qs[3].Question.ID, finalQuestions[0].SourceQuestionID)
+	assert.Zero(t, finalQuestions[0].Position)
 	sts, err := r.ListStageTeams(stages[0].ID)
 	require.NoError(t, err)
 	require.Len(t, sts, 2)
 	first, err := r.FindTeam(sts[0].TeamID)
 	require.NoError(t, err)
-	assert.Equal(t, se.teams[2].ID, *first.QuizTeamID)
+	assert.Equal(t, se.teams[2].ID, *first.CompetitionTeamID)
 }
 
 // TestOpenGamePINUniqueAndReleased: açık giriş oyunu 6 haneli benzersiz PIN alır; oyun bitince PIN
 // çözülmez (invalid_pin) ve yeniden kullanılabilir.
 func TestOpenGamePINUniqueAndReleased(t *testing.T) {
 	se := newStudioEnv(t, 1, 0)
-	res := se.open(OpenGameInput{JoinMode: models.JoinOpen})
+	res := se.quick()
 	require.NotNil(t, res.Game.PIN)
 	pin := *res.Game.PIN
 	p, ok := NormalizePIN(pin)
@@ -398,7 +399,7 @@ func TestOpenGamePINUniqueAndReleased(t *testing.T) {
 
 	// Aynı PIN'le ikinci açık oyun eklenemez (kısmi benzersiz indeks); OpenGame bunu yeniden dener.
 	se2 := newStudioEnv(t, 1, 0)
-	res2 := se2.open(OpenGameInput{JoinMode: models.JoinOpen})
+	res2 := se2.quick()
 	require.NotNil(t, res2.Game.PIN)
 	assert.NotEqual(t, pin, *res2.Game.PIN)
 
@@ -419,7 +420,7 @@ func TestOpenGamePINUniqueAndReleased(t *testing.T) {
 	// PIN serbest: aynı PIN'le yeni açık oyun yazılabilir.
 	q := models.Quiz{OwnerID: testOwner, Title: tx("Q", ""), PlayersEnabled: true}
 	require.NoError(t, testStore.DB().Create(&q).Error)
-	reuse := models.Game{QuizID: q.ID, JoinMode: models.JoinOpen, PIN: &pin, Title: q.Title, ContentLocales: models.StringArray{"tr"},
+	reuse := models.Game{QuizID: &q.ID, JoinMode: models.JoinOpen, PIN: &pin, Title: q.Title, ContentLocales: models.StringArray{"tr"},
 		DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true, StartedAt: t0}
 	require.NoError(t, testStore.DB().Create(&reuse).Error)
 }
@@ -460,7 +461,7 @@ func TestGameAdminLifecycle(t *testing.T) {
 	res := se.open(OpenGameInput{})
 	gid := res.Game.ID
 
-	games, err := se.studio.ListGames(ctx, se.quiz)
+	games, err := se.studio.ListCompetitionGames(ctx, se.competition)
 	require.NoError(t, err)
 	require.Len(t, games, 1)
 	assert.Equal(t, 2, games[0].TeamCount)
@@ -587,7 +588,7 @@ func TestQuestionCRUD(t *testing.T) {
 	require.ErrorIs(t, err, ErrNotFound)
 }
 
-func TestQuizTeamCRUD(t *testing.T) {
+func TestCompetitionTeamCRUD(t *testing.T) {
 	se := newStudioEnv(t, 1, 2)
 	ctx := se.ctx
 	s := se.studio
@@ -596,38 +597,38 @@ func TestQuizTeamCRUD(t *testing.T) {
 	require.Len(t, se.teams[0].JoinCode, 8)
 
 	taken := "team-1"
-	_, err := s.CreateQuizTeam(ctx, se.quiz, TeamInput{Name: tx("C", ""), Color: &taken})
+	_, err := s.CreateCompetitionTeam(ctx, se.competition, TeamInput{Name: tx("C", ""), Color: &taken})
 	require.ErrorIs(t, err, ErrTeamColorTaken)
 	badColor := "red"
-	_, err = s.CreateQuizTeam(ctx, se.quiz, TeamInput{Name: tx("C", ""), Color: &badColor})
+	_, err = s.CreateCompetitionTeam(ctx, se.competition, TeamInput{Name: tx("C", ""), Color: &badColor})
 	require.ErrorIs(t, err, ErrValidation)
-	_, err = s.CreateQuizTeam(ctx, se.quiz, TeamInput{Name: tx("", "")})
+	_, err = s.CreateCompetitionTeam(ctx, se.competition, TeamInput{Name: tx("", "")})
 	require.ErrorIs(t, err, ErrMissingDefaultLocale)
-	_, err = s.CreateQuizTeam(ctx, uuid.New(), TeamInput{Name: tx("C", "")})
+	_, err = s.CreateCompetitionTeam(ctx, uuid.New(), TeamInput{Name: tx("C", "")})
 	require.ErrorIs(t, err, ErrNotFound)
 
 	name := tx("Yeni ad", "New name")
 	ring := "ring"
-	p, err := s.PatchQuizTeam(ctx, se.teams[0].ID, TeamPatch{Name: &name, Fill: &ring})
+	p, err := s.PatchCompetitionTeam(ctx, se.teams[0].ID, TeamPatch{Name: &name, Fill: &ring})
 	require.NoError(t, err)
 	assert.Equal(t, "Yeni ad", p.Name["tr"])
 	assert.Equal(t, "ring", p.Fill)
 	c2 := "team-2"
-	_, err = s.PatchQuizTeam(ctx, se.teams[0].ID, TeamPatch{Color: &c2})
+	_, err = s.PatchCompetitionTeam(ctx, se.teams[0].ID, TeamPatch{Color: &c2})
 	require.ErrorIs(t, err, ErrTeamColorTaken)
-	_, err = s.PatchQuizTeam(ctx, uuid.New(), TeamPatch{Name: &name})
+	_, err = s.PatchCompetitionTeam(ctx, uuid.New(), TeamPatch{Name: &name})
 	require.ErrorIs(t, err, ErrNotFound)
-	got, err := s.GetQuizTeam(ctx, se.teams[0].ID)
+	got, err := s.GetCompetitionTeam(ctx, se.teams[0].ID)
 	require.NoError(t, err)
 	assert.Equal(t, "ring", got.Fill)
 
-	list, err := s.ListQuizTeams(ctx, se.quiz)
+	list, err := s.ListCompetitionTeams(ctx, se.competition)
 	require.NoError(t, err)
 	require.Len(t, list, 2)
-	re, err := s.ReorderQuizTeams(ctx, se.quiz, []uuid.UUID{list[1].ID, list[0].ID})
+	re, err := s.ReorderCompetitionTeams(ctx, se.competition, []uuid.UUID{list[1].ID, list[0].ID})
 	require.NoError(t, err)
 	assert.Equal(t, list[1].ID, re[0].ID)
-	_, err = s.ReorderQuizTeams(ctx, se.quiz, []uuid.UUID{list[1].ID})
+	_, err = s.ReorderCompetitionTeams(ctx, se.competition, []uuid.UUID{list[1].ID})
 	require.ErrorIs(t, err, ErrOrderMismatch)
 
 	// Kod döndürme: eski kod geçersizleşir.
@@ -640,8 +641,8 @@ func TestQuizTeamCRUD(t *testing.T) {
 	_, err = s.RotateCode(ctx, uuid.New())
 	require.ErrorIs(t, err, ErrNotFound)
 
-	require.NoError(t, s.DeleteQuizTeam(ctx, se.teams[1].ID))
-	require.ErrorIs(t, s.DeleteQuizTeam(ctx, se.teams[1].ID), ErrNotFound)
+	require.NoError(t, s.DeleteCompetitionTeam(ctx, se.teams[1].ID))
+	require.ErrorIs(t, s.DeleteCompetitionTeam(ctx, se.teams[1].ID), ErrNotFound)
 }
 
 // TestGameTeamOps: host'un açık hazır grup oyununa grup eklemesi/çıkarması ve etap grup listesi.
@@ -657,7 +658,7 @@ func TestGameTeamOps(t *testing.T) {
 
 	added, err := se.studio.AddGameTeam(ctx, gid, se.teams[2].ID)
 	require.NoError(t, err)
-	assert.Equal(t, se.teams[2].ID, *added.QuizTeamID)
+	assert.Equal(t, se.teams[2].ID, *added.CompetitionTeamID)
 	_, err = se.studio.AddGameTeam(ctx, gid, se.teams[2].ID)
 	require.ErrorIs(t, err, ErrTeamAlreadyInGame)
 	_, err = se.studio.AddGameTeam(ctx, gid, uuid.New())
@@ -688,7 +689,7 @@ func TestGameTeamOps(t *testing.T) {
 
 	// Açık giriş oyununa hazır grup eklenemez.
 	so := newStudioEnv(t, 1, 2)
-	ro := so.open(OpenGameInput{JoinMode: models.JoinOpen})
+	ro := so.quick()
 	_, err = so.studio.AddGameTeam(ctx, ro.Game.ID, so.teams[0].ID)
 	require.ErrorIs(t, err, ErrValidation)
 }
@@ -770,7 +771,7 @@ func TestJoinByCode(t *testing.T) {
 func TestJoinOpen(t *testing.T) {
 	se := newStudioEnv(t, 2, 0)
 	ctx := se.ctx
-	res := se.open(OpenGameInput{JoinMode: models.JoinOpen})
+	res := se.quick()
 	pin := *res.Game.PIN
 
 	_, err := se.access.JoinOpen(ctx, "999999", "A", "")
@@ -817,7 +818,7 @@ func TestJoinOpen(t *testing.T) {
 // TestJoinOpenConcurrentSameName: aynı adla eşzamanlı iki katılımdan yalnızca biri kazanır.
 func TestJoinOpenConcurrentSameName(t *testing.T) {
 	se := newStudioEnv(t, 1, 0)
-	res := se.open(OpenGameInput{JoinMode: models.JoinOpen})
+	res := se.quick()
 	errs := make([]error, 4)
 	var wg sync.WaitGroup
 	for i := range errs {
@@ -1036,7 +1037,7 @@ func TestImportExportResults(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 2, exp.Version)
 	assert.Len(t, exp.Questions, 2)
-	assert.Len(t, exp.Teams, 2)
+	assert.Empty(t, exp.Teams)
 	raw, err := json.Marshal(exp)
 	require.NoError(t, err)
 	assert.NotContains(t, string(raw), se.teams[0].JoinCode, "giriş kodu dışa aktarılmaz")

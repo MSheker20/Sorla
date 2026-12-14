@@ -4,59 +4,66 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { isApiError } from '@/api/client'
-import type { Quiz, QuizTeam } from '@/api/types'
 import { TeamMark } from '@/components/team/TeamMark'
 
 import { ConfirmInline } from './ConfirmInline'
 import { formatJoinCode, moveId } from './contentLogic'
 import { ErrorAlert } from './ErrorAlert'
 import { errorText } from './errorText'
-import { QuizFrame } from './QuizFrame'
-import { deleteTeam, invalidateContent, listTeams, reorderTeams, rotateTeamCode, studioKeys } from './studioApi'
+import {
+  competitionKeys,
+  deleteCompetitionTeam,
+  invalidateCompetitionTeams,
+  listCompetitionTeams,
+  reorderCompetitionTeams,
+  rotateCompetitionTeamCode,
+  type CompetitionTeam,
+  type TeamOwner,
+} from './competitionApi'
 import { resolveText } from './studioLogic'
 import { TeamForm } from './TeamForm'
 import { useToast } from './toastContext'
 import { btnPrimary, btnSecondary, helpCls, panelCls } from './ui'
 
-/** Rota: /studio/quizzes/:quizId/teams — hazır gruplar (DESIGN §5.4); kodlar yalnız burada ve kart sayfasında görünür. */
-export default function TeamsPage(): JSX.Element {
-  return <QuizFrame>{(q) => <TeamsView quiz={q} />}</QuizFrame>
+/** Yarışma düzenleyicisindeki hazır gruplar bölümü (DESIGN §5.4); kodlar yalnız burada ve kart sayfasında görünür. */
+export function TeamsSection({ owner }: { owner: TeamOwner }): JSX.Element {
+  return <TeamsView quiz={owner} />
 }
 
 type Editing = { kind: 'new' } | { kind: 'edit'; id: string } | null
 
-function TeamsView({ quiz }: { quiz: Quiz }): JSX.Element {
+function TeamsView({ quiz }: { quiz: TeamOwner }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const qc = useQueryClient()
-  const teamsQuery = useQuery({ queryKey: studioKeys.teams(quiz.id), queryFn: () => listTeams(quiz.id), retry: false })
+  const teamsQuery = useQuery({ queryKey: competitionKeys.teams(quiz.id), queryFn: () => listCompetitionTeams(quiz.id), retry: false })
   const [editing, setEditing] = useState<Editing>(null)
   const notify = useToast()
   const addRef = useRef<HTMLButtonElement>(null)
-  const nameOf = (team: QuizTeam): string => resolveText(team.name, [i18n.language, quiz.default_locale]) || t('team.unnamed')
+  const nameOf = (team: CompetitionTeam): string => resolveText(team.name, [i18n.language, quiz.default_locale]) || t('team.unnamed')
 
   const rotate = useMutation({
-    mutationFn: (team: QuizTeam) => rotateTeamCode(team.id),
+    mutationFn: (team: CompetitionTeam) => rotateCompetitionTeamCode(team.id),
     onSuccess: async (res, team) => {
       // Yeni kod yalnız ekranda gösterilir; açık oyundaki cihazlar sunucuda iptal edilir.
-      qc.setQueryData<QuizTeam[]>(studioKeys.teams(quiz.id), (list) => list?.map((x) => (x.id === team.id ? { ...x, join_code: res.join_code } : x)))
+      qc.setQueryData<CompetitionTeam[]>(competitionKeys.teams(quiz.id), (list) => list?.map((x) => (x.id === team.id ? { ...x, join_code: res.join_code } : x)))
       notify(t('team.rotated', { name: nameOf(team) }))
-      await qc.invalidateQueries({ queryKey: studioKeys.teams(quiz.id) })
+      await qc.invalidateQueries({ queryKey: competitionKeys.teams(quiz.id) })
     },
   })
   const remove = useMutation({
-    mutationFn: (team: QuizTeam) => deleteTeam(team.id),
+    mutationFn: (team: CompetitionTeam) => deleteCompetitionTeam(team.id),
     onSuccess: async () => {
       notify(t('team.deleted'))
-      await invalidateContent(qc, quiz.id, [studioKeys.teams(quiz.id)])
+      await invalidateCompetitionTeams(qc, quiz.id)
     },
   })
   const reorder = useMutation({
-    mutationFn: (ids: string[]) => reorderTeams(quiz.id, ids),
+    mutationFn: (ids: string[]) => reorderCompetitionTeams(quiz.id, ids),
     onSuccess: (rows) => {
-      qc.setQueryData(studioKeys.teams(quiz.id), rows)
+      qc.setQueryData(competitionKeys.teams(quiz.id), rows)
     },
     onError: async () => {
-      await qc.invalidateQueries({ queryKey: studioKeys.teams(quiz.id) })
+      await qc.invalidateQueries({ queryKey: competitionKeys.teams(quiz.id) })
     },
   })
 
@@ -92,7 +99,7 @@ function TeamsView({ quiz }: { quiz: Quiz }): JSX.Element {
   const teams = teamsQuery.data
   const editingTeam = editing?.kind === 'edit' ? teams.find((x) => x.id === editing.id) : undefined
   const formOpen = editing !== null && (editing.kind === 'new' || editingTeam !== undefined)
-  const move = (team: QuizTeam, dir: -1 | 1): void => {
+  const move = (team: CompetitionTeam, dir: -1 | 1): void => {
     const next = moveId(
       teams.map((x) => x.id),
       team.id,
@@ -108,7 +115,7 @@ function TeamsView({ quiz }: { quiz: Quiz }): JSX.Element {
           {t('team.list_title', { count: teams.length })}
         </h2>
         {teams.length > 0 && (
-          <Link to={`/studio/quizzes/${quiz.id}/teams/cards`} className={btnSecondary}>
+          <Link to={`/studio/competitions/${quiz.id}/teams/cards`} className={btnSecondary}>
             {t('team.print_cards')}
           </Link>
         )}

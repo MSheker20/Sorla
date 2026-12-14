@@ -69,7 +69,7 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{}
 	f.quiz = models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Quiz"}, PlayersEnabled: true}
 	require.NoError(t, testDB.Create(&f.quiz).Error)
-	f.game = models.Game{QuizID: f.quiz.ID, JoinMode: models.JoinTeams, Title: f.quiz.Title, ContentLocales: models.StringArray{"tr"},
+	f.game = models.Game{QuizID: &f.quiz.ID, JoinMode: models.JoinOpen, Title: f.quiz.Title, ContentLocales: models.StringArray{"tr"},
 		DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true, StartedAt: time.Now().UTC()}
 	require.NoError(t, testDB.Create(&f.game).Error)
 	f.stage = models.GameStage{GameID: f.game.ID, Position: 0, Title: models.LocalizedText{"tr": "Etap"}}
@@ -107,7 +107,6 @@ func TestQuizDefaultsAndPlayersEnabledFalse(t *testing.T) {
 	var got models.Quiz
 	require.NoError(t, testDB.Where("id = ?", c.ID).Take(&got).Error)
 	require.False(t, got.PlayersEnabled, "false yazılabilmeli")
-	require.Equal(t, models.JoinOpen, got.DefaultJoinMode)
 	require.Equal(t, models.StringArray{"tr"}, got.ContentLocales)
 	require.Equal(t, "tr", got.DefaultLocale)
 
@@ -121,7 +120,6 @@ func TestQuizDefaultsAndPlayersEnabledFalse(t *testing.T) {
 
 func TestCheckConstraints(t *testing.T) {
 	bad := []string{
-		`INSERT INTO quizzes (title, default_join_mode) VALUES ('{"tr":"x"}', 'bogus')`,
 		`INSERT INTO quizzes (title, content_locales, default_locale) VALUES ('{"tr":"x"}', '{tr}', 'en')`,
 		`INSERT INTO quizzes (title, content_locales) VALUES ('{"tr":"x"}', '{tr,de}')`,
 		`INSERT INTO quizzes (title, answer_mode) VALUES ('{"tr":"x"}', 'all')`,
@@ -148,7 +146,7 @@ func TestCheckConstraints(t *testing.T) {
 	openGame := func(pin string) (models.Game, error) {
 		q := models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Q"}, PlayersEnabled: true}
 		require.NoError(t, testDB.Create(&q).Error)
-		g := models.Game{QuizID: q.ID, JoinMode: models.JoinOpen, PIN: &pin, Title: q.Title, ContentLocales: models.StringArray{"tr"},
+		g := models.Game{QuizID: &q.ID, JoinMode: models.JoinOpen, PIN: &pin, Title: q.Title, ContentLocales: models.StringArray{"tr"},
 			DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true, StartedAt: time.Now().UTC()}
 		return g, testDB.Create(&g).Error
 	}
@@ -158,7 +156,7 @@ func TestCheckConstraints(t *testing.T) {
 	_, err = openGame(pin)
 	require.True(t, IsUniqueViolation(err, models.ConstraintGamePIN), "%v", err)
 	// teams modunda PIN olamaz; açık oyunda PIN 6 hane olmalı.
-	require.Error(t, testDB.Model(&models.Game{}).Where("id = ?", f.game.ID).Update("pin", "123456").Error)
+	require.Error(t, testDB.Model(&models.Game{}).Where("id = ?", f.game.ID).Updates(map[string]any{"join_mode": models.JoinTeams, "pin": "123456"}).Error)
 	_, err = openGame("12345")
 	require.Error(t, err)
 	// Bitmiş oyunun PIN'i serbest kalır.
@@ -269,4 +267,26 @@ func TestStageTotalsFormula(t *testing.T) {
 	other, err = r.StageTotals(f.stage.ID, uuid.New())
 	require.NoError(t, err)
 	require.Equal(t, 3, other[f.team.ID])
+}
+
+func TestCompetitionGameSource(t *testing.T) {
+	f := newFixture(t)
+	c := models.Competition{OwnerID: testOwner, Title: f.quiz.Title, ContentLocales: models.StringArray{"tr"}}
+	require.NoError(t, testDB.Create(&c).Error)
+	// Mevcut quiz oyununun kaynağı ne boş ne de çift olabilir.
+	game := testDB.Model(&models.Game{}).Where("id = ?", f.game.ID)
+	require.Error(t, game.Session(&gorm.Session{}).Update("quiz_id", nil).Error)
+	require.Error(t, game.Session(&gorm.Session{}).Update("competition_id", c.ID).Error)
+
+	g := f.game
+	g.ID, g.QuizID, g.CompetitionID = uuid.Nil, nil, &c.ID
+	require.Error(t, testDB.Create(&g).Error)
+	require.Error(t, game.Session(&gorm.Session{}).Update("join_mode", models.JoinTeams).Error)
+	g.JoinMode = models.JoinTeams
+	require.NoError(t, testDB.Create(&g).Error)
+	g.ID = uuid.Nil
+	err := testDB.Create(&g).Error
+	require.True(t, IsUniqueViolation(err, "games_one_open_per_competition"), "%v", err)
+	g.Status = models.GameFinished
+	require.NoError(t, testDB.Create(&g).Error)
 }

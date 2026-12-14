@@ -3,7 +3,6 @@ import { useRef, useState, type JSX, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
-import type { Quiz, QuizTeam } from '@/api/types'
 
 import {
   MAX_TEAM_NAME,
@@ -19,15 +18,15 @@ import { useDirty } from './useUnsavedChanges'
 import { errorText } from './errorText'
 import { IdentityPicker } from './IdentityPicker'
 import { LocalizedFields } from './LocalizedFields'
-import { createTeam, invalidateContent, patchTeam, studioKeys } from './studioApi'
+import { createCompetitionTeam, invalidateCompetitionTeams, patchCompetitionTeam, type CompetitionTeam, type TeamOwner } from './competitionApi'
 import { btnPrimary, btnSecondary, errorCls } from './ui'
 
 interface TeamFormProps {
-  quiz: Quiz
+  quiz: TeamOwner
   /** Yoksa yeni grup oluşturulur. */
-  team?: QuizTeam
+  team?: CompetitionTeam
   existingCount: number
-  onDone: (saved: QuizTeam) => void
+  onDone: (saved: CompetitionTeam) => void
   onCancel: () => void
 }
 
@@ -44,9 +43,9 @@ export function TeamForm({ quiz, team, existingCount, onDone, onCancel }: TeamFo
 
   const save = useMutation({
     mutationFn: (v: TeamFormValues) =>
-      team === undefined ? createTeam(quiz.id, teamCreatePayload(v, locales)) : patchTeam(team.id, teamPatchPayload(v, locales, team)),
+      team === undefined ? createCompetitionTeam(quiz.id, teamCreatePayload(v, locales)) : patchCompetitionTeam(team.id, teamPatchPayload(v, locales, team)),
     onSuccess: async (saved) => {
-      await invalidateContent(qc, quiz.id, [studioKeys.teams(quiz.id)])
+      await invalidateCompetitionTeams(qc, quiz.id)
       onDone(saved)
     },
     onSettled: () => {

@@ -14,12 +14,11 @@ import (
 
 // ---- quiz
 
-// QuizListRow liste satırıdır: quiz + soru/hazır grup sayıları, açık oyun, son oynanma ve kapak medyası
+// QuizListRow liste satırıdır: quiz + soru sayısı, açık oyun, son oynanma ve kapak medyası
 // (quiz kapağı, yoksa ilk görselli sorunun görseli).
 type QuizListRow struct {
 	models.Quiz   `gorm:"embedded"`
 	QuestionCount int
-	TeamCount     int
 	OpenGameID    *uuid.UUID
 	LastPlayedAt  *time.Time
 	CoverMediaID  *uuid.UUID
@@ -27,7 +26,6 @@ type QuizListRow struct {
 
 const quizListSelect = `quizzes.*,
 (SELECT count(*) FROM questions q WHERE q.quiz_id = quizzes.id) AS question_count,
-(SELECT count(*) FROM quiz_teams t WHERE t.quiz_id = quizzes.id) AS team_count,
 (SELECT g.id FROM games g WHERE g.quiz_id = quizzes.id AND g.status = 'open') AS open_game_id,
 (SELECT max(g.started_at) FROM games g WHERE g.quiz_id = quizzes.id) AS last_played_at,
 COALESCE(quizzes.cover_asset_id, (SELECT q.image_asset_id FROM questions q WHERE q.quiz_id = quizzes.id
@@ -72,16 +70,16 @@ type GameListRow struct {
 	WinnerName  models.LocalizedText `gorm:"type:jsonb"`
 }
 
-// ListGameRows quiz'in oyunlarını started_at azalan sırada (en çok 500) grup/etap sayısı ve
+// ListGameRows quiz veya yarışmanın oyunlarını started_at azalan sırada (en çok 500) grup/etap sayısı ve
 // (son etapta final_rank = 1 olan) kazanan adıyla döner.
-func (r *Repo) ListGameRows(quizID uuid.UUID) ([]GameListRow, error) {
+func (r *Repo) ListGameRows(source models.Game) ([]GameListRow, error) {
 	var out []GameListRow
 	err := r.db.Model(&models.Game{}).Select(`games.*,
 (SELECT count(*) FROM game_teams t WHERE t.game_id = games.id) AS team_count,
 (SELECT count(*) FROM game_stages s WHERE s.game_id = games.id) AS stage_count,
 (SELECT t.name FROM stage_teams st JOIN game_stages s ON s.id = st.stage_id JOIN game_teams t ON t.id = st.team_id
   WHERE s.game_id = games.id AND st.final_rank = 1 ORDER BY s.position DESC, st.position LIMIT 1) AS winner_name`).
-		Where("games.quiz_id = ?", quizID).Order("games.started_at DESC, games.id DESC").Limit(500).Scan(&out).Error
+		Where(&source).Order("games.started_at DESC, games.id DESC").Limit(500).Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("list games: %w", err)
 	}
@@ -168,18 +166,18 @@ func (r *Repo) FindQuestion(id uuid.UUID) (*models.Question, error) {
 	return &q, nil
 }
 
-// ListQuizTeams quiz'in hazır gruplarını konum sırasıyla döner.
-func (r *Repo) ListQuizTeams(quizID uuid.UUID) ([]models.QuizTeam, error) {
-	var out []models.QuizTeam
-	if err := r.db.Where("quiz_id = ?", quizID).Order("position").Limit(100).Find(&out).Error; err != nil {
-		return nil, fmt.Errorf("list quiz teams: %w", err)
+// ListCompetitionTeams yarışmanın hazır gruplarını konum sırasıyla döner.
+func (r *Repo) ListCompetitionTeams(competitionID uuid.UUID) ([]models.CompetitionTeam, error) {
+	var out []models.CompetitionTeam
+	if err := r.db.Where("competition_id = ?", competitionID).Order("position").Limit(100).Find(&out).Error; err != nil {
+		return nil, fmt.Errorf("list competition teams: %w", err)
 	}
 	return out, nil
 }
 
-// FindQuizTeam hazır grubu döner.
-func (r *Repo) FindQuizTeam(id uuid.UUID) (*models.QuizTeam, error) {
-	var t models.QuizTeam
+// FindCompetitionTeam hazır grubu döner.
+func (r *Repo) FindCompetitionTeam(id uuid.UUID) (*models.CompetitionTeam, error) {
+	var t models.CompetitionTeam
 	if err := r.db.Where("id = ?", id).Take(&t).Error; err != nil {
 		return nil, notFound(err)
 	}
@@ -187,16 +185,15 @@ func (r *Repo) FindQuizTeam(id uuid.UUID) (*models.QuizTeam, error) {
 }
 
 // MissingDefaultCount varsayılan dilde zorunlu metni boş olan kayıtların sayısıdır
-// (quiz başlığı, hazır grup adı, soru metni, şık metni; PC §3.1).
+// (quiz başlığı, soru metni, şık metni; PC §3.1).
 func (r *Repo) MissingDefaultCount(quizID uuid.UUID, locale string) (int, error) {
 	var n int
 	err := r.db.Raw(`SELECT
  (SELECT count(*) FROM quizzes c WHERE c.id = ? AND coalesce(btrim(c.title ->> ?::text), '') = '')
-+(SELECT count(*) FROM quiz_teams t WHERE t.quiz_id = ? AND coalesce(btrim(t.name ->> ?::text), '') = '')
 +(SELECT count(*) FROM questions q WHERE q.quiz_id = ? AND coalesce(btrim(q.text ->> ?::text), '') = '')
 +(SELECT count(*) FROM options o JOIN questions q ON q.id = o.question_id
     WHERE q.quiz_id = ? AND coalesce(btrim(o.text ->> ?::text), '') = '')`,
-		quizID, locale, quizID, locale, quizID, locale, quizID, locale).Scan(&n).Error
+		quizID, locale, quizID, locale, quizID, locale).Scan(&n).Error
 	if err != nil {
 		return 0, fmt.Errorf("missing default count: %w", err)
 	}
@@ -236,32 +233,32 @@ func (r *Repo) MediaKinds(owner uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]strin
 
 // ---- grup
 
-// CreateQuizTeam hazır grubu yazar (join_code çakışması IsUniqueViolation ile ayırt edilir).
-func (r *Repo) CreateQuizTeam(t *models.QuizTeam) error { return r.db.Create(t).Error }
+// CreateCompetitionTeam hazır grubu yazar (join_code çakışması IsUniqueViolation ile ayırt edilir).
+func (r *Repo) CreateCompetitionTeam(t *models.CompetitionTeam) error { return r.db.Create(t).Error }
 
-// UpdateQuizTeam hazır grup alanlarını yazar.
-func (r *Repo) UpdateQuizTeam(id uuid.UUID, fields map[string]any) error {
-	return r.db.Model(&models.QuizTeam{}).Where("id = ?", id).Updates(fields).Error
+// UpdateCompetitionTeam hazır grup alanlarını yazar.
+func (r *Repo) UpdateCompetitionTeam(id uuid.UUID, fields map[string]any) error {
+	return r.db.Model(&models.CompetitionTeam{}).Where("id = ?", id).Updates(fields).Error
 }
 
-// DeleteQuizTeam hazır grubu siler (oyun kopyalarının bağı SET NULL).
-func (r *Repo) DeleteQuizTeam(id uuid.UUID) error {
-	return r.db.Where("id = ?", id).Delete(&models.QuizTeam{}).Error
+// DeleteCompetitionTeam hazır grubu siler (oyun kopyalarının bağı SET NULL).
+func (r *Repo) DeleteCompetitionTeam(id uuid.UUID) error {
+	return r.db.Where("id = ?", id).Delete(&models.CompetitionTeam{}).Error
 }
 
-// NextQuizTeamPosition quiz'de sıradaki boş grup konumunu döner.
-func (r *Repo) NextQuizTeamPosition(quizID uuid.UUID) (int16, error) {
+// NextCompetitionTeamPosition yarışmada sıradaki boş grup konumunu döner.
+func (r *Repo) NextCompetitionTeamPosition(competitionID uuid.UUID) (int16, error) {
 	var n int
-	err := r.db.Raw(`SELECT COALESCE(MAX(position) + 1, 0) FROM quiz_teams WHERE quiz_id = ?`, quizID).Scan(&n).Error
+	err := r.db.Raw(`SELECT COALESCE(MAX(position) + 1, 0) FROM competition_teams WHERE competition_id = ?`, competitionID).Scan(&n).Error
 	return int16(n), err
 }
 
-// SetQuizTeamPositions hazır grupların konumlarını ids sırasına göre yazar (0'dan).
-func (r *Repo) SetQuizTeamPositions(quizID uuid.UUID, ids []uuid.UUID) error {
-	if err := r.db.Exec(`UPDATE quiz_teams SET position = -position - 1 WHERE quiz_id = ?`, quizID).Error; err != nil {
+// SetCompetitionTeamPositions hazır grupların konumlarını ids sırasına göre yazar (0'dan).
+func (r *Repo) SetCompetitionTeamPositions(competitionID uuid.UUID, ids []uuid.UUID) error {
+	if err := r.db.Exec(`UPDATE competition_teams SET position = -position - 1 WHERE competition_id = ?`, competitionID).Error; err != nil {
 		return fmt.Errorf("team positions phase 1: %w", err)
 	}
-	return r.writePositions("quiz_teams", ids)
+	return r.writePositions("competition_teams", ids)
 }
 
 // CreateGameTeam oyun grubunu yazar (ad çakışması IsUniqueViolation ile ayırt edilir).
@@ -454,9 +451,9 @@ func (r *Repo) writePositions(table string, ids []uuid.UUID) error {
 	return nil
 }
 
-// LockQuizTeam hazır grup satırını FOR UPDATE ile kilitler (kodla katılım ve kod döndürme serileşir).
-func (r *Repo) LockQuizTeam(id uuid.UUID) (*models.QuizTeam, error) {
-	var t models.QuizTeam
+// LockCompetitionTeam hazır grup satırını FOR UPDATE ile kilitler (kodla katılım ve kod döndürme serileşir).
+func (r *Repo) LockCompetitionTeam(id uuid.UUID) (*models.CompetitionTeam, error) {
+	var t models.CompetitionTeam
 	if err := r.db.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).Take(&t).Error; err != nil {
 		return nil, notFound(err)
 	}

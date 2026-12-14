@@ -1,8 +1,7 @@
-import type { AnswerMode, JoinMode, LocalizedText, Locale, Quiz, QuizInput } from '@/api/types'
+import type { AnswerMode, LocalizedText, Locale, Quiz, QuizInput } from '@/api/types'
 
 export const CONTENT_LOCALES: readonly Locale[] = ['tr', 'en']
 export const ANSWER_MODES: readonly AnswerMode[] = ['players', 'host', 'both']
-export const JOIN_MODES: readonly JoinMode[] = ['open', 'teams']
 export const MAX_TITLE = 80
 export const MAX_DESCRIPTION = 1000
 
@@ -29,7 +28,6 @@ export interface QuizFormValues {
   defaultLocale: Locale
   answerMode: AnswerMode
   playersEnabled: boolean
-  joinMode: JoinMode
   /** Boş = yerleşik tema. */
   themeId: string
   coverAssetId: string | null
@@ -44,7 +42,6 @@ export function emptyFormValues(uiLocale: string): QuizFormValues {
     defaultLocale: loc,
     answerMode: 'players',
     playersEnabled: true,
-    joinMode: 'open',
     themeId: '',
     coverAssetId: null,
   }
@@ -58,7 +55,6 @@ export function valuesFromQuiz(q: Quiz): QuizFormValues {
     defaultLocale: q.default_locale,
     answerMode: q.answer_mode,
     playersEnabled: q.players_enabled,
-    joinMode: q.default_join_mode,
     themeId: q.theme_id ?? '',
     coverAssetId: q.cover_asset_id,
   }
@@ -108,7 +104,6 @@ export function toPayload(values: QuizFormValues): QuizInput {
     default_locale: effectiveDefault(values),
     answer_mode: values.answerMode,
     players_enabled: values.playersEnabled,
-    default_join_mode: values.joinMode,
     theme_id: values.themeId === '' ? null : values.themeId,
     cover_asset_id: values.coverAssetId,
   }

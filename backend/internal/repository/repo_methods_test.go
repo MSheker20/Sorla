@@ -50,10 +50,10 @@ func TestRepoAccessQueries(t *testing.T) {
 	missing := uuid.New()
 
 	// Quiz ve oyun.
-	require.NoError(t, r.UpdateQuiz(f.quiz.ID, map[string]any{"default_join_mode": models.JoinTeams}))
+	require.NoError(t, r.UpdateQuiz(f.quiz.ID, map[string]any{"answer_mode": models.ModeHost}))
 	c, err := r.FindQuiz(f.quiz.ID)
 	require.NoError(t, err)
-	assert.Equal(t, models.JoinTeams, c.DefaultJoinMode)
+	assert.Equal(t, models.ModeHost, c.AnswerMode)
 	_, err = r.FindQuiz(missing)
 	assert.ErrorIs(t, err, ErrNotFound)
 	og, err := r.FindOpenGameOfQuiz(f.quiz.ID)
@@ -102,13 +102,15 @@ func TestRepoAccessQueries(t *testing.T) {
 	assert.Equal(t, f.team.Name, tm.Name)
 	_, err = r.FindTeam(missing)
 	assert.ErrorIs(t, err, ErrNotFound)
-	qt := models.QuizTeam{QuizID: f.quiz.ID, Name: models.LocalizedText{"tr": "Q"}, Color: "team-2", Shape: "square",
+	cTeam := models.Competition{OwnerID: testOwner, Title: f.quiz.Title}
+	require.NoError(t, testDB.Create(&cTeam).Error)
+	qt := models.CompetitionTeam{CompetitionID: cTeam.ID, Name: models.LocalizedText{"tr": "Q"}, Color: "team-2", Shape: "square",
 		JoinCode: strings.ToUpper(uuid.NewString()[:8])}
-	require.NoError(t, r.CreateQuizTeam(&qt))
-	gq, err := r.FindQuizTeamByJoinCode(qt.JoinCode)
+	require.NoError(t, r.CreateCompetitionTeam(&qt))
+	gq, err := r.FindCompetitionTeamByJoinCode(qt.JoinCode)
 	require.NoError(t, err)
 	assert.Equal(t, qt.ID, gq.ID)
-	_, err = r.FindQuizTeamByJoinCode("YOKYOKYO")
+	_, err = r.FindCompetitionTeamByJoinCode("YOKYOKYO")
 	assert.ErrorIs(t, err, ErrNotFound)
 	_, err = r.FindGameTeamBySource(f.game.ID, qt.ID)
 	assert.ErrorIs(t, err, ErrNotFound)

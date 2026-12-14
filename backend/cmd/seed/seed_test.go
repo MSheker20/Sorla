@@ -241,6 +241,7 @@ func TestSeedDemoIdempotent(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, second.Created)
 	require.Equal(t, first.QuizID, second.QuizID)
+	require.Equal(t, first.CompetitionID, second.CompetitionID)
 	require.Equal(t, codesOf(first), codesOf(second), "grup kodları yeniden üretilmemeli")
 	requireCounts(t, db, 1, 3, 3, 12)
 
@@ -314,7 +315,9 @@ func TestRunDevDemoTwiceAndProductionAdmin(t *testing.T) {
 func requireCounts(t *testing.T, db *gorm.DB, quizzes, teams, questions, options int64) {
 	t.Helper()
 	require.Equal(t, quizzes, countRows(t, db, &models.Quiz{}), "quizzes")
-	require.Equal(t, teams, countRows(t, db, &models.QuizTeam{}), "quiz_teams")
+	require.Equal(t, quizzes, countRows(t, db, &models.Competition{}), "competitions")
+	require.Equal(t, quizzes, countRows(t, db, &models.CompetitionStage{}), "competition_stages")
+	require.Equal(t, teams, countRows(t, db, &models.CompetitionTeam{}), "competition_teams")
 	require.Equal(t, questions, countRows(t, db, &models.Question{}), "questions")
 	require.Equal(t, options, countRows(t, db, &models.Option{}), "options")
 }
@@ -330,7 +333,7 @@ func codesOf(s demoSummary) []string {
 // requireUniqueIdentities etaptaki grupların renk ve (şekil, dolgu) kimliklerinin benzersizliğini doğrular.
 func requireUniqueIdentities(t *testing.T, db *gorm.DB) {
 	t.Helper()
-	var teams []models.QuizTeam
+	var teams []models.CompetitionTeam
 	require.NoError(t, db.Find(&teams).Error)
 	colors := map[string]bool{}
 	pairs := map[string]bool{}

@@ -254,7 +254,7 @@ func (r *runner) setup() error {
 		} `json:"game"`
 		HostToken string `json:"host_token"`
 	}
-	if _, err := r.admin.do(ctx, "POST", "/quizzes/"+quiz.ID+"/games", map[string]any{"join_mode": "open", "request_id": newRequestID()}, &opened); err != nil {
+	if _, err := r.admin.do(ctx, "POST", "/quizzes/"+quiz.ID+"/games", map[string]any{"request_id": newRequestID()}, &opened); err != nil {
 		return fmt.Errorf("oyun açma: %w", err)
 	}
 	r.gameID = opened.Game.ID

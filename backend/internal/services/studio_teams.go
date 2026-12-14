@@ -15,12 +15,12 @@ import (
 // Bu dosya grup ve etap-grup atama uçlarıdır (PC §3.6, §3.7, §8.4).
 
 const (
-	maxTeamsPerQuiz  = 40
-	maxTeamsPerGame  = 40
-	maxTeamsPerStage = 20
-	joinCodeTries    = 8
-	fillSolid        = "solid"
-	fillRing         = "ring"
+	maxTeamsPerCompetition = 40
+	maxTeamsPerGame        = 40
+	maxTeamsPerStage       = 20
+	joinCodeTries          = 8
+	fillSolid              = "solid"
+	fillRing               = "ring"
 )
 
 // teamShapes DESIGN.md §3.1.4'teki 10 temel şekil (CHECK listesiyle aynı sıra).
@@ -34,7 +34,7 @@ func validTeamColor(c string) bool {
 	return n >= 1 && n <= 20 && c == fmt.Sprintf("team-%d", n)
 }
 
-// TeamInput POST /quizzes/:id/teams gövdesidir. Boş bırakılan color/shape/fill sıradaki boş
+// TeamInput POST /competitions/:id/teams gövdesidir. Boş bırakılan color/shape/fill sıradaki boş
 // kimlikle otomatik doldurulur (PC §3.6).
 type TeamInput struct {
 	Name        models.LocalizedText `json:"name"`
@@ -44,7 +44,7 @@ type TeamInput struct {
 	LogoAssetID *uuid.UUID           `json:"logo_asset_id"`
 }
 
-// TeamPatch PATCH /quiz-teams/:id gövdesidir.
+// TeamPatch PATCH /competition-teams/:id gövdesidir.
 type TeamPatch struct {
 	Name        *models.LocalizedText `json:"name"`
 	Color       *string               `json:"color"`
@@ -62,11 +62,11 @@ type StageTeamView struct {
 // identity bir grubun renk ve şekil kimliğidir (hazır grup ya da oyun grubu).
 type identity struct{ Color, Shape, Fill string }
 
-func identities[T models.QuizTeam | models.GameTeam](teams []T) []identity {
+func identities[T models.CompetitionTeam | models.GameTeam](teams []T) []identity {
 	out := make([]identity, len(teams))
 	for i, t := range teams {
 		switch v := any(t).(type) {
-		case models.QuizTeam:
+		case models.CompetitionTeam:
 			out[i] = identity{v.Color, v.Shape, v.Fill}
 		case models.GameTeam:
 			out[i] = identity{v.Color, v.Shape, v.Fill}
@@ -91,7 +91,7 @@ func identityClash(existing []identity, id identity) error {
 // suggestIdentity gruplarca kullanılmayan ilk (renk, şekil+dolgu) kimliğini seçer:
 // grup i için color = team-(i+1), shape = şekil[i mod 10], fill = i < 10 ? solid : ring. Hepsi
 // doluysa (20+ grup) sıradaki i'ye sarılır; benzersizlik etap düzeyindedir (PC §3.6).
-func suggestIdentity[T models.QuizTeam | models.GameTeam](teams []T) (color, shape, fill string) {
+func suggestIdentity[T models.CompetitionTeam | models.GameTeam](teams []T) (color, shape, fill string) {
 	existing := identities(teams)
 	usedColor := map[string]bool{}
 	usedShape := map[string]bool{}
@@ -188,25 +188,25 @@ func assetKindsMatch(kinds map[uuid.UUID]string, checks []assetCheck) error {
 
 // ---- hazır gruplar (içerik, admin; PC §3.6, §8.4)
 
-// ListQuizTeams quiz'in hazır gruplarını (giriş koduyla) konum sırasıyla döner.
-func (s *Studio) ListQuizTeams(ctx context.Context, quizID uuid.UUID) ([]models.QuizTeam, error) {
+// ListCompetitionTeams yarışmanın hazır gruplarını (giriş koduyla) konum sırasıyla döner.
+func (s *Studio) ListCompetitionTeams(ctx context.Context, competitionID uuid.UUID) ([]models.CompetitionTeam, error) {
 	r := s.store.Repo(ctx)
-	if _, err := r.FindQuiz(quizID); err != nil {
+	if _, err := r.FindCompetition(competitionID); err != nil {
 		return nil, mapRepoErr(err)
 	}
-	return r.ListQuizTeams(quizID)
+	return r.ListCompetitionTeams(competitionID)
 }
 
-// GetQuizTeam hazır grubu döner.
-func (s *Studio) GetQuizTeam(ctx context.Context, id uuid.UUID) (*models.QuizTeam, error) {
-	t, err := s.store.Repo(ctx).FindQuizTeam(id)
+// GetCompetitionTeam hazır grubu döner.
+func (s *Studio) GetCompetitionTeam(ctx context.Context, id uuid.UUID) (*models.CompetitionTeam, error) {
+	t, err := s.store.Repo(ctx).FindCompetitionTeam(id)
 	if err != nil {
 		return nil, mapRepoErr(err)
 	}
 	return t, nil
 }
 
-func otherIdentities(teams []models.QuizTeam, skip uuid.UUID) []identity {
+func otherIdentities(teams []models.CompetitionTeam, skip uuid.UUID) []identity {
 	var out []identity
 	for _, t := range teams {
 		if t.ID != skip {
@@ -216,9 +216,9 @@ func otherIdentities(teams []models.QuizTeam, skip uuid.UUID) []identity {
 	return out
 }
 
-// CreateQuizTeam hazır grup ekler; giriş kodu üretilir (Crockford 8, benzersiz). Quiz başına en çok 40.
-// Boş renk/şekil/dolgu sıradaki boş kimlikle doldurulur; quiz içinde kimlik benzersizdir.
-func (s *Studio) CreateQuizTeam(ctx context.Context, quizID uuid.UUID, in TeamInput) (*models.QuizTeam, error) {
+// CreateCompetitionTeam hazır grup ekler; giriş kodu üretilir (Crockford 8, benzersiz). Yarışma başına en çok 40.
+// Boş renk/şekil/dolgu sıradaki boş kimlikle doldurulur; yarışma içinde kimlik benzersizdir.
+func (s *Studio) CreateCompetitionTeam(ctx context.Context, competitionID uuid.UUID, in TeamInput) (*models.CompetitionTeam, error) {
 	if err := validateIdentity(in.Color, in.Shape, in.Fill); err != nil {
 		return nil, err
 	}
@@ -228,9 +228,9 @@ func (s *Studio) CreateQuizTeam(ctx context.Context, quizID uuid.UUID, in TeamIn
 		if err != nil {
 			return nil, err
 		}
-		var out models.QuizTeam
+		var out models.CompetitionTeam
 		err = s.store.InTx(ctx, func(r *repository.Repo) error {
-			q, err := r.LockQuiz(quizID)
+			q, err := r.LockCompetition(competitionID)
 			if err != nil {
 				return mapRepoErr(err)
 			}
@@ -241,11 +241,11 @@ func (s *Studio) CreateQuizTeam(ctx context.Context, quizID uuid.UUID, in TeamIn
 			if err := checkLogo(r, q.OwnerID, in.LogoAssetID); err != nil {
 				return err
 			}
-			existing, err := r.ListQuizTeams(quizID)
+			existing, err := r.ListCompetitionTeams(competitionID)
 			if err != nil {
 				return err
 			}
-			if len(existing) >= maxTeamsPerQuiz {
+			if len(existing) >= maxTeamsPerCompetition {
 				return ErrTeamLimit
 			}
 			id := identity{}
@@ -262,19 +262,19 @@ func (s *Studio) CreateQuizTeam(ctx context.Context, quizID uuid.UUID, in TeamIn
 			if err := identityClash(identities(existing), id); err != nil {
 				return err
 			}
-			pos, err := r.NextQuizTeamPosition(quizID)
+			pos, err := r.NextCompetitionTeamPosition(competitionID)
 			if err != nil {
 				return err
 			}
 			now := s.clock.Now()
-			out = models.QuizTeam{QuizID: quizID, Position: pos, Name: name, Color: id.Color, Shape: id.Shape, Fill: id.Fill,
+			out = models.CompetitionTeam{CompetitionID: competitionID, Position: pos, Name: name, Color: id.Color, Shape: id.Shape, Fill: id.Fill,
 				LogoAssetID: in.LogoAssetID, JoinCode: code, JoinCodeRotatedAt: now, CreatedAt: now, UpdatedAt: now}
-			if err := r.CreateQuizTeam(&out); err != nil {
+			if err := r.CreateCompetitionTeam(&out); err != nil {
 				return err
 			}
-			return r.TouchQuiz(quizID, now)
+			return r.TouchCompetition(competitionID, now)
 		})
-		if repository.IsUniqueViolation(err, models.ConstraintQuizTeamJoinCode) {
+		if repository.IsUniqueViolation(err, models.ConstraintCompetitionTeamJoinCode) {
 			lastErr = err
 			continue
 		}
@@ -283,25 +283,25 @@ func (s *Studio) CreateQuizTeam(ctx context.Context, quizID uuid.UUID, in TeamIn
 		}
 		return &out, nil
 	}
-	return nil, fmt.Errorf("create quiz team: no unique join code found: %w", lastErr)
+	return nil, fmt.Errorf("create competition team: no unique join code found: %w", lastErr)
 }
 
-// PatchQuizTeam hazır grubu kısmen günceller; açık oyundaki kopyayı değiştirmez.
-func (s *Studio) PatchQuizTeam(ctx context.Context, id uuid.UUID, in TeamPatch) (*models.QuizTeam, error) {
+// PatchCompetitionTeam hazır grubu kısmen günceller; açık oyundaki kopyayı değiştirmez.
+func (s *Studio) PatchCompetitionTeam(ctx context.Context, id uuid.UUID, in TeamPatch) (*models.CompetitionTeam, error) {
 	if err := validateIdentity(in.Color, in.Shape, in.Fill); err != nil {
 		return nil, err
 	}
-	var out *models.QuizTeam
+	var out *models.CompetitionTeam
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
-		t0, err := r.FindQuizTeam(id)
+		t0, err := r.FindCompetitionTeam(id)
 		if err != nil {
 			return mapRepoErr(err)
 		}
-		q, err := r.LockQuiz(t0.QuizID)
+		q, err := r.LockCompetition(t0.CompetitionID)
 		if err != nil {
 			return mapRepoErr(err)
 		}
-		t, err := r.LockQuizTeam(id)
+		t, err := r.LockCompetitionTeam(id)
 		if err != nil {
 			return mapRepoErr(err)
 		}
@@ -331,7 +331,7 @@ func (s *Studio) PatchQuizTeam(ctx context.Context, id uuid.UUID, in TeamPatch) 
 			id2.Fill = *in.Fill
 		}
 		if id2 != (identity{t.Color, t.Shape, t.Fill}) {
-			all, err := r.ListQuizTeams(q.ID)
+			all, err := r.ListCompetitionTeams(q.ID)
 			if err != nil {
 				return err
 			}
@@ -340,13 +340,13 @@ func (s *Studio) PatchQuizTeam(ctx context.Context, id uuid.UUID, in TeamPatch) 
 			}
 			fields["color"], fields["shape"], fields["fill"] = id2.Color, id2.Shape, id2.Fill
 		}
-		if err := r.UpdateQuizTeam(id, fields); err != nil {
-			return fmt.Errorf("update quiz team: %w", err)
+		if err := r.UpdateCompetitionTeam(id, fields); err != nil {
+			return fmt.Errorf("update competition team: %w", err)
 		}
-		if err := r.TouchQuiz(q.ID, now); err != nil {
+		if err := r.TouchCompetition(q.ID, now); err != nil {
 			return err
 		}
-		out, err = r.FindQuizTeam(id)
+		out, err = r.FindCompetitionTeam(id)
 		return err
 	})
 	if err != nil {
@@ -355,20 +355,20 @@ func (s *Studio) PatchQuizTeam(ctx context.Context, id uuid.UUID, in TeamPatch) 
 	return out, nil
 }
 
-// DeleteQuizTeam hazır grubu siler; konumlar sıkıştırılır. Açık oyundaki kopya kalır (bağı NULL olur).
-func (s *Studio) DeleteQuizTeam(ctx context.Context, id uuid.UUID) error {
+// DeleteCompetitionTeam hazır grubu siler; konumlar sıkıştırılır. Açık oyundaki kopya kalır (bağı NULL olur).
+func (s *Studio) DeleteCompetitionTeam(ctx context.Context, id uuid.UUID) error {
 	return s.store.InTx(ctx, func(r *repository.Repo) error {
-		t0, err := r.FindQuizTeam(id)
+		t0, err := r.FindCompetitionTeam(id)
 		if err != nil {
 			return mapRepoErr(err)
 		}
-		if _, err := r.LockQuiz(t0.QuizID); err != nil {
+		if _, err := r.LockCompetition(t0.CompetitionID); err != nil {
 			return mapRepoErr(err)
 		}
-		if err := r.DeleteQuizTeam(id); err != nil {
-			return fmt.Errorf("delete quiz team: %w", err)
+		if err := r.DeleteCompetitionTeam(id); err != nil {
+			return fmt.Errorf("delete competition team: %w", err)
 		}
-		rest, err := r.ListQuizTeams(t0.QuizID)
+		rest, err := r.ListCompetitionTeams(t0.CompetitionID)
 		if err != nil {
 			return err
 		}
@@ -376,21 +376,21 @@ func (s *Studio) DeleteQuizTeam(ctx context.Context, id uuid.UUID) error {
 		for i, t := range rest {
 			ids[i] = t.ID
 		}
-		if err := r.SetQuizTeamPositions(t0.QuizID, ids); err != nil {
+		if err := r.SetCompetitionTeamPositions(t0.CompetitionID, ids); err != nil {
 			return err
 		}
-		return r.TouchQuiz(t0.QuizID, s.clock.Now())
+		return r.TouchCompetition(t0.CompetitionID, s.clock.Now())
 	})
 }
 
-// ReorderQuizTeams hazır grupları verilen tam listeye göre sıralar; uyuşmazlık 400 order_mismatch.
-func (s *Studio) ReorderQuizTeams(ctx context.Context, quizID uuid.UUID, ids []uuid.UUID) ([]models.QuizTeam, error) {
-	var out []models.QuizTeam
+// ReorderCompetitionTeams hazır grupları verilen tam listeye göre sıralar; uyuşmazlık 400 order_mismatch.
+func (s *Studio) ReorderCompetitionTeams(ctx context.Context, competitionID uuid.UUID, ids []uuid.UUID) ([]models.CompetitionTeam, error) {
+	var out []models.CompetitionTeam
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
-		if _, err := r.LockQuiz(quizID); err != nil {
+		if _, err := r.LockCompetition(competitionID); err != nil {
 			return mapRepoErr(err)
 		}
-		cur, err := r.ListQuizTeams(quizID)
+		cur, err := r.ListCompetitionTeams(competitionID)
 		if err != nil {
 			return err
 		}
@@ -401,13 +401,13 @@ func (s *Studio) ReorderQuizTeams(ctx context.Context, quizID uuid.UUID, ids []u
 		if hasDuplicate(ids) || !sameSet(curIDs, ids) {
 			return ErrOrderMismatch
 		}
-		if err := r.SetQuizTeamPositions(quizID, ids); err != nil {
+		if err := r.SetCompetitionTeamPositions(competitionID, ids); err != nil {
 			return err
 		}
-		if err := r.TouchQuiz(quizID, s.clock.Now()); err != nil {
+		if err := r.TouchCompetition(competitionID, s.clock.Now()); err != nil {
 			return err
 		}
-		out, err = r.ListQuizTeams(quizID)
+		out, err = r.ListCompetitionTeams(competitionID)
 		return err
 	})
 	if err != nil {
@@ -417,8 +417,8 @@ func (s *Studio) ReorderQuizTeams(ctx context.Context, quizID uuid.UUID, ids []u
 }
 
 // RotateCode hazır grubun giriş kodunu yeniler (PC §8.4, E25).
-func (s *Studio) RotateCode(ctx context.Context, quizTeamID uuid.UUID) (string, error) {
-	return s.access.RotateCode(ctx, quizTeamID)
+func (s *Studio) RotateCode(ctx context.Context, competitionTeamID uuid.UUID) (string, error) {
+	return s.access.RotateCode(ctx, competitionTeamID)
 }
 
 // ---- oyun grupları ve etap grupları (host; PC §8.4)
@@ -514,7 +514,7 @@ func addableSession(r *repository.Repo, gameID uuid.UUID) (*models.GameSession, 
 
 // AddGameTeam hazır grubu açık hazır grup oyununa kopyalar ve güncel etabın sonuna ekler
 // (POST /host/game/teams; E14).
-func (s *Studio) AddGameTeam(ctx context.Context, gameID, quizTeamID uuid.UUID) (*models.GameTeam, error) {
+func (s *Studio) AddGameTeam(ctx context.Context, gameID, competitionTeamID uuid.UUID) (*models.GameTeam, error) {
 	var out *models.GameTeam
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
 		out = nil
@@ -528,8 +528,8 @@ func (s *Studio) AddGameTeam(ctx context.Context, gameID, quizTeamID uuid.UUID) 
 		if g.JoinMode != models.JoinTeams {
 			return ErrValidation
 		}
-		qt, err := r.FindQuizTeam(quizTeamID)
-		if errors.Is(err, repository.ErrNotFound) || (err == nil && qt.QuizID != g.QuizID) {
+		qt, err := r.FindCompetitionTeam(competitionTeamID)
+		if errors.Is(err, repository.ErrNotFound) || (err == nil && (g.CompetitionID == nil || qt.CompetitionID != *g.CompetitionID)) {
 			return ErrValidation
 		}
 		if err != nil {
@@ -567,7 +567,7 @@ func (s *Studio) AddGameTeam(ctx context.Context, gameID, quizTeamID uuid.UUID) 
 		}
 		now := s.clock.Now()
 		src := qt.ID
-		t := &models.GameTeam{GameID: g.ID, QuizTeamID: &src, Name: qt.Name, Color: qt.Color, Shape: qt.Shape, Fill: qt.Fill,
+		t := &models.GameTeam{GameID: g.ID, CompetitionTeamID: &src, Name: qt.Name, Color: qt.Color, Shape: qt.Shape, Fill: qt.Fill,
 			LogoAssetID: qt.LogoAssetID, CreatedAt: now, UpdatedAt: now}
 		if err := r.CreateGameTeam(t); err != nil {
 			return fmt.Errorf("create game team: %w", err)

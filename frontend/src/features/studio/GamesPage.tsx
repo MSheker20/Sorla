@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
 import { isApiError } from '@/api/client'
-import type { GameListItem, Quiz } from '@/api/types'
+import type { GameListItem, Locale } from '@/api/types'
 
 import { ConfirmInline } from './ConfirmInline'
 import { DownloadButton } from './DownloadButton'
@@ -32,12 +32,20 @@ import { btnPrimary, btnSecondary, errorCls, headingCls, helpCls, panelCls } fro
 
 /** Rota: /studio/quizzes/:quizId/games — oyun geçmişi, sonuçlar ve CSV indirmeleri (DESIGN §5.4). */
 export default function GamesPage(): JSX.Element {
-  return <QuizFrame>{(q) => <GamesView quiz={q} />}</QuizFrame>
+  return <QuizFrame>{(q) => <GamesView quiz={{ id: q.id, default_locale: q.default_locale, gamesKey: studioKeys.games(q.id), load: () => listGames(q.id) }} />}</QuizFrame>
 }
 
-function GamesView({ quiz }: { quiz: Quiz }): JSX.Element {
+/** Oyun geçmişinin kaynağı: quiz (hızlı oyun) ya da yarışma. */
+export interface GamesOwner {
+  id: string
+  default_locale: Locale
+  gamesKey: readonly unknown[]
+  load: () => Promise<GameListItem[]>
+}
+
+export function GamesView({ quiz }: { quiz: GamesOwner }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
-  const query = useQuery({ queryKey: studioKeys.games(quiz.id), queryFn: () => listGames(quiz.id), retry: false })
+  const query = useQuery({ queryKey: quiz.gamesKey, queryFn: quiz.load, retry: false })
   const [openId, setOpenId] = useState<string | null>(null)
 
   if (query.isPending) {
@@ -82,7 +90,7 @@ function GamesView({ quiz }: { quiz: Quiz }): JSX.Element {
   )
 }
 
-function GameRow({ game: g, quiz, expanded, onToggle }: { game: GameListItem; quiz: Quiz; expanded: boolean; onToggle: () => void }): JSX.Element {
+function GameRow({ game: g, quiz, expanded, onToggle }: { game: GameListItem; quiz: GamesOwner; expanded: boolean; onToggle: () => void }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const qc = useQueryClient()
   const navigate = useNavigate()
@@ -91,7 +99,7 @@ function GameRow({ game: g, quiz, expanded, onToggle }: { game: GameListItem; qu
   const when = formatDateTime(i18n.language, g.started_at)
   const winner = g.winner === null ? null : resolveText(g.winner.name, [i18n.language, quiz.default_locale])
   const refresh = async (): Promise<void> => {
-    await Promise.all([qc.invalidateQueries({ queryKey: studioKeys.games(quiz.id) }), qc.invalidateQueries({ queryKey: studioKeys.quiz(quiz.id) }), qc.invalidateQueries({ queryKey: ['studio', 'quizzes', 'list'] })])
+    await Promise.all([qc.invalidateQueries({ queryKey: quiz.gamesKey }), qc.invalidateQueries({ queryKey: ['studio', 'quizzes'] }), qc.invalidateQueries({ queryKey: ['studio', 'competitions'] })])
   }
   const finish = useMutation({
     mutationFn: () => finishGame(g.id),
@@ -173,7 +181,7 @@ function GameRow({ game: g, quiz, expanded, onToggle }: { game: GameListItem; qu
   )
 }
 
-function GameDetails({ game: g, quiz }: { game: GameListItem; quiz: Quiz }): JSX.Element {
+function GameDetails({ game: g, quiz }: { game: GameListItem; quiz: GamesOwner }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const qc = useQueryClient()
   const prefer = [i18n.language, quiz.default_locale]

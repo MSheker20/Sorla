@@ -52,34 +52,48 @@ test('hazır gruplar: stüdyoda kurulum, 2 etaplı plan, baştan sona oyun', asy
     await host.getByRole('button', { name: 'Import (20 questions)' }).click()
     await expect(host.getByText('20 questions imported.')).toBeVisible()
 
-    // 3) 4 hazır grup.
-    await host.getByRole('link', { name: 'Prepared teams' }).click()
+    // 3) Yarışma: aynı quiz'den 3 + 2 soru, ilk etaptan 2 grup ilerler.
+    const quizId = new URL(host.url()).pathname.split('/').at(-1) ?? ''
+    await host.getByRole('link', { name: 'Competitions', exact: true }).click()
+    await host.getByRole('link', { name: 'New competition' }).click()
+    const competitionTitle = `Cup ${uniq()}`
+    await host.getByLabel(/^Title \(English\)/).fill(competitionTitle)
+    await host.getByRole('button', { name: 'Create', exact: true }).click()
+    await expect(host.getByRole('heading', { name: competitionTitle })).toBeVisible()
+
+    const stages = host.getByRole('region', { name: 'Stages' })
+    for (const [name, count] of [['Qualifier', '3'], ['Final', '2']] as const) {
+      await stages.getByRole('button', { name: 'Add stage' }).click()
+      const row = stages.getByRole('listitem').last()
+      await row.getByRole('combobox', { name: 'Quiz' }).selectOption(quizId)
+      await row.getByLabel(/^Stage name \(English,/).fill(name)
+      await row.getByLabel('Number of questions').fill(count)
+    }
+    await stages.getByLabel('Top teams that advance').fill('2')
+    await stages.getByRole('button', { name: 'Save stages' }).click()
+    await expect(stages.getByText('Saved.', { exact: true })).toBeVisible()
+
+    const fixedTeams = host.getByRole('region', { name: 'Fixed teams' })
     for (const [i, name] of names.entries()) {
-      await host.getByRole('button', { name: 'Add team' }).click()
-      await host.getByLabel(/^Team name \(English\)/).fill(name)
-      await host.getByRole('button', { name: 'Save', exact: true }).click()
-      await expect(host.getByRole('list', { name: 'Teams' }).getByRole('listitem')).toHaveCount(i + 1)
+      await fixedTeams.getByRole('button', { name: 'Add team' }).click()
+      const form = fixedTeams.getByRole('form', { name: 'New team' })
+      await form.getByLabel(/^Team name \(English\)/).fill(name)
+      await form.getByRole('button', { name: 'Save', exact: true }).click()
+      await expect(fixedTeams.getByRole('list', { name: 'Teams' }).getByRole('listitem')).toHaveCount(i + 1)
     }
     // Kodlar yalnız yönetici ucunda okunur (ekranda da vardır; burada ayrıştırma gerekmez).
     const adminTok = await sessionToken(host, 'admin')
-    const quizUrl = host.url().replace(/\/teams$/, '')
-    const quizId = quizUrl.slice(quizUrl.lastIndexOf('/') + 1)
-    const teams = (await (await host.request.get(`${API}/quizzes/${quizId}/teams`, { headers: bearer(adminTok) })).json()) as {
+    const competitionId = new URL(host.url()).pathname.split('/').at(-1) ?? ''
+    const teams = (await (await host.request.get(`${API}/competitions/${competitionId}/teams`, { headers: bearer(adminTok) })).json()) as {
       data: { name: { en: string }; join_code: string }[]
     }
     const codes = teams.data.map((t) => t.join_code)
     expect(codes).toHaveLength(4)
 
-    // 4) "Oyna": hazır gruplar + 2 etap (3 + 2 soru; ilk etaptan 2 grup ilerler).
+    // 4) "Oyna": dört hazır grubun tamamı seçili.
     await host.getByRole('button', { name: 'Play', exact: true }).click()
-    const dialog = host.getByRole('dialog')
-    await dialog.getByRole('radio', { name: /Prepared teams/ }).check()
-    await dialog.getByRole('button', { name: 'Add stage' }).click()
-    await dialog.getByLabel(/^Stage 1 name/).fill('Qualifier')
-    await dialog.getByLabel(/^Stage 2 name/).fill('Final')
-    await dialog.getByLabel('Stage 1 question count').fill('3')
-    await dialog.getByLabel('Stage 2 question count').fill('2')
-    await dialog.getByLabel('Top X teams advance from stage 1').fill('2')
+    const dialog = host.getByRole('dialog', { name: 'Start the competition' })
+    for (const name of names) await expect(dialog.getByRole('checkbox', { name })).toBeChecked()
     await dialog.getByRole('button', { name: 'Start', exact: true }).click()
     // Oyun açılınca ilk etabın oturumu sistem tarafından lobide açılır.
     await expect(host.getByRole('heading', { name: 'Lobby' })).toBeVisible()

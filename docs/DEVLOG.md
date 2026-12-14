@@ -6,6 +6,13 @@
 
 ---
 
+## 2026-12-14 — Yarışma: etap sistemi quiz'den ayrıldı
+
+**Yapılanlar:** Yeni içerik nesnesi **Yarışma** (`competitions`, `competition_stages`, 0009): sıralı etaplar, her etap bir quiz'in tamamı ya da quiz başına imleçle alınan bir dilimi. Hazır gruplar `quiz_teams` → `competition_teams` (0010); göç, grubu ya da hazır grup oyunu olan her quiz için tek etaplı bir yarışma açar, kart kodları değişmez, bitmiş hazır grup oyunları yarışmaya taşınır (açık hazır grup oyunu varsa göç durur). `POST /competitions/:id/games` tüm etapları açılışta kopyalar; tema ve diller yarışmadan, etap quiz'inde eksik dil quiz'in varsayılan metniyle doldurulur. Quiz'in "Oyna"sı hızlı oyun oldu (yalnız açık giriş, tek tur); `default_join_mode` kalktı (0011). Sahiplik, medya ve tema kullanım denetimleri yarışma oyunlarını kapsıyor; sızıntı testleri yarışma oyununda da çalışıyor. Stüdyo: Yarışmalar menüsü (`Alt+Y`), düzenleyici (Genel / Etaplar / Hazır gruplar), yarışma "Oyna" diyaloğu, ortak oyun geçmişi. Şartname (§3.3, §3.3a, §3.5, §3.6, §8.3, §8.3a, §8.4, S32/S35/S38), DESIGN §5.4, ROADMAP Faz 5.5 güncellendi. Backend adımlarını ve quiz tarafı sadeleşmesini Codex (gpt-6.3-astra) yazdı, doğrulama ve stüdyo yarışma ekranları ana oturumda.
+**Kararlar (kullanıcı):** `docs/COMPETITIONS.md` Y1–Y10; eşitlik çözümü ayrı iş (`docs/TIEBREAK.md`, §6.6 ve S09 o PR'da).
+**Doğrulama:** `go test ./...` (migration eşdeğerliği ve 0010 veri göçü testi dahil), tsc, eslint, Vitest 577, Playwright 15 (README ekran görüntüsü testi isteğe bağlı, çalıştırılmadı). Ayrı boş DB'de seed + tarayıcıda: demo yarışmada aynı quiz iki etaba bölündü (2 + 1 soru, ilk 2 geçer), yarışma oyunu açıldı, host paneli lobide; API'de etaplar doğru. Quiz hızlı oyun diyaloğu açıldı.
+**Açık konular:** etap sıralaması sürükle-bırak değil ↑/↓; yarışma düzenleyicisi sekmeli değil, bölümler alt alta; yarışma formu quiz formunu kullanıyor (metinler "quiz" diyebilir); `Quizzes.test.tsx` arama testi yük altında bir kez kararsız düştü.
+
 ## 2026-12-13 — Sürüm adları, sürüm notları ve beta işareti
 
 **Yapılanlar:** Sürüm notlarının tek kaynağı `frontend/src/lib/changelog.ts` (sürüm, kod adı, tarih, TR/EN maddeler; ilk girdi sitedeki sürüm). Açılış sayfası ve studio'da wordmark yanında "Beta" rozeti ve imza altında sürüm satırı (`2026.12.1 “Tebeşir” · Beta · Yenilikler`); herkese açık `/changelog` sayfası; studio'da son görülen sürüm güncel değilse bir kez "Neler yeni" penceresi (otomasyon tarayıcısında açılmaz). DESIGN §9.3'e işlendi. Agent kuralı: kullanıcıya görünen değişikliğin sürüm notu PR'dan önce yazılır (CLAUDE.md, CODING_RULES §9 ve PR listesi, §10).

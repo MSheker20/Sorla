@@ -124,7 +124,7 @@ func buildRich(t *testing.T, cfg worldCfg) *rich {
 	w.create(&models.ThemeAsset{ThemeID: theme.ID, Kind: "sound_question", MediaAssetID: sndID})
 
 	w.seedGame(models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"}, ContentLocales: models.StringArray{"tr", "en"},
-		DefaultLocale: "tr", AnswerMode: cfg.mode, PlayersEnabled: true, ThemeID: &theme.ID, DefaultJoinMode: cfg.joinMode})
+		DefaultLocale: "tr", AnswerMode: cfg.mode, PlayersEnabled: true, ThemeID: &theme.ID}, cfg.joinMode)
 
 	for j := 0; j < 3; j++ {
 		tag := randHex(8)

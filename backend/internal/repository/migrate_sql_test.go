@@ -2,6 +2,7 @@ package repository
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -24,7 +25,7 @@ func TestMigrateSQLMatchesAutoMigrate(t *testing.T) {
 
 	var n int64
 	require.NoError(t, sqlDB.Raw(`SELECT count(*) FROM schema_migrations`).Scan(&n).Error)
-	require.EqualValues(t, 8, n)
+	require.EqualValues(t, 11, n)
 }
 
 // schemaShape şemanın sütun, indeks, kısıt, fonksiyon ve tetikleyici tanımlarını şema adından bağımsız döker.
@@ -96,8 +97,48 @@ INSERT INTO media_assets (kind, mime, storage_key, size_bytes, sha256, original_
 				require.NoError(t, db.Raw(`SELECT owner_id::text FROM `+table).Scan(&owners).Error)
 				require.Equal(t, []string{uid}, owners, table)
 			}
+			require.False(t, db.Migrator().HasColumn("quizzes", "default_join_mode"))
 			// Tek satır kuralı kalktı: ikinci hesap açılabilir.
 			require.NoError(t, db.Exec(`INSERT INTO users (email, name, password_hash) VALUES ('b@x.test','B','h')`).Error)
 		})
 	}
+}
+
+func TestCompetitionTeamsMigration(t *testing.T) {
+	db, err := openEmptyTestSchema("test_competition_backfill")
+	require.NoError(t, err)
+	paths, err := filepath.Glob("../models/migrations/000[1-9]_*.sql")
+	require.NoError(t, err)
+	require.Len(t, paths, 9)
+	for _, path := range paths {
+		sql, err := os.ReadFile(path)
+		require.NoError(t, err)
+		require.NoError(t, db.Exec(string(sql)).Error, path)
+	}
+	require.NoError(t, db.Exec(`
+ INSERT INTO users (email,name,password_hash) VALUES ('teams@example.test','A','h');
+ INSERT INTO quizzes(owner_id,title,description,players_enabled) SELECT id,'{"tr":"Quiz"}','{"tr":"D"}',false FROM users;
+ INSERT INTO quiz_teams(quiz_id,position,name,color,shape,join_code) SELECT id,0,'{"tr":"A"}','team-1','circle','ABCDEFGH' FROM quizzes;
+ INSERT INTO games(quiz_id,join_mode,status,title,content_locales,default_locale,answer_mode,players_enabled,started_at)
+ SELECT id,'teams','finished',title,content_locales,default_locale,answer_mode,players_enabled,now() FROM quizzes;
+ INSERT INTO game_teams(game_id,quiz_team_id,name,color,shape) SELECT g.id,t.id,t.name,t.color,t.shape FROM games g JOIN quiz_teams t ON g.quiz_id=t.quiz_id;
+ `).Error)
+	sql, err := os.ReadFile("../models/migrations/0010_competition_teams.sql")
+	require.NoError(t, err)
+	migrate := func() error { return db.Transaction(func(tx *gorm.DB) error { return tx.Exec(string(sql)).Error }) }
+	var id string
+	require.NoError(t, db.Raw("UPDATE games SET status='open' RETURNING id").Row().Scan(&id))
+	require.ErrorContains(t, migrate(), id)
+	require.NoError(t, db.Exec("UPDATE games SET status='finished'").Error)
+	require.NoError(t, db.Exec(`INSERT INTO games(quiz_id,join_mode,pin,title,content_locales,default_locale,answer_mode,players_enabled,started_at)
+ SELECT id,'open','123456',title,content_locales,default_locale,answer_mode,players_enabled,now() FROM quizzes`).Error)
+	require.NoError(t, migrate())
+	var n int
+	require.NoError(t, db.Raw(`SELECT count(*) FROM competitions c JOIN competition_stages s ON s.competition_id=c.id
+ JOIN quizzes q ON q.id=s.quiz_id JOIN competition_teams t ON t.competition_id=c.id
+ JOIN games g ON g.competition_id=c.id JOIN game_teams gt ON gt.game_id=g.id AND gt.competition_team_id=t.id
+ JOIN games quick ON quick.quiz_id=q.id AND quick.competition_id IS NULL
+ WHERE s.position=0 AND s.question_count IS NULL AND c.owner_id=q.owner_id AND c.title=q.title AND c.description=q.description
+ AND NOT c.players_enabled AND t.join_code='ABCDEFGH' AND g.id=? AND g.quiz_id IS NULL AND g.status='finished'`, id).Row().Scan(&n))
+	require.Equal(t, 1, n)
 }

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { clearSession, setSession } from '@/api/session'
 
-import { ME, QUIZ_ID, makeListItem, makeQuiz, makeTeam, mockApi, renderStudio } from './studioTestUtils'
+import { ME, QUIZ_ID, makeListItem, makeQuiz, mockApi, renderStudio } from './studioTestUtils'
 
 vi.mock('@/api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/client')>()
@@ -24,8 +24,6 @@ beforeEach(() => {
     'GET /me': () => ME,
     'GET /quizzes': () => ({ items: [makeListItem(QUIZ_ID, 'Tarih')], next_cursor: null }),
     [`GET /quizzes/${QUIZ_ID}`]: () => makeQuiz(),
-    [`GET /quizzes/${QUIZ_ID}/teams`]: () => [makeTeam('t1', 'Kartallar'), makeTeam('t2', 'Kediler', { position: 1 })],
-    [`GET /quizzes/${QUIZ_ID}/games`]: () => [],
     [`GET /quizzes/${QUIZ_ID}/readiness`]: () => ({ ready: true, problems: [], warnings: [] }),
     [`GET /quizzes/${QUIZ_ID}/questions`]: () => [],
     'GET /themes': () => [],

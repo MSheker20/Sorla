@@ -438,3 +438,44 @@ func TestLeakAlreadyAnsweredOwnChoiceOnly(t *testing.T) {
 	assert.Empty(t, containsAny(rec.Body.String(), rw.secret[rw.qs[0].ID]))
 	assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
 }
+
+// L1–L4: aynı zengin içeriği yarışma açılışından geçirerek kopyalanan kimlikleri denetle.
+func TestLeakCompetitionOpening(t *testing.T) {
+	rw := buildRich(t, worldCfg{})
+	cid := *rw.gm.CompetitionID
+	require.NoError(t, testDB.Model(&rw.gm).Update("status", models.GameFinished).Error)
+	rw.create(&models.CompetitionStage{CompetitionID: cid, QuizID: rw.quiz.ID})
+	for _, q := range rw.qs {
+		src := models.Question{QuizID: rw.quiz.ID, Position: q.Position, Text: q.Text, Passage: q.Passage, Explanation: q.Explanation, AudioAssetID: q.AudioAssetID, ImageAssetID: q.ImageAssetID}
+		rw.create(&src)
+		for _, o := range rw.opts[q.ID] {
+			rw.create(&models.Option{QuestionID: src.ID, Position: o.Position, Text: o.Text, IsCorrect: o.IsCorrect, AudioAssetID: o.AudioAssetID})
+		}
+	}
+	res := data(t, rw.call("POST", "/competitions/"+cid.String()+"/games", rw.adminToken(), obj{"request_id": uuid.NewString()}), 201)
+	var game models.Game
+	require.NoError(t, testDB.First(&game, "id = ?", res["game"].(obj)["id"]).Error)
+	rw.gm = game
+	var copied []models.GameQuestion
+	require.NoError(t, testDB.Where("game_id = ?", game.ID).Order("position").Find(&copied).Error)
+	require.Len(t, copied, len(rw.qs))
+	for i, q := range copied {
+		old := rw.qs[i].ID
+		for _, values := range []map[uuid.UUID][]string{rw.secret, rw.urls, rw.audio, rw.texts} {
+			values[q.ID] = values[old]
+		}
+		var opts []models.GameOption
+		require.NoError(t, testDB.Where("game_question_id = ?", q.ID).Order("is_correct DESC, position").Find(&opts).Error)
+		require.Len(t, opts, 3)
+		rw.opts[q.ID] = opts
+		for _, o := range opts {
+			rw.optIDs[q.ID] = append(rw.optIDs[q.ID], o.ID.String())
+		}
+	}
+	rw.qs = copied
+	cl := rw.clients()
+	rw.lobby = &gameCtx{w: rw.world, host: cl.host}
+	rw.lobby.absorb(data(t, rw.call("GET", "/host/game/state", cl.host, nil), 200))
+	checker := leakChecker{t: t, rw: rw, cl: cl, allow: loadAllowlist(t), seenPlay: map[string]bool{}, seenDisp: map[string]bool{}, seenOff: map[string]bool{}}
+	runMainLeakFlow(t, rw, cl, checker.check)
+}

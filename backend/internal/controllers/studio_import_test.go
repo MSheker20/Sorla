@@ -444,7 +444,7 @@ func TestImportRoleMatrixAndRoutes(t *testing.T) {
 func TestImportWhileGameOpenAllowed(t *testing.T) {
 	im := newImportSetup(t, nil)
 	im.newQuestion(im.quiz, "Q")
-	im.openGame(im.quiz, obj{"join_mode": "open"})
+	im.openGame(im.quiz, obj{})
 	data(t, im.upload(im.path+"?mode=commit", "q.csv", csvBytes(t, validRows(3)), im.tok), http.StatusCreated)
 	assert.Equal(t, 4, im.questionCount(im.quiz))
 }

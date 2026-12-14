@@ -13,7 +13,6 @@ import { UnsavedGuard } from './UnsavedChanges'
 import { useDirty } from './useUnsavedChanges'
 import {
   ANSWER_MODES,
-  JOIN_MODES,
   CONTENT_LOCALES,
   MAX_DESCRIPTION,
   MAX_TITLE,
@@ -218,26 +217,6 @@ export function QuizForm({ initial, submitLabel, onSubmit, successText }: QuizFo
         <p id={`${uid}-mode-help`} className={helpCls}>
           {dyn(`answer_mode_help.${values.answerMode}`)}
         </p>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <label htmlFor={`${uid}-join`} className={labelCls}>
-          {t('form.join_mode')}
-        </label>
-        <select
-          id={`${uid}-join`}
-          className={`${inputCls} max-w-xs`}
-          value={values.joinMode}
-          onChange={(e) => {
-            update({ joinMode: e.target.value === 'teams' ? 'teams' : 'open' })
-          }}
-        >
-          {JOIN_MODES.map((m) => (
-            <option key={m} value={m}>
-              {dyn(`play.mode.${m}`)}
-            </option>
-          ))}
-        </select>
       </div>
 
       <div className="flex flex-col gap-2">

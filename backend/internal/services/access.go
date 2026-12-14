@@ -590,7 +590,7 @@ type JoinResult struct {
 	DefaultLocale string
 }
 
-// Join hazır grup koduyla katılır (PC §8.10): kod → hazır grup → quiz'in açık hazır grup oyunu
+// Join hazır grup koduyla katılır (PC §8.10): kod → hazır grup → yarışmanın açık hazır grup oyunu
 // (yoksa 409 no_open_game) → grubun oyundaki kopyası (yoksa 409 team_not_in_game) → cihaz (grup başına
 // en çok 5). Biçimsiz, bilinmeyen ve döndürülmüş kodlar aynı ErrInvalidCode yanıtını verir.
 func (a *Access) Join(ctx context.Context, code, label string) (*JoinResult, error) {
@@ -601,7 +601,7 @@ func (a *Access) Join(ctx context.Context, code, label string) (*JoinResult, err
 	var res *JoinResult
 	err := a.store.InTx(ctx, func(r *repository.Repo) error {
 		res = nil
-		qt, err := r.FindQuizTeamByJoinCode(norm)
+		qt, err := r.FindCompetitionTeamByJoinCode(norm)
 		if errors.Is(err, repository.ErrNotFound) {
 			return ErrInvalidCode
 		}
@@ -609,13 +609,13 @@ func (a *Access) Join(ctx context.Context, code, label string) (*JoinResult, err
 			return err
 		}
 		// Kod döndürmeyle yarışmamak için hazır grup satırı kilitlenir ve kod yeniden karşılaştırılır.
-		if qt, err = r.LockQuizTeam(qt.ID); err != nil {
+		if qt, err = r.LockCompetitionTeam(qt.ID); err != nil {
 			return mapRepoErr(err)
 		}
 		if qt.JoinCode != norm {
 			return ErrInvalidCode
 		}
-		g, err := r.FindOpenGameOfQuiz(qt.QuizID)
+		g, err := r.FindOpenGameOfCompetition(qt.CompetitionID)
 		if errors.Is(err, repository.ErrNotFound) || (err == nil && g.JoinMode != models.JoinTeams) {
 			return ErrNoOpenGame
 		}
@@ -818,7 +818,7 @@ func (a *Access) RevokeDevice(ctx context.Context, gameID, teamID, deviceID uuid
 
 // RotateCode hazır grubun katılım kodunu yeniler; açık oyundaki kopyasının tüm cihazları iptal
 // edilir (PC §3.6, §8.4, E25).
-func (a *Access) RotateCode(ctx context.Context, quizTeamID uuid.UUID) (string, error) {
+func (a *Access) RotateCode(ctx context.Context, competitionTeamID uuid.UUID) (string, error) {
 	for try := 0; try < joinCodeInsertTries; try++ {
 		code, err := GenerateJoinCode()
 		if err != nil {
@@ -827,28 +827,28 @@ func (a *Access) RotateCode(ctx context.Context, quizTeamID uuid.UUID) (string, 
 		var copyID, gameID uuid.UUID
 		err = a.store.InTx(ctx, func(r *repository.Repo) error {
 			copyID, gameID = uuid.Nil, uuid.Nil
-			qt, err := r.FindQuizTeam(quizTeamID)
+			qt, err := r.FindCompetitionTeam(competitionTeamID)
 			if err != nil {
 				return mapRepoErr(err)
 			}
-			if _, err := r.LockQuiz(qt.QuizID); err != nil { // kilit sırası: quiz → hazır grup
+			if _, err := r.LockCompetition(qt.CompetitionID); err != nil { // kilit sırası: yarışma → hazır grup
 				return mapRepoErr(err)
 			}
-			if _, err := r.LockQuizTeam(quizTeamID); err != nil {
+			if _, err := r.LockCompetitionTeam(competitionTeamID); err != nil {
 				return mapRepoErr(err)
 			}
 			now := a.clock.Now()
-			if err := r.UpdateQuizTeam(quizTeamID, map[string]any{"join_code": code, "join_code_rotated_at": now, "updated_at": now}); err != nil {
+			if err := r.UpdateCompetitionTeam(competitionTeamID, map[string]any{"join_code": code, "join_code_rotated_at": now, "updated_at": now}); err != nil {
 				return err
 			}
-			g, err := r.FindOpenGameOfQuiz(qt.QuizID)
+			g, err := r.FindOpenGameOfCompetition(qt.CompetitionID)
 			if errors.Is(err, repository.ErrNotFound) {
 				return nil
 			}
 			if err != nil {
 				return err
 			}
-			gt, err := r.FindGameTeamBySource(g.ID, quizTeamID)
+			gt, err := r.FindGameTeamBySource(g.ID, competitionTeamID)
 			if errors.Is(err, repository.ErrNotFound) {
 				return nil
 			}
@@ -858,7 +858,7 @@ func (a *Access) RotateCode(ctx context.Context, quizTeamID uuid.UUID) (string, 
 			copyID, gameID = gt.ID, g.ID
 			return r.RevokeTeamDevices(gt.ID, now)
 		})
-		if repository.IsUniqueViolation(err, models.ConstraintQuizTeamJoinCode) {
+		if repository.IsUniqueViolation(err, models.ConstraintCompetitionTeamJoinCode) {
 			continue
 		}
 		if err != nil {

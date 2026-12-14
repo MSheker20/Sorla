@@ -11,7 +11,8 @@
     "themes": "Temalar",
     "shortcuts_hint": "kısayollar",
     "media": "Medya",
-    "quizzes": "Quizler"
+    "quizzes": "Quizler",
+    "competitions": "Yarışmalar"
   },
   "login": {
     "title": "Stüdyo girişi",
@@ -78,7 +79,6 @@
     "theme_unknown": "Seçili tema (yüklenemedi)",
     "theme_help": "Renkler, yazı tipi, logo ve sesler display ve play ekranlarına uygulanır. Aynı tema birden çok quiz’de kullanılabilir.",
     "theme_load_failed": "Tema listesi yüklenemedi; mevcut seçim korunur.",
-    "join_mode": "Varsayılan katılım modu",
     "cover": "Kapak görseli"
   },
   "detail": {
@@ -98,16 +98,20 @@
     "warnings_title_one": "{{count}} uyarı",
     "warnings_title_other": "{{count}} uyarı",
     "code": {
-      "not_enough_teams": "Hazır gruplar modu için en az 2 hazır grup gerekir.",
+      "not_enough_teams": "En az 2 hazır grup gerekir.",
       "missing_default_text": "Varsayılan dilde metin eksik.",
       "missing_translation": "Çeviri eksik: {{language}}.",
-      "no_questions": "Quiz’de hiç soru yok."
+      "no_questions": "Quiz’de hiç soru yok.",
+      "no_stages": "Yarışmada hiç etap yok.",
+      "stage_empty": "Bu etaba soru kalmadı."
     },
     "ref": {
       "team": "grup",
       "question": "soru",
       "option": "şık",
-      "quiz": "quiz"
+      "quiz": "quiz",
+      "competition": "yarışma",
+      "stage": "etap"
     }
   },
   "danger": {
@@ -567,7 +571,6 @@
     "nav": "Quiz bölümleri",
     "tab": {
       "editor": "Sorular",
-      "teams": "Hazır gruplar",
       "games": "Oyunlar",
       "settings": "Ayarlar"
     },
@@ -581,35 +584,9 @@
     "open": "Oyna",
     "resume": "Devam",
     "title": "Oyunu başlat",
-    "mode_legend": "Katılım modu",
     "mode": {
       "open": "Açık giriş",
       "teams": "Hazır gruplar"
-    },
-    "mode_help": {
-      "open": "Oyuncular PIN ile girer, grup adını kendileri yazar.",
-      "teams": "Basılı kartlarla; isteğe bağlı çok etaplı."
-    },
-    "teams": "Oyuna katılacak gruplar",
-    "no_teams": "Bu quiz’de hazır grup yok. Önce “Hazır gruplar” sekmesinden ekleyin.",
-    "teams_range": "En az {{min}}, en çok {{max}} grup seçin.",
-    "plan": "Etap planı",
-    "plan_single_one": "Tek etap: {{count}} sorunun tamamı.",
-    "plan_single_other": "Tek etap: {{count}} sorunun tamamı.",
-    "stage_title_in": "{{n}}. etap adı ({{language}})",
-    "stage_questions": "{{n}}. etap soru sayısı",
-    "stage_advance": "{{n}}. etaptan ilk X grup geçer",
-    "stage_advance_none": "Geçiş yok",
-    "stage_carry": "{{n}}. etap puanları taşınsın",
-    "stage_remove": "{{n}}. etabı çıkar",
-    "stage_add": "Etap ekle",
-    "plan_clear": "Planı kaldır (tek etap)",
-    "plan_error": {
-      "title_required": "Etap adı varsayılan dilde zorunlu.",
-      "count_invalid": "Soru sayısı en az 1 olmalı.",
-      "sum_exceeds": "Etapların soru toplamı quiz’in {{total}} sorusunu aşıyor.",
-      "advance_invalid": "Geçecek grup sayısı en az 1 olmalı.",
-      "advance_last": "Son etapta ilerleme olamaz."
     },
     "go_open": "Açık oyuna git",
     "starting": "Başlatılıyor…",
@@ -697,5 +674,48 @@
     "image": "Görsel",
     "move_up": "Slaytı yukarı taşı: {{title}}",
     "move_down": "Slaytı aşağı taşı: {{title}}"
+  },
+  "competitions": {
+    "title": "Yarışmalar",
+    "create": "Yeni yarışma",
+    "back": "← Yarışmalar",
+    "search": "Yarışma ara",
+    "untitled": "(adsız yarışma)",
+    "empty_title": "Henüz yarışma yok.",
+    "empty_search": "Aramayla eşleşen yarışma yok.",
+    "empty_help": "Yarışma, hazır grupları ve sıralı etapları bir araya getirir; her etap bir quiz’in tamamı ya da bir bölümüdür.",
+    "stages_one": "{{count}} etap",
+    "stages_other": "{{count}} etap",
+    "general": "Genel",
+    "stages_heading": "Etaplar",
+    "snapshot_note": "Oyun açıldığında sorular kopyalanır; sonradan quiz’de yapılan değişiklik açık oyuna yansımaz.",
+    "stage_n": "{{n}}. etap",
+    "move_up": "{{n}}. etabı yukarı taşı",
+    "move_down": "{{n}}. etabı aşağı taşı",
+    "remove_stage": "{{n}}. etabı kaldır",
+    "stage_quiz": "Quiz",
+    "stage_quiz_pick": "Quiz seç…",
+    "stage_count": "Soru sayısı",
+    "stage_count_rest": "Kalan soruların tümü",
+    "stage_takes_one": "Bu etap {{count}} soru alır.",
+    "stage_takes_other": "Bu etap {{count}} soru alır.",
+    "stage_advance": "İlk kaç grup geçer",
+    "stage_advance_all": "Herkes geçer",
+    "stage_carry": "Puanlar sonraki etaba taşınsın",
+    "stage_title_in": "Etap adı ({{language}}, boşsa quiz adı)",
+    "no_stages": "Henüz etap yok.",
+    "add_stage": "Etap ekle",
+    "save_stages": "Etapları kaydet",
+    "err_quiz_required": "Bir quiz seç.",
+    "err_count_invalid": "Soru sayısı 1 ya da daha büyük bir tam sayı olmalı.",
+    "err_slice_overflow": "Bu quiz’de o kadar soru kalmadı.",
+    "err_stage_empty": "Bu quiz’in soruları önceki etaplarda bitti.",
+    "err_advance_invalid": "Geçecek grup sayısı 1 ya da daha büyük bir tam sayı olmalı.",
+    "delete_title": "Yarışmayı sil",
+    "teams_heading": "Hazır gruplar",
+    "play_title": "Yarışmayı başlat",
+    "play_teams": "Katılacak gruplar",
+    "play_no_teams": "Henüz grup yok; önce aşağıdan grup ekle.",
+    "play_team_range": "İlk etap için 2 ile {{max}} arasında grup seç."
   }
 }

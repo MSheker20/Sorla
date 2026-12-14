@@ -26,6 +26,11 @@ func Fail(c *gin.Context, err error) {
 		c.JSON(http.StatusConflict, body)
 		return
 	}
+	var conflict *services.QuizInCompetitionError
+	if errors.As(err, &conflict) {
+		c.JSON(http.StatusConflict, gin.H{"success": false, "error": conflict.Error(), "competitions": conflict.Competitions})
+		return
+	}
 	var gop *services.GameOpenError
 	if errors.As(err, &gop) {
 		// Quiz'in açık oyunu (PC §3.3, E49): istemci "Açık oyuna git" önerir.

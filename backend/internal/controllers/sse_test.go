@@ -320,7 +320,7 @@ func TestSSEOpenModeFlowNoLeak(t *testing.T) {
 	pin, err := services.GeneratePIN()
 	require.NoError(t, err)
 	require.NoError(t, testDB.Model(&models.Game{}).Where("id = ?", e.gm.ID).
-		Updates(map[string]any{"join_mode": models.JoinOpen, "pin": pin}).Error)
+		Updates(map[string]any{"join_mode": models.JoinOpen, "quiz_id": e.quiz.ID, "competition_id": nil, "pin": pin}).Error)
 	host := e.hostLogin()
 	g := e.startGame(host)
 	disp := e.displayKey(host)
@@ -459,7 +459,7 @@ func TestSSERevokedPlayerAndHostStreams(t *testing.T) {
 	}
 
 	// Kod döndürme (admin): grubun tüm cihazları.
-	data(t, e.call(http.MethodPost, "/quiz-teams/"+e.qteams[0].ID.String()+"/rotate-code", e.adminToken(), nil), http.StatusOK)
+	data(t, e.call(http.MethodPost, "/competition-teams/"+e.qteams[0].ID.String()+"/rotate-code", e.adminToken(), nil), http.StatusOK)
 	expectRevoked(t, sa)
 	expectRevoked(t, sb)
 	// Player kendi oturumunu kapatır.
@@ -493,7 +493,7 @@ func TestSSEAdminRotateCodeRevokesDevices(t *testing.T) {
 	host := e.hostLogin()
 	hs := e.open("/host/game/events", host)
 	_, _ = hs.next(2 * time.Second)
-	data(t, e.call(http.MethodPost, "/quiz-teams/"+e.qteams[0].ID.String()+"/rotate-code", res.Token, nil), http.StatusOK)
+	data(t, e.call(http.MethodPost, "/competition-teams/"+e.qteams[0].ID.String()+"/rotate-code", res.Token, nil), http.StatusOK)
 	expectRevoked(t, s0)
 	// Başka grubun akışı etkilenmez.
 	assert.Equal(t, http.StatusOK, e.call(http.MethodGet, "/play/state", p1, nil).Code)

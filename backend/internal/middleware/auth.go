@@ -278,8 +278,10 @@ var statusByCode = map[string]int{
 	"storage_full":                 http.StatusInsufficientStorage,
 	"import_invalid":               http.StatusUnprocessableEntity,
 	// Quiz/oyun ve giriş (PC §8.3, §8.8, §8.10).
+	"quiz_in_competition":        http.StatusConflict,
 	"game_open":                  http.StatusConflict,
 	"game_finished":              http.StatusConflict,
+	"competition_not_ready":      http.StatusUnprocessableEntity,
 	"quiz_not_ready":             http.StatusUnprocessableEntity,
 	"stages_not_allowed":         http.StatusBadRequest,
 	"advance_without_next_stage": http.StatusBadRequest,

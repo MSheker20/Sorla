@@ -51,7 +51,7 @@ func TestPatchThemeNotifiesOnlyOpenGames(t *testing.T) {
 	mk := func(status string, theme *uuid.UUID) models.Game {
 		q := models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Y"}, PlayersEnabled: true, ThemeID: theme}
 		require.NoError(t, testStore.DB().Create(&q).Error)
-		g := models.Game{QuizID: q.ID, JoinMode: models.JoinTeams, Status: status, Title: q.Title, ContentLocales: models.StringArray{"tr"},
+		g := models.Game{QuizID: &q.ID, JoinMode: models.JoinOpen, Status: status, Title: q.Title, ContentLocales: models.StringArray{"tr"},
 			DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true, ThemeID: theme, StartedAt: t0}
 		if status == models.GameFinished {
 			g.FinishedAt = &t0

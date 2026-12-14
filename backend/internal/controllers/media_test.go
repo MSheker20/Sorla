@@ -453,7 +453,8 @@ func TestMediaLibraryListLabelDelete(t *testing.T) {
 	imgID := uuid.MustParse(img["id"].(string))
 	sndID := uuid.MustParse(snd["id"].(string))
 	require.NoError(t, testDB.Model(&models.GameQuestion{}).Where("id = ?", e.qs[0].ID).Update("image_asset_id", imgID).Error)
-	require.NoError(t, testDB.Model(&models.QuizTeam{}).Where("id = ?", e.qteams[0].ID).Update("logo_asset_id", imgID).Error)
+	require.NoError(t, testDB.Model(&models.Competition{}).Where("id = ?", e.gm.CompetitionID).Update("cover_asset_id", imgID).Error)
+	require.NoError(t, testDB.Model(&models.CompetitionTeam{}).Where("id = ?", e.qteams[0].ID).Update("logo_asset_id", imgID).Error)
 	require.NoError(t, testDB.Model(&models.GameOption{}).Where("id = ?", e.opts[e.qs[0].ID][1].ID).Update("audio_asset_id", sndID).Error)
 	theme := models.Theme{OwnerID: &testOwner, Name: "Tema " + uuid.NewString()[:8], Colors: models.JSON(`{}`)}
 	require.NoError(t, testDB.Create(&theme).Error)
@@ -462,13 +463,13 @@ func TestMediaLibraryListLabelDelete(t *testing.T) {
 	require.Equal(t, http.StatusConflict, rec.Code, rec.Body.String())
 	body := decode(t, rec)
 	assert.Equal(t, "media_in_use", body["error"])
-	assert.EqualValues(t, 3, body["usage_count"])
+	assert.EqualValues(t, 4, body["usage_count"])
 	rec = e.req(http.MethodDelete, "/media/"+sndID.String(), e.tok, nil)
 	assert.EqualValues(t, 1, decode(t, rec)["usage_count"])
 	listed := data(t, e.req(http.MethodGet, "/media?kind=image", e.tok, nil), 200)
 	for _, it := range listed["items"].([]any) {
 		if it.(obj)["id"] == img["id"] {
-			assert.EqualValues(t, 3, it.(obj)["usage_count"])
+			assert.EqualValues(t, 4, it.(obj)["usage_count"])
 		}
 	}
 	assert.True(t, fileOf(t, e, img).exists(), "in-use file must stay on disk")
@@ -490,9 +491,10 @@ func resetMedia(t *testing.T) {
 	for _, stmt := range []string{
 		"UPDATE questions SET audio_asset_id = NULL, image_asset_id = NULL",
 		"UPDATE options SET audio_asset_id = NULL",
-		"UPDATE quiz_teams SET logo_asset_id = NULL",
+		"UPDATE competition_teams SET logo_asset_id = NULL",
 		"UPDATE game_teams SET logo_asset_id = NULL",
 		"UPDATE quizzes SET cover_asset_id = NULL",
+		"UPDATE competitions SET cover_asset_id = NULL",
 		"UPDATE game_questions SET audio_asset_id = NULL, image_asset_id = NULL",
 		"UPDATE game_options SET audio_asset_id = NULL",
 		"DELETE FROM theme_assets",

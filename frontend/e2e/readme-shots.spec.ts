@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 
 import { BASE_URL } from './env.ts'
-import { API, adminToken, bearer, hostAct, openGame } from './helpers.ts'
+import { API, adminToken, bearer, createCompetition, createTeams, hostAct, openGame } from './helpers.ts'
 
 // README ekran görüntüleri (docs/screenshots/). Olağan e2e koşusunda atlanır; yenilemek için:
 //   README_SHOTS=1 npm --prefix frontend run test:e2e -- readme-shots
@@ -55,7 +55,7 @@ test('README ekran görüntüleri', async ({ browser }) => {
     const desk = await screen(browser, { width: 1440, height: 900 })
     const token = await adminToken(desk.request)
 
-    // İçerik: birkaç quiz (liste dolu görünsün), asıl quiz'de 5 soru ve 4 hazır grup.
+    // İçerik: birkaç quiz (liste dolu görünsün), asıl quiz'de 5 soru ve yarışmada 4 hazır grup.
     for (const title of ['Fen Bilimleri Haftası', 'Tarih Kulübü Finali']) {
       const q = await api<{ id: string }>(desk, 'post', '/quizzes', token, { title: { tr: title }, content_locales: ['tr'], default_locale: 'tr' })
       await desk.request.post(`${API}/quizzes/${q.id}/questions/import`, {
@@ -71,10 +71,8 @@ test('README ekran görüntüleri', async ({ browser }) => {
       headers: bearer(token), params: { mode: 'commit' },
       multipart: { file: { name: 'q.csv', mimeType: 'text/csv', buffer: Buffer.from(csv(QUESTIONS)) } },
     })
-    const teams: { id: string; join_code: string }[] = []
-    for (const name of TEAMS) {
-      teams.push(await api(desk, 'post', `/quizzes/${quiz.id}/teams`, token, { name: { tr: name } }))
-    }
+    const competitionId = await createCompetition(desk.request, quiz.id, { title: 'Genel Kültür Turnuvası', locale: 'tr' })
+    const teams = await createTeams(desk.request, competitionId, TEAMS, 'tr')
 
     // 1) Ana sayfa ve stüdyo.
     await desk.goto('/')
@@ -86,12 +84,14 @@ test('README ekran görüntüleri', async ({ browser }) => {
     await desk.goto(`/studio/quizzes/${quiz.id}`)
     await expect(desk.getByText('Güneş sistemindeki en büyük gezegen hangisidir?').first()).toBeVisible()
     await shot(desk, '03-studio-editor')
-    await desk.goto(`/studio/quizzes/${quiz.id}/teams`)
-    await expect(desk.getByText('Kuyruklu Yıldızlar').first()).toBeVisible()
+    await desk.goto(`/studio/competitions/${competitionId}`)
+    const fixedTeams = desk.getByRole('region', { name: 'Hazır gruplar', exact: true })
+    await expect(fixedTeams.getByText('Kuyruklu Yıldızlar')).toBeVisible()
+    await fixedTeams.evaluate((section) => { section.scrollIntoView({ block: 'start' }) })
     await shot(desk, '04-studio-teams')
 
     // 2) Oyun: hazır gruplar; ilk etap oturumu lobide açılır.
-    const game = await openGame(desk.request, quiz.id, { join_mode: 'teams', team_ids: teams.map((t) => t.id) })
+    const game = await openGame(desk.request, { competitionId, teamIds: teams.map((t) => t.id) })
     const host = await screen(browser, { width: 1440, height: 900 })
     await host.goto('/')
     await host.evaluate(([t, g]) => { sessionStorage.setItem('sorla.session.host', JSON.stringify({ token: t, gameId: g })) }, [game.hostToken, game.gameId] as const)

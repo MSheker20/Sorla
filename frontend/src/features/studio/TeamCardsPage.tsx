@@ -8,16 +8,16 @@ import type { HostTeamCard } from '@/api/types'
 import { TeamCard } from '@/features/cards/TeamCard'
 
 import { errorText } from './errorText'
-import { getQuiz, listTeams, studioKeys } from './studioApi'
+import { competitionKeys, getCompetition, listCompetitionTeams } from './competitionApi'
 import { resolveText } from './studioLogic'
 import { btnPrimary, btnSecondary } from './ui'
 
-/** Rota: /studio/quizzes/:quizId/teams/cards — yazdırılabilir grup kartları; kodlar yalnız burada görünür, önbellekte tutulmaz. */
+/** Rota: /studio/competitions/:competitionId/teams/cards — yazdırılabilir grup kartları; kodlar yalnız burada görünür, önbellekte tutulmaz. */
 export default function TeamCardsPage(): JSX.Element {
   const { t, i18n } = useTranslation('studio')
-  const { quizId = '' } = useParams()
-  const quizQ = useQuery({ queryKey: studioKeys.quiz(quizId), queryFn: () => getQuiz(quizId), retry: false })
-  const teamsQ = useQuery({ queryKey: studioKeys.teams(quizId), queryFn: () => listTeams(quizId), retry: false })
+  const { competitionId: quizId = '' } = useParams()
+  const quizQ = useQuery({ queryKey: competitionKeys.detail(quizId), queryFn: () => getCompetition(quizId), retry: false })
+  const teamsQ = useQuery({ queryKey: competitionKeys.teams(quizId), queryFn: () => listCompetitionTeams(quizId), retry: false })
   const def = quizQ.data?.default_locale ?? 'tr'
   const cards: HostTeamCard[] = (teamsQ.data ?? []).map((x, i) => ({
     id: x.id,
@@ -34,7 +34,7 @@ export default function TeamCardsPage(): JSX.Element {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3 print:hidden">
         <h1 className="flex-1 text-2xl font-extrabold">{t('team.cards_title')}</h1>
-        <Link to={`/studio/quizzes/${quizId}/teams`} className={btnSecondary}>
+        <Link to={`/studio/competitions/${quizId}`} className={btnSecondary}>
           {t('team.cards_back')}
         </Link>
         <button

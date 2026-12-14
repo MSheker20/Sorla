@@ -35,7 +35,7 @@ func (r *Repo) ThemeAssetsFor(themeIDs []uuid.UUID) ([]models.ThemeAsset, error)
 	return out, nil
 }
 
-// ThemeUsageCounts temaları kullanan quiz ve açık oyun sayılarını döner (kullanılmayan tema haritada yoktur).
+// ThemeUsageCounts temaları kullanan quiz, yarışma ve açık oyun sayılarını döner (kullanılmayan tema haritada yoktur).
 func (r *Repo) ThemeUsageCounts(themeIDs []uuid.UUID) (map[uuid.UUID]int, error) {
 	out := map[uuid.UUID]int{}
 	if len(themeIDs) == 0 {
@@ -46,6 +46,7 @@ func (r *Repo) ThemeUsageCounts(themeIDs []uuid.UUID) (map[uuid.UUID]int, error)
 		N  int
 	}
 	err := r.db.Raw(`SELECT id, count(*) AS n FROM (SELECT theme_id AS id FROM quizzes WHERE theme_id IN @ids
+  UNION ALL SELECT theme_id FROM competitions WHERE theme_id IN @ids
   UNION ALL SELECT theme_id FROM games WHERE status = 'open' AND theme_id IN @ids) u GROUP BY id`, map[string]any{"ids": themeIDs}).
 		Scan(&rows).Error
 	if err != nil {
