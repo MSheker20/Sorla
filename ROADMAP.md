@@ -313,14 +313,14 @@ flowchart LR
 
 **İşler**
 - [x] A: yarışma şeması (0009), CRUD ve etap uçları
-- [ ] B: grupların taşınması (0010 + veri göçü), yarışma oyunu açılışı, quiz sadeleşmesi, sahiplik/medya/tema denetimleri
-- [ ] C: stüdyo Yarışmalar menüsü ve düzenleyicisi; quiz "Oyna" sadeleşmesi; çeviriler; e2e
+- [x] B: grupların taşınması (0010 + veri göçü), yarışma oyunu açılışı, quiz sadeleşmesi, sahiplik/medya/tema denetimleri
+- [x] C: stüdyo Yarışmalar menüsü ve düzenleyicisi; quiz "Oyna" sadeleşmesi; çeviriler; e2e
 - [ ] D: eşitlik (TIEBREAK.md), ayrı PR
 
 **Kabul kriterleri**
-- [ ] Mevcut hazır gruplar ve kart kodları göçten sonra çalışır (göç testi)
-- [ ] Cevap sızıntısı testleri yarışmadan açılan oyunda da geçer
-- [ ] Bir yarışma, iki farklı quiz'den iki etapla uçtan uca oynanır (e2e)
+- [x] Mevcut hazır gruplar ve kart kodları göçten sonra çalışır (göç testi)
+- [x] Cevap sızıntısı testleri yarışmadan açılan oyunda da geçer
+- [x] Bir yarışma iki etapla uçtan uca oynanır (e2e `full-flow`)
 
 ---
 

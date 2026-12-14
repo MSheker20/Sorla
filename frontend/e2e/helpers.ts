@@ -91,17 +91,46 @@ export async function importQuestions(request: APIRequestContext, quizId: string
   await ok(res, 'CSV içe aktarma')
 }
 
+interface StageOptions {
+  title?: Record<string, string>
+  question_count?: number | null
+  advance_count?: number | null
+  carry_points?: boolean
+  answer_mode?: 'players' | 'host' | 'both' | null
+  scoring_rule?: string
+}
+
+/** Aynı quiz'den sıralı dilimler; plan verilmezse tek etapta tüm sorular. */
+export async function createCompetition(
+  request: APIRequestContext,
+  quizId: string,
+  { title, locale = 'en', stages = [{}] }: { title: string; locale?: string; stages?: StageOptions[] },
+): Promise<string> {
+  const headers = bearer(await adminToken(request))
+  const res = await request.post(`${API}/competitions`, {
+    headers,
+    data: { title: { [locale]: title }, content_locales: [locale], default_locale: locale },
+  })
+  const { id } = await ok<{ id: string }>(res, 'yarışma oluşturma')
+  const plan = await request.put(`${API}/competitions/${id}/stages`, {
+    headers,
+    data: { stages: stages.map((stage) => ({ ...stage, quiz_id: quizId })) },
+  })
+  await ok(plan, 'etapları kaydetme')
+  return id
+}
+
 export interface TeamInfo {
   id: string
   join_code: string
   name: Record<string, string>
 }
 
-export async function createTeams(request: APIRequestContext, quizId: string, names: string[]): Promise<TeamInfo[]> {
+export async function createTeams(request: APIRequestContext, competitionId: string, names: string[], locale = 'en'): Promise<TeamInfo[]> {
   const token = await adminToken(request)
   const out: TeamInfo[] = []
   for (const name of names) {
-    const res = await request.post(`${API}/quizzes/${quizId}/teams`, { headers: bearer(token), data: { name: { en: name } } })
+    const res = await request.post(`${API}/competitions/${competitionId}/teams`, { headers: bearer(token), data: { name: { [locale]: name } } })
     out.push(await ok<TeamInfo>(res, 'grup oluşturma'))
   }
   return out
@@ -115,31 +144,33 @@ export interface OpenedGame {
 
 export async function openGame(
   request: APIRequestContext,
-  quizId: string,
-  body: { join_mode: 'open' | 'teams'; team_ids?: string[]; stages?: unknown[] },
+  source: { quizId: string } | { competitionId: string; teamIds: string[] },
 ): Promise<OpenedGame> {
   const token = await adminToken(request)
-  const res = await request.post(`${API}/quizzes/${quizId}/games`, {
+  const path = 'quizId' in source ? `quizzes/${source.quizId}` : `competitions/${source.competitionId}`
+  const res = await request.post(`${API}/${path}/games`, {
     headers: bearer(token),
-    data: { ...body, request_id: crypto.randomUUID() },
+    data: { request_id: crypto.randomUUID(), ...('teamIds' in source ? { team_ids: source.teamIds } : {}) },
   })
   const data = await ok<{ game: { id: string }; host_token: string }>(res, 'oyun açma')
   const detail = await ok<{ pin?: string | null }>(await request.get(`${API}/games/${data.game.id}`, { headers: bearer(token) }), 'oyun ayrıntısı')
   return { gameId: data.game.id, hostToken: data.host_token, pin: detail.pin ?? null }
 }
 
-/** Yeni quiz + (isteğe bağlı) sorular/gruplar + oyun; tek çağrıda host token'lı oyun. */
+/** Hızlı oyun quiz'den, hazır gruplu oyun yarışmadan açılır. */
 export async function setupGame(
   request: APIRequestContext,
-  opts: { questions: number; mode: 'open' | 'teams'; teams?: string[]; stages?: unknown[]; title?: string },
+  opts: { questions: number; title?: string } & ({ mode: 'open' } | { mode: 'teams'; teams: string[]; stages?: StageOptions[] }),
 ): Promise<OpenedGame & { quizId: string; teams: TeamInfo[] }> {
-  const quizId = await createQuiz(request, opts.title ?? `E2E ${uniq()}`)
+  const title = opts.title ?? `E2E ${uniq()}`
+  const quizId = await createQuiz(request, title)
   await importQuestions(request, quizId, opts.questions)
-  const teams = opts.teams !== undefined ? await createTeams(request, quizId, opts.teams) : []
-  const body: Parameters<typeof openGame>[2] = { join_mode: opts.mode }
-  if (opts.mode === 'teams') body.team_ids = teams.map((t) => t.id)
-  if (opts.stages !== undefined) body.stages = opts.stages
-  return { quizId, teams, ...(await openGame(request, quizId, body)) }
+  if (opts.mode === 'open') return { quizId, teams: [], ...(await openGame(request, { quizId })) }
+
+  const competitionId = await createCompetition(request, quizId, { title, stages: opts.stages })
+  const teams = await createTeams(request, competitionId, opts.teams)
+  const game = await openGame(request, { competitionId, teamIds: teams.map((t) => t.id) })
+  return { quizId, teams, ...game }
 }
 
 // ---- Host ----

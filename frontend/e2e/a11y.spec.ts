@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 import { E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } from './env.ts'
-import { API, bearer, control, enterHost, holdReveal, joinWithCode, newScreen, optionButton, readEnvelope, setupGame, uniq } from './helpers.ts'
+import { API, bearer, control, createCompetition, createTeams, enterHost, holdReveal, joinWithCode, newScreen, openGame, optionButton, readEnvelope, setupGame, uniq } from './helpers.ts'
 
 // WCAG 2.2 AA axe taraması (ROADMAP Faz 4 / 4.5). Kabul: ciddi/kritik ihlal yok (display, host, play, stüdyo).
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
@@ -85,7 +85,10 @@ test('axe: host paneli ve display/play oturum ekranları', async ({ browser, req
 
 test('axe: stüdyo sayfaları ve "Oyna" diyaloğu', async ({ browser, request }) => {
   const title = `Axe ${uniq()}`
-  const game = await setupGame(request, { questions: 2, mode: 'teams', teams: ['Axe A', 'Axe B'], title })
+  const { quizId } = await setupGame(request, { questions: 2, mode: 'open', title })
+  const competitionId = await createCompetition(request, quizId, { title })
+  const teams = await createTeams(request, competitionId, ['Axe A', 'Axe B'])
+  await openGame(request, { competitionId, teamIds: teams.map((t) => t.id) })
   const ctx = await newScreen(browser)
   const page = await ctx.newPage()
   try {
@@ -94,8 +97,13 @@ test('axe: stüdyo sayfaları ve "Oyna" diyaloğu', async ({ browser, request })
     await page.getByLabel('Password').fill(E2E_ADMIN_PASSWORD)
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page.getByRole('heading', { name: 'Quizzes' })).toBeVisible()
-    const base = `/studio/quizzes/${game.quizId}`
-    for (const path of ['/studio/quizzes', '/studio/quizzes/new', base, `${base}/teams`, `${base}/teams/cards`, `${base}/games`, `${base}/settings`, '/studio/media', '/studio/themes', '/studio/account']) {
+    const quiz = `/studio/quizzes/${quizId}`
+    const competition = `/studio/competitions/${competitionId}`
+    for (const path of [
+      '/studio/quizzes', '/studio/quizzes/new', quiz, `${quiz}/games`, `${quiz}/settings`,
+      '/studio/competitions', '/studio/competitions/new', competition, `${competition}/teams/cards`, `${competition}/games`,
+      '/studio/media', '/studio/themes', '/studio/account',
+    ]) {
       await page.goto(path)
       await page.waitForLoadState('networkidle')
       await expectNoSevereViolations(page, path)
