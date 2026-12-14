@@ -24,11 +24,13 @@ export const RELEASES: readonly Release[] = [
         'Yeni Yarışmalar menüsü: birden çok quiz’i sıralı etaplara dizin, her etaptan kaç grubun geçeceğini seçin.',
         'Hazır gruplar ve basılı grup kartları artık yarışmaya ait; mevcut kartlarınız aynı kodlarla çalışmaya devam eder.',
         'Quiz’in “Oyna” düğmesi artık tek turluk hızlı oyun açar; gruplar PIN ya da QR koduyla katılır.',
+        'Güncellemeden sonra açık kalan sayfa yüklenemezse kendini bir kez yeniler; önbellek temizlemek gerekmez.',
       ],
       en: [
         'New Competitions menu: line up several quizzes as ordered stages and choose how many teams advance from each.',
         'Fixed teams and printed team cards now belong to a competition; your existing cards keep working with the same codes.',
         'A quiz’s “Play” button now opens a single-round quick game; teams join with a PIN or QR code.',
+        'If a page left open across an update fails to load, it now reloads itself once; no need to clear the cache.',
       ],
     },
   },
