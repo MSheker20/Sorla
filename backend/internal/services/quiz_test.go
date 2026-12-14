@@ -84,7 +84,7 @@ func newStudioEnv(t *testing.T, questions, teams int) *studioEnv {
 	se.access = NewAccess(testStore, se.clock).WithRevoker(se.rev)
 	se.studio = NewStudio(StudioOptions{Store: testStore, Clock: se.clock, Access: se.access, Game: se.game, Revoker: se.rev})
 	q, err := se.studio.CreateQuiz(se.ctx, testOwner, QuizInput{Title: tx("Quiz "+randHex(6), "Quiz EN"), ContentLocales: []string{"tr", "en"},
-		DefaultLocale: "tr", DefaultJoinMode: models.JoinTeams})
+		DefaultLocale: "tr"})
 	require.NoError(t, err)
 	se.quiz = q.Row.ID
 	for i := 0; i < questions; i++ {
@@ -144,7 +144,7 @@ func TestQuizCRUDAndList(t *testing.T) {
 
 	_, err := s.CreateQuiz(ctx, testOwner, QuizInput{Title: tx("", ""), ContentLocales: []string{"tr"}, DefaultLocale: "tr"})
 	require.ErrorIs(t, err, ErrMissingDefaultLocale)
-	_, err = s.CreateQuiz(ctx, testOwner, QuizInput{Title: tx("X", ""), ContentLocales: []string{"tr"}, DefaultLocale: "tr", DefaultJoinMode: "bogus"})
+	_, err = s.CreateQuiz(ctx, testOwner, QuizInput{Title: tx("X", ""), ContentLocales: []string{"tr"}, DefaultLocale: "tr", AnswerMode: "bogus"})
 	require.ErrorIs(t, err, ErrValidation)
 	missing := uuid.New()
 	_, err = s.CreateQuiz(ctx, testOwner, QuizInput{Title: tx("X", ""), ContentLocales: []string{"tr"}, DefaultLocale: "tr", ThemeID: &missing})
@@ -157,14 +157,14 @@ func TestQuizCRUDAndList(t *testing.T) {
 
 	title := tx("Yeni başlık "+randHex(4), "")
 	off := false
-	mode := models.JoinOpen
-	p, err := s.PatchQuiz(ctx, se.quiz, QuizPatch{Title: &title, PlayersEnabled: &off, DefaultJoinMode: &mode})
+	mode := models.ModeBoth
+	p, err := s.PatchQuiz(ctx, se.quiz, QuizPatch{Title: &title, PlayersEnabled: &off, AnswerMode: &mode})
 	require.NoError(t, err)
 	assert.Equal(t, title["tr"], p.Row.Title["tr"])
 	assert.False(t, p.Row.PlayersEnabled)
-	assert.Equal(t, models.JoinOpen, p.Row.DefaultJoinMode)
+	assert.Equal(t, models.ModeBoth, p.Row.AnswerMode)
 	bad := "x"
-	_, err = s.PatchQuiz(ctx, se.quiz, QuizPatch{DefaultJoinMode: &bad})
+	_, err = s.PatchQuiz(ctx, se.quiz, QuizPatch{AnswerMode: &bad})
 	require.ErrorIs(t, err, ErrValidation)
 	_, err = s.PatchQuiz(ctx, missing, QuizPatch{Title: &title})
 	require.ErrorIs(t, err, ErrNotFound)

@@ -53,6 +53,16 @@ func Migrate(db *gorm.DB) error {
 			return fmt.Errorf("migrate competition teams: %w", err)
 		}
 	}
+	// AutoMigrate eski geliştirme veritabanındaki sütunları kendiliğinden silmez.
+	if db.Migrator().HasColumn("quizzes", "default_join_mode") {
+		sql, err := migrationFS.ReadFile("migrations/0011_drop_default_join_mode.sql")
+		if err != nil {
+			return fmt.Errorf("read quiz migration: %w", err)
+		}
+		if err := db.Exec(string(sql)).Error; err != nil {
+			return fmt.Errorf("migrate quizzes: %w", err)
+		}
+	}
 	// gen_random_uuid() PostgreSQL 13+ çekirdeğindedir; eklenti gerekmez.
 	if err := db.AutoMigrate(All()...); err != nil {
 		return fmt.Errorf("auto migrate: %w", err)
@@ -177,7 +187,6 @@ func schemaExtras() []string {
 		check("quizzes", "content_locales", "cardinality(content_locales) BETWEEN 1 AND 2 AND content_locales <@ ARRAY['tr','en']::text[]"),
 		check("quizzes", "default_locale", inList("default_locale", LocaleTR, LocaleEN)+" AND default_locale = ANY(content_locales)"),
 		check("quizzes", "answer_mode", inList("answer_mode", modes...)),
-		check("quizzes", "default_join_mode", inList("default_join_mode", JoinOpen, JoinTeams)),
 		fk("quizzes", "theme_id", "themes", "SET NULL"),
 		fk("quizzes", "cover_asset_id", "media_assets", "RESTRICT"),
 		fk("quizzes", "owner_id", "users", "RESTRICT"),

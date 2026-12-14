@@ -106,14 +106,14 @@ func (w *world) mount(store *repository.Store, clock services.Clock, limiter *mi
 }
 
 // seedGame quiz'i ve oyun kopyasını (etap, grup, soru, şık) doğrudan DB'ye yazar.
-func (w *world) seedGame(quiz models.Quiz) {
+func (w *world) seedGame(quiz models.Quiz, joinMode string) {
 	w.t.Helper()
 	w.quiz = quiz
 	w.create(&w.quiz)
-	w.gm = models.Game{QuizID: &w.quiz.ID, JoinMode: quiz.DefaultJoinMode, Status: models.GameOpen, Title: quiz.Title,
+	w.gm = models.Game{QuizID: &w.quiz.ID, JoinMode: joinMode, Status: models.GameOpen, Title: quiz.Title,
 		ContentLocales: quiz.ContentLocales, DefaultLocale: quiz.DefaultLocale, AnswerMode: quiz.AnswerMode,
 		PlayersEnabled: quiz.PlayersEnabled, ThemeID: quiz.ThemeID, StartedAt: time.Now().UTC()}
-	if quiz.DefaultJoinMode == models.JoinOpen {
+	if joinMode == models.JoinOpen {
 		pin, err := services.GeneratePIN()
 		require.NoError(w.t, err)
 		w.gm.PIN = &pin
@@ -151,8 +151,7 @@ func newWorld(t *testing.T) *world {
 	w.mount(repository.New(testDB), nil, limiter, false)
 
 	w.seedGame(models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"},
-		ContentLocales: models.StringArray{"tr", "en"}, DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true,
-		DefaultJoinMode: models.JoinTeams})
+		ContentLocales: models.StringArray{"tr", "en"}, DefaultLocale: "tr", AnswerMode: models.ModePlayers, PlayersEnabled: true}, models.JoinTeams)
 	for j := 0; j < 3; j++ {
 		expl := "GIZLI-ACIKLAMA-" + uuid.NewString()
 		q := models.GameQuestion{GameID: w.gm.ID, StageID: w.stage.ID, Position: int16(j), TimeLimitSec: 20, Points: 10,
@@ -253,7 +252,7 @@ func (w *world) adminToken() string {
 func (w *world) otherGameHost() string {
 	w.t.Helper()
 	q := models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Diğer"}, ContentLocales: models.StringArray{"tr"}, DefaultLocale: "tr",
-		AnswerMode: models.ModePlayers, PlayersEnabled: true, DefaultJoinMode: models.JoinTeams}
+		AnswerMode: models.ModePlayers, PlayersEnabled: true}
 	w.create(&q)
 	g := models.Game{QuizID: &q.ID, JoinMode: models.JoinOpen, Status: models.GameOpen, Title: q.Title, ContentLocales: q.ContentLocales,
 		DefaultLocale: "tr", AnswerMode: q.AnswerMode, PlayersEnabled: true, StartedAt: time.Now().UTC()}

@@ -12,12 +12,8 @@ import {
   newOption,
   questionPayload,
   questionValues,
-  newPlanRow,
-  planPayload,
-  type PlanRow,
   suggestIdentity,
   validateQuestion,
-  validatePlan,
   slideMove,
   withType,
   slidePayload,
@@ -41,30 +37,6 @@ describe('suggestIdentity (PC §3.6)', () => {
     expect(suggestIdentity(9)).toEqual({ color: 'team-10', shape: 'half_disc', fill: 'solid' })
     expect(suggestIdentity(10)).toEqual({ color: 'team-11', shape: 'circle', fill: 'ring' })
     expect(suggestIdentity(20)).toEqual({ color: 'team-1', shape: 'circle', fill: 'solid' })
-  })
-})
-
-describe('etap planı (PC §3.5)', () => {
-  const row = (over: Partial<PlanRow> = {}): PlanRow => ({ ...newPlanRow(5), title: { tr: 'Etap' }, ...over })
-
-  it('başlık, soru sayısı ve dilim toplamı denetlenir', () => {
-    const a = row()
-    const b = row()
-    expect(validatePlan([a, b], ['tr'], 'tr', 10)).toEqual({})
-    expect(validatePlan([a, b], ['tr'], 'tr', 9)).toEqual({ [b.key]: 'sum_exceeds' })
-    expect(validatePlan([row({ title: {} })], ['tr'], 'tr', 10)).toMatchObject({})
-    expect(Object.values(validatePlan([row({ title: {} })], ['tr'], 'tr', 10))).toEqual(['title_required'])
-    expect(Object.values(validatePlan([row({ questionCount: '0' })], ['tr'], 'tr', 10))).toEqual(['count_invalid'])
-  })
-
-  it('ilerleme son etapta yasak; geçerli planda yük taşınır', () => {
-    const a = row({ advanceCount: '2', carry: true })
-    const b = row({ advanceCount: '1' })
-    expect(validatePlan([a, b], ['tr'], 'tr', 10)).toEqual({ [b.key]: 'advance_last' })
-    expect(planPayload([a, row()], ['tr'])).toEqual([
-      { title: { tr: 'Etap' }, question_count: 5, advance_count: 2, carry_points: true },
-      { title: { tr: 'Etap' }, question_count: 5, advance_count: null, carry_points: false },
-    ])
   })
 })
 

@@ -107,7 +107,6 @@ func TestQuizDefaultsAndPlayersEnabledFalse(t *testing.T) {
 	var got models.Quiz
 	require.NoError(t, testDB.Where("id = ?", c.ID).Take(&got).Error)
 	require.False(t, got.PlayersEnabled, "false yazılabilmeli")
-	require.Equal(t, models.JoinOpen, got.DefaultJoinMode)
 	require.Equal(t, models.StringArray{"tr"}, got.ContentLocales)
 	require.Equal(t, "tr", got.DefaultLocale)
 
@@ -121,7 +120,6 @@ func TestQuizDefaultsAndPlayersEnabledFalse(t *testing.T) {
 
 func TestCheckConstraints(t *testing.T) {
 	bad := []string{
-		`INSERT INTO quizzes (title, default_join_mode) VALUES ('{"tr":"x"}', 'bogus')`,
 		`INSERT INTO quizzes (title, content_locales, default_locale) VALUES ('{"tr":"x"}', '{tr}', 'en')`,
 		`INSERT INTO quizzes (title, content_locales) VALUES ('{"tr":"x"}', '{tr,de}')`,
 		`INSERT INTO quizzes (title, answer_mode) VALUES ('{"tr":"x"}', 'all')`,

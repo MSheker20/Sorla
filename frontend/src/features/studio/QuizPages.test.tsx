@@ -43,30 +43,35 @@ describe('quiz oluşturma', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/studio/quizzes/new1')
     })
-    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ title: { tr: 'Yeni quiz' }, default_join_mode: 'open', theme_id: null, cover_asset_id: null })
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ title: { tr: 'Yeni quiz' }, theme_id: null, cover_asset_id: null })
   })
 })
 
 describe('hazır gruplar', () => {
+  const competition = '/competitions/c1'
   const teamApi = (extra: Record<string, (c: Call) => unknown> = {}): Call[] =>
     mockApi({
       'GET /me': () => ME,
-      [`GET ${Q}`]: () => makeQuiz(),
-      [`GET ${Q}/teams`]: () => [makeTeam('t1', 'Kartallar', { join_code: 'abcd2345' }), makeTeam('t2', 'Kediler', { position: 1, join_code: 'mnpq3456' })],
+      [`GET ${competition}`]: () => ({ ...makeQuiz({ id: 'c1' }), stage_count: 0, tiebreak_quiz_id: null }),
+      [`GET ${competition}/stages`]: () => [],
+      'GET /quizzes': () => ({ items: [], next_cursor: null }),
+      'GET /themes': () => [],
+      'GET /media': () => ({ items: [], next_cursor: null }),
+      [`GET ${competition}/teams`]: () => [makeTeam('t1', 'Kartallar', { join_code: 'abcd2345' }), makeTeam('t2', 'Kediler', { position: 1, join_code: 'mnpq3456' })],
       ...extra,
     })
 
   it('kodu ABCD-2345 biçiminde listeler; kodu yenileme onay ister', async () => {
     let code = 'abcd2345'
     const calls = teamApi({
-      [`GET ${Q}/teams`]: () => [makeTeam('t1', 'Kartallar', { join_code: code }), makeTeam('t2', 'Kediler', { position: 1, join_code: 'mnpq3456' })],
-      'POST /quiz-teams/t1/rotate-code': () => {
+      [`GET ${competition}/teams`]: () => [makeTeam('t1', 'Kartallar', { join_code: code }), makeTeam('t2', 'Kediler', { position: 1, join_code: 'mnpq3456' })],
+      'POST /competition-teams/t1/rotate-code': () => {
         code = 'wxyz9876'
         return { join_code: code }
       },
     })
     const user = userEvent.setup()
-    renderStudio(`/studio/quizzes/${QUIZ_ID}/teams`)
+    renderStudio(`/studio${competition}`)
     expect(await screen.findByText('ABCD-2345')).toBeInTheDocument()
     const item = screen.getByRole('heading', { name: 'Kartallar' }).closest('li') as HTMLElement
     await user.click(within(item).getByRole('button', { name: 'Kodu yenile' }))
@@ -75,13 +80,13 @@ describe('hazır gruplar', () => {
     expect(await screen.findByText('WXYZ-9876')).toBeInTheDocument()
   })
 
-  it('grup ekleme otomatik kimlikle POST /quizzes/:id/teams gönderir', async () => {
-    const calls = teamApi({ [`POST ${Q}/teams`]: () => makeTeam('t3', 'Aslanlar') })
+  it('grup ekleme otomatik kimlikle POST /competitions/:id/teams gönderir', async () => {
+    const calls = teamApi({ [`POST ${competition}/teams`]: () => makeTeam('t3', 'Aslanlar') })
     const user = userEvent.setup()
-    renderStudio(`/studio/quizzes/${QUIZ_ID}/teams`)
+    renderStudio(`/studio${competition}`)
     await user.click(await screen.findByRole('button', { name: 'Grup ekle' }))
     await user.type(screen.getByLabelText(/Grup adı \(Türkçe\)/), 'Aslanlar')
-    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
+    await user.click(within(screen.getByRole('region', { name: 'Hazır gruplar' })).getByRole('button', { name: 'Kaydet' }))
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'POST')).toBe(true)
     })
@@ -89,9 +94,9 @@ describe('hazır gruplar', () => {
   })
 
   it('sıralama tam grup listesini PUT eder', async () => {
-    const calls = teamApi({ [`PUT ${Q}/teams/order`]: () => [] })
+    const calls = teamApi({ [`PUT ${competition}/teams/order`]: () => [] })
     const user = userEvent.setup()
-    renderStudio(`/studio/quizzes/${QUIZ_ID}/teams`)
+    renderStudio(`/studio${competition}`)
     await user.click(await screen.findByRole('button', { name: 'Kartallar grubunu aşağı taşı'.replace('Kartallar grubunu aşağı taşı', 'Kartallar grubunu aşağı taşı') }))
     await waitFor(() => {
       expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ team_ids: ['t2', 't1'] })
@@ -100,7 +105,7 @@ describe('hazır gruplar', () => {
 
   it('kart sayfası her grup için kod taşıyan kart çizer', async () => {
     teamApi()
-    renderStudio(`/studio/quizzes/${QUIZ_ID}/teams/cards`)
+    renderStudio(`/studio${competition}/teams/cards`)
     expect(await screen.findAllByTestId('team-card')).toHaveLength(2)
     expect(screen.getAllByTestId('card-code')[0]).toHaveTextContent('ABCD-2345')
   })

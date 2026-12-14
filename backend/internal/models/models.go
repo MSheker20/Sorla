@@ -124,12 +124,11 @@ type Quiz struct {
 	AnswerMode     string        `gorm:"type:varchar(8);not null;default:players"`
 	// PlayersEnabled DB varsayılanı (true) schema_extras'ta kurulur; GORM default etiketi
 	// konmaz, aksi hâlde false değeri yazılamaz (GORM sıfır değeri atlar).
-	PlayersEnabled  bool       `gorm:"not null"`
-	DefaultJoinMode string     `gorm:"type:varchar(8);not null;default:open"`
-	ThemeID         *uuid.UUID `gorm:"type:uuid"`
-	CoverAssetID    *uuid.UUID `gorm:"type:uuid"`
-	CreatedAt       time.Time  `gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedAt       time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	PlayersEnabled bool       `gorm:"not null"`
+	ThemeID        *uuid.UUID `gorm:"type:uuid"`
+	CoverAssetID   *uuid.UUID `gorm:"type:uuid"`
+	CreatedAt      time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt      time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 type Competition struct {

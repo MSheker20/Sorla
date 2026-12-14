@@ -1,5 +1,7 @@
 import { apiRequest } from '@/api/client'
-import type { AnswerMode, Locale, LocalizedText, ReadinessReport, Uuid } from '@/api/types'
+import type { QueryClient } from '@tanstack/react-query'
+
+import type { AnswerMode, GameListItem, Locale, LocalizedText, OpenGameResult, QuizTeam, ReadinessReport, TeamInput, TeamPatchInput, Uuid } from '@/api/types'
 
 import type { QuizFormValues } from './studioLogic'
 import { toPayload } from './studioLogic'
@@ -62,7 +64,7 @@ export interface CompetitionStageInput {
   scoring_rule: string
 }
 
-export type CompetitionInput = Omit<ReturnType<typeof toPayload>, 'default_join_mode'> & { tiebreak_quiz_id?: Uuid | null }
+export type CompetitionInput = ReturnType<typeof toPayload> & { tiebreak_quiz_id?: Uuid | null }
 
 export const competitionKeys = {
   all: () => ['studio', 'competitions'] as const,
@@ -70,6 +72,18 @@ export const competitionKeys = {
   detail: (id: string) => ['studio', 'competitions', 'detail', id] as const,
   stages: (id: string) => ['studio', 'competitions', 'stages', id] as const,
   readiness: (id: string) => ['studio', 'competitions', 'readiness', id] as const,
+  teams: (id: string) => ['studio', 'competitions', 'teams', id] as const,
+  games: (id: string) => ['studio', 'competitions', 'games', id] as const,
+}
+
+/** Yarışma grubu (PC §3.6); quiz grubunun alanları, `quiz_id` yerine `competition_id`. */
+export type CompetitionTeam = Omit<QuizTeam, 'quiz_id'> & { competition_id: Uuid }
+
+/** Grup formu ve listesi için yeterli sahip bilgisi (dil ayarları). */
+export interface TeamOwner {
+  id: Uuid
+  content_locales: Locale[]
+  default_locale: Locale
 }
 
 const enc = encodeURIComponent
@@ -100,7 +114,6 @@ export function valuesFromCompetition(c: Competition): QuizFormValues {
     defaultLocale: c.default_locale,
     answerMode: c.answer_mode,
     playersEnabled: c.players_enabled,
-    joinMode: 'teams',
     themeId: c.theme_id ?? '',
     coverAssetId: c.cover_asset_id,
   }
@@ -140,4 +153,50 @@ export function putCompetitionStages(id: string, stages: CompetitionStageInput[]
 
 export function getCompetitionReadiness(id: string): Promise<ReadinessReport> {
   return apiRequest<ReadinessReport>(`/competitions/${enc(id)}/readiness`, { auth: 'admin' })
+}
+
+// ---- Gruplar (PC §8.4) ----
+
+export function listCompetitionTeams(id: string): Promise<CompetitionTeam[]> {
+  return apiRequest<CompetitionTeam[]>(`/competitions/${enc(id)}/teams`, { auth: 'admin' })
+}
+
+export function createCompetitionTeam(id: string, input: TeamInput): Promise<CompetitionTeam> {
+  return apiRequest<CompetitionTeam>(`/competitions/${enc(id)}/teams`, { method: 'POST', auth: 'admin', body: input })
+}
+
+export function patchCompetitionTeam(teamId: string, patch: TeamPatchInput): Promise<CompetitionTeam> {
+  return apiRequest<CompetitionTeam>(`/competition-teams/${enc(teamId)}`, { method: 'PATCH', auth: 'admin', body: patch })
+}
+
+export function deleteCompetitionTeam(teamId: string): Promise<Record<string, never>> {
+  return apiRequest(`/competition-teams/${enc(teamId)}`, { method: 'DELETE', auth: 'admin' })
+}
+
+export function reorderCompetitionTeams(id: string, teamIds: string[]): Promise<CompetitionTeam[]> {
+  return apiRequest<CompetitionTeam[]>(`/competitions/${enc(id)}/teams/order`, { method: 'PUT', auth: 'admin', body: { team_ids: teamIds } })
+}
+
+export function rotateCompetitionTeamCode(teamId: string): Promise<{ join_code: string }> {
+  return apiRequest<{ join_code: string }>(`/competition-teams/${enc(teamId)}/rotate-code`, { method: 'POST', auth: 'admin' })
+}
+
+/** Grup değişince liste, hazırlık ve kart sayıları yeniden çekilir. */
+export async function invalidateCompetitionTeams(qc: QueryClient, id: string): Promise<void> {
+  await Promise.all([
+    qc.invalidateQueries({ queryKey: competitionKeys.teams(id) }),
+    qc.invalidateQueries({ queryKey: competitionKeys.readiness(id) }),
+    qc.invalidateQueries({ queryKey: competitionKeys.detail(id) }),
+  ])
+}
+
+// ---- Oyun (PC §8.3a) ----
+
+export function listCompetitionGames(id: string): Promise<GameListItem[]> {
+  return apiRequest<GameListItem[]>(`/competitions/${enc(id)}/games`, { auth: 'admin' })
+}
+
+/** `host_token` yalnız ilk yanıtta döner; çağıran onu host oturumuna yazar, başka yere yazmaz. */
+export function openCompetitionGame(id: string, input: { team_ids?: string[]; host_label?: string; request_id: string }): Promise<OpenGameResult> {
+  return apiRequest<OpenGameResult>(`/competitions/${enc(id)}/games`, { method: 'POST', auth: 'admin', body: input })
 }

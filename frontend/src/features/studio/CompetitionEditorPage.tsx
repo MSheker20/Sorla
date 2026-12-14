@@ -18,9 +18,11 @@ import {
   type Competition,
   type CompetitionStage,
 } from './competitionApi'
+import { CompetitionPlay } from './CompetitionPlay'
 import { errorText } from './errorText'
 import { LocalizedFields } from './LocalizedFields'
 import { QuizForm } from './QuizForm'
+import { TeamsSection } from './TeamsPage'
 import { checkStagePlan, emptyRow, MAX_STAGES, moveRow, rowFromStage, toStageInputs, type StageRow } from './stageLogic'
 import { listQuizzes, studioKeys } from './studioApi'
 import { MAX_TITLE, resolveText } from './studioLogic'
@@ -70,8 +72,20 @@ export default function CompetitionEditorPage(): JSX.Element {
         </Link>
       </p>
       <h1 className="text-2xl font-extrabold">{title}</h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <CompetitionPlay competition={c} />
+        <Link to={`/studio/competitions/${c.id}/games`} className={linkCls}>
+          {t('quizzes.history')}
+        </Link>
+      </div>
       <GeneralSection competition={c} />
       <StagesSection competition={c} stages={stages.data} />
+      <section aria-labelledby="competition-teams" className={`${panelCls} flex flex-col gap-4`}>
+        <h2 id="competition-teams" className={headingCls}>
+          {t('competitions.teams_heading')}
+        </h2>
+        <TeamsSection owner={c} />
+      </section>
       <DeleteSection competition={c} />
     </div>
   )

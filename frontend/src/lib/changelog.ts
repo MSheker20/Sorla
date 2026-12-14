@@ -16,6 +16,23 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.2',
+    codename: 'Pergel',
+    date: '2026-12-14',
+    items: {
+      tr: [
+        'Yeni Yarışmalar menüsü: birden çok quiz’i sıralı etaplara dizin, her etaptan kaç grubun geçeceğini seçin.',
+        'Hazır gruplar ve basılı grup kartları artık yarışmaya ait; mevcut kartlarınız aynı kodlarla çalışmaya devam eder.',
+        'Quiz’in “Oyna” düğmesi artık tek turluk hızlı oyun açar; gruplar PIN ya da QR koduyla katılır.',
+      ],
+      en: [
+        'New Competitions menu: line up several quizzes as ordered stages and choose how many teams advance from each.',
+        'Fixed teams and printed team cards now belong to a competition; your existing cards keep working with the same codes.',
+        'A quiz’s “Play” button now opens a single-round quick game; teams join with a PIN or QR code.',
+      ],
+    },
+  },
+  {
     version: '2026.12.1',
     codename: 'Tebeşir',
     date: '2026-12-13',

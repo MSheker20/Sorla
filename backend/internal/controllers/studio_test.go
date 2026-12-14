@@ -152,8 +152,8 @@ func TestStudioQuizToGameHTTP(t *testing.T) {
 		http.StatusBadRequest, "missing_default_locale")
 	s.fail(http.MethodPost, "/quizzes", quizBody(obj{"extra": 1}), http.StatusBadRequest, "validation_failed")
 	qid := s.newQuiz(nil)
-	q := s.ok(http.MethodPatch, "/quizzes/"+qid, obj{"default_join_mode": "open"}, http.StatusOK)
-	assert.Equal(t, "open", q["default_join_mode"])
+	s.fail(http.MethodPost, "/quizzes", quizBody(obj{"default_join_mode": "open"}), http.StatusBadRequest, "validation_failed")
+	s.fail(http.MethodPatch, "/quizzes/"+qid, obj{"default_join_mode": "open"}, http.StatusBadRequest, "validation_failed")
 
 	// Boş quiz oynanamaz.
 	r := s.ok(http.MethodGet, "/quizzes/"+qid+"/readiness", nil, http.StatusOK)

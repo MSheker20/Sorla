@@ -136,14 +136,13 @@ func findOrCreateDemoQuiz(tx *gorm.DB) (models.Quiz, bool, error) {
 		return models.Quiz{}, false, fmt.Errorf("demo quiz sorgusu: %w", err)
 	}
 	quiz = models.Quiz{
-		OwnerID:         owner.ID,
-		Title:           models.LocalizedText{models.LocaleTR: demoTitle, models.LocaleEN: demoTitle},
-		Description:     models.LocalizedText{models.LocaleTR: "Geliştirme için örnek quiz.", models.LocaleEN: "Sample quiz for development."},
-		ContentLocales:  models.StringArray{models.LocaleTR, models.LocaleEN},
-		DefaultLocale:   models.LocaleTR,
-		AnswerMode:      models.ModePlayers,
-		PlayersEnabled:  true, // GORM sıfır değeri (false) yazmasın diye açıkça verilir
-		DefaultJoinMode: models.JoinOpen,
+		OwnerID:        owner.ID,
+		Title:          models.LocalizedText{models.LocaleTR: demoTitle, models.LocaleEN: demoTitle},
+		Description:    models.LocalizedText{models.LocaleTR: "Geliştirme için örnek quiz.", models.LocaleEN: "Sample quiz for development."},
+		ContentLocales: models.StringArray{models.LocaleTR, models.LocaleEN},
+		DefaultLocale:  models.LocaleTR,
+		AnswerMode:     models.ModePlayers,
+		PlayersEnabled: true, // GORM sıfır değeri (false) yazmasın diye açıkça verilir
 	}
 	if err := tx.Create(&quiz).Error; err != nil {
 		return models.Quiz{}, false, fmt.Errorf("demo quiz oluşturma: %w", err)

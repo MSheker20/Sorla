@@ -50,10 +50,10 @@ func TestRepoAccessQueries(t *testing.T) {
 	missing := uuid.New()
 
 	// Quiz ve oyun.
-	require.NoError(t, r.UpdateQuiz(f.quiz.ID, map[string]any{"default_join_mode": models.JoinTeams}))
+	require.NoError(t, r.UpdateQuiz(f.quiz.ID, map[string]any{"answer_mode": models.ModeHost}))
 	c, err := r.FindQuiz(f.quiz.ID)
 	require.NoError(t, err)
-	assert.Equal(t, models.JoinTeams, c.DefaultJoinMode)
+	assert.Equal(t, models.ModeHost, c.AnswerMode)
 	_, err = r.FindQuiz(missing)
 	assert.ErrorIs(t, err, ErrNotFound)
 	og, err := r.FindOpenGameOfQuiz(f.quiz.ID)

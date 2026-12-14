@@ -16,19 +16,18 @@ import (
 // grubu, çekilme) giriş kodu içermez.
 
 type quizDTO struct {
-	ID              uuid.UUID            `json:"id"`
-	Title           models.LocalizedText `json:"title"`
-	Description     models.LocalizedText `json:"description"`
-	ContentLocales  []string             `json:"content_locales"`
-	DefaultLocale   string               `json:"default_locale"`
-	AnswerMode      string               `json:"answer_mode"`
-	PlayersEnabled  bool                 `json:"players_enabled"`
-	DefaultJoinMode string               `json:"default_join_mode"`
-	ThemeID         *uuid.UUID           `json:"theme_id"`
-	CoverAssetID    *uuid.UUID           `json:"cover_asset_id"`
-	QuestionCount   int                  `json:"question_count"`
-	OpenGameID      *uuid.UUID           `json:"open_game_id"`
-	LastPlayedAt    *time.Time           `json:"last_played_at"`
+	ID             uuid.UUID            `json:"id"`
+	Title          models.LocalizedText `json:"title"`
+	Description    models.LocalizedText `json:"description"`
+	ContentLocales []string             `json:"content_locales"`
+	DefaultLocale  string               `json:"default_locale"`
+	AnswerMode     string               `json:"answer_mode"`
+	PlayersEnabled bool                 `json:"players_enabled"`
+	ThemeID        *uuid.UUID           `json:"theme_id"`
+	CoverAssetID   *uuid.UUID           `json:"cover_asset_id"`
+	QuestionCount  int                  `json:"question_count"`
+	OpenGameID     *uuid.UUID           `json:"open_game_id"`
+	LastPlayedAt   *time.Time           `json:"last_played_at"`
 	// MissingDefaultCount varsayılan dilde eksik zorunlu metin sayısıdır (PC §3.1).
 	MissingDefaultCount int       `json:"missing_default_count"`
 	CreatedAt           time.Time `json:"created_at"`
@@ -39,7 +38,7 @@ func toQuizDTO(r services.QuizResult) quizDTO {
 	q := r.Row
 	return quizDTO{ID: q.ID, Title: q.Title, Description: q.Description, ContentLocales: []string(q.ContentLocales),
 		DefaultLocale: q.DefaultLocale, AnswerMode: q.AnswerMode, PlayersEnabled: q.PlayersEnabled,
-		DefaultJoinMode: q.DefaultJoinMode, ThemeID: q.ThemeID, CoverAssetID: q.CoverAssetID, QuestionCount: q.QuestionCount,
+		ThemeID: q.ThemeID, CoverAssetID: q.CoverAssetID, QuestionCount: q.QuestionCount,
 		OpenGameID: q.OpenGameID, LastPlayedAt: utcPtr(q.LastPlayedAt),
 		MissingDefaultCount: r.MissingDefaultCount, CreatedAt: q.CreatedAt.UTC(), UpdatedAt: q.UpdatedAt.UTC()}
 }

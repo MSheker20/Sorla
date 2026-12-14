@@ -79,7 +79,6 @@
     "theme_unknown": "Selected theme (could not be loaded)",
     "theme_help": "Colors, font, logo and sounds apply to the display and play screens. The same theme can be used by several quizzes.",
     "theme_load_failed": "The theme list could not be loaded; the current choice is kept.",
-    "join_mode": "Default join mode",
     "cover": "Cover image"
   },
   "detail": {
@@ -572,7 +571,6 @@
     "nav": "Quiz sections",
     "tab": {
       "editor": "Questions",
-      "teams": "Prepared teams",
       "games": "Games",
       "settings": "Settings"
     },
@@ -586,35 +584,9 @@
     "open": "Play",
     "resume": "Resume",
     "title": "Start a game",
-    "mode_legend": "Join mode",
     "mode": {
       "open": "Open join",
       "teams": "Prepared teams"
-    },
-    "mode_help": {
-      "open": "Players join with the PIN and type their own team name.",
-      "teams": "With printed cards; optionally multi-stage."
-    },
-    "teams": "Teams in this game",
-    "no_teams": "This quiz has no prepared teams. Add some in the “Prepared teams” tab first.",
-    "teams_range": "Select at least {{min}} and at most {{max}} teams.",
-    "plan": "Stage plan",
-    "plan_single_one": "Single stage: all {{count}} question.",
-    "plan_single_other": "Single stage: all {{count}} questions.",
-    "stage_title_in": "Stage {{n}} name ({{language}})",
-    "stage_questions": "Stage {{n}} question count",
-    "stage_advance": "Top X teams advance from stage {{n}}",
-    "stage_advance_none": "No advance",
-    "stage_carry": "Carry stage {{n}} points over",
-    "stage_remove": "Remove stage {{n}}",
-    "stage_add": "Add stage",
-    "plan_clear": "Clear plan (single stage)",
-    "plan_error": {
-      "title_required": "The stage name is required in the default language.",
-      "count_invalid": "The question count must be at least 1.",
-      "sum_exceeds": "The stages’ questions add up to more than the quiz’s {{total}} questions.",
-      "advance_invalid": "The number of advancing teams must be at least 1.",
-      "advance_last": "The last stage cannot advance teams."
     },
     "go_open": "Go to the open game",
     "starting": "Starting…",
@@ -739,6 +711,11 @@
     "err_slice_overflow": "This quiz does not have that many questions left.",
     "err_stage_empty": "This quiz's questions were used up by earlier stages.",
     "err_advance_invalid": "Advancing teams must be a whole number of 1 or more.",
-    "delete_title": "Delete competition"
+    "delete_title": "Delete competition",
+    "teams_heading": "Fixed teams",
+    "play_title": "Start the competition",
+    "play_teams": "Teams taking part",
+    "play_no_teams": "No teams yet; add teams below first.",
+    "play_team_range": "Choose between 2 and {{max}} teams for the first stage."
   }
 }

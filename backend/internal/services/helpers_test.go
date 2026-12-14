@@ -130,7 +130,7 @@ func newEnv(t *testing.T, o envOpts) *env {
 	t.Cleanup(e.g.Close)
 
 	e.quiz = models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"}, ContentLocales: models.StringArray{"tr", "en"},
-		DefaultLocale: "tr", AnswerMode: o.mode, PlayersEnabled: true, DefaultJoinMode: models.JoinTeams}
+		DefaultLocale: "tr", AnswerMode: o.mode, PlayersEnabled: true}
 	e.create(&e.quiz)
 	c := models.Competition{OwnerID: testOwner, Title: e.quiz.Title, ContentLocales: e.quiz.ContentLocales}
 	e.create(&c)

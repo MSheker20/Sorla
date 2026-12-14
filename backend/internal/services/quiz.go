@@ -94,28 +94,26 @@ func themeMustExist(r *repository.Repo, owner, id uuid.UUID) error {
 
 // QuizInput POST /quizzes gövdesidir.
 type QuizInput struct {
-	Title           models.LocalizedText `json:"title"`
-	Description     models.LocalizedText `json:"description"`
-	ContentLocales  []string             `json:"content_locales"`
-	DefaultLocale   string               `json:"default_locale"`
-	AnswerMode      string               `json:"answer_mode"`
-	PlayersEnabled  *bool                `json:"players_enabled"`
-	DefaultJoinMode string               `json:"default_join_mode"`
-	ThemeID         *uuid.UUID           `json:"theme_id"`
-	CoverAssetID    *uuid.UUID           `json:"cover_asset_id"`
+	Title          models.LocalizedText `json:"title"`
+	Description    models.LocalizedText `json:"description"`
+	ContentLocales []string             `json:"content_locales"`
+	DefaultLocale  string               `json:"default_locale"`
+	AnswerMode     string               `json:"answer_mode"`
+	PlayersEnabled *bool                `json:"players_enabled"`
+	ThemeID        *uuid.UUID           `json:"theme_id"`
+	CoverAssetID   *uuid.UUID           `json:"cover_asset_id"`
 }
 
 // QuizPatch PATCH /quizzes/:id gövdesidir; gönderilmeyen alan değişmez.
 type QuizPatch struct {
-	Title           *models.LocalizedText `json:"title"`
-	Description     *models.LocalizedText `json:"description"`
-	ContentLocales  *[]string             `json:"content_locales"`
-	DefaultLocale   *string               `json:"default_locale"`
-	AnswerMode      *string               `json:"answer_mode"`
-	PlayersEnabled  *bool                 `json:"players_enabled"`
-	DefaultJoinMode *string               `json:"default_join_mode"`
-	ThemeID         Opt[*uuid.UUID]       `json:"theme_id"`
-	CoverAssetID    Opt[*uuid.UUID]       `json:"cover_asset_id"`
+	Title          *models.LocalizedText `json:"title"`
+	Description    *models.LocalizedText `json:"description"`
+	ContentLocales *[]string             `json:"content_locales"`
+	DefaultLocale  *string               `json:"default_locale"`
+	AnswerMode     *string               `json:"answer_mode"`
+	PlayersEnabled *bool                 `json:"players_enabled"`
+	ThemeID        Opt[*uuid.UUID]       `json:"theme_id"`
+	CoverAssetID   Opt[*uuid.UUID]       `json:"cover_asset_id"`
 }
 
 // QuizResult quiz liste satırı alanları ve varsayılan dilde eksik kayıt sayısıdır.
@@ -129,8 +127,6 @@ type QuizPage struct {
 	Items      []repository.QuizListRow
 	NextCursor string
 }
-
-func validJoinMode(m string) bool { return m == models.JoinOpen || m == models.JoinTeams }
 
 func loadQuizResult(r *repository.Repo, id uuid.UUID) (*QuizResult, error) {
 	row, err := r.FindQuizRow(id)
@@ -196,11 +192,7 @@ func (s *Studio) CreateQuiz(ctx context.Context, owner uuid.UUID, in QuizInput) 
 	if mode == "" {
 		mode = models.ModePlayers
 	}
-	join := in.DefaultJoinMode
-	if join == "" {
-		join = models.JoinOpen
-	}
-	if !validAnswerMode(mode) || !validJoinMode(join) {
+	if !validAnswerMode(mode) {
 		return nil, ErrValidation
 	}
 	players := true
@@ -209,7 +201,7 @@ func (s *Studio) CreateQuiz(ctx context.Context, owner uuid.UUID, in QuizInput) 
 	}
 	now := s.clock.Now()
 	q := &models.Quiz{ID: uuid.New(), OwnerID: owner, Title: title, Description: desc, ContentLocales: locales, DefaultLocale: in.DefaultLocale,
-		AnswerMode: mode, PlayersEnabled: players, DefaultJoinMode: join, ThemeID: in.ThemeID, CoverAssetID: in.CoverAssetID,
+		AnswerMode: mode, PlayersEnabled: players, ThemeID: in.ThemeID, CoverAssetID: in.CoverAssetID,
 		CreatedAt: now, UpdatedAt: now}
 	var out *QuizResult
 	err = s.store.InTx(ctx, func(r *repository.Repo) error {
@@ -265,12 +257,6 @@ func (s *Studio) PatchQuiz(ctx context.Context, id uuid.UUID, in QuizPatch) (*Qu
 				return ErrValidation
 			}
 			fields["answer_mode"] = *in.AnswerMode
-		}
-		if in.DefaultJoinMode != nil {
-			if !validJoinMode(*in.DefaultJoinMode) {
-				return ErrValidation
-			}
-			fields["default_join_mode"] = *in.DefaultJoinMode
 		}
 		if in.Title != nil {
 			t, err := normalizeText(*in.Title, ruleTitle, locales, def)

@@ -321,7 +321,6 @@ type ExportQuiz struct {
 	DefaultLocale   string               `json:"default_locale"`
 	AnswerMode      string               `json:"answer_mode"`
 	PlayersEnabled  bool                 `json:"players_enabled"`
-	DefaultJoinMode string               `json:"default_join_mode"`
 	ThemeName       *string              `json:"theme_name"`
 	CoverStorageKey *string              `json:"cover_storage_key"`
 }
@@ -378,7 +377,7 @@ func (s *Studio) ExportQuiz(ctx context.Context, quizID uuid.UUID) (*QuizExport,
 		Questions: make([]ExportQuestion, 0, len(c.questions))}
 	out.Quiz = ExportQuiz{Title: q.Title, Description: q.Description, ContentLocales: []string(q.ContentLocales),
 		DefaultLocale: q.DefaultLocale, AnswerMode: q.AnswerMode, PlayersEnabled: q.PlayersEnabled,
-		DefaultJoinMode: q.DefaultJoinMode, CoverStorageKey: key(q.CoverAssetID)}
+		CoverStorageKey: key(q.CoverAssetID)}
 	if q.ThemeID != nil {
 		name, err := r.ThemeName(*q.ThemeID)
 		if err != nil {

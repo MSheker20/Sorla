@@ -1,12 +1,10 @@
 import { parseDecimal } from '@/lib/decimal'
-import type { AnswerMode, ImageLayout, Locale, Question, QuestionInput, QuizSlide, QuizTeam, SlideInput, StagePlanInput, TeamInput, TeamPatchInput } from '@/api/types'
+import type { AnswerMode, ImageLayout, Locale, Question, QuestionInput, QuizSlide, QuizTeam, SlideInput, TeamInput, TeamPatchInput } from '@/api/types'
 import { TEAM_SHAPES } from '@/components/team/shapes'
 
 import { pick, runeCount } from './studioLogic'
 
-// Sunucu sınırları (PC §3.1, §3.5, §3.8, §3.9). İstemci yalnız aynasıdır; karar sunucuda.
-export const MAX_STAGE_TITLE = 80
-export const MAX_STAGES = 10
+// Sunucu sınırları (PC §3.1, §3.8, §3.9). İstemci yalnız aynasıdır; karar sunucuda.
 export const MAX_TEAM_NAME = 80
 export const MAX_QUESTION = 280
 export const MAX_PASSAGE = 600
@@ -18,7 +16,6 @@ export const TIME_MIN = 5
 export const TIME_MAX = 300
 export const POINTS_MIN = 1
 export const POINTS_MAX = 10000
-export const MAX_TEAMS_PER_GAME = 20
 export const TEAM_COLORS: readonly string[] = Array.from({ length: 20 }, (_, i) => `team-${String(i + 1)}`)
 export const TEAM_FILLS = ['solid', 'ring'] as const
 export const DEFAULT_TIME = 20
@@ -81,67 +78,6 @@ export function moveTo(list: readonly string[], id: string, toIndex: number): st
   return next
 }
 
-// ---- Etap planı (Oyna diyaloğu; PC §3.5) ----
-
-export interface PlanRow {
-  /** Kararlı React anahtarı. */
-  key: string
-  title: Record<string, string>
-  questionCount: string
-  /** Boş = bu etaptan ilerleme yok. */
-  advanceCount: string
-  carry: boolean
-}
-
-let planSeq = 0
-
-export function newPlanRow(questionCount: number): PlanRow {
-  planSeq += 1
-  return { key: `plan-${String(planSeq)}`, title: {}, questionCount: String(questionCount), advanceCount: '', carry: false }
-}
-
-export type PlanCode = 'title_required' | 'count_invalid' | 'sum_exceeds' | 'advance_invalid' | 'advance_last'
-/** Satır anahtarı → hata kodu (`studio:play.plan_error.<kod>`). Sunucu kuralı aynasıdır; karar sunucuda. */
-export type PlanErrors = Record<string, PlanCode>
-
-/**
- * Tek etap (varsayılan) gönderilmez: sunucu `stages` yokken tek etap kurar. Birden çok satırda:
- * her satır başlık + ≥1 soru, toplam ≤ soru sayısı, ilerleme yalnız son olmayan etapta.
- */
-export function validatePlan(rows: readonly PlanRow[], locales: readonly Locale[], def: Locale, totalQuestions: number): PlanErrors {
-  const errors: PlanErrors = {}
-  let sum = 0
-  rows.forEach((r, i) => {
-    const title = pick(r.title, locales)
-    if (title[def] === undefined) errors[r.key] = 'title_required'
-    const n = toInt(r.questionCount)
-    if (n === null || n < 1) errors[r.key] ??= 'count_invalid'
-    else sum += n
-    if (r.advanceCount.trim() !== '') {
-      const adv = toInt(r.advanceCount)
-      if (adv === null || adv < 1) errors[r.key] ??= 'advance_invalid'
-      else if (i === rows.length - 1) errors[r.key] ??= 'advance_last'
-    }
-  })
-  if (sum > totalQuestions) {
-    const last = rows[rows.length - 1]
-    if (last !== undefined) errors[last.key] ??= 'sum_exceeds'
-  }
-  return errors
-}
-
-export function planPayload(rows: readonly PlanRow[], locales: readonly Locale[]): StagePlanInput[] {
-  return rows.map((r) => {
-    const adv = r.advanceCount.trim() === '' ? null : toInt(r.advanceCount)
-    return {
-      title: pick(r.title, locales),
-      question_count: toInt(r.questionCount) ?? 0,
-      advance_count: adv,
-      carry_points: adv !== null && r.carry,
-    }
-  })
-}
-
 // ---- Grup ----
 
 export interface IdentityValues {
@@ -162,7 +98,9 @@ export interface TeamFormValues {
   identity: IdentityValues
 }
 
-export function teamValues(team: QuizTeam | undefined, existingCount: number): TeamFormValues {
+type TeamFields = Pick<QuizTeam, 'name' | 'color' | 'shape' | 'fill'>
+
+export function teamValues(team: TeamFields | undefined, existingCount: number): TeamFormValues {
   if (team === undefined) return { name: {}, identity: { auto: true, ...suggestIdentity(existingCount) } }
   return {
     name: { ...team.name },
@@ -187,7 +125,7 @@ export function teamCreatePayload(v: TeamFormValues, locales: readonly Locale[])
 }
 
 /** Yalnız değişen kimlik alanları gönderilir: sunucu değişmeyen alanda benzersizlik denetlemez (PC §8.4). */
-export function teamPatchPayload(v: TeamFormValues, locales: readonly Locale[], team: QuizTeam): TeamPatchInput {
+export function teamPatchPayload(v: TeamFormValues, locales: readonly Locale[], team: TeamFields): TeamPatchInput {
   const out: TeamPatchInput = { name: pick(v.name, locales) }
   if (v.identity.color !== team.color) out.color = v.identity.color
   if (v.identity.shape !== team.shape) out.shape = v.identity.shape

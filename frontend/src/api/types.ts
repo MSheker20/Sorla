@@ -577,7 +577,6 @@ export interface QuizListItem {
   title: LocalizedText
   cover_url: string | null
   question_count: number
-  team_count: number
   last_played_at: Timestamp | null
   open_game_id: Uuid | null
   updated_at: Timestamp
@@ -596,11 +595,9 @@ export interface Quiz {
   default_locale: Locale
   answer_mode: AnswerMode
   players_enabled: boolean
-  default_join_mode: JoinMode
   theme_id: Uuid | null
   cover_asset_id: Uuid | null
   question_count: number
-  team_count: number
   open_game_id: Uuid | null
   last_played_at: Timestamp | null
   missing_default_count: number
@@ -615,7 +612,6 @@ export interface QuizInput {
   default_locale: Locale
   answer_mode?: AnswerMode
   players_enabled?: boolean
-  default_join_mode?: JoinMode
   /** PATCH'te `null` temayı (yerleşik), `cover_asset_id: null` kapağı temizler. */
   theme_id?: Uuid | null
   cover_asset_id?: Uuid | null
@@ -787,18 +783,7 @@ export interface Game {
   finished_at: Timestamp | null
 }
 
-/** Etap planı satırı (Oyna diyaloğu, PC §3.5). */
-export interface StagePlanInput {
-  title: LocalizedText
-  question_count: number
-  advance_count?: number | null
-  carry_points?: boolean
-}
-
 export interface OpenGameInput {
-  join_mode: JoinMode
-  stages?: StagePlanInput[]
-  team_ids?: Uuid[]
   host_label?: string
   request_id: string
 }

@@ -125,7 +125,7 @@ func TestCompetitionForeignQuiz(t *testing.T) {
 
 func TestQuickGameContract(t *testing.T) {
 	s := newStudioEnv(t)
-	q := s.newQuiz(obj{"default_join_mode": "teams"})
+	q := s.newQuiz(nil)
 	s.newQuestion(q, "A")
 	path := "/quizzes/" + q
 	for _, key := range []string{"join_mode", "stages", "team_ids"} {

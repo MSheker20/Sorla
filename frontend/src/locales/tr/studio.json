@@ -79,7 +79,6 @@
     "theme_unknown": "Seçili tema (yüklenemedi)",
     "theme_help": "Renkler, yazı tipi, logo ve sesler display ve play ekranlarına uygulanır. Aynı tema birden çok quiz’de kullanılabilir.",
     "theme_load_failed": "Tema listesi yüklenemedi; mevcut seçim korunur.",
-    "join_mode": "Varsayılan katılım modu",
     "cover": "Kapak görseli"
   },
   "detail": {
@@ -572,7 +571,6 @@
     "nav": "Quiz bölümleri",
     "tab": {
       "editor": "Sorular",
-      "teams": "Hazır gruplar",
       "games": "Oyunlar",
       "settings": "Ayarlar"
     },
@@ -586,35 +584,9 @@
     "open": "Oyna",
     "resume": "Devam",
     "title": "Oyunu başlat",
-    "mode_legend": "Katılım modu",
     "mode": {
       "open": "Açık giriş",
       "teams": "Hazır gruplar"
-    },
-    "mode_help": {
-      "open": "Oyuncular PIN ile girer, grup adını kendileri yazar.",
-      "teams": "Basılı kartlarla; isteğe bağlı çok etaplı."
-    },
-    "teams": "Oyuna katılacak gruplar",
-    "no_teams": "Bu quiz’de hazır grup yok. Önce “Hazır gruplar” sekmesinden ekleyin.",
-    "teams_range": "En az {{min}}, en çok {{max}} grup seçin.",
-    "plan": "Etap planı",
-    "plan_single_one": "Tek etap: {{count}} sorunun tamamı.",
-    "plan_single_other": "Tek etap: {{count}} sorunun tamamı.",
-    "stage_title_in": "{{n}}. etap adı ({{language}})",
-    "stage_questions": "{{n}}. etap soru sayısı",
-    "stage_advance": "{{n}}. etaptan ilk X grup geçer",
-    "stage_advance_none": "Geçiş yok",
-    "stage_carry": "{{n}}. etap puanları taşınsın",
-    "stage_remove": "{{n}}. etabı çıkar",
-    "stage_add": "Etap ekle",
-    "plan_clear": "Planı kaldır (tek etap)",
-    "plan_error": {
-      "title_required": "Etap adı varsayılan dilde zorunlu.",
-      "count_invalid": "Soru sayısı en az 1 olmalı.",
-      "sum_exceeds": "Etapların soru toplamı quiz’in {{total}} sorusunu aşıyor.",
-      "advance_invalid": "Geçecek grup sayısı en az 1 olmalı.",
-      "advance_last": "Son etapta ilerleme olamaz."
     },
     "go_open": "Açık oyuna git",
     "starting": "Başlatılıyor…",
@@ -739,6 +711,11 @@
     "err_slice_overflow": "Bu quiz’de o kadar soru kalmadı.",
     "err_stage_empty": "Bu quiz’in soruları önceki etaplarda bitti.",
     "err_advance_invalid": "Geçecek grup sayısı 1 ya da daha büyük bir tam sayı olmalı.",
-    "delete_title": "Yarışmayı sil"
+    "delete_title": "Yarışmayı sil",
+    "teams_heading": "Hazır gruplar",
+    "play_title": "Yarışmayı başlat",
+    "play_teams": "Katılacak gruplar",
+    "play_no_teams": "Henüz grup yok; önce aşağıdan grup ekle.",
+    "play_team_range": "İlk etap için 2 ile {{max}} arasında grup seç."
   }
 }

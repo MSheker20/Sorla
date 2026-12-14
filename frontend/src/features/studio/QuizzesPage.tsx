@@ -32,7 +32,7 @@ function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
           </Link>
         </h2>
         <p className="text-sm text-ink-muted">
-          {t('quizzes.questions', { count: item.question_count })} · {t('quizzes.teams', { count: item.team_count })}
+          {t('quizzes.questions', { count: item.question_count })}
         </p>
         <p className="text-sm text-ink-muted">{played !== null ? t('quizzes.last_played', { when: played }) : t('quizzes.never_played')}</p>
         {item.open_game_id !== null && (

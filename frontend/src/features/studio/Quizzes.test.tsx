@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { clearSession, getSession, setSession } from '@/api/session'
 
-import { ME, QUIZ_ID, makeListItem, makeQuestion, makeQuiz, makeTeam, mockApi, renderStudio, type Call } from './studioTestUtils'
+import { ME, QUIZ_ID, makeListItem, makeQuestion, makeQuiz, mockApi, renderStudio, type Call } from './studioTestUtils'
 
 vi.mock('@/api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/client')>()
@@ -34,7 +34,7 @@ describe('quiz kütüphanesi', () => {
     const user = userEvent.setup()
     renderStudio('/studio/quizzes')
     const card = (await screen.findByRole('link', { name: 'Tarih' })).closest('li') as HTMLElement
-    expect(within(card).getByText('1 soru · 4 grup')).toBeInTheDocument()
+    expect(within(card).getByText('1 soru')).toBeInTheDocument()
     expect(within(card).getByText('Açık oyun')).toBeInTheDocument()
     expect(within(card).getByRole('button', { name: 'Devam: Tarih' })).toBeInTheDocument()
     expect(within(card).getByText('Hiç oynanmadı')).toBeInTheDocument()
@@ -74,8 +74,6 @@ describe('Oyna diyaloğu', () => {
     mockApi({
       'GET /me': () => ME,
       [`GET /quizzes/${QUIZ_ID}`]: () => makeQuiz({ question_count: 4 }),
-      [`GET /quizzes/${QUIZ_ID}/teams`]: () => [makeTeam('t1', 'Kartallar'), makeTeam('t2', 'Kediler', { position: 1 }), makeTeam('t3', 'Aslanlar', { position: 2 })],
-      [`GET /quizzes/${QUIZ_ID}/games`]: () => [],
       [`GET /quizzes/${QUIZ_ID}/readiness`]: () => ({ ready: true, problems: [], warnings: [] }),
       [`GET /quizzes/${QUIZ_ID}/questions`]: () => [makeQuestion('q1', 'Soru')],
       ...extra,
@@ -93,42 +91,11 @@ describe('Oyna diyaloğu', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/host/g9')
     })
-    const body = calls.find((c) => c.method === 'POST')?.body as { join_mode: string; request_id: string; stages?: unknown; team_ids?: unknown }
-    expect(body.join_mode).toBe('open')
+    expect(calls.find((c) => c.path.endsWith('/readiness'))).toMatchObject({ query: undefined })
+    const body = calls.find((c) => c.method === 'POST')?.body as { request_id: string }
     expect(body.request_id).toMatch(/^[0-9a-f-]{36}$/)
-    expect(body.stages).toBeUndefined()
-    expect(body.team_ids).toBeUndefined()
+    expect(body).toStrictEqual({ request_id: body.request_id })
     expect(getSession('host')).toEqual({ token: 'shk_new', gameId: 'g9' })
-  })
-
-  it('hazır gruplar: seçilen gruplar ve etap planı gönderilir; plan hatası Başlat’ı kapatır', async () => {
-    const calls = base({
-      [`POST /quizzes/${QUIZ_ID}/games`]: () => ({ game: { id: 'g9' }, host_token: 'shk_new', host_expires_at: '' }),
-    })
-    const user = userEvent.setup()
-    renderStudio(`/studio/quizzes/${QUIZ_ID}`)
-    await user.click(await screen.findByRole('button', { name: 'Oyna' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Oyunu başlat' })
-    await user.click(within(dialog).getByRole('radio', { name: /Hazır gruplar/ }))
-    await user.click(await within(dialog).findByRole('checkbox', { name: /Aslanlar/ }))
-    await user.click(within(dialog).getByRole('button', { name: 'Etap ekle' }))
-    const start = within(dialog).getByRole('button', { name: 'Başlat' })
-    expect(start).toBeDisabled() // etap adları boş
-    await user.type(within(dialog).getByLabelText('1. etap adı (Türkçe) (zorunlu)'), 'Eleme')
-    await user.type(within(dialog).getByLabelText('2. etap adı (Türkçe) (zorunlu)'), 'Final')
-    await user.type(within(dialog).getByLabelText('1. etaptan ilk X grup geçer'), '1')
-    await user.click(start)
-    await waitFor(() => {
-      expect(calls.some((c) => c.method === 'POST')).toBe(true)
-    })
-    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
-      join_mode: 'teams',
-      team_ids: ['t1', 't2'],
-      stages: [
-        { title: { tr: 'Eleme' }, question_count: 2, advance_count: 1, carry_points: false },
-        { title: { tr: 'Final' }, question_count: 2, advance_count: null },
-      ],
-    })
   })
 
   it('hazırlık sorunları satır satır listelenir ve Başlat kapanır', async () => {
