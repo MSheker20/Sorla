@@ -6,7 +6,7 @@ import { hostLogout, isApiError } from '@/api/client'
 import { liveKeys } from '@/api/queryKeys'
 import { Dialog } from '@/components/Dialog'
 
-import { errorText } from './errorText'
+import { errorText } from '@/lib/errorText'
 import { hostKeys, listDisplaySessions, listHostSessions, revokeDisplaySession, revokeHostSession } from './hostApi'
 import { btnDanger, btnSecondary } from './ui'
 

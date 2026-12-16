@@ -262,7 +262,7 @@ Etaplar oyuna aittir. Hızlı oyunun (açık giriş) tek etabı vardır; çok et
 | `join_code_rotated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() |
 | `created_at`, `updated_at` | | |
 
-- Stüdyo yeni gruba sıradaki boş kimliği önerir (grup i, 0 tabanlı: `color = team-(i+1)`, `shape` = CHECK listesinde `i mod 10` sıradaki şekil, `fill = i < 10 ? solid : ring`); admin değiştirebilir. Yarışma başına en fazla 40 grup (409 `team_limit`). Yarışma içinde aynı `color` iki kez (409 `team_color_taken`) ve aynı (`shape`, `fill`) çifti iki kez (409 `team_shape_taken`) bulunamaz; denetim yarışma satırı `FOR NO KEY UPDATE` ile kilitliyken yapılır.
+- Stüdyo yeni gruba sıradaki boş kimliği önerir (kimlik i, 0 tabanlı: `c = i mod 20`, `color = team-(c+1)`; şekil+dolgu sırası `k = (c + ⌊i/20⌋) mod 20`, `shape` = CHECK listesinde `k mod 10` sıradaki şekil, `fill = k < 10 ? solid : ring`; ilk 20 grup hem renk hem şekil+dolgu bakımından ayrıdır, sonraki her 20'lik turda şekil renge göre bir adım kayar; 400 kimliğin hepsi tekrarsız gezilir); admin değiştirebilir. Yarışma başına en fazla 40 grup (409 `team_limit`). Renk ya da şekil tek başına tekrar edebilir; yarışma içinde aynı (`color`, `shape`, `fill`) üçlüsü iki kez bulunamaz (409 `team_identity_taken`). Ayırt edici numaradır (DESIGN §3.1.4); denetim yarışma satırı `FOR NO KEY UPDATE` ile kilitliyken yapılır.
 - `join_code` admin arayüzünde düz metin olarak görünür ve yazdırılır (bu yüzden özetlenmez; gerekçe §9.4). Kod, yarışmanın açık oyunundaki bu gruba (`GameTeam.competition_team_id`) girişi sağlar; açık oyun yoksa giriş 409 `no_open_game`.
 - Silme ve düzenleme serbesttir (oyunlar kendi kopyasını taşır). Kod döndürülünce (`rotate-code`) bu gruptan kopyalanmış, açık oyundaki `GameTeam`'in tüm cihazları iptal edilir.
 
@@ -279,7 +279,7 @@ Etaplar oyuna aittir. Hızlı oyunun (açık giriş) tek etabı vardır; çok et
 | `logo_asset_id` | UUID | NULL; FK → `media_assets.id` ON DELETE RESTRICT; hazır modda kopya, açık girişte NULL |
 | `created_at`, `updated_at` | | |
 
-- Oyun başına en fazla 40 grup (hazır mod; etaplar arası yedekler için 20'nin iki katı), açık girişte 20 (21. katılım 409 `game_full`). Bir etapta ≤ 20 (`StageTeam`).
+- Oyun başına en fazla 40 grup (hazır mod), açık girişte 100 (101. katılım 409 `game_full`). Hazır gruplu bir etapta ≤ 40 (`StageTeam`).
 - Açık girişte UNIQUE(`game_id`, `name_key`) WHERE `name_key IS NOT NULL` — grup adı oyun içinde benzersizdir (karar S29; çakışma 409 `team_name_taken`). Ad 1–24 rune; satır sonu, kontrol ve biçim karakteri içeremez (400 `validation_failed`). Küfür filtresi yoktur; host grubu çıkarabilir (karar S28).
 - Grup kimliği üç ipucudur (DESIGN.md §3.1.4): **numara** = etaptaki `StageTeam.position + 1` (saklanmaz), **şekil** = `shape` + `fill`, **renk** = `color`. Aynı etabın `StageTeam` satırlarında aynı `color` ve aynı (`shape`, `fill`) iki kez bulunamaz; denetim etap satırı `FOR NO KEY UPDATE` ile kilitliyken yapılır (§3.7). Açık girişte kimlik bu kurala göre seçildiği için çakışma oluşmaz.
 - **Grup çıkarma (host, `DELETE /host/game/teams/:teamId`):** grubun hiç `Answer` ya da `ScoreEvent` kaydı yoksa (tipik olarak lobide) `GameTeam` silinir, cihazlarına `revoked` gider ve açık girişte ad yeniden kullanılabilir. Geçmişi varsa satır silinmez; güncel etapta `withdrawn` yapılır (§3.7) ve cihazları iptal edilir.
@@ -302,7 +302,7 @@ Etaplar oyuna aittir. Hızlı oyunun (açık giriş) tek etabı vardır; çok et
 
 - UNIQUE(`stage_id`, `team_id`); UNIQUE(`stage_id`, `position`).
 - Withdraw idempotenttir: zaten çekilmiş kayıtta ilk `withdrawn_at`/`withdraw_reason`/`withdrawn_by` korunur. Çekme bir `SessionTransition` yazmaz (host `last_transition` göstergesini etkilemesin); denetim izi bu sütunlardır.
-- Etap başına `active` + `advanced` + `eliminated` satır sayısı ≤ 20 (servis katmanında, etap satırı `FOR NO KEY UPDATE` ile kilitli kontrol edilir). Aynı kilit altında §3.6'daki renk ve şekil benzersizliği de denetlenir; `finalize` ilerleyen grupları sonraki etaba eklerken çakışma çıkarsa ekleme yapılır ve host uyarı gösterir (kimlik çakışması oyunu durdurmaz, numara yine ayırt eder); otomatik yeniden atama yapılmaz.
+- Hazır gruplu etapta `active` + `advanced` + `eliminated` satır sayısı ≤ 40 (servis katmanında, etap satırı `FOR NO KEY UPDATE` ile kilitli kontrol edilir). Aynı kilit altında §3.6'daki kimlik (renk, şekil, dolgu üçlüsü) benzersizliği de denetlenir; `finalize` ilerleyen grupları sonraki etaba eklerken çakışma çıkarsa ekleme yapılır ve host uyarı gösterir (kimlik çakışması oyunu durdurmaz, numara yine ayırt eder); otomatik yeniden atama yapılmaz.
 - Açık girişte katılan her grup tek etabın sonuna `entry = manual` ile eklenir.
 - Başlangıç puanı bu tabloda tutulmaz; `carry_in` puan olayıdır (§6.5). Tek gerçek kaynak puan olay log'udur.
 
@@ -992,7 +992,7 @@ Hız (cevap süresi) eşitlik bozucu **değildir**: host kaynaklı cevaplarda s�
 Olaylar veri taşımaz; istemci olay alınca kendi rolünün durum ucunu (`GET /…/state`) yeniden çeker. Gerekçe:
 - **Sızıntı:** Rol bazlı görünürlük (§5.1) tek yerde, durum ucunun DTO üreticisinde uygulanır. Veri taşıyan olaylar her olay türü × her rol için ikinci bir izdüşüm kodu gerektirir; bu, sızıntı hatası için ikinci bir yüzey açar ve L1 testinin kapsamını ikiye katlar.
 - **Toparlama:** Olay kaybı veya sıra karışıklığı veri tutarsızlığına yol açmaz; her çekme tam ve güncel durumu verir.
-- **Maliyet kabul edilebilir:** Bir oyunda en fazla ~20 grup × 5 cihaz + 5 display + 3 host ≈ 108 istemci. Bir soruda 20 cevap ≈ 20 olay; birleştirme (aşağıda) ile saniyede en fazla ~7 dalga × 108 istek, tek API için düşük yüktür. Gecikme: olay + bir HTTP turu; aynı sunucu içi ağda tipik olarak onlarca milisaniye, geri sayım `deadline_at` ile istemcide çizildiği için gecikmeden etkilenmez.
+- **Maliyet kabul edilebilir:** Açık girişte en fazla 100 grup; tipik büyük oyun 100 grup × 1–2 cihaz + display + host ≈ 100–200 istemci. Bir soruda 100 cevap; birleştirme (aşağıda) ile saniyede en fazla ~7 dalga × istemci sayısı kadar durum isteği. Yerel yük testi (2026-12-16, 100 grup, hepsi aynı anda cevap): cevap p95 108 ms, durum ucu p95 145 ms, hata yok; 20 grupta 18 ms / 32 ms. Gecikme: olay + bir HTTP turu; aynı sunucu içi ağda tipik olarak onlarca milisaniye, geri sayım `deadline_at` ile istemcide çizildiği için gecikmeden etkilenmez.
 
 ### 7.2 Uç noktalar
 
@@ -1050,7 +1050,7 @@ data: {"reason":"revoked"}
 - Başarı: `{"success": true, "data": …}`. Hata: `{"success": false, "error": "<kod>"}`. `error` alanı **kararlı, snake_case bir koddur**; frontend `errors.<kod>` çeviri anahtarıyla TR/EN metne çevirir. Beklenmeyen hatalar 500 + `internal_error`; ayrıntı yalnızca loga (`RespondInternal`, istek kimliğiyle). Zarf istisnaları: `/health*` (§8.13) ve başarılı CSV yanıtları (§8.12) zarfsızdır.
 - Doğrulama hataları 400 + `validation_failed` ya da daha özel bir kod (ör. `missing_default_locale`). Alan bazlı ayrıntı dönmez (karar S10); frontend aynı kuralları istemcide doğrular.
 - Her yanıtta `X-Request-ID` başlığı (istemci gönderdiyse ve UUID ise o, değilse yeni).
-- Kimlik başlığı: `Authorization: Bearer <token>`. Token türü önekle ayrılır: admin JWT (önek yok, üç parçalı), `shk_` host, `spk_` player, `sdk_` display. Yanlış türde token gerektiren uca gelen token 401 `wrong_token_type`.
+- Kimlik başlığı: `Authorization: Bearer <token>`. Token türü önekle ayrılır: admin JWT (önek yok, üç parçalı), `shk_` host, `spk_` player, `sdk_` display. Başka rolün token'ı 403 `forbidden` alır (kimlik geçerli, yetki yok); SSE istemcisi 401 ve 403'te yeniden bağlanmaz.
 - Gövde sınırı: yükleme uçları hariç 64 KiB; soru CSV içe aktarma ucunda 1 MiB + 64 KiB (aşarsa 413 `body_too_large`).
 - Ortak kodlar: 401 `unauthorized`, 403 `forbidden`, 404 `not_found`, 409 (aşağıda belirtilen kodlar), 413, 415, 422 `quiz_not_ready`, 429 `rate_limited` (+ `Retry-After`), 503 `stream_limit` / `db_unavailable`, 507 `storage_full` (yalnızca `POST /media`, E37).
 - Sayfalama: liste uçları `?limit=` (1–200, varsayılan 50) ve `?cursor=` (opak); yanıt `{items, next_cursor}`. Quiz ve oyun içi listeler (sorular, gruplar, etaplar) sayfalanmaz (üst sınırlar küçüktür).
@@ -1119,8 +1119,8 @@ Hazır gruplar (içerik, admin):
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
 | GET | `/competitions/:id/teams` | admin | → `[competition_team (+ join_code)]` (`position` sırasıyla) | 404 |
-| POST | `/competitions/:id/teams` | admin | `{name, color?, shape?, fill?, logo_asset_id?}` → competition_team (kod üretilir), 201; boş bırakılan `color`/`shape`/`fill` sıradaki boş kimlikle doldurulur (§3.6) | 409 `team_limit` (yarışmada en fazla 40), 409 `team_color_taken`, 409 `team_shape_taken`, 400 `asset_kind_mismatch` |
-| PATCH | `/competition-teams/:id` | admin | kısmi (`logo_asset_id: null` logoyu kaldırır) → competition_team; açık oyundaki kopyayı değiştirmez | 409 `team_color_taken`, 409 `team_shape_taken` |
+| POST | `/competitions/:id/teams` | admin | `{name, color?, shape?, fill?, logo_asset_id?}` → competition_team (kod üretilir), 201; boş bırakılan `color`/`shape`/`fill` sıradaki boş kimlikle doldurulur (§3.6) | 409 `team_limit` (yarışmada en fazla 40), 409 `team_identity_taken`, 400 `asset_kind_mismatch` |
+| PATCH | `/competition-teams/:id` | admin | kısmi (`logo_asset_id: null` logoyu kaldırır) → competition_team; açık oyundaki kopyayı değiştirmez | 409 `team_identity_taken` |
 | DELETE | `/competition-teams/:id` | admin | → `{}`; konumlar sıkıştırılır; açık oyundaki kopya etkilenmez (yalnız `competition_team_id` NULL olur, kodla giriş biter) | 404 |
 | PUT | `/competitions/:id/teams/order` | admin | `{team_ids}` (tam liste) → competition_teams | 400 `order_mismatch` |
 | POST | `/competition-teams/:id/rotate-code` | admin | → `{join_code}`; açık oyundaki kopyanın cihazları iptal (`revoked`) | 404 |
@@ -1373,12 +1373,12 @@ host token ──(Ekranı aç: display bileti, 5 dk, tek kullanım)──> displ
 - 6 rakam, `100000`–`999999` aralığında `crypto/rand` ile eşit dağılımlı üretilir (baştaki sıfır yok; okunurken karışmaz). Açık oyunlar arasında benzersizdir (kısmi benzersiz indeks; çakışmada yeniden üretilir). Oyun bitince silinir (NULL); PIN bir oyunun ömrüyle sınırlıdır.
 - PIN bir sır değil, odadaki herkese gösterilen bir "oda numarası"dır (display lobisi ve köşe kartı, §5.1). Doğru PIN'i bilmek yalnızca o oyuna **yeni bir grup olarak katılmayı** sağlar; mevcut bir grubun adına cevap vermeyi, soru/şık metnini (play'e hiç gitmez, K5) ya da doğru cevabı sağlamaz.
 - QR içeriği: `https://sorla.msheker.dev/play#p=<PIN>`; QR'dan gelen PIN de `POST /play/pin` ile doğrulanır.
-- **Kaba kuvvet koruması:** `POST /play/pin` ve PIN'li `POST /play/join` aynı başarısızlık sayacını paylaşır. IP başına (IPv6'da /64) dakikada 60 istek; 10 dakikada **50 başarısız** PIN denemesi → o IP'ye 10 dk boyunca PIN uçları 429 (`Retry-After`). Eşik grup kodundan cömerttir: PIN elle yazılır ve okul sınıfı tek NAT IP'sini paylaşır; 30 öğrencinin birer yazım hatası sınıfı kilitlememelidir. Sistem genelinde dakikada 300 başarısız PIN denemesi aşılırsa log'a `warn` yazılır (yalnız sayılar).
+- **Kaba kuvvet koruması:** `POST /play/pin` ve PIN'li `POST /play/join` aynı başarısızlık sayacını paylaşır. İstek sınırı IP başına (IPv6'da /64) `/play/pin` ve `/play/join` için ayrı kovadır: 300 isteklik ani yük, sonra saniyede 5 (100 grupluk açık oyunda okul ağının tüm cihazları tek IP'den PIN + katılım gönderir; bu kova yalnız sel korumasıdır). 10 dakikada **50 başarısız** PIN denemesi → o IP'ye 10 dk boyunca PIN uçları 429 (`Retry-After`). Eşik grup kodundan cömerttir: PIN elle yazılır ve okul sınıfı tek NAT IP'sini paylaşır; 30 öğrencinin birer yazım hatası sınıfı kilitlememelidir. Sistem genelinde dakikada 300 başarısız PIN denemesi aşılırsa log'a `warn` yazılır (yalnız sayılar).
 - **Maliyet:** tahmin olasılığı deneme başına `açık_oyun_sayısı / 900.000`. Tek IP en çok 300 başarısız deneme/saat yapar; tek açık oyun varken beklenen süre ≈ 1.500 saat, 10 açık oyunda ≈ 150 saat. Çok IP'li saldırganın başarısı yalnızca istenmeyen bir grup adının lobide belirmesidir: oyun en çok 20 grup alır, host grubu tek dokunuşla çıkarır (§3.6) ve çıkarılan grubun cihazı `revoked` alır.
 - **Ad yarışı:** aynı adla iki eşzamanlı katılımı kısmi benzersiz indeks çözer; kaybeden 409 `team_name_taken` alır.
 
 **Ortak:**
-- Grup kodu deneme sınırı (`/play/join` kodlu): IP başına dakikada 60 istek; IP başına 10 dakikada 20 **başarısız** deneme → o IP'ye 30 dk boyunca kodlu katılım 429. Sistem genelinde dakikada 500 başarısız deneme aşılırsa log'a `warn` yazılır.
+- Grup kodu deneme sınırı (`/play/join` kodlu): istek sınırı yukarıdaki `/play/join` kovasıdır; IP başına 10 dakikada 20 **başarısız** deneme → o IP'ye 30 dk boyunca kodlu katılım 429. Sistem genelinde dakikada 500 başarısız deneme aşılırsa log'a `warn` yazılır.
 - QR görselleri frontend'de üretilir (kütüphane önerisi §2.1; kesin seçim `search-first` ile).
 - Player token: 32 bayt, `spk_` öneki, `sessionStorage` anahtarı `sorla.session.play` (`{token, gameId}`). Hazır modda kapanınca grup kodu/QR ile yeniden girilir. Açık girişte sekme kapanırsa aynı adla yeniden girilemez (ad doludur); oyuncu farklı bir adla girer ya da host eski grubu çıkarır (karar S34).
 
@@ -1493,7 +1493,7 @@ Cross-Origin-Opener-Policy: same-origin
 | E11 | Player telefonu kilitleniyor / sekme arka plana gidiyor | Görünür olunca (`visibilitychange`) SSE yeniden kurulur ve durum çekilir; pencere hâlâ açıksa cevap verilebilir. |
 | E12 | API süre işlerken yeniden başlıyor | Başlangıç taraması (§4.5). Kesinti süresince gelen cevaplar bağlantı hatası alır; istemci aynı `request_id` ile yeniden dener, kabul edilip edilmeyeceği `received_at`'e göre belirlenir (yeniden deneme anı = yeni `received_at`). |
 | E13 | Veritabanı kısa süre erişilemez | Tüm uçlar 503 `db_unavailable`; zamanlayıcı kapanışı başarısız olursa 1 sn sonra yeniden dener; tembel kontrol de kapatır. |
-| E14 | Oyun sırasında yeni grup eklemek | Yalnızca oturum `lobby`, `revealed` ya da `scoreboard`'dayken: hazır modda host `POST /host/game/teams` ya da `PUT /host/game/stages/:id/teams` (ekleme yönü); açık girişte oyuncu kendisi katılır (E44). Yeni grup 0 puanla başlar (taşıma yok); kaçırdığı sorular için puan yoktur. Host gerekirse `manual` puan verir. Etap 20 grup sınırı geçerli. |
+| E14 | Oyun sırasında yeni grup eklemek | Yalnızca oturum `lobby`, `revealed` ya da `scoreboard`'dayken: hazır modda host `POST /host/game/teams` ya da `PUT /host/game/stages/:id/teams` (ekleme yönü); açık girişte oyuncu kendisi katılır (E44). Yeni grup 0 puanla başlar (taşıma yok); kaçırdığı sorular için puan yoktur. Host gerekirse `manual` puan verir. Etap grup sınırı (hazır modda 40, açık girişte 100) geçerli. |
 | E15 | Oyun sırasında grubu çıkarmak | Host `DELETE /host/game/teams/:teamId` ya da `withdraw`. Geçmişi olan grubun satırı silinmez; puan olayları kalır ama sıralamaya ve ilerlemeye girmez. Grubun cihazlarının cevap verme yetkisi biter (`revoked`; çekilmiş grupta 403 `team_not_in_stage`); play ekranı "Grubunuz oyundan çıkarıldı" gösterir. `answering` sırasında çekilirse o sorudaki cevabı da puanlanmaz. Geri alma: yok (karar S19). |
 | E16 | Etapta aktif grup 2'nin altına düşüyor | Oyun devam eder (tek grupla da oynanabilir); host arayüzü uyarı gösterir. Oturum açarken ≥ 2 şartı aranır. |
 | E17 | Hiç cevap gelmeden reveal | Normal; puan olayı yazılmaz. |

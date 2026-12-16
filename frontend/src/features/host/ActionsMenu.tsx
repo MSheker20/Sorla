@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next'
 
 import type { HostState } from '@/api/types'
 
-import { RemoveTeamDialog, StageTeamsDialog, WithdrawDialog } from './TeamDialogs'
+import { DevicesDialog, RemoveTeamDialog, StageTeamsDialog, WithdrawDialog } from './TeamDialogs'
 import { btnSecondary } from './ui'
 
-const ITEMS = ['stage_teams', 'withdraw', 'remove_team'] as const
+const ITEMS = ['stage_teams', 'withdraw', 'devices', 'remove_team'] as const
 type Item = (typeof ITEMS)[number]
 
 interface ActionsMenuProps {
@@ -125,6 +125,7 @@ export function ActionsMenu({ state, locales, connected, disabled }: ActionsMenu
       )}
       {dialog === 'stage_teams' && <StageTeamsDialog state={state} locales={locales} onClose={closeDialog} />}
       {dialog === 'withdraw' && <WithdrawDialog state={state} locales={locales} onClose={closeDialog} />}
+      {dialog === 'devices' && <DevicesDialog state={state} locales={locales} onClose={closeDialog} />}
       {dialog === 'remove_team' && <RemoveTeamDialog state={state} locales={locales} onClose={closeDialog} />}
     </div>
   )

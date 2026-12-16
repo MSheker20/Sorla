@@ -203,6 +203,15 @@ describe('startSse', () => {
     expect(onRevoked).toHaveBeenCalledWith('unauthorized')
     expect(getToken('play')).toBeNull()
   })
+
+  it('403 (başka rolün belirteci) de kalıcıdır: yeniden bağlanmaz', async () => {
+    const onRevoked = vi.fn()
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response('{}', { status: 403 }))
+    startSse({ role: 'play', onChanged: vi.fn(), onRevoked, fetchImpl })
+    await flush()
+    expect(onRevoked).toHaveBeenCalledWith('forbidden')
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+  })
 })
 
 /** Abort gelince hata veren, açık kalan gövde; `push` ile parça eklenir. */

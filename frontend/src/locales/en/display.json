@@ -21,7 +21,10 @@
     "connected_one": "{{connected}} / {{count}} team connected",
     "connected_other": "{{connected}} / {{count}} teams connected",
     "qr_label": "QR code for the join page",
-    "pin_label": "Game PIN"
+    "pin_label": "Game PIN",
+    "recent": "Latest to join",
+    "waiting_one": "Waiting: {{count}} team",
+    "waiting_other": "Waiting: {{count}} teams"
   },
   "state": {
     "ready": "Ready",
@@ -65,7 +68,11 @@
     "next_up": "Up next: Question {{next}} / {{total}}",
     "stage_done": "This stage's questions are complete",
     "advanced_title": "Advancing teams",
-    "out_title": "Eliminated teams"
+    "out_title": "Eliminated teams",
+    "more_above_one": "↑ top {{count}} team above",
+    "more_above_other": "↑ top {{count}} teams above",
+    "more_below_one": "+{{count}} more team · your rank is on your phone",
+    "more_below_other": "+{{count}} more teams · your rank is on your phone"
   },
   "audio": {
     "unlock": "Enable sound"
@@ -103,7 +110,9 @@
     "rest": "Other places",
     "over": "Competition complete",
     "winner_one": "Winner: {{names}}",
-    "winner_other": "Winners: {{names}}"
+    "winner_other": "Winners: {{names}}",
+    "more_one": "+{{count}} more",
+    "more_other": "+{{count}} more"
   },
   "start": {
     "label": "Start presentation",

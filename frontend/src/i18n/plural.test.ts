@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import { createI18n, loadStudioNamespace, resources } from '@/i18n'
+import { displayResources } from '@/i18n/display'
+import { hostResources } from '@/i18n/host'
 import { studioResources } from '@/i18n/studio'
 
 const all = {
-  tr: { ...resources.tr, studio: studioResources.tr },
-  en: { ...resources.en, studio: studioResources.en },
+  tr: { ...resources.tr, studio: studioResources.tr, host: hostResources.tr, display: displayResources.tr },
+  en: { ...resources.en, studio: studioResources.en, host: hostResources.en, display: displayResources.en },
 } as const
 
 function flatten(value: unknown, prefix = ''): Array<[string, string]> {

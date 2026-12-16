@@ -1,7 +1,7 @@
 import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { errorText } from './errorText'
+import { errorText } from '@/lib/errorText'
 import type { Blocked } from './useOpenDisplay'
 import { clockText, useSecondsLeft } from './useSecondsLeft'
 import { btnSecondary } from './ui'

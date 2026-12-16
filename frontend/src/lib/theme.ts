@@ -23,8 +23,8 @@ export const THEME_COLOR_TOKENS = {
   accent: '--c-accent-2',
 } as const
 
-type ColorKey = keyof typeof THEME_COLOR_TOKENS
-const COLOR_KEYS = Object.keys(THEME_COLOR_TOKENS) as ColorKey[]
+export type ColorKey = keyof typeof THEME_COLOR_TOKENS
+export const COLOR_KEYS = Object.keys(THEME_COLOR_TOKENS) as ColorKey[]
 
 /** `font_family` allowlist'i: anahtar → `--f-sans` değeri (null = yerleşik ikili, değişken yazılmaz). */
 const SYSTEM_UI_STACK = 'system-ui, sans-serif'
@@ -84,6 +84,11 @@ export function safeAssetUrl(raw: unknown): string | null {
   // `%2e%2e` gibi kodlanmış gezinme tarayıcıda `..` olarak çözülür: kodlanmış nokta/eğik çizgi/ters eğik çizgi reddedilir.
   if (path.startsWith('//') || path.includes('..') || /%(2e|2f|5c)/i.test(path)) return null
   return SAFE_URL_PATH.test(path) ? path : null
+}
+
+/** Temanın doğrulanmış arka plan görseli URL'si (yoksa null); yalnız display lobi ve finalinde kullanılır. */
+export function themeBackgroundUrl(theme: Theme | null | undefined): string | null {
+  return safeAssetUrl(theme?.assets.background_image)
 }
 
 /** Temanın doğrulanmış logo URL'si (yoksa null). */

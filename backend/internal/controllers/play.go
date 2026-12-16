@@ -27,6 +27,10 @@ const (
 	pinBlockDuration = 10 * time.Minute
 	pinGlobalWindow  = time.Minute
 	pinGlobalWarnAt  = 301 // PC: dakikada 300 hatanın "üstü"; limiter `>=` ile sayar
+
+	// IP başına /play/pin ve /play/join kovaları (ayrı): 300 isteklik ani katılım, sonra saniyede 5.
+	joinRate  = 5
+	joinBurst = 300
 )
 
 type playController struct {
@@ -37,11 +41,13 @@ type playController struct {
 func registerPlay(api *gin.RouterGroup, reg *registrar, d Deps, st *stateBuilder) {
 	p := &playController{d: d, st: st}
 	g := api.Group("/play")
-	// IP başına dakikada 60 istek; başarısız deneme engeli handler'da.
+	// Okul ağında tüm telefonlar tek dış IP'den gelir: 100 grupluk açık oyunda her cihaz bir PIN ve bir
+	// katılım isteği atar. Bu kovalar yalnız sel korumasıdır; PIN/kod tahminini başarısızlık engeli
+	// (handler'da, failGuard) sınırlar.
 	reg.add(g, http.MethodPost, "/pin", AuthPublic, middleware.NoStore(),
-		middleware.RateLimit(d.Limiter, middleware.ByIP("join"), 1, 60), p.pin)
+		middleware.RateLimit(d.Limiter, middleware.ByIP("pin"), joinRate, joinBurst), p.pin)
 	reg.add(g, http.MethodPost, "/join", AuthPublic, middleware.NoStore(),
-		middleware.RateLimit(d.Limiter, middleware.ByIP("join"), 1, 60), p.join)
+		middleware.RateLimit(d.Limiter, middleware.ByIP("join"), joinRate, joinBurst), p.join)
 
 	auth := g.Group("", middleware.NoStore(), middleware.RequirePlayer(d.Access))
 	reg.add(auth, http.MethodGet, "/state", AuthPlayer,

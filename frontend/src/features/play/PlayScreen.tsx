@@ -1,7 +1,7 @@
 import type { JSX, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { clearSession } from '@/api/session'
+import { playLeave } from '@/api/client'
 import type { PlayState } from '@/api/types'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { LiveAnnouncer } from '@/components/LiveAnnouncer'
@@ -9,7 +9,7 @@ import { TeamBadge } from '@/components/team/TeamBadge'
 import { TeamMark } from '@/components/team/TeamMark'
 import { themeLogoUrl } from '@/lib/theme'
 
-import { usePlayAnnouncement } from './announce'
+import { QUESTION_STATUSES, usePlayAnnouncement } from './announce'
 import { QuestionPanel } from './QuestionPanel'
 import { findOwnRow } from './own'
 import { RankCard, StandingsList } from './Standings'
@@ -22,7 +22,6 @@ interface PlayScreenProps {
   receivedAt: number
 }
 
-const QUESTION_STATUSES = new Set(['question_shown', 'answering', 'paused', 'locked', 'revealed'])
 
 /** Görsel mesaj; canlı bölge değildir (konuşmayı tek bölge olan LiveAnnouncer yapar). */
 function Message({ title, children }: { title: string; children?: ReactNode }): JSX.Element {
@@ -45,7 +44,8 @@ function LeaveButton(): JSX.Element {
       className="min-h-[3.5rem] rounded-2 border-ink bg-accent px-4 text-lg font-bold text-on-accent shadow-(--shadow-stamp) active:translate-x-0.5 active:translate-y-0.5 active:shadow-(--shadow-press)"
       style={{ borderWidth: 'var(--bw-3)' }}
       onClick={() => {
-        clearSession('play')
+        // Sunucuda cihaz belirteci iptal edilir; ağ hatasında da yerel oturum kapanır (playLeave finally).
+        void playLeave().catch(() => undefined)
       }}
     >
       {t('leave')}
@@ -115,7 +115,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
   } else if (status === 'scoreboard') {
     body = (
       <>
-        <Message title={t('waiting.lobby')} />
+        <Message title={t('waiting.scoreboard')} />
         <RankCard state={state} />
         <StandingsList state={state} />
       </>

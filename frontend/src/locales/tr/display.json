@@ -21,7 +21,10 @@
     "connected_one": "{{connected}} / {{count}} grup bağlandı",
     "connected_other": "{{connected}} / {{count}} grup bağlandı",
     "qr_label": "Katılım sayfası için QR kodu",
-    "pin_label": "Oyun PIN'i"
+    "pin_label": "Oyun PIN'i",
+    "recent": "Son katılanlar",
+    "waiting_one": "Bekleyen: {{count}} grup",
+    "waiting_other": "Bekleyen: {{count}} grup"
   },
   "state": {
     "ready": "Hazır",
@@ -65,7 +68,11 @@
     "next_up": "Sıradaki: Soru {{next}} / {{total}}",
     "stage_done": "Bu etabın soruları tamamlandı",
     "advanced_title": "Geçen gruplar",
-    "out_title": "Elenen gruplar"
+    "out_title": "Elenen gruplar",
+    "more_above_one": "↑ ilk {{count}} grup yukarıda",
+    "more_above_other": "↑ ilk {{count}} grup yukarıda",
+    "more_below_one": "+{{count}} grup daha · sıranız telefonunuzda",
+    "more_below_other": "+{{count}} grup daha · sıranız telefonunuzda"
   },
   "audio": {
     "unlock": "Sesi aç"
@@ -103,7 +110,9 @@
     "rest": "Diğer sıralar",
     "over": "Yarışma tamamlandı",
     "winner_one": "Birinci: {{names}}",
-    "winner_other": "Birinciler: {{names}}"
+    "winner_other": "Birinciler: {{names}}",
+    "more_one": "+{{count}} grup",
+    "more_other": "+{{count}} grup"
   },
   "start": {
     "label": "Sunumu başlat",

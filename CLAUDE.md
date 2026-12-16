@@ -22,7 +22,7 @@ Kaynak dokümanlar (**tamamını okuma**; işe gereken bölümü başlıkla bul,
 
 ## Karar özeti
 - **Quiz ≠ Oyun.** Quiz içeriktir (sorular, medya, tema, varsayılanlar, opsiyonel hazır gruplar); hiç bitmez, her zaman düzenlenir. Her "Oyna" yeni bir **oyun** (`Game`) açar; sorular oyuna **anlık kopya** olarak dondurulur. Oturum, cevap, puan ve sonuçlar oyuna aittir.
-- Katılım modu oyun açılırken seçilir: **açık giriş** (`open`: oyun PIN'i/QR + grup adı, tek tur) veya **hazır gruplar** (`teams`: grup kartı kodu/QR; opsiyonel çok etaplı eleme, etap başına ilk X grup ve puan taşıma ayarı). Grup sayısı 2–20.
+- Katılım modu oyun açılırken seçilir: **açık giriş** (`open`: oyun PIN'i/QR + grup adı, tek tur) veya **hazır gruplar** (`teams`: grup kartı kodu/QR; opsiyonel çok etaplı eleme, etap başına ilk X grup ve puan taşıma ayarı). Grup sayısı: açık girişte 2–100, hazır gruplarda etap başına 2–40 (oyun ve yarışma başına 40). Grup kimliği (renk, şekil, dolgu) üçlüsüyle benzersizdir.
 - Soru tipi şimdilik **çoktan seçmeli**; soruya ve şıklara **ses** eklenebilir. Tip yapısı genişletilebilir tutulur.
 - Puanlama: doğru cevap = sabit puan. Puan kuralları eklenti arayüzüyle yazılır (eksi puan, hız bonusu sonra).
 - Cevap modu (quiz/etap/soru bazında): `players` | `host` | `both`. Yarışmacı ekranını yönetici kapatabilir. Opsiyonel; varsayılanı yönetici belirler.

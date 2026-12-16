@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
+import { formatJoinCode } from '@/lib/joinCode'
+
 import { NAMESPACES, resources } from '@/i18n'
 
 import {
-  formatJoinCode,
   formatSeconds,
   parseSeconds,
   parseYouTubeId,
@@ -36,7 +37,14 @@ describe('suggestIdentity (PC §3.6)', () => {
     expect(suggestIdentity(0)).toEqual({ color: 'team-1', shape: 'circle', fill: 'solid' })
     expect(suggestIdentity(9)).toEqual({ color: 'team-10', shape: 'half_disc', fill: 'solid' })
     expect(suggestIdentity(10)).toEqual({ color: 'team-11', shape: 'circle', fill: 'ring' })
-    expect(suggestIdentity(20)).toEqual({ color: 'team-1', shape: 'circle', fill: 'solid' })
+  })
+
+  it('20’den sonra renk tekrar eder, şekil kayar; 400 kimlik tekrarsız (sunucu identityAt ile aynı)', () => {
+    expect(suggestIdentity(20)).toEqual({ color: 'team-1', shape: 'square', fill: 'solid' })
+    expect(suggestIdentity(39)).toEqual({ color: 'team-20', shape: 'circle', fill: 'solid' })
+    const keys = new Set(Array.from({ length: 400 }, (_, i) => Object.values(suggestIdentity(i)).join('/')))
+    expect(keys.size).toBe(400)
+    expect(suggestIdentity(400)).toEqual(suggestIdentity(0))
   })
 })
 
@@ -131,8 +139,7 @@ describe('hata kodu çevirileri (PC §8.4–8.5)', () => {
     'session_open',
     'confirmation_mismatch',
     'team_limit',
-    'team_color_taken',
-    'team_shape_taken',
+    'team_identity_taken',
     'question_limit',
     'correct_option_required',
     'option_count',

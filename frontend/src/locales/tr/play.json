@@ -26,7 +26,8 @@
   "waiting": {
     "lobby": "Soru bekleniyor",
     "no_session": "Oturum bekleniyor",
-    "slide": "Ekrana bakın"
+    "slide": "Ekrana bakın",
+    "scoreboard": "Puan durumu"
   },
   "chip": {
     "not_started": "Süre başlamadı",
@@ -115,5 +116,7 @@
     "watching": "Eşitlik turu {{round}}: bu turda izliyorsunuz",
     "watching_hint": "Yalnız eşit kalan gruplar cevap verir. Soruyu ekrandan takip edin.",
     "round": "Eşitlik turu {{round}}"
-  }
+  },
+  "load_error": "Bağlanılamadı",
+  "load_error_hint": "Birkaç saniyede bir yeniden deneniyor; sayfayı kapatmayın."
 }

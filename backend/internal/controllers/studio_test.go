@@ -373,19 +373,22 @@ func (s *studioEnv) openPINGame() string {
 	return s.openGame(qid, obj{})["game"].(obj)["pin"].(string)
 }
 
-// PC §9.4: PIN uçlarında IP başına dakikada 60 istek (PIN + katılım ortak kova); 10 dakikada 50
-// başarısız denemede 10 dakika kilit, süre bitince doğru PIN yeniden kabul edilir.
+// PC §9.4: /play/pin ve /play/join IP başına ayrı kovadır (joinBurst istek, sonra saniyede joinRate);
+// 10 dakikada 50 başarısız denemede 10 dakika kilit, süre bitince doğru PIN yeniden kabul edilir.
 func TestPINRequestLimitAndLockExpiry(t *testing.T) {
+	const joinBurst = 300 // play.go joinBurst
 	now := time.Now()
 	s := newStudioEnvAt(t, func() time.Time { return now })
 	pin := s.openPINGame()
 
-	for i := 0; i < 60; i++ {
+	for i := 0; i < joinBurst; i++ {
 		data(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": pin}), http.StatusOK)
 	}
-	rec := s.call(http.MethodPost, "/play/join", "", obj{"pin": pin, "team_name": "A"})
+	rec := s.call(http.MethodPost, "/play/pin", "", obj{"pin": pin})
 	errCode(t, rec, http.StatusTooManyRequests, "rate_limited")
 	assert.NotEmpty(t, rec.Header().Get("Retry-After"))
+	// Katılım kendi kovasındadır: dolu PIN kovası okul ağındaki katılımı kesmez.
+	data(t, s.call(http.MethodPost, "/play/join", "", obj{"pin": pin, "team_name": "Z"}), http.StatusCreated)
 	now = now.Add(time.Minute)
 	data(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": pin}), http.StatusOK)
 
@@ -401,7 +404,7 @@ func TestPINRequestLimitAndLockExpiry(t *testing.T) {
 }
 
 // PC §9.4: sistem genelinde dakikada 300 başarısız PIN denemesi aşılınca warn logu (yalnız sayılar).
-// Denemeler 7 IP'ye dağılır; hiçbiri IP sınırına (60 istek, 50 hata) takılmaz.
+// Denemeler 7 IP'ye dağılır; hiçbiri IP sınırına (joinBurst istek, 50 hata) takılmaz.
 func TestPINGlobalFailureWarnLog(t *testing.T) {
 	buf := &syncBuffer{}
 	prev := slog.Default()

@@ -10,14 +10,3 @@ export function checkImportFile(file: { name: string; size: number }): FileProbl
   if (file.size > IMPORT_MAX_BYTES) return 'size'
   return null
 }
-
-/** Parola sınırları (PC §8.2): 10–128 karakter ve en çok 72 bayt (bcrypt). */
-export type PasswordProblem = 'short' | 'long' | 'bytes' | null
-
-export function checkPassword(pw: string): PasswordProblem {
-  const chars = Array.from(pw).length
-  if (chars < 10) return 'short'
-  if (chars > 128) return 'long'
-  if (new TextEncoder().encode(pw).length > 72) return 'bytes'
-  return null
-}

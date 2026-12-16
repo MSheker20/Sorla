@@ -7,7 +7,6 @@ import type {
   AdminTokenResponse,
   AdminUser,
   Game,
-  GameDetail,
   GameListItem,
   GameResults,
   HostSessionCreated,
@@ -120,10 +119,6 @@ export function getReadiness(id: string): Promise<ReadinessReport> {
   return apiRequest<ReadinessReport>(`/quizzes/${enc(id)}/readiness`, { auth: 'admin' })
 }
 
-export function getScoringRules(): Promise<string[]> {
-  return apiRequest<string[]>('/scoring-rules', { auth: 'admin' })
-}
-
 // ---- Oyun (PC §8.3) ----
 
 export function listGames(quizId: string): Promise<GameListItem[]> {
@@ -133,10 +128,6 @@ export function listGames(quizId: string): Promise<GameListItem[]> {
 /** `host_token` yalnız ilk yanıtta döner; çağıran onu host oturumuna yazar, başka yere yazmaz. */
 export function openGame(quizId: string, input: OpenGameInput): Promise<OpenGameResult> {
   return apiRequest<OpenGameResult>(`/quizzes/${enc(quizId)}/games`, { method: 'POST', auth: 'admin', body: input })
-}
-
-export function getGame(gameId: string): Promise<GameDetail> {
-  return apiRequest<GameDetail>(`/games/${enc(gameId)}`, { auth: 'admin' })
 }
 
 /**
@@ -167,10 +158,6 @@ export function revokeHostSession(gameId: string, hostSessionId: string): Promis
 
 export function finishGame(gameId: string): Promise<Game> {
   return apiRequest<Game>(`/games/${enc(gameId)}/finish`, { method: 'POST', auth: 'admin' })
-}
-
-export function abortSession(gameId: string): Promise<Empty> {
-  return apiRequest<Empty>(`/games/${enc(gameId)}/sessions/current/abort`, { method: 'POST', auth: 'admin', body: { confirm: 'ABORT' } })
 }
 
 export function deleteGame(gameId: string): Promise<Empty> {

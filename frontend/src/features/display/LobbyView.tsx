@@ -16,6 +16,10 @@ interface LobbyViewProps {
   stage?: StageInfo | null
 }
 
+/** Adıyla listelenen en çok grup; fazlası pul ızgarası (DESIGN §5.1.1). */
+const LOBBY_LIST_MAX = 20
+const LOBBY_RECENT = 6
+
 /** Etap girişi ve lobi (prototip DisplayLobby): solda katılım adresi, PIN ve QR; sağda grup paneli (DESIGN §5.1.1). */
 export function LobbyView({ state, empty, stage = null }: LobbyViewProps): JSX.Element {
   const { t } = useTranslation('display')
@@ -29,8 +33,17 @@ export function LobbyView({ state, empty, stage = null }: LobbyViewProps): JSX.E
   const joinUrl = state.join?.url ?? `${window.location.origin}/play`
   // Tek etaplı oyunda (açık giriş hep tektir) etap satırları anlamsızdır: gösterilmez.
   const multiStage = stage !== null && stage.stageCount > 1
-  // Çok grupta panel iki sütuna geçer: 20 grup 1080p'de taşmaz.
+  // Çok grupta panel iki sütuna geçer: 20 grup 1080p'de taşmaz. Fazlasında adlar sığmaz: pul ızgarası ve
+  // altında adlar: açık girişte son katılanlar (numara = katılım sırası), hazır gruplarda henüz bağlanmayanlar.
   const dense = teams.length > 8
+  const grid = teams.length > LOBBY_LIST_MAX
+  const waitingMode = pin === null
+  const named = !grid
+    ? []
+    : waitingMode
+      ? teams.filter((team) => team.connected !== true).slice(0, LOBBY_RECENT)
+      : teams.slice(-LOBBY_RECENT).reverse()
+  const waitingCount = teams.length - connected
 
   return (
     <section className="flex min-h-0 flex-1 gap-[4rem]" aria-labelledby="lobby-title">
@@ -85,26 +98,60 @@ export function LobbyView({ state, empty, stage = null }: LobbyViewProps): JSX.E
             {t('lobby.slots')}
             <span className="font-mono tabular-nums">{teams.length}</span>
           </h2>
-          <ul className={`grid list-none gap-x-6 gap-y-4 p-0 ${dense ? 'grid-cols-2' : ''}`} aria-label={t('lobby.slots')}>
-            {teams.map((team) => {
-              const on = team.connected === true
-              return (
-                <li
-                  key={`${team.id}-${String(on)}`}
-                  data-connected={on ? 'true' : 'false'}
-                  className={`flex min-w-0 items-center gap-4 ${on ? (reduced ? '' : 'd-stamp') : ''}`}
-                >
-                  {/* Bekleyen grup: işaret soluk, ad okunur kalır (metne opaklık verilmez; WCAG 1.4.3 kontrastı). */}
-                  <span className={`shrink-0 ${on ? '' : 'opacity-40'}`}>
-                    <TeamMark team={team} size={dense ? '2.25rem' : '3rem'} />
-                  </span>
-                  <span className={`min-w-0 truncate font-bold ${on ? '' : 'text-ink-muted'} ${dense ? 'text-[2rem]' : 'text-d-meta'}`}>
-                    {team.name.text}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
+          {grid ? (
+            <>
+              <ul data-testid="lobby-grid" className="flex list-none flex-wrap gap-2 p-0" aria-label={t('lobby.slots')}>
+                {teams.map((team) => {
+                  const on = team.connected === true
+                  return (
+                    <li
+                      key={`${team.id}-${String(on)}`}
+                      data-connected={on ? 'true' : 'false'}
+                      className={on ? (reduced ? '' : 'd-stamp') : 'opacity-40'}
+                    >
+                      <TeamMark team={team} size="2.25rem" label={team.name.text} />
+                    </li>
+                  )
+                })}
+              </ul>
+              {named.length > 0 && (
+                <div>
+                  <h3 className="font-mono text-d-meta text-ink-muted">
+                    {waitingMode ? t('lobby.waiting', { count: waitingCount }) : t('lobby.recent')}
+                  </h3>
+                  <ul className="grid list-none grid-cols-2 gap-x-6 gap-y-2 p-0">
+                    {named.map((team) => (
+                      <li key={team.id} className="flex min-w-0 items-center gap-3">
+                        <TeamMark team={team} size="2.25rem" />
+                        <span className="min-w-0 truncate text-[2rem] font-bold">{team.name.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </>
+          ) : (
+            <ul className={`grid list-none gap-x-6 gap-y-4 p-0 ${dense ? 'grid-cols-2' : ''}`} aria-label={t('lobby.slots')}>
+              {teams.map((team) => {
+                const on = team.connected === true
+                return (
+                  <li
+                    key={`${team.id}-${String(on)}`}
+                    data-connected={on ? 'true' : 'false'}
+                    className={`flex min-w-0 items-center gap-4 ${on ? (reduced ? '' : 'd-stamp') : ''}`}
+                  >
+                    {/* Bekleyen grup: işaret soluk, ad okunur kalır (metne opaklık verilmez; WCAG 1.4.3 kontrastı). */}
+                    <span className={`shrink-0 ${on ? '' : 'opacity-40'}`}>
+                      <TeamMark team={team} size={dense ? '2.25rem' : '3rem'} />
+                    </span>
+                    <span className={`min-w-0 truncate font-bold ${on ? '' : 'text-ink-muted'} ${dense ? 'text-[2rem]' : 'text-d-meta'}`}>
+                      {team.name.text}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
           <p className="font-mono text-d-meta font-semibold tabular-nums">{t('lobby.connected', { connected, count: teams.length })}</p>
         </aside>
       )}

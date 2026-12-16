@@ -5,7 +5,9 @@ import type { HostTeamCard } from '@/api/types'
 import { TeamMark } from '@/components/team/TeamMark'
 import { QrCode } from '@/features/display/QrCode'
 
-import { cardName, formatJoinCode, joinUrl } from './cardsLogic'
+import { formatJoinCode } from '@/lib/joinCode'
+
+import { cardName, joinUrl } from './cardsLogic'
 
 /** A7 yatay kart (105×74 mm): iki kart bir A6 sayfaya sığar. Talimat TR ve EN birlikte. */
 export function TeamCard({ card, origin }: { card: HostTeamCard; origin: string }): JSX.Element {

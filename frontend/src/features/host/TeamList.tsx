@@ -16,7 +16,8 @@ import { canEditAnswers, isInteractiveTarget, isPlainKey, optionLabelOfKey, pick
 import type { HostRunner } from './useHostRunner'
 import { btnSecondary } from './ui'
 
-const MAX_TEAMS = 20
+/** Açık giriş grup sınırı (PC §3.7; sunucuda maxOpenTeams). */
+const MAX_OPEN_TEAMS = 100
 
 interface TeamListProps {
   state: HostState
@@ -190,7 +191,7 @@ export function TeamList({ state, locales, runner, connected }: TeamListProps): 
         </p>
       )}
       {removable && (
-        <p className="font-mono text-sm text-ink-muted">{t('teams.count', { count: state.teams.length, max: MAX_TEAMS })}</p>
+        <p className="font-mono text-sm text-ink-muted">{t('teams.count', { count: state.teams.length, max: MAX_OPEN_TEAMS })}</p>
       )}
       {editable && question.answer_mode !== 'players' && (
         <p className="text-sm text-ink-muted max-lg:hidden">{t('teams.select_hint')}</p>

@@ -301,7 +301,8 @@
     "label": "Actions",
     "stage_teams": "Stage teams…",
     "withdraw": "Withdraw team from stage…",
-    "remove_team": "Remove team from game…"
+    "remove_team": "Remove team from game…",
+    "devices": "Team devices…"
   },
   "stage_teams": {
     "title": "Stage teams",
@@ -336,5 +337,16 @@
     "next": "Up next: slide",
     "image": "Image",
     "video": "Video"
+  },
+  "devices": {
+    "title": "Team devices",
+    "team": "Team",
+    "loading": "Loading devices…",
+    "empty": "No devices are connected for this team.",
+    "unnamed": "Device {{n}}",
+    "last_seen": "Last seen {{time}}",
+    "remove": "Remove",
+    "remove_yes": "Yes, remove",
+    "remove_confirm": "Remove this device from the team? The phone returns to the join screen and can rejoin with the card code."
   }
 }

@@ -149,6 +149,24 @@ export function cutInfo(sorted: readonly DisplayTeam[], advance: number | null, 
   return { above: advance, tie: null }
 }
 
+/** Projeksiyonda okunur sığan en çok satır (2 sütun × 10; DESIGN §5.1.6). */
+export const BOARD_MAX_ROWS = 20
+
+/**
+ * Tabloda gösterilecek [start, end) aralığı. `max`'a kadar herkes görünür; fazlasında ilk `max` sıra,
+ * kesme çizgisi (ya da eşit blok) bu aralığın dışında kalıyorsa kesmenin çevresi gösterilir.
+ */
+export function boardWindow(count: number, cut: CutInfo | null, max = BOARD_MAX_ROWS): { start: number; end: number } {
+  if (count <= max) return { start: 0, end: count }
+  if (cut === null) return { start: 0, end: max }
+  const lo = cut.tie?.start ?? cut.above
+  const hi = cut.tie?.end ?? cut.above + 1 // çizginin altında en az bir satır kalsın
+  if (hi <= max) return { start: 0, end: max }
+  const center = hi - lo >= max ? lo + max / 2 : Math.floor((lo + hi) / 2)
+  const start = Math.min(Math.max(0, center - max / 2), count - max)
+  return { start, end: start + max }
+}
+
 /** Display'in o an gösterdiği geçiş ekranı (istemci türetmesi; yeni sunucu durumu yoktur, PC §4). */
 export type DisplayScreen = 'idle' | 'stage_intro' | 'question' | 'reveal' | 'between' | 'stage_results' | 'stage_end' | 'final'
 

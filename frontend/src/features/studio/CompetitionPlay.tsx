@@ -14,7 +14,7 @@ import { handOffToHost } from './studioApi'
 import { resolveText } from './studioLogic'
 import { btnPrimary, btnSecondary, errorCls, helpCls } from './ui'
 
-const MAX_TEAMS_PER_STAGE = 20
+const MAX_TEAMS_PER_STAGE = 40
 
 /** "Oyna" / "Devam": yarışma oyununu açar ya da açık oyunun host paneline gider (DESIGN §5.4 Yarışmalar). */
 export function CompetitionPlay({ competition: c }: { competition: Competition }): JSX.Element {

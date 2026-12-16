@@ -530,6 +530,13 @@ export interface DisplayTicket {
   expires_at: Timestamp
 }
 
+/** GET /host/game/teams/:teamId/devices (PC §8.4): grubun etkin cihazları. */
+export interface TeamDevice {
+  id: Uuid
+  label: string | null
+  last_seen_at: Timestamp
+}
+
 export interface HostDeviceInfo extends HostDevice {
   last_seen_at: Timestamp
 }
@@ -813,31 +820,6 @@ export interface OpenGameResult {
   game: Game
   host_token: string | null
   host_expires_at: Timestamp
-}
-
-export interface GameStageInfo {
-  id: Uuid
-  position: number
-  title: LocalizedText
-  status: string
-  advance_count: number | null
-  carry_points: boolean
-  question_count: number
-}
-
-/** GET /games/:id (PC §8.3). */
-export interface GameDetail {
-  id: Uuid
-  quiz_id: Uuid
-  join_mode: JoinMode
-  status: GameStatus
-  pin: string | null
-  title: LocalizedText
-  stages: GameStageInfo[]
-  team_count: number
-  started_at: Timestamp
-  finished_at: Timestamp | null
-  open_session_id: Uuid | null
 }
 
 export interface HostSessionCreated {

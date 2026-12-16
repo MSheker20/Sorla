@@ -1,12 +1,11 @@
-import { THEME_COLOR_TOKENS, isHexColor, parseThemeColors, relativeLuminance } from '@/lib/theme'
+import { COLOR_KEYS, isHexColor, parseThemeColors, relativeLuminance, type ColorKey } from '@/lib/theme'
 
 /**
  * Tema kontrast raporu ve "öneri düzelt" hesabı (DESIGN §4.3). Yalnız istemcide çalışır; sunucu
  * yalnız S1–S3'ü doğrular ve renk düzeltmez. Hex doğrulaması/ayrıştırması `lib/theme` ile ortaktır.
  */
 
-export type ColorKey = keyof typeof THEME_COLOR_TOKENS
-export const COLOR_KEYS = Object.keys(THEME_COLOR_TOKENS) as ColorKey[]
+export { COLOR_KEYS, type ColorKey }
 export type ColorValues = Record<ColorKey, string>
 
 /** Studio'nun düzenlerken tuttuğu ham değerler (geçersiz hex içerebilir). */

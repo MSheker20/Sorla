@@ -229,6 +229,18 @@ describe('tema', () => {
     )
     expect(container.querySelector('header img')).toBeNull()
   })
+
+  it('arka plan görseli yalnız lobi ve finalde; güvensiz URL çizilmez', () => {
+    const bg = { ...theme, assets: { background_image: '/uploads/bg.jpg' } }
+    const view = renderView(state({ status: 'lobby', theme: bg }))
+    expect(screen.getByTestId('theme-backdrop').style.backgroundImage).toBe('url("/uploads/bg.jpg")')
+    view.update(state({ status: 'scoreboard', theme: bg }))
+    expect(screen.queryByTestId('theme-backdrop')).toBeNull()
+    view.update(state({ status: 'finished', theme: bg, stage: { is_last: true } }))
+    expect(screen.getByTestId('theme-backdrop')).toBeInTheDocument()
+    view.update(state({ status: 'lobby', theme: { ...theme, assets: { background_image: 'https://evil.example/x")' } } }))
+    expect(screen.queryByTestId('theme-backdrop')).toBeNull()
+  })
 })
 
 describe('ses yuvaları', () => {

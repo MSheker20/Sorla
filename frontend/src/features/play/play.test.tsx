@@ -271,6 +271,12 @@ describe('play şık düğmeleri (DESIGN §3.1.5)', () => {
 })
 
 describe('durum ekranları', () => {
+  it('puan tablosu: başlık "soru bekleniyor" değil', () => {
+    renderScreen(makeState({ status: 'scoreboard', question: undefined }))
+    expect(screen.getByText('Scoreboard')).toBeInTheDocument()
+    expect(screen.queryByText('Waiting for a question')).not.toBeInTheDocument()
+  })
+
   it('lobi: soru bekleniyor, takım kimliği ve puan görünür', () => {
     renderScreen(makeState({ status: 'lobby', question: undefined }))
     expect(screen.getByText('Waiting for a question')).toBeInTheDocument()
@@ -405,8 +411,15 @@ describe('durum ekranları', () => {
     setSession('play', 'tok')
     const base = makeState({ status: 'finished', question: undefined })
     renderScreen({ ...base, stage: { name: { text: 'Final', locale: 'tr' }, ordinal: 2, stage_count: 2 } })
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{"success":true,"data":{}}', { status: 200 }))
     await user.click(screen.getByRole('button', { name: 'Join another game' }))
-    expect(getToken('play')).toBeNull()
+    // Sunucuda cihaz da iptal edilir (DELETE /play/session), sonra yerel oturum silinir.
+    await waitFor(() => {
+      expect(getToken('play')).toBeNull()
+    })
+    expect(fetchMock.mock.calls[0]?.[0]).toContain('/play/session')
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('DELETE')
+    fetchMock.mockRestore()
     cleanup()
     renderScreen({ ...base, stage: { name: { text: 'Eleme', locale: 'tr' }, ordinal: 1, stage_count: 2 } })
     expect(screen.queryByRole('button', { name: 'Join another game' })).toBeNull()

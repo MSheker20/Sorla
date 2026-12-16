@@ -1,8 +1,21 @@
+import type { ComponentType } from 'react'
 import type { RouteObject } from 'react-router'
 
 import { PageLoading } from '@/components/PageLoading'
 import { RouteError } from '@/components/RouteError'
 import { studioRoute } from '@/features/studio/studioRoutes'
+import { loadNamespaces, type LazyNamespace } from '@/i18n'
+
+/** Sayfa paketi ve çeviri ad alanları birlikte yüklenir; sayfa çevirisi eksik çizilmez. */
+function withNamespaces(
+  page: () => Promise<{ default: ComponentType }>,
+  namespaces: readonly LazyNamespace[],
+): () => Promise<{ Component: ComponentType }> {
+  return async () => {
+    const [mod] = await Promise.all([page(), loadNamespaces(namespaces)])
+    return { Component: mod.default }
+  }
+}
 
 /**
  * Uygulama rotaları. Her ekran ayrı lazy pakettir (CODING_RULES 7.8);
@@ -20,15 +33,15 @@ export const routes: RouteObject[] = [
       },
       {
         path: 'display',
-        lazy: async () => ({ Component: (await import('./DisplayPage')).default }),
+        lazy: withNamespaces(() => import('./DisplayPage'), ['display']),
       },
       {
         path: 'host/pair',
-        lazy: async () => ({ Component: (await import('./HostPairPage')).default }),
+        lazy: withNamespaces(() => import('./HostPairPage'), ['host']),
       },
       {
         path: 'host/:gameId',
-        lazy: async () => ({ Component: (await import('./HostPage')).default }),
+        lazy: withNamespaces(() => import('./HostPage'), ['host']),
       },
       {
         path: 'changelog',

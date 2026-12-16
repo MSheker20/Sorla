@@ -7,11 +7,13 @@ import { isApiError } from '@/api/client'
 import type { QuizListItem } from '@/api/types'
 import { safeAssetUrl } from '@/lib/theme'
 
+import { isTypingTarget } from '@/lib/keyboard'
+
 import { errorText } from './errorText'
 import { formatRelative } from './formatDate'
 import { PlayActions } from './PlayActions'
 import { listQuizzes, QUIZ_PAGE_SIZE, studioKeys } from './studioApi'
-import { isTypingTarget, resolveText } from './studioLogic'
+import { resolveText } from './studioLogic'
 import { btnPrimary, btnSecondary, inputCls, labelCls, linkCls } from './ui'
 
 function QuizCard({ item }: { item: QuizListItem }): JSX.Element {

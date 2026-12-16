@@ -117,7 +117,7 @@ export function HostWaitingChip(): JSX.Element {
   return (
     <div
       role="status"
-      className="d-chip fixed bottom-[1.5rem] left-1/2 z-(--z-overlay) -translate-x-1/2"
+      className="d-chip self-center"
       data-tone="warn"
     >
       <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[2rem]" focusable="false">

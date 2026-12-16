@@ -17,7 +17,7 @@ import (
 const (
 	maxTeamsPerCompetition = 40
 	maxTeamsPerGame        = 40
-	maxTeamsPerStage       = 20
+	maxTeamsPerStage       = 40 // hazır gruplu etap; açık giriş sınırı join.go'da (maxOpenTeams)
 	joinCodeTries          = 8
 	fillSolid              = "solid"
 	fillRing               = "ring"
@@ -31,7 +31,7 @@ func validTeamColor(c string) bool {
 	if _, err := fmt.Sscanf(c, "team-%d", &n); err != nil {
 		return false
 	}
-	return n >= 1 && n <= 20 && c == fmt.Sprintf("team-%d", n)
+	return n >= 1 && n <= teamColorCount && c == fmt.Sprintf("team-%d", n)
 }
 
 // TeamInput POST /competitions/:id/teams gövdesidir. Boş bırakılan color/shape/fill sıradaki boş
@@ -75,44 +75,47 @@ func identities[T models.CompetitionTeam | models.GameTeam](teams []T) []identit
 	return out
 }
 
-// identityClash yeni kimliğin mevcut kimliklerle çakışmasını denetler (PC §3.6).
+// identityClash yeni kimliğin mevcut kimliklerle çakışmasını denetler (PC §3.6): renk ya da şekil
+// tek başına tekrar edebilir; benzersiz olan (renk, şekil, dolgu) üçlüsüdür (20 × 20 = 400 kimlik).
 func identityClash(existing []identity, id identity) error {
-	for _, e := range existing {
-		if e.Color == id.Color {
-			return ErrTeamColorTaken
-		}
-		if e.Shape == id.Shape && e.Fill == id.Fill {
-			return ErrTeamShapeTaken
-		}
+	if slices.Contains(existing, id) {
+		return ErrTeamIdentityTaken
 	}
 	return nil
 }
 
-// suggestIdentity gruplarca kullanılmayan ilk (renk, şekil+dolgu) kimliğini seçer:
-// grup i için color = team-(i+1), shape = şekil[i mod 10], fill = i < 10 ? solid : ring. Hepsi
-// doluysa (20+ grup) sıradaki i'ye sarılır; benzersizlik etap düzeyindedir (PC §3.6).
+// Palet: 20 renk × (10 şekil × 2 dolgu) = 400 kimlik (DESIGN §3.1.4).
+const (
+	teamColorCount     = 20
+	teamShapeFillCount = 20
+	identityCount      = teamColorCount * teamShapeFillCount
+)
+
+// identityAt i. önerilen kimliktir (0 tabanlı). İlk 20 grup bugünkü gibi hem renk hem şekil+dolgu
+// bakımından ayrıdır: color = team-(i+1), shape = şekil[i mod 10], fill = i < 10 ? solid : ring.
+// Sonraki her 20'lik turda şekil+dolgu renge göre bir adım kayar; böylece 400 kimliğin hepsi tekrarsız
+// gezilir ve komşu gruplar renk ya da şekille ayrılır.
+func identityAt(i int) identity {
+	c := i % teamColorCount
+	sf := (c + i/teamColorCount) % teamShapeFillCount
+	fill := fillSolid
+	if sf >= len(teamShapes) {
+		fill = fillRing
+	}
+	return identity{fmt.Sprintf("team-%d", c+1), teamShapes[sf%len(teamShapes)], fill}
+}
+
+// suggestIdentity gruplarca kullanılmayan ilk kimliği (identityAt sırasıyla) seçer. 400 kimliğin hepsi
+// doluysa ilkine sarılır; benzersizlik etap düzeyindedir (PC §3.6).
 func suggestIdentity[T models.CompetitionTeam | models.GameTeam](teams []T) (color, shape, fill string) {
 	existing := identities(teams)
-	usedColor := map[string]bool{}
-	usedShape := map[string]bool{}
-	for _, t := range existing {
-		usedColor[t.Color] = true
-		usedShape[t.Shape+"/"+t.Fill] = true
-	}
-	ident := func(i int) (string, string, string) {
-		f := fillSolid
-		if i >= len(teamShapes) {
-			f = fillRing
-		}
-		return fmt.Sprintf("team-%d", i+1), teamShapes[i%len(teamShapes)], f
-	}
-	for i := 0; i < 20; i++ {
-		c, sh, f := ident(i)
-		if !usedColor[c] && !usedShape[sh+"/"+f] {
-			return c, sh, f
+	for i := range identityCount {
+		if id := identityAt(i); !slices.Contains(existing, id) {
+			return id.Color, id.Shape, id.Fill
 		}
 	}
-	return ident(len(existing) % 20)
+	id := identityAt(0)
+	return id.Color, id.Shape, id.Fill
 }
 
 // validateIdentity verilen (boş olmayan) renk/şekil/dolgu değerlerini doğrular.

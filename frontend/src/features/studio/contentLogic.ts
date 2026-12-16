@@ -87,10 +87,16 @@ export interface IdentityValues {
   fill: 'solid' | 'ring'
 }
 
-/** PC §3.6 öneri formülü: grup i (0 tabanlı) → renk, şekil, dolgu. Sunucu boş kimliği kendisi seçer; burası elle seçime başlangıçtır. */
+/**
+ * PC §3.6 öneri formülü: kimlik i (0 tabanlı) → renk `c = i mod 20`, şekil+dolgu sırası `k = (c + ⌊i/20⌋) mod 20`.
+ * İlk 20 grupta renk ve şekil ayrıdır; sonraki turlarda şekil renge göre kayar (400 kimlik). Sunucu boş kimliği
+ * kendisi seçer; burası elle seçime başlangıçtır.
+ */
 export function suggestIdentity(i: number): Omit<IdentityValues, 'auto'> {
-  const n = ((i % 20) + 20) % 20
-  return { color: TEAM_COLORS[n] ?? 'team-1', shape: TEAM_SHAPES[n % 10] ?? 'circle', fill: n < 10 ? 'solid' : 'ring' }
+  const n = ((i % 400) + 400) % 400
+  const c = n % 20
+  const k = (c + Math.floor(n / 20)) % 20
+  return { color: TEAM_COLORS[c] ?? 'team-1', shape: TEAM_SHAPES[k % 10] ?? 'circle', fill: k < 10 ? 'solid' : 'ring' }
 }
 
 export interface TeamFormValues {
@@ -419,12 +425,6 @@ export function optionLetter(index: number): string {
 export function truncate(s: string, max: number): string {
   const chars = Array.from(s)
   return chars.length <= max ? s : `${chars.slice(0, max - 1).join('')}…`
-}
-
-/** Katılım kodunu `ABCD-EFGH` biçiminde gösterir (PC §9.4). Yalnız ekranda gösterilir; loglanmaz. */
-export function formatJoinCode(raw: string): string {
-  const c = raw.toUpperCase().replace(/[^0-9A-Z]/g, '')
-  return c.length > 4 ? `${c.slice(0, 4)}-${c.slice(4)}` : c
 }
 
 /**

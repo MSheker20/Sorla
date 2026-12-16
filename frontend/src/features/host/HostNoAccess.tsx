@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { isApiError } from '@/api/client'
 import { getToken } from '@/api/session'
 
-import { errorText } from './errorText'
+import { errorText } from '@/lib/errorText'
 import { hostContinueFromAdmin } from './hostApi'
 import { btnPrimary, btnSecondary } from './ui'
 
