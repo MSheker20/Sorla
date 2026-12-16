@@ -596,9 +596,14 @@ func TestCompetitionTeamCRUD(t *testing.T) {
 	assert.Equal(t, "team-2", se.teams[1].Color)
 	require.Len(t, se.teams[0].JoinCode, 8)
 
-	taken := "team-1"
-	_, err := s.CreateCompetitionTeam(ctx, se.competition, TeamInput{Name: tx("C", ""), Color: &taken})
-	require.ErrorIs(t, err, ErrTeamColorTaken)
+	// Renk tek başına tekrar edebilir; aynı (renk, şekil, dolgu) üçlüsü reddedilir.
+	taken, circle, solid := "team-1", "circle", "solid"
+	_, err := s.CreateCompetitionTeam(ctx, se.competition, TeamInput{Name: tx("C", ""), Color: &taken, Shape: &circle, Fill: &solid})
+	require.ErrorIs(t, err, ErrTeamIdentityTaken)
+	sameColor, err := s.CreateCompetitionTeam(ctx, se.competition, TeamInput{Name: tx("D", ""), Color: &taken})
+	require.NoError(t, err)
+	assert.Equal(t, "team-1", sameColor.Color)
+	require.NoError(t, s.DeleteCompetitionTeam(ctx, sameColor.ID))
 	badColor := "red"
 	_, err = s.CreateCompetitionTeam(ctx, se.competition, TeamInput{Name: tx("C", ""), Color: &badColor})
 	require.ErrorIs(t, err, ErrValidation)
@@ -613,9 +618,9 @@ func TestCompetitionTeamCRUD(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Yeni ad", p.Name["tr"])
 	assert.Equal(t, "ring", p.Fill)
-	c2 := "team-2"
-	_, err = s.PatchCompetitionTeam(ctx, se.teams[0].ID, TeamPatch{Color: &c2})
-	require.ErrorIs(t, err, ErrTeamColorTaken)
+	c2, square, solid2 := "team-2", "square", "solid"
+	_, err = s.PatchCompetitionTeam(ctx, se.teams[0].ID, TeamPatch{Color: &c2, Shape: &square, Fill: &solid2})
+	require.ErrorIs(t, err, ErrTeamIdentityTaken)
 	_, err = s.PatchCompetitionTeam(ctx, uuid.New(), TeamPatch{Name: &name})
 	require.ErrorIs(t, err, ErrNotFound)
 	got, err := s.GetCompetitionTeam(ctx, se.teams[0].ID)
@@ -801,8 +806,8 @@ func TestJoinOpen(t *testing.T) {
 	_, err = se.access.JoinOpen(ctx, pin, "Kırmızı Takım", "")
 	require.NoError(t, err)
 
-	// 20 grup sınırı.
-	for i := 0; i < 18; i++ {
+	// Açık giriş grup sınırı (maxOpenTeams); şu an 2 grup var.
+	for i := 0; i < maxOpenTeams-2; i++ {
 		_, err := se.access.JoinOpen(ctx, pin, "G"+randHex(6), "")
 		require.NoError(t, err)
 	}

@@ -119,7 +119,7 @@ Varsayılan vurgu bilerek lacivert/altın/mor değildir; "mühür turuncusu" kâ
 
 Tema `background` ve `surface` değerlerini hex olarak saklar (PC §3.4); "ton" kavramı yalnızca studio kolaylığıdır. Hazır bir ton seçilince studio OKLCH'den hex üretip iki alanı doldurur (`background` L 0.955, `surface` L 0.92; Mürekkep karşılığı aynı hue ile L 0.19 / 0.25) ve ton adı saklanmaz. Hazır tonlar: Krem (85°, c 0.018, varsayılan), Beyaz-gri (95°, c 0.004), Nane (165°, c 0.02), Gök (230°, c 0.02), Pembe (15°, c 0.02), Gri-kâğıt (70°, c 0.008). Özel hex serbesttir; kontrast kuralları bölüm 4.3'tedir.
 
-#### 3.1.4 Grup renkleri ve şekilleri: 20'ye ölçeklenen üretim kuralı
+#### 3.1.4 Grup renkleri ve şekilleri: 20 renk × 20 şekil+dolgu = 400 kimlik
 
 Bir grubun kimliği üç bağımsız ipucudur: **şekil**, **numara**, **renk**. Renk üçüncü ve yedek ipucudur; her ekranda şekil ve numara da gösterilir (öncelik: numara > şekil > renk; grup adı hepsinin yanındadır).
 
@@ -142,7 +142,8 @@ Dolgu anahtarı (`Team.fill`): `solid` (dolu) | `ring` (halka).
 
 - **Kimlik üçlüsü** = renk anahtarı `Team.color` (`team-1` … `team-20`) + şekil `Team.shape` (yukarıdaki 10 anahtar) + dolgu `Team.fill`. Bu anahtar kümeleri DS otoritesidir; PC'nin CHECK listeleri bunlara göre tutulur. Serbest hex yoktur.
 - **Varsayılan eşleme** (studio yeni gruba sıradaki boş kimliği verir; i = 0 tabanlı kimlik sırası): renk `team-(i+1)`, şekil = `i mod 10`, dolgu = `i < 10 ? solid : ring`. Studio kimlik seçicisi renk ve şekil+dolguyu ayrı ayrı seçtirebilir; aynı quiz'de çift tekrar kuralı PC §3.6'dadır.
-- **Grup numarası** renk veya şekil sırasından değil `StageTeam.position` değerinden gelir (etap içi sıra, 1…20); aynı grup başka etapta başka numara alabilir. Şekil + renk kimliği etaplar arası sabittir.
+- **20'den fazla grup (açık girişte 100'e, hazır gruplarda 40'a dek):** benzersiz olan renk değil, (renk, şekil, dolgu) üçlüsüdür; renk ve şekil tek başına tekrar eder. Kimlik i için `c = i mod 20` rengi, `k = (c + ⌊i/20⌋) mod 20` şekil+dolgu sırasını verir: ilk 20 grup varsayılan eşlemeyle aynıdır, sonraki her 20'lik turda şekil renge göre bir adım kayar. Aynı renkli iki grup şekilde ayrılır; kesin ayırt edici numaradır.
+- **Grup numarası** renk veya şekil sırasından değil `StageTeam.position` değerinden gelir (etap içi sıra, 1…100); aynı grup başka etapta başka numara alabilir. Şekil + renk kimliği etaplar arası sabittir.
 - `ring` = aynı şeklin içi pul zemini rengiyle oyulmuş hali; kontur kalınlığı şeklin %22'si.
 - Şekiller 24×24 viewBox üstünde tasarlanır, SVG `<symbol>` olarak tek sprite'ta tutulur (`#shape-0 … #shape-9`).
 - Şekil sembolleri yönetici tarafından değiştirilemez (tutarlılık ve erişilebilirlik güvencesi).

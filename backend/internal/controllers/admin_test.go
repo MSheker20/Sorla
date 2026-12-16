@@ -329,7 +329,7 @@ func TestStudioErrorStatusMapping(t *testing.T) {
 		services.ErrUnsupportedLocale: 400, services.ErrStagesNotAllowed: 400, services.ErrStageLimit: 400,
 		services.ErrGameOpen: 409, services.ErrTeamLimit: 409, services.ErrGameFinished: 409,
 		services.ErrQuizNotReady: 422, services.ErrInvalidTicket: 401, services.ErrInvalidPIN: 404, services.ErrTeamNameTaken: 409,
-		services.ErrGameFull: 409, services.ErrGameNotJoinable: 409, services.ErrTeamColorTaken: 409, services.ErrTeamShapeTaken: 409, services.ErrStageNotEditable: 409,
+		services.ErrGameFull: 409, services.ErrGameNotJoinable: 409, services.ErrTeamIdentityTaken: 409, services.ErrStageNotEditable: 409,
 		services.ErrQuestionLimit: 409, services.ErrQuestionAlreadyPlayed: 409, services.ErrStageNotPending: 409, services.ErrSessionOpen: 409,
 	}
 	for err, status := range want {
