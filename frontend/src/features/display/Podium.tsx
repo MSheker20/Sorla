@@ -69,12 +69,12 @@ export function Podium({ teams }: PodiumProps): JSX.Element {
           if (group.length === 0) return null
           const marks = group.slice(0, STEP_MAX)
           return (
-            <div key={place} data-place={place} className="flex h-full flex-col items-center justify-end gap-3">
-              <div className="flex items-end gap-4">
+            <div key={place} data-place={place} className="flex h-full min-w-0 flex-col items-center justify-end gap-3">
+              <div className="flex max-w-full min-w-0 items-end gap-4">
                 {marks.map((team) => (
                   <div
                     key={team.id}
-                    className={`${reduced ? '' : 'd-stamp '}flex max-w-[26rem] flex-col items-center gap-2 text-center`}
+                    className={`${reduced ? '' : 'd-stamp '}flex max-w-[26rem] min-w-0 flex-col items-center gap-2 text-center`}
                     style={reduced ? undefined : { animationDelay: `${String(STAMP_DELAY_MS[place])}ms` }}
                   >
                     <TeamMark team={team} size="9rem" label={team.name.text} />
@@ -85,13 +85,13 @@ export function Podium({ teams }: PodiumProps): JSX.Element {
                   </div>
                 ))}
                 {marks.length < group.length && (
-                  <span data-testid="step-more" className="self-center font-mono text-d-score font-semibold tabular-nums">
+                  <span data-testid="step-more" className="shrink-0 self-center font-mono text-d-score font-semibold tabular-nums">
                     {t('podium.more', { count: group.length - marks.length })}
                   </span>
                 )}
               </div>
               <div
-                className="d-slot-filled flex w-[28rem] items-start justify-center pt-3 font-mono text-[6rem] leading-none font-semibold"
+                className="d-slot-filled flex w-[28rem] max-w-full items-start justify-center pt-3 font-mono text-[6rem] leading-none font-semibold"
                 style={{ height: `${String(STEP_PCT[place])}%` }}
               >
                 {place}
