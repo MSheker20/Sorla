@@ -27,7 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:19-alpine
+        # Docker Hub anonim çekme sınırı (429) CI'ı düşürüyordu; aynı resmî imajın AWS aynası.
+        image: public.ecr.aws/docker/library/postgres:19-alpine
         env:
           POSTGRES_USER: sorla
           POSTGRES_PASSWORD: sorla_test
