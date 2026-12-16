@@ -307,7 +307,8 @@ export function isPlainKey(e: KeyboardEvent): boolean {
 
 // ---- Etap grupları (PC §8.4) ----
 
-export const MAX_STAGE_TEAMS = 20
+/** Hazır gruplu etap sınırı (PC §3.7; sunucuda maxTeamsPerStage). */
+export const MAX_STAGE_TEAMS = 40
 
 /** `replace`: `pending` etapta tam değiştirme; `append`: açık oturumda lobby/revealed/scoreboard iken yalnız ekleme. */
 export type StageEditMode = 'replace' | 'append' | 'none'
