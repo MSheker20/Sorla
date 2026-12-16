@@ -265,10 +265,11 @@ export function DevicesDialog({ state, locales, onClose }: DialogProps): JSX.Ele
         <p>{t('devices.empty')}</p>
       ) : (
         <ul className="flex flex-col gap-2">
-          {devices.data?.map((d, i) => (
+          {devices.data?.map((d) => (
             <li key={d.id} className="flex flex-wrap items-center gap-3 rounded-1 border-(length:--bw-1) border-line px-3 py-2">
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">{d.label ?? t('devices.unnamed', { n: i + 1 })}</span>
+                {/* Sıra numarası değil kimlik parçası: çıkarmadan sonra kalanların adı kaymaz. */}
+                <span className="block truncate font-semibold">{d.label ?? t('devices.unnamed', { n: d.id.slice(0, 4).toUpperCase() })}</span>
                 <span className="block font-mono text-xs text-ink-muted">{t('devices.last_seen', { time: time.format(new Date(d.last_seen_at)) })}</span>
               </span>
               <ConfirmRemove

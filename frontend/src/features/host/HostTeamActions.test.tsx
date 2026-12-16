@@ -244,17 +244,17 @@ describe('grup cihazları', () => {
     const user = userEvent.setup()
     signIn(makeState('lobby'))
     hostApi.getTeamDevices.mockImplementation((teamId) =>
-      Promise.resolve(teamId === 'team-id-1' ? [{ id: 'dev-a', label: null, last_seen_at: '2026-12-16T10:05:00Z' }] : []),
+      Promise.resolve(teamId === 'team-id-1' ? [{ id: '3f2a9c10-0000-4000-8000-000000000001', label: null, last_seen_at: '2026-12-16T10:05:00Z' }] : []),
     )
     hostApi.revokeTeamDevice.mockResolvedValue({})
     renderHost()
     await user.click(await screen.findByRole('button', { name: /Eylemler/ }))
     await user.click(screen.getByRole('menuitem', { name: /Grup cihazları/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Grup cihazları' })
-    expect(await within(dialog).findByText('Cihaz 1')).toBeInTheDocument()
+    expect(await within(dialog).findByText('Cihaz 3F2A')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Çıkar' }))
     await user.click(within(dialog).getByRole('button', { name: 'Evet, çıkar' }))
-    expect(hostApi.revokeTeamDevice).toHaveBeenCalledWith('team-id-1', 'dev-a')
+    expect(hostApi.revokeTeamDevice).toHaveBeenCalledWith('team-id-1', '3f2a9c10-0000-4000-8000-000000000001')
     await user.selectOptions(within(dialog).getByLabelText('Grup'), 'team-id-2')
     expect(await within(dialog).findByText('Bu grupta bağlı cihaz yok.')).toBeInTheDocument()
   })
