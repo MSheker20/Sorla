@@ -29,7 +29,15 @@ vi.mock('@/api/client', async (importOriginal) => {
 })
 vi.mock('./hostApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./hostApi')>()
-  return { ...actual, getHostGame: vi.fn(), getStageTeams: vi.fn(), putStageTeams: vi.fn(), withdrawStageTeam: vi.fn() }
+  return {
+    ...actual,
+    getHostGame: vi.fn(),
+    getStageTeams: vi.fn(),
+    putStageTeams: vi.fn(),
+    withdrawStageTeam: vi.fn(),
+    getTeamDevices: vi.fn(),
+    revokeTeamDevice: vi.fn(),
+  }
 })
 vi.mock('@/lib/sse', () => ({
   startSse: (opts: { onOpen?: () => void }) => {
@@ -122,12 +130,12 @@ describe('Eylemler menüsü', () => {
     await user.keyboard('{ArrowDown}')
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
     const items = screen.getAllByRole('menuitem')
-    expect(items).toHaveLength(3)
+    expect(items).toHaveLength(4)
     expect(items[0]).toHaveFocus()
     await user.keyboard('{ArrowDown}')
     expect(items[1]).toHaveFocus()
     await user.keyboard('{End}')
-    expect(items[2]).toHaveFocus()
+    expect(items[3]).toHaveFocus()
     await user.keyboard('{ArrowDown}')
     expect(items[0]).toHaveFocus()
     await user.keyboard('{Escape}')
@@ -228,6 +236,27 @@ describe('grup çekme', () => {
     await user.type(within(dialog).getByLabelText(/Neden/), ' çok geç geldi ')
     await user.click(submit)
     expect(hostApi.withdrawStageTeam).toHaveBeenCalledWith('stage-1', 'g2', 'çok geç geldi')
+  })
+})
+
+describe('grup cihazları', () => {
+  it('seçilen grubun cihazları listelenir; onaylı çıkarma o cihazı iptal eder', async () => {
+    const user = userEvent.setup()
+    signIn(makeState('lobby'))
+    hostApi.getTeamDevices.mockImplementation((teamId) =>
+      Promise.resolve(teamId === 'team-id-1' ? [{ id: 'dev-a', label: null, last_seen_at: '2026-12-16T10:05:00Z' }] : []),
+    )
+    hostApi.revokeTeamDevice.mockResolvedValue({})
+    renderHost()
+    await user.click(await screen.findByRole('button', { name: /Eylemler/ }))
+    await user.click(screen.getByRole('menuitem', { name: /Grup cihazları/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Grup cihazları' })
+    expect(await within(dialog).findByText('Cihaz 1')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Çıkar' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Evet, çıkar' }))
+    expect(hostApi.revokeTeamDevice).toHaveBeenCalledWith('team-id-1', 'dev-a')
+    await user.selectOptions(within(dialog).getByLabelText('Grup'), 'team-id-2')
+    expect(await within(dialog).findByText('Bu grupta bağlı cihaz yok.')).toBeInTheDocument()
   })
 })
 

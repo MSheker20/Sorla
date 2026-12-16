@@ -127,7 +127,7 @@ export interface SseOptions {
   onOpen?: () => void
   /** Akış kopunca / bağlanma denemesi sürerken. */
   onDisconnect?: () => void
-  /** `revoked` ya da 401: oturum silinmiştir, yeniden bağlanılmaz. */
+  /** `revoked`, 401 ya da 403: oturum silinmiştir, yeniden bağlanılmaz. */
   onRevoked?: (reason: string) => void
   /** Test enjeksiyonları. */
   fetchImpl?: typeof fetch
@@ -288,8 +288,9 @@ export function startSse(opts: SseOptions): () => void {
         cache: 'no-store',
         signal: conn.signal,
       })
-      if (res.status === 401) {
-        revoke('unauthorized')
+      // 403: belirteç bu akışın rolüne ait değil; yeniden denemek düzeltmez.
+      if (res.status === 401 || res.status === 403) {
+        revoke(res.status === 401 ? 'unauthorized' : 'forbidden')
         return { kind: 'revoked' }
       }
       if (res.status === 503 && (await readErrorCode(res)) === 'stream_limit') return { kind: 'stream_limit' }

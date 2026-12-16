@@ -9,6 +9,7 @@ import type {
   HostPairResponse,
   PairingTicket,
   StageTeam,
+  TeamDevice,
 } from '@/api/types'
 
 const enc = encodeURIComponent
@@ -85,6 +86,15 @@ export function getStageTeams(stageId: string, signal?: AbortSignal): Promise<St
   return apiRequest<StageTeam[]>(`/host/game/stages/${enc(stageId)}/teams`, signal ? { auth: 'host', signal } : { auth: 'host' })
 }
 
+export function getTeamDevices(teamId: string, signal?: AbortSignal): Promise<TeamDevice[]> {
+  return apiRequest<TeamDevice[]>(`/host/game/teams/${enc(teamId)}/devices`, signal ? { auth: 'host', signal } : { auth: 'host' })
+}
+
+/** Cihazın belirtecini iptal eder; telefon katılım ekranına döner, kodla yeniden girebilir. */
+export function revokeTeamDevice(teamId: string, deviceId: string): Promise<unknown> {
+  return apiRequest<unknown>(`/host/game/teams/${enc(teamId)}/devices/${enc(deviceId)}`, { method: 'DELETE', auth: 'host' })
+}
+
 /** Etap gruplarını yazar: `pending` etapta tam değiştirme, açık oturumda yalnız ekleme (PC §8.4). */
 export function putStageTeams(stageId: string, teamIds: string[]): Promise<StageTeam[]> {
   return apiRequest<StageTeam[]>(`/host/game/stages/${enc(stageId)}/teams`, { method: 'PUT', auth: 'host', body: { team_ids: teamIds } })
@@ -103,6 +113,7 @@ export function withdrawStageTeam(stageId: string, teamId: string, reason: strin
 export const hostKeys = {
   game: () => ['host', 'game'] as const,
   stageTeams: (stageId: string) => ['host', 'stage-teams', stageId] as const,
+  devices: (teamId: string) => ['host', 'team-devices', teamId] as const,
   sessions: () => ['host', 'sessions'] as const,
   displays: () => ['host', 'display-sessions'] as const,
   scoreEvents: (sessionId: string, version: number) => ['host', 'score-events', sessionId, version] as const,

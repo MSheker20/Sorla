@@ -3,7 +3,6 @@
   "internal_error": "The server ran into a problem. Please try again.",
   "network_error": "Could not reach the server. Check your connection.",
   "unauthorized": "Your session is no longer valid. Please sign in again.",
-  "wrong_token_type": "This action needs a different kind of sign-in.",
   "forbidden": "You are not allowed to do this.",
   "not_found": "The page or record you are looking for was not found.",
   "validation_failed": "The submitted information is not valid.",

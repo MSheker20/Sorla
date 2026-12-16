@@ -301,7 +301,8 @@
     "label": "Eylemler",
     "stage_teams": "Etap grupları…",
     "withdraw": "Grubu etaptan çek…",
-    "remove_team": "Grubu oyundan çıkar…"
+    "remove_team": "Grubu oyundan çıkar…",
+    "devices": "Grup cihazları…"
   },
   "stage_teams": {
     "title": "Etap grupları",
@@ -336,5 +337,16 @@
     "next": "Sıradaki: ara slayt",
     "image": "Görsel",
     "video": "Video"
+  },
+  "devices": {
+    "title": "Grup cihazları",
+    "team": "Grup",
+    "loading": "Cihazlar yükleniyor…",
+    "empty": "Bu grupta bağlı cihaz yok.",
+    "unnamed": "Cihaz {{n}}",
+    "last_seen": "Son görülme {{time}}",
+    "remove": "Çıkar",
+    "remove_yes": "Evet, çıkar",
+    "remove_confirm": "Bu cihaz gruptan çıkarılsın mı? Telefon katılım ekranına döner; kart koduyla yeniden girebilir."
   }
 }

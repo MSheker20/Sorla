@@ -1,7 +1,7 @@
 import type { JSX, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { clearSession } from '@/api/session'
+import { playLeave } from '@/api/client'
 import type { PlayState } from '@/api/types'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { LiveAnnouncer } from '@/components/LiveAnnouncer'
@@ -44,7 +44,8 @@ function LeaveButton(): JSX.Element {
       className="min-h-[3.5rem] rounded-2 border-ink bg-accent px-4 text-lg font-bold text-on-accent shadow-(--shadow-stamp) active:translate-x-0.5 active:translate-y-0.5 active:shadow-(--shadow-press)"
       style={{ borderWidth: 'var(--bw-3)' }}
       onClick={() => {
-        clearSession('play')
+        // Sunucuda cihaz belirteci iptal edilir; ağ hatasında da yerel oturum kapanır (playLeave finally).
+        void playLeave().catch(() => undefined)
       }}
     >
       {t('leave')}

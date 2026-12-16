@@ -9,7 +9,7 @@ import { Dialog } from '@/components/Dialog'
 
 import { ConfirmRemove } from './Controllers'
 import { errorText } from '@/lib/errorText'
-import { getHostGame, getStageTeams, hostKeys, hostRemoveTeam, putStageTeams, withdrawStageTeam } from './hostApi'
+import { getHostGame, getStageTeams, getTeamDevices, hostKeys, hostRemoveTeam, putStageTeams, revokeTeamDevice, withdrawStageTeam } from './hostApi'
 import { MAX_STAGE_TEAMS, nextStageTeamIds, pickText, resolveTitle, stageEditMode } from './hostLogic'
 import { btnDanger, btnPrimary, btnSecondary, inputCls } from './ui'
 
@@ -215,6 +215,76 @@ export function RemoveTeamDialog({ state, locales, onClose }: DialogProps): JSX.
         ))}
       </ul>
       <ErrorLine error={remove.error} />
+      <button type="button" className={`${btnSecondary} self-end`} onClick={onClose}>
+        {t('pair.close')}
+      </button>
+    </Dialog>
+  )
+}
+
+/** Grubun bağlı telefonları; yanlış ya da kaybolan telefon çıkarılır (onaylı). Kod aynı kalır. */
+export function DevicesDialog({ state, locales, onClose }: DialogProps): JSX.Element {
+  const { t, i18n } = useTranslation('host')
+  const qc = useQueryClient()
+  const first = state.teams.find((tm) => tm.connected_devices > 0) ?? state.teams[0]
+  const [teamId, setTeamId] = useState(first?.id ?? '')
+  const devices = useQuery({
+    queryKey: hostKeys.devices(teamId),
+    queryFn: ({ signal }) => getTeamDevices(teamId, signal),
+    enabled: teamId !== '',
+  })
+  const revoke = useMutation({
+    mutationFn: (deviceId: string) => revokeTeamDevice(teamId, deviceId),
+    onSettled: async () => {
+      await Promise.all([qc.invalidateQueries({ queryKey: hostKeys.devices(teamId) }), qc.invalidateQueries({ queryKey: liveKeys.host() })])
+    },
+  })
+  const time = new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' })
+  return (
+    <Dialog title={t('devices.title')} onClose={onClose} className="max-w-md">
+      <label className="flex flex-col gap-1 text-sm font-semibold">
+        {t('devices.team')}
+        <select
+          className={inputCls}
+          value={teamId}
+          onChange={(e) => {
+            setTeamId(e.target.value)
+            revoke.reset()
+          }}
+        >
+          {state.teams.map((tm) => (
+            <option key={tm.id} value={tm.id}>
+              {pickText(tm.name, locales)} · {t('teams.devices', { count: tm.connected_devices })}
+            </option>
+          ))}
+        </select>
+      </label>
+      {devices.isPending ? (
+        <p role="status">{t('devices.loading')}</p>
+      ) : devices.data !== undefined && devices.data.length === 0 ? (
+        <p>{t('devices.empty')}</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {devices.data?.map((d, i) => (
+            <li key={d.id} className="flex flex-wrap items-center gap-3 rounded-1 border-(length:--bw-1) border-line px-3 py-2">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{d.label ?? t('devices.unnamed', { n: i + 1 })}</span>
+                <span className="block font-mono text-xs text-ink-muted">{t('devices.last_seen', { time: time.format(new Date(d.last_seen_at)) })}</span>
+              </span>
+              <ConfirmRemove
+                label={t('devices.remove')}
+                confirmLabel={t('devices.remove_yes')}
+                message={t('devices.remove_confirm')}
+                disabled={revoke.isPending}
+                onConfirm={() => {
+                  revoke.mutate(d.id)
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      <ErrorLine error={devices.error ?? revoke.error} />
       <button type="button" className={`${btnSecondary} self-end`} onClick={onClose}>
         {t('pair.close')}
       </button>

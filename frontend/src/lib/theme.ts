@@ -86,6 +86,11 @@ export function safeAssetUrl(raw: unknown): string | null {
   return SAFE_URL_PATH.test(path) ? path : null
 }
 
+/** Temanın doğrulanmış arka plan görseli URL'si (yoksa null); yalnız display lobi ve finalinde kullanılır. */
+export function themeBackgroundUrl(theme: Theme | null | undefined): string | null {
+  return safeAssetUrl(theme?.assets.background_image)
+}
+
 /** Temanın doğrulanmış logo URL'si (yoksa null). */
 export function themeLogoUrl(theme: Theme | null | undefined): string | null {
   return safeAssetUrl(theme?.assets.logo)

@@ -530,6 +530,13 @@ export interface DisplayTicket {
   expires_at: Timestamp
 }
 
+/** GET /host/game/teams/:teamId/devices (PC §8.4): grubun etkin cihazları. */
+export interface TeamDevice {
+  id: Uuid
+  label: string | null
+  last_seen_at: Timestamp
+}
+
 export interface HostDeviceInfo extends HostDevice {
   last_seen_at: Timestamp
 }

@@ -3,7 +3,6 @@
   "internal_error": "Sunucuda bir sorun oluştu. Lütfen tekrar deneyin.",
   "network_error": "Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.",
   "unauthorized": "Oturumunuz geçersiz. Lütfen yeniden giriş yapın.",
-  "wrong_token_type": "Bu işlem için doğru türde giriş gerekiyor.",
   "forbidden": "Bu işlem için yetkiniz yok.",
   "not_found": "Aradığınız sayfa ya da kayıt bulunamadı.",
   "validation_failed": "Gönderilen bilgiler geçerli değil.",

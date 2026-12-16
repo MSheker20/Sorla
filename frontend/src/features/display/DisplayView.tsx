@@ -8,7 +8,7 @@ import { isLanguage } from '@/i18n'
 import './display.css'
 import { Board } from './Board'
 import { DisplayAnnouncer } from './DisplayAnnouncer'
-import { themeLogoUrl, useThemeOverride } from '@/lib/theme'
+import { themeBackgroundUrl, themeLogoUrl, useThemeOverride } from '@/lib/theme'
 
 import {
   deriveView,
@@ -137,14 +137,28 @@ function DisplayScene({
   // Lobi dışında küçük PIN çipi: geç gelenler katılım için PIN'e bakabilir (lobide büyük PIN var).
   const showPin = view !== 'lobby' && view !== 'empty'
   const showProgress = view === 'question' && status !== 'question_shown' && status !== 'revealed'
+  const screenKind = displayScreenOf(status, stage)
+  // Tema görseli yalnız lobi ve finalde zemin olur, üstüne %85 kâğıt örtü (DESIGN §5.1.1); soru/puan ekranında yok.
+  const backdrop = screenKind === 'stage_intro' || screenKind === 'final' ? themeBackgroundUrl(state.theme) : null
 
   return (
     <main
       data-view={view}
       data-status={status}
-      data-screen={displayScreenOf(status, stage)}
-      className="relative flex h-dvh w-screen flex-col gap-6 overflow-hidden bg-paper px-(--safe-x) py-(--safe-y) text-ink"
+      data-screen={screenKind}
+      className="relative isolate flex h-dvh w-screen flex-col gap-6 overflow-hidden bg-paper px-(--safe-x) py-(--safe-y) text-ink"
     >
+      {backdrop !== null && (
+        <div
+          aria-hidden="true"
+          data-testid="theme-backdrop"
+          className="pointer-events-none absolute inset-0 -z-10 bg-cover bg-center"
+          // safeAssetUrl yalnız tırnak ve parantez içermeyen yerel yolu geçirir.
+          style={{ backgroundImage: `url("${backdrop}")` }}
+        >
+          <div className="absolute inset-0 bg-paper opacity-85" />
+        </div>
+      )}
       <div className={`flex min-h-0 flex-1 flex-col gap-6 ${offline ? 'opacity-[0.55]' : ''}`}>
         <TopBar
           logoUrl={themeLogoUrl(state.theme) ?? undefined}
