@@ -1,5 +1,6 @@
 # Sorla frontend: Vite derlemesi (Node 26 LTS) -> ayrıcalıksız nginx. /api, /health ve /uploads aynı origin.
-FROM node:26-alpine AS build
+# Docker Hub sınırına takılmamak için resmî imajın AWS aynası (digest aynı).
+FROM public.ecr.aws/docker/library/node:26-alpine AS build
 WORKDIR /app
 # Bağımlılık katmanı önbelleğe alınır.
 COPY package.json package-lock.json* ./
@@ -9,7 +10,8 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.31-alpine
+# NGINX'in AWS'de kendi yayımladığı imaj.
+FROM public.ecr.aws/nginx/nginx-unprivileged:1.31-alpine
 # Şablon açılışta API_UPSTREAM ile doldurulur ve varsayılan siteyi değiştirir.
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html

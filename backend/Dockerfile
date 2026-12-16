@@ -1,5 +1,6 @@
 # Sorla API: derleme (Go) -> distroless nonroot (uid 65532).
-FROM golang:1.27.4-bookworm AS build
+# Docker Hub sınırına takılmamak için resmî imajın AWS aynası (digest aynı).
+FROM public.ecr.aws/docker/library/golang:1.27.4-bookworm AS build
 WORKDIR /src
 ENV GOWORK=off CGO_ENABLED=0
 COPY go.mod go.sum* ./
