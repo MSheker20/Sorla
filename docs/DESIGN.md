@@ -573,6 +573,7 @@ HAZIR GRUPLAR (join_mode = teams)
 - **QR kartı (sabit boyut):** sağ üstte `surface` zeminli kart; QR **tam 20 rem kare** (1080p'de 320 px; ekran ne kadar büyük olursa olsun aynı oran), sessiz alan 2 modül, altında mono 2 rem adres. Kart ekranın en çok %30 genişliğini ve %45 yüksekliğini kaplar; hiçbir durumda lobiyi dolduracak kadar büyümez. Açık girişte QR `https://sorla.msheker.dev/play#p=<PIN>` taşır (taranınca PIN dolu gelir, oyuncu yalnız grup adını yazar); hazır modda yalnız `/play` adresini taşır (kod içermez; grup başına QR basılı kartta bulunur, bölüm 5.4 "Grup kartı").
 - **Açık giriş:** PIN mono 7 rem, `--c-accent-2`, üç haneden sonra ince boşlukla (`482 913`); adres mono 3.5 rem. Katılan her grup için pul + ad (`GroupTag`) sırayla damgalanır (280 ms) ve `join` sesi çalar; ad 24 karaktere kadar tek satır. Önceden yuva yoktur; 20 gruba kadar 4 sütun × 5 satır, sayaç "N grup katıldı". Host bir grubu çıkarınca pulu kâğıt kayması ile (220 ms) kalkar; ses yok.
 - **Hazır gruplar:** gerçek kod gösterilmez (PC §5.1); "ABCD-EFGH" statik bir biçim örneğidir ("ÖRNEK" mono 2.5 rem etiketiyle). Etabın `StageTeam` listesindeki her grup için bir yuva (sıra `StageTeam.position`); bağlanan grubun pulu yuvaya **damgalanır** (280 ms, bölüm 6) ve `join` sesi çalar; henüz bağlanmayan grup kesikli (`--c-line`, 0.125 rem) perfore taslak olarak görünür (adı yazılmaz). Sayaç "N / M grup bağlandı".
+- **20 gruptan fazlası (açık girişte 100'e dek):** grup paneli adları bırakır; her grubun yalnız pulu (2.25 rem, ad ekran okuyucu etiketinde) sıkı bir ızgarada damgalanır, bağlanmayan pul soluk kalır. Izgaranın altında "Son katılanlar": en son katılan 6 grubun pul + adı (2 sütun). Sayaç aynı.
 - Logo levhası bölüm 9.4; logo yoksa quiz adı levhada yazılır. Etap numarası `--c-accent-2`; açık girişte etap numarası yazılmaz (tek tur).
 - **Zemin:** düz `paper`. Temada `background_image` varsa yalnızca lobi ve final ekranında zemin olarak girer, üstüne düz `paper` örtü (%85 opaklık, gradyan yok) biner; soru, süre, puan ekranlarında görsel kullanılmaz. Etap girişinde üst ve alt güvenli-alan bandında dalgalı iptal çizgileri bulunur (5 çizgi, 0.25 rem, `--c-line`, gerçek SVG deseni).
 - **Lobi dışında PIN:** açık girişte geç katılım mümkün olduğu için (PC E44) soru, puan ve kilit ekranlarının üst şeridinde, yanıt sayacının solunda küçük "PIN 482 913" mono çipi (2.5 rem) durur; QR yalnız lobidedir.
@@ -680,6 +681,8 @@ Soru girişi (P-M2 prototipi, `docs/prototypes/motion-question-flow.html`): yeni
 - Satır yüksekliği (20 grup, 2 sütun × 10 satır): 92 px; ad `--d-score` (60 px) tek satır, taşarsa 1 satıra `text-overflow: ellipsis` (en çok 22 karakter; bunun üstü studio'da uyarı); puan sağa yaslı mono, 4 hane payı. 10 gruba kadar tek sütun, satır 120 px; 11–20 iki sütun.
 - Sıra: numara (mono, 40 px altında yok: `--d-meta`), pul (şekil+renk+numara), ad, puan. İlk üçün numarası **kalın kontur çerçeveli** (madalya rengi yok, altın yok): çerçeve `--bw-3` `--c-ink`.
 - Sıra değişimi: satırlar FLIP ile yeni yerine 700 ms kayar (`--dur-board`, `--ease-in-out`), fark çipi ("▲2" / "▼1") 1.2 s görünür kalır; çip simge+sayı, yalnız renk değil.
+- **11–20 grup (iki sütun):** 1080p'de içerik alanı 10 satır × 92 px'e yetmez; iki sütunda satır sıkılaşır: sıra kutusu 2.75 rem, pul 2.5 rem, ad ve puan 2.5 rem (40 px, alt sınır).
+- **20 gruptan fazlası:** tablo en çok 20 satır gösterir: ilk 20 sıra; etap sonucunda kesme çizgisi (ya da eşit blok) ilk 20'nin dışındaysa kesmenin çevresindeki 20 satır. Altta tek mono satır: "↑ ilk N grup yukarıda" / "+N grup daha · sıranız telefonunuzda" (play her grupta kendi sırasını gösterir); "Sıradaki: Soru …" aynı satırın sağında.
 - Geçiş çizgisi ("ilk X grup geçer") puan tablosunda yoktur; yalnızca `stage_results` ve `finished` ekranlarındadır (bölüm 5.1.7, 5.1.8).
 - Puan taşıma kapalıysa tabloda "bu etapta sıfırdan" mono etiketi.
 
@@ -722,7 +725,7 @@ Sıralama hesaplanmış, etap henüz kesinleşmemiştir.
 │            ┌────┐                                                         │
 │   ┌────┐   │ 1  │   ┌────┐         podyum: üç basamak, her basamak        │
 │   │ 2  │   │ [●]│   │ 3  │         yüksekliği puan farkıyla orantısız,      │
-│   │ [■]│   │Mavi│   │ [▲]│         sabit 3 yükseklik (360/260/200 px)       │
+│   │ [■]│   │Mavi│   │ [▲]│         sabit oranlı 3 yükseklik (%40/%29/%22)   │
 │   │Yeşil   │Kartal  │Turuncu                                              │
 │   └────┘   └────┘   └────┘                                                │
 │   Altta: 4–20. sıralar tek satır pul şeridi (pul + ad + puan)             │
@@ -730,9 +733,10 @@ Sıralama hesaplanmış, etap henüz kesinleşmemiştir.
 ```
 
 - Sıra 3 → 2 → 1 olarak her birinin pulu **damgalanır** (800 ms ara, toplam `--dur-final` 2400 ms içinde); 1.'nin damgası "1" yazılı büyük daire iptal damgasıdır, 360 px. Ses: `final`.
-- Basamak yükseklikleri sabit (puan ölçeğine göre değil), böylece uzaktan sıra okunur. Basamak üstünde pul 12 rem, ad `--d-score`.
+- Basamak yükseklikleri puan ölçeğine göre değil sıraya göre (podyum alanının %40 / %29 / %22'si; 1080p'de pul + ad + puan başlığa taşmasın), böylece uzaktan sıra okunur. Basamak üstünde pul 9 rem, ad `--d-score`.
+- Kalan sıralar şeridi 10. sıraya dek ad yazar; gerisi "+N grup daha" ile sayılır.
 - Konfeti, havai fişek, ışık efekti yok. Final ekranı hareketi yalnızca damga serisi ve iptal çizgilerinin yavaş (24 s döngü, 4 px) yatay kayması; azaltılmış harekette durağan.
-- Beraberlik: aynı basamağa iki pul yan yana; ikisi de damga alır.
+- Beraberlik: aynı basamağa iki pul yan yana; ikisi de damga alır. Bir basamakta 3'ten fazla grup eşitse ilk 2 pul + "+N grup"; başlıktaki birinciler satırı en çok 5 ad yazar, gerisi "+N grup".
 - **Açık (DS-A2):** istemcinin etabın "son etap" olduğunu display yanıtındaki hangi alandan çıkaracağı PC'de tanımlı değildir; alan adı PC display DTO'sunda kesinleşince bağlanır.
 
 #### 5.1.9 Hata, bağlantı ve iptal (`aborted`)
