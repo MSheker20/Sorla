@@ -1,17 +1,15 @@
-import i18next, { type i18n as I18n } from 'i18next'
+import i18next, { type i18n as I18n, type Resource, type ResourceKey } from 'i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
 import { initReactI18next } from 'react-i18next'
 
 import enCommon from '@/locales/en/common.json'
-import enDisplay from '@/locales/en/display.json'
+import type enDisplay from '@/locales/en/display.json'
 import enErrors from '@/locales/en/errors.json'
-import enHost from '@/locales/en/host.json'
+import type enHost from '@/locales/en/host.json'
 import enPlay from '@/locales/en/play.json'
 import type enStudio from '@/locales/en/studio.json'
 import trCommon from '@/locales/tr/common.json'
-import trDisplay from '@/locales/tr/display.json'
 import trErrors from '@/locales/tr/errors.json'
-import trHost from '@/locales/tr/host.json'
 import trPlay from '@/locales/tr/play.json'
 
 export const SUPPORTED_LANGUAGES = ['tr', 'en'] as const
@@ -21,18 +19,28 @@ export const FALLBACK_LANGUAGE: Language = 'en'
 export const LANGUAGE_STORAGE_KEY = 'sorla.lang'
 export const NAMESPACES = ['common', 'errors', 'display', 'host', 'play', 'studio'] as const
 
-/** Ana pakete giren ad alanları; `studio` rota ile tembel yüklenir (`loadStudioNamespace`). */
+/** Ana pakete giren ad alanları (telefon yalnız bunları indirir); diğerleri rota ile `loadNamespaces`. */
 export const resources = {
-  tr: { common: trCommon, errors: trErrors, display: trDisplay, host: trHost, play: trPlay },
-  en: { common: enCommon, errors: enErrors, display: enDisplay, host: enHost, play: enPlay },
+  tr: { common: trCommon, errors: trErrors, play: trPlay },
+  en: { common: enCommon, errors: enErrors, play: enPlay },
 } as const
 
-export const EAGER_NAMESPACES = ['common', 'errors', 'display', 'host', 'play'] as const
+export const EAGER_NAMESPACES = ['common', 'errors', 'play'] as const
+
+const LAZY: Record<'studio' | 'host' | 'display', () => Promise<Bundles>> = {
+  studio: async () => (await import('./studio')).studioResources,
+  host: async () => (await import('./host')).hostResources,
+  display: async () => (await import('./display')).displayResources,
+}
+export type LazyNamespace = keyof typeof LAZY
+type Bundles = Record<Language, ResourceKey>
+/** Yüklenmiş tembel ad alanları; sonradan açılan örnekler (`createI18n`) de bunları alır. */
+const loaded: Partial<Record<LazyNamespace, Bundles>> = {}
 
 declare module 'i18next' {
   interface CustomTypeOptions {
     defaultNS: 'common'
-    resources: (typeof resources)['en'] & { studio: typeof enStudio }
+    resources: (typeof resources)['en'] & { studio: typeof enStudio; host: typeof enHost; display: typeof enDisplay }
   }
 }
 
@@ -62,9 +70,13 @@ export function createI18n(): I18n {
   instance.on('languageChanged', () => {
     syncDocumentLanguage(instance)
   })
+  const initial: Resource = { tr: { ...resources.tr }, en: { ...resources.en } }
+  for (const [ns, bundles] of Object.entries(loaded)) {
+    for (const lng of SUPPORTED_LANGUAGES) (initial[lng] ??= {})[ns] = bundles[lng]
+  }
   void instance.init({
-    resources,
-    ns: EAGER_NAMESPACES,
+    resources: initial,
+    ns: [...EAGER_NAMESPACES, ...Object.keys(loaded)],
     defaultNS: 'common',
     supportedLngs: SUPPORTED_LANGUAGES,
     nonExplicitSupportedLngs: true,
@@ -92,13 +104,22 @@ export async function setLanguage(instance: I18n, lng: Language): Promise<void> 
   await instance.changeLanguage(lng)
 }
 
-/** Stüdyo ad alanını (iki dil) yükler; tekrar çağrılması zararsızdır. */
-export async function loadStudioNamespace(instance: I18n = i18n): Promise<void> {
-  if (instance.hasResourceBundle('en', 'studio')) return
-  const { studioResources } = await import('./studio')
-  for (const lng of SUPPORTED_LANGUAGES) {
-    instance.addResourceBundle(lng, 'studio', studioResources[lng], true, true)
-  }
+/** Tembel ad alanlarını (iki dil) yükler; tekrar çağrılması zararsızdır. */
+export async function loadNamespaces(names: readonly LazyNamespace[], instance: I18n = i18n): Promise<void> {
+  await Promise.all(
+    names.map(async (ns) => {
+      loaded[ns] ??= await LAZY[ns]()
+      const bundles = loaded[ns]
+      for (const lng of SUPPORTED_LANGUAGES) {
+        if (!instance.hasResourceBundle(lng, ns)) instance.addResourceBundle(lng, ns, bundles[lng], true, true)
+      }
+    }),
+  )
+}
+
+/** Stüdyo rotasının ad alanları: kendi metinleri, önizlemedeki display ve kartlardaki host metinleri. */
+export function loadStudioNamespace(instance: I18n = i18n): Promise<void> {
+  return loadNamespaces(['studio', 'host', 'display'], instance)
 }
 
 const i18n = createI18n()
