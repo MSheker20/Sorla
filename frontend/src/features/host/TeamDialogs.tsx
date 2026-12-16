@@ -8,7 +8,7 @@ import type { HostState } from '@/api/types'
 import { Dialog } from '@/components/Dialog'
 
 import { ConfirmRemove } from './Controllers'
-import { errorText } from './errorText'
+import { errorText } from '@/lib/errorText'
 import { getHostGame, getStageTeams, hostKeys, hostRemoveTeam, putStageTeams, withdrawStageTeam } from './hostApi'
 import { MAX_STAGE_TEAMS, nextStageTeamIds, pickText, resolveTitle, stageEditMode } from './hostLogic'
 import { btnDanger, btnPrimary, btnSecondary, inputCls } from './ui'

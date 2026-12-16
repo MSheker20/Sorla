@@ -23,8 +23,8 @@ export const THEME_COLOR_TOKENS = {
   accent: '--c-accent-2',
 } as const
 
-type ColorKey = keyof typeof THEME_COLOR_TOKENS
-const COLOR_KEYS = Object.keys(THEME_COLOR_TOKENS) as ColorKey[]
+export type ColorKey = keyof typeof THEME_COLOR_TOKENS
+export const COLOR_KEYS = Object.keys(THEME_COLOR_TOKENS) as ColorKey[]
 
 /** `font_family` allowlist'i: anahtar → `--f-sans` değeri (null = yerleşik ikili, değişken yazılmaz). */
 const SYSTEM_UI_STACK = 'system-ui, sans-serif'

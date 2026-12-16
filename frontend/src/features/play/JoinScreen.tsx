@@ -14,7 +14,7 @@ import type { Theme } from '@/api/types'
 import { useThemeOverride } from '@/lib/theme'
 
 import { CODE_LENGTH, formatCode, normalizeCode } from './code'
-import { translateError } from './errors'
+import { errorText } from '@/lib/errorText'
 
 export const PIN_LENGTH = 6
 /** Sunucu sınırı (CleanTeamName): 1–24 karakter (rune). */
@@ -211,7 +211,7 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
         )}
         {error !== null && (
           <div role="alert" className="border-bad bg-paper-2 p-3" style={{ borderWidth: 'var(--bw-2)' }}>
-            <p className="font-bold">{translateError(i18n, error.code)}</p>
+            <p className="font-bold">{errorText(i18n, error.code)}</p>
             {error.code === 'invalid_code' && <p>{t('play:join.invalid_hint')}</p>}
             {error.retryAfter !== null && <p>{t('play:join.retry_after', { count: error.retryAfter })}</p>}
           </div>

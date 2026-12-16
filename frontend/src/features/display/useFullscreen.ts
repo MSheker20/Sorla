@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 
+import { isTypingTarget } from '@/lib/keyboard'
+
 function subscribe(onChange: () => void): () => void {
   document.addEventListener('fullscreenchange', onChange)
   return () => {
@@ -18,11 +20,6 @@ export function isFullscreenSupported(): boolean {
   return doc.fullscreenEnabled === true && typeof document.documentElement.requestFullscreen === 'function'
 }
 
-/** Yazı alanında "f" yazılırken kısayol çalışmasın. */
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
-}
 
 /**
  * Tam ekran durumu (`fullscreenchange` ile senkron) ve geçiş işlevi. `F` tuşu da geçiş yapar.

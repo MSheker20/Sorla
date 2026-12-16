@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import type { PlayOption, PlayQuestion, PlayState, Uuid } from '@/api/types'
 import { useCountdown } from '@/hooks/useLiveState'
 
-import { translateError } from './errors'
+import { errorText } from '@/lib/errorText'
 import { OptionTile } from '@/components/OptionTile'
 import { useAnswerSubmit } from './useAnswerSubmit'
 
@@ -18,7 +18,7 @@ type FooterKey = 'sending' | 'other_device' | 'locked' | 'time_up' | 'no_answer'
 const SILENT_FOOTERS: ReadonlySet<FooterKey> = new Set<FooterKey>(['time_up', 'no_answer'])
 
 function formatClock(ms: number): string {
-  const total = Math.ceil(ms / 1000)
+  const total = Math.max(0, Math.ceil(ms / 1000))
   const m = Math.floor(total / 60)
   const s = total % 60
   return `${String(m)}:${String(s).padStart(2, '0')}`
@@ -115,7 +115,7 @@ export function QuestionPanel({
   const silentFooter = footer !== null && silent ? t(`play:banner.${footer}`) : null
   const liveFooter = footer !== null && !silent ? t(`play:banner.${footer}`) : null
 
-  const errorText = errorCode === null ? null : translateError(i18n, errorCode)
+  const errorMessage = errorCode === null ? null : errorText(i18n, errorCode)
 
   const lowTime = status === 'answering' && remaining !== null && remaining <= WARN_MS
   const ratio = remaining === null || total <= 0 ? 0 : Math.min(1, remaining / total)
@@ -262,22 +262,22 @@ export function QuestionPanel({
 
       <div className="min-h-[3rem]">
         {/* Süre doldu / cevap yok: ortak duyuru bölgesi (PlayScreen) söyler; burada canlı bölge değil. */}
-        {silentFooter !== null && errorText === null && (
+        {silentFooter !== null && errorMessage === null && (
           <p className="border-ink bg-paper-2 p-3 font-bold" style={{ borderWidth: 'var(--bw-1)' }}>
             {silentFooter}
           </p>
         )}
         <div role="status" aria-live="polite">
-        {errorText !== null && (
+        {errorMessage !== null && (
           <p
             role="alert"
             className="border-bad bg-paper-2 p-3 font-bold"
             style={{ borderWidth: 'var(--bw-2)' }}
           >
-            {errorText}
+            {errorMessage}
           </p>
         )}
-        {liveFooter !== null && errorText === null && (
+        {liveFooter !== null && errorMessage === null && (
           <p className="border-ink bg-paper-2 p-3 font-bold" style={{ borderWidth: 'var(--bw-1)' }}>
             {liveFooter}
           </p>

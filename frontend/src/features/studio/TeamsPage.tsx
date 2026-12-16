@@ -7,7 +7,9 @@ import { isApiError } from '@/api/client'
 import { TeamMark } from '@/components/team/TeamMark'
 
 import { ConfirmInline } from './ConfirmInline'
-import { formatJoinCode, moveId } from './contentLogic'
+import { formatJoinCode } from '@/lib/joinCode'
+
+import { moveId } from './contentLogic'
 import { ErrorAlert } from './ErrorAlert'
 import { errorText } from './errorText'
 import {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { DEFAULT_COLORS } from './themeLogic'
+import { SOUND_SLOTS as DISPLAY_SOUND_SLOTS, slotAssetKey } from '@/features/display/soundSlots'
+
+import { DEFAULT_COLORS, SOUND_SLOTS } from './themeLogic'
 import { checkContrast, contrastRatio, hexToOklch, mutedColor, oklabToHex, hexToOklab, suggestFix, validColors } from './contrastLogic'
 
 const base = validColors(DEFAULT_COLORS)
@@ -48,5 +50,11 @@ describe('contrastLogic', () => {
     const l = hexToOklab(m)[0]
     expect(l).toBeGreaterThan(0)
     expect(l).toBeLessThan(1)
+  })
+})
+
+describe('ses yuvaları', () => {
+  it('studio tema anahtarları display yuvalarıyla aynı sırada ve eksiksiz', () => {
+    expect([...SOUND_SLOTS]).toEqual(DISPLAY_SOUND_SLOTS.map(slotAssetKey))
   })
 })

@@ -6,7 +6,7 @@ import type { PairingTicket } from '@/api/types'
 import { Dialog } from '@/components/Dialog'
 import { QrCode } from '@/features/display/QrCode'
 
-import { errorText } from './errorText'
+import { errorText } from '@/lib/errorText'
 import { createPairingTicket } from './hostApi'
 import { clockText, useSecondsLeft } from './useSecondsLeft'
 import { btnPrimary, btnSecondary } from './ui'

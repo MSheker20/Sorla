@@ -13,7 +13,7 @@ import { useHostState } from '@/hooks/useLiveState'
 
 import { useHostAnnouncement } from './announce'
 import { ControllerList } from './Controllers'
-import { errorText } from './errorText'
+import { errorText } from '@/lib/errorText'
 import { getHostGame, hostKeys } from './hostApi'
 import { hasLiveSession, isInteractiveTarget, isTerminalStatus, resolveTitle } from './hostLogic'
 import { DisplayFallback } from './OpenDisplay'

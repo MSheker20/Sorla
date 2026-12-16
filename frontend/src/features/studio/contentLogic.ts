@@ -427,12 +427,6 @@ export function truncate(s: string, max: number): string {
   return chars.length <= max ? s : `${chars.slice(0, max - 1).join('')}…`
 }
 
-/** Katılım kodunu `ABCD-EFGH` biçiminde gösterir (PC §9.4). Yalnız ekranda gösterilir; loglanmaz. */
-export function formatJoinCode(raw: string): string {
-  const c = raw.toUpperCase().replace(/[^0-9A-Z]/g, '')
-  return c.length > 4 ? `${c.slice(0, 4)}-${c.slice(4)}` : c
-}
-
 /**
  * Ara slaytı listede bir adım taşır (soru ve slaytların birleşik sırasında). Aynı gruptaki komşu slaytla
  * yer değiştirir; grup sınırında komşu soruyu aşar: yukarıda önceki sorunun (yoksa başın) grubunun sonuna,

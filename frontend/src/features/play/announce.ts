@@ -6,7 +6,7 @@ import { useCountdown } from '@/hooks/useLiveState'
 
 import { findOwnRow } from './own'
 
-const QUESTION_STATUSES = new Set(['question_shown', 'answering', 'paused', 'locked', 'revealed'])
+export const QUESTION_STATUSES = new Set(['question_shown', 'answering', 'paused', 'locked', 'revealed'])
 const STANDINGS_STATUSES = new Set(['scoreboard', 'stage_results', 'finished'])
 
 /** Duyuru kararına giren, değişimi izlenen özet (saat kararı yalnız duyuru içindir). */

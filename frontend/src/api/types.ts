@@ -815,31 +815,6 @@ export interface OpenGameResult {
   host_expires_at: Timestamp
 }
 
-export interface GameStageInfo {
-  id: Uuid
-  position: number
-  title: LocalizedText
-  status: string
-  advance_count: number | null
-  carry_points: boolean
-  question_count: number
-}
-
-/** GET /games/:id (PC §8.3). */
-export interface GameDetail {
-  id: Uuid
-  quiz_id: Uuid
-  join_mode: JoinMode
-  status: GameStatus
-  pin: string | null
-  title: LocalizedText
-  stages: GameStageInfo[]
-  team_count: number
-  started_at: Timestamp
-  finished_at: Timestamp | null
-  open_session_id: Uuid | null
-}
-
 export interface HostSessionCreated {
   host_token: string
   expires_at: Timestamp

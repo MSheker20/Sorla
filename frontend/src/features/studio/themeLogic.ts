@@ -1,7 +1,7 @@
 import type { ContrastFailure, MediaKind, StudioTheme, Theme, ThemeInput } from '@/api/types'
 import { isHexColor, parseThemeColors } from '@/lib/theme'
 
-import { COLOR_KEYS, type ColorKey, type RawColors } from './contrastLogic'
+import { COLOR_KEYS, type RawColors } from './contrastLogic'
 import { runeCount } from './studioLogic'
 
 export const MAX_THEME_NAME = 80
@@ -103,10 +103,6 @@ export function previewTheme(v: ThemeFormValues): Theme {
   const assets: Record<string, string> = {}
   for (const [kind, sel] of Object.entries(v.assets)) if (sel.url !== '') assets[kind] = sel.url
   return { colors: parseThemeColors(v.colors), font_family: v.fontFamily, assets }
-}
-
-export function isColorKey(k: string): k is ColorKey {
-  return (COLOR_KEYS as string[]).includes(k)
 }
 
 /** `ApiError.details.details` biçimini doğrular; bozuk gövde boş liste döner. */

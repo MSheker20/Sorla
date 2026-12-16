@@ -9,7 +9,7 @@ import { TeamBadge } from '@/components/team/TeamBadge'
 import { TeamMark } from '@/components/team/TeamMark'
 import { themeLogoUrl } from '@/lib/theme'
 
-import { usePlayAnnouncement } from './announce'
+import { QUESTION_STATUSES, usePlayAnnouncement } from './announce'
 import { QuestionPanel } from './QuestionPanel'
 import { findOwnRow } from './own'
 import { RankCard, StandingsList } from './Standings'
@@ -22,7 +22,6 @@ interface PlayScreenProps {
   receivedAt: number
 }
 
-const QUESTION_STATUSES = new Set(['question_shown', 'answering', 'paused', 'locked', 'revealed'])
 
 /** Görsel mesaj; canlı bölge değildir (konuşmayı tek bölge olan LiveAnnouncer yapar). */
 function Message({ title, children }: { title: string; children?: ReactNode }): JSX.Element {

@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router'
 import { isApiError } from '@/api/client'
 import { consumeHashParam } from '@/api/session'
 
-import { errorText } from './errorText'
+import { errorText } from '@/lib/errorText'
 import { HostNoAccess } from './HostNoAccess'
 import { hostPair } from './hostApi'
 

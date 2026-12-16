@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
+import { formatJoinCode } from '@/lib/joinCode'
+
 import { NAMESPACES, resources } from '@/i18n'
 
 import {
-  formatJoinCode,
   formatSeconds,
   parseSeconds,
   parseYouTubeId,
