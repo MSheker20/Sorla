@@ -84,11 +84,11 @@ describe('büyük oyun: final ve lobi', () => {
     expect(screen.getByTestId('podium-more')).toHaveTextContent('+90 grup daha')
   })
 
-  it('çok eşit birinci: basamakta 2 pul + "+N", başlıkta en çok 5 ad', () => {
+  it('çok eşit birinci: basamakta 3 pul + "+N", başlıkta en çok 5 ad', () => {
     renderView(state({ status: 'finished', teams: many(40, (i) => (i < 12 ? { rank: 1, total: 500 } : {})), stage: { is_last: true } }))
     const step = screen.getByTestId('podium').querySelector('[data-place="1"]') as HTMLElement
-    expect(within(step).getAllByRole('img')).toHaveLength(2)
-    expect(within(step).getByTestId('step-more')).toHaveTextContent('+10 grup')
+    expect(within(step).getAllByRole('img')).toHaveLength(3)
+    expect(within(step).getByTestId('step-more')).toHaveTextContent('+9 grup')
     const banner = screen.getByTestId('final-banner')
     expect(banner).toHaveTextContent('Grup 5 · +7 grup')
     expect(banner).not.toHaveTextContent('Grup 6')

@@ -67,7 +67,7 @@ export function Podium({ teams }: PodiumProps): JSX.Element {
           // Beraberlikte aynı basamağa birden çok pul yan yana gelir.
           const group = sorted.filter((team) => team.rank === place)
           if (group.length === 0) return null
-          const marks = group.length > STEP_MAX ? group.slice(0, STEP_MAX - 1) : group
+          const marks = group.slice(0, STEP_MAX)
           return (
             <div key={place} data-place={place} className="flex h-full flex-col items-center justify-end gap-3">
               <div className="flex items-end gap-4">
