@@ -141,12 +141,12 @@ server {
     # Medya: volume sorla_uploads:/uploads:ro (PC §3.10, §9.6). Dosya adları rastgele 32 hex olduğundan içerik değişmez.
     # `^~`: sunucu düzeyi regex bloklar (API) bu öneki ele geçiremez. Dış blok her şeyi 404 yapar; YALNIZCA
     # `<2 hex>/<32 hex>.<izinli uzantı>` deseni sunulur (dizin listesi, dotfile/.tmp-*, .php/.html/.svg/.webp 404).
-    # alias+regex tuzağı yok: `root /` ile yol = "/" + $uri = /uploads/ab/<ad> (volume yolu ile birebir).
+    # nginx 1.31.11, "root /;" ile /etc/nginx//uploads altında arıyor. Mutlak volume yolunu kullan.
     location ^~ /uploads/ {
         return 404;
 
-        location ~ "^/uploads/[0-9a-f]{2}/[0-9a-f]{32}\.(jpg|png|mp3|ogg|wav|m4a|woff2)$" {
-            root /;
+        location ~ "^/uploads/(?<media_path>[0-9a-f]{2}/[0-9a-f]{32}\.(jpg|png|mp3|ogg|wav|m4a|woff2))$" {
+            alias /uploads/$media_path;
             autoindex off;
             disable_symlinks on;
             limit_except GET { deny all; }
@@ -163,7 +163,7 @@ server {
             # Range (ses sarma) nginx statik sunumunda varsayılan açıktır; gzip aralık isteklerini bozmasın.
             gzip off;
             # add_header bu blokta tanımlandığı için sunucu başlıkları burada GEÇERLİ DEĞİL; gerekenler yeniden yazılır.
-            add_header Cache-Control "public, max-age=31536000, immutable" always;
+            add_header Cache-Control "public, max-age=31536000, immutable";
             add_header X-Content-Type-Options nosniff always;
             add_header Content-Security-Policy "default-src 'none'; sandbox" always;
             add_header Cross-Origin-Resource-Policy same-origin always;
