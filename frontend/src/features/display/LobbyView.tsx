@@ -33,11 +33,17 @@ export function LobbyView({ state, empty, stage = null }: LobbyViewProps): JSX.E
   const joinUrl = state.join?.url ?? `${window.location.origin}/play`
   // Tek etaplı oyunda (açık giriş hep tektir) etap satırları anlamsızdır: gösterilmez.
   const multiStage = stage !== null && stage.stageCount > 1
-  // Çok grupta panel iki sütuna geçer: 20 grup 1080p'de taşmaz. Fazlasında adlar sığmaz: pul ızgarası
-  // ve son katılanlar (açık girişte numara = katılım sırası).
+  // Çok grupta panel iki sütuna geçer: 20 grup 1080p'de taşmaz. Fazlasında adlar sığmaz: pul ızgarası ve
+  // altında adlar: açık girişte son katılanlar (numara = katılım sırası), hazır gruplarda henüz bağlanmayanlar.
   const dense = teams.length > 8
   const grid = teams.length > LOBBY_LIST_MAX
-  const recent = grid ? teams.slice(-LOBBY_RECENT).reverse() : []
+  const waitingMode = pin === null
+  const named = !grid
+    ? []
+    : waitingMode
+      ? teams.filter((team) => team.connected !== true).slice(0, LOBBY_RECENT)
+      : teams.slice(-LOBBY_RECENT).reverse()
+  const waitingCount = teams.length - connected
 
   return (
     <section className="flex min-h-0 flex-1 gap-[4rem]" aria-labelledby="lobby-title">
@@ -108,17 +114,21 @@ export function LobbyView({ state, empty, stage = null }: LobbyViewProps): JSX.E
                   )
                 })}
               </ul>
-              <div>
-                <h3 className="font-mono text-d-meta text-ink-muted">{t('lobby.recent')}</h3>
-                <ul className="grid list-none grid-cols-2 gap-x-6 gap-y-2 p-0">
-                  {recent.map((team) => (
-                    <li key={team.id} className="flex min-w-0 items-center gap-3">
-                      <TeamMark team={team} size="2.25rem" />
-                      <span className="min-w-0 truncate text-[2rem] font-bold">{team.name.text}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {named.length > 0 && (
+                <div>
+                  <h3 className="font-mono text-d-meta text-ink-muted">
+                    {waitingMode ? t('lobby.waiting', { count: waitingCount }) : t('lobby.recent')}
+                  </h3>
+                  <ul className="grid list-none grid-cols-2 gap-x-6 gap-y-2 p-0">
+                    {named.map((team) => (
+                      <li key={team.id} className="flex min-w-0 items-center gap-3">
+                        <TeamMark team={team} size="2.25rem" />
+                        <span className="min-w-0 truncate text-[2rem] font-bold">{team.name.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </>
           ) : (
             <ul className={`grid list-none gap-x-6 gap-y-4 p-0 ${dense ? 'grid-cols-2' : ''}`} aria-label={t('lobby.slots')}>

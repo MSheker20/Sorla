@@ -94,13 +94,21 @@ describe('büyük oyun: final ve lobi', () => {
     expect(banner).not.toHaveTextContent('Grup 6')
   })
 
-  it('lobi: 20 üstünde pul ızgarası ve son katılan 6 grup', () => {
-    renderView(state({ status: 'lobby', teams: many(73, (i) => ({ connected: i % 2 === 0 })) }))
+  it('açık giriş lobisi: 20 üstünde pul ızgarası ve son katılan 6 grup', () => {
+    const s = state({ status: 'lobby', teams: many(73, () => ({ connected: true })) })
+    renderView({ ...s, join: { pin: '482913', url: 'http://localhost/play#p=482913' } })
     const grid = screen.getByTestId('lobby-grid')
     expect(within(grid).getAllByRole('listitem')).toHaveLength(73)
     expect(screen.getByText('Son katılanlar')).toBeInTheDocument()
     expect(screen.getByText('Grup 73')).toBeInTheDocument()
     expect(screen.queryByText('Grup 67')).not.toBeInTheDocument()
+  })
+
+  it('hazır grup lobisi: ızgaranın altında bekleyen gruplar', () => {
+    renderView(state({ status: 'lobby', teams: many(40, (i) => ({ connected: i >= 3 })) }))
+    expect(screen.getByText('Bekleyen: 3 grup')).toBeInTheDocument()
+    expect(screen.getByText('Grup 1')).toBeInTheDocument()
+    expect(screen.queryByText('Grup 40')).not.toBeInTheDocument()
   })
 
   it('lobi: 20 grupta adlı liste kalır', () => {

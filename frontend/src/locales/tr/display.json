@@ -22,7 +22,9 @@
     "connected_other": "{{connected}} / {{count}} grup bağlandı",
     "qr_label": "Katılım sayfası için QR kodu",
     "pin_label": "Oyun PIN'i",
-    "recent": "Son katılanlar"
+    "recent": "Son katılanlar",
+    "waiting_one": "Bekleyen: {{count}} grup",
+    "waiting_other": "Bekleyen: {{count}} grup"
   },
   "state": {
     "ready": "Hazır",
