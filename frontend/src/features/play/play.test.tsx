@@ -271,6 +271,12 @@ describe('play şık düğmeleri (DESIGN §3.1.5)', () => {
 })
 
 describe('durum ekranları', () => {
+  it('puan tablosu: başlık "soru bekleniyor" değil', () => {
+    renderScreen(makeState({ status: 'scoreboard', question: undefined }))
+    expect(screen.getByText('Scoreboard')).toBeInTheDocument()
+    expect(screen.queryByText('Waiting for a question')).not.toBeInTheDocument()
+  })
+
   it('lobi: soru bekleniyor, takım kimliği ve puan görünür', () => {
     renderScreen(makeState({ status: 'lobby', question: undefined }))
     expect(screen.getByText('Waiting for a question')).toBeInTheDocument()

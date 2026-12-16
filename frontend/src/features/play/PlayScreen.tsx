@@ -115,7 +115,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
   } else if (status === 'scoreboard') {
     body = (
       <>
-        <Message title={t('waiting.lobby')} />
+        <Message title={t('waiting.scoreboard')} />
         <RankCard state={state} />
         <StandingsList state={state} />
       </>

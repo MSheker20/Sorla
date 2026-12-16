@@ -116,6 +116,13 @@ describe('PlayLive', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading status…')
   })
 
+  it('ilk çekim başarısızsa boş kalmaz: yeniden deneme uyarısı', () => {
+    usePlayStateMock.mockReturnValue(live({ error: new ApiError('internal_error', 500) }))
+    render(ui(vi.fn()))
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not connect')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
   it('durum geçişlerini ekrana yansıtır', () => {
     usePlayStateMock.mockReturnValue(live({ data: playState('lobby', 1) }))
     const view = render(ui(vi.fn()))

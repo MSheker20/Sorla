@@ -62,7 +62,15 @@ export function PlayLive({ onRevoked }: PlayLiveProps): JSX.Element {
     return (
       <main className="flex min-h-dvh items-center justify-center bg-paper p-5 text-ink">
         <h1 className="sr-only">{t('title')}</h1>
-        <p role="status">{t('loading')}</p>
+        {live.error !== null && !unauthorized ? (
+          // İlk çekim başarısız: yoklama (FALLBACK_POLL_MS) yeniden dener; boş ekranda bırakılmaz.
+          <div role="alert" className="text-center">
+            <p className="text-lg font-bold">{t('load_error')}</p>
+            <p className="text-sm text-ink-muted">{t('load_error_hint')}</p>
+          </div>
+        ) : (
+          <p role="status">{t('loading')}</p>
+        )}
       </main>
     )
   }
