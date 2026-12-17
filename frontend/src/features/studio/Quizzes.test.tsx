@@ -129,6 +129,36 @@ describe('Oyna diyaloğu', () => {
     expect(getSession('host')?.token).toBe('shk_x')
   })
 
+  it('409 game_open: "Açık oyunu bitir ve yenisini başlat" oturumu da bitirip yeni oyunu açar', async () => {
+    const { ApiError } = await import('@/api/client')
+    let finished = false
+    const calls = base({
+      [`POST /quizzes/${QUIZ_ID}/games`]: () => {
+        if (!finished) throw new ApiError('game_open', 409, null, { game_id: 'g5' })
+        return { game: { id: 'g9' }, host_token: 'shk_new', host_expires_at: '2026-12-06T00:00:00Z' }
+      },
+      'POST /games/g5/finish': () => {
+        finished = true
+        return { id: 'g5', status: 'finished' }
+      },
+    })
+    const user = userEvent.setup()
+    const { router } = renderStudio(`/studio/quizzes/${QUIZ_ID}`)
+    await user.click(await screen.findByRole('button', { name: 'Oyna' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Oyunu başlat' })
+    await user.click(await within(dialog).findByRole('button', { name: 'Başlat' }))
+    await user.click(await within(dialog).findByRole('button', { name: 'Açık oyunu bitir ve yenisini başlat' }))
+    expect(calls.some((c) => c.path === '/games/g5/finish')).toBe(false)
+    await user.click(within(dialog).getByRole('button', { name: 'Evet, bitir ve başlat' }))
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/host/g9')
+    })
+    expect(calls.find((c) => c.path === '/games/g5/finish')?.body).toEqual({ abort_session: true })
+    const opens = calls.filter((c) => c.path === `/quizzes/${QUIZ_ID}/games`)
+    expect(opens).toHaveLength(2)
+    expect((opens[0]?.body as { request_id: string }).request_id).not.toBe((opens[1]?.body as { request_id: string }).request_id)
+  })
+
   it('Esc diyaloğu kapatır', async () => {
     base()
     const user = userEvent.setup()

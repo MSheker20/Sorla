@@ -6,8 +6,9 @@ import { useNavigate } from 'react-router'
 import { isApiError } from '@/api/client'
 
 import { errorText } from './errorText'
+import { OpenGameChoice } from './OpenGameChoice'
 import { ReadinessList } from './ReadinessList'
-import { getReadiness, handOffToHost, openGame, studioKeys } from './studioApi'
+import { finishGame, getReadiness, handOffToHost, openGame, studioKeys } from './studioApi'
 import { btnPrimary, btnSecondary, errorCls, labelCls } from './ui'
 
 /** Hızlı oyun (DESIGN §5.4): hazırlık sorunlarını gösterir, başarıda host paneline geçer. */
@@ -67,8 +68,8 @@ export function PlayDialog({ quizId, onClose }: { quizId: string; onClose: () =>
     void navigate(path)
   }
 
-  const submit = async (e: SyntheticEvent): Promise<void> => {
-    e.preventDefault()
+  const submit = async (e?: SyntheticEvent): Promise<void> => {
+    e?.preventDefault()
     if (!canStart || submitting.current) return
     submitting.current = true
     setPending(true)
@@ -85,6 +86,21 @@ export function PlayDialog({ quizId, onClose }: { quizId: string; onClose: () =>
       submitting.current = false
       setPending(false)
     }
+  }
+
+  // Açık oyunu (oturumu dahil) bitirip yeni oyunu aynı tıklamada açar.
+  const closeAndStart = async (gameId: string): Promise<void> => {
+    setPending(true)
+    try {
+      await finishGame(gameId)
+    } catch (err) {
+      setError({ code: isApiError(err) ? err.code : 'unknown', gameId: null })
+      setPending(false)
+      return
+    }
+    requestId.current = crypto.randomUUID()
+    setPending(false)
+    await submit()
   }
 
   const goOpen = async (gameId: string): Promise<void> => {
@@ -136,16 +152,15 @@ export function PlayDialog({ quizId, onClose }: { quizId: string; onClose: () =>
               <div role="alert" className="flex flex-col items-start gap-2">
                 <p className={errorCls}>{errorText(i18n, error.code)}</p>
                 {error.code === 'game_open' && error.gameId !== null && (
-                  <button
-                    type="button"
-                    className={btnPrimary}
-                    disabled={pending}
-                    onClick={() => {
+                  <OpenGameChoice
+                    pending={pending}
+                    onGo={() => {
                       if (error.gameId !== null) void goOpen(error.gameId)
                     }}
-                  >
-                    {t('play.go_open')}
-                  </button>
+                    onCloseAndStart={() => {
+                      if (error.gameId !== null) void closeAndStart(error.gameId)
+                    }}
+                  />
                 )}
               </div>
             )}

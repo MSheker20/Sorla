@@ -6,6 +6,28 @@
 
 ---
 
+## 2026-12-17 — Yarışma düzenleyicisi alt menülere bölündü
+
+**Yapılanlar:** Yarışma düzenleyicisi tek uzun sayfa yerine sekmeler: Genel (ayarlar + silme) · Etaplar · Eşitlik soruları · Hazır gruplar (`SectionTabs`, WAI-ARIA sekmeleri, ←/→/Home/End; seçim `?bolum=` ile adreste). Yarışma oluşturma ve Genel sekmesinde yanıt modu, tema, kapak ve grup ekranı "Diğer ayarlar" altında katlı (`QuizForm` `collapseExtras`; doğrulama hataları yalnız açık alanlarda olduğundan gizli hata kalmaz). Quiz formları değişmedi.
+**Doğrulama:** tsc, eslint, Vitest (yeni sekme testi `QuizPages.test.tsx`); tarayıcıda Genel ve Etaplar sekmeleri.
+
+## 2026-12-17 — Büyütme ve kapatma: gözden geçirme düzeltmeleri
+
+**Yapılanlar:** "Açık oyunu bitir ve yenisini başlat" artık onay ister ve yarışma "Oyna" penceresinde de var (ortak `OpenGameChoice`). `start_timer` büyütmeyi kapatır (metin büyütmesi şıkları gizler); metin büyütmede video susar, kapanınca sunucunun oynat durumu uygulanır. Medya büyütmesi kalan yüksekliği doldurur (`FitToHeight` `--fit-h` yazar), süre halkası medyanın sağ üst köşesinde kâğıt zeminde; metin büyütmesi dikeyde ortalı. Ara slaytta medya büyütme (`set_zoom` `slide_shown`'da; `text` 400, medyasız 409 `no_media`); başlık gizlenir, video slayt alanını doldurur. Stüdyo önizlemesi kırpılacak soruda uyarır (`data-clipped`); pasajlı soruda "medya önde" seçilince altta yerleşime düşüleceğini söyler. Bitirme: iptal ile bitirme arasında yeni oturum açılırsa 3 kez yeniden denenir. Sızıntı izin listesi sıralanmadan, yalnız iki anahtar eklenerek güncellendi.
+**Doğrulama:** `go test ./...`, tsc, eslint, Vitest; tarayıcıda 1920×1080: videolu soruda medya/metin büyütme (iframe aynı öğe kalıyor), ortalı metin, süre başlayınca kapanma, slaytta video büyütme.
+**Açık konular:** önizleme üst çubuğu çizmediği için kırpma uyarısı gerçekten biraz iyimser; host'taki büyütme düğmeleri tarayıcıda tıklanmadı (API ile sürüldü); videonun gerçekten durduğu oynatıcıdan okunamadı (kod yolu mevcut "perde" duraklatmasıyla aynı).
+
+## 2026-12-17 — Açık oyunu tek adımda kapatma
+
+**Yapılanlar:** `POST /games/:id/finish` isteğe bağlı `{"abort_session": true}` alır: açık oturum (lobi ya da oyun ortası) önce `abort` edilir, sonra oyun biter. Stüdyonun "Bitir"i bunu gönderir (onay metni oturumun da biteceğini söyler); "Oyna" penceresinde `game_open` hatasında "Açık oyuna git"in yanına "Açık oyunu bitir ve yenisini başlat" eklendi (bitirir, yeni `request_id` ile yeniden açar). Önceden host ekranında iptal + stüdyoda bitir gerekiyordu. Şartname §3.3 güncellendi.
+**Doğrulama:** `go test ./...`, Vitest (yeni senaryo `Quizzes.test.tsx`), yerel API'de soru ortasındaki oyun tek istekte bitti.
+
+## 2026-12-17 — Uzun soru, soru boyutu, "medya önde" ve canlı büyütme
+
+**Yapılanlar:** Soru cümlesi sınırı 280 → 500 rune (stüdyo, CSV, `buildQuestion`); stüdyoda 280'i aşınca "projeksiyonda küçülür" uyarısı. Soruya `text_size` (`normal`/`large`/`huge`, oyuna kopyalanır); display kademesi iki büyük basamakla genişledi (6.5/7.5 rem), 380 üstü bir basamak daha küçülür. `image_layout`'a `media` (medya önde: medya 38 rem yüksekliğinde solda, şıklar sağda, soru bir kademe küçük). Oturuma `zoom` (`none`/`text`/`media`) ve host eylemi `set_zoom` (question_shown … revealed; medyasız soruda `no_media`; yeni soru/slayt sıfırlar). Display büyütmede öğeleri silmez, `.d-zoom-out` ile gizler: video yeniden başlamaz. Metin büyütmede punto soru boyutundan bağımsız, uzunluğa göre (10 → 5.5 rem). Host'ta "Soruyu büyüt / Medyayı büyüt" düğmeleri. Migration 0013; sızıntı izin listesine yalnız display için `question.text_size`, `question.zoom`. Şartname §3.8, §3.11, §4.3, S26 ve DESIGN §8.6 güncellendi.
+**Doğrulama:** `go test ./...`, tsc, eslint, Vitest 604 (yeni: `zoom.test.tsx`, `zoom_flow_test.go`), build + bütçe 135.3 KB. Tarayıcıda 1920×1080: kocaman soru, metin büyütme, medya önde, medya büyütme ve 345 karakterlik soru (kırpma yok).
+**Açık konular:** stüdyo editöründeki yeni seçimler tarayıcıda denenmedi (birim testleri var); videolu soruda büyütme gerçek oynatıcıyla denenmedi.
+
 ## 2026-12-16 — İnceleme bulguları: temizlik, yarım uçlar, paket boyutu
 
 **Yapılanlar:** Play: ilk state çekimi başarısızsa "Bağlanılamadı" uyarısı (yoklama yeniden dener); puan tablosu başlığı "Puan durumu"; "Başka oyuna katıl" `DELETE /play/session` ile cihazı sunucuda da iptal eder. Host: "Eylemler → Grup cihazları" (hazır gruplarda grubun cihazları, onaylı çıkarma; uçlar zaten vardı). Display: tema `background_image` lobi ve finalde %85 kâğıt örtüyle zemin (DESIGN §5.1.1). SSE 403'te (başka rolün belirteci) yeniden bağlanmaz; şartname §8.1 sunucunun 403 `forbidden` davranışıyla hizalandı, ölü `wrong_token_type` çevirisi silindi. Ölü export'lar silindi (`ScreenPlaceholder`, `abortSession`, `getGame`, `getScoringRules`, `checkPassword`, `cardsKeys`, `isColorKey`, kullanılmayan tipler). Tek kaynağa inenler: hata çevirisi (3 kopya) `lib/errorText`, katılım kodu biçimi (iki farklı kural) `lib/joinCode`, `isTypingTarget` `lib/keyboard`, `COLOR_KEYS` `lib/theme`, play `QUESTION_STATUSES`. İki `SOUND_SLOTS` listesine eşleşme testi. Host ve display çevirileri ana paketten çıktı (rota ile tembel): giriş JS 142.5 → 135.3 KB gzip.

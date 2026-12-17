@@ -45,6 +45,7 @@ type HostSession struct {
 	DefaultLocale  string          `json:"default_locale"`
 	ContentLocales []string        `json:"content_locales"`
 	PlayersEnabled bool            `json:"players_enabled"`
+	Zoom           string          `json:"zoom"`
 	DeadlineAt     *time.Time      `json:"deadline_at"`
 	RemainingMS    *int            `json:"remaining_ms"`
 	HostConnected  bool            `json:"host_connected"`
@@ -194,7 +195,7 @@ func NewHostState(in HostInput) *HostState {
 	s := v.Session
 	hs := &HostSession{ID: s.ID, StageID: s.StageID, Status: s.Status, Version: s.Version, Rev: s.Rev,
 		ContentLocale: s.ContentLocale, DefaultLocale: in.Dir.DefaultLocale, ContentLocales: contentLocales(in.Dir.ContentLocales),
-		PlayersEnabled: s.PlayersEnabled, DeadlineAt: s.DeadlineAt,
+		PlayersEnabled: s.PlayersEnabled, Zoom: s.Zoom, DeadlineAt: s.DeadlineAt,
 		RemainingMS: v.RemainingMS, HostConnected: in.HostConnected}
 	if lt := v.LastTransition; lt != nil {
 		t := &HostTransition{Action: lt.Action, At: lt.CreatedAt, HostSessionLabel: v.LastTransitionLabel}

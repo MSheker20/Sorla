@@ -43,14 +43,17 @@ type DisplayOption struct {
 
 // DisplayQuestion display soru içeriği. CorrectOptionID ve Explanation yalnızca revealed iken dolar.
 type DisplayQuestion struct {
-	SQID            uuid.UUID       `json:"sq_id"`
-	Ordinal         int16           `json:"ordinal"`
-	Total           int64           `json:"total"`
-	Type            string          `json:"type"`
-	Text            Text            `json:"text"`
-	Passage         *Text           `json:"passage,omitempty"`
-	ImageURL        string          `json:"image_url,omitempty"`
-	ImageLayout     string          `json:"image_layout,omitempty"`
+	SQID        uuid.UUID `json:"sq_id"`
+	Ordinal     int16     `json:"ordinal"`
+	Total       int64     `json:"total"`
+	Type        string    `json:"type"`
+	Text        Text      `json:"text"`
+	Passage     *Text     `json:"passage,omitempty"`
+	ImageURL    string    `json:"image_url,omitempty"`
+	ImageLayout string    `json:"image_layout,omitempty"`
+	TextSize    string    `json:"text_size,omitempty"`
+	// Zoom host'un canlı büyütmesi: none | text | media.
+	Zoom            string          `json:"zoom,omitempty"`
 	Video           *DisplayVideo   `json:"video,omitempty"`
 	AudioURL        string          `json:"audio_url,omitempty"`
 	Options         []DisplayOption `json:"options"`
@@ -76,6 +79,7 @@ type DisplaySlide struct {
 	Title    *Text         `json:"title,omitempty"`
 	ImageURL string        `json:"image_url,omitempty"`
 	Video    *DisplayVideo `json:"video,omitempty"`
+	Zoom     string        `json:"zoom,omitempty"`
 }
 
 // DisplayTeam display grup satırı. İşaretçi alanlar yalnızca izinli durumlarda dolar:
@@ -197,7 +201,7 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 		}
 	}
 	if sl := v.Slide; sl != nil {
-		ds := &DisplaySlide{ID: sl.ID, ImageURL: mediaURL(in.Media, sl.ImageAssetID)}
+		ds := &DisplaySlide{ID: sl.ID, ImageURL: mediaURL(in.Media, sl.ImageAssetID), Zoom: sl.Zoom}
 		if len(sl.Title) > 0 {
 			t := ResolveText(sl.Title, v.ContentLocale, in.Dir.DefaultLocale)
 			ds.Title = &t
@@ -213,7 +217,7 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 	q := v.Question
 	dq := &DisplayQuestion{SQID: q.SQID, Ordinal: v.Ordinal, Total: v.TotalQuestions, Type: q.Type, Text: fromResolved(q.Text),
 		Passage: fromResolvedPtr(q.Passage), ImageURL: mediaURL(in.Media, q.ImageAssetID),
-		AudioURL: mediaURL(in.Media, q.AudioAssetID), Options: []DisplayOption{}}
+		AudioURL: mediaURL(in.Media, q.AudioAssetID), TextSize: q.TextSize, Zoom: q.Zoom, Options: []DisplayOption{}}
 	if q.Video != nil {
 		dq.Video = &DisplayVideo{ID: q.Video.ID, StartSec: q.Video.StartSec, EndSec: q.Video.EndSec, Playing: q.Video.Playing}
 	}

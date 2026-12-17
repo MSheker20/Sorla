@@ -61,6 +61,21 @@ describe('hazır gruplar', () => {
       ...extra,
     })
 
+  it('düzenleyici alt menülere bölünür: varsayılan Genel, sekme adresle ve ok tuşuyla değişir', async () => {
+    teamApi()
+    const user = userEvent.setup()
+    const { router } = renderStudio(`/studio${competition}`)
+    const general = await screen.findByRole('tab', { name: 'Genel' })
+    expect(general).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('heading', { name: 'Hazır gruplar' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Hazır gruplar' }))
+    expect(await screen.findByText('ABCD-2345')).toBeInTheDocument()
+    expect(router.state.location.search).toBe('?bolum=gruplar')
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('tab', { name: 'Genel' })).toHaveAttribute('aria-selected', 'true')
+    expect(router.state.location.search).toBe('')
+  })
+
   it('kodu ABCD-2345 biçiminde listeler; kodu yenileme onay ister', async () => {
     let code = 'abcd2345'
     const calls = teamApi({
@@ -71,7 +86,7 @@ describe('hazır gruplar', () => {
       },
     })
     const user = userEvent.setup()
-    renderStudio(`/studio${competition}`)
+    renderStudio(`/studio${competition}?bolum=gruplar`)
     expect(await screen.findByText('ABCD-2345')).toBeInTheDocument()
     const item = screen.getByRole('heading', { name: 'Kartallar' }).closest('li') as HTMLElement
     await user.click(within(item).getByRole('button', { name: 'Kodu yenile' }))
@@ -83,7 +98,7 @@ describe('hazır gruplar', () => {
   it('grup ekleme otomatik kimlikle POST /competitions/:id/teams gönderir', async () => {
     const calls = teamApi({ [`POST ${competition}/teams`]: () => makeTeam('t3', 'Aslanlar') })
     const user = userEvent.setup()
-    renderStudio(`/studio${competition}`)
+    renderStudio(`/studio${competition}?bolum=gruplar`)
     await user.click(await screen.findByRole('button', { name: 'Grup ekle' }))
     await user.type(screen.getByLabelText(/Grup adı \(Türkçe\)/), 'Aslanlar')
     await user.click(within(screen.getByRole('region', { name: 'Hazır gruplar' })).getByRole('button', { name: 'Kaydet' }))
@@ -96,7 +111,7 @@ describe('hazır gruplar', () => {
   it('sıralama tam grup listesini PUT eder', async () => {
     const calls = teamApi({ [`PUT ${competition}/teams/order`]: () => [] })
     const user = userEvent.setup()
-    renderStudio(`/studio${competition}`)
+    renderStudio(`/studio${competition}?bolum=gruplar`)
     await user.click(await screen.findByRole('button', { name: 'Kartallar grubunu aşağı taşı'.replace('Kartallar grubunu aşağı taşı', 'Kartallar grubunu aşağı taşı') }))
     await waitFor(() => {
       expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ team_ids: ['t2', 't1'] })

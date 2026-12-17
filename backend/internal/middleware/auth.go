@@ -258,6 +258,7 @@ var statusByCode = map[string]int{
 	"invalid_video_url":            http.StatusBadRequest,
 	"video_with_image":             http.StatusBadRequest,
 	"no_video":                     http.StatusConflict,
+	"no_media":                     http.StatusConflict,
 	"slide_empty":                  http.StatusBadRequest,
 	"slide_limit":                  http.StatusConflict,
 	"no_slides_left":               http.StatusConflict,

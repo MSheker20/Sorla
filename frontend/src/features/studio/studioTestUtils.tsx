@@ -118,6 +118,7 @@ export function makeQuestion(id: string, text: string, over: Partial<Question> =
     audio_asset_id: null,
     image_asset_id: null,
     image_layout: 'side',
+    text_size: 'normal',
     video_id: null,
     video_start_sec: null,
     video_end_sec: null,

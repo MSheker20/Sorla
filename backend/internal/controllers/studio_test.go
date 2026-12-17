@@ -226,8 +226,8 @@ func TestStudioQuizToGameHTTP(t *testing.T) {
 	// Quiz düzenlenebilir kalır; açık oturum varken oyun bitirilemez.
 	s.ok(http.MethodPatch, "/quizzes/"+qid, obj{"title": obj{"tr": "Yeni ad"}}, http.StatusOK)
 	s.fail(http.MethodPost, "/games/"+gid+"/finish", nil, http.StatusConflict, "session_open")
-	s.ok(http.MethodPost, "/games/"+gid+"/sessions/current/abort", obj{"confirm": "ABORT"}, http.StatusOK)
-	fin := s.ok(http.MethodPost, "/games/"+gid+"/finish", nil, http.StatusOK)
+	// abort_session: açık oturum iptal edilir ve oyun aynı istekte biter.
+	fin := s.ok(http.MethodPost, "/games/"+gid+"/finish", obj{"abort_session": true}, http.StatusOK)
 	assert.Equal(t, "finished", fin["status"])
 	// Host token'ı bitişten sonra 24 saat okunabilir kalır (PC §4.9); yeni bilet/oturum açılamaz.
 	assert.Equal(t, "finished", data(t, s.call(http.MethodGet, "/host/game", hostTok, nil), http.StatusOK)["game"].(obj)["status"])

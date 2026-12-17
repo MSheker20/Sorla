@@ -35,6 +35,7 @@ const (
 	ActionSetLocale         = "set_locale"
 	ActionSetPlayersEnabled = "set_players_enabled"
 	ActionSetVideoPlaying   = "set_video_playing"
+	ActionSetZoom           = "set_zoom"
 	ActionEndStage          = "end_stage"
 	ActionReopenStage       = "reopen_stage"
 	ActionFinalize          = "finalize"
@@ -67,6 +68,7 @@ type ActionRequest struct {
 	Locale          string     // set_locale
 	Enabled         *bool      // set_players_enabled
 	Playing         *bool      // set_video_playing
+	Zoom            string     // set_zoom: none | text | media
 	Confirm         string     // abort: "ABORT"
 	// TieResolution finalize'da elle eşitlik kararıdır (ilerleyen grup kimlikleri); nil = verilmedi.
 	TieResolution []uuid.UUID
@@ -111,6 +113,7 @@ var actionSpecs = map[string]actionSpec{
 	ActionSetLocale:         {from: []string{models.StatusLobby, models.StatusQuestionShown, models.StatusSlideShown, models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runSetLocale},
 	ActionSetPlayersEnabled: {from: []string{models.StatusLobby, models.StatusSlideShown, models.StatusRevealed, models.StatusScoreboard}, run: runSetPlayersEnabled},
 	ActionSetVideoPlaying:   {from: []string{models.StatusQuestionShown, models.StatusSlideShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetVideoPlaying},
+	ActionSetZoom:           {from: []string{models.StatusQuestionShown, models.StatusSlideShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetZoom},
 	ActionEndStage:          {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusSlideShown}, target: models.StatusStageResults, run: runEndStage},
 	ActionReopenStage:       {from: []string{models.StatusStageResults}, target: models.StatusScoreboard, run: runReopenStage},
 	ActionFinalize:          {from: []string{models.StatusStageResults}, target: models.StatusFinished, run: runFinalize, lockParents: true},
@@ -386,6 +389,7 @@ func showGameQuestion(t *txn, action string, q *models.GameQuestion, stage *mode
 	t.s.CurrentSQID = &sq.ID
 	t.s.AnswersOpenAt, t.s.DeadlineAt, t.s.PausedRemainingMS = nil, nil, nil
 	t.s.VideoPlaying = q.VideoID != nil && q.VideoAutoplay
+	t.s.Zoom = models.ZoomNone
 	return t.record(action, models.StatusQuestionShown, map[string]any{"question_id": q.ID}, true)
 }
 
@@ -473,6 +477,8 @@ func runStartTimer(t *txn) error {
 	if err := t.r.SaveSQ(sq); err != nil {
 		return err
 	}
+	// Cevap penceresi açılırken büyütme kapanır: metin büyütmesi şıkları gizler, gruplar şıksız kalmasın.
+	t.s.Zoom = models.ZoomNone
 	return t.record(ActionStartTimer, models.StatusAnswering, nil, true)
 }
 
@@ -967,6 +973,43 @@ func runSetVideoPlaying(t *txn) error {
 	return t.record(ActionSetVideoPlaying, t.s.Status, map[string]any{"playing": *t.req.Playing}, true)
 }
 
+// runSetZoom display'de geçerli sorunun metnini ya da medyasını büyütür; medyasız soruda media no_media.
+func runSetZoom(t *txn) error {
+	z := t.req.Zoom
+	if z != models.ZoomNone && z != models.ZoomText && z != models.ZoomMedia {
+		return ErrValidation
+	}
+	if t.s.Status == models.StatusSlideShown {
+		// Ara slaytta yalnız medya büyütülür.
+		if z == models.ZoomText {
+			return ErrValidation
+		}
+		if z == models.ZoomMedia {
+			sl, err := t.r.FindGameSlide(*t.s.CurrentSlideID)
+			if err != nil {
+				return mapRepoErr(err)
+			}
+			if sl.VideoID == nil && sl.ImageAssetID == nil {
+				return ErrNoMedia
+			}
+		}
+	} else if z == models.ZoomMedia {
+		sq, err := t.currentSQ()
+		if err != nil {
+			return err
+		}
+		q, err := t.r.FindGameQuestion(sq.GameQuestionID)
+		if err != nil {
+			return mapRepoErr(err)
+		}
+		if q.VideoID == nil && q.ImageAssetID == nil {
+			return ErrNoMedia
+		}
+	}
+	t.s.Zoom = z
+	return t.record(ActionSetZoom, t.s.Status, map[string]any{"zoom": z}, true)
+}
+
 // runShowSlide ara slaytı açar: verilen slayt (etaptaki herhangi biri, yeniden gösterim dahil) ya da
 // sıradaki gösterilmemiş slayt (NextSlide). Soru içeriği bu durumda play/display'e gitmez.
 func runShowSlide(t *txn) error {
@@ -995,6 +1038,7 @@ func runShowSlide(t *txn) error {
 	}
 	t.s.CurrentSlideID = &sl.ID
 	t.s.VideoPlaying = sl.VideoID != nil && sl.VideoAutoplay
+	t.s.Zoom = models.ZoomNone
 	return t.record(ActionShowSlide, models.StatusSlideShown, map[string]any{"slide_id": sl.ID}, true)
 }
 

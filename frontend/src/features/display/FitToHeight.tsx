@@ -26,6 +26,8 @@ export function FitToHeight({ children }: FitToHeightProps): JSX.Element {
     i.style.width = ''
     o.removeAttribute('data-clipped')
     const available = o.clientHeight
+    // İçerik kullanılabilir yüksekliği `--fit-h` ile okuyabilir (canlı büyütmede alanı doldurmak için).
+    i.style.setProperty('--fit-h', `${String(available)}px`)
     const needed = i.scrollHeight
     if (available <= 0 || needed <= available) return
     i.style.transformOrigin = 'top left'

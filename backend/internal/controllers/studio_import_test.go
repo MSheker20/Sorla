@@ -340,8 +340,8 @@ func TestImportCellRulesMatchQuestionRules(t *testing.T) {
 		column string
 		code   string // boş = geçerli
 	}{
-		{"soru 280 rune", func(m map[string]string) { m["text_tr"] = strings.Repeat("ş", 280) }, "", ""},
-		{"soru 281 rune", func(m map[string]string) { m["text_tr"] = strings.Repeat("ş", 281) }, "text_tr", "too_long"},
+		{"soru 500 rune", func(m map[string]string) { m["text_tr"] = strings.Repeat("ş", 500) }, "", ""},
+		{"soru 501 rune", func(m map[string]string) { m["text_tr"] = strings.Repeat("ş", 501) }, "text_tr", "too_long"},
 		{"şık 140 rune", func(m map[string]string) { m["option1_tr"] = strings.Repeat("ş", 140) }, "", ""},
 		{"şık 141 rune", func(m map[string]string) { m["option2_tr"] = strings.Repeat("ş", 141) }, "option2_tr", "too_long"},
 		{"pasaj 600", func(m map[string]string) { m["passage_tr"] = strings.Repeat("a", 600) }, "", ""},
