@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type JSX, type KeyboardEvent, type 
 import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
-import type { Locale, Question, Quiz } from '@/api/types'
+import type { ImageLayout, Locale, Question, Quiz, TextSize } from '@/api/types'
 import { OptionShape } from '@/components/OptionTile'
 import { optionPos } from '@/components/optionPos'
 
@@ -12,6 +12,7 @@ import {
   MAX_OPTION,
   MAX_OPTIONS,
   MAX_PASSAGE,
+  LONG_QUESTION,
   MAX_QUESTION,
   MIN_OPTIONS,
   POINTS_MAX,
@@ -34,7 +35,7 @@ import { LocalizedFields } from './LocalizedFields'
 import { MediaPicker } from './MediaParts'
 import { QuestionLivePreview } from './QuestionLivePreview'
 import { createQuestion, invalidateContent, studioKeys, updateQuestion } from './studioApi'
-import { ANSWER_MODES } from './studioLogic'
+import { ANSWER_MODES, runeCount } from './studioLogic'
 import { btnSecondary, errorCls, helpCls, inputCls, labelCls } from './ui'
 import { VideoFields } from './VideoFields'
 
@@ -425,12 +426,16 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
                         className={inputCls}
                         value={values.imageLayout}
                         onChange={(e) => {
-                          patch({ imageLayout: e.target.value === 'below' ? 'below' : 'side' })
+                          patch({ imageLayout: e.target.value as ImageLayout })
                         }}
                       >
                         <option value="side">{t('question.image_layout_side')}</option>
                         <option value="below">{t('question.image_layout_below')}</option>
+                        <option value="media">{t('question.image_layout_media')}</option>
                       </select>
+                      {values.imageLayout === 'media' && Object.values(values.passage).some((x) => x.trim() !== '') && (
+                        <p className={helpCls}>{t('question.image_layout_media_passage')}</p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -543,6 +548,26 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
             labelClassName="sr-only"
             fieldClassName={`${inputCls} min-h-24 resize-y rounded-2 text-2xl leading-tight font-bold`}
           />
+          {locales.some((l) => runeCount(values.text[l] ?? '') > LONG_QUESTION) && (
+            <p className={helpCls}>{t('question.long_hint')}</p>
+          )}
+          <div className="flex items-center gap-3">
+            <label htmlFor={`${uid}-size`} className={labelCls}>
+              {t('question.text_size')}
+            </label>
+            <select
+              id={`${uid}-size`}
+              className={`${inputCls} max-w-48`}
+              value={values.textSize}
+              onChange={(e) => {
+                patch({ textSize: e.target.value as TextSize })
+              }}
+            >
+              <option value="normal">{t('question.text_size_normal')}</option>
+              <option value="large">{t('question.text_size_large')}</option>
+              <option value="huge">{t('question.text_size_huge')}</option>
+            </select>
+          </div>
         </div>
 
         {values.type === 'numeric' ? (

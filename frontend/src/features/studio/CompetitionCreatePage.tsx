@@ -23,6 +23,7 @@ export default function CompetitionCreatePage(): JSX.Element {
       <h1 className="text-2xl font-extrabold">{t('competitions.create')}</h1>
       <QuizForm
         initial={emptyFormValues(i18n.language)}
+        collapseExtras
         submitLabel={t('create.submit')}
         onSubmit={async (values) => {
           const created = await createCompetition(toCompetitionPayload(values))

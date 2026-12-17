@@ -25,6 +25,13 @@ const (
 	StatusAborted      = "aborted"
 )
 
+// Canlı büyütme (GameSession.Zoom, PC §3.11).
+const (
+	ZoomNone  = "none"
+	ZoomText  = "text"
+	ZoomMedia = "media"
+)
+
 // SessionQuestion durumları (PC §3.12).
 const (
 	SQShown     = "shown"
@@ -302,6 +309,8 @@ type Question struct {
 	ImageAssetID *uuid.UUID    `gorm:"type:uuid"`
 	// ImageLayout display'de görselin (ya da videonun) yeri: side (sorunun yanında) | below (soru üstte, medya altta).
 	ImageLayout string `gorm:"type:varchar(8);not null;default:side"`
+	// TextSize display'de soru cümlesinin başlangıç boyutu: normal | large | huge.
+	TextSize string `gorm:"type:varchar(8);not null;default:normal"`
 	// VideoID YouTube video kimliği (11 karakter); görselle birlikte olamaz.
 	VideoID       *string   `gorm:"type:varchar(11)"`
 	VideoStartSec *int      `gorm:"type:integer"`
@@ -341,6 +350,7 @@ type GameQuestion struct {
 	AudioAssetID     *uuid.UUID    `gorm:"type:uuid"`
 	ImageAssetID     *uuid.UUID    `gorm:"type:uuid"`
 	ImageLayout      string        `gorm:"type:varchar(8);not null;default:side"`
+	TextSize         string        `gorm:"type:varchar(8);not null;default:normal"`
 	VideoID          *string       `gorm:"type:varchar(11)"`
 	VideoStartSec    *int          `gorm:"type:integer"`
 	VideoEndSec      *int          `gorm:"type:integer"`
@@ -379,7 +389,9 @@ type GameSession struct {
 	PlayersEnabled bool       `gorm:"not null"`
 	// VideoPlaying ekrandaki sorunun ya da ara slaydın videosu oynuyor mu; show_question/show_slide
 	// öğenin otomatik oynatma ayarıyla kurar, host set_video_playing ile değiştirir.
-	VideoPlaying         bool       `gorm:"not null;default:false"`
+	VideoPlaying bool `gorm:"not null;default:false"`
+	// Zoom display'de büyütülen parça: none | text | media; soru/slayt açılınca none, host set_zoom ile değiştirir.
+	Zoom                 string     `gorm:"type:varchar(8);not null;default:none"`
 	AnswersOpenAt        *time.Time `gorm:"type:timestamptz"`
 	DeadlineAt           *time.Time `gorm:"type:timestamptz"`
 	PausedRemainingMS    *int       `gorm:"column:paused_remaining_ms;type:integer"`

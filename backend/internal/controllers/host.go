@@ -359,6 +359,7 @@ type actionBody struct {
 	Locale          string     `json:"locale"`
 	Enabled         *bool      `json:"enabled"`
 	Playing         *bool      `json:"playing"`
+	Zoom            string     `json:"zoom"`
 	Confirm         string     `json:"confirm"`
 	TieResolution   *tieBody   `json:"tie_resolution"`
 }
@@ -408,7 +409,7 @@ func (h *hostController) action(c *gin.Context) {
 	res, err := h.d.Game.Act(c.Request.Context(), services.ActionRequest{SessionID: sid, Action: name,
 		FromVersion: *body.FromVersion, RequestID: rid, Actor: services.HostActor(middleware.HostFrom(c).SessionID),
 		QuestionID: body.QuestionID, SlideID: body.SlideID, Seconds: body.Seconds, SQID: body.SQID, CorrectOptionID: body.CorrectOptionID,
-		Reason: body.Reason, Locale: body.Locale, Enabled: body.Enabled, Playing: body.Playing, Confirm: body.Confirm, TieResolution: body.tieIDs()})
+		Reason: body.Reason, Locale: body.Locale, Enabled: body.Enabled, Playing: body.Playing, Zoom: body.Zoom, Confirm: body.Confirm, TieResolution: body.tieIDs()})
 	if err != nil {
 		Fail(c, err)
 		return

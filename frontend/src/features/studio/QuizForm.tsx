@@ -32,10 +32,12 @@ interface QuizFormProps {
   onSubmit: (values: QuizFormValues) => Promise<void>
   /** Başarı sonrası kısa bildirim metni (örn. "Kaydedildi"). */
   successText?: string
+  /** Yanıt modu, tema, kapak ve grup ekranı "Diğer ayarlar" altında kapalı başlar (form kısalır). */
+  collapseExtras?: boolean
 }
 
 /** Quiz oluştur ve ayarlar için ortak form. Doğrulama istemcide ve sunucu kodlarıyla yapılır. */
-export function QuizForm({ initial, submitLabel, onSubmit, successText }: QuizFormProps): JSX.Element {
+export function QuizForm({ initial, submitLabel, onSubmit, successText, collapseExtras = false }: QuizFormProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const uid = useId()
   const [values, setValues] = useState<QuizFormValues>(initial)
@@ -85,6 +87,86 @@ export function QuizForm({ initial, submitLabel, onSubmit, successText }: QuizFo
   }
 
   const summary = Object.keys(fieldErrors).length > 0 ? t('form.error.fix_fields') : serverError !== null ? errorText(i18n, serverError) : null
+
+  // Yanıt modu, tema, kapak ve grup ekranı: kısa formda "Diğer ayarlar" altında.
+  const extras = (
+    <>
+        <div className="flex flex-col gap-2">
+          <label htmlFor={`${uid}-mode`} className={labelCls}>
+            {t('form.answer_mode')}
+          </label>
+          <select
+            id={`${uid}-mode`}
+            className={`${inputCls} max-w-xs`}
+            value={values.answerMode}
+            aria-describedby={`${uid}-mode-help`}
+            onChange={(e) => {
+              const mode = ANSWER_MODES.find((m) => m === e.target.value)
+              if (mode !== undefined) update({ answerMode: mode })
+            }}
+          >
+            {ANSWER_MODES.map((m) => (
+              <option key={m} value={m}>
+                {dyn(`answer_mode.${m}`)}
+              </option>
+            ))}
+          </select>
+          <p id={`${uid}-mode-help`} className={helpCls}>
+            {dyn(`answer_mode_help.${values.answerMode}`)}
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <label htmlFor={`${uid}-theme`} className={labelCls}>
+            {t('form.theme')}
+          </label>
+          <select
+            id={`${uid}-theme`}
+            className={`${inputCls} max-w-xs`}
+            value={values.themeId}
+            aria-describedby={`${uid}-theme-help`}
+            onChange={(e) => {
+              update({ themeId: e.target.value })
+            }}
+          >
+            <option value="">{t('form.theme_default')}</option>
+            {(themes.data ?? []).map((th) => (
+              <option key={th.id} value={th.id}>
+                {th.name}
+              </option>
+            ))}
+            {/* Liste yüklenemese de mevcut seçim görünür kalır. */}
+            {values.themeId !== '' && !(themes.data ?? []).some((th) => th.id === values.themeId) && (
+              <option value={values.themeId}>{t('form.theme_unknown')}</option>
+            )}
+          </select>
+          <p id={`${uid}-theme-help`} className={themes.isError ? errorCls : helpCls}>
+            {themes.isError ? t('form.theme_load_failed') : t('form.theme_help')}
+          </p>
+        </div>
+
+        <MediaPicker
+          kind="image"
+          label={t('form.cover')}
+          value={values.coverAssetId}
+          onChange={(id) => {
+            update({ coverAssetId: id })
+          }}
+        />
+
+        <label className="flex min-h-10 items-center gap-2 text-md">
+          <input
+            type="checkbox"
+            className="size-5 accent-accent"
+            checked={values.playersEnabled}
+            onChange={(e) => {
+              update({ playersEnabled: e.target.checked })
+            }}
+          />
+          {t('form.players_enabled')}
+        </label>
+    </>
+  )
 
   return (
     <form
@@ -194,80 +276,14 @@ export function QuizForm({ initial, submitLabel, onSubmit, successText }: QuizFo
         )
       })}
 
-      <div className="flex flex-col gap-2">
-        <label htmlFor={`${uid}-mode`} className={labelCls}>
-          {t('form.answer_mode')}
-        </label>
-        <select
-          id={`${uid}-mode`}
-          className={`${inputCls} max-w-xs`}
-          value={values.answerMode}
-          aria-describedby={`${uid}-mode-help`}
-          onChange={(e) => {
-            const mode = ANSWER_MODES.find((m) => m === e.target.value)
-            if (mode !== undefined) update({ answerMode: mode })
-          }}
-        >
-          {ANSWER_MODES.map((m) => (
-            <option key={m} value={m}>
-              {dyn(`answer_mode.${m}`)}
-            </option>
-          ))}
-        </select>
-        <p id={`${uid}-mode-help`} className={helpCls}>
-          {dyn(`answer_mode_help.${values.answerMode}`)}
-        </p>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <label htmlFor={`${uid}-theme`} className={labelCls}>
-          {t('form.theme')}
-        </label>
-        <select
-          id={`${uid}-theme`}
-          className={`${inputCls} max-w-xs`}
-          value={values.themeId}
-          aria-describedby={`${uid}-theme-help`}
-          onChange={(e) => {
-            update({ themeId: e.target.value })
-          }}
-        >
-          <option value="">{t('form.theme_default')}</option>
-          {(themes.data ?? []).map((th) => (
-            <option key={th.id} value={th.id}>
-              {th.name}
-            </option>
-          ))}
-          {/* Liste yüklenemese de mevcut seçim görünür kalır. */}
-          {values.themeId !== '' && !(themes.data ?? []).some((th) => th.id === values.themeId) && (
-            <option value={values.themeId}>{t('form.theme_unknown')}</option>
-          )}
-        </select>
-        <p id={`${uid}-theme-help`} className={themes.isError ? errorCls : helpCls}>
-          {themes.isError ? t('form.theme_load_failed') : t('form.theme_help')}
-        </p>
-      </div>
-
-      <MediaPicker
-        kind="image"
-        label={t('form.cover')}
-        value={values.coverAssetId}
-        onChange={(id) => {
-          update({ coverAssetId: id })
-        }}
-      />
-
-      <label className="flex min-h-10 items-center gap-2 text-md">
-        <input
-          type="checkbox"
-          className="size-5 accent-accent"
-          checked={values.playersEnabled}
-          onChange={(e) => {
-            update({ playersEnabled: e.target.checked })
-          }}
-        />
-        {t('form.players_enabled')}
-      </label>
+      {collapseExtras ? (
+        <details>
+          <summary className={`${labelCls} cursor-pointer`}>{t('form.more_settings')}</summary>
+        <div className="mt-5 flex flex-col gap-5">{extras}</div>
+        </details>
+      ) : (
+        extras
+      )}
 
       <div aria-live="assertive">
         {summary !== null && (

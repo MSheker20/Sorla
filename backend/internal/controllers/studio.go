@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -362,12 +363,28 @@ func (s *studioController) revokeHostSession(c *gin.Context) {
 	Respond(c, http.StatusOK, gin.H{})
 }
 
+// Gövde isteğe bağlıdır: {"abort_session": true} açık oturumu önce iptal eder (tek adımda kapatma).
 func (s *studioController) finishGame(c *gin.Context) {
 	id, ok := pathUUID(c, "id")
 	if !ok {
 		return
 	}
+	var body struct {
+		AbortSession bool `json:"abort_session"`
+	}
+	if !bindJSON(c, &body, true) {
+		return
+	}
 	g, err := s.d.Studio.FinishGame(c.Request.Context(), id)
+	// İptal ile bitirme ayrı işlemlerdir: arada yeni oturum açılırsa (host) birkaç kez yeniden denenir.
+	for try := 0; body.AbortSession && errors.Is(err, services.ErrSessionOpen) && try < 3; try++ {
+		aerr := s.d.Game.AbortOpenSession(c.Request.Context(), id, middleware.AdminFrom(c).UserID, "ABORT")
+		if aerr != nil && !errors.Is(aerr, services.ErrNoOpenSession) {
+			Fail(c, aerr)
+			return
+		}
+		g, err = s.d.Studio.FinishGame(c.Request.Context(), id)
+	}
 	if err != nil {
 		Fail(c, err)
 		return

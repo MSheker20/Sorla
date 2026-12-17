@@ -10,7 +10,8 @@ import { TeamMark } from '@/components/team/TeamMark'
 import { competitionKeys, getCompetitionReadiness, listCompetitionTeams, openCompetitionGame, type Competition } from './competitionApi'
 import { errorText } from './errorText'
 import { ReadinessList } from './ReadinessList'
-import { handOffToHost } from './studioApi'
+import { OpenGameChoice } from './OpenGameChoice'
+import { finishGame, handOffToHost } from './studioApi'
 import { resolveText } from './studioLogic'
 import { btnPrimary, btnSecondary, errorCls, helpCls } from './ui'
 
@@ -92,8 +93,8 @@ function CompetitionPlayDialog({ competition: c, onClose }: { competition: Compe
     void navigate(path)
   }
 
-  const submit = async (e: SyntheticEvent): Promise<void> => {
-    e.preventDefault()
+  const submit = async (e?: SyntheticEvent): Promise<void> => {
+    e?.preventDefault()
     if (!canStart || submitting.current) return
     submitting.current = true
     setPending(true)
@@ -110,6 +111,21 @@ function CompetitionPlayDialog({ competition: c, onClose }: { competition: Compe
       submitting.current = false
       setPending(false)
     }
+  }
+
+  // Açık oyunu (oturumu dahil) bitirip yeni oyunu aynı onayla açar.
+  const closeAndStart = async (gameId: string): Promise<void> => {
+    setPending(true)
+    try {
+      await finishGame(gameId)
+    } catch (err) {
+      setError({ code: isApiError(err) ? err.code : 'unknown', gameId: null })
+      setPending(false)
+      return
+    }
+    requestId.current = crypto.randomUUID()
+    setPending(false)
+    await submit()
   }
 
   return (
@@ -155,16 +171,16 @@ function CompetitionPlayDialog({ competition: c, onClose }: { competition: Compe
           {error !== null && (
             <div role="alert" className="flex flex-col items-start gap-2">
               <p className={errorCls}>{errorText(i18n, error.code)}</p>
-              {error.gameId !== null && (
-                <button
-                  type="button"
-                  className={btnSecondary}
-                  onClick={() => {
+              {error.code === 'game_open' && error.gameId !== null && (
+                <OpenGameChoice
+                  pending={pending}
+                  onGo={() => {
                     if (error.gameId !== null) void enter(error.gameId, null)
                   }}
-                >
-                  {t('play.go_open')}
-                </button>
+                  onCloseAndStart={() => {
+                    if (error.gameId !== null) void closeAndStart(error.gameId)
+                  }}
+                />
               )}
             </div>
           )}

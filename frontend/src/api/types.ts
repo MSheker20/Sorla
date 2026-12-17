@@ -205,6 +205,10 @@ export interface DisplayQuestion {
   image_url?: string
   /** Görselin yeri; yoksa side. */
   image_layout?: ImageLayout
+  /** Soru cümlesinin başlangıç boyutu; yoksa normal. */
+  text_size?: TextSize
+  /** Host'un canlı büyütmesi; yoksa none. */
+  zoom?: Zoom
   /** YouTube videosu (görselle birlikte olmaz); playing host'un oynat/durdur durumu. */
   video?: DisplayVideo
   audio_url?: string
@@ -224,6 +228,8 @@ export interface DisplaySlide {
   title?: Text
   image_url?: string
   video?: DisplayVideo
+  /** Host'un medya büyütmesi; yoksa none. */
+  zoom?: Zoom
 }
 
 export interface DisplayVideo {
@@ -298,6 +304,8 @@ export interface HostSession {
   /** Yarışmanın izinli içerik dilleri; `set_locale` seçenekleri buradan gelir. */
   content_locales?: Locale[]
   players_enabled: boolean
+  /** Display'de büyütülen parça; eski fikstürler için isteğe bağlı. */
+  zoom?: Zoom
   deadline_at: Timestamp | null
   remaining_ms: number | null
   host_connected: boolean
@@ -711,6 +719,7 @@ export interface Question {
   audio_asset_id: Uuid | null
   image_asset_id: Uuid | null
   image_layout: ImageLayout
+  text_size: TextSize
   video_id: string | null
   video_start_sec: number | null
   video_end_sec: number | null
@@ -723,7 +732,11 @@ export interface Question {
 }
 
 /** Display'de soru görselinin yeri: sorunun yanında ya da soru tam genişlik üstte, görsel altta. */
-export type ImageLayout = 'side' | 'below'
+export type ImageLayout = 'side' | 'below' | 'media'
+/** Soru cümlesinin display'deki başlangıç boyutu. */
+export type TextSize = 'normal' | 'large' | 'huge'
+/** Host'un canlı büyütmesi (PC §3.11). */
+export type Zoom = 'none' | 'text' | 'media'
 
 export interface QuestionOptionInput {
   id?: Uuid
@@ -772,6 +785,7 @@ export interface QuestionInput {
   audio_asset_id?: Uuid | null
   image_asset_id?: Uuid | null
   image_layout?: ImageLayout
+  text_size?: TextSize
   /** YouTube adresi ya da kimliği; boş = video yok. Görselle birlikte gönderilemez. */
   video_url?: string
   video_start_sec?: number | null

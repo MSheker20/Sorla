@@ -332,6 +332,12 @@
     "playing": "Video ekranda oynuyor.",
     "paused": "Video duruyor."
   },
+  "zoom": {
+    "label": "Ekranda büyüt",
+    "text": "Soruyu büyüt",
+    "media": "Medyayı büyüt",
+    "on": "Ekranda büyütme açık; aynı düğmeyle kapatın."
+  },
   "slide": {
     "current": "Ekranda: ara slayt",
     "next": "Sıradaki: ara slayt",

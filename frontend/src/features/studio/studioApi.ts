@@ -156,8 +156,9 @@ export function revokeHostSession(gameId: string, hostSessionId: string): Promis
   return apiRequest<Empty>(`/games/${enc(gameId)}/host-sessions/${enc(hostSessionId)}`, { method: 'DELETE', auth: 'admin' })
 }
 
+/** Oyunu bitirir; açık oturum (lobi ya da oyun ortası) varsa sunucu önce onu iptal eder (`abort_session`). */
 export function finishGame(gameId: string): Promise<Game> {
-  return apiRequest<Game>(`/games/${enc(gameId)}/finish`, { method: 'POST', auth: 'admin' })
+  return apiRequest<Game>(`/games/${enc(gameId)}/finish`, { method: 'POST', auth: 'admin', body: { abort_session: true } })
 }
 
 export function deleteGame(gameId: string): Promise<Empty> {

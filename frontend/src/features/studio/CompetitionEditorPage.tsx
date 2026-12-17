@@ -22,6 +22,7 @@ import { CompetitionPlay } from './CompetitionPlay'
 import { errorText } from './errorText'
 import { LocalizedFields } from './LocalizedFields'
 import { QuizForm } from './QuizForm'
+import { SectionTabs } from './SectionTabs'
 import { TeamsSection } from './TeamsPage'
 import { checkStagePlan, emptyRow, MAX_STAGES, moveRow, rowFromStage, toStageInputs, type StageRow } from './stageLogic'
 import { listQuizzes, studioKeys } from './studioApi'
@@ -78,16 +79,35 @@ export default function CompetitionEditorPage(): JSX.Element {
           {t('quizzes.history')}
         </Link>
       </div>
-      <GeneralSection competition={c} />
-      <StagesSection competition={c} stages={stages.data} />
-      <TiebreakSection competition={c} />
-      <section aria-labelledby="competition-teams" className={`${panelCls} flex flex-col gap-4`}>
-        <h2 id="competition-teams" className={headingCls}>
-          {t('competitions.teams_heading')}
-        </h2>
-        <TeamsSection owner={c} />
-      </section>
-      <DeleteSection competition={c} />
+      <SectionTabs
+        label={t('competitions.sections')}
+        tabs={[
+          {
+            id: 'genel',
+            label: t('competitions.general'),
+            content: (
+              <>
+                <GeneralSection competition={c} />
+                <DeleteSection competition={c} />
+              </>
+            ),
+          },
+          { id: 'etaplar', label: t('competitions.stages_heading'), content: <StagesSection competition={c} stages={stages.data} /> },
+          { id: 'esitlik', label: t('competitions.tiebreak_heading'), content: <TiebreakSection competition={c} /> },
+          {
+            id: 'gruplar',
+            label: t('competitions.teams_heading'),
+            content: (
+              <section aria-labelledby="competition-teams" className={`${panelCls} flex flex-col gap-4`}>
+                <h2 id="competition-teams" className={headingCls}>
+                  {t('competitions.teams_heading')}
+                </h2>
+                <TeamsSection owner={c} />
+              </section>
+            ),
+          },
+        ]}
+      />
     </div>
   )
 }
@@ -103,6 +123,7 @@ function GeneralSection({ competition: c }: { competition: Competition }): JSX.E
       <QuizForm
         key={c.id}
         initial={valuesFromCompetition(c)}
+        collapseExtras
         submitLabel={t('detail.save')}
         successText={t('detail.saved')}
         onSubmit={async (values) => {

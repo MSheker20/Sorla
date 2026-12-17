@@ -332,6 +332,12 @@
     "playing": "The video is playing on the display.",
     "paused": "The video is paused."
   },
+  "zoom": {
+    "label": "Enlarge on display",
+    "text": "Enlarge question",
+    "media": "Enlarge media",
+    "on": "Enlarged on the display; press the same button to close."
+  },
   "slide": {
     "current": "On screen: slide",
     "next": "Up next: slide",

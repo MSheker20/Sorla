@@ -1,12 +1,14 @@
 import { parseDecimal } from '@/lib/decimal'
-import type { AnswerMode, ImageLayout, Locale, Question, QuestionInput, QuizSlide, QuizTeam, SlideInput, TeamInput, TeamPatchInput } from '@/api/types'
+import type { AnswerMode, ImageLayout, Locale, TextSize, Question, QuestionInput, QuizSlide, QuizTeam, SlideInput, TeamInput, TeamPatchInput } from '@/api/types'
 import { TEAM_SHAPES } from '@/components/team/shapes'
 
 import { pick, runeCount } from './studioLogic'
 
 // Sunucu sınırları (PC §3.1, §3.8, §3.9). İstemci yalnız aynasıdır; karar sunucuda.
 export const MAX_TEAM_NAME = 80
-export const MAX_QUESTION = 280
+export const MAX_QUESTION = 500
+/** Bu uzunluktan sonra soru projeksiyonda küçük punto ile gösterilir (DESIGN §8.6). */
+export const LONG_QUESTION = 280
 export const MAX_PASSAGE = 600
 export const MAX_OPTION = 140
 export const MAX_EXPLANATION = 1000
@@ -174,6 +176,7 @@ export interface QuestionFormValues {
   audioAssetId: string | null
   imageAssetId: string | null
   imageLayout: ImageLayout
+  textSize: TextSize
   /** YouTube adresi ya da kimliği (boş = video yok); görselle birlikte olmaz. */
   videoUrl: string
   /** Saniye ya da dk:sn ("90", "1:30"); boş = baştan / sonuna kadar. */
@@ -252,6 +255,7 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
       audioAssetId: null,
       imageAssetId: null,
       imageLayout: 'side',
+      textSize: 'normal',
       videoUrl: '',
       videoStart: '',
       videoEnd: '',
@@ -273,6 +277,7 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
     audioAssetId: q.audio_asset_id,
     imageAssetId: q.image_asset_id,
     imageLayout: q.image_layout,
+    textSize: q.text_size,
     ...videoValues(q),
   }
 }
@@ -366,6 +371,7 @@ export function questionPayload(v: QuestionFormValues, locales: readonly Locale[
     audio_asset_id: v.audioAssetId,
     image_asset_id: v.imageAssetId,
     image_layout: v.imageLayout,
+    text_size: v.textSize,
     ...videoPayload(v),
     options: (v.type === 'numeric' ? [] : v.options).map((o) => {
       const opt: QuestionInput['options'][number] = {

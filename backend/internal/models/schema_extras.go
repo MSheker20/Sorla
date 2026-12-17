@@ -283,7 +283,15 @@ END $$`,
 		check("questions", "points", "points BETWEEN 1 AND 10000"),
 		check("questions", "correct_value", "(type = 'numeric') = (correct_value IS NOT NULL)"),
 		check("questions", "answer_mode", "answer_mode IS NULL OR "+inList("answer_mode", modes...)),
-		check("questions", "image_layout", inList("image_layout", "side", "below")),
+		// media yerleşimi sonradan eklendi: eski geliştirme şemasındaki kısıt yeniden kurulur (üretimde 0013).
+		`DO $$ BEGIN
+IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_questions_image_layout'
+  AND conrelid = 'questions'::regclass AND pg_get_constraintdef(oid) NOT LIKE '%media%') THEN
+  ALTER TABLE questions DROP CONSTRAINT chk_questions_image_layout;
+END IF;
+END $$`,
+		check("questions", "image_layout", inList("image_layout", "side", "below", "media")),
+		check("questions", "text_size", inList("text_size", "normal", "large", "huge")),
 		check("questions", "video_id", videoIDCheck),
 		check("questions", "media", "video_id IS NULL OR image_asset_id IS NULL"),
 		check("questions", "video_range", videoRangeCheck),
@@ -313,7 +321,15 @@ END IF;
 END $$`,
 		check("game_questions", "type", inList("type", "multiple_choice", "true_false", "numeric")),
 		check("game_questions", "answer_mode", "answer_mode IS NULL OR "+inList("answer_mode", modes...)),
-		check("game_questions", "image_layout", inList("image_layout", "side", "below")),
+		// media yerleşimi sonradan eklendi: eski geliştirme şemasındaki kısıt yeniden kurulur (üretimde 0013).
+		`DO $$ BEGIN
+IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_game_questions_image_layout'
+  AND conrelid = 'game_questions'::regclass AND pg_get_constraintdef(oid) NOT LIKE '%media%') THEN
+  ALTER TABLE game_questions DROP CONSTRAINT chk_game_questions_image_layout;
+END IF;
+END $$`,
+		check("game_questions", "image_layout", inList("image_layout", "side", "below", "media")),
+		check("game_questions", "text_size", inList("text_size", "normal", "large", "huge")),
 		check("game_questions", "correct_value", "(type = 'numeric') = (correct_value IS NOT NULL)"),
 		check("game_questions", "video_id", videoIDCheck),
 		check("game_questions", "media", "video_id IS NULL OR image_asset_id IS NULL"),
@@ -346,6 +362,7 @@ END IF;
 END $$`,
 		check("game_sessions", "status", inList("status", StatusLobby, StatusQuestionShown, StatusSlideShown, StatusAnswering, StatusPaused,
 			StatusLocked, StatusRevealed, StatusScoreboard, StatusStageResults, StatusFinished, StatusAborted)),
+		check("game_sessions", "zoom", inList("zoom", ZoomNone, ZoomText, ZoomMedia)),
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintSessionOnePerGame + ` ON game_sessions (game_id) WHERE status NOT IN ('finished','aborted')`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintSessionStageFinished + ` ON game_sessions (stage_id) WHERE status = 'finished'`,
 		`CREATE INDEX IF NOT EXISTS game_sessions_status_idx ON game_sessions (status)`,

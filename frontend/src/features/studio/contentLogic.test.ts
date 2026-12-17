@@ -65,8 +65,8 @@ describe('soru doğrulama ve yük', () => {
     v.options.forEach((o) => {
       o.text = { tr: 'x' }
     })
-    expect(validateQuestion({ ...v, text: { tr: '😀'.repeat(280) } }, ['tr'], 'tr')['text.tr']).toBeUndefined()
-    expect(validateQuestion({ ...v, text: { tr: '😀'.repeat(281) } }, ['tr'], 'tr')['text.tr']).toBe('too_long')
+    expect(validateQuestion({ ...v, text: { tr: '😀'.repeat(500) } }, ['tr'], 'tr')['text.tr']).toBeUndefined()
+    expect(validateQuestion({ ...v, text: { tr: '😀'.repeat(501) } }, ['tr'], 'tr')['text.tr']).toBe('too_long')
   })
 
   it('içerik dilleri dışındaki metin yüke girmez', () => {

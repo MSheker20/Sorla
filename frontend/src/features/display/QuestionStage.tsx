@@ -16,7 +16,10 @@ import { TimerRing } from './TimerRing'
 import { VoidedQuestion } from './Notices'
 import { INTRO_SWEEP_MS } from './useQuestionIntro'
 
+// İlk iki basamak yalnız soru boyutu (`text_size`) ya da canlı metin büyütmesiyle kullanılır.
 const QUESTION_TIER = [
+  'text-[7.5rem]',
+  'text-[6.5rem]',
   'text-d-question',
   'text-[4.5rem]',
   'text-[3.75rem]',
@@ -24,6 +27,9 @@ const QUESTION_TIER = [
   'text-[2.75rem]',
 ] as const
 const OPTION_TIER = ['text-d-option', 'text-[3rem]', 'text-[2.5rem]', 'text-[2.5rem]'] as const
+/** Canlı metin büyütmesi: soru boyutundan bağımsız, yalnız uzunluğa göre (sığmazsa FitToHeight küçültür). */
+const ZOOM_TEXT_TIER = ['text-[10rem]', 'text-[8.5rem]', 'text-[7rem]', 'text-[5.5rem]'] as const
+
 const PASSAGE_TIER = ['text-d-option', 'text-[3rem]', 'text-[2.5rem]', 'text-[2.5rem]'] as const
 
 interface QuestionStageProps {
@@ -71,18 +77,32 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
   // Uzun soru + uzun şıklar birlikte 16:9 yüksekliğine sığmaz: soru bir basamak daha küçülür (taşma yerine).
   const crowded = questionLen > 160 && longestOption > 90
   const tier = textTier(questionLen, hasPassage ? [60, 110, 180] : [90, 160, 260])
-  const questionSize = QUESTION_TIER[crowded ? Math.min(tier + 1, 4) : tier] ?? QUESTION_TIER[0]
   const video = question.video
   // Video görselin yerini alır (ikisi birlikte olmaz); yerleşim ve şık satırı kuralları aynıdır.
   const hasImage = (question.image_url !== undefined && question.image_url !== '') || video !== undefined
+  // Medya önde: alt yerleşimin "medya solda, şıklar sağda" düzeni, daha büyük medya ve bir kademe küçük soru.
+  const mediaFirst = hasImage && question.image_layout === 'media'
+  // Canlı büyütme (host): öğeler DOM'da kalır, yalnız gizlenir; video yeniden başlamaz (DESIGN §8.6).
+  const zoom = question.zoom === 'media' && !hasImage ? 'none' : (question.zoom ?? 'none')
+  const hideIn = (...modes: string[]): string => (modes.includes(zoom) ? ' d-zoom-out' : '')
+  // Kademe: uzunluk (281+ bir basamak daha), kalabalık şık, medya önde küçültür; soru boyutu büyütür.
+  const shrink = tier + (crowded ? 1 : 0) + (questionLen > 380 ? 1 : 0) + (mediaFirst ? 1 : 0)
+  const boost = question.text_size === 'huge' ? 2 : question.text_size === 'large' ? 1 : 0
+  const questionSize =
+    zoom === 'text'
+      ? ZOOM_TEXT_TIER[textTier(questionLen, [60, 120, 220])]
+      : (QUESTION_TIER[Math.max(0, Math.min(2 + shrink - boost, QUESTION_TIER.length - 1))] ?? QUESTION_TIER[2])
   // below: soru tam genişlik üstte, medya altında; side (varsayılan): medya sorunun yanında.
-  const imageBelow = hasImage && question.image_layout === 'below'
+  const imageBelow = hasImage && (question.image_layout === 'below' || mediaFirst)
   // Alt yerleşimde (pasaj yoksa) medya solda büyük, şıklar sağda sütun: medya şıkların altına sıkışıp küçülmez.
   const beside = imageBelow && !hasPassage
   const media = (below: boolean): JSX.Element => {
-    const size = !below ? MEDIA_SIDE : beside ? MEDIA_BESIDE : MEDIA_BELOW
+    const inRow = !below || beside
+    const size =
+      zoom === 'media' ? (inRow ? MEDIA_ZOOM_ROW : MEDIA_ZOOM_COL)
+      : (!below ? MEDIA_SIDE : beside ? (mediaFirst ? MEDIA_FIRST : MEDIA_BESIDE) : MEDIA_BELOW) + hideIn('text')
     return video !== undefined ? (
-      <QuestionVideo key={`${video.id}-${String(video.start_sec)}-${String(video.end_sec)}`} video={holdMedia ? { ...video, playing: false } : video} below={below} sizeClass={size} />
+      <QuestionVideo key={`${video.id}-${String(video.start_sec)}-${String(video.end_sec)}`} video={holdMedia || zoom === 'text' ? { ...video, playing: false } : video} below={below} sizeClass={size} />
     ) : (
       <QuestionImage key={question.image_url} url={question.image_url ?? ''} below={below} sizeClass={size} />
     )
@@ -97,13 +117,14 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
         <div
           key={question.sq_id}
           data-status={status}
-          className="d-enter grid gap-6"
-          style={{ gridTemplateColumns: hasPassage ? '55fr 45fr' : '1fr', animationDelay: `${String(Math.max(0, enterDelay - INTRO_SWEEP_MS))}ms` }}
+          className={`d-enter relative grid gap-6${zoom === 'none' ? '' : ' min-h-(--fit-h) content-center'}`}
+          data-zoom={zoom}
+          style={{ gridTemplateColumns: hasPassage && zoom !== 'media' ? '55fr 45fr' : '1fr', animationDelay: `${String(Math.max(0, enterDelay - INTRO_SWEEP_MS))}ms` }}
         >
           {hasPassage && (
             <section
               aria-label={t('passage')}
-              className="rounded-2 border-[length:var(--bw-2)] border-line bg-paper-2 p-6"
+              className={`rounded-2 border-[length:var(--bw-2)] border-line bg-paper-2 p-6${hideIn('media')}`}
             >
               <p
                 className={`${PASSAGE_TIER[textTier(question.passage?.text.length ?? 0, [260, 520, 900])]} leading-[1.2] font-medium`}
@@ -115,8 +136,9 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
           )}
 
           <div className="flex flex-col gap-6">
-            <div className="flex shrink-0 items-start gap-6">
-              <div className="relative min-w-0 flex-1 rounded-2 border-[length:var(--bw-2)] border-ink bg-paper px-6 py-5 shadow-(--shadow-stamp)">
+            {/* Medya büyütmesinde medya bu satırda değilse satır (süre halkası) medyanın sağ üst köşesine biner. */}
+            <div className={`flex shrink-0 items-start gap-6${zoom === 'media' && imageBelow ? ' absolute top-0 right-0 z-1 rounded-2 bg-paper p-3 shadow-(--shadow-stamp)' : ''}`}>
+              <div className={`relative min-w-0 flex-1 rounded-2 border-[length:var(--bw-2)] border-ink bg-paper px-6 py-5 shadow-(--shadow-stamp)${hideIn('media')}`}>
                 {/* Eksik çeviride metin varsayılan dile düşer; lang, büyük harf/yazı tipi kurallarını o dile göre uygular. */}
                 <h1
                   className={`${questionSize} leading-[1.1] font-extrabold [font-stretch:100%]`}
@@ -169,7 +191,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
             ) : (
               <div className={beside ? 'flex items-start gap-6' : 'contents'}>
               {beside && media(true)}
-              <div className={beside ? 'min-w-0 flex-1' : 'contents'}>
+              <div className={(beside ? 'min-w-0 flex-1' : 'contents') + hideIn('text', 'media')}>
               <OptionGrid
                 options={question.options}
                 locked={status === 'locked'}
@@ -190,7 +212,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
 
             {revealed && explanation !== undefined && explanation !== '' && (
               <p
-                className="line-clamp-2 shrink-0 text-d-meta leading-[1.2] text-ink-muted"
+                className={`line-clamp-2 shrink-0 text-d-meta leading-[1.2] text-ink-muted${hideIn('media')}`}
                 lang={question.explanation?.locale}
               >
                 {explanation}
@@ -260,6 +282,11 @@ function StatusChips({
 const MEDIA_SIDE = 'h-[27rem] w-[48rem]'
 const MEDIA_BESIDE = 'h-[30rem] aspect-video'
 const MEDIA_BELOW = 'h-[24rem] max-h-[32vh] w-full'
+/** Medya önde: ekran yüksekliğinin ~%60'ı (1080p'de 608 px). */
+const MEDIA_FIRST = 'h-[38rem] aspect-video'
+/** Canlı medya büyütmesi: satırda kalan genişliğin tamamı, sütunda tam genişlik. */
+const MEDIA_ZOOM_ROW = 'h-[calc(var(--fit-h)-6rem)] grow basis-0'
+const MEDIA_ZOOM_COL = 'h-[calc(var(--fit-h)-6rem)] w-full'
 
 function QuestionImage({ url, below = false, sizeClass }: { url: string; below?: boolean; sizeClass: string }): JSX.Element {
   const { t } = useTranslation('display')

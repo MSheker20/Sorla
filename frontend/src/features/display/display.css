@@ -478,3 +478,8 @@ html[data-screen='display'] {
     --d-opt-row: 17rem;
   }
 }
+
+/* Canlı büyütme (host `set_zoom`): gizlenen öğe DOM'da kalır (video yeniden başlamaz). */
+.d-zoom-out {
+  display: none !important;
+}

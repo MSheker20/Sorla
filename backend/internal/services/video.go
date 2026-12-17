@@ -96,6 +96,8 @@ type SlideView struct {
 	Title        models.LocalizedText `json:"title"`
 	ImageAssetID *uuid.UUID           `json:"image_asset_id,omitempty"`
 	Video        *QuestionVideo       `json:"video,omitempty"`
+	// Zoom yalnız display'de: host'un medya büyütmesi (none | media).
+	Zoom string `json:"zoom,omitempty"`
 }
 
 func slideView(sl *models.GameSlide, playing bool) *SlideView {

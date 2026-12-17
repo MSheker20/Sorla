@@ -16,7 +16,7 @@ import (
 const (
 	maxTitleRunes       = 80
 	maxDescriptionRunes = 1000
-	maxQuestionRunes    = 280
+	maxQuestionRunes    = 500
 	maxPassageRunes     = 600
 	maxOptionRunes      = 140
 	maxExplanationRunes = 1000

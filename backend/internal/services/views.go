@@ -81,6 +81,8 @@ type PublicQuestion struct {
 	Passage        *ResolvedText  `json:"passage,omitempty"`
 	ImageAssetID   *uuid.UUID     `json:"image_asset_id,omitempty"`
 	ImageLayout    string         `json:"image_layout,omitempty"`
+	TextSize       string         `json:"text_size,omitempty"`      // yalnızca display
+	Zoom           string         `json:"zoom,omitempty"`           // yalnızca display; oturumdan
 	Video          *QuestionVideo `json:"video,omitempty"`          // yalnızca display
 	AudioAssetID   *uuid.UUID     `json:"audio_asset_id,omitempty"` // yalnızca display (S25)
 	Options        []PublicOption `json:"options"`
@@ -307,6 +309,7 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 				return nil, mapRepoErr(err)
 			}
 			v.Slide = slideView(sl, s.VideoPlaying)
+			v.Slide.Zoom = s.Zoom
 		}
 		// Soru dışı durumlar: display son revealed sorunun puanlarını görebilir (§5.1 "son soru").
 		if req.Audience == AudienceDisplay && sq != nil && sq.Status == models.SQRevealed &&
@@ -399,6 +402,7 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		pq.Text = resolve(q.Text, locale, comp.DefaultLocale)
 		pq.Passage = resolvePtr(q.Passage, locale, comp.DefaultLocale)
 		pq.ImageAssetID, pq.AudioAssetID, pq.ImageLayout = q.ImageAssetID, q.AudioAssetID, q.ImageLayout
+		pq.TextSize, pq.Zoom = q.TextSize, s.Zoom
 		pq.Video = videoOf(q, s)
 	}
 	for _, o := range opts {

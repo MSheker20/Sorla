@@ -116,6 +116,7 @@
   "invalid_video_url": "Enter a valid YouTube link.",
   "video_with_image": "A question cannot have both an image and a video.",
   "no_video": "This question has no video.",
+  "no_media": "This question has no image or video.",
   "slide_empty": "Add a title, an image or a video to the slide.",
   "slide_limit": "This quiz has reached its slide limit.",
   "no_slides_left": "There are no slides left to show."
