@@ -27,6 +27,7 @@ export const RELEASES: readonly Release[] = [
         'Oyun bitince telefonda grubun kendi özeti: doğru sayısı, ortalama süre, en uzun seri ve en zor soruyu bildiyse kutlama.',
         'Sonuç kartı: oyun bitince gruplar telefondan kendi kartını paylaşabilir ya da indirebilir; oyun geçmişinden oyunun ve her grubun kartı indirilir. Kart oyunun temasıyla hazırlanan bir görseldir.',
         'Oyun geçmişinde etap numaraları artık 0 yerine 1’den başlar.',
+        'Fredoka’da bulunmayan ğ, ş ve İ harfleri artık ona benzeyen yuvarlak bir yazı tipiyle ve yakın kalınlıkta görünür.',
       ],
       en: [
         'Game history now has a “Summary” for finished games: hardest and easiest question, overall success, fastest team, longest correct streak and stats for each team.',
@@ -34,6 +35,7 @@ export const RELEASES: readonly Release[] = [
         'When a game ends, phones show the team’s own summary: correct answers, average time, longest streak and a cheer if they got the toughest question.',
         'Result cards: when a game ends, teams can share or download their own card from their phone; game history lets you download a card for the game and for each team. Cards are images in the game’s theme.',
         'Stage numbers in game history now start at 1 instead of 0.',
+        'The Turkish letters ğ, ş and İ, which Fredoka does not include, now appear in a similar rounded font at a matching weight.',
       ],
     },
   },

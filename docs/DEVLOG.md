@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-19 — Oyun özeti, 5. parça: yayın öncesi doğrulama (2026.12.8)
+
+**Yapılanlar:** üretim derlemesi `nginx.conf.template`'teki CSP ile sunulup oyun sonu akışı WebKit (iPhone 15 profili) ve Chromium'da (Pixel 7 profili) denendi: kart çiziliyor, paylaşma çağrısı doğru PNG ile ve dokunma izni geçerliyken yapılıyor, konsolda hata yok. 100 gruplu ve milyonluk puanlı kartlar taşmıyor.
+**Düzeltme:** `@fontsource/fredoka` dosyalarında ğ, ş, İ, Ş, Ğ yok (ölçülerek doğrulandı); 2026.12.7'deki CSP düzeltmesi bunu çözmemişti. `index.css`'te bu harfler artık `Fredoka Ek` ailesiyle Nunito'dan, gözle aynı duracak kalınlıkta (590/950) gelir.
+**Denenmedi:** gerçek paylaşma menüsü (Web Share HTTPS ister, yerel ağ adresinde çalışmaz; yayından sonra iPhone ve Android'de bakılacak), projeksiyon, Firefox (test tarayıcısı bu ortamda açılmadı).
+
 ## 2026-12-19 — Oyun özeti, 4. parça: sonuç kartı (2026.12.8)
 
 **Yapılanlar:** `features/share`: kart içeriği (`cardSpec`), metin sığdırma (`fitText`), tuval çizimi (`renderCard`), paylaş ya da indir (`shareCard`). Telefonda "Kartı paylaş", stüdyoda oyun ve grup kartı indirme. `/games/:id/summary` yanıtına ad, tema ve grup pulu; play özetine toplam puan ve bitiş zamanı eklendi.
