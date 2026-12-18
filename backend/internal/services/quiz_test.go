@@ -1042,6 +1042,7 @@ func TestImportExportResults(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 2, exp.Version)
 	assert.Len(t, exp.Questions, 2)
+	assert.Equal(t, []string{"side", "normal", "theme"}, []string{exp.Questions[0].ImageLayout, exp.Questions[0].TextSize, exp.Questions[0].Font})
 	assert.Empty(t, exp.Teams)
 	raw, err := json.Marshal(exp)
 	require.NoError(t, err)

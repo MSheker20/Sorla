@@ -7,7 +7,11 @@ type Field = HTMLInputElement | HTMLTextAreaElement
 export function applyEmphasis(el: Field, kind: Emphasis, onChange: (value: string) => void): void {
   const next = toggleEmphasis(el.value, el.selectionStart ?? 0, el.selectionEnd ?? 0, kind)
   if (next.value === el.value) return
-  onChange(next.value)
+  // Tarayıcının düzenleme komutu Ctrl+Z geçmişini korur ve `input` olayıyla onChange'i tetikler; yoksa (jsdom) değer doğrudan yazılır.
+  el.focus()
+  el.setSelectionRange(0, el.value.length)
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- geri alma geçmişini koruyan başka API yok
+  if (typeof document.execCommand !== 'function' || !document.execCommand('insertText', false, next.value)) onChange(next.value)
   // Denetimli alan yeni değeri çizdikten sonra seçim aynı kelimelere döner.
   requestAnimationFrame(() => {
     el.focus()

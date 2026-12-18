@@ -10,7 +10,8 @@
 
 **Kararlar (kullanıcı):** vurgu seçili kelimelere ve dört metnin hepsine (soru, şık, pasaj, açıklama); yazı tipi hem temadan hem soru başına; sağ tık soru listesi, quiz/yarışma kartları, tema/medya ve boş alanda.
 **Yapılanlar:** Vurgu metnin içinde `**`/`*` işaretiyle saklanır (şema değişmez, HTML yok); çözücü `lib/richText.ts`, çizim `RichText`. İşaret harf/rakama bitişik olamaz ("2*3*4" düz kalır); düğme tam kelimeye uygulanır. Cevap CSV'sinde işaretler silinir (`stripEmphasis`, aynı kural). Yazı tipi: `font` sütunu (migration 0014), oyuna kopyalanır, yalnız display'e gider; temaya aynı dört tip eklendi. Sağ tık: `ContextMenuProvider` + `useContextMenu`; metin alanı, diyalog, seçili metin ve Shift+sağ tıkta tarayıcı menüsü kalır; silme menü içinde onay ister. Tema çoğaltma yeni (hazır temanın düzenlenebilir kopyası). Başka bir soru silinince açık editör yerinde kalır.
-**Açık konular:** işaretler karakter sınırına sayılır; düğmeyle yapılan vurguyu Ctrl+Z geri almaz (aynı düğme kaldırır); quiz JSON dışa aktarımı `image_layout`/`text_size` gibi `font`'u da taşımıyor.
+**Açık konular:** işaretler karakter sınırına sayılır.
+**Sonradan kapatılanlar:** vurgu `insertText` komutuyla yazılır, Ctrl+Z geri alır; quiz JSON dışa aktarımına `image_layout`, `text_size`, `font` eklendi.
 
 ## 2026-12-18 — Sürüm kod adı aya bağlandı
 
