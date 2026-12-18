@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useRef, useState, type JSX, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { liveKeys } from '@/api/queryKeys'
@@ -159,7 +159,8 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
     else fire(action.id)
   }
   const handlers = useRef({ onKey, cancelHold })
-  useEffect(() => {
+  // Layout effect: düğme etkin göründüğü an klavye de yeni durumu kullanır; basış yutulmaz.
+  useLayoutEffect(() => {
     handlers.current = { onKey, cancelHold }
   })
   useEffect(() => {
