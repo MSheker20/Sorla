@@ -36,6 +36,7 @@ const (
 	ActionSetPlayersEnabled = "set_players_enabled"
 	ActionSetVideoPlaying   = "set_video_playing"
 	ActionSetZoom           = "set_zoom"
+	ActionSetFinalView      = "set_final_view"
 	ActionEndStage          = "end_stage"
 	ActionReopenStage       = "reopen_stage"
 	ActionFinalize          = "finalize"
@@ -69,6 +70,7 @@ type ActionRequest struct {
 	Enabled         *bool      // set_players_enabled
 	Playing         *bool      // set_video_playing
 	Zoom            string     // set_zoom: none | text | media
+	View            string     // set_final_view: podium | hardest | fastest | streak
 	Confirm         string     // abort: "ABORT"
 	// TieResolution finalize'da elle eşitlik kararıdır (ilerleyen grup kimlikleri); nil = verilmedi.
 	TieResolution []uuid.UUID
@@ -114,6 +116,7 @@ var actionSpecs = map[string]actionSpec{
 	ActionSetPlayersEnabled: {from: []string{models.StatusLobby, models.StatusSlideShown, models.StatusRevealed, models.StatusScoreboard}, run: runSetPlayersEnabled},
 	ActionSetVideoPlaying:   {from: []string{models.StatusQuestionShown, models.StatusSlideShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetVideoPlaying},
 	ActionSetZoom:           {from: []string{models.StatusQuestionShown, models.StatusSlideShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetZoom},
+	ActionSetFinalView:      {from: []string{models.StatusFinished}, run: runSetFinalView},
 	ActionEndStage:          {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusSlideShown}, target: models.StatusStageResults, run: runEndStage},
 	ActionReopenStage:       {from: []string{models.StatusStageResults}, target: models.StatusScoreboard, run: runReopenStage},
 	ActionFinalize:          {from: []string{models.StatusStageResults}, target: models.StatusFinished, run: runFinalize, lockParents: true},

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MSheker20/Sorla/backend/internal/dto"
 	"github.com/MSheker20/Sorla/backend/internal/middleware"
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/services"
@@ -275,67 +276,6 @@ func (s *studioController) results(c *gin.Context) {
 	Respond(c, http.StatusOK, gin.H{"stages": stages})
 }
 
-type wrongPickDTO struct {
-	Option string `json:"option"`
-	Count  int    `json:"count"`
-}
-
-type questionFindingDTO struct {
-	StageID        uuid.UUID     `json:"stage_id"`
-	StagePosition  int16         `json:"stage_position"`
-	Ordinal        int           `json:"ordinal"`
-	Text           any           `json:"text"`
-	CorrectLetters string        `json:"correct_letters"`
-	CorrectValue   *float64      `json:"correct_value"`
-	Correct        int           `json:"correct"`
-	Teams          int           `json:"teams"`
-	AvgMS          *int          `json:"avg_ms"`
-	TopWrong       *wrongPickDTO `json:"top_wrong"`
-}
-
-type teamFindingDTO struct {
-	TeamID        uuid.UUID `json:"team_id"`
-	Name          any       `json:"name"`
-	Rank          *int      `json:"rank"`
-	Total         int       `json:"total"`
-	Correct       int       `json:"correct"`
-	Questions     int       `json:"questions"`
-	AvgMS         *int      `json:"avg_ms"`
-	LongestStreak int       `json:"longest_streak"`
-	KnewHardest   bool      `json:"knew_hardest"`
-	Status        string    `json:"status"`
-}
-
-type fastestDTO struct {
-	TeamID uuid.UUID `json:"team_id"`
-	AvgMS  int       `json:"avg_ms"`
-}
-
-type streakDTO struct {
-	TeamIDs []uuid.UUID `json:"team_ids"`
-	Length  int         `json:"length"`
-}
-
-type gameSummaryDTO struct {
-	TeamCount int                 `json:"team_count"`
-	Correct   int                 `json:"correct"`
-	Possible  int                 `json:"possible"`
-	Hardest   *questionFindingDTO `json:"hardest"`
-	Easiest   *questionFindingDTO `json:"easiest"`
-	Fastest   *fastestDTO         `json:"fastest"`
-	Streak    *streakDTO          `json:"streak"`
-	Teams     []teamFindingDTO    `json:"teams"`
-}
-
-func newQuestionFinding(q *services.QuestionFinding) *questionFindingDTO {
-	if q == nil {
-		return nil
-	}
-	return &questionFindingDTO{StageID: q.StageID, StagePosition: q.StagePosition, Ordinal: q.Ordinal, Text: q.Text,
-		CorrectLetters: q.CorrectLetters, CorrectValue: q.CorrectValue, Correct: q.Correct, Teams: q.Teams, AvgMS: q.AvgMS,
-		TopWrong: (*wrongPickDTO)(q.TopWrong)}
-}
-
 func (s *studioController) summary(c *gin.Context) {
 	id, ok := pathUUID(c, "id")
 	if !ok {
@@ -346,18 +286,7 @@ func (s *studioController) summary(c *gin.Context) {
 		Fail(c, err)
 		return
 	}
-	if sum == nil {
-		Respond(c, http.StatusOK, gin.H{"summary": nil})
-		return
-	}
-	teams := make([]teamFindingDTO, len(sum.Teams))
-	for i, t := range sum.Teams {
-		teams[i] = teamFindingDTO{TeamID: t.TeamID, Name: t.Name, Rank: t.Rank, Total: t.Total, Correct: t.Correct, Questions: t.Questions,
-			AvgMS: t.AvgMS, LongestStreak: t.LongestStreak, KnewHardest: t.KnewHardest, Status: t.Status}
-	}
-	Respond(c, http.StatusOK, gin.H{"summary": gameSummaryDTO{TeamCount: sum.TeamCount, Correct: sum.Correct, Possible: sum.Possible,
-		Hardest: newQuestionFinding(sum.Hardest), Easiest: newQuestionFinding(sum.Easiest),
-		Fastest: (*fastestDTO)(sum.Fastest), Streak: (*streakDTO)(sum.Streak), Teams: teams}})
+	Respond(c, http.StatusOK, gin.H{"summary": dto.NewGameSummary(sum)})
 }
 
 func (s *studioController) resultsXLSX(c *gin.Context) {

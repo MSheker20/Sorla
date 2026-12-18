@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/repository"
 	"github.com/google/uuid"
 )
 
@@ -59,7 +60,10 @@ type GameResults struct {
 // GameResults oyunun etap sonuçlarını hesaplar. Her etap için kesinleşmiş ya da açık en son oturum
 // kullanılır (puanlar her seferinde olaylardan hesaplanır, S07).
 func (s *Studio) GameResults(ctx context.Context, gameID uuid.UUID) (*GameResults, error) {
-	r := s.store.Repo(ctx)
+	return gameResults(s.store.Repo(ctx), gameID)
+}
+
+func gameResults(r *repository.Repo, gameID uuid.UUID) (*GameResults, error) {
 	c, err := r.FindGame(gameID)
 	if err != nil {
 		return nil, mapRepoErr(err)

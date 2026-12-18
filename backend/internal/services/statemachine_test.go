@@ -35,6 +35,7 @@ var expectedTable = map[string]struct {
 	ActionSetPlayersEnabled: {[]string{"lobby", "slide_shown", "revealed", "scoreboard"}, ""},
 	ActionSetVideoPlaying:   {[]string{"question_shown", "slide_shown", "answering", "paused", "locked", "revealed"}, ""},
 	ActionSetZoom:           {[]string{"question_shown", "slide_shown", "answering", "paused", "locked", "revealed"}, ""},
+	ActionSetFinalView:      {[]string{"finished"}, ""},
 	ActionEndStage:          {[]string{"revealed", "scoreboard", "slide_shown"}, "stage_results"},
 	ActionReopenStage:       {[]string{"stage_results"}, "scoreboard"},
 	ActionFinalize:          {[]string{"stage_results"}, "finished"},

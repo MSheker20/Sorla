@@ -424,6 +424,7 @@ Bir oyun etabının bir canlı oynanışıdır. Oyun durumunun tek kaynağıdır
 | `players_enabled` | BOOLEAN | NOT NULL; açılışta oyundan kopyalanır; host soru dışı durumlarda değiştirebilir |
 | `video_playing` | BOOLEAN | NOT NULL DEFAULT false; ekrandaki sorunun ya da ara slaydın videosu display'de oynuyor mu. `show_question`/`show_slide` bunu öğenin `video_autoplay` değerine (videosuzda false) kurar; host `set_video_playing` ile değiştirir |
 | `zoom` | VARCHAR(8) | NOT NULL DEFAULT `none`; CHECK ∈ (`none`, `text`, `media`); display'de geçerli sorunun büyütülen parçası (`text`: soru cümlesi tam ekran, `media`: görsel/video tam ekran). `show_question`/`show_slide`/`start_tiebreak` ve `start_timer` `none`'a kurar (cevap penceresi şıklar görünür açılır); host `set_zoom` ile değiştirir, cevap sırasında yeniden açabilir. Metin büyütmesinde video sessizce durur, büyütme kapanınca sunucunun oynat durumu uygulanır. Play'e gitmez |
+| `final_view` | VARCHAR(8) | NOT NULL DEFAULT `podium`; CHECK ∈ (`podium`, `hardest`, `fastest`, `streak`); oyun bitince display'de ne göründüğü (podyum ya da özet bulgusu). Host `set_final_view` ile değiştirir |
 | `answers_open_at` | TIMESTAMPTZ | NULL; geçerli sorunun pencere açılışı (sunucu saati) |
 | `deadline_at` | TIMESTAMPTZ | NULL; geçerli pencerenin kapanışı |
 | `paused_remaining_ms` | INTEGER | NULL; yalnızca `paused` iken dolu |
@@ -717,6 +718,7 @@ Tüm host eylemleri `POST /api/v1/host/game/:sessionId/actions/:action` ile yap�
 | `reopen_stage` | `stage_results` | `scoreboard` | host | Yanlışlıkla bitirmeyi geri alır; `tie_resolution` temizlenir. Oturumda eşitlik turu sorusu varsa 409 `tiebreak_started` (tur sorusu gerekiyorsa `void_question` ile geri alınır). Eşitlik çözme yolu değildir (§6.6). |
 | `start_tiebreak` | `stage_results` | `question_shown` | host | Eşitlik turu (§6.6). Kesme noktasında çözülmemiş eşitlik yoksa 409 `no_tie`; kullanılmamış havuz sorusu yoksa 409 `no_tiebreak_questions`. Havuzdan `position` sırasıyla ilk kullanılmamış soru alınır (parametre yok); `SessionQuestion` normal soru gibi oluşturulur (sıradaki `ordinal`, mod, puan, doğru şık, kural dondurulur) ve `tiebreak_team_ids` = eşit kümenin `team_ids`'i. `tie_resolution` temizlenir. Tur sorusu geçerliyken (`question_shown`…`revealed`) `show_question`, `show_slide` ve `show_scoreboard` 409 `invalid_transition`; turdan çıkış `end_stage` (`revealed`) ya da `skip`'tir. |
 | `finalize` | `stage_results` | `finished` | host | Kesme noktasında çözülmemiş eşitlik varsa `tie_resolution` parametresi zorunludur (§6.6), yoksa 409 `tie_unresolved`. `StageTeam.status/final_rank` yazılır; etap → `completed`; ilerleyen gruplar sonraki etabın `StageTeam`'ine eklenir; `carry_points` ise `carry_in` olayları sonraki etabın oturumu açılınca yazılır (§6.5). Son etapsa oyun → `finished` (`finished_at = now`, `pin = NULL`). |
+| `set_final_view` | `finished` (son etap) | aynı | host | Parametre `view` ∈ (`podium`, `hardest`, `fastest`, `streak`). Display'de podyum ile özet bulguları (§8.12) arasında geçer; durum değişmez, `version` artar. Ara etapta 409 `invalid_transition`; oyunda olmayan bulguda (`summary.views` dışında) 400 `validation_failed`. |
 | `abort` | sonlu olmayan her durum | `aborted` | host, admin | Gövdede `{"confirm": "ABORT"}`. Etap → `pending` (oturum yeniden açılabilir); oturumun puan olayları kalır ama hiçbir sıralamaya katılmaz. Tüm player cihazları geçerliliğini korur. |
 
 Bir eylem tablodaki kaynak durumlar dışında çağrılırsa 409 `invalid_transition` (yanıt gövdesinde değil; istemci `GET state` ile güncel durumu çeker).
@@ -838,6 +840,7 @@ Gösterim: ✔ = döner, ✘ = anahtar yok, "kendi" = yalnızca isteyen grubunki
 | `host_connected` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Eşit küme `tie: {team_ids, round}` (§6.6) | ✘ | ✔ (eşitlik sorusunda) | ✔ (eşitlik sorusunda) | ✔ (yalnız `stage_results`'ta çözülmemiş eşitlik varken) | ✔ (eşitlik sorusunda) | ✔ (eşitlik sorusunda) | ✔ |
 | Eşitlik havuzundaki sorular (kalan sayı dahil) | ✘ | ✘ | ✘ | ✘ | ✘ | ✘ | Kalan sayı + yalnız eşitlik varken sıradaki havuz sorusunun önizlemesi |
+| Oyun özeti (`summary`, §8.12) | ✘ | ✘ | ✘ | yalnız oyun bitince ve yalnız host'un seçtiği bulgu (`final_view`); `hardest` açılmış sorunun metnini, şık dağılımını ve doğru cevabını taşır | ✘ | ✘ (oyun bitince yalnız "kendi" bulguları; soru yalnız sıra numarasıyla) | oyun bitince tamamı |
 
 Notlar:
 - Ses yalnızca display'de çalar (S25): play ve host hiçbir ses URL'si almaz, ses indirmez; `PlayState` ve `HostState`'te `audio_url` alanı yoktur ve `theme.assets` içinde `sound_*` anahtarları bulunmaz.
@@ -845,6 +848,7 @@ Notlar:
 - Play istemcisi geçerli soru `revealed` olduktan sonra bile önceki sorulara ait ayrıntı almaz; yalnızca geçerli soru.
 - Oyun PIN'i bir sır değildir (odadaki herkes görür); display'de gösterilmesi bilinçlidir. Hazır grup kodları ise grup kimliği olduğundan yalnız admin yanıtlarında bulunur.
 - Eşit grupların kimliği bir ürün kararıyla display ve play'e açıktır (TIEBREAK.md); sıralamada puanları zaten eşit görünür, cevap bilgisi taşımaz. Eşitlik sorusu bütün diğer alanlarda normal soru gibi bu tabloya tabidir; eşit kümede olmayan grubun play'inde şıklar yine döner, `can_answer = false`'tur.
+- En hızlı grup ve en uzun seri ödülü play'e gönderilmez: ekranda açılmadan telefondan öğrenilmesin. Grup kendi ortalama süresini ve serisini görür.
 - Host yanıtı her zaman doğru cevabı içerir; host ekranının projeksiyona yansıtılmaması kullanıcı sorumluluğudur ve host arayüzü doğru şıkkı varsayılan olarak perdeli gösterir, dokununca açar (DESIGN.md §5.2).
 
 ### 5.2 Diğer sızıntı yüzeyleri
@@ -1230,7 +1234,7 @@ Tüm uçlar host token ister; token'ın oyunu ile istenen kaynağın oyunu eşle
 |---|---|---|---|
 | GET | `/host/game` | → `{game: {id, title, join_mode, status, pin, join_url, default_locale, content_locales, answer_mode}, stages: [{id, title, status, advance_count, carry_points, question_count}], teams: [{id, number, name, color, shape, fill, logo_url?}], open_session_id}` (`number` = ilk etabın `StageTeam.position + 1`, ilk etapta olmayan grupta oluşturulma sırası; metinler `default_locale`'a çözülür; `pin`/`join_url` yalnız açık girişte; `open_session_id` yoksa null; doğru cevap ve grup kodu yok) | — |
 | POST | `/host/game/sessions` | `{stage_id, request_id}` → HostState, 201 | 409 `session_open`, 409 `stage_not_pending`, 409 `previous_stage_incomplete`, 409 `not_enough_teams`, 409 `game_finished` |
-| GET | `/host/game/state` | → HostState (açık oturum yoksa `{session: null}`) | — |
+| GET | `/host/game/state` | → HostState (açık oturum yoksa `{session: null}`; oyun bittiyse son etabın `finished` oturumu ve `summary`) | — |
 | POST | `/host/game/:sid/actions/:action` | `{from_version, request_id, ...params}` → `{applied: bool, state: HostState}` | 400 `unknown_action`, 400 `validation_failed`, 409 `invalid_transition`, 409 `version_conflict`, 409 eyleme özgü (§4.3) |
 | POST | `/host/game/:sid/answers` | `{sq_id, team_id, option_id, request_id}` → answer, 201 | 409 `already_answered` (+ mevcut `option_id`), 409 `answer_window_closed`, 409 `answer_mode_forbids_host`, 409 `already_revealed` |
 | PUT | `/host/game/:sid/answers/:teamId` | `{sq_id, option_id, reason, request_id}` → answer | 409 `already_revealed`, 409 `question_not_current` |
@@ -1268,6 +1272,7 @@ Grup ve etap grubu uçları §8.4'tedir.
   "theme": { ... }
 }
 ```
+Oyun bitince `session.final_view` ve `summary` (§8.12 özeti, `views` ile) eklenir.
 `results.tiebreak` yalnız oyunun eşitlik havuzu varsa doludur (`questions_left` = kullanılmamış havuz sorusu). `stage_results`'ta eşitlik varken ve havuz boş değilken `next_question` sıradaki havuz sorusunu önizler; tur sorusunda `question.tiebreak_team_ids` doludur ve `teams[].answer` yalnız eşit gruplar için anlamlıdır.
 Host tüm içerik dillerini ham alır (`text` LocalizedText); display'in hangi dili gösterdiğini `content_locale` belirtir. HostState'te ses URL'si yoktur; host ses indirmez, sesler display'de çalar (S25). `host_devices` ve `display_connected` host arayüzünün "diğer kumanda bağlı" ve "ekran bağlı" göstergeleridir (K4).
 
@@ -1299,6 +1304,7 @@ Kod girişinde büyük/küçük harf ve boşluk/tire yok sayılır (`ab12-cd34` 
   "available_locales": ["tr","en"], "theme": {...}
 }
 ```
+Oyun bitince (son etap `finished`) grubun kendi bulguları eklenir: `summary: {rank, team_count, correct, questions, avg_ms, longest_streak, hardest: {ordinal, correct} | null}`; `hardest` yalnız grup en zor soruyu bildiyse ve o soruyu herkes bilmediyse doludur (`correct` = bilen grup sayısı).
 PlayState'te ses URL'si yoktur (S25). `lang` yalnızca oyun/etap/grup adlarının çözümü içindir; verilmezse oturumun `content_locale`'ı kullanılır. `can_answer` sunucunun o andaki kararıdır (durum + mod + grubun cevabı yok); geri sayım sıfıra inince istemci düğmeleri de kilitler, ama kesin karar POST yanıtındadır.
 
 ### 8.11 Display
@@ -1312,12 +1318,14 @@ PlayState'te ses URL'si yoktur (S25). `lang` yalnızca oyun/etap/grup adlarını
 
 DisplayState, §5.1 Display sütunlarına göre doldurulan, grup-özel alanı olmayan durumdur: geçerli soru (`text`, `passage`, `image_url` çözülmüş metinlerle) ve şıklar (`id`, `label`, `text`), `session.time_limit_ms` (PlayState ile aynı) ve `stage` nesnesi `{name: {text,locale}, ordinal, stage_count, advance_count (null olabilir), carry_in (önceki etap puan taşıyorsa), is_last, tie_pending (yalnızca `stage_results`'ta kesme noktasında eşitlik karar beklerken true)}`; üst düzey `tie: {team_ids, round} | null` (§5.1: eşitlik sorusunda ve eşitlik bekleyen `stage_results`'ta; `round` = oynanmış ya da oynanan tur sayısı, tur yoksa 0). Eşitlik sorusunda `question.ordinal`/`total` normal sayaçtır, display sayaç yerine "Eşitlik turu N" gösterir; açık girişte `join: {pin, url}` (`url = https://<host>/play#p=<PIN>`, lobide QR kartı ve diğer durumlarda köşe kartı için); geçerli soru ve şıkların `audio_url` alanları (§5.1'e göre), `theme.assets` içindeki `sound_*` URL'leri, `teams[].answered` (`answering`/`paused`/`locked`/`revealed`; `question_shown`'da yok), `teams[].option_id`, `teams[].answer_order` (kaçıncı cevap verdi, kabul zamanına göre 1'den) ve `option_counts` (yalnızca `revealed`), `explanation` (yalnızca `revealed`), lobby'de `teams[].connected`. Dil her zaman oturumun `content_locale`'ıdır; arayüz dili de odur (§10.1).
 
+Oyun bitince (son etap `finished`) `final_view` ve podyum dışında ekrandaki bulgu eklenir: `summary` = `hardest`'ta `{question: {text, options: [{label, text, count, correct}], correct_value?, correct, teams, top_wrong}}`, `fastest`'ta `{teams, avg_ms}`, `streak`'te `{teams, length}`. Puan düzeltmesi bulguyu ortadan kaldırdıysa `podium` döner.
+
 ### 8.12 Sonuçlar ve dışa aktarma
 
 | Yöntem | Yol | Rol | Yanıt |
 |---|---|---|---|
 | GET | `/games/:id/results` | admin | `{stages: [{stage_id, title, status, ranking: [{team_id, name, total, correct_count, tiebreak_points, rank, status}], tie_resolution}]}` |
-| GET | `/games/:id/summary` | admin | `{summary: null \| {team_count, correct, possible, hardest, easiest, fastest: {team_id, avg_ms}, streak: {team_ids, length}, teams: [{team_id, name, rank, total, correct, questions, avg_ms, longest_streak, knew_hardest, status}]}}` (aşağıda) |
+| GET | `/games/:id/summary` | admin | `{summary: null \| {team_count, correct, possible, hardest, easiest, fastest: {team_id, avg_ms}, streak: {team_ids, length}, teams: [{team_id, name, rank, total, correct, questions, avg_ms, longest_streak, knew_hardest, status}], views}}` (aşağıda) |
 | GET | `/games/:id/results.xlsx?lang=tr\|en` | admin | tek Excel dosyası, dört sayfa (aşağıda); `lang` yoksa oyunun varsayılan dili |
 | GET | `/quizzes/:id/backup.zip` | admin | quiz yedeği; medya 92 MiB'ı aşarsa 413 `backup_too_large` |
 | POST | `/quizzes/restore` | admin | `multipart/form-data`, alan `file` (`.zip`, ≤ 100 MiB) → 201 `{quiz_id, missing_media, missing_theme}`; 422 `backup_invalid`, 422 `backup_version`, 413 `backup_too_large`/`body_too_large`, medya hataları §8.6 |
@@ -1328,6 +1336,7 @@ DisplayState, §5.1 Display sütunlarına göre doldurulan, grup-özel alanı ol
   - Bir soruda **cevap hakkı**, soru kapanırken etapta olan gruptadır: çekilen grubun sonraki, geç katılanın önceki soruları sayılmaz. `possible` ve `questions` bu haklardan toplanır.
   - `hardest`: doğru/hak oranı en düşük soru; eşitlikte ort. süresi uzun olan, sonra geç sorulan. `easiest` bunun tersi. Alanlar: `{stage_id, stage_position, ordinal, text, correct_letters, correct_value, correct, teams, avg_ms, top_wrong: {option, count}}`; `top_wrong` en çok seçilen yanlış şıktır (eşitlikte harfi önce gelen), yoksa `null`.
   - `fastest`: doğru cevaplarının ort. süresi en kısa grup; cevapların yarısından azı telefondan geldiyse `null`. `streak`: en uzun art arda doğru ve ona ulaşan bütün gruplar. Çekilmiş grup ikisine de girmez.
+  - `views`: display'de gösterilebilecek bulgular, gösterim sırasıyla: `hardest` (herkes bilmediyse), `fastest` (varsa), `streak` (uzunluk ≥ 2). En yavaş ya da en çok yanılan grup gibi utandıran bulgu yoktur.
   - Grup `rank`'i oyunun genel sırasıdır: daha ileri etaba kalan öndedir, aynı etapta kalanlar o etabın sırasıyla dizilir; çekilmişte `null`. `total` grubun oynadığı son etabın puanıdır. `team_count` çekilmemiş gruplardır.
 - **Sonuç dosyası** aynı oturumları kullanır (iptal edilmiş oturumlar ve iptal edilmiş cevaplar yoktur). Sayfalar: **Sıralama** (etap, sıra, grup, puan, doğru, eşitlik puanı, durum) · **Soru analizi** (soru, doğru cevap, cevap veren, doğru, başarı, ort. süre, durum, A–F dağılımı) · **Cevaplar** (grup × soru; `A ✓`, `C ✗`, cevapsız `–`; açılmamış soruda işaret yok) · **Puan hareketleri** (puan olayları günlüğü). Metinler dize hücresidir, `=` ile başlayan ad formül olmaz; vurgu işaretleri silinir; saatler Europe/Istanbul (§10.4).
 - **Quiz yedeği:** `quiz.json` (`format: "sorla-quiz"`, `version: 3`: quiz ayarları, sorular, slaytlar, medya etiketleri, tema adı) + `media/<32 hex>.<uzantı>`. Oyunlar, sonuçlar, kodlar, kullanıcı bilgileri ve özgün dosya adları yoktur. Diskte olmayan medya atlanır.

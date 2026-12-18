@@ -242,13 +242,20 @@ func (h *hostController) revokeDisplay(c *gin.Context) {
 
 // ---- durum
 
-// state GET /host/game/state: açık oturum yoksa session null (oyun ve cihaz bilgisi yine döner).
+// state GET /host/game/state: açık ya da (oyun bittiyse) son oturum; ikisi de yoksa session null (oyun ve cihaz bilgisi yine döner).
 func (h *hostController) state(c *gin.Context) {
 	p := middleware.HostFrom(c)
 	s, err := h.d.Game.OpenSession(c.Request.Context(), p.GameID)
 	if err != nil {
 		Fail(c, err)
 		return
+	}
+	if s == nil {
+		// Oyun bittiyse host özeti yönetebilsin diye son etabın oturumu döner.
+		if s, err = h.d.Game.FinalSession(c.Request.Context(), p.GameID); err != nil {
+			Fail(c, err)
+			return
+		}
 	}
 	sid := uuid.Nil
 	if s != nil {
@@ -360,6 +367,7 @@ type actionBody struct {
 	Enabled         *bool      `json:"enabled"`
 	Playing         *bool      `json:"playing"`
 	Zoom            string     `json:"zoom"`
+	View            string     `json:"view"`
 	Confirm         string     `json:"confirm"`
 	TieResolution   *tieBody   `json:"tie_resolution"`
 }
@@ -409,7 +417,7 @@ func (h *hostController) action(c *gin.Context) {
 	res, err := h.d.Game.Act(c.Request.Context(), services.ActionRequest{SessionID: sid, Action: name,
 		FromVersion: *body.FromVersion, RequestID: rid, Actor: services.HostActor(middleware.HostFrom(c).SessionID),
 		QuestionID: body.QuestionID, SlideID: body.SlideID, Seconds: body.Seconds, SQID: body.SQID, CorrectOptionID: body.CorrectOptionID,
-		Reason: body.Reason, Locale: body.Locale, Enabled: body.Enabled, Playing: body.Playing, Zoom: body.Zoom, Confirm: body.Confirm, TieResolution: body.tieIDs()})
+		Reason: body.Reason, Locale: body.Locale, Enabled: body.Enabled, Playing: body.Playing, Zoom: body.Zoom, View: body.View, Confirm: body.Confirm, TieResolution: body.tieIDs()})
 	if err != nil {
 		Fail(c, err)
 		return

@@ -101,8 +101,28 @@ type PlayState struct {
 	MyDelta          *int          `json:"my_delta,omitempty"`
 	Scoreboard       []ScoreRow    `json:"scoreboard"`
 	Tie              *Tie          `json:"tie,omitempty"`
+	Summary          *PlaySummary  `json:"summary,omitempty"`
 	AvailableLocales []string      `json:"available_locales"`
 	Theme            *Theme        `json:"theme,omitempty"`
+}
+
+// PlaySummary oyun bitince isteyen grubun kendi bulguları (PC §5.1). Soru yalnız sıra numarasıyla
+// anılır; en hızlı grup ve en uzun seri display'deki sürprizi bozmasın diye verilmez.
+type PlaySummary struct {
+	Rank          *int `json:"rank"` // oyunun genel sırası; çekilmiş grupta null
+	TeamCount     int  `json:"team_count"`
+	Correct       int  `json:"correct"`
+	Questions     int  `json:"questions"`
+	AvgMS         *int `json:"avg_ms"`
+	LongestStreak int  `json:"longest_streak"`
+	// Hardest yalnız grup en zor soruyu bildiyse dolar.
+	Hardest *PlayHardest `json:"hardest"`
+}
+
+// PlayHardest en zor sorunun sırası ve onu bilen grup sayısı.
+type PlayHardest struct {
+	Ordinal int `json:"ordinal"`
+	Correct int `json:"correct"`
 }
 
 // PlayInput PlayState üretimi için servis çıktılarıdır.
@@ -146,6 +166,13 @@ func NewPlayState(in PlayInput) *PlayState {
 		st.Stage = &PlayStage{Name: fromResolved(v.Stage.Name), Ordinal: v.Stage.Ordinal, StageCount: v.Stage.StageCount}
 	}
 	st.Tie = newTie(v.Tie)
+
+	if o := v.OwnSummary; o != nil {
+		st.Summary = &PlaySummary{Rank: o.Rank, TeamCount: o.TeamCount, Correct: o.Correct, Questions: o.Questions, AvgMS: o.AvgMS, LongestStreak: o.LongestStreak}
+		if o.KnewHardest {
+			st.Summary.Hardest = &PlayHardest{Ordinal: o.HardestOrdinal, Correct: o.HardestCorrect}
+		}
+	}
 
 	teams := map[uuid.UUID]services.TeamInfo{}
 	for _, t := range in.Dir.Teams {

@@ -228,6 +228,22 @@ func (g *Game) LatestSession(ctx context.Context, gameID uuid.UUID) (*models.Gam
 	return s, err
 }
 
+// FinalSession biten oyunun son etap oturumudur (host özeti); oyun bitmediyse (nil, nil).
+func (g *Game) FinalSession(ctx context.Context, gameID uuid.UUID) (*models.GameSession, error) {
+	comp, err := g.store.Repo(ctx).FindGame(gameID)
+	if err != nil {
+		return nil, mapRepoErr(err)
+	}
+	if comp.Status != models.GameFinished {
+		return nil, nil
+	}
+	s, err := g.LatestSession(ctx, gameID)
+	if err != nil || s == nil || s.Status != models.StatusFinished {
+		return nil, err
+	}
+	return s, nil
+}
+
 // TeamInfo tek grubun kimliğini döner (oturum yokken player'ın kendi grubu için); Number 0'dır.
 func (g *Game) TeamInfo(ctx context.Context, teamID uuid.UUID) (*TeamInfo, error) {
 	t, err := g.store.Repo(ctx).FindTeam(teamID)

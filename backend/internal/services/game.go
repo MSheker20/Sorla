@@ -57,6 +57,8 @@ type Game struct {
 	rules  scoring.Registry
 	timers *timerMap
 	notify Notifier
+
+	summaries summaryCache
 }
 
 // GameOptions Game bağımlılıklarıdır.

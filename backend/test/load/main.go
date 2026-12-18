@@ -125,6 +125,7 @@ type runner struct {
 	fanout     series
 	answerToDS series
 	reconnLat  series
+	finalWave  series
 	actionLat  series
 
 	errMu    sync.Mutex
@@ -157,6 +158,7 @@ func main() {
 	r.answerToDS.name = "son cevap → display changed"
 	r.reconnLat.name = "yeniden bağlanma → ilk changed"
 	r.actionLat.name = "host eylemi POST"
+	r.finalWave.name = "oyun sonu: herkesin durumu çekmesi"
 
 	err := r.run()
 	r.cleanup()
@@ -216,6 +218,29 @@ func (r *runner) run() error {
 		}
 		if !more {
 			break
+		}
+	}
+	return r.final()
+}
+
+// final oyunu bitirir ve özet görünümünü değiştirir: her adımda bütün istemciler durumu yeniden çeker.
+func (r *runner) final() error {
+	for _, step := range []struct {
+		action string
+		extra  map[string]any
+	}{
+		{"end_stage", nil}, {"finalize", nil},
+		{"set_final_view", map[string]any{"view": "hardest"}}, {"set_final_view", map[string]any{"view": "podium"}},
+	} {
+		t0, _, err := r.action(step.action, step.extra)
+		if err != nil {
+			return fmt.Errorf("%s: %w", step.action, err)
+		}
+		r.measureFanout(t0, r.session.Rev, r.allSSE())
+		if step.action == "set_final_view" || step.action == "finalize" {
+			t := time.Now()
+			r.stateWave()
+			r.finalWave.add(time.Since(t))
 		}
 	}
 	return nil
@@ -670,7 +695,7 @@ func (r *runner) cleanup() {
 func (r *runner) report() {
 	fmt.Println()
 	fmt.Println("== Sonuçlar ==")
-	for _, s := range []*series{&r.answerLat, &r.stateLat, &r.actionLat, &r.fanout, &r.answerToDS, &r.reconnLat} {
+	for _, s := range []*series{&r.answerLat, &r.stateLat, &r.actionLat, &r.fanout, &r.answerToDS, &r.reconnLat, &r.finalWave} {
 		fmt.Println(s.line())
 	}
 	r.errMu.Lock()

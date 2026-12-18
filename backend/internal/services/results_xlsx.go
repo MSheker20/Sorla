@@ -76,7 +76,7 @@ type stageExport struct {
 	answers   map[uuid.UUID]map[int]repository.AnswerExportRow // grup → soru sırası
 }
 
-func (s *Studio) loadStageExports(r *repository.Repo, res *GameResults, lang string) ([]stageExport, error) {
+func loadStageExports(r *repository.Repo, res *GameResults, lang string) ([]stageExport, error) {
 	out := make([]stageExport, 0, len(res.Stages))
 	for _, st := range res.Stages {
 		e := stageExport{StageResultExport: st, answers: map[uuid.UUID]map[int]repository.AnswerExportRow{}}
@@ -121,7 +121,7 @@ func (s *Studio) ResultsXLSX(ctx context.Context, gameID uuid.UUID, lang string)
 		lang = res.Game.DefaultLocale
 	}
 	r := s.store.Repo(ctx)
-	stages, err := s.loadStageExports(r, res, lang)
+	stages, err := loadStageExports(r, res, lang)
 	if err != nil {
 		return nil, err
 	}

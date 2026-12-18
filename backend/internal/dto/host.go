@@ -46,6 +46,7 @@ type HostSession struct {
 	ContentLocales []string        `json:"content_locales"`
 	PlayersEnabled bool            `json:"players_enabled"`
 	Zoom           string          `json:"zoom"`
+	FinalView      string          `json:"final_view"`
 	DeadlineAt     *time.Time      `json:"deadline_at"`
 	RemainingMS    *int            `json:"remaining_ms"`
 	HostConnected  bool            `json:"host_connected"`
@@ -178,7 +179,9 @@ type HostState struct {
 	Teams        []HostTeam     `json:"teams"`
 	OptionCounts map[string]int `json:"option_counts"`
 	Results      *HostResults   `json:"results,omitempty"`
-	Theme        *Theme         `json:"theme,omitempty"`
+	// Summary yalnız oyun bitince (son etap `finished`).
+	Summary *GameSummary `json:"summary,omitempty"`
+	Theme   *Theme       `json:"theme,omitempty"`
 }
 
 // HostInput HostState üretimi için servis çıktılarıdır.
@@ -213,7 +216,7 @@ func NewHostState(in HostInput) *HostState {
 	s := v.Session
 	hs := &HostSession{ID: s.ID, StageID: s.StageID, Status: s.Status, Version: s.Version, Rev: s.Rev,
 		ContentLocale: s.ContentLocale, DefaultLocale: in.Dir.DefaultLocale, ContentLocales: contentLocales(in.Dir.ContentLocales),
-		PlayersEnabled: s.PlayersEnabled, Zoom: s.Zoom, DeadlineAt: s.DeadlineAt,
+		PlayersEnabled: s.PlayersEnabled, Zoom: s.Zoom, FinalView: s.FinalView, DeadlineAt: s.DeadlineAt,
 		RemainingMS: v.RemainingMS, HostConnected: in.HostConnected}
 	if lt := v.LastTransition; lt != nil {
 		t := &HostTransition{Action: lt.Action, At: lt.CreatedAt, HostSessionLabel: v.LastTransitionLabel}
@@ -271,6 +274,7 @@ func NewHostState(in HostInput) *HostState {
 		}
 		st.Results = hr
 	}
+	st.Summary = NewGameSummary(v.Summary)
 	return st
 }
 

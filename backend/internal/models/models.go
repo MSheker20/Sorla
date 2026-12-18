@@ -32,6 +32,14 @@ const (
 	ZoomMedia = "media"
 )
 
+// Oyun bitince display görünümü (GameSession.FinalView, PC §3.11).
+const (
+	FinalPodium  = "podium"
+	FinalHardest = "hardest"
+	FinalFastest = "fastest"
+	FinalStreak  = "streak"
+)
+
 // SessionQuestion durumları (PC §3.12).
 const (
 	SQShown     = "shown"
@@ -394,7 +402,9 @@ type GameSession struct {
 	// öğenin otomatik oynatma ayarıyla kurar, host set_video_playing ile değiştirir.
 	VideoPlaying bool `gorm:"not null;default:false"`
 	// Zoom display'de büyütülen parça: none | text | media; soru/slayt açılınca none, host set_zoom ile değiştirir.
-	Zoom                 string     `gorm:"type:varchar(8);not null;default:none"`
+	Zoom string `gorm:"type:varchar(8);not null;default:none"`
+	// FinalView oyun bitince display'deki görünüm: podium ya da özet bulgusu; host set_final_view ile değiştirir.
+	FinalView            string     `gorm:"type:varchar(8);not null;default:podium"`
 	AnswersOpenAt        *time.Time `gorm:"type:timestamptz"`
 	DeadlineAt           *time.Time `gorm:"type:timestamptz"`
 	PausedRemainingMS    *int       `gorm:"column:paused_remaining_ms;type:integer"`

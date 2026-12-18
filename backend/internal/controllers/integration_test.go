@@ -415,8 +415,11 @@ func TestFullGameOverHTTP(t *testing.T) {
 	assert.Equal(t, w.teams[0].ID.String(), board[0].(obj)["team_id"])
 	assert.Equal(t, 30.0, board[0].(obj)["total"])
 
-	// Açık oturum kalmadı: host durumu {session: null}.
-	assert.Nil(t, data(t, w.call(http.MethodGet, "/host/game/state", host, nil), http.StatusOK)["session"])
+	// Oyun bitti: host özeti yönetsin diye son oturum ve özet döner.
+	fin := data(t, w.call(http.MethodGet, "/host/game/state", host, nil), http.StatusOK)
+	assert.Equal(t, "finished", fin["session"].(obj)["status"])
+	assert.Equal(t, "podium", fin["session"].(obj)["final_view"])
+	assert.NotNil(t, fin["summary"])
 }
 
 // (ii) host çift tıklaması ---------------------------------------------------------

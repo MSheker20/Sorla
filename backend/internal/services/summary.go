@@ -64,6 +64,7 @@ type WrongPick struct {
 
 // QuestionFinding bir sorunun özet bulgusudur. Teams soruda cevap hakkı olan grup sayısıdır.
 type QuestionFinding struct {
+	QuestionID     uuid.UUID
 	StageID        uuid.UUID
 	StagePosition  int16
 	Ordinal        int
@@ -73,6 +74,7 @@ type QuestionFinding struct {
 	Correct, Teams int
 	AvgMS          *int
 	TopWrong       *WrongPick
+	Picks          [importMaxOptions]int // şık konumu → seçen grup
 }
 
 // harderThan PC §8.12 zorluk sırasıdır: doğru oranı düşük, sonra ort. süresi uzun, sonra geç sorulan
@@ -129,14 +131,18 @@ type GameSummary struct {
 
 // GameSummary oyunun özetini hesaplar; son etap bitmediyse nil döner.
 func (s *Studio) GameSummary(ctx context.Context, gameID uuid.UUID) (*GameSummary, error) {
-	res, err := s.GameResults(ctx, gameID)
+	return gameSummary(s.store.Repo(ctx), gameID)
+}
+
+func gameSummary(r *repository.Repo, gameID uuid.UUID) (*GameSummary, error) {
+	res, err := gameResults(r, gameID)
 	if err != nil {
 		return nil, err
 	}
 	if n := len(res.Stages); n == 0 || res.Stages[n-1].Status != models.StageCompleted {
 		return nil, nil
 	}
-	stages, err := s.loadStageExports(s.store.Repo(ctx), res, res.Game.DefaultLocale)
+	stages, err := loadStageExports(r, res, res.Game.DefaultLocale)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +181,7 @@ func summarize(stages []stageExport) *GameSummary {
 			if q.Status != models.SQRevealed || q.Tiebreak {
 				continue
 			}
-			f := &QuestionFinding{StageID: st.StageID, StagePosition: st.Position, Ordinal: q.Ordinal, Text: q.Text,
+			f := &QuestionFinding{QuestionID: q.QuestionID, StageID: st.StageID, StagePosition: st.Position, Ordinal: q.Ordinal, Text: q.Text,
 				CorrectLetters: q.CorrectLetters, CorrectValue: q.CorrectValue}
 			var qs answerStats
 			for _, row := range st.Ranking {
@@ -203,7 +209,7 @@ func summarize(stages []stageExport) *GameSummary {
 			if f.Teams == 0 {
 				continue
 			}
-			f.Correct, f.AvgMS, f.TopWrong = qs.Correct, qs.AvgMS(), qs.topWrong()
+			f.Correct, f.AvgMS, f.TopWrong, f.Picks = qs.Correct, qs.AvgMS(), qs.topWrong(), qs.Picks
 			out.Possible += f.Teams
 			if out.Hardest == nil || f.harderThan(out.Hardest) {
 				out.Hardest = f

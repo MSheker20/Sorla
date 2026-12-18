@@ -146,6 +146,10 @@ type PublicView struct {
 	// Slide yalnız display'de ve slide_shown iken dolar (play ara slayt içeriği almaz).
 	Slide     *SlideView `json:"slide,omitempty"`
 	Standings []Standing `json:"standings"`
+	// Oyun bitince (son etap): display'de seçili görünüm ve bulgusu, play'de kendi grubunun bulguları.
+	FinalView  string         `json:"final_view,omitempty"`
+	Finding    *PublicFinding `json:"finding,omitempty"`
+	OwnSummary *OwnSummary    `json:"own_summary,omitempty"`
 	// Tie eşit küme (PC §5.1): eşitlik sorusunda ve eşitlik bekleyen stage_results'ta dolu.
 	Tie *PublicTie `json:"tie,omitempty"`
 }
@@ -301,6 +305,11 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 			}
 		} else {
 			v.Tie.TeamIDs = res.Tie.TeamIDs
+		}
+	}
+	if s.Status == models.StatusFinished && v.Stage.IsLast {
+		if err := g.fillFinal(r, s, v, req, comp.DefaultLocale); err != nil {
+			return nil, err
 		}
 	}
 	if sq == nil || !contains(questionStates, s.Status) || sq.Status == models.SQSkipped || sq.Status == models.SQVoided {
@@ -501,6 +510,8 @@ type HostView struct {
 	Results      *StageResults
 	// Tiebreak oyunun eşitlik havuzu varsa ve sonuç ekranındaysa dolu (PC §8.9 results.tiebreak).
 	Tiebreak *TiebreakInfo
+	// Summary oyunun özeti; yalnız son etap kesinleşince.
+	Summary *GameSummary
 }
 
 // TiebreakInfo eşitlik havuzunun durumu.
@@ -546,6 +557,11 @@ func (g *Game) HostState(ctx context.Context, sessionID uuid.UUID) (*HostView, e
 			return nil, err
 		}
 		if v.Tiebreak, err = tiebreakInfo(r, s); err != nil {
+			return nil, err
+		}
+	}
+	if s.Status == models.StatusFinished {
+		if v.Summary, err = g.finalSummary(r, s); err != nil {
 			return nil, err
 		}
 	}
