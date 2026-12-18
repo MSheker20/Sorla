@@ -1,0 +1,21 @@
+# Sunucu dışı yedek hedefi (/opt/sorla/rclone.conf, chmod 600). YALNIZCA yer tutucu; gerçek değer commit edilmez.
+# Kurulum: docs/DEPLOY.md §10.3. backup.sh yalnız "offsite" adını kullanır.
+[r2]
+type = s3
+provider = Cloudflare
+access_key_id = CHANGE_ME
+secret_access_key = CHANGE_ME
+endpoint = https://CHANGE_ME.r2.cloudflarestorage.com
+region = auto
+# Anahtar tek bucket'a yetkili; rclone bucket oluşturmayı denemesin.
+no_check_bucket = true
+
+# Dosyalar sunucudan çıkmadan şifrelenir. Parolalar kaybolursa yedek AÇILAMAZ: parola yöneticisinde de durur.
+[offsite]
+type = crypt
+remote = r2:CHANGE_ME_BUCKET
+filename_encryption = off
+directory_name_encryption = false
+# `rclone obscure` çıktısı (düz parola değil).
+password = CHANGE_ME
+password2 = CHANGE_ME

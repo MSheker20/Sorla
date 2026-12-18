@@ -6,6 +6,13 @@
 
 ---
 
+## 2026-12-18 — Yedek: sunucu dışı kopya ve otomatik geri yükleme denemesi
+
+**Kararlar (kullanıcı):** sunucu dışı hedef Cloudflare R2.
+**Yapılanlar:** `backup.sh` yarım dosya bırakmaz (`.part`), her yedeği `verify-backup.sh` ile geçici PostgreSQL'e geri yükleyip medyayı denetler, `rclone crypt` ile şifreli kopyalar ve geri okuyup karşılaştırır. Uzakta `daily` 30 gün durur. Doğrulama hatası kopyayı engellemez ama eski uzak yedekler silinmez. `deploy.sh` yalnız yerel yedek alır (R2 kesintisi dağıtımı durdurmasın).
+**Doğrulama:** yerelde, R2 yerine `rclone serve s3` ile: tam akış, bozuk dump, eksik medya, kapalı veritabanı, uzaktan geri alma, eski kopyaların silinmesi. Gerçek R2'de deneme verisiyle: yükleme, geri okuma, indirip geri yükleme, silme.
+**Açık konular:** canlı sunucuda denenmedi; orada `rclone.conf` ve cron kontrolü; başarısız yedeği haber veren uyarı yok (izleme adımı).
+
 ## 2026-12-18 — Editörde canlı vurgu ve yazı tipi (2026.12.6)
 
 **Kararlar (kullanıcı):** kalın/italik ve yazı tipi, yazılan kutunun içinde görünür (WhatsApp gibi).

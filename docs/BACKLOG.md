@@ -20,7 +20,7 @@ Not: Bu liste henüz yapılmamış işleri ve fikirleri toplar. Karar durumları
 7. **(P3) Sonuçları PDF olarak dışa aktarma:** Excel sonuç dosyası var (2026.12.4); PDF sonraya kalır.
 
 ### Altyapı
-8. **(P1) Yedekleme otomasyonu:** Canlı veritabanı ve `/uploads` volume'ü için düzenli, doğrulanmış yedekleme kurulur.
+8. **(P1) Yedekleme otomasyonu:** Canlı veritabanı ve `/uploads` volume'ü için düzenli, doğrulanmış yedekleme kurulur. Betikler hazır (2026-12-18); kalan: sunucuda R2 ayarı ve cron kontrolü (DEPLOY §10.3).
 9. **(P2) Sürümlü migration'a geçiş:** Karar verildi (PC S23): ilk üretim dağıtımından önce baseline sürümlü migration'a geçilir; kalan iş araç seçimi ve baseline'ın üretilmesidir (ROADMAP Faz 5).
 10. **(P3) SSE hub'ının dışa taşınması:** Birden fazla API replica'sı gerekirse gerçek zamanlı hub, paylaşımlı bir servise taşınır.
 

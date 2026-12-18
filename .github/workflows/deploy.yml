@@ -115,7 +115,7 @@ jobs:
           TARGET: deploy@${{ secrets.DEPLOY_HOST }}
         run: |
           scp -i ~/.ssh/deploy_key -o BatchMode=yes \
-            docker-compose.prod.yml ops/deploy.sh ops/backup.sh ops/restore.sh "$TARGET:/opt/sorla/"
+            docker-compose.prod.yml ops/deploy.sh ops/backup.sh ops/verify-backup.sh ops/restore.sh "$TARGET:/opt/sorla/"
       - name: Pull and restart on the server
         env:
           TARGET: deploy@${{ secrets.DEPLOY_HOST }}
