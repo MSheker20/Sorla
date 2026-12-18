@@ -187,6 +187,23 @@ type parsedRow struct {
 	built *builtQuestion
 }
 
+// read dosyayı içeriğine göre Excel ya da CSV olarak okur; hata yoksa en az bir sayfa döner.
+func (c *importCtx) read(data []byte) []importSheet {
+	if bytes.HasPrefix(data, []byte("PK\x03\x04")) {
+		return c.readXLSX(data)
+	}
+	return c.readCSV(data)
+}
+
+// result sayıları ve hataları rapora çevirir.
+func (c *importCtx) result(valid int) *ImportResult {
+	res := &ImportResult{ValidCount: valid, ErrorCount: c.errsAll, Errors: c.errs}
+	if res.Errors == nil {
+		res.Errors = []ImportError{}
+	}
+	return res
+}
+
 // readCSV dosyayı tek tablo olarak okur; hata eklenirse nil döner.
 func (c *importCtx) readCSV(data []byte) []importSheet {
 	data = bytes.TrimPrefix(data, []byte("\uFEFF"))
@@ -284,12 +301,7 @@ func rowNumber(sh *importSheet, row importRow, i int) string {
 // parseImport veriyi ayrıştırıp doğrular. Dönen satırlar yalnızca hatasız dosyada anlamlıdır.
 func parseImport(r *repository.Repo, comp *models.Quiz, data []byte) ([]parsedRow, *importCtx) {
 	ic := &importCtx{comp: comp}
-	var sheets []importSheet
-	if bytes.HasPrefix(data, []byte("PK\x03\x04")) {
-		sheets = ic.readXLSX(data)
-	} else {
-		sheets = ic.readCSV(data)
-	}
+	sheets := ic.read(data)
 	if ic.errsAll > 0 {
 		return nil, ic
 	}
@@ -625,7 +637,6 @@ func (s *Studio) runImport(r *repository.Repo, quizID uuid.UUID, data []byte, co
 		return nil, mapRepoErr(err)
 	}
 	rows, ic := parseImport(r, q, data)
-	res := &ImportResult{ValidCount: len(rows)}
 	if ic.errsAll == 0 {
 		n, err := r.CountQuizQuestions(quizID)
 		if err != nil {
@@ -635,11 +646,7 @@ func (s *Studio) runImport(r *repository.Repo, quizID uuid.UUID, data []byte, co
 			ic.add(0, "", ErrQuestionLimit.Code)
 		}
 	}
-	res.ErrorCount = ic.errsAll
-	res.Errors = ic.errs
-	if res.Errors == nil {
-		res.Errors = []ImportError{}
-	}
+	res := ic.result(len(rows))
 	if ic.errsAll > 0 || !commit {
 		return res, nil
 	}

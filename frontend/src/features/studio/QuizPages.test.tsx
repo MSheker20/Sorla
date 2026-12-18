@@ -108,6 +108,23 @@ describe('hazır gruplar', () => {
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ name: { tr: 'Aslanlar' } })
   })
 
+  it('gruplar Excel ile eklenir: önizleme, sonra içe aktarma', async () => {
+    const calls = teamApi()
+    vi.mocked(client.apiUpload).mockResolvedValue({ valid_count: 2, error_count: 0, errors: [] })
+    const user = userEvent.setup()
+    renderStudio(`/studio${competition}?bolum=gruplar`)
+    await user.click(await screen.findByRole('button', { name: "Excel'den içe aktar" }))
+    await user.upload(screen.getByLabelText('Excel ya da CSV dosyası'), new File(['a'], 'gruplar.xlsx'))
+    await user.click(screen.getByRole('button', { name: 'Önizle' }))
+    expect(await screen.findByText('Hata yok: 2 grup içe aktarılabilir.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'İçe aktar (2 grup)' }))
+    expect(await screen.findByText('2 grup içe aktarıldı.')).toBeInTheDocument()
+    expect(client.apiUpload).toHaveBeenLastCalledWith(`${competition}/teams/import`, expect.any(FormData), { auth: 'admin', query: { mode: 'commit' } })
+    await waitFor(() => {
+      expect(calls.filter((c) => c.method === 'GET' && c.path === `${competition}/teams`).length).toBeGreaterThan(1)
+    })
+  })
+
   it('sıralama tam grup listesini PUT eder', async () => {
     const calls = teamApi({ [`PUT ${competition}/teams/order`]: () => [] })
     const user = userEvent.setup()

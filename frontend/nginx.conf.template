@@ -109,8 +109,8 @@ server {
         proxy_send_timeout 120s;
     }
 
-    # Soru dosyası (Excel/CSV): 1 MiB + multipart zarfı; kesin sınırı API uygular.
-    location ~ ^/api/v1/quizzes/[^/]+/questions/import$ {
+    # Soru ve grup dosyası (Excel/CSV): 1 MiB + multipart zarfı; kesin sınırı API uygular.
+    location ~ ^/api/v1/(quizzes/[^/]+/questions|competitions/[^/]+/teams)/import$ {
         client_max_body_size 2m;
         proxy_pass http://sorla_api;
         proxy_http_version 1.1;

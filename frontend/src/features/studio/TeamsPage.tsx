@@ -12,9 +12,12 @@ import { formatJoinCode } from '@/lib/joinCode'
 import { moveId } from './contentLogic'
 import { ErrorAlert } from './ErrorAlert'
 import { errorText } from './errorText'
+import { ImportPanel } from './ImportPanel'
 import {
   competitionKeys,
   deleteCompetitionTeam,
+  downloadTeamTemplate,
+  importCompetitionTeams,
   invalidateCompetitionTeams,
   listCompetitionTeams,
   reorderCompetitionTeams,
@@ -39,8 +42,10 @@ function TeamsView({ quiz }: { quiz: TeamOwner }): JSX.Element {
   const qc = useQueryClient()
   const teamsQuery = useQuery({ queryKey: competitionKeys.teams(quiz.id), queryFn: () => listCompetitionTeams(quiz.id), retry: false })
   const [editing, setEditing] = useState<Editing>(null)
+  const [importing, setImporting] = useState(false)
   const notify = useToast()
   const addRef = useRef<HTMLButtonElement>(null)
+  const importRef = useRef<HTMLButtonElement>(null)
   const nameOf = (team: CompetitionTeam): string => resolveText(team.name, [i18n.language, quiz.default_locale]) || t('team.unnamed')
 
   const rotate = useMutation({
@@ -116,6 +121,17 @@ function TeamsView({ quiz }: { quiz: TeamOwner }): JSX.Element {
         <h2 id="teams-heading" className="flex-1 text-lg font-bold">
           {t('team.list_title', { count: teams.length })}
         </h2>
+        <button
+          ref={importRef}
+          type="button"
+          className={btnSecondary}
+          aria-expanded={importing}
+          onClick={() => {
+            setImporting((v) => !v)
+          }}
+        >
+          {t('import.open')}
+        </button>
         {teams.length > 0 && (
           <Link to={`/studio/competitions/${quiz.id}/teams/cards`} className={btnSecondary}>
             {t('team.print_cards')}
@@ -123,6 +139,18 @@ function TeamsView({ quiz }: { quiz: TeamOwner }): JSX.Element {
         )}
       </div>
       <p className={helpCls}>{t('team.intro')}</p>
+      {importing && (
+        <ImportPanel
+          context="team"
+          template={(lang) => downloadTeamTemplate(quiz.id, lang)}
+          upload={(file, mode) => importCompetitionTeams(quiz.id, file, mode)}
+          onImported={() => invalidateCompetitionTeams(qc, quiz.id)}
+          onClose={() => {
+            setImporting(false)
+            importRef.current?.focus()
+          }}
+        />
+      )}
       <ErrorAlert error={rotate.error ?? remove.error ?? reorder.error} />
       {teams.length === 0 ? (
         <div className={`${panelCls} flex max-w-2xl flex-col gap-2`}>

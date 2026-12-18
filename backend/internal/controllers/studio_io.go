@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -27,6 +28,8 @@ func registerStudioIO(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.Handle
 
 	add(http.MethodPost, "/quizzes/:id/questions/import", s.importQuestions)
 	add(http.MethodGet, "/quizzes/:id/import-template.xlsx", s.importTemplate)
+	add(http.MethodPost, "/competitions/:id/teams/import", s.importTeams)
+	add(http.MethodGet, "/competitions/:id/teams/import-template.xlsx", s.teamTemplate)
 
 	add(http.MethodGet, "/games/:id/results", s.results)
 	add(http.MethodGet, "/games/:id/results.xlsx", s.resultsXLSX)
@@ -113,6 +116,15 @@ type importReportDTO struct {
 }
 
 func (s *studioController) importQuestions(c *gin.Context) {
+	importFile(c, s.d.Studio.ImportQuestions, func(rep *importReportDTO, ids []uuid.UUID) { rep.QuestionIDs = ids })
+}
+
+func (s *studioController) importTeams(c *gin.Context) {
+	importFile(c, s.d.Studio.ImportCompetitionTeams, nil)
+}
+
+// importFile `?mode=preview|commit` ile dosyayı run'a verir ve raporu yazar; ids yeni kimlikleri rapora koyar.
+func importFile(c *gin.Context, run func(context.Context, uuid.UUID, []byte, bool) (*services.ImportResult, error), ids func(*importReportDTO, []uuid.UUID)) {
 	id, ok := pathUUID(c, "id")
 	if !ok {
 		return
@@ -126,7 +138,7 @@ func (s *studioController) importQuestions(c *gin.Context) {
 	if !ok {
 		return
 	}
-	res, err := s.d.Studio.ImportQuestions(c.Request.Context(), id, data, mode == "commit")
+	res, err := run(c.Request.Context(), id, data, mode == "commit")
 	if err != nil {
 		Fail(c, err)
 		return
@@ -140,7 +152,10 @@ func (s *studioController) importQuestions(c *gin.Context) {
 	}
 	if mode == "commit" {
 		n := len(res.Imported)
-		rep.ImportedCount, rep.QuestionIDs = &n, res.Imported
+		rep.ImportedCount = &n
+		if ids != nil {
+			ids(&rep, res.Imported)
+		}
 		Respond(c, http.StatusCreated, rep)
 		return
 	}
@@ -187,6 +202,28 @@ func attachment(c *gin.Context, filename string) {
 }
 
 func shortID(id uuid.UUID) string { return strings.ReplaceAll(id.String(), "-", "")[:8] }
+
+func (s *studioController) teamTemplate(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	q, err := s.d.Studio.FindCompetition(c.Request.Context(), id)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	lang := sheetLang(c)
+	if lang == "" {
+		lang = q.DefaultLocale
+	}
+	body, err := services.TeamTemplateXLSX(&q.Competition, lang)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	sendXLSX(c, "sorla-team-template.xlsx", body)
+}
 
 func sendXLSX(c *gin.Context, filename string, body []byte) {
 	attachment(c, filename)

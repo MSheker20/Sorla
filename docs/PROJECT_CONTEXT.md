@@ -1125,6 +1125,8 @@ Hazır gruplar (içerik, admin):
 |---|---|---|---|---|
 | GET | `/competitions/:id/teams` | admin | → `[competition_team (+ join_code)]` (`position` sırasıyla) | 404 |
 | POST | `/competitions/:id/teams` | admin | `{name, color?, shape?, fill?, logo_asset_id?}` → competition_team (kod üretilir), 201; boş bırakılan `color`/`shape`/`fill` sıradaki boş kimlikle doldurulur (§3.6) | 409 `team_limit` (yarışmada en fazla 40), 409 `team_identity_taken`, 400 `asset_kind_mismatch` |
+| GET | `/competitions/:id/teams/import-template.xlsx?lang=` | admin | → tek sayfalı grup şablonu: içerik dili başına bir `Grup adı` sütunu (zarfsız) | 404 |
+| POST | `/competitions/:id/teams/import?mode=preview\|commit` | admin | multipart `file` (.xlsx/.csv, en çok 1 MiB) → §8.5'teki rapor (`question_ids` yok). Gruplar sona eklenir; renk, şekil ve kod otomatik. Tek hata varsa hiçbiri yazılmaz. Varsayılan dilde mevcut ya da dosyada tekrarlanan ad hatadır | 422 `import_invalid`; satır kodları §8.5 + `team_name_taken`, `team_limit` |
 | PATCH | `/competition-teams/:id` | admin | kısmi (`logo_asset_id: null` logoyu kaldırır) → competition_team; açık oyundaki kopyayı değiştirmez | 409 `team_identity_taken` |
 | DELETE | `/competition-teams/:id` | admin | → `{}`; konumlar sıkıştırılır; açık oyundaki kopya etkilenmez (yalnız `competition_team_id` NULL olur, kodla giriş biter) | 404 |
 | PUT | `/competitions/:id/teams/order` | admin | `{team_ids}` (tam liste) → competition_teams | 400 `order_mismatch` |

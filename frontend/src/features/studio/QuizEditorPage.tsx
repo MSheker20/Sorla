@@ -15,7 +15,7 @@ import { ImportPanel } from './ImportPanel'
 import { QuestionEditor } from './QuestionEditor'
 import { QuizFrame } from './QuizFrame'
 import { SlideEditor } from './SlideEditor'
-import { deleteQuestion, deleteSlide, duplicateQuestion, invalidateContent, listQuestions, listSlides, reorderQuestions, studioKeys, updateSlide } from './studioApi'
+import { deleteQuestion, deleteSlide, downloadImportTemplate, duplicateQuestion, importQuestions, invalidateContent, listQuestions, listSlides, reorderQuestions, studioKeys, updateSlide } from './studioApi'
 import { resolveText } from './studioLogic'
 import { useToast } from './toastContext'
 import { UnsavedChangesPrompt } from './UnsavedChanges'
@@ -478,7 +478,9 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
         />
         {importing && (
           <ImportPanel
-            quiz={quiz}
+            template={(lang) => downloadImportTemplate(quiz.id, lang)}
+            upload={(file, mode) => importQuestions(quiz.id, file, mode)}
+            onImported={() => invalidateContent(qc, quiz.id, [studioKeys.questions(quiz.id)])}
             onClose={() => {
               setImporting(false)
             }}

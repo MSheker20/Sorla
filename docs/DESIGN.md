@@ -959,7 +959,7 @@ Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + sl
 - **Gruplar:** aşağıdaki hazır grup düzenleyicisi.
 "Oyna": hazırlık sorunları ve grup seçimi (işaretli, varsayılan tümü) aynı diyalogda; etap planı diyalogda değil, düzenleyicidedir.
 
-**Hazır gruplar (yarışma düzenleyicisinde):** kimlik seçici (20 kimlik: renk anahtarı + şekil + dolgu, serbest renk yok), ad (TR/EN), logo (sürükle-bırak), giriş kodu ve **kod yenileme** (`rotate-code`; "Açık oyundaki cihazlar çıkarılır" uyarısı), sürükle-bırak sıralama, "Kartları yazdır".
+**Hazır gruplar (yarışma düzenleyicisinde):** başlıkta "Excel'den içe aktar" (soru içe aktarmayla aynı panel); kimlik seçici (20 kimlik: renk anahtarı + şekil + dolgu, serbest renk yok), ad (TR/EN), logo (sürükle-bırak), giriş kodu ve **kod yenileme** (`rotate-code`; "Açık oyundaki cihazlar çıkarılır" uyarısı), sürükle-bırak sıralama, "Kartları yazdır".
 - **Grup kartı (yazdırma):** A6 yatay, düz beyaz zemin, tek yüz: solda büyük pul (şekil + renk + sıra numarası, 3 cm), grup adı (Archivo 800), altında kod `ABCD-EFGH` (IBM Plex Mono 600, en az 24 pt), sağda `/play#c=<kod>` QR'ı (en az 3 cm, sessiz alan 2 modül) ve alt satırda "sorla.msheker.dev/play". Kartta yalnızca bu grubun kodu bulunur; yazıcıda renk kaybolsa da şekil + numara okunur. Kart yarışmaya aittir ve yarışmanın her oyununda yeniden kullanılır.
 
 **Geçmiş oyunlar (quiz ya da yarışma `⋯` → Geçmiş oyunlar):** tablo: tarih, mod, grup sayısı, kazanan, durum (açık/bitti); satırda "Sonuçlar" (sıralama + tek Excel dosyası), açık oyunda "Host paneline git" ve "Bitir", bitmiş oyunda "Sil" (`confirm: "DELETE"`).

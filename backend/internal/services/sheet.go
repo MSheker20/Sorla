@@ -176,23 +176,32 @@ func (c *importCtx) readXLSX(data []byte) []importSheet {
 	return append(main, rest...)
 }
 
+// templateStyles başlık, metin ve sayı hücrelerinin biçimleridir.
+func templateStyles(f *excelize.File) (head, text, num int, err error) {
+	head, err = f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true}, Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"E8E3D5"}},
+		Alignment: &excelize.Alignment{Vertical: "center"}, Border: []excelize.Border{{Type: "bottom", Color: "1A1611", Style: 2}}})
+	if err != nil {
+		return 0, 0, 0, fmt.Errorf("template style: %w", err)
+	}
+	// Metin biçimi (@): Excel "1/2" ya da "29 Ekim" yazılan şıkkı tarihe çevirmesin.
+	text, err = f.NewStyle(&excelize.Style{NumFmt: 49, Alignment: &excelize.Alignment{WrapText: true, Vertical: "top"}})
+	if err != nil {
+		return 0, 0, 0, fmt.Errorf("template style: %w", err)
+	}
+	num, err = f.NewStyle(&excelize.Style{Alignment: &excelize.Alignment{Vertical: "top"}})
+	if err != nil {
+		return 0, 0, 0, fmt.Errorf("template style: %w", err)
+	}
+	return head, text, num, nil
+}
+
 // ImportTemplateXLSX quiz'in dillerine göre boş soru şablonudur; başlıklar lang dilindedir.
 func ImportTemplateXLSX(q *models.Quiz, lang string) ([]byte, error) {
 	f := excelize.NewFile()
 	defer f.Close()
-	head, err := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true}, Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"E8E3D5"}},
-		Alignment: &excelize.Alignment{Vertical: "center"}, Border: []excelize.Border{{Type: "bottom", Color: "1A1611", Style: 2}}})
+	head, text, num, err := templateStyles(f)
 	if err != nil {
-		return nil, fmt.Errorf("template style: %w", err)
-	}
-	// Metin biçimi (@): Excel "1/2" ya da "29 Ekim" yazılan şıkkı tarihe çevirmesin.
-	text, err := f.NewStyle(&excelize.Style{NumFmt: 49, Alignment: &excelize.Alignment{WrapText: true, Vertical: "top"}})
-	if err != nil {
-		return nil, fmt.Errorf("template style: %w", err)
-	}
-	num, err := f.NewStyle(&excelize.Style{Alignment: &excelize.Alignment{Vertical: "top"}})
-	if err != nil {
-		return nil, fmt.Errorf("template style: %w", err)
+		return nil, err
 	}
 
 	mainName := pick(lang, mainSheetNames[0], mainSheetNames[1])

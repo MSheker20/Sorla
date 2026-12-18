@@ -91,7 +91,7 @@
   "missing_column": "Zorunlu sütun eksik.",
   "empty_file": "Dosyada veri yok.",
   "invalid_xlsx": "Excel dosyası okunamadı. Dosya bozuk, parolalı ya da çok büyük olabilir.",
-  "unknown_sheet": "Bu sayfanın adı tanınmadı. Çeviri sayfasının adı şablondaki gibi kalmalıdır.",
+  "unknown_sheet": "Bu sayfa tanınmadı. Sayfa adlarını şablondaki gibi bırakın, eklenen sayfaları silin.",
   "duplicate_number": "Bu numara birden çok satırda kullanılmış.",
   "unknown_question_type": "Tür tanınmadı. Çoktan seçmeli, Doğru / Yanlış ya da Değer tahmini yazın.",
   "options_not_used": "Bu soru türünde şık yazılmaz; A–F boş kalmalı.",

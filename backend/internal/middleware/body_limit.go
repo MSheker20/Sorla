@@ -23,9 +23,10 @@ const RestoreBodyLimit int64 = services.BackupMaxBytes + 64<<10
 
 // routeBodyLimits rota şablonuna göre genel sınırı değiştirir (yalnızca büyük yüklemeler).
 var routeBodyLimits = map[string]int64{
-	"/api/v1/quizzes/:id/questions/import": ImportBodyLimit,
-	"/api/v1/media":                        MediaBodyLimit,
-	"/api/v1/quizzes/restore":              RestoreBodyLimit,
+	"/api/v1/quizzes/:id/questions/import":  ImportBodyLimit,
+	"/api/v1/competitions/:id/teams/import": ImportBodyLimit,
+	"/api/v1/media":                         MediaBodyLimit,
+	"/api/v1/quizzes/restore":               RestoreBodyLimit,
 }
 
 // BodyLimit gövdeyi max bayta sınırlar. Content-Length sınırı aşıyorsa gövde

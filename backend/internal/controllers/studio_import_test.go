@@ -577,3 +577,57 @@ func TestImportWhileGameOpenAllowed(t *testing.T) {
 	data(t, im.upload(im.path+"?mode=commit", "q.csv", csvBytes(t, validRows(3)), im.tok), http.StatusCreated)
 	assert.Equal(t, 4, im.questionCount(im.quiz))
 }
+
+// TestImportTeams: grup şablonu doldurulup yüklenir; kod ve kimlik atanır, aynı dosya ikinci kez eklenmez.
+func TestImportTeams(t *testing.T) {
+	s := newStudioEnv(t)
+	comp := data(t, s.do(http.MethodPost, "/competitions", obj{"title": obj{"tr": "Kupa"}, "content_locales": []string{"tr", "en"}, "default_locale": "tr"}), http.StatusCreated)["id"].(string)
+	path := "/competitions/" + comp + "/teams"
+	rec := s.do(http.MethodGet, path+"/import-template.xlsx?lang=tr", nil)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	f, err := excelize.OpenReader(bytes.NewReader(rec.Body.Bytes()))
+	require.NoError(t, err)
+	header, err := f.GetRows("Gruplar")
+	require.NoError(t, err)
+	assert.Equal(t, [][]string{{"Grup adı (Türkçe)", "Grup adı (English)"}}, header)
+	assert.Equal(t, "empty_file", errList(data(t, s.upload(path+"/import?mode=preview", "g.xlsx", xlsxBytes(t, f), s.tok), http.StatusOK))[0]["code"])
+
+	require.NoError(t, f.SetSheetRow("Gruplar", "A2", &[]any{"=Kartallar", "Eagles"}))
+	require.NoError(t, f.SetSheetRow("Gruplar", "A4", &[]any{"9-A"}))
+	file := xlsxBytes(t, f)
+	assert.EqualValues(t, 2, data(t, s.upload(path+"/import?mode=preview", "g.xlsx", file, s.tok), http.StatusOK)["valid_count"])
+	assert.Empty(t, listData(t, s.do(http.MethodGet, path, nil)))
+	d := data(t, s.upload(path+"/import?mode=commit", "g.xlsx", file, s.tok), http.StatusCreated)
+	assert.EqualValues(t, 2, d["imported_count"])
+	list := listData(t, s.do(http.MethodGet, path, nil))
+	require.Len(t, list, 2)
+	a, b := list[0].(obj), list[1].(obj)
+	assert.Equal(t, obj{"tr": "=Kartallar", "en": "Eagles"}, a["name"])
+	assert.Equal(t, obj{"tr": "9-A"}, b["name"])
+	assert.NotEqual(t, a["color"], b["color"])
+	assert.NotEqual(t, a["join_code"], b["join_code"])
+
+	again := s.upload(path+"/import?mode=commit", "g.xlsx", file, s.tok)
+	errCode(t, again, http.StatusUnprocessableEntity, "import_invalid")
+	assert.Equal(t, obj{"sheet": "Gruplar", "row": 2.0, "column": "Grup adı (Türkçe)", "code": "team_name_taken"}, errList(decode(t, again))[0])
+
+	// CSV; tek hatalı satır hepsini durdurur.
+	d = data(t, s.upload(path+"/import?mode=preview", "g.csv", []byte("Grup adı;Grup adı (İngilizce)\nA;\na;\n;Only EN\n"+strings.Repeat("x", 121)+";\nB;"+strings.Repeat("y", 121)+"\n"), s.tok), http.StatusOK)
+	assert.Equal(t, []obj{
+		{"row": 3.0, "column": "Grup adı", "code": "team_name_taken"},
+		{"row": 4.0, "column": "Grup adı", "code": "missing_default_locale"},
+		{"row": 5.0, "column": "Grup adı", "code": "too_long"},
+		{"row": 6.0, "column": "Grup adı (İngilizce)", "code": "too_long"},
+	}, errList(d))
+	assert.Equal(t, "unknown_column", errList(data(t, s.upload(path+"/import?mode=preview", "g.csv", []byte("Renk\nA\n"), s.tok), http.StatusOK))[0]["code"])
+
+	// 40 sınırı mevcut gruplarla birlikte sayılır.
+	var b40 strings.Builder
+	b40.WriteString("Grup\n")
+	for i := range 39 {
+		fmt.Fprintf(&b40, "G%d\n", i)
+	}
+	errs := errList(data(t, s.upload(path+"/import?mode=preview", "g.csv", []byte(b40.String()), s.tok), http.StatusOK))
+	assert.Equal(t, "team_limit", errs[0]["code"])
+	assert.Len(t, listData(t, s.do(http.MethodGet, path, nil)), 2)
+}
