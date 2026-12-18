@@ -32,6 +32,16 @@ func (r *Repo) FindMedia(id uuid.UUID) (*models.MediaAsset, error) {
 	return &m, nil
 }
 
+// FindMediaBySHA sahibin aynı içerikli (SHA-256) medyasını döner; yoksa ErrNotFound.
+func (r *Repo) FindMediaBySHA(owner uuid.UUID, kind, sha string) (*models.MediaAsset, error) {
+	var m models.MediaAsset
+	if err := r.db.Select(mediaColumns).Where("owner_id = ? AND kind = ? AND sha256 = ?", owner, kind, sha).
+		Order("created_at, id").Limit(1).Take(&m).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &m, nil
+}
+
 // LockMedia medya satırını FOR UPDATE ile kilitler (silme). Referans veren eşzamanlı ekleme
 // FK denetiminde KEY SHARE kilidi alır ve bu kilidi bekler; sayım ile silme arası yarış kapanır.
 func (r *Repo) LockMedia(id uuid.UUID) (*models.MediaAsset, error) {

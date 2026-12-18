@@ -866,10 +866,12 @@ export interface SessionSummary {
   question_count: number
 }
 
-// ---- Soru CSV içe aktarma ve sonuçlar (PC §8.5, §8.12) ----
+// ---- Soru içe aktarma, sonuçlar ve quiz yedeği (PC §8.5, §8.12) ----
 
 /** `row` 0 = dosya düzeyi; `column` "" = satır düzeyi, `#<sıra>` = adı bilinmeyen sütun. Hücre içeriği gelmez. */
 export interface ImportErrorRow {
+  /** Excel sayfası; CSV'de gelmez. */
+  sheet?: string
   row: number
   column: string
   code: string
@@ -882,6 +884,15 @@ export interface ImportReport {
   /** Yalnız başarılı `commit` yanıtında. */
   imported_count?: number
   question_ids?: Uuid[]
+}
+
+/** `POST /quizzes/restore` yanıtı. */
+export interface RestoreReport {
+  quiz_id: Uuid
+  /** Yedekte dosyası bulunmayan medya sayısı. */
+  missing_media: number
+  /** Bu hesapta olmayan tema adı; boşsa sorun yok. */
+  missing_theme: string
 }
 
 export interface ResultRow {

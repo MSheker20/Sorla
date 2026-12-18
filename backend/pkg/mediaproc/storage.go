@@ -167,6 +167,29 @@ func (s *Storage) Write(key string, data []byte) (err error) {
 	return nil
 }
 
+// Open medya dosyasını okumak için açar; yoksa fs.ErrNotExist döner.
+func (s *Storage) Open(key string) (*os.File, error) {
+	_, full, err := s.paths(key)
+	if err != nil {
+		return nil, err
+	}
+	return os.Open(full)
+}
+
+// Spool adsız geçici dosya açar: ad hemen silinir, içerik Close ile yok olur. Kök dizindedir, çünkü
+// üretimde /tmp bellektedir (tmpfs) ve konteynerin bellek sınırına sayılır.
+func (s *Storage) Spool() (*os.File, error) {
+	f, err := os.CreateTemp(s.root, tempPrefix+"*")
+	if err != nil {
+		return nil, fmt.Errorf("create spool: %w", err)
+	}
+	if err := os.Remove(f.Name()); err != nil {
+		_ = f.Close() // asıl hata silmedir
+		return nil, fmt.Errorf("unlink spool: %w", err)
+	}
+	return f, nil
+}
+
 // Remove dosyayı siler; zaten yoksa hata değildir.
 func (s *Storage) Remove(key string) error {
 	_, full, err := s.paths(key)

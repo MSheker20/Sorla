@@ -10,9 +10,10 @@ import { checkImportFile, IMPORT_MAX_BYTES } from './importLogic'
 import { downloadImportTemplate, importQuestions, invalidateContent, studioKeys } from './studioApi'
 import { btnPrimary, btnSecondary, errorCls, helpCls, inputCls, labelCls, panelCls } from './ui'
 
-/** Hata raporu tablosu: satır no, sütun, çevrilmiş hata. Hücre içeriği sunucudan gelmez. */
+/** Hata raporu tablosu: (Excel'de) sayfa, satır no, sütun, çevrilmiş hata. Hücre içeriği sunucudan gelmez. */
 function ErrorTable({ errors }: { errors: ImportErrorRow[] }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
+  const sheets = errors.some((e) => e.sheet !== undefined)
   const columnText = (c: string): string => (c === '' ? t('import.col_row_level') : c)
   return (
     <div className="max-h-80 overflow-auto rounded-1 border-(length:--bw-1) border-line">
@@ -20,6 +21,11 @@ function ErrorTable({ errors }: { errors: ImportErrorRow[] }): JSX.Element {
         <caption className="sr-only">{t('import.errors_caption')}</caption>
         <thead className="sticky top-0 bg-paper-2">
           <tr>
+            {sheets && (
+              <th scope="col" className="px-3 py-2 font-bold">
+                {t('import.col_sheet')}
+              </th>
+            )}
             <th scope="col" className="px-3 py-2 font-bold">
               {t('import.col_row')}
             </th>
@@ -33,7 +39,8 @@ function ErrorTable({ errors }: { errors: ImportErrorRow[] }): JSX.Element {
         </thead>
         <tbody>
           {errors.map((e, i) => (
-            <tr key={`${String(e.row)}:${e.column}:${e.code}:${String(i)}`} className="border-t-(length:--bw-1) border-line">
+            <tr key={`${e.sheet ?? ''}:${String(e.row)}:${e.column}:${e.code}:${String(i)}`} className="border-t-(length:--bw-1) border-line">
+              {sheets && <td className="px-3 py-2">{e.sheet}</td>}
               <td className="px-3 py-2 font-mono tabular-nums">{e.row === 0 ? t('import.row_file') : e.row}</td>
               <td className="px-3 py-2 font-mono">{columnText(e.column)}</td>
               <td className="px-3 py-2">{errorText(i18n, e.code)}</td>
@@ -45,7 +52,7 @@ function ErrorTable({ errors }: { errors: ImportErrorRow[] }): JSX.Element {
   )
 }
 
-/** Quiz için CSV içe aktarma: dosya seç → önizle → (hata yoksa) içe aktar. */
+/** Quiz için Excel/CSV içe aktarma: dosya seç → önizle → (hata yoksa) içe aktar. */
 export function ImportPanel({ quiz, onClose }: { quiz: Quiz; onClose: () => void }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const qc = useQueryClient()
@@ -90,7 +97,7 @@ export function ImportPanel({ quiz, onClose }: { quiz: Quiz; onClose: () => void
     setError(null)
     try {
       if (kind === 'template') {
-        await downloadImportTemplate()
+        await downloadImportTemplate(quiz.id, i18n.language)
       } else if (file !== null) {
         if (kind === 'preview') {
           setDone(null)
@@ -153,7 +160,7 @@ export function ImportPanel({ quiz, onClose }: { quiz: Quiz; onClose: () => void
           ref={inputRef}
           id={`${uid}-file`}
           type="file"
-          accept=".csv,text/csv"
+          accept=".xlsx,.csv"
           className={inputCls}
           aria-invalid={fileProblem !== null}
           aria-describedby={fileProblem !== null ? `${uid}-fp` : undefined}

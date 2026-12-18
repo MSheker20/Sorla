@@ -13,6 +13,9 @@ func Recovery() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		defer func() {
 			if r := recover(); r != nil {
+				if r == http.ErrAbortHandler {
+					panic(r) // bilinçli bağlantı kesme (yarım kalan dosya akışı); net/http sessizce kapatır
+				}
 				slog.ErrorContext(c.Request.Context(), "panic recovered",
 					"request_id", c.GetString(RequestIDKey),
 					"method", c.Request.Method,

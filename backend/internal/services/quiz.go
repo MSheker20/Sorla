@@ -176,6 +176,45 @@ func (s *Studio) GetQuiz(ctx context.Context, id uuid.UUID) (*QuizResult, error)
 
 // CreateQuiz quiz'i oluşturur.
 func (s *Studio) CreateQuiz(ctx context.Context, owner uuid.UUID, in QuizInput) (*QuizResult, error) {
+	var out *QuizResult
+	err := s.store.InTx(ctx, func(r *repository.Repo) error {
+		q, err := buildQuiz(owner, in, s.clock.Now())
+		if err != nil {
+			return err
+		}
+		if err := insertQuiz(r, q); err != nil {
+			return err
+		}
+		out, err = loadQuizResult(r, q.ID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// insertQuiz tema ve kapağı denetleyip quiz satırını yazar (CreateQuiz ve yedekten yükleme).
+func insertQuiz(r *repository.Repo, q *models.Quiz) error {
+	if q.ThemeID != nil {
+		if err := themeMustExist(r, q.OwnerID, *q.ThemeID); err != nil {
+			return err
+		}
+	}
+	if err := checkAssets(r, q.OwnerID, assetCheck{q.CoverAssetID, "image"}); err != nil {
+		return err
+	}
+	if err := r.CreateQuiz(q); err != nil {
+		if repository.IsForeignKeyViolation(err) {
+			return ErrValidation // tema/kapak kontrol ile yazım arasında silindi
+		}
+		return fmt.Errorf("create quiz: %w", err)
+	}
+	return nil
+}
+
+// buildQuiz metin, dil ve mod alanlarını doğrular; tema ve kapak insertQuiz'de denetlenir.
+func buildQuiz(owner uuid.UUID, in QuizInput, now time.Time) (*models.Quiz, error) {
 	locales, err := validateLocales(in.ContentLocales, in.DefaultLocale)
 	if err != nil {
 		return nil, err
@@ -199,34 +238,9 @@ func (s *Studio) CreateQuiz(ctx context.Context, owner uuid.UUID, in QuizInput) 
 	if in.PlayersEnabled != nil {
 		players = *in.PlayersEnabled
 	}
-	now := s.clock.Now()
-	q := &models.Quiz{ID: uuid.New(), OwnerID: owner, Title: title, Description: desc, ContentLocales: locales, DefaultLocale: in.DefaultLocale,
+	return &models.Quiz{ID: uuid.New(), OwnerID: owner, Title: title, Description: desc, ContentLocales: locales, DefaultLocale: in.DefaultLocale,
 		AnswerMode: mode, PlayersEnabled: players, ThemeID: in.ThemeID, CoverAssetID: in.CoverAssetID,
-		CreatedAt: now, UpdatedAt: now}
-	var out *QuizResult
-	err = s.store.InTx(ctx, func(r *repository.Repo) error {
-		if in.ThemeID != nil {
-			if err := themeMustExist(r, owner, *in.ThemeID); err != nil {
-				return err
-			}
-		}
-		if err := checkAssets(r, owner, assetCheck{in.CoverAssetID, "image"}); err != nil {
-			return err
-		}
-		if err := r.CreateQuiz(q); err != nil {
-			if repository.IsForeignKeyViolation(err) {
-				return ErrValidation // tema/kapak kontrol ile yazım arasında silindi
-			}
-			return fmt.Errorf("create quiz: %w", err)
-		}
-		var err error
-		out, err = loadQuizResult(r, q.ID)
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
+		CreatedAt: now, UpdatedAt: now}, nil
 }
 
 // PatchQuiz quiz'i kısmen günceller. Açık oyun engel değildir (oyun kendi kopyasını oynatır).

@@ -72,7 +72,7 @@ func cleanText(s string, multiline bool) (string, bool) {
 // frontend/src/lib/richText.ts ile aynıdır: işaret harf/rakama bitişik olamaz ("2*3*4" düz metindir).
 var emphasisRe = regexp.MustCompile(`(^|[^\p{L}\p{N}*])(?:\*\*\*([^\s*](?:[^*\n]*[^\s*])?)\*\*\*|\*\*([^\s*](?:[^*\n]*[^\s*])?)\*\*|\*([^\s*](?:[^*\n]*[^\s*])?)\*)($|[^\p{L}\p{N}*])`)
 
-// stripEmphasis vurgu işaretlerini kaldırır (düz metin gereken CSV için). Bitişik eşleşmeler sınır karakterini
+// stripEmphasis vurgu işaretlerini kaldırır (düz metin gereken sonuç dosyası için). Bitişik eşleşmeler sınır karakterini
 // paylaştığından sonuç değişmeyene kadar yinelenir; her tur işaret sildiği için biter.
 func stripEmphasis(s string) string {
 	for {

@@ -24,25 +24,6 @@ func (r *Repo) LatestSessionOfStage(stageID uuid.UUID) (*models.GameSession, err
 	return &s, nil
 }
 
-// MediaStorageKeys medya kimliklerinin depolama anahtarlarını döner.
-func (r *Repo) MediaStorageKeys(ids []uuid.UUID) (map[uuid.UUID]string, error) {
-	out := map[uuid.UUID]string{}
-	if len(ids) == 0 {
-		return out, nil
-	}
-	var rows []struct {
-		ID         uuid.UUID
-		StorageKey string
-	}
-	if err := r.db.Model(&models.MediaAsset{}).Select("id, storage_key").Where("id IN ?", ids).Scan(&rows).Error; err != nil {
-		return nil, fmt.Errorf("media storage keys: %w", err)
-	}
-	for _, row := range rows {
-		out[row.ID] = row.StorageKey
-	}
-	return out, nil
-}
-
 // ThemeName temanın adını döner; yoksa boş.
 func (r *Repo) ThemeName(id uuid.UUID) (string, error) {
 	var name string
@@ -53,33 +34,51 @@ func (r *Repo) ThemeName(id uuid.UUID) (string, error) {
 	return name, nil
 }
 
-// AnswerExportRow answers.csv satırının ham halidir.
-type AnswerExportRow struct {
-	Ordinal      int
-	QuestionText models.LocalizedText
-	TeamName     models.LocalizedText
-	OptionPos    *int     // şık konumu (0 tabanlı); şık silinmişse nil
-	Value        *float64 // değer tahmini cevabı
-	Correct      bool
-	Source       string
-	AcceptedAt   time.Time
-	ResponseMS   *int
-	Voided       bool
+// QuestionExportRow oturumda gösterilmiş bir sorudur (sonuç dosyası).
+type QuestionExportRow struct {
+	Ordinal        int
+	Text           models.LocalizedText `gorm:"type:jsonb"`
+	Status         string
+	Tiebreak       bool
+	CorrectLetters string   // "A" ya da "A, C"; şıksız soruda boş
+	CorrectValue   *float64 // değer tahmini sorusu
 }
 
-// StreamAnswers oturumun tüm cevaplarını (iptal edilenler dahil) soru sırası, kabul zamanı sırasıyla
+// SessionQuestionsExport oturumun sorularını sırasıyla döner.
+func (r *Repo) SessionQuestionsExport(sessionID uuid.UUID) ([]QuestionExportRow, error) {
+	var out []QuestionExportRow
+	err := r.db.Raw(`SELECT sq.ordinal, q.text, sq.status, sq.tiebreak_team_ids IS NOT NULL AS tiebreak, q.correct_value,
+       COALESCE((SELECT string_agg(chr(65 + o.position), ', ' ORDER BY o.position) FROM game_options o
+                 WHERE o.game_question_id = q.id AND o.is_correct), '') AS correct_letters
+FROM session_questions sq JOIN game_questions q ON q.id = sq.game_question_id
+WHERE sq.session_id = ? ORDER BY sq.ordinal`, sessionID).Scan(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("session questions export: %w", err)
+	}
+	return out, nil
+}
+
+// AnswerExportRow geçerli (iptal edilmemiş) bir cevabın ham halidir.
+type AnswerExportRow struct {
+	Ordinal    int
+	TeamID     uuid.UUID
+	OptionPos  *int     // şık konumu (0 tabanlı); şık silinmişse nil
+	Value      *float64 // değer tahmini cevabı
+	Correct    bool
+	ResponseMS *int
+}
+
+// StreamAnswers oturumun geçerli cevaplarını soru sırası, kabul zamanı sırasıyla
 // tek tek fn'e verir. fn hata dönerse akış durur.
 func (r *Repo) StreamAnswers(sessionID uuid.UUID, fn func(AnswerExportRow) error) error {
-	rows, err := r.db.Raw(`SELECT sq.ordinal, q.text, t.name, o.position, a.numeric_value, (o.is_correct IS TRUE OR (a.numeric_value IS NOT NULL
+	rows, err := r.db.Raw(`SELECT sq.ordinal, a.team_id, o.position, a.numeric_value, (o.is_correct IS TRUE OR (a.numeric_value IS NOT NULL
          AND (SELECT COALESCE(SUM(e.delta), 0) FROM score_events e WHERE e.sq_id = sq.id AND e.team_id = a.team_id
               AND e.kind IN ('answer', 'reversal')) > 0)),
-       a.source, a.accepted_at, a.response_ms, (a.voided_at IS NOT NULL)
+       a.response_ms
 FROM answers a
 JOIN session_questions sq ON sq.id = a.sq_id
-JOIN game_questions q ON q.id = sq.game_question_id
-JOIN game_teams t ON t.id = a.team_id
 LEFT JOIN game_options o ON o.id = a.option_id
-WHERE a.session_id = ?
+WHERE a.session_id = ? AND a.voided_at IS NULL
 ORDER BY sq.ordinal, a.accepted_at, a.id`, sessionID).Rows()
 	if err != nil {
 		return fmt.Errorf("stream answers: %w", err)
@@ -88,7 +87,7 @@ ORDER BY sq.ordinal, a.accepted_at, a.id`, sessionID).Rows()
 	for rows.Next() {
 		var x AnswerExportRow
 		var pos, ms sql.NullInt64
-		if err := rows.Scan(&x.Ordinal, &x.QuestionText, &x.TeamName, &pos, &x.Value, &x.Correct, &x.Source, &x.AcceptedAt, &ms, &x.Voided); err != nil {
+		if err := rows.Scan(&x.Ordinal, &x.TeamID, &pos, &x.Value, &x.Correct, &ms); err != nil {
 			return fmt.Errorf("scan answer row: %w", err)
 		}
 		if pos.Valid {
@@ -106,7 +105,7 @@ ORDER BY sq.ordinal, a.accepted_at, a.id`, sessionID).Rows()
 	return rows.Err()
 }
 
-// ScoreEventExportRow score-events.csv satırının ham halidir.
+// ScoreEventExportRow puan hareketi satırının ham halidir.
 type ScoreEventExportRow struct {
 	Seq             int64
 	CreatedAt       time.Time

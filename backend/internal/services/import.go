@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -16,14 +17,14 @@ import (
 	"github.com/google/uuid"
 )
 
-// Bu dosya soru CSV içe aktarmasıdır (PC §8.5, S12). Yalnızca CSV; dosya diske yazılmaz, bellekte
-// (sınırlı) ayrıştırılır. Soru kuralları buildQuestion ile aynıdır (tek doğrulama kaynağı); bu
+// Bu dosya soru içe aktarmasıdır (PC §8.5, S12): Excel (.xlsx, sheet.go) ya da CSV; dosya diske
+// yazılmaz, bellekte (sınırlı) ayrıştırılır. Soru kuralları buildQuestion ile aynıdır (tek doğrulama kaynağı); bu
 // dosya yalnızca hatayı sütuna bağlamak için hücre bazlı ön denetim yapar. Hata raporunda hücre
 // içeriği yankılanmaz: yalnızca satır numarası, sütun adı ve kararlı kod vardır.
 
 // İçe aktarma sınırları.
 const (
-	// ImportMaxBytes yüklenen CSV dosyasının üst sınırıdır (1 MiB).
+	// ImportMaxBytes yüklenen dosyanın üst sınırıdır (1 MiB).
 	ImportMaxBytes = 1 << 20
 	// importMaxRows veri satırı üst sınırıdır (quiz başına soru sınırıyla aynı).
 	importMaxRows = maxQuestionsPerQuiz
@@ -45,12 +46,17 @@ const (
 	CodeMissingColumn   = "missing_column"
 	CodeTooLong         = "too_long"
 	CodeEmptyFile       = "empty_file"
+	CodeInvalidXLSX     = "invalid_xlsx"
+	CodeUnknownSheet    = "unknown_sheet"
+	CodeDuplicateNumber = "duplicate_number"
+	CodeUnmatchedNumber = "unmatched_number"
 )
 
 // ImportError rapordaki tek hatadır. Row dosyadaki satır numarasıdır (başlık = 1; çok satırlı
 // tırnaklı hücrede kaydın başladığı satır); 0 dosya düzeyi hatadır. Column sütun adı ("" ya da
-// "#<sıra>": adı bilinmeyen/yinelenen sütun).
+// "#<sıra>": adı bilinmeyen sütun). Sheet Excel sayfasıdır; CSV'de boştur.
 type ImportError struct {
+	Sheet  string `json:"sheet,omitempty"`
 	Row    int    `json:"row"`
 	Column string `json:"column"`
 	Code   string `json:"code"`
@@ -64,7 +70,7 @@ type ImportResult struct {
 	Imported   []uuid.UUID // yalnızca başarılı commit'te, dosya sırasıyla yeni soru kimlikleri
 }
 
-// importColumns şablonun sütun sırasıdır (başlıklar küçük harf; dil eki `_tr`, `_en`).
+// importColumns iç sütun adlarıdır (CSV'de başlık olarak da kabul edilir; dil eki `_tr`, `_en`).
 func importColumns() []string {
 	var cols []string
 	for _, base := range []string{"text", "passage"} {
@@ -84,44 +90,73 @@ func importColumns() []string {
 	return cols
 }
 
-// ImportTemplateCSV örnek şablonu (UTF-8 BOM'lu) döner: başlık + iki örnek satır.
-func ImportTemplateCSV() []byte {
-	cols := importColumns()
-	ex := func(vals map[string]string) []string {
-		row := make([]string, len(cols))
-		for i, c := range cols {
-			row[i] = vals[c]
-		}
-		return row
-	}
-	rows := [][]string{cols,
-		ex(map[string]string{"text_tr": "Türkiye'nin başkenti neresidir?", "text_en": "What is the capital of Turkey?",
-			"option1_tr": "Ankara", "option1_en": "Ankara", "option2_tr": "İstanbul", "option2_en": "Istanbul",
-			"option3_tr": "İzmir", "option3_en": "Izmir", "correct": "1", "time_limit_sec": "20", "points": "10",
-			"answer_mode": "players", "explanation_tr": "Başkent 1923'ten beri Ankara'dır.", "explanation_en": "The capital has been Ankara since 1923."}),
-		ex(map[string]string{"text_tr": "Aşağıdaki dizeyi tamamlayın.", "passage_tr": "Bir varmış, bir yokmuş,\nevvel zaman içinde...",
-			"option1_tr": "Develer tellal iken", "option2_tr": "Pireler berber iken", "correct": "B"}),
-	}
-	var buf bytes.Buffer
-	buf.WriteString("\uFEFF")
-	w := csv.NewWriter(&buf)
-	w.UseCRLF = true
-	_ = w.WriteAll(rows) // bytes.Buffer'a yazım hata vermez
-	return buf.Bytes()
+// ---- ayrıştırma ve doğrulama
+
+// importRow tek veri satırıdır; line dosyadaki satır numarasıdır.
+type importRow struct {
+	line  int
+	cells []string
 }
 
-// ---- ayrıştırma ve doğrulama
+// importSheet tek tablodur: CSV'nin kendisi (name boş) ya da Excel sayfası. idx iç sütun adı → konumdur.
+type importSheet struct {
+	name, loc  string
+	header     []string
+	headerLine int
+	rows       []importRow
+	idx        map[string]int
+}
+
+func (sh *importSheet) cell(row importRow, name string) string {
+	i, ok := sh.idx[name]
+	if !ok || i >= len(row.cells) {
+		return ""
+	}
+	return strings.TrimSpace(row.cells[i])
+}
+
+// label sütunun raporda görünen adıdır: dosyadaki başlık; başlık yoksa Excel'de insan adı, CSV'de iç ad.
+func (sh *importSheet) label(name string) string {
+	if i, ok := sh.idx[name]; ok {
+		return strings.TrimSpace(sh.header[i])
+	}
+	if sh.name == "" || name == "" {
+		return name
+	}
+	return columnLabel(sh.loc, strings.TrimSuffix(name, "_"+sh.loc))
+}
+
+// content satırın "No" dışında dolu hücresi olup olmadığıdır (şablonda numaralar hazır gelir).
+func (sh *importSheet) content(row importRow) bool {
+	no, has := sh.idx["no"]
+	for i, c := range row.cells {
+		if strings.TrimSpace(c) != "" && (!has || i != no) {
+			return true
+		}
+	}
+	return false
+}
 
 type importCtx struct {
 	comp    *models.Quiz
 	errs    []ImportError
 	errsAll int
+	// locate satır hatasını dosyadaki sayfa, satır ve başlığa çevirir (çeviri ayrı sayfada olabilir).
+	locate func(row int, col string) (string, int, string)
 }
 
 func (c *importCtx) add(row int, col, code string) {
+	sheet := ""
+	if c.locate != nil {
+		sheet, row, col = c.locate(row, col)
+	}
+	c.addAt(sheet, row, col, code)
+}
+
+func (c *importCtx) addAt(sheet string, row int, col, code string) {
 	c.errsAll++
 	if len(c.errs) < importMaxReportedErrors {
-		c.errs = append(c.errs, ImportError{Row: row, Column: col, Code: code})
+		c.errs = append(c.errs, ImportError{Sheet: sheet, Row: row, Column: col, Code: code})
 	}
 }
 
@@ -146,13 +181,12 @@ type parsedRow struct {
 	built *builtQuestion
 }
 
-// parseImport veriyi ayrıştırıp doğrular. Dönen satırlar yalnızca hatasız dosyada anlamlıdır.
-func parseImport(r *repository.Repo, comp *models.Quiz, data []byte) ([]parsedRow, *importCtx) {
-	ic := &importCtx{comp: comp}
+// readCSV dosyayı tek tablo olarak okur; hata eklenirse nil döner.
+func (c *importCtx) readCSV(data []byte) []importSheet {
 	data = bytes.TrimPrefix(data, []byte("\uFEFF"))
 	if len(bytes.TrimSpace(data)) == 0 {
-		ic.add(0, "", CodeEmptyFile)
-		return nil, ic
+		c.add(0, "", CodeEmptyFile)
+		return nil
 	}
 	if !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
 		off := 0
@@ -163,90 +197,162 @@ func parseImport(r *repository.Repo, comp *models.Quiz, data []byte) ([]parsedRo
 			}
 			off += size
 		}
-		ic.add(lineOf(data, min(off, len(data))), "", CodeInvalidEncoding)
-		return nil, ic
+		c.add(lineOf(data, min(off, len(data))), "", CodeInvalidEncoding)
+		return nil
 	}
-
 	cr := csv.NewReader(bytes.NewReader(data))
 	cr.Comma = detectComma(data)
 	cr.FieldsPerRecord = -1
-	cr.ReuseRecord = false
-
 	header, err := cr.Read()
 	if err != nil {
-		ic.add(csvErrLine(err, 1), "", CodeInvalidCSV)
-		return nil, ic
+		c.add(csvErrLine(err, 1), "", CodeInvalidCSV)
+		return nil
 	}
-	if len(header) > importMaxCols {
-		ic.add(1, "", CodeTooManyColumns)
-		return nil, ic
-	}
-	known := map[string]bool{}
-	for _, c := range importColumns() {
-		known[c] = true
-	}
-	idx := map[string]int{}
-	headerOK := true
-	for i, h := range header {
-		name := strings.ToLower(strings.TrimSpace(h))
-		switch {
-		case !known[name]:
-			ic.add(1, "#"+strconv.Itoa(i+1), CodeUnknownColumn)
-			headerOK = false
-		case idx[name] != 0:
-			ic.add(1, name, CodeDuplicateColumn)
-			headerOK = false
-		default:
-			idx[name] = i + 1 // 0 = yok; gerçek indeks değer-1
-		}
-	}
-	def := comp.DefaultLocale
-	for _, req := range []string{"text_" + def, "option1_" + def, "option2_" + def, "correct"} {
-		if idx[req] == 0 {
-			ic.add(1, req, CodeMissingColumn)
-			headerOK = false
-		}
-	}
-	if !headerOK {
-		return nil, ic
-	}
-
-	var rows []parsedRow
-	n := 0
+	sh := importSheet{loc: c.comp.DefaultLocale, header: header, headerLine: 1}
 	for {
 		rec, err := cr.Read()
 		if errors.Is(err, io.EOF) {
-			break
+			return []importSheet{sh}
 		}
 		if err != nil {
-			ic.add(csvErrLine(err, 0), "", CodeInvalidCSV)
-			return nil, ic
+			c.add(csvErrLine(err, 0), "", CodeInvalidCSV)
+			return nil
 		}
 		line, _ := cr.FieldPos(0)
-		if blankRecord(rec) {
-			continue
-		}
-		n++
-		if n > importMaxRows {
-			ic.add(line, "", CodeTooManyRows)
-			return nil, ic
-		}
-		if len(rec) > len(header) {
-			ic.add(line, "", CodeTooManyColumns)
-			continue
-		}
-		cell := func(name string) string {
-			i := idx[name]
-			if i == 0 || i-1 >= len(rec) {
-				return ""
-			}
-			return strings.TrimSpace(rec[i-1])
-		}
-		if b := ic.row(r, line, cell); b != nil {
-			rows = append(rows, parsedRow{row: line, built: b})
+		if !blankRecord(rec) {
+			sh.rows = append(sh.rows, importRow{line: line, cells: rec})
 		}
 	}
-	if n == 0 {
+}
+
+// index başlıkları iç sütun adlarına bağlar ve boş satırları atar.
+func (c *importCtx) index(sh *importSheet, main bool) {
+	if len(sh.header) > importMaxCols {
+		c.addAt(sh.name, sh.headerLine, "", CodeTooManyColumns)
+		return
+	}
+	sh.idx = map[string]int{}
+	for i, h := range sh.header {
+		if sh.name != "" && strings.TrimSpace(h) == "" && !slices.ContainsFunc(sh.rows, func(r importRow) bool {
+			return i < len(r.cells) && strings.TrimSpace(r.cells[i]) != ""
+		}) {
+			continue // Excel'de başlıksız ve tamamen boş sütun
+		}
+		name, ok := canonicalColumn(h, sh.loc)
+		if ok && !main && name != "no" && !strings.HasSuffix(name, "_"+sh.loc) {
+			ok = false // çeviri sayfasında yalnız metin sütunları vardır
+		}
+		if !ok {
+			c.addAt(sh.name, sh.headerLine, "#"+strconv.Itoa(i+1), CodeUnknownColumn)
+			continue
+		}
+		if _, dup := sh.idx[name]; dup {
+			c.addAt(sh.name, sh.headerLine, strings.TrimSpace(h), CodeDuplicateColumn)
+			continue
+		}
+		sh.idx[name] = i
+	}
+	sh.rows = slices.DeleteFunc(sh.rows, func(r importRow) bool { return !sh.content(r) })
+}
+
+// byNumber satırları "No" değerine göre dizer; boş numara satırın sırasıdır.
+func (c *importCtx) byNumber(sh *importSheet) map[string]importRow {
+	out := make(map[string]importRow, len(sh.rows))
+	for i, row := range sh.rows {
+		no := rowNumber(sh, row, i)
+		if _, dup := out[no]; dup {
+			c.addAt(sh.name, row.line, sh.label("no"), CodeDuplicateNumber)
+		}
+		out[no] = row
+	}
+	return out
+}
+
+func rowNumber(sh *importSheet, row importRow, i int) string {
+	if no := sh.cell(row, "no"); no != "" {
+		return no
+	}
+	return strconv.Itoa(i + 1)
+}
+
+// parseImport veriyi ayrıştırıp doğrular. Dönen satırlar yalnızca hatasız dosyada anlamlıdır.
+func parseImport(r *repository.Repo, comp *models.Quiz, data []byte) ([]parsedRow, *importCtx) {
+	ic := &importCtx{comp: comp}
+	var sheets []importSheet
+	if bytes.HasPrefix(data, []byte("PK\x03\x04")) {
+		sheets = ic.readXLSX(data)
+	} else {
+		sheets = ic.readCSV(data)
+	}
+	if ic.errsAll > 0 {
+		return nil, ic
+	}
+	for i := range sheets {
+		ic.index(&sheets[i], i == 0)
+	}
+	main := &sheets[0]
+	def := comp.DefaultLocale
+	if main.idx != nil {
+		for _, req := range []string{"text_" + def, "option1_" + def, "option2_" + def, "correct"} {
+			if _, ok := main.idx[req]; !ok {
+				ic.addAt(main.name, main.headerLine, main.label(req), CodeMissingColumn)
+			}
+		}
+	}
+	if ic.errsAll > 0 {
+		return nil, ic
+	}
+	for i := range sheets {
+		if len(sheets[i].rows) > importMaxRows {
+			ic.addAt(sheets[i].name, sheets[i].rows[importMaxRows].line, "", CodeTooManyRows)
+			return nil, ic
+		}
+	}
+
+	trans := map[string]map[string]importRow{}
+	sheetOf := map[string]*importSheet{}
+	for i := range sheets[1:] {
+		sh := &sheets[i+1]
+		trans[sh.loc], sheetOf[sh.loc] = ic.byNumber(sh), sh
+	}
+	if len(trans) > 0 {
+		numbers := ic.byNumber(main)
+		for i := range sheets[1:] {
+			sh := &sheets[i+1]
+			for j, row := range sh.rows {
+				if _, ok := numbers[rowNumber(sh, row, j)]; !ok {
+					ic.addAt(sh.name, row.line, sh.label("no"), CodeUnmatchedNumber)
+				}
+			}
+		}
+	}
+
+	var rows []parsedRow
+	for i, row := range main.rows {
+		if len(row.cells) > len(main.header) {
+			ic.addAt(main.name, row.line, "", CodeTooManyColumns)
+			continue
+		}
+		no := rowNumber(main, row, i)
+		// source hücrenin geldiği sayfa ve satırdır: çeviri sayfası varsa o, yoksa ana sayfa.
+		source := func(name string) (*importSheet, importRow) {
+			if k := strings.LastIndexByte(name, '_'); k >= 0 {
+				if t, ok := trans[name[k+1:]][no]; ok {
+					return sheetOf[name[k+1:]], t
+				}
+			}
+			return main, row
+		}
+		ic.locate = func(_ int, col string) (string, int, string) {
+			sh, src := source(col)
+			return sh.name, src.line, sh.label(col)
+		}
+		if b := ic.row(r, row.line, func(name string) string { sh, src := source(name); return sh.cell(src, name) }); b != nil {
+			rows = append(rows, parsedRow{row: row.line, built: b})
+		}
+		ic.locate = nil
+	}
+	if len(main.rows) == 0 {
 		ic.add(0, "", CodeEmptyFile)
 	}
 	return rows, ic
@@ -344,7 +450,7 @@ func (ic *importCtx) row(r *repository.Repo, row int, cell func(string) string) 
 	}
 
 	// Doğru şık(lar): 1–6 ya da A–F; birden çoksa virgülle ("A,C").
-	marked := 0
+	marked, bad := 0, false
 	for _, part := range strings.Split(strings.ToUpper(cell("correct")), ",") {
 		v := strings.TrimSpace(part)
 		correct := -1
@@ -356,12 +462,15 @@ func (ic *importCtx) row(r *repository.Repo, row int, cell func(string) string) 
 				correct = n - 1
 			}
 		}
-		if correct >= 0 && correct < len(opts) {
+		switch {
+		case correct >= 0 && correct < len(opts):
 			opts[correct].IsCorrect = true
 			marked++
+		case v != "":
+			bad = true // "A, Z": yanlış harf sessizce düşmesin
 		}
 	}
-	if marked == 0 {
+	if marked == 0 || bad {
 		ic.add(row, "correct", "correct_option_required")
 	}
 	in.Options = opts
@@ -382,7 +491,13 @@ func (ic *importCtx) row(r *repository.Repo, row int, cell func(string) string) 
 			in.Points = &n
 		}
 	}
-	if v := strings.ToLower(cell("answer_mode")); v != "" {
+	if raw := cell("answer_mode"); raw != "" {
+		v := strings.ToLower(raw)
+		for mode, labels := range answerModeLabels {
+			if matchesAny(raw, labels) {
+				v = mode
+			}
+		}
 		if !validAnswerMode(v) {
 			ic.add(row, "answer_mode", "validation_failed")
 		} else {
@@ -411,7 +526,7 @@ func (ic *importCtx) row(r *repository.Repo, row int, cell func(string) string) 
 
 // ---- servis
 
-// ImportQuestions quiz'in sonuna CSV'deki soruları ekler. commit=false önizlemedir (hiçbir şey
+// ImportQuestions quiz'in sonuna dosyadaki soruları ekler. commit=false önizlemedir (hiçbir şey
 // yazılmaz). commit=true tek transaction'dadır ve quiz satırını kilitler: tek hata varsa hiçbir kayıt
 // yazılmaz ve Errors dolu döner. Quiz yoksa ErrNotFound.
 func (s *Studio) ImportQuestions(ctx context.Context, quizID uuid.UUID, data []byte, commit bool) (*ImportResult, error) {

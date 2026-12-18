@@ -13,6 +13,7 @@ import { openTab, useContextMenu } from './menuContext'
 import { errorText } from './errorText'
 import { formatRelative } from './formatDate'
 import { PlayActions } from './PlayActions'
+import { RestoreButton } from './RestoreButton'
 import { listQuizzes, QUIZ_PAGE_SIZE, studioKeys } from './studioApi'
 import { resolveText } from './studioLogic'
 import { btnPrimary, btnSecondary, inputCls, labelCls, linkCls } from './ui'
@@ -154,9 +155,12 @@ export default function QuizzesPage(): JSX.Element {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-extrabold">{t('quizzes.title')}</h1>
-        <Link to="/studio/quizzes/new" className={btnPrimary} aria-keyshortcuts="N">
-          {t('quizzes.create')}
-        </Link>
+        <div className="flex flex-wrap items-start gap-3">
+          <RestoreButton />
+          <Link to="/studio/quizzes/new" className={btnPrimary} aria-keyshortcuts="N">
+            {t('quizzes.create')}
+          </Link>
+        </div>
       </div>
 
       <div className="flex max-w-sm flex-col gap-2">

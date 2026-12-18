@@ -1,6 +1,6 @@
 /**
  * Soru metnindeki hafif vurgu: `**kalın**`, `*italik*`, `***ikisi***` (PC §3.8). HTML yok; metin düz dize olarak saklanır.
- * İşaret harfe/rakama bitişik olamaz ("2*3*4" düz metindir). CSV için aynı kural sunucuda `stripEmphasis`.
+ * İşaret harfe/rakama bitişik olamaz ("2*3*4" düz metindir). Sonuç dosyası için aynı kural sunucuda `stripEmphasis`.
  */
 export interface Segment {
   text: string

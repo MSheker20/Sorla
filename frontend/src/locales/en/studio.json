@@ -246,7 +246,7 @@
       "options": "options"
     },
     "empty_title": "This quiz has no questions yet.",
-    "empty_help": "A game needs at least one question. Add one or import a CSV.",
+    "empty_help": "A game needs at least one question. Add one or import them from Excel.",
     "list": "Questions",
     "untitled": "(untitled question)",
     "move_up": "Move question {{n}} up",
@@ -305,19 +305,28 @@
     "correct_value_help": "Decimals allowed (3.5 or 3,5); no unit. The closest guess(es) score.",
     "meta_numeric": "Est."
   },
+  "restore": {
+    "open": "Restore from backup",
+    "busy": "Uploading…",
+    "file": "Quiz backup (.zip)",
+    "done": "Quiz restored from backup.",
+    "missing_media_one": "{{count}} image or audio file was missing from the backup.",
+    "missing_media_other": "{{count}} image or audio files were missing from the backup.",
+    "missing_theme": "The theme “{{name}}” is not in this account; the default theme is used."
+  },
   "import": {
-    "open": "Import from CSV",
-    "title": "Import from CSV",
-    "help": "CSV files only, up to {{max}} MiB. Questions are appended to the end of the quiz in file order; if any row has an error nothing is written. Audio and images cannot be attached via CSV.",
-    "template": "Download template",
-    "file": "CSV file",
+    "open": "Import from Excel",
+    "title": "Import from Excel",
+    "help": "Download the template, fill it in, then upload it here (.xlsx or .csv, up to {{max}} MiB). Questions are added to the end of the quiz; if any row has an error nothing is written. Audio and images cannot be added this way.",
+    "template": "Download Excel template",
+    "file": "Excel or CSV file",
     "previewing": "Previewing…",
     "preview": "Preview",
     "committing": "Importing…",
     "commit_one": "Import ({{count}} question)",
     "commit_other": "Import ({{count}} questions)",
     "close": "Close",
-    "problem_ext": "Only .csv files are accepted.",
+    "problem_ext": "Only .xlsx and .csv files are accepted.",
     "problem_size": "The file exceeds the 1 MiB limit.",
     "problem_empty": "The file is empty.",
     "preview_ok_one": "No errors: {{count}} question can be imported.",
@@ -331,6 +340,7 @@
     "summary_valid_other": "{{count}} rows valid",
     "nothing_written": "Import rejected: no questions were added.",
     "errors_caption": "Import errors",
+    "col_sheet": "Sheet",
     "col_row": "Row",
     "col_column": "Column",
     "col_error": "Error",
@@ -341,8 +351,7 @@
   },
   "results": {
     "downloads": "Downloads",
-    "download_csv": "Results (CSV)",
-    "download_json": "Export quiz (JSON)",
+    "download_xlsx": "Results (Excel)",
     "empty": "No results yet.",
     "caption": "Ranking for {{stage}}",
     "rank": "Rank",
@@ -363,10 +372,6 @@
   },
   "sessions": {
     "title": "Sessions",
-    "answers_csv": "Answers (CSV)",
-    "answers_csv_for": "{{stage}} session: answers (CSV)",
-    "score_csv": "Score events (CSV)",
-    "score_csv_for": "{{stage}} session: score events (CSV)",
     "status": {
       "lobby": "Lobby",
       "question_shown": "Question shown",
@@ -613,8 +618,9 @@
     "open_game_note": "This quiz has an open game; changes do not affect that game."
   },
   "settings": {
-    "export": "Export",
-    "export_help": "Downloads the whole quiz (questions, options, prepared teams; join codes excluded) as a JSON backup."
+    "backup": "Backup",
+    "backup_help": "Questions, slides, settings, images and audio download as one .zip file. Use “Restore from backup” on the Quizzes page to open it as a new quiz in this or another account. Games and results are not included; the theme is kept by name only.",
+    "backup_download": "Download backup (.zip)"
   },
   "play": {
     "open": "Play",

@@ -10,7 +10,7 @@ import (
 // DefaultBodyLimit genel istek gövdesi sınırıdır (64 KiB).
 const DefaultBodyLimit int64 = 64 << 10
 
-// ImportBodyLimit soru CSV içe aktarma ucunun gövde sınırıdır: dosya sınırı (services.ImportMaxBytes)
+// ImportBodyLimit soru içe aktarma ucunun gövde sınırıdır: dosya sınırı (services.ImportMaxBytes)
 // + multipart zarf payı.
 const ImportBodyLimit int64 = int64(services.ImportMaxBytes) + 64<<10
 
@@ -18,10 +18,14 @@ const ImportBodyLimit int64 = int64(services.ImportMaxBytes) + 64<<10
 // nginx bu rotada client_max_body_size 12m). Dosya sınırları (≤ 10 MiB) mediaproc'tadır.
 const MediaBodyLimit int64 = 12<<20 + 64<<10
 
+// RestoreBodyLimit quiz yedeği yükleme ucunun gövde sınırıdır; gövde belleğe değil diske akıtılır.
+const RestoreBodyLimit int64 = services.BackupMaxBytes + 64<<10
+
 // routeBodyLimits rota şablonuna göre genel sınırı değiştirir (yalnızca büyük yüklemeler).
 var routeBodyLimits = map[string]int64{
 	"/api/v1/quizzes/:id/questions/import": ImportBodyLimit,
 	"/api/v1/media":                        MediaBodyLimit,
+	"/api/v1/quizzes/restore":              RestoreBodyLimit,
 }
 
 // BodyLimit gövdeyi max bayta sınırlar. Content-Length sınırı aşıyorsa gövde

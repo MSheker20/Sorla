@@ -917,6 +917,7 @@ Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + sl
 │           │ └───────────┘ └───────────┘ └───────────┘ └───────────┘        │
 └───────────┴──────────────────────────────────────────────────────────────┘
 ```
+- **Üst satır:** "Yedekten yükle" (.zip seçtirir, yeni quiz'e gider; eksik medya/tema toast'ta) ve "Yeni quiz". Yedek indirme quiz → Ayarlar → Yedek'tedir.
 - **Quiz kartı:** 16:10 kapak (quiz `cover_asset_id`, yoksa ilk sorunun görseli, o da yoksa tema `primary` düz zemin + quiz adının baş harfi), ad (2 satır, ellipsis), soru sayısı, son oynanma (göreli tarih, `Intl.RelativeTimeFormat`) ya da "Hiç oynanmadı"; açık oyunu varsa `--c-warn` kenarlıklı "AÇIK OYUN" çipi ve birincil düğme "Devam" (host paneline gider). Kartın tamamı editöre gider; "Oyna" tek tıkla oyun başlatma diyaloğunu açar. `⋯` menüsü: Düzenle, Geçmiş oyunlar, Dışa aktar (JSON), Sil (`confirm_title` diyalogu).
 - Izgara 4 sütun (≥ 1440), 3 (≥ 1024); kartlar eşit yükseklik. Boş durum: tek eylemli "İlk quiz'ini oluştur".
 
@@ -936,14 +937,14 @@ Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + sl
 │ └──────────────────┘ │ [ Önizleme: gerçek display sahnesi, 16:9 ]  [Cevabı göster]       │
 │ [+ Soru ekle]        │ SORU 1                                                            │
 │ [+ Ara slayt ekle]   │ ┌ Soru metni ─────────────────────────────────────────────────┐   │
-│ [CSV'den içe aktar]  │ └─────────────────────────────────────────────────────────────┘   │
+│ [Excel'den içe aktar]│ └─────────────────────────────────────────────────────────────┘   │
 │                      │ ŞIKLAR VE DOĞRU CEVAP                                             │
 │                      │ ┌▲ A  Şık metni        ♪ [✓ Doğru] ✕┐ ┌◆ B  Şık metni   ♪ [Doğru] ✕┐│
 │                      │ ┌● C  …                              ┐ ┌■ D  …                      ┐│
 │                      │ [+ Şık ekle]                                                      │
 └──────────────────────┴───────────────────────────────────────────────────────────────────┘
 ```
-- **Soru şeritleri (sol):** her soru numara, ilk satır ve süre/medya satırıyla; sürükle-bırak ile sıralanır (bırakınca `PUT /quizzes/:id/questions/order`); klavyeyle `Alt+↑/↓` taşır. Eksik/hatalı soru ⚠ ile işaretlenir (ör. varsayılan dilde metin yok). Altta "+ Soru ekle" (seçili sorunun arkasına), "+ Ara slayt ekle" ve "CSV'den içe aktar" (önizlemeli diyalog, PC §8.5).
+- **Soru şeritleri (sol):** her soru numara, ilk satır ve süre/medya satırıyla; sürükle-bırak ile sıralanır (bırakınca `PUT /quizzes/:id/questions/order`); klavyeyle `Alt+↑/↓` taşır. Eksik/hatalı soru ⚠ ile işaretlenir (ör. varsayılan dilde metin yok). Altta "+ Soru ekle" (seçili sorunun arkasına), "+ Ara slayt ekle" ve "Excel'den içe aktar" (şablon indirme, önizlemeli diyalog, PC §8.5).
 - **Üst satır:** içerik dili sekmesi (`content_locales`; eksik çeviri "· eksik"), sağda kayıt durumu, gerekirse "Şimdi kaydet"/"Yeniden dene", kayıtlı soruda **Çoğalt** ve **Sil**.
 - **Ayar menüsü:** ince kenarlıklı, hafif zeminli tek çerçeve içinde hap düğmeler; satırı tam doldurur, düğmeler genişliği paylaşır, dar ekranda alt satıra geçer. Sıra: **Soru tipi** (etiket seçili tip) · **Süre** ("20 sn"; 5–300) · **Puan** ("10 puan"; 1–10000) · **Medya** (görsel ya da YouTube, görselin yeri, soru sesi; bağlıysa "●") · **Daha fazla** (cevap modu, açıklama, pasaj) · **Önizle**. Düğmeye basınca altında o ayarın bölmesi açılır (aynı anda tek bölme; yeniden basınca kapanır). Kapalı bölmedeki bir alanda doğrulama hatası varsa düğme `--c-warn` rengine döner ve "!" alır.
 - **Önizle:** kaydedilmemiş form değerleri display'in gerçek `QuestionStage` bileşeniyle 1920×1080 kutuda çizilip sütuna ölçeklenir (`[data-display-preview]` display boyut tokenlarını alır); quiz teması yalnız bu kutuya uygulanır, stüdyo kromu yerleşik temada kalır. "Cevabı göster" doğru şıkkı (ve açıklama, değer tahmininin doğrusu) yalnız istenince işaretler. Önizleme ses çalmaz, video oynatmaz, geri sayım işletmez; `inert` + `aria-hidden` (odak formda kalır).
@@ -961,7 +962,7 @@ Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + sl
 **Hazır gruplar (yarışma düzenleyicisinde):** kimlik seçici (20 kimlik: renk anahtarı + şekil + dolgu, serbest renk yok), ad (TR/EN), logo (sürükle-bırak), giriş kodu ve **kod yenileme** (`rotate-code`; "Açık oyundaki cihazlar çıkarılır" uyarısı), sürükle-bırak sıralama, "Kartları yazdır".
 - **Grup kartı (yazdırma):** A6 yatay, düz beyaz zemin, tek yüz: solda büyük pul (şekil + renk + sıra numarası, 3 cm), grup adı (Archivo 800), altında kod `ABCD-EFGH` (IBM Plex Mono 600, en az 24 pt), sağda `/play#c=<kod>` QR'ı (en az 3 cm, sessiz alan 2 modül) ve alt satırda "sorla.msheker.dev/play". Kartta yalnızca bu grubun kodu bulunur; yazıcıda renk kaybolsa da şekil + numara okunur. Kart yarışmaya aittir ve yarışmanın her oyununda yeniden kullanılır.
 
-**Geçmiş oyunlar (quiz ya da yarışma `⋯` → Geçmiş oyunlar):** tablo: tarih, mod, grup sayısı, kazanan, durum (açık/bitti); satırda "Sonuçlar" (sıralama + CSV indirme: sonuçlar, cevaplar, puan olayları), açık oyunda "Host paneline git" ve "Bitir", bitmiş oyunda "Sil" (`confirm: "DELETE"`).
+**Geçmiş oyunlar (quiz ya da yarışma `⋯` → Geçmiş oyunlar):** tablo: tarih, mod, grup sayısı, kazanan, durum (açık/bitti); satırda "Sonuçlar" (sıralama + tek Excel dosyası), açık oyunda "Host paneline git" ve "Bitir", bitmiş oyunda "Sil" (`confirm: "DELETE"`).
 
 **Temalar:** galeri + birkaç ayar + gelişmiş (bölüm 4.1); kontrast raporu (S1–S3 zorunlu, K1–K12 öneriler, "öneri düzelt"; bölüm 4.3); "Projeksiyonda önizle". Bir tema açık oyunda kullanılırken de düzenlenebilir (PC §3.4).
 
@@ -1245,7 +1246,7 @@ Frontend'in `src/components` altında kuracağı bileşenler. Hepsi yalnızca to
 56. `StudioShell` (sol menü: Quizler, Temalar, Hesap; bölüm 5.4) · 56a. `QuizCard` (kapak, soru sayısı, son oyun, "Oyna"/"Devam") · 56b. `PlayDialog` (Açık giriş / Hazır gruplar, grup seçimi, etap planı, hazırlık sorunları)
 57. `SlideEditor` (Kahoot tarzı tek soru düzenleyici, otomatik kayıt; TR/EN sekmeli, karakter sayacı) · 57a. `QuestionStrip` (sol soru şeridi; sürükle-bırak sıralama, klavye ile taşıma) · 57b. `InlineMediaDrop` (görsel/ses doğrudan soru alanına bırakılır) · 58. `OptionEditor` (2–6, doğru şık; şık kimliği renkleriyle)
 59. `FitPreview` (gerçek bileşenlerle display/play, TR/EN yan yana) · 60. `ThemeGallery` (hazır şablonlar + birkaç ayar) + `ThemeEditor` ("Gelişmiş" bölümü) · 61. `ContrastReport` (S1–S3 zorunlu + K1–K12 öneriler) · 62. `GroupIdentityPicker` (renk anahtarı + şekil + dolgu)
-63. `LogoUploader` · 64. `SoundSlotTable` + `AudioPreview` · 65. `FileDropzone` (tür/boyut doğrulama mesajları) · 65a. `GameHistoryList` (oyun geçmişi, sonuçlar, CSV)
+63. `LogoUploader` · 64. `SoundSlotTable` + `AudioPreview` · 65. `FileDropzone` (tür/boyut doğrulama mesajları) · 65a. `GameHistoryList` (oyun geçmişi, sonuçlar, Excel)
 
 **PC hizalaması için eklenenler**
 71. `PausedBadge` (display/play "DURAKLATILDI") · 72. `TieNotice` (display eşitlik) + `TieResolutionPanel` (host) · 73. `HostLinkNotice` (`host_connected:false`) · 74. `AbortedView` · 75. `PlayersDisabledView` (play) · 76. `StartOverlay` (display "Başlat" katmanı)

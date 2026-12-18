@@ -45,8 +45,8 @@ test('hazır gruplar: stüdyoda kurulum, 2 etaplı plan, baştan sona oyun', asy
     await expect(host.getByRole('heading', { name: title })).toBeVisible()
 
     // 2) CSV ile 20 soru.
-    await host.getByRole('button', { name: 'Import from CSV' }).click()
-    await host.getByLabel('CSV file').setInputFiles({ name: 'questions.csv', mimeType: 'text/csv', buffer: Buffer.from(questionsCsv(20)) })
+    await host.getByRole('button', { name: 'Import from Excel' }).click()
+    await host.getByLabel('Excel or CSV file').setInputFiles({ name: 'questions.csv', mimeType: 'text/csv', buffer: Buffer.from(questionsCsv(20)) })
     await host.getByRole('button', { name: 'Preview' }).click()
     await expect(host.getByText('No errors: 20 questions can be imported.')).toBeVisible()
     await host.getByRole('button', { name: 'Import (20 questions)' }).click()
@@ -61,6 +61,7 @@ test('hazır gruplar: stüdyoda kurulum, 2 etaplı plan, baştan sona oyun', asy
     await host.getByRole('button', { name: 'Create', exact: true }).click()
     await expect(host.getByRole('heading', { name: competitionTitle })).toBeVisible()
 
+    await host.getByRole('tab', { name: 'Stages' }).click()
     const stages = host.getByRole('region', { name: 'Stages' })
     for (const [name, count] of [['Qualifier', '3'], ['Final', '2']] as const) {
       await stages.getByRole('button', { name: 'Add stage' }).click()
@@ -73,6 +74,7 @@ test('hazır gruplar: stüdyoda kurulum, 2 etaplı plan, baştan sona oyun', asy
     await stages.getByRole('button', { name: 'Save stages' }).click()
     await expect(stages.getByText('Saved.', { exact: true })).toBeVisible()
 
+    await host.getByRole('tab', { name: 'Fixed teams' }).click()
     const fixedTeams = host.getByRole('region', { name: 'Fixed teams' })
     for (const [i, name] of names.entries()) {
       await fixedTeams.getByRole('button', { name: 'Add team' }).click()

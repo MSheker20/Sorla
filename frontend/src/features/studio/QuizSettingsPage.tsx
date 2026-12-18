@@ -10,7 +10,7 @@ import { DownloadButton } from './DownloadButton'
 import { errorText } from './errorText'
 import { QuizForm } from './QuizForm'
 import { QuizFrame } from './QuizFrame'
-import { deleteQuiz, downloadExportJson, patchQuiz, studioKeys } from './studioApi'
+import { deleteQuiz, downloadBackup, patchQuiz, studioKeys } from './studioApi'
 import { confirmTitleOf, toPayload, valuesFromQuiz } from './studioLogic'
 import { btnDanger, errorCls, headingCls, helpCls, inputCls, labelCls, panelCls } from './ui'
 
@@ -45,13 +45,13 @@ function SettingsView({ quiz: q }: { quiz: Quiz }): JSX.Element {
           </p>
         )}
       </section>
-      <section aria-labelledby="export-heading" className={`${panelCls} flex flex-col gap-3`}>
-        <h2 id="export-heading" className={headingCls}>
-          {t('settings.export')}
+      <section aria-labelledby="backup-heading" className={`${panelCls} flex flex-col gap-3`}>
+        <h2 id="backup-heading" className={headingCls}>
+          {t('settings.backup')}
         </h2>
-        <p className={helpCls}>{t('settings.export_help')}</p>
+        <p className={helpCls}>{t('settings.backup_help')}</p>
         <div>
-          <DownloadButton label={t('results.download_json')} action={() => downloadExportJson(q.id)} />
+          <DownloadButton label={t('settings.backup_download')} action={() => downloadBackup(q.id)} />
         </div>
       </section>
       <DeleteQuiz quiz={q} />

@@ -17,7 +17,7 @@ Not: Bu liste henüz yapılmamış işleri ve fikirleri toplar. Karar durumları
 6. **(P3) Prova modu:** Yarışma kopyası ile karşılandı (`POST /api/v1/competitions/:id/clone`, ad "… (prova)"; ROADMAP Faz 2/5; karar K3). Ayrı prova modu, bot istemci ve tek tıkla sıfırlama yapılmayacak; bu madde kapatılabilir.
 
 ### Dışa aktarma
-7. **(P2) Sonuçları Excel ve PDF olarak dışa aktarma:** CSV (`results.csv`, `answers.csv`, `score-events.csv`) ve JSON dışa aktarma ilk sürümde var (Faz 2); Excel ve PDF biçimleri sonraya kalır.
+7. **(P3) Sonuçları PDF olarak dışa aktarma:** Excel sonuç dosyası var (2026.12.4); PDF sonraya kalır.
 
 ### Altyapı
 8. **(P1) Yedekleme otomasyonu:** Canlı veritabanı ve `/uploads` volume'ü için düzenli, doğrulanmış yedekleme kurulur.
@@ -28,7 +28,7 @@ Not: Bu liste henüz yapılmamış işleri ve fikirleri toplar. Karar durumları
 11. **(P3) Ek diller:** TR ve EN'den sonra yeni dil desteği eklenir; çeviri anahtarları her dil için birlikte tutulur.
 
 ### Ek fikirler (kararla ertelenenler)
-12. **(P3) Yarışma JSON içe aktarma:** `export.json` ile dışa aktarılan yarışmanın içe aktarılması. Karar: ilk sürümde yok (PC S12); soru CSV içe aktarma Faz 2'dedir, xlsx desteklenmez.
+12. **(P3) Yarışma yedeği:** quiz yedeği (.zip) var (2026.12.4); yarışmanın etap ve grupları için yedek yok.
 13. **(P3) Çekilen grubu geri alma:** Karar: ilk sürümde yok (PC S19).
 14. **(P2) Sayfalı uzun metin:** 600 rune'u aşan şiir/paragraf için metni birden çok sayfaya bölüp host'un sayfa çevirmesi. Karar: ilk sürümde yok; şimdilik metin 600 ile sınırlı (PC S26).
 
@@ -41,9 +41,9 @@ Not: Bu liste henüz yapılmamış işleri ve fikirleri toplar. Karar durumları
 20. **(P3) ChangePassword:** Yanlış `current_password` hesap kilidi sayacına girmiyor (yalnızca admin başına hız sınırı var); ayrıca bcrypt karşılaştırması ile yeni parola doğrulamasının sırası gözden geçirilmeli (önce ucuz doğrulama, sonra bcrypt).
 21. **(Bilgi) bcrypt 72 bayt sınırı:** Parola 72 baytla sınırlı (`weak_password` mesajı bunu söylüyor); bilinçli karar, değişiklik gerekmiyor.
 22. **(P3) Clone kaynağı `FOR UPDATE` yerine `FOR SHARE` ile kilitlenebilir:** Kopyalama yalnızca okur; kaynak yarışmadaki eşzamanlı düzenlemeleri gereksiz yere bekletiyor.
-23. **(P3) CSV akışı yavaş istemcide DB bağlantısı tutuyor:** `answers.csv`/`score-events.csv` satır satır akarken sorgu açık kalır; sunucuda `WriteTimeout` yok (SSE yüzünden). Uç başına yazma süresi sınırı (`http.ResponseController.SetWriteDeadline`) ya da önce geçici tampona alma düşünülmeli.
+23. ~~CSV akışı yavaş istemcide DB bağlantısı tutuyor~~ CSV uçları kalktı (2026.12.4).
 24. **(P3) `show_question` otomatik seçimde silinmiş soru 404:** Otomatik sıradaki soru seçimi ile soru silme yarışırsa host 404 alabiliyor; silinen soruyu atlayıp sonrakini seçmek gerekir.
-25. **(P3) csvsafe görünmez/tam genişlik baş karakterleri:** U+FF1D (tam genişlik `=`), NBSP ve benzeri görünmez/eşdeğer karakterlerle başlayan hücreler bazı elektronik tablolarda formül sayılabilir mi araştırılmalı; gerekiyorsa `Cell` tetikleyici kümesi Unicode normalizasyonuyla genişletilir.
+25. ~~csvsafe görünmez baş karakterleri~~ `csvsafe` kalktı; Excel hücreleri dize türündedir (2026.12.4).
 
 ### Öncelikli yeni özellikler (2026-12-10)
 
