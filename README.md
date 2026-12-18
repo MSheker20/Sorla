@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>2026.12.5 “Cetvel” · Beta</b><br>
+  <b>2026.12.6 “Cetvel” · Beta</b><br>
   <a href="https://sorla.msheker.dev">sorla.msheker.dev</a> ·
   <a href="docs/PROJECT_CONTEXT.md">Şartname</a> ·
   <a href="docs/DESIGN.md">Tasarım</a> ·

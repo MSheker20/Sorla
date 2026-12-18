@@ -6,6 +6,11 @@
 
 ---
 
+## 2026-12-18 — Editörde canlı vurgu ve yazı tipi (2026.12.6)
+
+**Kararlar (kullanıcı):** kalın/italik ve yazı tipi, yazılan kutunun içinde görünür (WhatsApp gibi).
+**Yapılanlar:** `RichField`: gerçek metin alanı kalır, biçimli kopya üstüne çizilir. Kalın kontur, italik tarayıcı eğimiyle verilir; harf genişliği değişmediğinden imleç kaymaz.
+
 ## 2026-12-18 — Cevap açılınca grup adları (2026.12.5)
 
 **Kararlar (kullanıcı):** şıkların altında logo + numara yerine ilk cevap verenlerin şekli ve adı, en çok iki satırda 5 grup, kalanlar "+N" (onaylı prototip).

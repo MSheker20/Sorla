@@ -247,7 +247,12 @@ describe('quiz editörü', () => {
     field.setSelectionRange(0, 8)
     await user.keyboard('{Control>}b{/Control}')
     expect(field).toHaveValue('**Başkent?**')
+    // Kutunun biçimli kopyası: yazılanla aynı metin, ekran okuyucudan gizli.
+    const mirror = field.parentElement?.querySelector('[data-rich-mirror]')
+    expect(mirror).toHaveAttribute('aria-hidden', 'true')
+    expect(mirror?.textContent.replace('\u200b', '')).toBe('**Başkent?**')
     await user.selectOptions(screen.getByLabelText('Yazı tipi'), 'lora')
+    expect(screen.getByRole('group', { name: 'Soruyu düzenle' }).style.getPropertyValue('--f-rich')).toContain('Lora')
     await user.click(screen.getByRole('button', { name: 'Şimdi kaydet' }))
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'PUT' && (c.body as { font?: string }).font === 'lora')).toBe(true)

@@ -98,7 +98,8 @@ export function themeLogoUrl(theme: Theme | null | undefined): string | null {
   return safeAssetUrl(theme?.assets.logo)
 }
 
-function fontCss(theme: Theme): { faces: string; sans: string | null } {
+/** Temanın yazı tipi: gereken `@font-face` kuralları ve aile (null = yerleşik). */
+export function fontCss(theme: Theme): { faces: string; sans: string | null } {
   const key = (FONT_KEYS as readonly string[]).includes(theme.font_family) ? theme.font_family : 'system'
   if (key === 'system_ui') return { faces: '', sans: SYSTEM_UI_STACK }
   if (isPresetFont(key)) return { faces: '', sans: PRESET_FONTS[key] }
