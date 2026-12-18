@@ -651,16 +651,16 @@ Soru girişi (P-M2 prototipi, `docs/prototypes/motion-question-flow.html`): yeni
 │  │▌A  İstanbul, Vankulu Lügati │ ✓ │ B  Edirne, Kuran-ı Kerim ╱╱╱│ ✕      │
 │  │   kalkık, kalın kontur      │   │ çapraz desen, soluk         │        │
 │  └─────────────────────────────┘   └─────────────────────────────┘        │
-│   Her şıkkın altında/yanında o şıkkı seçen grupların küçük pulları:        │
-│   A: [●][■][▲]…   B: [◆][✚]   C: [★]   D: —                                │
+│   Her şıkkın altında ilk cevap veren grupların şekli ve adı, kalanlar "+N": │
+│   A: [● Mavi Kartallar] [■ Yeşil Vadi] … +5    B: [◆ Zirve]    C: —        │
 ```
 
 - Doğru şık: dolgu `--c-ok` (açık: `#007742`), kontur `--bw-3` `--c-ink`, sol harf pulu yerine ✓ simgeli pul. Yazılı "DOĞRU" damgası yoktur (P-M1 prototipi, 2026-12-10): açılış hareketi "zincir tepkimesi"dir (bölüm 6). Yanlış şıklar eğilip düşer, doğru şık öne kalkar, çevresinden halka dalgası yayılır, tahta hafifçe sarsılır. Yazı: `--c-paper` / `--c-ok` ≥ 4.5 : 1 (açık 4.94, koyu 9.79).
 - Yanlış şıklar: 45° çapraz çizgi deseni (`repeating-linear-gradient`, 0.125 rem çizgi, 0.5 rem aralık, `--c-line`), ✕ simgesi, yazı `--c-ink-muted`. Desen ve simge tek başına yeter; renk yardımcıdır.
-- Seçen gruplar: şıkkın altındaki satırda, **şeklin ve numaranın okunduğu** küçük pullar (3.5 rem). Kalabalıksa (>10 pul/şık) pullar üst üste binmez; satır kırılır, gerekirse "+4" çipi yerine 2. satır. Her pulun yanında yazılı ad yok; ad puan tablosunda.
+- Seçen gruplar: şıkkın altında, **ilk cevap verenden başlayarak** (`answer_order`) en çok 5 grubun şekli (2.25 rem) ve adı (`--d-meta`, yazı genişliği %80); en çok 2 satır, sığmayanlar "+N" (son adla birlikte sarar). Tek satır yetiyorsa ikinci satır açılmaz; iki ad kalınca uzun ad "…" ile kırpılır. Yanlış şıklarda da aynıdır. Cevabı host giriyorsa sıra, giriş sırasıdır. Değer tahmininde doğruya en yakın 6 grup şekil + ad + tahminle, kalanlar "+N".
 - Bu durum görsel olarak yalnız durum `revealed` olarak çekilince render edilir (anti-spoiler); öncesinde DOM'da doğru/yanlış sınıfı ya da `data-correct` yoktur.
 - Doğru cevap açıklaması (varsa) şık ızgarasının altında tek satır, `--d-meta`, en çok 2 satır.
-- Puan artışları: doğru cevap veren pulların yanında "+10" mono çipi (500 ms sonra belirir, `--dur-base`).
+- Puan: doğru şıkkın üst kenarında bir kez "+10 puan" damgası (500 ms sonra belirir, `--dur-base`); ad başına tekrarlanmaz, "+N" ile karışmaz.
 - `rekey` sonrası aynı ekran yeni anahtara göre yeniden çizilir (damga animasyonu tekrarlanmaz, anında). `void_question` sonrası soru sayfası "SORU İPTAL EDİLDİ" damgalı, içeriksiz bir sayfaya döner (PC §5.1: iptal edilen sorunun içeriği display'e gitmez); puanlar geri alınmıştır.
 
 #### 5.1.6 Puan tablosu (`scoreboard`)
@@ -1199,7 +1199,7 @@ Frontend'in `src/components` altında kuracağı bileşenler. Hepsi yalnızca to
 28. `QuestionBlock` (metin, kademe, sabit görsel kutusu: `object-fit: contain`, ≤ %40 yükseklik, bölüm 5.1.2) · 29. `FitText` (uzunluğa göre `font-size/wdth` kademesi, ölçüm ile; yalnız belirtilen kademeler)
 30. `OptionTag` (display etiket şeridi; harf pulu şık kimliği rengi/şekliyle; durumlar: idle, selected, locked, correct, wrong, disabled) · 30a. `OptionIdentity` (harf + renk + şekil; `data-opt`, bölüm 3.1.5; `OptionTag` ve `AnswerButton` ortak kullanır) · 31. `OptionGrid` (2–6 şık düzeni)
 32. `RevealMark` (✓/✕, desen) · 33. `VerdictStamp` (DOĞRU, SÜRE DOLDU, KİLİTLENDİ)
-34. `PickedByRow` (şıkkı seçen pullar) · 35. `ScoreDelta` (+10 çipi, ▲2 sıra farkı)
+34. `PickedNames` (şıkkı ilk seçen grupların adları, +N) · 35. `ScoreDelta` (+10 çipi, ▲2 sıra farkı)
 36. `ScoreboardList` (FLIP, tek/iki sütun, geçiş çizgisi) · 37. `Podium`
 38. `StageCard` (etap girişi/kapanışı; istemci türetmesi) · 39. `LobbyJoinCard` (iki mod: açık girişte PIN + `/play#p=<PIN>` QR'ı; hazır modda adres + kod biçimi örneği + `/play` QR'ı, gerçek kod yok; sabit 20 rem QR, bölüm 5.1.1) + `PinChip` (lobi dışı köşe çipi) · 40. `QRCode` (sessiz alan ve yeterli büyüklük)
 

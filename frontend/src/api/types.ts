@@ -257,6 +257,8 @@ export interface DisplayTeam {
   connected?: boolean
   /** Yalnızca answering/paused/locked/revealed. */
   answered?: boolean
+  /** Yalnızca revealed: kaçıncı cevap verdi (1…). */
+  answer_order?: number
   /** Yalnızca revealed. */
   option_id?: Uuid
   /** Yalnızca revealed, değer tahmini. */

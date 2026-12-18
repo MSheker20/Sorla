@@ -186,6 +186,7 @@ func TestDisplayStateGates(t *testing.T) {
 	assert.True(t, *ans.Teams[0].Answered)
 	assert.False(t, *ans.Teams[1].Answered)
 	assert.Nil(t, ans.Teams[0].OptionID, "revealed öncesi seçilen şık yok")
+	assert.Zero(t, ans.Teams[0].AnswerOrder, "revealed öncesi cevap sırası yok")
 	assert.Nil(t, ans.OptionCounts)
 	assert.Nil(t, ans.Question.CorrectOptionID)
 	assert.Nil(t, ans.Question.Explanation)
@@ -193,7 +194,11 @@ func TestDisplayStateGates(t *testing.T) {
 	assert.Equal(t, "/uploads/oa/oaudio", ans.Question.Options[0].AudioURL)
 	assert.Equal(t, "", ans.Question.Options[1].AudioURL)
 
-	rev := NewDisplayState(DisplayInput{View: publicView(f, models.StatusRevealed), Dir: f.dir, Media: f.media})
+	rv := publicView(f, models.StatusRevealed)
+	rv.AnsweredTeamIDs = []uuid.UUID{f.team2, f.team1}
+	rev := NewDisplayState(DisplayInput{View: rv, Dir: f.dir, Media: f.media})
+	assert.Equal(t, 2, rev.Teams[0].AnswerOrder)
+	assert.Equal(t, 1, rev.Teams[1].AnswerOrder, "ilk cevap veren")
 	assert.Equal(t, &f.correct, rev.Question.CorrectOptionID)
 	assert.Equal(t, "E", rev.Question.Explanation.Text)
 	assert.Equal(t, &f.correct, rev.Teams[0].OptionID)

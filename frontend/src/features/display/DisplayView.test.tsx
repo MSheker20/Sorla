@@ -342,11 +342,37 @@ describe('revealed', () => {
     const b = container.querySelector<HTMLElement>('[data-option-id="ob"]')
     expect(b).not.toBeNull()
     if (b === null) return
-    expect(within(b).getAllByText('+10')).toHaveLength(2)
+    expect(within(b).getAllByText('+10 puan')).toHaveLength(1)
+    expect(within(b).getByText('Grup 1')).toBeInTheDocument()
     expect(within(b).getByLabelText('2 grup bu şıkkı seçti')).toHaveTextContent('2')
     const a = container.querySelector<HTMLElement>('[data-option-id="oa"]')
     expect(a?.querySelectorAll('[data-team-id]')).toHaveLength(1)
     expect(screen.getByText('Ankara 1923 yılında başkent oldu.')).toBeInTheDocument()
+  })
+
+  it('ilk cevap veren 5 grubun adını yazar, kalanları sayıyla gösterir', () => {
+    const s = revealedState()
+    s.teams = Array.from({ length: 12 }, (_, i) => team(i + 1, { option_id: 'ob', question_delta: 10, answer_order: 12 - i }))
+    const { container } = renderView(s)
+    const b = container.querySelector('[data-option-id="ob"]')
+    expect([...(b?.querySelectorAll('[data-team-id]') ?? [])].map((el) => el.textContent)).toEqual(['Grup 12', 'Grup 11', 'Grup 10', 'Grup 9', 'Grup 8'])
+    expect(b).toHaveTextContent('+7')
+  })
+
+  it('üçüncü satıra taşan ad gösterilmez, sayıya eklenir', () => {
+    // jsdom ölçmez: satır konumu, satırdaki ad sayısından türetilir (satırda 2 ad).
+    const top = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      return Math.floor([...(this.parentElement?.children ?? [])].indexOf(this) / 2) * 60
+    })
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(52)
+    const s = revealedState()
+    s.teams = Array.from({ length: 12 }, (_, i) => team(i + 1, { option_id: 'ob', question_delta: 10, answer_order: i + 1 }))
+    const { container } = renderView(s)
+    const b = container.querySelector('[data-option-id="ob"]')
+    expect(b?.querySelectorAll('[data-team-id]')).toHaveLength(4)
+    expect(b).toHaveTextContent('+8')
+    top.mockRestore()
+    height.mockRestore()
   })
 
   it('doğru şık alanı revealed olduğu halde yoksa hiçbir şıkka hüküm vermez', () => {

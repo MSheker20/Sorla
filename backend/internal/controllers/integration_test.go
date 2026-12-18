@@ -675,6 +675,7 @@ func TestNoLeakBeforeReveal(t *testing.T) {
 		m := tm.(obj)
 		assert.NotContains(t, m, "option_id", "display revealed öncesi seçilen şıkkı görmemeli")
 		assert.NotContains(t, m, "question_delta")
+		assert.NotContains(t, m, "answer_order")
 		if m["answered"] == true {
 			answeredSeen = true
 		}

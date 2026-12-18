@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-18 — Cevap açılınca grup adları (2026.12.5)
+
+**Kararlar (kullanıcı):** şıkların altında logo + numara yerine ilk cevap verenlerin şekli ve adı, en çok iki satırda 5 grup, kalanlar "+N" (onaylı prototip).
+**Yapılanlar:** `DisplayTeam.answer_order` (kabul zamanına göre sıra; yalnız `revealed`, sızıntı testiyle korunur); `PickedNames` sığan ad sayısını ölçer. Puan ad başına değil, doğru şıkta bir kez yazılır. Değer tahmininde en yakın 6 grup.
+**Açık konular:** host girişinde sıra, giriş sırasıdır; gerçek projeksiyonda okunurluk denenmedi.
+
 ## 2026-12-18 — Host ekranı yeniden yazıldı (2026.12.5)
 
 **Kararlar (kullanıcı):** onaylı prototip uygulanır; cevap girişi klavyeyle art arda; yansıtma ekranı başka cihaz için bağlantı/QR ile de açılır.

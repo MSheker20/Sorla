@@ -43,6 +43,7 @@
     "remaining_other": "{{count}} seconds left"
   },
   "reveal": {
+    "points": "{{delta}} pts",
     "count_one": "{{count}} team chose this option",
     "count_other": "{{count}} teams chose this option"
   },
