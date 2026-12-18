@@ -238,6 +238,11 @@ func TestGameSummaryHTTP(t *testing.T) {
 	assert.Equal(t, true, teams[0].(obj)["knew_hardest"])
 	assert.Equal(t, 2.0, teams[0].(obj)["questions"])
 	assert.Nil(t, teams[3].(obj)["rank"])
+	assert.NotEmpty(t, teams[0].(obj)["color"])
+	assert.NotEmpty(t, teams[0].(obj)["shape"])
+	full := data(t, f.do(http.MethodGet, path, nil), http.StatusOK)
+	assert.NotEmpty(t, full["title"])
+	assert.Contains(t, full, "theme")
 	errCode(t, f.do(http.MethodGet, "/games/"+uuid.NewString()+"/summary", nil), http.StatusNotFound, "not_found")
 }
 

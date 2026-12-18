@@ -286,7 +286,18 @@ func (s *studioController) summary(c *gin.Context) {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusOK, gin.H{"summary": dto.NewGameSummary(sum)})
+	// Ad ve tema sonuç kartı içindir (PC §8.12).
+	dir, err := s.d.Game.Directory(c.Request.Context(), id, uuid.Nil, false)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	media, err := s.d.Game.MediaURLs(c.Request.Context(), dir.MediaIDs(false))
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{"summary": dto.NewGameSummary(sum), "title": dir.Title, "theme": dto.NewTheme(dir, media)})
 }
 
 func (s *studioController) resultsXLSX(c *gin.Context) {

@@ -33,6 +33,9 @@ type QuestionFinding struct {
 type TeamFinding struct {
 	TeamID        uuid.UUID            `json:"team_id"`
 	Name          models.LocalizedText `json:"name"`
+	Color         string               `json:"color"`
+	Shape         string               `json:"shape"`
+	Fill          string               `json:"fill"`
 	Rank          *int                 `json:"rank"`
 	Total         int                  `json:"total"`
 	Correct       int                  `json:"correct"`
@@ -84,7 +87,7 @@ func NewGameSummary(sum *services.GameSummary) *GameSummary {
 	}
 	teams := make([]TeamFinding, len(sum.Teams))
 	for i, t := range sum.Teams {
-		teams[i] = TeamFinding{TeamID: t.TeamID, Name: t.Name, Rank: t.Rank, Total: t.Total, Correct: t.Correct, Questions: t.Questions,
+		teams[i] = TeamFinding{TeamID: t.TeamID, Name: t.Name, Color: t.Mark.Color, Shape: t.Mark.Shape, Fill: t.Mark.Fill, Rank: t.Rank, Total: t.Total, Correct: t.Correct, Questions: t.Questions,
 			AvgMS: t.AvgMS, LongestStreak: t.LongestStreak, KnewHardest: t.KnewHardest, Status: t.Status}
 	}
 	return &GameSummary{TeamCount: sum.TeamCount, Correct: sum.Correct, Possible: sum.Possible,

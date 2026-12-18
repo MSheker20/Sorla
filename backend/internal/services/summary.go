@@ -97,6 +97,7 @@ func (q *QuestionFinding) harderThan(o *QuestionFinding) bool {
 type TeamFinding struct {
 	TeamID        uuid.UUID
 	Name          models.LocalizedText
+	Mark          TeamMark
 	Rank          *int
 	Total         int
 	Correct       int
@@ -231,7 +232,7 @@ func summarize(stages []stageExport) *GameSummary {
 			}
 			seen[row.TeamID] = true
 			t := tallies[row.TeamID]
-			t.TeamID, t.Name, t.Total, t.Status = row.TeamID, row.Name, row.Total, row.Status
+			t.TeamID, t.Name, t.Mark, t.Total, t.Status = row.TeamID, row.Name, row.Mark, row.Total, row.Status
 			t.Correct, t.AvgMS, t.KnewHardest = t.all.Correct, t.all.AvgMS(), t.knew[out.Hardest]
 			if row.Rank != nil {
 				out.TeamCount++

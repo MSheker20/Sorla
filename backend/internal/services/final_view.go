@@ -3,6 +3,7 @@ package services
 import (
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
@@ -63,8 +64,9 @@ type PublicFindingQuestion struct {
 type OwnSummary struct {
 	TeamFinding
 	TeamCount      int
-	HardestOrdinal int // en zor sorunun etaptaki sırası
-	HardestCorrect int // onu bilen grup sayısı
+	FinishedAt     *time.Time // oyunun bitişi (sonuç kartındaki tarih)
+	HardestOrdinal int        // en zor sorunun etaptaki sırası
+	HardestCorrect int        // onu bilen grup sayısı
 }
 
 // summaryCache biten oyunların özetini oturumun rev'iyle tutar: host görünümü her değiştirdiğinde
@@ -178,7 +180,7 @@ func (g *Game) fillFinal(r *repository.Repo, s *models.GameSession, v *PublicVie
 	}
 	for _, t := range sum.Teams {
 		if t.TeamID == req.TeamID {
-			v.OwnSummary = &OwnSummary{TeamFinding: t, TeamCount: sum.TeamCount}
+			v.OwnSummary = &OwnSummary{TeamFinding: t, TeamCount: sum.TeamCount, FinishedAt: s.EndedAt}
 			// Herkesin bildiği soru "en zor" diye övülmez.
 			v.OwnSummary.KnewHardest = t.KnewHardest && contains(sum.Views(), models.FinalHardest)
 			if sum.Hardest != nil {

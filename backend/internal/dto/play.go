@@ -109,12 +109,14 @@ type PlayState struct {
 // PlaySummary oyun bitince isteyen grubun kendi bulguları (PC §5.1). Soru yalnız sıra numarasıyla
 // anılır; en hızlı grup ve en uzun seri display'deki sürprizi bozmasın diye verilmez.
 type PlaySummary struct {
-	Rank          *int `json:"rank"` // oyunun genel sırası; çekilmiş grupta null
-	TeamCount     int  `json:"team_count"`
-	Correct       int  `json:"correct"`
-	Questions     int  `json:"questions"`
-	AvgMS         *int `json:"avg_ms"`
-	LongestStreak int  `json:"longest_streak"`
+	Rank          *int       `json:"rank"` // oyunun genel sırası; çekilmiş grupta null
+	TeamCount     int        `json:"team_count"`
+	Total         int        `json:"total"` // elenen grup sıralamada yoktur; puanı buradan gelir
+	Correct       int        `json:"correct"`
+	Questions     int        `json:"questions"`
+	AvgMS         *int       `json:"avg_ms"`
+	LongestStreak int        `json:"longest_streak"`
+	FinishedAt    *time.Time `json:"finished_at"`
 	// Hardest yalnız grup en zor soruyu bildiyse dolar.
 	Hardest *PlayHardest `json:"hardest"`
 }
@@ -168,7 +170,7 @@ func NewPlayState(in PlayInput) *PlayState {
 	st.Tie = newTie(v.Tie)
 
 	if o := v.OwnSummary; o != nil {
-		st.Summary = &PlaySummary{Rank: o.Rank, TeamCount: o.TeamCount, Correct: o.Correct, Questions: o.Questions, AvgMS: o.AvgMS, LongestStreak: o.LongestStreak}
+		st.Summary = &PlaySummary{Rank: o.Rank, TeamCount: o.TeamCount, Total: o.Total, FinishedAt: o.FinishedAt, Correct: o.Correct, Questions: o.Questions, AvgMS: o.AvgMS, LongestStreak: o.LongestStreak}
 		if o.KnewHardest {
 			st.Summary.Hardest = &PlayHardest{Ordinal: o.HardestOrdinal, Correct: o.HardestCorrect}
 		}

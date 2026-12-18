@@ -32,6 +32,7 @@ func fmtTime(t time.Time) string { return t.In(istanbul).Format("2006-01-02 15:0
 type ResultRow struct {
 	TeamID       uuid.UUID
 	Name         models.LocalizedText
+	Mark         TeamMark
 	Total        int
 	CorrectCount int
 	Tiebreak     int // eşitlik turu puanı (PC §6.6)
@@ -39,6 +40,11 @@ type ResultRow struct {
 	Status       string
 	JoinedAt     time.Time
 	WithdrawnAt  *time.Time
+}
+
+// TeamMark grubun pulu: renk, şekil ve dolgu (sonuç kartı).
+type TeamMark struct {
+	Color, Shape, Fill string
 }
 
 // StageResultExport bir etabın sonuçlarıdır; oturumu olmayan etapta Ranking boştur.
@@ -76,9 +82,12 @@ func gameResults(r *repository.Repo, gameID uuid.UUID) (*GameResults, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list teams: %w", err)
 	}
-	names := make(map[uuid.UUID]models.LocalizedText, len(teams))
+	byID := make(map[uuid.UUID]models.GameTeam, len(teams))
 	for _, t := range teams {
-		names[t.ID] = t.Name
+		byID[t.ID] = t
+	}
+	mark := func(id uuid.UUID) TeamMark {
+		return TeamMark{Color: byID[id].Color, Shape: byID[id].Shape, Fill: byID[id].Fill}
 	}
 	out := &GameResults{Game: c, Stages: make([]StageResultExport, 0, len(stages))}
 	for _, st := range stages {
@@ -123,11 +132,11 @@ func gameResults(r *repository.Repo, gameID uuid.UUID) (*GameResults, error) {
 		}
 		for _, rr := range Rank(in, nil).Ranking {
 			rank := rr.Rank
-			row.Ranking = append(row.Ranking, ResultRow{TeamID: rr.TeamID, Name: names[rr.TeamID], Total: rr.Total,
+			row.Ranking = append(row.Ranking, ResultRow{TeamID: rr.TeamID, Name: byID[rr.TeamID].Name, Mark: mark(rr.TeamID), Total: rr.Total,
 				CorrectCount: rr.Correct, Tiebreak: rr.Tiebreak, Rank: &rank, Status: models.StageTeamActive, JoinedAt: joined[rr.TeamID]})
 		}
 		for _, w := range withdrawn {
-			row.Ranking = append(row.Ranking, ResultRow{TeamID: w.TeamID, Name: names[w.TeamID], Total: totals[w.TeamID],
+			row.Ranking = append(row.Ranking, ResultRow{TeamID: w.TeamID, Name: byID[w.TeamID].Name, Mark: mark(w.TeamID), Total: totals[w.TeamID],
 				CorrectCount: correct[w.TeamID], Tiebreak: tiebreak[w.TeamID], Status: w.Status, JoinedAt: w.CreatedAt, WithdrawnAt: w.WithdrawnAt})
 		}
 		out.Stages = append(out.Stages, row)
