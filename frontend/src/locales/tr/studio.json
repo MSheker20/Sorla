@@ -379,7 +379,10 @@
     "correct": "Doğru / soru",
     "avg_time": "Ort. süre (sn)",
     "longest": "En uzun seri",
-    "knew_hardest": "En zor soruyu bildi"
+    "knew_hardest": "En zor soruyu bildi",
+    "game_card": "Oyun kartını indir",
+    "team_card": "Kart",
+    "team_card_named": "{{name}} grup kartını indir"
   },
   "results": {
     "downloads": "İndirmeler",

@@ -1,9 +1,10 @@
 import type { JSX, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { GameSummary, QuestionFinding } from '@/api/types'
+import type { GameSummary, QuestionFinding, TeamFinding } from '@/api/types'
 import { RichText } from '@/components/RichText'
 
+import { DownloadButton } from './DownloadButton'
 import { resolveText } from './studioLogic'
 import { headingCls } from './ui'
 
@@ -15,10 +16,11 @@ interface Props {
   prefer: readonly string[]
   /** Çok etaplı oyunda etap adı; tek etapta null. */
   stageTitle: ((id: string) => string) | null
+  onTeamCard: (team: TeamFinding) => Promise<void>
 }
 
 /** Bitmiş oyunun özeti: oyun bulguları ve grup grup kısa tablo (PC §8.12). */
-export function GameSummaryPanel({ summary: s, prefer, stageTitle }: Props): JSX.Element {
+export function GameSummaryPanel({ summary: s, prefer, stageTitle, onTeamCard }: Props): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const seconds = (ms: number): string => new Intl.NumberFormat(i18n.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(ms / 1000)
   const nameOf = (id: string): string => resolveText(s.teams.find((x) => x.team_id === id)?.name ?? {}, prefer) || t('results.unnamed')
@@ -90,6 +92,9 @@ export function GameSummaryPanel({ summary: s, prefer, stageTitle }: Props): JSX
                   {label}
                 </th>
               ))}
+              <th scope="col" className="px-2 py-2 sm:px-3 text-right font-bold">
+                {t('summary.team_card')}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -104,6 +109,9 @@ export function GameSummaryPanel({ summary: s, prefer, stageTitle }: Props): JSX
                 <td className="px-2 py-2 sm:px-3 text-right font-mono tabular-nums">{`${String(r.correct)}/${String(r.questions)}`}</td>
                 <td className="px-2 py-2 sm:px-3 text-right font-mono tabular-nums">{r.avg_ms === null ? '–' : seconds(r.avg_ms)}</td>
                 <td className="px-2 py-2 sm:px-3 text-right font-mono tabular-nums">{r.longest_streak}</td>
+                <td className="px-2 py-2 sm:px-3 text-right">
+                  <DownloadButton label={t('summary.team_card')} ariaLabel={t('summary.team_card_named', { name: nameOf(r.team_id) })} action={() => onTeamCard(r)} />
+                </td>
               </tr>
             ))}
           </tbody>

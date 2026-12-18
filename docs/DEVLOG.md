@@ -6,13 +6,20 @@
 
 ---
 
+## 2026-12-19 — Oyun özeti, 4. parça: sonuç kartı (2026.12.8)
+
+**Yapılanlar:** `features/share`: kart içeriği (`cardSpec`), metin sığdırma (`fitText`), tuval çizimi (`renderCard`), paylaş ya da indir (`shareCard`). Telefonda "Kartı paylaş", stüdyoda oyun ve grup kartı indirme. `/games/:id/summary` yanıtına ad, tema ve grup pulu; play özetine toplam puan ve bitiş zamanı eklendi.
+**Planda yazmayan seçimler:** telefonda kart düğmeye basılmadan çizilir (Safari paylaşma menüsünü yalnız dokunuşun hemen ardından açar); ilk üçe eşitlikle üçten çok grup girerse kart üçünü gösterir, kalanını sayıyla yazar. Grup logosu kartta yoktur, pul vardır.
+**Doğrulama:** Go testleri `-race` ile, Vitest, Playwright; gerçek oyundan açık ve koyu temada, Türkçe ve çok uzun adlarla kart görüntüleri.
+**Açık konular:** gerçek iPhone ve Android'de paylaşma menüsü (5. parça).
+
 ## 2026-12-19 — Oyun özeti, 3. parça: canlı ekranlar (2026.12.8)
 
 **Kararlar (kullanıcı):** merak payı (önce ödülün adı, sonra sonuç), "Şimşek" ve "Durdurulamayanlar" adları, en çok seçilen yanlış şık ayrı bir an. Utandıran bulgu yok; podyumdan önce özet yok.
 **Yapılanlar:** migration 0015 (`game_sessions.final_view`), host eylemi `set_final_view`, özetin Host/Display/Play durumundaki payı (PC §5.1), display bulgu ekranları (`FinalFinding`), host özeti (`FinalPanel`, mevcut kumanda çubuğuyla), telefonda `TeamSummary`.
 **Planda yazmayan seçimler:** yanlış şık anı ayrı görünüm değil, en zor soru ekranının son adımıdır; telefona ödül sahipleri gönderilmez (sürpriz bozulmasın); oyun bitince host durumu `session: null` yerine biten son oturumu döner. Özet oturumun `rev`'iyle bellekte tutulur: her görünüm değişiminde bir kez hesaplanır.
 **Doğrulama:** Go testleri `-race` ile, Vitest, Playwright; 1080p'de altı uzun şıkta kırpılma yok. Yük testi 100 grupla (yerel): cevap p95 89 ms; oyun sonunda herkesin durumu çekmesi en çok 152 ms. `test/load` artık oyunu bitirip özeti de açar.
-**Açık konular:** 4. parça (sonuç kartı) ve 5. parça (yayın denemesi).
+**Açık konular:** 5. parça (yayın denemesi).
 
 ## 2026-12-19 — Oyun özeti, 2. parça: stüdyo (2026.12.8)
 

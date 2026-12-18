@@ -114,6 +114,8 @@ export interface PlayAnswer {
 export interface PlaySummary {
   rank: number | null
   team_count: number
+  total: number
+  finished_at: Timestamp | null
   correct: number
   questions: number
   avg_ms: number | null
@@ -981,6 +983,9 @@ export interface QuestionFinding {
 export interface TeamFinding {
   team_id: Uuid
   name: LocalizedText
+  color: string
+  shape: string
+  fill: string
   rank: number | null
   total: number
   correct: number
@@ -1003,6 +1008,13 @@ export interface GameSummary {
   /** Display'de gösterilebilecek bulgular, gösterim sırasıyla. */
   views: FinalView[]
   teams: TeamFinding[]
+}
+
+/** GET /games/:id/summary; ad ve tema sonuç kartı içindir. */
+export interface GameSummaryResponse {
+  summary: GameSummary | null
+  title: LocalizedText
+  theme: Theme | null
 }
 
 // ---- Medya ve tema (PC §8.6, §8.7) ----

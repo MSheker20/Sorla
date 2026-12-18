@@ -74,5 +74,25 @@
     "dialog_title": "What's new: {{name}}",
     "see_all": "All release notes",
     "close": "Got it"
+  },
+  "card": {
+    "points": "Points",
+    "correct": "Correct",
+    "streak": "Longest streak",
+    "rank": "{{rank}} / {{total}}",
+    "points_value_one": "{{count}} point",
+    "points_value_other": "{{count}} points",
+    "praise_one": "The only team to get the toughest question",
+    "praise_other": "One of {{count}} teams to get the toughest question",
+    "teams_one": "{{count}} team",
+    "teams_other": "{{count}} teams",
+    "more_one": "+{{count}} more tied",
+    "more_other": "+{{count}} more tied",
+    "hardest": "Toughest: question {{n}}",
+    "hardest_stage": "Toughest: stage {{stage}}, question {{n}}",
+    "share": "Share card",
+    "download": "Download card",
+    "hint": "Get your card now: this screen closes 24 hours after the game.",
+    "failed": "The result card could not be created."
   }
 }

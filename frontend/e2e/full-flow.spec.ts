@@ -173,6 +173,10 @@ test('hazır gruplar: stüdyoda kurulum, 2 etaplı plan, baştan sona oyun', asy
     await expect(p1.getByTestId('team-summary')).toContainText('5/5')
     await expect(p3.getByTestId('team-summary')).toContainText('0/3')
     await expect(p1.getByText(/Quokka riddle/)).toHaveCount(0)
+    // Sonuç kartı tarayıcıda çizilir; masaüstü tarayıcıda iner (telefonda paylaşma menüsü).
+    const download = p1.waitForEvent('download')
+    await p1.getByRole('button', { name: 'Download card' }).click()
+    expect((await download).suggestedFilename()).toMatch(/^sorla-.+\.png$/)
 
     // Yönetici ucundan: oyun sonuçları iki etap ve dört grup içerir.
     const token = await adminToken(host.request)

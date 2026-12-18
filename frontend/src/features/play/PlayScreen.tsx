@@ -7,6 +7,9 @@ import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { LiveAnnouncer } from '@/components/LiveAnnouncer'
 import { TeamBadge } from '@/components/team/TeamBadge'
 import { TeamMark } from '@/components/team/TeamMark'
+import { playCard } from '@/features/share/cardSpec'
+import { ShareCardButton } from '@/features/share/ShareCardButton'
+import { currentLanguage } from '@/i18n'
 import { themeLogoUrl } from '@/lib/theme'
 
 import { QUESTION_STATUSES, usePlayAnnouncement } from './announce'
@@ -77,7 +80,8 @@ function PlayAnnouncer({ state, receivedAt }: { state: PlayState; receivedAt: nu
 
 /** Oturum durumuna göre play ekranı (DESIGN §5.3). Saf görünüm: veri `usePlayState` ile üst bileşenden gelir. */
 export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX.Element {
-  const { t } = useTranslation('play')
+  const { t, i18n } = useTranslation('play')
+  const { t: tc } = useTranslation('common')
   const session = state.session
   const status = session?.status ?? null
   const total = findOwnRow(state)?.total
@@ -87,6 +91,8 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
   // Eşitlik turunda eşit kümede olmayan grup izler (PC §4.7); sunucu zaten cevabı reddeder.
   const tie = state.tie
   const watching = tie !== undefined && !tie.team_ids.includes(state.team.id)
+
+  const card = status === 'finished' ? playCard(tc, currentLanguage(i18n), state) : null
 
   let body: JSX.Element
   if (session === null || status === null) {
@@ -138,6 +144,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
         <RankCard state={state} />
         <StandingsList state={state} />
         {state.summary !== undefined && <TeamSummary state={state} summary={state.summary} />}
+        {card !== null && <ShareCardButton spec={card} theme={state.theme} />}
         {isFinalStage && <LeaveButton />}
       </>
     )

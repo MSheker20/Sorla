@@ -3,8 +3,9 @@ import { useId, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
-import { isApiError } from '@/api/client'
-import type { GameListItem, Locale } from '@/api/types'
+import { isApiError, saveBlob } from '@/api/client'
+import type { GameListItem, GameSummary, Locale, TeamFinding } from '@/api/types'
+import { gameCard, studioTeamCard, type CardSpec } from '@/features/share/cardSpec'
 
 import { ConfirmInline } from './ConfirmInline'
 import { DownloadButton } from './DownloadButton'
@@ -183,6 +184,7 @@ function GameRow({ game: g, quiz, expanded, onToggle }: { game: GameListItem; qu
 
 function GameDetails({ game: g, quiz }: { game: GameListItem; quiz: GamesOwner }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
+  const { t: tc } = useTranslation('common')
   const qc = useQueryClient()
   const prefer = [i18n.language, quiz.default_locale]
   const results = useQuery({ queryKey: studioKeys.results(g.id), queryFn: () => getResults(g.id), retry: false })
@@ -199,12 +201,29 @@ function GameDetails({ game: g, quiz }: { game: GameListItem; quiz: GamesOwner }
     const s = results.data?.stages.find((x) => x.stage_id === id)
     return s === undefined ? t('games.unknown_stage') : resolveText(s.title, prefer) || t('games.untitled_stage')
   }
+  const sum = summary.data?.summary ?? null
+  const multiStage = (results.data?.stages.length ?? 0) > 1
+  const cardInput = (s: GameSummary) => ({
+    title: resolveText(summary.data?.title ?? {}, prefer),
+    finishedAt: g.finished_at,
+    summary: s,
+    nameOf: (r: TeamFinding) => resolveText(r.name, prefer) || t('results.unnamed'),
+  })
+  // Stüdyo bilgisayardadır: kart paylaşılmaz, iner.
+  const saveCard = async (spec: CardSpec): Promise<void> => {
+    const { renderCard } = await import('@/features/share/renderCard')
+    const file = await renderCard(spec, summary.data?.theme)
+    saveBlob(file, file.name)
+  }
   const ranked = (results.data?.stages ?? []).filter((s) => s.ranking.length > 0)
 
   return (
     <div className="flex flex-col gap-5 border-t-(length:--bw-1) border-line pt-4">
       <div className="flex flex-wrap items-start gap-3" role="group" aria-label={t('results.downloads')}>
         <DownloadButton label={t('results.download_xlsx')} action={() => downloadResults(g.id, i18n.language)} />
+        {sum !== null && results.isSuccess && (
+          <DownloadButton label={t('summary.game_card')} action={() => saveCard(gameCard(tc, i18n.language, { ...cardInput(sum), multiStage }))} />
+        )}
       </div>
 
       {(results.isPending || sessions.isPending) && (
@@ -218,8 +237,8 @@ function GameDetails({ game: g, quiz }: { game: GameListItem; quiz: GamesOwner }
         </p>
       )}
       {summary.isError && <ErrorAlert error={summary.error} />}
-      {summary.isSuccess && summary.data !== null && (
-        <GameSummaryPanel summary={summary.data} prefer={prefer} stageTitle={(results.data?.stages.length ?? 0) > 1 ? stageTitle : null} />
+      {sum !== null && (
+        <GameSummaryPanel summary={sum} prefer={prefer} stageTitle={multiStage ? stageTitle : null} onTeamCard={(r) => saveCard(studioTeamCard(tc, i18n.language, cardInput(sum), r))} />
       )}
       {results.isSuccess && ranked.length === 0 && <p className={helpCls}>{t('results.empty')}</p>}
       {ranked.map((s) => {

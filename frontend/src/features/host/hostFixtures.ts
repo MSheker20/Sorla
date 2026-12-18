@@ -98,7 +98,7 @@ export function makeGameOverview(over: Partial<HostGameOverview> = {}): HostGame
 
 export function makeSummary(over: Partial<GameSummary> = {}): GameSummary {
   const finding = (n: number) => ({
-    team_id: `team-id-${String(n)}`, name: { tr: `Grup ${String(n)}`, en: `Team ${String(n)}` }, rank: n, total: 10, correct: 1, questions: 2,
+    color: `g${String(n)}`, shape: 'circle', fill: 'solid', team_id: `team-id-${String(n)}`, name: { tr: `Grup ${String(n)}`, en: `Team ${String(n)}` }, rank: n, total: 10, correct: 1, questions: 2,
     avg_ms: 2100, longest_streak: 2, knew_hardest: n === 1, status: 'active',
   })
   return {

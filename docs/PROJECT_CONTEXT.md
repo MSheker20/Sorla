@@ -1304,7 +1304,7 @@ Kod girişinde büyük/küçük harf ve boşluk/tire yok sayılır (`ab12-cd34` 
   "available_locales": ["tr","en"], "theme": {...}
 }
 ```
-Oyun bitince (son etap `finished`) grubun kendi bulguları eklenir: `summary: {rank, team_count, correct, questions, avg_ms, longest_streak, hardest: {ordinal, correct} | null}`; `hardest` yalnız grup en zor soruyu bildiyse ve o soruyu herkes bilmediyse doludur (`correct` = bilen grup sayısı).
+Oyun bitince (son etap `finished`) grubun kendi bulguları eklenir: `summary: {rank, team_count, total, finished_at, correct, questions, avg_ms, longest_streak, hardest: {ordinal, correct} | null}`; `hardest` yalnız grup en zor soruyu bildiyse ve o soruyu herkes bilmediyse doludur (`correct` = bilen grup sayısı).
 PlayState'te ses URL'si yoktur (S25). `lang` yalnızca oyun/etap/grup adlarının çözümü içindir; verilmezse oturumun `content_locale`'ı kullanılır. `can_answer` sunucunun o andaki kararıdır (durum + mod + grubun cevabı yok); geri sayım sıfıra inince istemci düğmeleri de kilitler, ama kesin karar POST yanıtındadır.
 
 ### 8.11 Display
@@ -1325,12 +1325,13 @@ Oyun bitince (son etap `finished`) `final_view` ve podyum dışında ekrandaki b
 | Yöntem | Yol | Rol | Yanıt |
 |---|---|---|---|
 | GET | `/games/:id/results` | admin | `{stages: [{stage_id, title, status, ranking: [{team_id, name, total, correct_count, tiebreak_points, rank, status}], tie_resolution}]}` |
-| GET | `/games/:id/summary` | admin | `{summary: null \| {team_count, correct, possible, hardest, easiest, fastest: {team_id, avg_ms}, streak: {team_ids, length}, teams: [{team_id, name, rank, total, correct, questions, avg_ms, longest_streak, knew_hardest, status}], views}}` (aşağıda) |
+| GET | `/games/:id/summary` | admin | `{summary: null \| {team_count, correct, possible, hardest, easiest, fastest: {team_id, avg_ms}, streak: {team_ids, length}, teams: [{team_id, name, color, shape, fill, rank, total, correct, questions, avg_ms, longest_streak, knew_hardest, status}], views}, title, theme}` (aşağıda) |
 | GET | `/games/:id/results.xlsx?lang=tr\|en` | admin | tek Excel dosyası, dört sayfa (aşağıda); `lang` yoksa oyunun varsayılan dili |
 | GET | `/quizzes/:id/backup.zip` | admin | quiz yedeği; medya 92 MiB'ı aşarsa 413 `backup_too_large` |
 | POST | `/quizzes/restore` | admin | `multipart/form-data`, alan `file` (`.zip`, ≤ 100 MiB) → 201 `{quiz_id, missing_media, missing_theme}`; 422 `backup_invalid`, 422 `backup_version`, 413 `backup_too_large`/`body_too_large`, medya hataları §8.6 |
 
 - `/results` JSON: etabın kesinleşmiş ya da açık en son oturumundan hesaplanır, oturumu yoksa `ranking` boştur; `title` ve `name` çok dillidir, `rank` çekilmişte null'dır.
+- **Sonuç kartı** (1080×1080 PNG) tarayıcıda çizilir (`frontend/src/features/share`); sunucuya yüklenmez, bağlantısı yoktur (S22). `title`, `theme` ve grup pulu (`color`, `shape`, `fill`) bunun içindir. Kartta soru metni olmaz, yalnız numarası.
 - **Oyun özeti** (`/summary`) her istekte hesaplanır, saklanmaz; son etap tamamlanmadan `null`'dır ve bütün etapları kapsar.
   - Yalnız açılmış normal sorular sayılır: iptal edilmiş/atlanmış soru, eşitlik turu sorusu, iptal edilmiş cevap ve iptal edilmiş oturum girmez. "Doğru" kuralı sonuç dosyasıyla aynıdır (değer tahmininde puan alan cevap).
   - Bir soruda **cevap hakkı**, soru kapanırken etapta olan gruptadır: çekilen grubun sonraki, geç katılanın önceki soruları sayılmaz. `possible` ve `questions` bu haklardan toplanır.

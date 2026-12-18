@@ -9,7 +9,7 @@ import type {
   Game,
   GameListItem,
   GameResults,
-  GameSummary,
+  GameSummaryResponse,
   HostSessionCreated,
   HostSessionInfo,
   ImportReport,
@@ -173,8 +173,8 @@ export function listSessions(gameId: string): Promise<SessionSummary[]> {
 }
 
 /** Son etap tamamlanmadıysa null. */
-export async function getSummary(gameId: string): Promise<GameSummary | null> {
-  return (await apiRequest<{ summary: GameSummary | null }>(`/games/${enc(gameId)}/summary`, { auth: 'admin' })).summary
+export function getSummary(gameId: string): Promise<GameSummaryResponse> {
+  return apiRequest<GameSummaryResponse>(`/games/${enc(gameId)}/summary`, { auth: 'admin' })
 }
 
 export function getResults(gameId: string): Promise<GameResults> {

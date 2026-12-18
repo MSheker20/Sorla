@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as client from '@/api/client'
 import { ApiError } from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
+import { renderCard } from '@/features/share/renderCard'
 
 import { ME, QUIZ_ID, makeQuestion, makeQuiz, makeTeam, mockApi, renderStudio, type Call } from './studioTestUtils'
 
@@ -12,6 +13,8 @@ vi.mock('@/api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/client')>()
   return { ...actual, apiRequest: vi.fn(), apiUpload: vi.fn(), apiDownload: vi.fn(), saveBlob: vi.fn() }
 })
+
+vi.mock('@/features/share/renderCard', () => ({ renderCard: vi.fn(() => Promise.resolve(new File([], 'k.png'))) }))
 
 const Q = `/quizzes/${QUIZ_ID}`
 
@@ -172,7 +175,7 @@ describe('oyun geçmişi ve sonuçlar', () => {
 
   const FINDING = { stage_id: 's1', stage_position: 0, correct_letters: 'A', correct_value: null, teams: 5, avg_ms: 2000, top_wrong: null }
   const TEAMS = ['Kartallar', 'Şahinler', 'Doğanlar', 'Atmacalar', 'İğneler'].map((n, i) => ({
-    team_id: `t${String(i + 1)}`, name: { tr: n }, rank: i === 4 ? null : i + 1, total: 0, correct: 2, questions: 3, avg_ms: i === 0 ? 1250 : null,
+    team_id: `t${String(i + 1)}`, name: { tr: n }, color: 'g1', shape: 'circle', fill: 'solid', rank: i === 4 ? null : i + 1, total: 0, correct: 2, questions: 3, avg_ms: i === 0 ? 1250 : null,
     longest_streak: 2, knew_hardest: i === 0, status: i === 4 ? 'withdrawn' : 'active',
   }))
   const SUMMARY = {
@@ -189,7 +192,7 @@ describe('oyun geçmişi ve sonuçlar', () => {
       [`GET ${Q}`]: () => makeQuiz(),
       [`GET ${Q}/games`]: () => [GAME],
       'GET /games/g1/results': () => ({ stages: [] }),
-      'GET /games/g1/summary': () => ({ summary }),
+      'GET /games/g1/summary': () => ({ summary, title: { tr: 'Oyun' }, theme: null }),
       'GET /games/g1/sessions': () => [],
     })
     renderStudio(`/studio/quizzes/${QUIZ_ID}/games`)
@@ -208,8 +211,13 @@ describe('oyun geçmişi ve sonuçlar', () => {
     expect(box.getByText('Doğru cevapta ortalama 1,3 sn')).toBeInTheDocument()
     expect(box.getByText('Kartallar, Şahinler, Doğanlar +1')).toBeInTheDocument()
     const rows = within(box.getByRole('table', { name: 'Grup grup özet' })).getAllByRole('row')
-    expect(rows[1]).toHaveTextContent('1KartallarEn zor soruyu bildi2/31,32')
-    expect(rows[5]).toHaveTextContent('–İğneler(çekildi)2/3–2')
+    expect(rows[1]).toHaveTextContent('1KartallarEn zor soruyu bildi2/31,32Kart')
+    expect(rows[5]).toHaveTextContent('–İğneler(çekildi)2/3–2Kart')
+    await userEvent.click(box.getByRole('button', { name: 'Kartallar grup kartını indir' }))
+    await waitFor(() => { expect(client.saveBlob).toHaveBeenCalledTimes(1); })
+    await userEvent.click(screen.getByRole('button', { name: 'Oyun kartını indir' }))
+    await waitFor(() => { expect(client.saveBlob).toHaveBeenCalledTimes(2); })
+    expect(vi.mocked(renderCard).mock.calls.map(([c]) => [c.kind, c.title])).toEqual([['team', 'Oyun'], ['game', 'Oyun']])
   })
 
   it('herkes her soruyu bildiyse en zor soru yazmaz; olmayan bulgular gizlenir', async () => {

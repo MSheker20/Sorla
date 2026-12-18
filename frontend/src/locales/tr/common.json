@@ -74,5 +74,25 @@
     "dialog_title": "Neler yeni: {{name}}",
     "see_all": "Tüm sürüm notları",
     "close": "Tamam"
+  },
+  "card": {
+    "points": "Puan",
+    "correct": "Doğru",
+    "streak": "En uzun seri",
+    "rank": "{{rank}}. / {{total}}",
+    "points_value_one": "{{count}} puan",
+    "points_value_other": "{{count}} puan",
+    "praise_one": "En zor soruyu bilen tek grup",
+    "praise_other": "En zor soruyu bilen {{count}} gruptan biri",
+    "teams_one": "{{count}} grup",
+    "teams_other": "{{count}} grup",
+    "more_one": "eşit sırada +{{count}} grup",
+    "more_other": "eşit sırada +{{count}} grup",
+    "hardest": "En zor soru: {{n}}. soru",
+    "hardest_stage": "En zor soru: {{stage}}. etap, {{n}}. soru",
+    "share": "Kartı paylaş",
+    "download": "Kartı indir",
+    "hint": "Kartı şimdi alın: bu ekran oyundan 24 saat sonra kapanır.",
+    "failed": "Sonuç kartı oluşturulamadı."
   }
 }
