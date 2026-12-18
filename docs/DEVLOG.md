@@ -6,12 +6,19 @@
 
 ---
 
+## 2026-12-19 — Küçük kontroller: büyük yedek, Excel, Firefox (2026.12.7)
+
+**Yapılanlar:** iki hata düzeltildi. (1) nginx gövde sınırını aşan yükleme HTML 413 döndürüyordu ve arayüz "beklenmeyen hata" yazıyordu; `fallbackCode` artık `body_too_large` verir. (2) Vite 4 KB'tan küçük Fredoka `latin-ext` dosyalarını CSS'e gömüyor, CSP `font-src 'self'` de bunları engelliyordu: ğ, ş, ı, İ yedek yazı tipiyle çiziliyordu. `assetsInlineLimit` woff2'yi dosya olarak bırakır; CSP gevşetilmedi.
+**Doğrulama (üretim kopyasında, yerelde):** 91 MB quiz yedeği indirildi ve başka hesaba geri yüklendi. Sonuç, soru ve grup dosyaları Microsoft Excel'de uyarısız açıldı; Excel'de doldurulan iki şablon geri alındı. Playwright Firefox 159: vurgu, geri al, yazı tipi yükleme, özel yazı tipi, yansıtma, katılım ve cevap. Safari ⌘Z: sistem WebKit'inde gerçek tuş olaylarıyla hata çıkmadı, kod değişmedi.
+**Açık konular:** Safari uygulamasının kendisi ve iOS denenmedi. `izleme` (kesinti ve başarısız yedek uyarısı) ertelendi.
+
 ## 2026-12-18 — Yedek: sunucu dışı kopya ve otomatik geri yükleme denemesi
 
 **Kararlar (kullanıcı):** sunucu dışı hedef Cloudflare R2.
 **Yapılanlar:** `backup.sh` yarım dosya bırakmaz (`.part`), her yedeği `verify-backup.sh` ile geçici PostgreSQL'e geri yükleyip medyayı denetler, `rclone crypt` ile şifreli kopyalar ve geri okuyup karşılaştırır. Uzakta `daily` 30 gün durur. Doğrulama hatası kopyayı engellemez ama eski uzak yedekler silinmez. `deploy.sh` yalnız yerel yedek alır (R2 kesintisi dağıtımı durdurmasın).
 **Doğrulama:** yerelde, R2 yerine `rclone serve s3` ile: tam akış, bozuk dump, eksik medya, kapalı veritabanı, uzaktan geri alma, eski kopyaların silinmesi. Gerçek R2'de deneme verisiyle: yükleme, geri okuma, indirip geri yükleme, silme.
-**Açık konular:** canlı sunucuda denenmedi; orada `rclone.conf` ve cron kontrolü; başarısız yedeği haber veren uyarı yok (izleme adımı).
+**Canlı (2026-12-18):** `rclone.conf` kuruldu, elle yedek başarılı; R2 kopyası indirilip geri yüklendi, satır sayıları canlıyla aynı.
+**Açık konular:** başarısız yedeği haber veren uyarı yok (izleme adımı).
 
 ## 2026-12-18 — Editörde canlı vurgu ve yazı tipi (2026.12.6)
 

@@ -14,6 +14,10 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
+    build: {
+      // CSP `font-src 'self'` gömülü (data:) yazı tipini engeller; küçük woff2'ler de dosya kalır.
+      assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
+    },
     server: {
       proxy: {
         '/api': { target, changeOrigin: true },

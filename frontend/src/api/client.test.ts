@@ -45,6 +45,11 @@ describe('decodeEnvelope', () => {
     })
   })
 
+  it('nginx HTML 413 yanıtı body_too_large olur', async () => {
+    const res = new Response('<html>413 Request Entity Too Large</html>', { status: 413 })
+    await expect(decodeEnvelope(res)).rejects.toMatchObject({ code: 'body_too_large', status: 413 })
+  })
+
   it('zarfsız 200 yanıtı unknown olur', async () => {
     await expect(decodeEnvelope(jsonResponse({ foo: 1 }))).rejects.toMatchObject({ code: 'unknown' })
   })

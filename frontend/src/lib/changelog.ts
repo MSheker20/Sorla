@@ -17,6 +17,21 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.7',
+    codename: 'Cetvel',
+    date: '2026-12-19',
+    items: {
+      tr: [
+        'Fredoka yazı tipinde ğ, ş, ı ve İ harfleri artık diğer harflerle aynı görünür.',
+        'Sınırı aşan bir dosya yüklendiğinde artık “Beklenmeyen bir hata oluştu” yerine verinin çok büyük olduğu yazar.',
+      ],
+      en: [
+        'In the Fredoka font, the Turkish letters ğ, ş, ı and İ now match the rest of the text.',
+        'Uploading a file over the limit now says the data is too large instead of “Something unexpected went wrong”.',
+      ],
+    },
+  },
+  {
     version: '2026.12.6',
     codename: 'Cetvel',
     date: '2026-12-18',
