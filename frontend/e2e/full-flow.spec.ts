@@ -141,12 +141,38 @@ test('hazır gruplar: stüdyoda kurulum, 2 etaplı plan, baştan sona oyun', asy
       await control(host, 'Show scoreboard')
       if (q < 2) await expect(host.getByRole('button', { name: 'Show next question', exact: true })).toBeVisible()
     }
+    // Oyun bitince yeni bilet verilmez: ekran bitişten önce açılır.
+    const display = await screen()
+    const ticket = (await (await host.request.post(`${API}/host/display-tickets`, { headers: bearer(await sessionToken(host, 'host')), data: {} })).json()) as {
+      data: { display_url: string }
+    }
+    const displayUrl = new URL(ticket.data.display_url)
+    await display.goto(`${displayUrl.pathname}${displayUrl.hash}`)
+    await display.getByRole('button', { name: 'Start', exact: true }).click()
     await control(host, 'End stage')
     await expect(host.getByRole('heading', { name: 'Stage results' })).toBeVisible()
     await control(host, 'Finalize stage')
     await control(host, 'Finalize')
-    await expect(host.getByRole('listitem').filter({ hasText: 'Final' })).toContainText('Completed')
+    await expect(host.getByRole('heading', { name: 'Game over' })).toBeVisible()
     await expect(p1.getByText('Competition complete')).toBeVisible()
+
+    // 8) Oyun özeti: bulgular host'un düğmesiyle display'de sırayla açılır, sonra podyuma dönülür.
+    await expect(display.getByTestId('podium')).toBeVisible()
+    await control(host, 'Show summary')
+    await expect(display.getByRole('heading', { name: 'Toughest question' })).toBeVisible()
+    await expect(display.getByTestId('final-finding').getByText(/Quokka riddle/)).toBeVisible()
+    await control(host, 'Next finding')
+    await expect(display.getByRole('heading', { name: 'Lightning' })).toBeVisible()
+    await control(host, 'Next finding')
+    await expect(display.getByRole('heading', { name: 'Unstoppable' })).toBeVisible()
+    await expect(display.getByText('5 correct in a row')).toBeVisible()
+    await control(host, 'Back to podium')
+    await expect(display.getByTestId('podium')).toBeVisible()
+    // Telefon: kendi bulguları; soru metni yok. İlk etapta elenen grup da özetini görür.
+    await expect(p1.getByTestId('team-summary')).toContainText('toughest question')
+    await expect(p1.getByTestId('team-summary')).toContainText('5/5')
+    await expect(p3.getByTestId('team-summary')).toContainText('0/3')
+    await expect(p1.getByText(/Quokka riddle/)).toHaveCount(0)
 
     // Yönetici ucundan: oyun sonuçları iki etap ve dört grup içerir.
     const token = await adminToken(host.request)

@@ -17,7 +17,7 @@ import { ceilSeconds, stageOf } from './derive'
 const TICK_MS = 250
 
 interface Memory {
-  /** `durum|sq_id`: değişince durum duyurusu çıkar. İlk çizimde null (açılışta sessiz). */
+  /** `durum|sq_id|final görünümü`: değişince durum duyurusu çıkar. İlk çizimde null (açılışta sessiz). */
   key: string | null
   status: string | null
   seconds: number | null
@@ -46,6 +46,19 @@ function withContent(message: string, text: string, contentLang: string, uiLang:
       {message.slice(at + CONTENT_MARK.length)}
     </>
   )
+}
+
+/** Ekrandaki özet bulgusu: ödülün adı ve kime/neye ait olduğu. */
+function findingMessage(t: TFunction<'display'>, uiLang: string, state: DisplayState): ReactNode {
+  const view = state.final_view
+  const f = state.summary
+  if (view === undefined || view === 'podium' || f === undefined) return ''
+  const title = t(`final.${view}.title`)
+  if (f.question !== undefined) {
+    const detail = t('final.hardest.detail', { count: f.question.correct, total: f.question.teams })
+    return withContent(`${title}: ${CONTENT_MARK} ${detail}`, plainText(f.question.text.text), f.question.text.locale, uiLang)
+  }
+  return `${title}: ${(f.teams ?? []).map((team) => team.name.text).join(', ')}`
 }
 
 /** Durum geçişi için duyuru metni; duyurulmayacak geçişte boş. */
@@ -87,6 +100,7 @@ function statusMessage(
     case 'stage_results':
       return t('board.stage_results')
     case 'finished':
+      if (state.summary !== undefined) return findingMessage(t, uiLang, state)
       return stageOf(state)?.isLast === true ? t('podium.over') : t('board.finished')
     case 'lobby':
       return t('announce.lobby')
@@ -110,7 +124,7 @@ export function DisplayAnnouncer({ state, receivedAt }: { state: DisplayState; r
   const sqId = state.question?.sq_id ?? ''
   const ticking = useCountdown(status === 'answering' ? (session?.remaining_ms ?? null) : null, receivedAt, TICK_MS)
   const seconds = ticking === null ? null : ceilSeconds(ticking)
-  const key = `${status ?? ''}|${sqId}`
+  const key = `${status ?? ''}|${sqId}|${state.final_view ?? ''}`
 
   const [memory, setMemory] = useState<Memory>(INITIAL)
 

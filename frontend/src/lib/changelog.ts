@@ -23,10 +23,14 @@ export const RELEASES: readonly Release[] = [
     items: {
       tr: [
         'Oyun geçmişinde bitmiş oyunlar için “Özet”: en zor ve en kolay soru, genel başarı, en hızlı grup, en uzun doğru serisi ve grup grup istatistikler.',
+        'Oyun bitince yönetici “Özeti göster” ile ekranda sırayla en zor soruyu (kaç grup hangi şıkkı seçti), en hızlı grubu (“Şimşek”) ve en uzun doğru serisini (“Durdurulamayanlar”) açabilir.',
+        'Oyun bitince telefonda grubun kendi özeti: doğru sayısı, ortalama süre, en uzun seri ve en zor soruyu bildiyse kutlama.',
         'Oyun geçmişinde etap numaraları artık 0 yerine 1’den başlar.',
       ],
       en: [
         'Game history now has a “Summary” for finished games: hardest and easiest question, overall success, fastest team, longest correct streak and stats for each team.',
+        'When a game ends, the host can press “Show summary” to reveal the toughest question (and how many teams picked each option), the fastest team (“Lightning”) and the longest correct streak (“Unstoppable”) on the screen, one by one.',
+        'When a game ends, phones show the team’s own summary: correct answers, average time, longest streak and a cheer if they got the toughest question.',
         'Stage numbers in game history now start at 1 instead of 0.',
       ],
     },

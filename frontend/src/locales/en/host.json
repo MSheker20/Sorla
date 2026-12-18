@@ -23,7 +23,8 @@
     "stage_results": "Stage results",
     "unknown": "Unknown state",
     "slide_shown": "Slide",
-    "tiebreak_badge": "Tiebreak round"
+    "tiebreak_badge": "Tiebreak round",
+    "finished": "Game over"
   },
   "controls": {
     "label": "Controls",
@@ -48,7 +49,10 @@
     "first_question": "Show first question",
     "next_question": "Next question",
     "close_short": "Lock",
-    "reveal_now": "Reveal without locking"
+    "reveal_now": "Reveal without locking",
+    "final_start": "Show summary",
+    "final_next": "Next finding",
+    "final_podium": "Back to podium"
   },
   "reasons": {
     "offline": "Actions are unavailable while offline.",
@@ -384,7 +388,9 @@
     "tied_one": "{{count}} team tied",
     "tied_other": "{{count}} teams tied",
     "unsaved_one": "{{count}} answer not saved",
-    "unsaved_other": "{{count}} answers not saved"
+    "unsaved_other": "{{count}} answers not saved",
+    "final_podium": "The podium is on screen",
+    "final_finding": "The finding is on screen"
   },
   "next": {
     "label": "Up next",
@@ -438,5 +444,20 @@
     "move": "Moves between teams",
     "delete": "Deletes the answer of the selected team",
     "close": "Closes the open window"
+  },
+  "final": {
+    "title": "Game summary",
+    "empty": "This game has no findings to show on the screen.",
+    "on_screen": "On screen",
+    "podium": "Podium",
+    "hardest": "Toughest question",
+    "fastest": "Lightning: fastest team",
+    "streak": "Unstoppable: longest correct streak",
+    "hardest_detail": "{{n}} of {{total}} teams got it",
+    "top_wrong_one": "most tempting wrong option {{option}} ({{count}} team)",
+    "top_wrong_other": "most tempting wrong option {{option}} ({{count}} teams)",
+    "fastest_detail": "{{time}} s on average when correct",
+    "streak_detail_one": "{{count}} correct in a row",
+    "streak_detail_other": "{{count}} correct in a row"
   }
 }

@@ -23,7 +23,8 @@
     "stage_results": "Etap sonucu",
     "unknown": "Bilinmeyen durum",
     "slide_shown": "Ara slayt",
-    "tiebreak_badge": "Eşitlik turu"
+    "tiebreak_badge": "Eşitlik turu",
+    "finished": "Oyun bitti"
   },
   "controls": {
     "label": "Kumanda",
@@ -48,7 +49,10 @@
     "first_question": "İlk soruyu göster",
     "next_question": "Sonraki soru",
     "close_short": "Kilitle",
-    "reveal_now": "Kilitlemeden cevabı aç"
+    "reveal_now": "Kilitlemeden cevabı aç",
+    "final_start": "Özeti göster",
+    "final_next": "Sonraki bulgu",
+    "final_podium": "Podyuma dön"
   },
   "reasons": {
     "offline": "Bağlantı yokken işlem yapılamaz.",
@@ -384,7 +388,9 @@
     "tied_one": "{{count}} grup eşit",
     "tied_other": "{{count}} grup eşit",
     "unsaved_one": "{{count}} cevap kaydedilmedi",
-    "unsaved_other": "{{count}} cevap kaydedilmedi"
+    "unsaved_other": "{{count}} cevap kaydedilmedi",
+    "final_podium": "Ekranda podyum var",
+    "final_finding": "Bulgu ekranda"
   },
   "next": {
     "label": "Sırada",
@@ -438,5 +444,20 @@
     "move": "Grup değiştirir",
     "delete": "Seçili grubun cevabını siler",
     "close": "Açık pencereyi kapatır"
+  },
+  "final": {
+    "title": "Oyun özeti",
+    "empty": "Bu oyunda ekranda gösterilecek bulgu yok.",
+    "on_screen": "Ekranda",
+    "podium": "Podyum",
+    "hardest": "En zor soru",
+    "fastest": "Şimşek: en hızlı grup",
+    "streak": "Durdurulamayanlar: en uzun doğru serisi",
+    "hardest_detail": "{{total}} gruptan {{n}} grup bildi",
+    "top_wrong_one": "en çok yanıltan şık {{option}} ({{count}} grup)",
+    "top_wrong_other": "en çok yanıltan şık {{option}} ({{count}} grup)",
+    "fastest_detail": "Doğru cevaplarında ortalama {{time}} sn",
+    "streak_detail_one": "Üst üste {{count}} doğru",
+    "streak_detail_other": "Üst üste {{count}} doğru"
   }
 }

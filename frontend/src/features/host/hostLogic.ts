@@ -1,5 +1,5 @@
 import { hostContentLocales } from '@/lib/contentLocale'
-import type { HostOption, HostQuestion, HostState, HostTeam, LocalizedText, QuestionKind, StageTeam, Text } from '@/api/types'
+import type { FinalView, HostOption, HostQuestion, HostState, HostTeam, LocalizedText, QuestionKind, StageTeam, Text } from '@/api/types'
 
 /** Host'un tetikleyebildiği durum geçişleri (PC §4.3). Parametreli yardımcı eylemler (add_time vb.) ayrıdır. */
 export type ControlId =
@@ -18,6 +18,7 @@ export type ControlId =
   | 'reopen'
   | 'abort'
   | 'start_tiebreak'
+  | 'set_final_view'
 
 export interface ControlSpec {
   id: ControlId
@@ -70,9 +71,17 @@ export function availableControls(state: HostState): ControlSpec[] {
         ? [c('start_tiebreak', true), c('finalize'), ...reopen, c('abort')]
         : [c('finalize', true), ...reopen, c('abort')]
     }
+    case 'finished':
+      return (state.summary?.views.length ?? 0) > 0 ? [c('set_final_view', true)] : []
     default:
       return []
   }
+}
+
+/** Oyun bitince sıradaki display görünümü: podyum → bulgular → yine podyum. */
+export function nextFinalView(state: HostState): FinalView {
+  const order: FinalView[] = ['podium', ...(state.summary?.views ?? [])]
+  return order[order.indexOf(state.session?.final_view ?? 'podium') + 1] ?? 'podium'
 }
 
 /** Geçerli soru eşitlik turu sorusu mu (PC §3.12). */
@@ -302,7 +311,7 @@ export function nextStageTeamIds(rows: StageTeam[], gameTeamIds: readonly string
   return [...keep, ...gameTeamIds.filter((id) => checked.has(id) && !known.has(id))]
 }
 
-const STATE_KEYS = ['lobby', 'question_shown', 'slide_shown', 'answering', 'paused', 'locked', 'revealed', 'scoreboard', 'stage_results'] as const
+const STATE_KEYS = ['lobby', 'question_shown', 'slide_shown', 'answering', 'paused', 'locked', 'revealed', 'scoreboard', 'stage_results', 'finished'] as const
 export type StateKey = (typeof STATE_KEYS)[number]
 
 /** Durum → `state.*` çeviri anahtarı. */

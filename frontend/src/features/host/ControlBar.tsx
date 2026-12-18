@@ -18,6 +18,7 @@ import {
   formatClock,
   isInteractiveTarget,
   MAX_EXTENSION_SEC,
+  nextFinalView,
   ownsLetterKeys,
   secondaryActions,
   shortcutFor,
@@ -61,7 +62,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
 
   const session = state.session
   const status = session?.status ?? ''
-  const step = `${status}:${state.question?.sq_id ?? ''}:${state.slide?.id ?? ''}`
+  const step = `${status}:${state.question?.sq_id ?? ''}:${state.slide?.id ?? ''}:${session?.final_view ?? ''}`
   const [seenStep, setSeenStep] = useState(step)
   const [settling, setSettling] = useState(false)
   if (seenStep !== step) {
@@ -98,6 +99,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
     if (session === null) return
     setConfirming(null)
     if (id === 'reopen') params.seconds = REOPEN_SECONDS
+    if (id === 'set_final_view') params.view = nextFinalView(state)
     if (id === 'finalize' && tieSlots !== null) params.tie_resolution = { advancing_team_ids: tieSelection ?? [] }
     void runner.runAction(session.id, id, session.version, params).then((ok) => {
       if (ok && id === 'skip') showNextAfterSkip()
@@ -182,7 +184,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
 
   if (session === null || primary === undefined) return null
 
-  const primaryLabel = primaryLabelOf(primary, status)
+  const primaryLabel = primaryLabelOf(primary, state)
   const keyOf = (a: SecondaryAction): string | undefined => (a.id === 'add_time' ? (a.seconds === 10 ? '+' : undefined) : CONTROL_KEYS[a.id])
   const overLimit = (a: SecondaryAction): boolean => a.id === 'add_time' && extension + (a.seconds ?? 0) > MAX_EXTENSION_SEC
 
@@ -197,6 +199,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
         : t('hint.connected', { count: state.teams.filter((tm) => tm.connected_devices > 0).length })
   } else if (status === 'answering') hint = waiting > 0 ? t('hint.waiting', { count: waiting }) : t('hint.all_answered')
   else if (status === 'stage_results') hint = primary === 'start_tiebreak' ? t('hint.tied', { count: state.results?.tie?.team_ids.length ?? 0 }) : t('hint.final')
+  else if (status === 'finished') hint = t((session.final_view ?? 'podium') === 'podium' ? 'hint.final_podium' : 'hint.final_finding')
   else if (status === 'question_shown' || status === 'paused' || status === 'locked' || status === 'revealed' || status === 'scoreboard' || status === 'slide_shown') {
     hint = t(`hint.${status}`)
   }

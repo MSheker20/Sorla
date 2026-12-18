@@ -110,6 +110,18 @@ export interface PlayAnswer {
   correct?: boolean
 }
 
+/** Oyun bitince grubun kendi bulguları; soru yalnız sıra numarasıyla anılır (PC §5.1). */
+export interface PlaySummary {
+  rank: number | null
+  team_count: number
+  correct: number
+  questions: number
+  avg_ms: number | null
+  longest_streak: number
+  /** Yalnız grup en zor soruyu bildiyse. */
+  hardest: { ordinal: number; correct: number } | null
+}
+
 export interface PlayState {
   server_now: Timestamp
   team: PlayTeam
@@ -123,6 +135,8 @@ export interface PlayState {
   scoreboard: ScoreRow[]
   /** Eşitlik sorusunda ve eşitlik bekleyen stage_results'ta (PC §5.1). */
   tie?: PublicTie
+  /** Yalnız oyun bitince. */
+  summary?: PlaySummary
   available_locales: Locale[]
   theme?: Theme
 }
@@ -285,7 +299,30 @@ export interface DisplayState {
   option_counts?: Record<string, number>
   /** Eşitlik sorusunda ve eşitlik bekleyen stage_results'ta (PC §5.1). */
   tie?: PublicTie
+  /** Yalnız oyun bitince: host'un seçtiği görünüm ve (podyum dışında) ekrandaki bulgu. */
+  final_view?: FinalView
+  summary?: DisplayFinding
   theme?: Theme
+}
+
+/** Oyun bitince display görünümü: podyum ya da özet bulgusu (PC §4.3 `set_final_view`). */
+export type FinalView = 'podium' | 'hardest' | 'fastest' | 'streak'
+
+export interface DisplayFindingQuestion {
+  text: Text
+  options: { label: string; text: Text; count: number; correct: boolean }[]
+  correct_value?: number
+  correct: number
+  teams: number
+  top_wrong: { option: string; count: number } | null
+}
+
+/** Ekrandaki bulgu: hardest'ta `question`, fastest/streak'te `teams`. */
+export interface DisplayFinding {
+  question?: DisplayFindingQuestion
+  teams?: { id: Uuid; name: Text; color: string; shape: string; fill: string }[]
+  avg_ms?: number
+  length?: number
 }
 
 // ---- Host ----
@@ -312,6 +349,8 @@ export interface HostSession {
   players_enabled: boolean
   /** Display'de büyütülen parça; eski fikstürler için isteğe bağlı. */
   zoom?: Zoom
+  /** Oyun bitince display görünümü; eski fikstürler için isteğe bağlı. */
+  final_view?: FinalView
   deadline_at: Timestamp | null
   remaining_ms: number | null
   host_connected: boolean
@@ -456,6 +495,8 @@ export interface HostState {
   teams: HostTeam[]
   option_counts: Record<string, number>
   results?: HostResults
+  /** Yalnız oyun bitince. */
+  summary?: GameSummary
   theme?: Theme
 }
 
@@ -959,6 +1000,8 @@ export interface GameSummary {
   easiest: QuestionFinding | null
   fastest: { team_id: Uuid; avg_ms: number } | null
   streak: { team_ids: Uuid[]; length: number } | null
+  /** Display'de gösterilebilecek bulgular, gösterim sırasıyla. */
+  views: FinalView[]
   teams: TeamFinding[]
 }
 

@@ -1,4 +1,4 @@
-import type { HostGameOverview, HostQuestion, HostState, HostTeam } from '@/api/types'
+import type { GameSummary, HostGameOverview, HostQuestion, HostState, HostTeam } from '@/api/types'
 
 export const GAME_ID = '11111111-1111-4111-8111-111111111111'
 
@@ -92,6 +92,24 @@ export function makeGameOverview(over: Partial<HostGameOverview> = {}): HostGame
     stages: [],
     teams: [],
     open_session_id: null,
+    ...over,
+  }
+}
+
+export function makeSummary(over: Partial<GameSummary> = {}): GameSummary {
+  const finding = (n: number) => ({
+    team_id: `team-id-${String(n)}`, name: { tr: `Grup ${String(n)}`, en: `Team ${String(n)}` }, rank: n, total: 10, correct: 1, questions: 2,
+    avg_ms: 2100, longest_streak: 2, knew_hardest: n === 1, status: 'active',
+  })
+  return {
+    team_count: 2, correct: 2, possible: 4, easiest: null, teams: [finding(1), finding(2)],
+    hardest: {
+      stage_id: 's1', stage_position: 0, ordinal: 2, text: { tr: 'Zor soru', en: 'Hard one' }, correct_letters: 'A', correct_value: null,
+      correct: 1, teams: 5, avg_ms: 2000, top_wrong: { option: 'C', count: 3 },
+    },
+    fastest: { team_id: 'team-id-1', avg_ms: 2140 },
+    streak: { team_ids: ['team-id-1', 'team-id-2'], length: 2 },
+    views: ['hardest', 'fastest', 'streak'],
     ...over,
   }
 }

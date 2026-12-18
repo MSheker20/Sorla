@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-19 — Oyun özeti, 3. parça: canlı ekranlar (2026.12.8)
+
+**Kararlar (kullanıcı):** merak payı (önce ödülün adı, sonra sonuç), "Şimşek" ve "Durdurulamayanlar" adları, en çok seçilen yanlış şık ayrı bir an. Utandıran bulgu yok; podyumdan önce özet yok.
+**Yapılanlar:** migration 0015 (`game_sessions.final_view`), host eylemi `set_final_view`, özetin Host/Display/Play durumundaki payı (PC §5.1), display bulgu ekranları (`FinalFinding`), host özeti (`FinalPanel`, mevcut kumanda çubuğuyla), telefonda `TeamSummary`.
+**Planda yazmayan seçimler:** yanlış şık anı ayrı görünüm değil, en zor soru ekranının son adımıdır; telefona ödül sahipleri gönderilmez (sürpriz bozulmasın); oyun bitince host durumu `session: null` yerine biten son oturumu döner. Özet oturumun `rev`'iyle bellekte tutulur: her görünüm değişiminde bir kez hesaplanır.
+**Doğrulama:** Go testleri `-race` ile, Vitest, Playwright; 1080p'de altı uzun şıkta kırpılma yok. Yük testi 100 grupla (yerel): cevap p95 89 ms; oyun sonunda herkesin durumu çekmesi en çok 152 ms. `test/load` artık oyunu bitirip özeti de açar.
+**Açık konular:** 4. parça (sonuç kartı) ve 5. parça (yayın denemesi).
+
 ## 2026-12-19 — Oyun özeti, 2. parça: stüdyo (2026.12.8)
 
 **Yapılanlar:** oyun geçmişinde bitmiş oyunun sonuç tablosunun üstünde "Özet" (`GameSummaryPanel`): oyun bulguları ve grup grup tablo. Herkesin bildiği soru "en zor" diye, 1 uzunluğundaki seri de "en uzun seri" diye gösterilmez. Etap başlıkları 0'dan değil 1'den numaralanır (eski hata).

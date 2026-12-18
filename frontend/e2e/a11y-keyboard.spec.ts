@@ -183,7 +183,7 @@ test('host akışı yalnızca klavyeyle tamamlanır', async ({ browser, request 
     }
     await expect(host.getByRole('button', { name: 'Finalize', exact: true })).toBeFocused()
     await host.keyboard.press('Enter')
-    await expect(host.getByRole('listitem').filter({ hasText: 'Completed' })).toBeVisible()
+    await expect(host.getByText('Game over').first()).toBeVisible()
   } finally {
     await ctx.close()
   }

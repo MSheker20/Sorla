@@ -157,5 +157,28 @@
   "numeric": {
     "correct": "Correct value",
     "guesses": "Team estimates"
+  },
+  "final": {
+    "hardest": {
+      "title": "Toughest question",
+      "lead": "The one that gave teams the most trouble…",
+      "detail_one": "{{count}} of {{total}} teams got it",
+      "detail_other": "{{count}} of {{total}} teams got it",
+      "wrong_one": "{{count}} team said {{option}}!",
+      "wrong_other": "{{count}} teams said {{option}}!"
+    },
+    "fastest": {
+      "title": "Lightning",
+      "lead": "The team fastest to the right answer…",
+      "detail": "{{time}} seconds on average when correct"
+    },
+    "streak": {
+      "title": "Unstoppable",
+      "lead": "The most correct answers in a row…",
+      "detail_one": "{{count}} correct in a row",
+      "detail_other": "{{count}} correct in a row"
+    },
+    "teams_one": "{{count}} team",
+    "teams_other": "{{count}} teams"
   }
 }

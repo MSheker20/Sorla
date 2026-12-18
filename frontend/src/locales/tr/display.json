@@ -157,5 +157,28 @@
   "numeric": {
     "correct": "Doğru değer",
     "guesses": "Grupların tahminleri"
+  },
+  "final": {
+    "hardest": {
+      "title": "En zor soru",
+      "lead": "Grupları en çok zorlayan soru…",
+      "detail_one": "{{total}} gruptan {{count}} grup bildi",
+      "detail_other": "{{total}} gruptan {{count}} grup bildi",
+      "wrong_one": "{{count}} grup {{option}} dedi!",
+      "wrong_other": "{{count}} grup {{option}} dedi!"
+    },
+    "fastest": {
+      "title": "Şimşek",
+      "lead": "Doğru cevapları en hızlı veren grup…",
+      "detail": "Doğru cevaplarında ortalama {{time}} saniye"
+    },
+    "streak": {
+      "title": "Durdurulamayanlar",
+      "lead": "Üst üste en çok doğru cevap…",
+      "detail_one": "Üst üste {{count}} doğru",
+      "detail_other": "Üst üste {{count}} doğru"
+    },
+    "teams_one": "{{count}} grup",
+    "teams_other": "{{count}} grup"
   }
 }

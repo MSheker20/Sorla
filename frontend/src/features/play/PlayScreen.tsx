@@ -13,6 +13,7 @@ import { QUESTION_STATUSES, usePlayAnnouncement } from './announce'
 import { QuestionPanel } from './QuestionPanel'
 import { findOwnRow } from './own'
 import { RankCard, StandingsList } from './Standings'
+import { TeamSummary } from './TeamSummary'
 
 interface PlayScreenProps {
   state: PlayState
@@ -136,6 +137,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
         <Message title={isFinalStage ? t('stage.competition_finished') : t('stage.finished_title')} />
         <RankCard state={state} />
         <StandingsList state={state} />
+        {state.summary !== undefined && <TeamSummary state={state} summary={state.summary} />}
         {isFinalStage && <LeaveButton />}
       </>
     )

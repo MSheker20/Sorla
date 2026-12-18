@@ -181,6 +181,7 @@ describe('oyun geçmişi ve sonuçlar', () => {
     easiest: { ...FINDING, ordinal: 1, text: { tr: 'Kolay soru' }, correct: 5 },
     fastest: { team_id: 't1', avg_ms: 1250 },
     streak: { team_ids: ['t1', 't2', 't3', 't4'], length: 2 },
+    views: ['hardest', 'fastest', 'streak'],
   }
   const openSummary = async (summary: unknown): Promise<void> => {
     mockApi({

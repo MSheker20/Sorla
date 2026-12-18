@@ -522,7 +522,7 @@ Sunucu durumları `PROJECT_CONTEXT.md` §4.1'dedir ve tek kaynaktır. Tablo her 
 | `revealed` | doğru/yanlış damgaları, seçen gruplar | puan olayları, düzeltme | sonuç şeridi (+puan) | 5.1.5 |
 | `scoreboard` | puan tablosu | "Sonraki soru" / "Etabı bitir" | sıran ve puanın | 5.1.6 |
 | `stage_results` | etap sıralaması; eşitlikte "karar bekleniyor" | "Etabı kesinleştir" + eşitlik paneli | "Etap bitti, sonuç bekleniyor" | 5.1.7 |
-| `finished` | etap kapanışı (ilerleyenler); son etapsa final | sonraki etap için oturum aç; son etapsa "Oyun bitti" | etap sonucu + sıran | 5.1.8 |
+| `finished` | etap kapanışı (ilerleyenler); son etapsa final | sonraki etap için oturum aç; son etapsa "Oyun bitti" ve özet (bölüm 5.2) | etap sonucu + sıran | 5.1.8 |
 | `aborted` | "Oturum sonlandırıldı" | "Yeni oturum aç" | "Oturum sonlandırıldı" | 5.1.9 |
 
 **İstemci türetmeleri (yeni sunucu durumu değildir):**
@@ -739,6 +739,9 @@ Sıralama hesaplanmış, etap henüz kesinleşmemiştir.
 - Kalan sıralar şeridi 10. sıraya dek ad yazar; gerisi "+N grup daha" ile sayılır.
 - Konfeti, havai fişek, ışık efekti yok. Final ekranı hareketi yalnızca damga serisi ve iptal çizgilerinin yavaş (24 s döngü, 4 px) yatay kayması; azaltılmış harekette durağan.
 - Beraberlik: aynı basamağa iki pul yan yana; ikisi de damga alır. Bir basamakta 3'ten fazla grup eşitse ilk 3 pul + "+N grup"; başlıktaki birinciler satırı en çok 5 ad yazar, gerisi "+N grup".
+- **Özet bulguları** (`final_view`, PC §4.3): podyumdan sonra host sırayla açar; her biri tam ekrandır ve sonunda podyuma dönülür. Merak payı: önce ödülün adı ve altındaki kısa açıklama görünür, sonuç 1.8 s sonra `d-stamp` ile damgalanır; azaltılmış harekette hepsi hemen görünür. Yeni ses yoktur.
+  - **En zor soru:** soru metni; 1.8 s'de şıklar (harf + şekil + renk), grup sayısı çubukları, ✓ + "Doğru" ve "N gruptan M grup bildi"; 3.6 s'de en çok seçilen yanlış şık ayrı bir an olarak: "5 grup C dedi!" (en az 2 grup seçtiyse). Görsel gösterilmez. Uzun içerik `FitToHeight` ile sığar.
+  - **Şimşek** (en hızlı grup) ve **Durdurulamayanlar** (en uzun doğru serisi): pul + ad, altında ölçü. Eşitlikte en çok 5 grup, gerisi "+N grup".
 - **Açık (DS-A2):** istemcinin etabın "son etap" olduğunu display yanıtındaki hangi alandan çıkaracağı PC'de tanımlı değildir; alan adı PC display DTO'sunda kesinleşince bağlanır.
 
 #### 5.1.9 Hata, bağlantı ve iptal (`aborted`)
@@ -787,6 +790,9 @@ Adres `/host/:gameId`. **PIN yoktur:** host oturumu yönetici girişinden türet
 | `revealed` | Puan tablosunu göster | Sonraki soru (N) | Etabı bitir (E) |
 | `scoreboard`, `slide_shown` | Sonraki soruyu göster; yoksa Etabı bitir | Etabı bitir (E) | — |
 | `stage_results` | Etabı kesinleştir; eşitlikte Eşitlik turu başlat | Etabı yeniden aç (G) | — |
+| `finished` (oyun bitti) | Özeti göster → Sonraki bulgu → Podyuma dön | — | — |
+
+Oyun bitince ana bölgede etap listesi yerine oyun özeti (bulgular; ekrandaki "Ekranda" ile işaretli) ve son etabın sıralaması durur. Gösterilecek bulgu yoksa kumanda çubuğu çizilmez.
 
 Sırada ara slayt varsa birincil "Ara slaytı göster" olur, soru ikincile iner. Telefonda çubukta tek ikincil eylem durur, kalanı `⋯` menüsündedir.
 
@@ -859,7 +865,7 @@ Adresler: `/play` (PIN ya da kod girişi), `/play#p=<PIN>` (display lobisindeki 
   - **`players_disabled`:** yanıtta şık listesi yoktur (`{"players_disabled": true}`). Kimlik şeridi + ortada tek kart "Cevap girişi kapalı. Cevapları host alıyor." + sıran ve puanın kartı.
   - **`locked`:** düğmeler kilit simgeli; alt bant "Süre doldu. Sonuç ekranda"; kendi cevabın işaretli kalır.
   - **`revealed`:** tam ekran sonuç kartı: doğruysa ✓ + "DOĞRU" damgası + "+10 puan"; yanlışsa ✕ + desen + "Doğru cevap: C" (yalnız harf ve kimlik; metin yok); cevapsızsa "Cevap vermedin". Renk + simge + metin.
-  - **`stage_results`:** "Etap bitti. Sonuç bekleniyor" + sıran (kesinleşmedi notu). **`finished`:** sıran ve puan. **`aborted`:** "Oturum sonlandırıldı" (puan gösterilmez).
+  - **`stage_results`:** "Etap bitti. Sonuç bekleniyor" + sıran (kesinleşmedi notu). **`finished`:** sıran ve puan; oyun bittiyse sıralamanın altında "Grubunuzun özeti" (doğru sayısı, ortalama süre, en uzun seri; en zor soruyu bildiyse övgü kutusu, soru metni olmadan). **`aborted`:** "Oturum sonlandırıldı" (puan gösterilmez).
   - **Host bağlantısı yok (`host_connected: false`):** üstte ince, bloklamayan şerit "Host bağlantısı bekleniyor" (`--c-paper-2`, `--c-warn` kenarlık). Düğmeler ve süre **etkilenmez**.
   - **Bağlantı koptu (cihazın kendi akışı):** üstte sabit bant (`--c-warn` zemin, `--c-ink` yazı ≥ 4.5), düğmeler devre dışı; bağlantı gelince bant kapanır ve durum sunucudan yeniden çekilir.
   - **Cihaz iptal edildi (`revoked`: grup çıkarıldı, kod yenilendi ya da cihaz kaldırıldı):** "Bu cihazın oturumu sonlandırıldı." + giriş ekranı.

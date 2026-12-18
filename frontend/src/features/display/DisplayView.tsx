@@ -19,6 +19,7 @@ import {
   type ScoreStatus,
   type StageInfo,
 } from './derive'
+import { FinalFinding } from './FinalFinding'
 import { LobbyView } from './LobbyView'
 import { Aborted, HostWaitingChip, OfflineBanner } from './Notices'
 import { Podium } from './Podium'
@@ -227,7 +228,11 @@ function ScoresView({
   rankBefore: ReadonlyMap<string, number>
   stage: StageInfo | null
 }): JSX.Element {
-  if (status === 'finished' && stage?.isLast === true) return <Podium teams={state.teams} />
+  if (status === 'finished' && stage?.isLast === true) {
+    const view = state.final_view
+    if (view !== undefined && view !== 'podium' && state.summary !== undefined) return <FinalFinding key={view} view={view} finding={state.summary} />
+    return <Podium teams={state.teams} />
+  }
   const session = state.session
   const nextUp = session === null ? null : { next: session.ordinal + 1, total: session.total_questions }
   return <Board status={status} teams={state.teams} rankBefore={rankBefore} stage={stage} nextUp={nextUp} />
