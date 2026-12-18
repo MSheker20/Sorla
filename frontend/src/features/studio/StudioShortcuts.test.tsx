@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { clearSession, setSession } from '@/api/session'
@@ -12,6 +12,13 @@ vi.mock('@/api/client', async (importOriginal) => {
 
 const key = (code: string, extra: KeyboardEventInit = {}, target: Element = document.body): void => {
   fireEvent.keyDown(target, { code, key: code === 'Slash' ? '/' : code.replace('Key', ''), ...extra })
+}
+
+/** Arama alanı göründüğünde kısayol dinleyicisi (effect) henüz bağlanmamış olabilir; act onu bekler. */
+const readySearch = async (): Promise<HTMLElement> => {
+  const el = await screen.findByLabelText('Quiz ara')
+  await act(() => Promise.resolve())
+  return el
 }
 
 // Rotalar lazy yüklenir; CI'da ilk import varsayılan 1 sn'lik waitFor süresini aşabiliyor.
@@ -38,7 +45,7 @@ afterEach(() => {
 describe('stüdyo kısayolları', () => {
   it('Alt+Q / Alt+T / Alt+H bölümler arasında gezdirir, alan odaktayken de çalışır', async () => {
     const { router } = renderStudio('/studio/quizzes')
-    const search = await screen.findByLabelText('Quiz ara')
+    const search = await readySearch()
     key('KeyT', { altKey: true }, search)
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/studio/themes')
@@ -58,7 +65,7 @@ describe('stüdyo kısayolları', () => {
 
   it('/ aramaya odaklanır; alan odaktayken "/" yazıya karışmaz', async () => {
     renderStudio('/studio/quizzes')
-    const search = await screen.findByLabelText('Quiz ara')
+    const search = await readySearch()
     key('Slash')
     expect(search).toHaveFocus()
     const prevented = !fireEvent.keyDown(search, { code: 'Slash', key: '/' })
@@ -67,7 +74,7 @@ describe('stüdyo kısayolları', () => {
 
   it('N yeni quiz sayfasına gider; alan odaktayken gitmez', async () => {
     const { router } = renderStudio('/studio/quizzes')
-    const search = await screen.findByLabelText('Quiz ara')
+    const search = await readySearch()
     key('KeyN', {}, search)
     expect(router.state.location.pathname).toBe('/studio/quizzes')
     key('KeyN')
