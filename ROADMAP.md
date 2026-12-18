@@ -277,7 +277,7 @@ flowchart LR
 - [x] Üretim imajları: `backend/Dockerfile` (çok aşamalı, distroless/nonroot, Go 1.27.4), `frontend/Dockerfile` (Node 26 LTS alpine derleme + `nginx-unprivileged:1.31-alpine`), `nginx.conf.template` (gerçek SSE yolları, gzip yalnızca statik, `^/api/v1/media$` için 12m gövde sınırı, `/uploads` sunumu, dev uçları 404, PC güvenlik başlıkları)
 - [x] Üretim `docker-compose.prod.yml`: db + api + web, healthcheck, volume'ler (`pgdata`, `uploads`; `web` uploads'u salt okunur bağlar), kaynak sınırları; yerelde gerçek imajlarla denendi (2026-12-06)
 - [x] TLS/reverse proxy kararı uygulanır (DEPLOY.md karar noktaları); DNS `sorla.msheker.dev` — karar: ortak edge Caddy (`ops/edge`, AlterF1 ile aynı sunucu); sunucuda kurulu (2026-12-11 doğrulandı)
-- [ ] Yedekleme: `pg_dump` zamanlaması, `uploads` yedeği, sunucu dışına kopya, **geri yükleme testi** — `ops/backup.sh`/`restore.sh` yazıldı, yerelde geri yükleme denendi; cron ve sunucu dışı kopya kaldı
+- [ ] Yedekleme: `pg_dump` zamanlaması, `uploads` yedeği, sunucu dışına kopya, **geri yükleme testi** — `ops/backup.sh`/`restore.sh` yazıldı, her yedek geçici konteynere geri yüklenip denenir (`verify-backup.sh`) ve şifreli olarak R2'ye kopyalanır (2026-12-18); sunucuda R2 anahtarlarını girmek ve cron'u doğrulamak kaldı (DEPLOY §10.3)
 - [ ] İzleme: dış sağlık kontrolü (`/health/ready`; canlılık `/health`, sürüm `/api/v1/version`), disk/bellek uyarısı, log döndürme (`json-file` max-size), API slog JSON
 - [x] **Sürümlü migration:** ilk üretim dağıtımından **önce** mevcut şemadan baseline migration üretilir, AutoMigrate üretimde kapatılır — `internal/models/migrations/0001_baseline.sql` + `models.MigrateSQL`, eşdeğerlik testi `TestMigrateSQLMatchesAutoMigrate` (2026-12-06)
 - [ ] **Prova:** etkinlikten önce aynı quiz gerçek ekipmanla (projeksiyon, okul ağı, telefonlar) normal bir oyun olarak oynanır; prova oyunu sonra silinir ya da geçmişte kalır (PC S24). Kopyalama, `is_rehearsal`, tek tıkla sıfırlama, bot istemci ve özel prova oturumu yoktur; puan günlüğü değişmezliği korunur
@@ -368,4 +368,4 @@ flowchart LR
 | **Seed ikilisi distroless imajda** | ikinci ikili / ayrı imaj / api alt komutu | Açık; DEPLOY.md Bölüm 14; `api -healthcheck` bayrağı ile birlikte karara bağlanır (ikisi de PC'ye işlenmedi) |
 | **Çok replika** | Tek replika vs LISTEN/NOTIFY | Tek replika (CLAUDE.md); yalnızca Faz 6'da ihtiyaç doğarsa |
 | **Yük sınırı ve oran sınırlama** | Proxy düzeyi (`limit_req`) vs uygulama düzeyi | Giriş, grup kodu ve oyun PIN'i için uygulama düzeyi (Faz 2, Faz 4.5; PC "Hız sınırlama"); Faz 5'te proxy düzeyi genel sınır |
-| **Yedek hedefi** | VPS dışı depolama (S3 uyumlu, başka sunucu, yerel makineye `rsync`) | Faz 5'te; ilkbyte ek depolama sunup sunmadığına bağlı |
+| ~~Yedek hedefi~~ | **Karara bağlandı (2026-12-18):** Cloudflare R2, şifreli (`rclone crypt`) | DEPLOY §10.3 |

@@ -16,6 +16,7 @@ playwright-report/
 *.log
 /backups/
 *.dump
+rclone.conf
 /uploads/
 backend/uploads/
 *.key

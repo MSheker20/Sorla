@@ -229,7 +229,7 @@ curl -s -D - -o /dev/null --max-time 5 -H 'Accept-Encoding: gzip' -H "Authorizat
 
 Hedef: RPO ≤ 24 saat (yarışma günü öncesi/sonrası ek yedek), RTO ≤ 1 saat. Yedek **aynı diskte tek kopya olmaz**.
 
-**Betikler (2026-12-06):** `ops/backup.sh [etiket]` DB (`pg_dump -Fc`) ve uploads arşivini aynı anda `/opt/sorla/backups/` altına `0600` yazar; 14 günden eski `daily` yedekleri siler, etiketlilere dokunmaz. Cron: `15 3 * * * /opt/sorla/backup.sh daily`. `ops/restore.sh <db.dump> [uploads.tar.gz]` api/web'i durdurur, `pg_restore --clean --single-transaction` ile geri yükler, uploads'u değiştirir ve yığını açar ("evet" onayı ister). Yerelde yedek → silme → geri yükleme denendi (satır ve dosya geri geldi). Sunucu dışı kopya (10.3) hâlâ açıktır. Aşağıdaki komutlar betiklerin yaptığını açıklar.
+**Betikler (2026-12-06):** `ops/backup.sh [etiket]` DB (`pg_dump -Fc`) ve uploads arşivini aynı anda `/opt/sorla/backups/` altına `0600` yazar; 14 günden eski `daily` yedekleri siler, etiketlilere dokunmaz. Cron: `15 3 * * * /opt/sorla/backup.sh daily`. `ops/restore.sh <db.dump> [uploads.tar.gz]` api/web'i durdurur, `pg_restore --clean --single-transaction` ile geri yükler, uploads'u değiştirir ve yığını açar ("evet" onayı ister). Yerelde yedek → silme → geri yükleme denendi (satır ve dosya geri geldi). `backup.sh` ardından `ops/verify-backup.sh`'ı çalıştırır: yedek ağsız, geçici bir PostgreSQL konteynerine geri yüklenir, hesap olduğu ve her medya dosyasının arşivde bulunduğu denetlenir. Sonra yedek sunucu dışına kopyalanır (10.3). Aşağıdaki komutlar betiklerin yaptığını açıklar.
 
 **10.1 PostgreSQL (`pg_dump`)**
 - Zamanlama: günlük (örn. 03:15, `cron` veya systemd timer) + **her sürüm yükseltmesinden önce** + **yarışma günü öncesi ve sonrası** elle.
@@ -250,9 +250,26 @@ docker run --rm -v sorla_uploads:/data:ro -v /var/backups/sorla:/backup busybox 
 ```
 - Büyük medya varsa artımlı yedek (`rsync --link-dest` veya `restic`/`borg`) **[KARAR]**. Uploads ve DB yedeği **aynı anda** alınmalıdır (ortama yeni medya yüklenirken tutarsızlık olmasın); yarışma günü öncesinde stüdyo düzenlemesi dondurulur.
 
-**10.3 Sunucu dışına kopya** **[KARAR]**: S3 uyumlu depolama (`restic`/`rclone`), ikinci bir VPS'e `rsync` over SSH veya yerel makineye çekme. İlkbyte'in ek depolama/snapshot hizmeti bilinmiyor; seçenek netleşene kadar en azından yerel makineye elle çekme prosedürü yazılır.
+**10.3 Sunucu dışına kopya: Cloudflare R2** (karar 2026-12-18)
+
+`backup.sh` yedeği `rclone` konteyneriyle `offsite` hedefine kopyalar ve geri okuyup karşılaştırır. Dosyalar sunucudan çıkmadan şifrelenir (`crypt`); R2'de dosya adları (tarih, etiket) açık, içerik kapalıdır. Uzakta `daily` yedekler 30 gün, etiketliler süresiz durur. Dağıtım öncesi (`pre-<sha>`) yedekler yalnız yereldedir. Ayar dosyası yoksa ya da kopya/doğrulama başarısızsa betik hata koduyla biter (cron'da `backups/backup.log`).
+
+Bir kez kurulum (anahtarları yalnız siz girersiniz; sohbete ya da repoya yazılmaz):
+1. Cloudflare → R2: özel (public erişimi kapalı) bir bucket açın, ör. `sorla-yedek`. "Manage API tokens" → **Object Read & Write**, yalnız bu bucket.
+2. İki uzun parola üretip **parola yöneticisine** kaydedin (`openssl rand -hex 32`, iki kez). Kaybolursa yedekler açılamaz.
+3. Sunucuda `deploy` kullanıcısıyla `ops/rclone.conf.example` içeriğini `/opt/sorla/rclone.conf` olarak kaydedin (`chmod 600`), `CHANGE_ME`'leri doldurun. `password` ve `password2` düz yazılmaz; her biri şu komutun çıktısıdır (parolayı yapıştırıp Enter, sonra Ctrl+D):
+```sh
+docker run --rm -i rclone/rclone:1 obscure -
+```
+4. Deneme: `/opt/sorla/backup.sh manual`. Son satır "sunucu dışına kopyalandı ve karşılaştırıldı" olmalı. `crontab -l` içinde 03:15 satırı da görünmeli (yoksa `setup-server.sh`'taki satır eklenir).
+
+R2'den geri alma (sunucu kaybolduysa; Docker olan herhangi bir makinede, aynı `rclone.conf` ile):
+```sh
+docker run --rm -v "$PWD/rclone.conf:/config/rclone/rclone.conf:ro" -v "$PWD:/out" rclone/rclone:1 copy offsite: /out --include '/*-20261218-*'
+```
 
 **10.4 Geri yükleme testi (zorunlu, yılda en az bir kez ve her büyük şema değişikliğinden sonra)**
+0. Kısa yol: R2'den indirilen iki dosyayla başka makinede `ops/verify-backup.sh <db.dump> <uploads.tar.gz>` (yalnız Docker ister). Aşağıdaki adımlar uygulamanın da açıldığını gösterir.
 1. Ayrı bir ortamda (yerel Docker veya geçici VPS) temiz bir `db` ayağa kaldırılır.
 2. `pg_restore`:
 ```sh
@@ -343,7 +360,7 @@ Doküman, ilkbyte sunucu ayrıntıları bilinmediği için aşağıdakileri vars
 3. ~~TLS/reverse proxy~~ **Karara bağlandı:** ortak edge Caddy, AlterF1 ile aynı sunucu (Bölüm 4).
 4. **Cloudflare (veya DNS sağlayıcı) proxy modu:** gri bulut (DNS only) vs turuncu bulut; SSE davranışı doğrulaması (Bölüm 3, 8).
 5. ~~İmaj dağıtım yöntemi~~ **Karara bağlandı:** GitHub Actions → GHCR → SSH `deploy.sh` (AlterF1 ile aynı düzen; Bölüm 11).
-6. **Yedek hedefi ve şifreleme:** sunucu dışı depolama (S3 uyumlu / ikinci sunucu / yerel çekme), yedek şifreleme, saklama süresi (Bölüm 10).
+6. ~~Yedek hedefi ve şifreleme~~ **Karara bağlandı:** Cloudflare R2, `rclone crypt`, uzakta 30 gün (Bölüm 10.3).
 7. **İzleme aracı:** dış sağlık servisi ve kaynak uyarıları (Bölüm 12).
 8. ~~İlk yöneticinin oluşturulması (seed)~~ **Karara bağlandı:** `docker compose run --entrypoint /app/seed`, sır yalnız komut ortamında (Bölüm 6 notu). Eski metin: açık kayıt yoktur; distroless imajda `cmd/seed` ikilisinin üretimde nasıl çalıştırılacağı açıktır: ikinci ikili + `docker compose run --entrypoint`, ayrı seed imajı veya api alt komutu (Bölüm 6 notu). `SEED_ADMIN_PASSWORD`'ün `.env`'de ne kadar tutulacağı da buna bağlıdır.
 9. ~~Host PIN saklama biçimi ve pepper~~ **Karara bağlandı:** bcrypt (cost 10), pepper yok (PC "Host PIN"). Kalan iş yok.
@@ -366,6 +383,7 @@ Doküman, ilkbyte sunucu ayrıntıları bilinmediği için aşağıdakileri vars
 | 2026-12-06 | Ortak edge Caddy; Sorla ve AlterF1 aynı ilkbyte sunucusunda | Tek 2 GB sunucu, 80/443 tek sahipli |
 | 2026-12-06 | Üretimde gömülü SQL migration (`0001_baseline`), AutoMigrate yalnız geliştirmede; eşdeğerlik testi | PC S23; bağımlılık eklemeden |
 | 2026-12-06 | GHCR + SSH `deploy.sh`; seed `run --entrypoint /app/seed`; api healthcheck yok, ready şemaya bağlı | AlterF1 düzeni; distroless |
+| 2026-12-18 | Sunucu dışı yedek: Cloudflare R2, `rclone crypt` ile şifreli; her gece geri yükleme denemesi | Kullanıcı kararı; Mac kapalıyken de çalışır |
 | | | |
 
 ## 15. Sunucu kurulumu (AlterF1 ile ortak)

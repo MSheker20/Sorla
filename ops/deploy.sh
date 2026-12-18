@@ -18,7 +18,7 @@ compose=(docker compose -f docker-compose.prod.yml)
 
 # Yükseltme öncesi yedek (DEPLOY §11). İlk kurulumda db henüz yoktur.
 if [[ -n "$("${compose[@]}" ps -q db 2>/dev/null)" ]]; then
-  ./backup.sh "pre-${tag:0:12}"
+  LOCAL_ONLY=1 ./backup.sh "pre-${tag:0:12}"
 fi
 
 # Yeniden açılışta (reboot sonrası `up -d`) aynı imajlar çalışsın.
