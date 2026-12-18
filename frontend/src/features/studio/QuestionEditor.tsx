@@ -1,10 +1,11 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useId, useRef, useState, type JSX, type KeyboardEvent, type ReactNode } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useId, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
 import type { ImageLayout, Locale, Question, Quiz, TextSize } from '@/api/types'
-import { QUESTION_FONTS, type QuestionFont } from '@/lib/fonts'
+import { QUESTION_FONTS, questionFontFamily, type QuestionFont } from '@/lib/fonts'
+import { fontCss } from '@/lib/theme'
 import { OptionShape } from '@/components/OptionTile'
 import { optionPos } from '@/components/optionPos'
 
@@ -33,13 +34,15 @@ import {
 } from './contentLogic'
 import { emphasisKeys } from './emphasis'
 import { EmphasisBar } from './EmphasisBar'
+import { RichField } from './RichField'
 import { errorText, studioText } from './errorText'
 import { LocalizedFields } from './LocalizedFields'
 import { MediaPicker } from './MediaParts'
 import { QuestionLivePreview } from './QuestionLivePreview'
-import { createQuestion, invalidateContent, studioKeys, updateQuestion } from './studioApi'
+import { createQuestion, invalidateContent, listThemes, studioKeys, updateQuestion } from './studioApi'
 import { ANSWER_MODES, runeCount } from './studioLogic'
 import { btnSecondary, errorCls, helpCls, inputCls, labelCls } from './ui'
+import { previewTheme, themeValues } from './themeLogic'
 import { VideoFields } from './VideoFields'
 
 const AUTOSAVE_MS = 800
@@ -108,6 +111,11 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
   const running = useRef(false)
   const rerun = useRef(false)
   const runRef = useRef<() => Promise<void>>(() => Promise.resolve())
+  const themes = useQuery({ queryKey: studioKeys.themes(), queryFn: listThemes, retry: false, enabled: quiz.theme_id !== null })
+  const theme = themes.data?.find((th) => th.id === quiz.theme_id)
+  const themeFont = theme === undefined ? null : fontCss(previewTheme(themeValues(theme)))
+  // Metin alanları sorunun yazı tipiyle yazılır (RichField `--f-rich` okur).
+  const fieldFont = questionFontFamily(values.font) ?? themeFont?.sans
   const dyn = (key: string, opts?: Record<string, unknown>): string => studioText(i18n, key, opts)
   const patch = (p: Partial<QuestionFormValues>): void => {
     setValues((v) => ({ ...v, ...p }))
@@ -233,6 +241,7 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
       role="group"
       aria-label={savedId === null ? t('question.new') : t('question.edit')}
       className="flex w-full min-w-0 flex-col gap-5"
+      style={fieldFont == null ? undefined : ({ '--f-rich': fieldFont } as CSSProperties)}
       onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
           e.preventDefault()
@@ -246,6 +255,7 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
         }
       }}
     >
+      {themeFont !== null && themeFont.faces !== '' && <style>{themeFont.faces}</style>}
       <div className="@container flex min-w-0 flex-col gap-5">
         <div className="flex flex-wrap items-center gap-3">
           {locales.length > 1 && (
@@ -678,15 +688,15 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
                       <OptionShape index={i} size="0.75rem" />
                       {letter}
                     </span>
-                    <input
+                    <RichField
                       id={fieldId}
-                      type="text"
                       lang={lang}
                       value={o.text[lang] ?? ''}
                       aria-label={`${t('question.option_in', { letter, language: dyn(`locale.${lang}`) })}${required}`}
                       aria-invalid={code !== undefined}
                       aria-describedby={code !== undefined ? `${fieldId}-msg` : undefined}
-                      className="min-h-10 min-w-0 flex-1 basis-48 rounded-1 bg-transparent px-1 text-md font-semibold text-ink placeholder:text-ink-muted"
+                      wrapperClassName="min-w-0 flex-1 basis-48"
+                      className="min-h-10 rounded-1 bg-transparent px-1 text-md font-semibold text-ink placeholder:text-ink-muted"
                       onChange={(e) => {
                         setOptionText(o.key, e.target.value)
                       }}

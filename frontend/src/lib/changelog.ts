@@ -17,6 +17,15 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.6',
+    codename: 'Cetvel',
+    date: '2026-12-18',
+    items: {
+      tr: ['Soru yazarken kalın, italik ve seçtiğiniz yazı tipi artık yazdığınız kutunun içinde de görünür.'],
+      en: ['Bold, italic and the font you pick now show inside the box as you type a question.'],
+    },
+  },
+  {
     version: '2026.12.5',
     codename: 'Cetvel',
     date: '2026-12-18',

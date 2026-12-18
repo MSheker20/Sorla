@@ -7,6 +7,7 @@ import type { Errors } from './contentLogic'
 import { emphasisKeys } from './emphasis'
 import { EmphasisBar } from './EmphasisBar'
 import { studioText } from './errorText'
+import { RichField } from './RichField'
 import { runeCount } from './studioLogic'
 import { errorCls, helpCls, inputCls, labelCls } from './ui'
 
@@ -98,7 +99,9 @@ export function LocalizedFields({
               {label}
               {required && loc === defaultLocale ? ` (${t('form.required')})` : ''}
             </label>
-            {multiline ? (
+            {rich ? (
+              <RichField {...common} multiline={multiline} {...(multiline ? { rows } : {})} className={`${fieldClassName}${multiline ? ' py-2' : ''}`} />
+            ) : multiline ? (
               <textarea {...common} rows={rows} className={`${fieldClassName} py-2`} />
             ) : (
               <input {...common} type="text" className={fieldClassName} />
