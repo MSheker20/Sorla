@@ -41,4 +41,12 @@ describe('canlı büyütme ve soru boyutu', () => {
     view({ zoom: 'media' })
     expect(hidden(screen.getByRole('heading', { level: 1 }))).toBe(false)
   })
+
+  it('kalın kelime işaretsiz çizilir, gövde incelir; soru yazı tipi uygulanır', () => {
+    view({ text: { text: 'Hangisi **değildir**?', locale: 'tr' }, font: 'lora' })
+    const h1 = screen.getByRole('heading', { level: 1, name: 'Hangisi değildir?' })
+    expect(h1.className).toContain('font-medium')
+    expect(h1.querySelector('strong')).toHaveTextContent('değildir')
+    expect((document.querySelector('[data-zoom]') as HTMLElement).style.fontFamily).toContain('Lora Variable')
+  })
 })

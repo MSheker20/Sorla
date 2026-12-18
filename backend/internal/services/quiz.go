@@ -687,7 +687,7 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 			gq := models.GameQuestion{ID: uuid.New(), GameID: g.ID, StageID: stageID, Position: int16(j),
 				SourceQuestionID: &src, Type: q.Type, Text: q.Text, Passage: q.Passage, Explanation: q.Explanation,
 				TimeLimitSec: q.TimeLimitSec, Points: q.Points, AnswerMode: q.AnswerMode, AudioAssetID: q.AudioAssetID,
-				ImageAssetID: q.ImageAssetID, ImageLayout: q.ImageLayout, TextSize: q.TextSize, VideoID: q.VideoID, VideoStartSec: q.VideoStartSec,
+				ImageAssetID: q.ImageAssetID, ImageLayout: q.ImageLayout, TextSize: q.TextSize, Font: q.Font, VideoID: q.VideoID, VideoStartSec: q.VideoStartSec,
 				VideoEndSec: q.VideoEndSec, VideoAutoplay: q.VideoAutoplay, CorrectValue: q.CorrectValue, CreatedAt: now}
 			gqs = append(gqs, gq)
 			for _, o := range options[q.ID] {

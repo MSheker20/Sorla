@@ -237,4 +237,46 @@ describe('quiz editörü', () => {
     expect(await screen.findByText(/açık bir oyunu var/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Devam' })).toBeInTheDocument()
   })
+
+  it('kalın: Ctrl+B seçili kelimeyi işaretler; listede işaret görünmez; yazı tipi kaydedilir', async () => {
+    const calls = setup({ 'PUT /questions/q1': (c) => ({ ...questions[0], ...(c.body as object) }) })
+    const user = userEvent.setup()
+    renderStudio(URL)
+    const field = await screen.findByLabelText<HTMLTextAreaElement>('Soru metni (Türkçe) (zorunlu)')
+    await user.click(field)
+    field.setSelectionRange(0, 8)
+    await user.keyboard('{Control>}b{/Control}')
+    expect(field).toHaveValue('**Başkent?**')
+    await user.selectOptions(screen.getByLabelText('Yazı tipi'), 'lora')
+    await user.click(screen.getByRole('button', { name: 'Şimdi kaydet' }))
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === 'PUT' && (c.body as { font?: string }).font === 'lora')).toBe(true)
+    })
+  })
+
+  it('sağ tık menüsü: silme onay ister; metin alanında ve Shift ile tarayıcı menüsü kalır', async () => {
+    const { fireEvent } = await import('@testing-library/react')
+    const calls = setup({ 'DELETE /questions/q2': () => ({}) })
+    const user = userEvent.setup()
+    renderStudio(URL)
+    const field = await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')
+    const card = within(strip()).getAllByRole('listitem')[1] as HTMLElement
+    // fireEvent false döner = varsayılan (tarayıcı menüsü) engellendi.
+    expect(fireEvent.contextMenu(field)).toBe(true)
+    expect(fireEvent.contextMenu(card, { button: 2, shiftKey: true })).toBe(true)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(fireEvent.contextMenu(card, { button: 2, clientX: 5, clientY: 5 })).toBe(false)
+    expect(screen.getByRole('menuitem', { name: 'Düzenle' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    fireEvent.contextMenu(card, { button: 2, clientX: 5, clientY: 5 })
+    await user.click(screen.getByRole('menuitem', { name: 'Sil' }))
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+    expect(screen.getByRole('menuitem', { name: 'Vazgeç' })).toHaveFocus()
+    await user.click(screen.getByRole('menuitem', { name: 'Evet, sil' }))
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === 'DELETE')).toBe(true)
+    })
+    expect(field).toHaveValue('Başkent?')
+  })
 })

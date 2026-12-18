@@ -1,4 +1,19 @@
 {
+  "menu": {
+    "label": "Stüdyo menüsü",
+    "new_tab": "Yeni sekmede aç",
+    "open_file": "Dosyayı yeni sekmede aç",
+    "move_up": "Yukarı taşı",
+    "move_down": "Aşağı taşı",
+    "shortcuts": "Klavye kısayolları"
+  },
+  "emphasis": {
+    "label": "Vurgu: {{field}}",
+    "bold": "Seçili kelimeleri kalın yap",
+    "italic": "Seçili kelimeleri italik yap",
+    "bold_letter": "K",
+    "italic_letter": "İ"
+  },
   "section_name": "Stüdyo",
   "skip_to_main": "Ana içeriğe geç",
   "topbar": {
@@ -255,6 +270,8 @@
     "text_size_normal": "Normal",
     "text_size_large": "Büyük",
     "text_size_huge": "Kocaman",
+    "font": "Yazı tipi",
+    "font_theme": "Temanın yazı tipi",
     "audio": "Soru sesi",
     "option_audio": "{{letter}} şıkkının sesi",
     "number": "Soru {{n}}",
@@ -453,6 +470,16 @@
     "font": "Yazı tipi",
     "font_system": "Sorla varsayılanı",
     "font_system_ui": "Sistem yazı tipi",
+    "duplicate": "Çoğalt",
+    "copy_suffix": "(kopya)",
+    "font_nunito": "Nunito (yuvarlak)",
+    "font_lexend": "Lexend (kolay okunur)",
+    "font_lora": "Lora (kitap yazısı)",
+    "font_fredoka": "Fredoka (eğlenceli)",
+    "font_help_nunito": "Hazır yazı tipi: dosya yüklemeniz gerekmez, Türkçe harfleri destekler.",
+    "font_help_lexend": "Hazır yazı tipi: dosya yüklemeniz gerekmez, Türkçe harfleri destekler.",
+    "font_help_lora": "Hazır yazı tipi: dosya yüklemeniz gerekmez, Türkçe harfleri destekler.",
+    "font_help_fredoka": "Hazır yazı tipi: dosya yüklemeniz gerekmez, Türkçe harfleri destekler.",
     "font_custom": "Özel yazı tipi (WOFF2)",
     "font_help_system": "Yerleşik Sorla yazı tipleri kullanılır.",
     "font_help_system_ui": "Cihazın sistem yazı tipi kullanılır.",

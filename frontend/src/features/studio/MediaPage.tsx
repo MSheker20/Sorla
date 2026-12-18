@@ -4,8 +4,10 @@ import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
 import type { MediaAsset, MediaKind } from '@/api/types'
+import { safeAssetUrl } from '@/lib/theme'
 
 import { ConfirmInline } from './ConfirmInline'
+import { openTab, useContextMenu } from './menuContext'
 import { errorText, studioText } from './errorText'
 import { MAX_LABEL, MEDIA_KINDS, formatBytes } from './mediaLogic'
 import { assetName, mediaErrorText, useMediaPages } from './mediaHooks'
@@ -112,6 +114,7 @@ function MediaRow({ asset }: { asset: MediaAsset }): JSX.Element {
   const uid = useId()
   const qc = useQueryClient()
   const notify = useToast()
+  const openMenu = useContextMenu()
   const [editing, setEditing] = useState(false)
   const [label, setLabel] = useState(asset.label ?? '')
   const labelRef = useRef<HTMLInputElement>(null)
@@ -138,8 +141,36 @@ function MediaRow({ asset }: { asset: MediaAsset }): JSX.Element {
   const name = assetName(asset)
   const error = save.isError ? errorText(i18n, isApiError(save.error) ? save.error.code : 'unknown') : remove.isError ? mediaErrorText(i18n, remove.error) : null
 
+  const url = safeAssetUrl(asset.url)
+  const editLabel = (): void => {
+    setLabel(asset.label ?? '')
+    setEditing(true)
+  }
+
   return (
-    <li className={`${panelCls} flex flex-col gap-3`}>
+    <li
+      className={`${panelCls} flex flex-col gap-3`}
+      onContextMenu={(e) => {
+        openMenu(e, name, [
+          { label: t('media.edit_label'), disabled: editing, onSelect: editLabel },
+          {
+            label: t('menu.open_file'),
+            disabled: url === null,
+            onSelect: () => {
+              if (url !== null) openTab(url)
+            },
+          },
+          {
+            label: t('media.delete'),
+            disabled: remove.isPending,
+            confirm: { message: t('media.delete_confirm', { name }), yes: t('media.delete_yes') },
+            onSelect: () => {
+              remove.mutate()
+            },
+          },
+        ])
+      }}
+    >
       <div className="flex flex-wrap items-center gap-4">
         <MediaPreview asset={asset} />
         <div className="min-w-0 flex-1">
@@ -156,10 +187,7 @@ function MediaRow({ asset }: { asset: MediaAsset }): JSX.Element {
               type="button"
               className={btnSecondary}
               aria-label={t('media.edit_label_named', { name })}
-              onClick={() => {
-                setLabel(asset.label ?? '')
-                setEditing(true)
-              }}
+              onClick={editLabel}
             >
               {t('media.edit_label')}
             </button>

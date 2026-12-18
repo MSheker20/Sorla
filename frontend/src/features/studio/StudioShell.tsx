@@ -7,6 +7,8 @@ import { Signature, Wordmark } from '@/components/Wordmark'
 import { BetaBadge, VersionLine } from '@/components/ReleaseInfo'
 import { ShortcutHelp } from '@/components/ShortcutHelp'
 
+import { ContextMenuProvider } from './ContextMenu'
+import { useContextMenu } from './menuContext'
 import { getMe, studioKeys } from './studioApi'
 import { ToastProvider } from './Toast'
 import { btnSecondary } from './ui'
@@ -27,10 +29,21 @@ const NAV_KEYS: Record<string, string> = { KeyQ: '/studio/quizzes', KeyY: '/stud
 const NAV_SHORTCUT: Record<string, string> = { quizzes: 'Alt+Q', competitions: 'Alt+Y', themes: 'Alt+T', account: 'Alt+H' }
 
 /** Kabuk (DESIGN §5.4): sol kenar menüsü (dar ekranda üstte, yapışkan) + ortalanmış içerik. */
-export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element {
+export function StudioShell(props: { onLogout: () => void }): JSX.Element {
+  return (
+    <ToastProvider>
+      <ContextMenuProvider>
+        <Shell {...props} />
+      </ContextMenuProvider>
+    </ToastProvider>
+  )
+}
+
+function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
   const { t } = useTranslation('studio')
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const openMenu = useContextMenu()
   // Alt+Q / Alt+T / Alt+H: Quizler / Temalar / Hesap (DESIGN §5.5); alan odaktayken de çalışır.
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -55,10 +68,26 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
   const me = useQuery({ queryKey: studioKeys.me(), queryFn: ({ signal }) => getMe(signal), retry: false, staleTime: 5 * 60_000 })
 
   return (
-    <ToastProvider>
+    <>
       <ShortcutHelp context="studio" />
       <WhatsNew />
-      <div className="min-h-dvh bg-paper text-ink lg:flex">
+      <div
+        className="min-h-dvh bg-paper text-ink lg:flex"
+        onContextMenu={(e) => {
+          // Bağlantı ve görselde tarayıcının menüsü daha işe yarar (yeni sekmede aç, kaydet).
+          if (e.target instanceof Element && e.target.closest('a, img, button') !== null) return
+          openMenu(e, t('menu.label'), [
+            { label: t('quizzes.create'), onSelect: () => void navigate('/studio/quizzes/new') },
+            { label: t('competitions.create'), onSelect: () => void navigate('/studio/competitions/new') },
+            {
+              label: t('menu.shortcuts'),
+              onSelect: () => {
+                document.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }))
+              },
+            },
+          ])
+        }}
+      >
         <a
           href="#studio-main"
           className="sr-only z-(--z-overlay) rounded-2 bg-ink px-3 py-2 text-sm font-semibold text-paper focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
@@ -104,6 +133,6 @@ export function StudioShell({ onLogout }: { onLogout: () => void }): JSX.Element
           </div>
         </main>
       </div>
-    </ToastProvider>
+    </>
   )
 }

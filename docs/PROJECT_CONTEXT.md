@@ -319,6 +319,7 @@ Etaplar oyuna aittir. Hızlı oyunun (açık giriş) tek etabı vardır; çok et
 | `correct_value` | DOUBLE PRECISION | NULL; yalnız `numeric`'te dolu ve zorunlu (CHECK `(type = 'numeric') = (correct_value IS NOT NULL)`); ondalık olabilir, birim yok, \|değer\| ≤ 1e15. Sızıntı kapsamında (§5). |
 | `text` | LocalizedText | NOT NULL; soru cümlesi, 1–500 rune |
 | `text_size` | VARCHAR(8) | NOT NULL DEFAULT `normal`; CHECK ∈ (`normal`, `large`, `huge`); display'de soru cümlesinin başlangıç boyutu (uzun metinde yine kademeli küçülür, DESIGN §8.6) |
+| `font` | VARCHAR(16) | NOT NULL DEFAULT `theme`; CHECK ∈ (`theme`, `system`, `nunito`, `lexend`, `lora`, `fredoka`); display'de sorunun yazı tipi, `theme` temanınki (DESIGN §3.2) |
 | `passage` | LocalizedText | NULL; isteğe bağlı metin/pasaj (şiir, paragraf, alıntı), 1–600 rune. Satır sonları korunur (düz metin; HTML/markdown yorumlanmaz). `text` ile aynı anda, `question_shown`'dan itibaren display'de görünür (§5). |
 | `explanation` | LocalizedText | NULL; cevap açıldıktan sonra display'de gösterilir (sızıntı kapsamında, §5) |
 | `time_limit_sec` | SMALLINT | NOT NULL DEFAULT 20; CHECK 5–300 |
@@ -332,6 +333,7 @@ Etaplar oyuna aittir. Hızlı oyunun (açık giriş) tek etabı vardır; çok et
 | `video_autoplay` | BOOLEAN | NOT NULL DEFAULT false; true: soru gösterilince video kendiliğinden oynar; false: host başlatır |
 | `created_at`, `updated_at` | | |
 
+- **Vurgu:** `text`, `passage`, `explanation` ve şık metninde `**kalın**`, `*italik*`, `***ikisi***` (satır içi, iç içe değil). İşaretler metnin parçasıdır ve uzunluk sınırına sayılır; harf/rakama bitişik ya da kapanmamış yıldız düz metindir. Sunucu yorumlamaz; display, host ve stüdyo çizer (HTML yok), cevap CSV'sinde silinir.
 - Soru tek istekte şıklarıyla birlikte oluşturulur/güncellenir (§8.5); şıklar "tam liste yerine koyma" ile yazılır. Soru her zaman düzenlenebilir ve silinebilir (oyunlar kopyasını oynatır).
 
 **`GameQuestion`** (oyundaki anlık kopya; açılıştan sonra içeriği değişmez, yalnız `rekey` doğru şıkkı değiştirir):
@@ -343,7 +345,7 @@ Etaplar oyuna aittir. Hızlı oyunun (açık giriş) tek etabı vardır; çok et
 | `stage_id` | UUID | NULL; FK → `game_stages.id` ON DELETE CASCADE. **NULL ⇔ eşitlik havuzu sorusu** (§6.6) |
 | `position` | SMALLINT | NOT NULL; etap içi sıra; UNIQUE(`stage_id`, `position`). Havuzda havuz içi sıra; kısmi UNIQUE(`game_id`, `position`) WHERE `stage_id IS NULL` |
 | `source_question_id` | UUID | NULL; FK → `questions.id` ON DELETE SET NULL; yalnızca bilgi (hangi sorudan kopyalandı) |
-| `type`, `correct_value`, `text`, `passage`, `explanation`, `time_limit_sec`, `points`, `answer_mode`, `audio_asset_id`, `image_asset_id`, `image_layout`, `text_size`, `video_id`, `video_start_sec`, `video_end_sec`, `video_autoplay` | | `Question` ile aynı tip ve kurallar; açılıştaki değerin kopyası. Medya kayıtları kopyalanmaz, aynı `MediaAsset`'e referans verilir (FK ON DELETE RESTRICT). |
+| `type`, `correct_value`, `text`, `passage`, `explanation`, `time_limit_sec`, `points`, `answer_mode`, `audio_asset_id`, `image_asset_id`, `image_layout`, `text_size`, `font`, `video_id`, `video_start_sec`, `video_end_sec`, `video_autoplay` | | `Question` ile aynı tip ve kurallar; açılıştaki değerin kopyası. Medya kayıtları kopyalanmaz, aynı `MediaAsset`'e referans verilir (FK ON DELETE RESTRICT). |
 | `created_at` | | |
 
 - Kopya, `Question.position` sırasıyla etap planının dilimlerine dağıtılır (§3.5).

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useId, useMemo, useRef, useState, type JSX, type SyntheticEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type JSX, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
@@ -60,6 +60,11 @@ export function ThemeEditor({ theme, initial, onDone, onCancel }: ThemeEditorPro
   )
   const [errors, setErrors] = useState<ThemeErrors>({})
   const submitting = useRef(false)
+  // Düzenleyici sayfanın üstünde açılır: alttaki bir karttan açılınca odakla birlikte görünür alana gelir.
+  const nameRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    nameRef.current?.focus()
+  }, [])
   const { dirty } = useDirty(values)
   const dyn = (key: string, opts?: Record<string, unknown>): string => studioText(i18n, key, opts)
 
@@ -136,6 +141,7 @@ export function ThemeEditor({ theme, initial, onDone, onCancel }: ThemeEditorPro
           {t('theme.name')} ({t('form.required')})
         </label>
         <input
+          ref={nameRef}
           id={`${uid}-name`}
           type="text"
           value={values.name}

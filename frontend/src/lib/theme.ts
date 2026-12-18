@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 
 import type { Theme } from '@/api/types'
 
+import { isPresetFont, PRESET_FONT_KEYS, PRESET_FONTS } from './fonts'
+
 /**
  * Özel tema uygulayıcısı (DESIGN §4.2). Sunucu yalnızca doğrular; token yazımı istemcidedir.
  * Güvenlik: CSS'e yalnızca bu dosyadaki allowlist'ten geçen değerler yazılır
@@ -29,7 +31,7 @@ export const COLOR_KEYS = Object.keys(THEME_COLOR_TOKENS) as ColorKey[]
 /** `font_family` allowlist'i: anahtar → `--f-sans` değeri (null = yerleşik ikili, değişken yazılmaz). */
 const SYSTEM_UI_STACK = 'system-ui, sans-serif'
 const CUSTOM_FAMILY = 'Sorla Custom'
-const FONT_KEYS = ['system', 'system_ui', 'custom'] as const
+const FONT_KEYS = ['system', 'system_ui', 'custom', ...PRESET_FONT_KEYS] as const
 
 export function isHexColor(value: unknown): value is string {
   return typeof value === 'string' && HEX.test(value)
@@ -99,6 +101,7 @@ export function themeLogoUrl(theme: Theme | null | undefined): string | null {
 function fontCss(theme: Theme): { faces: string; sans: string | null } {
   const key = (FONT_KEYS as readonly string[]).includes(theme.font_family) ? theme.font_family : 'system'
   if (key === 'system_ui') return { faces: '', sans: SYSTEM_UI_STACK }
+  if (isPresetFont(key)) return { faces: '', sans: PRESET_FONTS[key] }
   if (key === 'custom') {
     const regular = safeAssetUrl(theme.assets.font_regular)
     if (regular === null) return { faces: '', sans: null }

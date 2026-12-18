@@ -52,3 +52,19 @@ func TestQuestionTypesHTTP(t *testing.T) {
 	num["options"] = []obj{{"text": obj{"tr": "A"}, "is_correct": true}}
 	s.fail(http.MethodPost, path, num, http.StatusBadRequest, "option_count")
 }
+
+// Yazı tipi soruda ve temada izin listesinden seçilir; boş bırakılan soru temayı izler, kopya korur (PC §3.4, §3.8).
+func TestQuestionFontValidation(t *testing.T) {
+	s := newStudioEnv(t)
+	qid := s.newQuiz(nil)
+	path := "/quizzes/" + qid + "/questions"
+	assert.Equal(t, "theme", s.ok(http.MethodPost, path, qBody("Bir", 0, 2), http.StatusCreated)["font"])
+	b := qBody("İki", 0, 2)
+	b["font"] = "lora"
+	q := s.ok(http.MethodPost, path, b, http.StatusCreated)
+	assert.Equal(t, "lora", q["font"])
+	assert.Equal(t, "lora", s.ok(http.MethodPost, "/questions/"+q["id"].(string)+"/duplicate", nil, http.StatusCreated)["font"])
+	b["font"] = "comic_sans"
+	s.fail(http.MethodPost, path, b, http.StatusBadRequest, "validation_failed")
+	s.ok(http.MethodPost, "/themes", themeBody(obj{"font_family": "lexend"}), http.StatusCreated)
+}

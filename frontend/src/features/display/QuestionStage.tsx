@@ -3,9 +3,12 @@ import { useTranslation } from 'react-i18next'
 
 import { correctIdsOf } from '@/lib/correctOptions'
 import { formatDecimal } from '@/lib/decimal'
+import { questionFontFamily } from '@/lib/fonts'
+import { parseRich, plainText } from '@/lib/richText'
 import type { DisplayOption, DisplayState, DisplayTeam } from '@/api/types'
 import { OptionShape } from '@/components/OptionTile'
 import { optionPos } from '@/components/optionPos'
+import { RichText } from '@/components/RichText'
 import { TeamMark } from '@/components/team/TeamMark'
 
 import { FitToHeight } from './FitToHeight'
@@ -31,6 +34,11 @@ const OPTION_TIER = ['text-d-option', 'text-[3rem]', 'text-[2.5rem]', 'text-[2.5
 const ZOOM_TEXT_TIER = ['text-[10rem]', 'text-[8.5rem]', 'text-[7rem]', 'text-[5.5rem]'] as const
 
 const PASSAGE_TIER = ['text-d-option', 'text-[3rem]', 'text-[2.5rem]', 'text-[2.5rem]'] as const
+
+/** Kalın kelime varken gövde incelir: metin zaten kalın çizildiğinden vurgu yoksa seçilmez (DESIGN §8.6). */
+function baseWeight(text: string, normal: string): string {
+  return parseRich(text).some((s) => s.bold) ? 'font-medium' : normal
+}
 
 interface QuestionStageProps {
   state: DisplayState
@@ -72,8 +80,8 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
   const counts = revealed ? (state.option_counts ?? {}) : {}
   const totalPicks = Object.values(counts).reduce((sum, n) => sum + n, 0)
 
-  const questionLen = question.text.text.length
-  const longestOption = question.options.reduce((max, o) => Math.max(max, o.text.text.length), 0)
+  const questionLen = plainText(question.text.text).length
+  const longestOption = question.options.reduce((max, o) => Math.max(max, plainText(o.text.text).length), 0)
   // Uzun soru + uzun şıklar birlikte 16:9 yüksekliğine sığmaz: soru bir basamak daha küçülür (taşma yerine).
   const crowded = questionLen > 160 && longestOption > 90
   const tier = textTier(questionLen, hasPassage ? [60, 110, 180] : [90, 160, 260])
@@ -119,7 +127,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
           data-status={status}
           className={`d-enter relative grid gap-6${zoom === 'none' ? '' : ' min-h-(--fit-h) content-center'}`}
           data-zoom={zoom}
-          style={{ gridTemplateColumns: hasPassage && zoom !== 'media' ? '55fr 45fr' : '1fr', animationDelay: `${String(Math.max(0, enterDelay - INTRO_SWEEP_MS))}ms` }}
+          style={{ gridTemplateColumns: hasPassage && zoom !== 'media' ? '55fr 45fr' : '1fr', fontFamily: questionFontFamily(question.font), animationDelay: `${String(Math.max(0, enterDelay - INTRO_SWEEP_MS))}ms` }}
         >
           {hasPassage && (
             <section
@@ -127,10 +135,10 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
               className={`rounded-2 border-[length:var(--bw-2)] border-line bg-paper-2 p-6${hideIn('media')}`}
             >
               <p
-                className={`${PASSAGE_TIER[textTier(question.passage?.text.length ?? 0, [260, 520, 900])]} leading-[1.2] font-medium`}
+                className={`${PASSAGE_TIER[textTier(plainText(question.passage?.text ?? '').length, [260, 520, 900])]} leading-[1.2] font-medium`}
                 lang={question.passage?.locale}
               >
-                {question.passage?.text}
+                <RichText text={question.passage?.text ?? ''} />
               </p>
             </section>
           )}
@@ -141,10 +149,10 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
               <div className={`relative min-w-0 flex-1 rounded-2 border-[length:var(--bw-2)] border-ink bg-paper px-6 py-5 shadow-(--shadow-stamp)${hideIn('media')}`}>
                 {/* Eksik çeviride metin varsayılan dile düşer; lang, büyük harf/yazı tipi kurallarını o dile göre uygular. */}
                 <h1
-                  className={`${questionSize} leading-[1.1] font-extrabold [font-stretch:100%]`}
+                  className={`${questionSize} leading-[1.1] ${baseWeight(question.text.text, 'font-extrabold')} [font-stretch:100%]`}
                   lang={question.text.locale}
                 >
-                  {question.text.text}
+                  <RichText text={question.text.text} />
                 </h1>
               </div>
               {hasImage && !imageBelow && media(false)}
@@ -215,7 +223,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
                 className={`line-clamp-2 shrink-0 text-d-meta leading-[1.2] text-ink-muted${hideIn('media')}`}
                 lang={question.explanation?.locale}
               >
-                {explanation}
+                <RichText text={explanation} />
               </p>
             )}
 
@@ -370,6 +378,7 @@ function OptionCard({
   locked,
   revealed,
   correctIds,
+  options,
   picks,
   counts,
   totalPicks,
@@ -382,7 +391,7 @@ function OptionCard({
 }): JSX.Element {
   const { t } = useTranslation('display')
   const text = option.text.text
-  const size = OPTION_TIER[textTier(text.length, [45, 90, 200])]
+  const size = OPTION_TIER[textTier(plainText(text).length, [45, 90, 200])]
   // `correctIds` yalnız revealed iken dolu gelir; yoksa ne doğru ne yanlış işareti taşırız.
   const verdict = revealed && correctIds !== undefined ? (correctIds.includes(option.id) ? 'correct' : 'wrong') : undefined
   const chosen = picks.get(option.id) ?? []
@@ -430,8 +439,8 @@ function OptionCard({
         </span>
         <span className="sr-only">{option.label}</span>
         {locked && <LockIcon />}
-        <span className={`${size} min-w-0 flex-1 leading-[1.1] font-bold`} lang={option.text.locale}>
-          {text}
+        <span className={`${size} min-w-0 flex-1 leading-[1.1] ${baseWeight(options.map((o) => o.text.text).join('\n'), 'font-bold')}`} lang={option.text.locale}>
+          <RichText text={text} />
         </span>
         {/* Yazılı "DOĞRU" damgası yok (DESIGN §5.1.5); ✓ + dolgu + kalkma görsel, bu metin ekran okuyucu için. */}
         {verdict === 'correct' && <span className="sr-only">{t('state.correct')}</span>}

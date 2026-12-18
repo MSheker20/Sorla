@@ -6,6 +6,17 @@
 
 ---
 
+## 2026-12-18 — Kalın/italik, hazır yazı tipleri ve stüdyo sağ tık menüsü (2026.12.4)
+
+**Kararlar (kullanıcı):** vurgu seçili kelimelere ve dört metnin hepsine (soru, şık, pasaj, açıklama); yazı tipi hem temadan hem soru başına; sağ tık soru listesi, quiz/yarışma kartları, tema/medya ve boş alanda.
+**Yapılanlar:** Vurgu metnin içinde `**`/`*` işaretiyle saklanır (şema değişmez, HTML yok); çözücü `lib/richText.ts`, çizim `RichText`. İşaret harf/rakama bitişik olamaz ("2*3*4" düz kalır); düğme tam kelimeye uygulanır. Cevap CSV'sinde işaretler silinir (`stripEmphasis`, aynı kural). Yazı tipi: `font` sütunu (migration 0014), oyuna kopyalanır, yalnız display'e gider; temaya aynı dört tip eklendi. Sağ tık: `ContextMenuProvider` + `useContextMenu`; metin alanı, diyalog, seçili metin ve Shift+sağ tıkta tarayıcı menüsü kalır; silme menü içinde onay ister. Tema çoğaltma yeni (hazır temanın düzenlenebilir kopyası). Başka bir soru silinince açık editör yerinde kalır.
+**Açık konular:** işaretler karakter sınırına sayılır; düğmeyle yapılan vurguyu Ctrl+Z geri almaz (aynı düğme kaldırır); quiz JSON dışa aktarımı `image_layout`/`text_size` gibi `font`'u da taşımıyor.
+
+## 2026-12-18 — Sürüm kod adı aya bağlandı
+
+**Karar (kullanıcı):** kod adı artık sürüme değil aya ait. 2026.12.* sürümlerinin hepsi "Cetvel" ("Tebeşir" ve "Pergel" adları kalktı); 2027.01.* yeni bir ad alacak (ad henüz seçilmedi).
+**Yapılanlar:** `changelog.ts` girdileri, CODING_RULES §9 ve DESIGN güncellendi; kuralı `changelog.test.ts` korur.
+
 ## 2026-12-17 — Yarışma düzenleyicisi alt menülere bölündü
 
 **Yapılanlar:** Yarışma düzenleyicisi tek uzun sayfa yerine sekmeler: Genel (ayarlar + silme) · Etaplar · Eşitlik soruları · Hazır gruplar (`SectionTabs`, WAI-ARIA sekmeleri, ←/→/Home/End; seçim `?bolum=` ile adreste). Yarışma oluşturma ve Genel sekmesinde yanıt modu, tema, kapak ve grup ekranı "Diğer ayarlar" altında katlı (`QuizForm` `collapseExtras`; doğrulama hataları yalnız açık alanlarda olduğundan gizli hata kalmaz). Quiz formları değişmedi.

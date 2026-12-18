@@ -1,4 +1,5 @@
 import { correctIdsOf } from '@/lib/correctOptions'
+import { plainText } from '@/lib/richText'
 import { formatDecimal } from '@/lib/decimal'
 import { useState, type JSX, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -64,7 +65,7 @@ function statusMessage(
       if (question === undefined) return ''
       return withContent(
         t('announce.question', { ordinal: question.ordinal, total: question.total, text: CONTENT_MARK }),
-        question.text.text,
+        plainText(question.text.text),
         question.text.locale,
         uiLang,
       )

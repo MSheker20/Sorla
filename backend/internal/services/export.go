@@ -227,6 +227,7 @@ func (s *Studio) StreamAnswersCSV(ctx context.Context, se *SessionExport, w *csv
 	n := 0
 	err := s.store.Repo(ctx).StreamAnswers(se.Session.ID, func(x repository.AnswerExportRow) error {
 		q, _ := x.QuestionText.Resolve(def, def)
+		q = stripEmphasis(q)
 		t, _ := x.TeamName.Resolve(def, def)
 		ms := csvsafe.Empty()
 		if x.ResponseMS != nil {

@@ -2,6 +2,7 @@ package services
 
 import (
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -65,6 +66,22 @@ func cleanText(s string, multiline bool) (string, bool) {
 		}
 	}
 	return s, true
+}
+
+// emphasisRe soru metnindeki **kalın**, *italik*, ***ikisi*** işaretleridir (PC §3.8). Kurallar istemcideki
+// frontend/src/lib/richText.ts ile aynıdır: işaret harf/rakama bitişik olamaz ("2*3*4" düz metindir).
+var emphasisRe = regexp.MustCompile(`(^|[^\p{L}\p{N}*])(?:\*\*\*([^\s*](?:[^*\n]*[^\s*])?)\*\*\*|\*\*([^\s*](?:[^*\n]*[^\s*])?)\*\*|\*([^\s*](?:[^*\n]*[^\s*])?)\*)($|[^\p{L}\p{N}*])`)
+
+// stripEmphasis vurgu işaretlerini kaldırır (düz metin gereken CSV için). Bitişik eşleşmeler sınır karakterini
+// paylaştığından sonuç değişmeyene kadar yinelenir; her tur işaret sildiği için biter.
+func stripEmphasis(s string) string {
+	for {
+		next := emphasisRe.ReplaceAllString(s, "$1$2$3$4$5")
+		if next == s {
+			return s
+		}
+		s = next
+	}
 }
 
 // normalizeText LocalizedText'i PC §3.1 yazma kurallarıyla doğrular ve temizlenmiş kopyasını döner:

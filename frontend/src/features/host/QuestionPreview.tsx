@@ -3,6 +3,7 @@ import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { HostQuestion } from '@/api/types'
+import { RichText } from '@/components/RichText'
 
 import { pickText } from './hostLogic'
 
@@ -27,8 +28,8 @@ export function QuestionPreview({ question, locales, optionCounts }: QuestionPre
         {question.tiebreak_team_ids != null ? t('question.tiebreak') : t('question.ordinal', { n: question.ordinal, total: question.total })} · {t('question.points', { count: question.points })} ·{' '}
         {t(`question.mode.${question.answer_mode === 'host' || question.answer_mode === 'both' ? question.answer_mode : 'players'}`)}
       </p>
-      <h2 className="mt-2 text-xl font-bold">{pickText(question.text, locales)}</h2>
-      {passage !== '' && <p className="mt-2 whitespace-pre-line text-ink-muted">{passage}</p>}
+      <h2 className="mt-2 text-xl font-semibold"><RichText text={pickText(question.text, locales)} /></h2>
+      {passage !== '' && <p className="mt-2 whitespace-pre-line text-ink-muted"><RichText text={passage} /></p>}
       <ol className="mt-4 grid gap-2 md:grid-cols-2">
         {question.options.map((opt) => {
           const correct = opt.is_correct
@@ -47,7 +48,7 @@ export function QuestionPreview({ question, locales, optionCounts }: QuestionPre
                   className="min-h-[1.5rem] flex-1 rounded-1 bg-[repeating-linear-gradient(45deg,var(--c-line)_0_4px,transparent_4px_8px)]"
                 />
               ) : (
-                <span className="min-w-0 flex-1">{pickText(opt.text, locales)}</span>
+                <span className="min-w-0 flex-1"><RichText text={pickText(opt.text, locales)} /></span>
               )}
               {correct && (
                 <button

@@ -8,8 +8,9 @@ import { isHexColor } from '@/lib/theme'
 
 import { COLOR_KEYS, type RawColors } from './contrastLogic'
 import { ConfirmInline } from './ConfirmInline'
+import { useContextMenu } from './menuContext'
 import { errorText, studioText } from './errorText'
-import { emptyThemeValues } from './themeLogic'
+import { emptyThemeValues, MAX_THEME_NAME, themeValues } from './themeLogic'
 import { mediaErrorText } from './mediaHooks'
 import { deleteTheme, listThemes, studioKeys } from './studioApi'
 import { ThemeEditor } from './ThemeEditor'
@@ -17,7 +18,12 @@ import { THEME_TEMPLATES, type ThemeTemplate } from './themeTemplates'
 import { useToast } from './toastContext'
 import { btnPrimary, btnSecondary, errorCls, helpCls, panelCls } from './ui'
 
-type Editing = { kind: 'new'; template?: ThemeTemplate } | { kind: 'edit'; id: string } | null
+type Editing = { kind: 'new'; template?: ThemeTemplate; copy?: StudioTheme } | { kind: 'edit'; id: string } | null
+
+/** Kopya adı sunucu sınırında kalır. */
+function copyName(name: string, suffix: string): string {
+  return `${Array.from(name).slice(0, MAX_THEME_NAME - Array.from(suffix).length - 1).join('')} ${suffix}`
+}
 
 /** Rota: /studio/themes — tema kütüphanesi: liste, oluştur/düzenle, sil. */
 export default function ThemesPage(): JSX.Element {
@@ -31,6 +37,7 @@ export default function ThemesPage(): JSX.Element {
   })
   const [editing, setEditing] = useState<Editing>(null)
   const addRef = useRef<HTMLButtonElement>(null)
+  const openMenu = useContextMenu()
 
   const remove = useMutation({
     mutationFn: (th: StudioTheme) => deleteTheme(th.id),
@@ -68,8 +75,10 @@ export default function ThemesPage(): JSX.Element {
 
       {editing?.kind === 'new' && (
         <ThemeEditor
-          key={editing.template?.id ?? 'blank'}
-          {...(editing.template === undefined
+          key={editing.template?.id ?? editing.copy?.id ?? 'blank'}
+          {...(editing.copy !== undefined
+            ? { initial: { ...themeValues(editing.copy), name: copyName(editing.copy.name, t('theme.copy_suffix')) } }
+            : editing.template === undefined
             ? {}
             : {
                 initial: {
@@ -139,7 +148,45 @@ export default function ThemesPage(): JSX.Element {
       {themes.length > 0 && (
         <ul className="flex flex-col gap-3" aria-label={t('theme.list')}>
           {themes.map((th) => (
-            <li key={th.id} className={`${panelCls} flex flex-wrap items-center gap-4`}>
+            <li
+              key={th.id}
+              className={`${panelCls} flex flex-wrap items-center gap-4`}
+              onContextMenu={(e) => {
+                openMenu(e, th.name, [
+                  // Hazır temalar salt okunurdur; kopyası düzenlenir.
+                  ...(th.system
+                    ? []
+                    : [
+                        {
+                          label: t('theme.edit_short'),
+                          disabled: editing !== null,
+                          onSelect: () => {
+                            setEditing({ kind: 'edit', id: th.id })
+                          },
+                        },
+                      ]),
+                  {
+                    label: t('theme.duplicate'),
+                    disabled: editing !== null,
+                    onSelect: () => {
+                      setEditing({ kind: 'new', copy: th })
+                    },
+                  },
+                  ...(th.system
+                    ? []
+                    : [
+                        {
+                          label: t('theme.delete'),
+                          disabled: remove.isPending,
+                          confirm: { message: t('theme.delete_confirm', { name: th.name }), yes: t('theme.delete_yes') },
+                          onSelect: () => {
+                            remove.mutate(th)
+                          },
+                        },
+                      ]),
+                ])
+              }}
+            >
               <div className="flex shrink-0 gap-1" aria-hidden="true">
                 {COLOR_KEYS.map((k) => {
                   const hex = th.colors[k]

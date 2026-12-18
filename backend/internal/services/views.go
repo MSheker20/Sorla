@@ -82,6 +82,7 @@ type PublicQuestion struct {
 	ImageAssetID   *uuid.UUID     `json:"image_asset_id,omitempty"`
 	ImageLayout    string         `json:"image_layout,omitempty"`
 	TextSize       string         `json:"text_size,omitempty"`      // yalnızca display
+	Font           string         `json:"font,omitempty"`           // yalnızca display
 	Zoom           string         `json:"zoom,omitempty"`           // yalnızca display; oturumdan
 	Video          *QuestionVideo `json:"video,omitempty"`          // yalnızca display
 	AudioAssetID   *uuid.UUID     `json:"audio_asset_id,omitempty"` // yalnızca display (S25)
@@ -402,7 +403,7 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		pq.Text = resolve(q.Text, locale, comp.DefaultLocale)
 		pq.Passage = resolvePtr(q.Passage, locale, comp.DefaultLocale)
 		pq.ImageAssetID, pq.AudioAssetID, pq.ImageLayout = q.ImageAssetID, q.AudioAssetID, q.ImageLayout
-		pq.TextSize, pq.Zoom = q.TextSize, s.Zoom
+		pq.TextSize, pq.Font, pq.Zoom = q.TextSize, q.Font, s.Zoom
 		pq.Video = videoOf(q, s)
 	}
 	for _, o := range opts {

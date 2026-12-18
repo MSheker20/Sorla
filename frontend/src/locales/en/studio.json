@@ -1,4 +1,19 @@
 {
+  "menu": {
+    "label": "Studio menu",
+    "new_tab": "Open in new tab",
+    "open_file": "Open file in new tab",
+    "move_up": "Move up",
+    "move_down": "Move down",
+    "shortcuts": "Keyboard shortcuts"
+  },
+  "emphasis": {
+    "label": "Emphasis: {{field}}",
+    "bold": "Make selected words bold",
+    "italic": "Make selected words italic",
+    "bold_letter": "B",
+    "italic_letter": "I"
+  },
   "section_name": "Studio",
   "skip_to_main": "Skip to main content",
   "topbar": {
@@ -255,6 +270,8 @@
     "text_size_normal": "Normal",
     "text_size_large": "Large",
     "text_size_huge": "Huge",
+    "font": "Font",
+    "font_theme": "Theme font",
     "audio": "Question audio",
     "option_audio": "Audio for option {{letter}}",
     "number": "Question {{n}}",
@@ -453,6 +470,16 @@
     "font": "Font",
     "font_system": "Sorla default",
     "font_system_ui": "System font",
+    "duplicate": "Duplicate",
+    "copy_suffix": "(copy)",
+    "font_nunito": "Nunito (rounded)",
+    "font_lexend": "Lexend (easy to read)",
+    "font_lora": "Lora (book serif)",
+    "font_fredoka": "Fredoka (playful)",
+    "font_help_nunito": "Ready-made font: no file upload needed.",
+    "font_help_lexend": "Ready-made font: no file upload needed.",
+    "font_help_lora": "Ready-made font: no file upload needed.",
+    "font_help_fredoka": "Ready-made font: no file upload needed.",
     "font_custom": "Custom font (WOFF2)",
     "font_help_system": "The built-in Sorla fonts are used.",
     "font_help_system_ui": "The device's system font is used.",

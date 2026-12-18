@@ -1,5 +1,6 @@
 import { parseDecimal } from '@/lib/decimal'
 import type { AnswerMode, ImageLayout, Locale, TextSize, Question, QuestionInput, QuizSlide, QuizTeam, SlideInput, TeamInput, TeamPatchInput } from '@/api/types'
+import type { QuestionFont } from '@/lib/fonts'
 import { TEAM_SHAPES } from '@/components/team/shapes'
 
 import { pick, runeCount } from './studioLogic'
@@ -177,6 +178,7 @@ export interface QuestionFormValues {
   imageAssetId: string | null
   imageLayout: ImageLayout
   textSize: TextSize
+  font: QuestionFont
   /** YouTube adresi ya da kimliği (boş = video yok); görselle birlikte olmaz. */
   videoUrl: string
   /** Saniye ya da dk:sn ("90", "1:30"); boş = baştan / sonuna kadar. */
@@ -256,6 +258,7 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
       imageAssetId: null,
       imageLayout: 'side',
       textSize: 'normal',
+      font: 'theme',
       videoUrl: '',
       videoStart: '',
       videoEnd: '',
@@ -278,6 +281,7 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
     imageAssetId: q.image_asset_id,
     imageLayout: q.image_layout,
     textSize: q.text_size,
+    font: q.font,
     ...videoValues(q),
   }
 }
@@ -372,6 +376,7 @@ export function questionPayload(v: QuestionFormValues, locales: readonly Locale[
     image_asset_id: v.imageAssetId,
     image_layout: v.imageLayout,
     text_size: v.textSize,
+    font: v.font,
     ...videoPayload(v),
     options: (v.type === 'numeric' ? [] : v.options).map((o) => {
       const opt: QuestionInput['options'][number] = {
