@@ -31,11 +31,13 @@ async function tabTo(page: Page, name: string | RegExp, max = 80): Promise<void>
 
 async function press(page: Page, name: string): Promise<void> {
   await tabTo(page, name)
+  await expect(page.getByRole('button', { name, exact: true })).toBeEnabled()
   await page.keyboard.press('Enter')
 }
 
 async function holdRevealByKeyboard(page: Page): Promise<void> {
-  await tabTo(page, 'Reveal answer (hold)')
+  await tabTo(page, 'Reveal answer')
+  await expect(page.getByRole('button', { name: 'Reveal answer', exact: true })).toBeEnabled()
   await page.keyboard.down('Space')
   await expect(page.getByRole('heading', { name: 'Answer revealed' })).toBeVisible()
   await page.keyboard.up('Space')
@@ -46,7 +48,7 @@ async function shortcutMap(page: Page): Promise<string[]> {
   await page.keyboard.press('?')
   const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
   await expect(dialog).toBeVisible()
-  const rows = await dialog.locator('dl > div').allTextContents()
+  const rows = await dialog.locator('details dl > div').allTextContents()
   const groups = await dialog.locator('summary').allTextContents()
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
@@ -126,8 +128,10 @@ test('stüdyo → host → display → stüdyo yalnızca klavyeyle', async ({ br
     await expect(studio.getByRole('heading', { name: 'Lobby' })).toBeVisible()
     await expect(studio).toHaveURL(/\/host\//)
 
-    // Host → display: W kısayolu ikinci pencereyi açar; orada ? haritayı açıp kapatır.
-    const [display] = await Promise.all([ctx.waitForEvent('page'), studio.keyboard.press('w')])
+    // Host → display: W pencereyi açar, odak "Bu bilgisayarda aç"tadır; Enter ikinci pencereyi açar. Orada ? haritayı açıp kapatır.
+    await studio.keyboard.press('w')
+    await expect(studio.getByRole('button', { name: 'Open on this computer' })).toBeFocused()
+    const [display] = await Promise.all([ctx.waitForEvent('page'), studio.keyboard.press('Enter')])
     await expect(display.getByRole('heading', { name: 'The competition has not started yet' }).or(display.getByTestId('game-pin'))).toBeVisible()
     await display.keyboard.press('?')
     await expect(display.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
@@ -152,21 +156,33 @@ test('host akışı yalnızca klavyeyle tamamlanır', async ({ browser, request 
     await enterHost(host, game)
     await expect(host.getByRole('heading', { name: 'Lobby' })).toBeVisible()
 
-    for (const q of [1, 2]) {
-      await press(host, 'Show question')
-      await expect(host.getByRole('heading', { name: 'Question ready' })).toBeVisible()
-      await press(host, 'Start timer')
-      await expect(host.getByRole('heading', { name: 'Timer running' })).toBeVisible()
-      await press(host, 'Lock')
-      await expect(host.getByRole('heading', { name: 'Locked' })).toBeVisible()
-      await holdRevealByKeyboard(host)
-      await press(host, 'Scoreboard')
-      if (q === 1) await expect(host.getByRole('button', { name: 'Show question', exact: true })).toBeVisible()
+    // İlk soru Tab + Enter ile.
+    await press(host, 'Show first question')
+    await expect(host.getByRole('heading', { name: 'Question on screen' })).toBeVisible()
+    await press(host, 'Start timer')
+    await expect(host.getByRole('heading', { name: 'Timer running' })).toBeVisible()
+    await press(host, 'Lock answers')
+    await expect(host.getByRole('heading', { name: 'Locked' })).toBeVisible()
+    await holdRevealByKeyboard(host)
+    await press(host, 'Show scoreboard')
+    await expect(host.getByRole('button', { name: 'Show next question', exact: true })).toBeVisible()
+
+    // İkinci soru yalnız Boşluk ile: odak hiçbir yerdeyken birincil eylem hep Boşluk'tur.
+    await host.reload()
+    for (const name of ['Show next question', 'Start timer', 'Lock answers']) {
+      await expect(host.getByRole('button', { name, exact: true })).toBeEnabled()
+      await host.keyboard.press('Space')
     }
-    await press(host, 'End stage')
-    await expect(host.getByRole('heading', { name: 'Stage results' })).toBeVisible()
-    await press(host, 'Finalize stage')
-    await press(host, 'Yes, continue')
+    await expect(host.getByRole('button', { name: 'Reveal answer', exact: true })).toBeEnabled()
+    await host.keyboard.down('Space')
+    await expect(host.getByRole('heading', { name: 'Answer revealed' })).toBeVisible()
+    await host.keyboard.up('Space')
+    for (const name of ['Show scoreboard', 'End stage', 'Finalize stage']) {
+      await expect(host.getByRole('button', { name, exact: true })).toBeEnabled()
+      await host.keyboard.press('Space')
+    }
+    await expect(host.getByRole('button', { name: 'Finalize', exact: true })).toBeFocused()
+    await host.keyboard.press('Enter')
     await expect(host.getByRole('listitem').filter({ hasText: 'Completed' })).toBeVisible()
   } finally {
     await ctx.close()

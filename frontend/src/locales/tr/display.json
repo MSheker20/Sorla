@@ -43,6 +43,7 @@
     "remaining_other": "Kalan süre {{count}} saniye"
   },
   "reveal": {
+    "points": "{{delta}} puan",
     "count_one": "{{count}} grup bu şıkkı seçti",
     "count_other": "{{count}} grup bu şıkkı seçti"
   },

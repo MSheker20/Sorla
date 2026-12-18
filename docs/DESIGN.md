@@ -651,16 +651,16 @@ Soru girişi (P-M2 prototipi, `docs/prototypes/motion-question-flow.html`): yeni
 │  │▌A  İstanbul, Vankulu Lügati │ ✓ │ B  Edirne, Kuran-ı Kerim ╱╱╱│ ✕      │
 │  │   kalkık, kalın kontur      │   │ çapraz desen, soluk         │        │
 │  └─────────────────────────────┘   └─────────────────────────────┘        │
-│   Her şıkkın altında/yanında o şıkkı seçen grupların küçük pulları:        │
-│   A: [●][■][▲]…   B: [◆][✚]   C: [★]   D: —                                │
+│   Her şıkkın altında ilk cevap veren grupların şekli ve adı, kalanlar "+N": │
+│   A: [● Mavi Kartallar] [■ Yeşil Vadi] … +5    B: [◆ Zirve]    C: —        │
 ```
 
 - Doğru şık: dolgu `--c-ok` (açık: `#007742`), kontur `--bw-3` `--c-ink`, sol harf pulu yerine ✓ simgeli pul. Yazılı "DOĞRU" damgası yoktur (P-M1 prototipi, 2026-12-10): açılış hareketi "zincir tepkimesi"dir (bölüm 6). Yanlış şıklar eğilip düşer, doğru şık öne kalkar, çevresinden halka dalgası yayılır, tahta hafifçe sarsılır. Yazı: `--c-paper` / `--c-ok` ≥ 4.5 : 1 (açık 4.94, koyu 9.79).
 - Yanlış şıklar: 45° çapraz çizgi deseni (`repeating-linear-gradient`, 0.125 rem çizgi, 0.5 rem aralık, `--c-line`), ✕ simgesi, yazı `--c-ink-muted`. Desen ve simge tek başına yeter; renk yardımcıdır.
-- Seçen gruplar: şıkkın altındaki satırda, **şeklin ve numaranın okunduğu** küçük pullar (3.5 rem). Kalabalıksa (>10 pul/şık) pullar üst üste binmez; satır kırılır, gerekirse "+4" çipi yerine 2. satır. Her pulun yanında yazılı ad yok; ad puan tablosunda.
+- Seçen gruplar: şıkkın altında, **ilk cevap verenden başlayarak** (`answer_order`) en çok 5 grubun şekli (2.25 rem) ve adı (`--d-meta`, yazı genişliği %80); en çok 2 satır, sığmayanlar "+N" (son adla birlikte sarar). Tek satır yetiyorsa ikinci satır açılmaz; iki ad kalınca uzun ad "…" ile kırpılır. Yanlış şıklarda da aynıdır. Cevabı host giriyorsa sıra, giriş sırasıdır. Değer tahmininde doğruya en yakın 6 grup şekil + ad + tahminle, kalanlar "+N".
 - Bu durum görsel olarak yalnız durum `revealed` olarak çekilince render edilir (anti-spoiler); öncesinde DOM'da doğru/yanlış sınıfı ya da `data-correct` yoktur.
 - Doğru cevap açıklaması (varsa) şık ızgarasının altında tek satır, `--d-meta`, en çok 2 satır.
-- Puan artışları: doğru cevap veren pulların yanında "+10" mono çipi (500 ms sonra belirir, `--dur-base`).
+- Puan: doğru şıkkın üst kenarında bir kez "+10 puan" damgası (500 ms sonra belirir, `--dur-base`); ad başına tekrarlanmaz, "+N" ile karışmaz.
 - `rekey` sonrası aynı ekran yeni anahtara göre yeniden çizilir (damga animasyonu tekrarlanmaz, anında). `void_question` sonrası soru sayfası "SORU İPTAL EDİLDİ" damgalı, içeriksiz bir sayfaya döner (PC §5.1: iptal edilen sorunun içeriği display'e gitmez); puanlar geri alınmıştır.
 
 #### 5.1.6 Puan tablosu (`scoreboard`)
@@ -755,104 +755,72 @@ Sıralama hesaplanmış, etap henüz kesinleşmemiştir.
 
 ### 5.2 HOST (sunucu/yönetmen masası; bilgisayar klavye öncelikli ≥ 1024 px, telefon dikey ≥ 360 px)
 
-Adres `/host/:gameId`. **PIN yoktur:** host oturumu yönetici girişinden türetilir (studio "Oyna" ya da "Devam"; PC §3.15) ya da bilgisayardaki host ekranının "Telefonu bağla" QR'ıyla (`/host/pair#t=<bilet>`) telefonda açılır (PC §9.3). Bilgisayar ve telefon **aynı anda** bağlı olabilir ve eşit yetkilidir (karar K4). Mürekkep teması (yerleşik) sabit. **Host'ta ses yoktur** (ses yalnız display'de, bölüm 7). Yoğunluk yüksek; 44 px hedef tabanı. Yazı `--t-sm`..`--t-xl`.
+Adres `/host/:gameId`. **PIN yoktur:** host oturumu yönetici girişinden türetilir (studio "Oyna" ya da "Devam"; PC §3.15) ya da bilgisayardaki host ekranının "Telefonu bağla" QR'ıyla (`/host/pair#t=<bilet>`) telefonda açılır (PC §9.3). Bilgisayar ve telefon **aynı anda** bağlı olabilir ve eşit yetkilidir (karar K4). Mürekkep teması (yerleşik) sabit. **Host'ta ses yoktur** (ses yalnız display'de, bölüm 7).
 
 ```
-┌ Üst çubuk ───────────────────────────────────────────────────────────────────────┐
-│ Sorla · Okullar Arası Bilgi Yarışması  Etap 2 ▸ Soru 7/12  [TR|EN]  ▣ Ekran ● ☐ Telefon ●  [Ekranı aç W] [Telefonu bağla Q] ● Bağlı │
-├ Sol (8 sütun): AKIŞ ─────────────────────────┬ Sağ (4 sütun): GRUPLAR ────────────┤
-│ ┌ Şu anki soru (önizleme; doğru şık PERDELİ) ─┐│ [●] Mavi Kartallar ✓ B   120       │
-│ │ Osmanlı'da ilk matbaa…                      ││ [■] Yeşil Vadi     ✓ A   110       │
-│ │ A) İstanbul…  ▨B) ▨▨▨▨  C) …  D) …          ││ [▲] Turuncu        …      90       │
-│ └─────────────────────────────────────────────┘│ …(20'ye dek, satır 36 px;          │
-│ ┌ Durum: Süre akıyor ── 00:27 ── ━━━━━━░░░░ ──┐│  20 satır = 720)                   │
-│ │ [Kilitle L]  [Duraklat P] [Süre ekle +] [Cevabı aç R]  [Eylemler ▾]             ││ Cevap sayısı: 14 / 20             │
-│ └─────────────────────────────────────────────┘│                                    │
-│ Cevap modu: Gruplar (bu soru için sabit)  ·  Oyuncu girişi: ◉ Açık ○ Kapalı  ·  Ek süre 40/300 sn │
-├ Alt şerit ───────────────────────────────────────────────────────────────────────┤
-│ Kısayollar: Boşluk=birincil · T N L R S P O X E F G · + süre ekle · M puan · Z geri al · ?=liste │
-└──────────────────────────────────────────────────────────────────────────────────┘
+┌ Sorla · Yarışma adı  Soru 7/12            [Ekranı aç W] [Telefonu bağla] [Düzelt ve ayarlar M] [?] ┐
+├ SORU ───────────────────────────────────┬ CEVAP GİRİŞİ  A–D yazar, ↑↓ gezer  [Tümü][Bekleyenler 10] ┤
+│ Çoktan seçmeli · 10 puan · Cevabı giren │  1 ● Mavi Kartallar   [A][B][C][D] ✓                     │
+│ Osmanlı'da ilk matbaa…                  │  2 ■ Yeşil Vadi       [A][B][C][D] ✓                     │
+│ [A] İstanbul  2    [B] Edirne  1        │ ▐3 ▲ Turuncu Takım    [A][B][C][D]  ▌ ← işaretçi        │
+│ [Doğru cevabı göster] [Soruyu büyüt]    │  …                                                       │
+│ ─ ─ ─ Sırada: yalnız siz görüyorsunuz ─ │                                                          │
+├ Süre akıyor   Cevap ────────────────────┴───────────────────────────────────────────────────────────┤
+│ 01:59         4/14          [Duraklat P] [+10 sn +] [⋯]   [      Cevapları kilitle · 10 bekleniyor ] │
+└─────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Üst çubuk bağlantı göstergeleri:** `▣ Ekran` = `display_connected` (bağlı değilse `warn` çip "Ekran bağlı değil" ve yanında "Ekranı aç"); `☐ Telefon` / `▭ Bilgisayar` = `host_devices` içindeki diğer kumandalar (`is_self` olan gösterilmez); tıklanınca `ControllerList` açılır: cihaz adı, köken (`admin`/`pairing`), bağlı mı, "Çıkar" (`DELETE /host/sessions/:hsId`, onay ister).
-- **"Ekranı aç" (W):** tıklama olayında eşzamanlı `window.open('about:blank', 'sorla-display')`, ardından `POST /host/display-tickets` ve pencereye `location.replace(display_url)` (PC §9.3). Pencere engellenirse aynı yerde "Açılır pencere engellendi" notu + "Bağlantıyı aç" ve "Bağlantıyı kopyala" düğmeleri (başka cihazdaki display için de bu yol; bilet 5 dk geçerli, kalan süre mono gösterilir). Anahtar alanı yoktur.
-- **"Telefonu bağla" (Q):** `PairingQrDialog`: `POST /host/pairing-tickets` ile 2 dk'lık tek kullanımlık QR (20 rem, sessiz alan 2 modül) + kalan süre; QR yalnız diyalog açıkken çizilir, süre dolunca soluklaşır ve "Yenile" çıkar. Telefon bağlanınca diyalog kendiliğinden kapanır ve "Telefon bağlandı" bilgi notu gelir. Altında "Bu QR'ı yalnızca kendi telefonunuzla tarayın; ekranı yansıtmayın" uyarısı.
+**Kumanda çubuğu (ana kural):** altta sabittir; sayfa kaymaz, bölmeler kendi içinde kayar. Solda durum, süre ve cevap sayısı; sağda ikincil eylemler ve **her durumda aynı yerde, aynı boyda tek birincil düğme** (320 px; telefonda tam genişlik 64 px). `Boşluk` her zaman birincil eylemdir. Düğmenin altındaki ipucu duruma göre yazar (kaç grup bekleniyor, kaç cevap kaydedilmedi, neden kapalı).
+- **Yalnız "Cevabı aç" 0.6 sn basılı tutulur** (fare, dokunma ve Boşluk aynı): geri alınamayan ve anti-spoiler açısından kritik tek adımdır. Süre akarken menüden "Kilitlemeden cevabı aç", "Soruyu atla" ve "Etabı kesinleştir" onay penceresi ister.
+- Durum değişince birincil düğme 350 ms kilitlenir: çift basış ya da basılı kalan tuş sonraki adımı tetiklemez.
+- Atlanan sorudan sonra sıradaki soru/slayt kendiliğinden gösterilir; sırada yalnız atlanan soru kaldıysa durulur.
+- Fareyle basılan düğme odağı tutmaz; klavyeyle gelen odak korunur (Boşluk o zaman odaktaki düğmenindir).
 
-**Telefon düzeni (< 1024 px):** tek sütun. Üstte ince durum şeridi (etap/soru, sayaç, bağlantı); ortada **birincil eylem** tam genişlik 64 px düğme (alt başparmak bölgesine sabit), üstünde ikincil eylemler yatay kaydırılabilir çip sırası; perdeli önizleme ve gruplar sekmeli ("Soru" | "Gruplar" | "Düzelt"). "Cevabı aç" telefonda da 0.6 sn basılı tutma ister. Telefonda klavye kısayolu ve "Ekranı aç" yoktur (display bilgisayarda açılır); "Telefonu bağla" yalnız bilgisayarda görünür.
-
-**Çakışma (iki kumanda):** aynı eylem iki cihazdan gelirse ikincisi `applied: false` alır; `version_conflict` da aynı muameleyi görür. Arayüz **hata ekranı, diyalog ya da kırmızı hata göstermez**: birincil düğmenin üstünde 3 sn'lik `info` notu ("Zaten yapıldı · Telefon", "Durum diğer cihazdan değişti") ve durum yenilenir; eylem otomatik tekrarlanmaz (PC §4.4, E8). Not `aria-live="polite"` ile duyurulur.
-
-**Ana kural:** her an **tek bir birincil eylem** vardır (büyük, `--c-accent` dolgulu, sağda); durum makinesinin önerilen sonraki geçişidir (tablo aşağıda). Diğer geçerli eylemler ikincil (çerçeveli); geçersiz olanlar `disabled` ve nedeni `title`/yazıda ("Önce süre başlamalı"). `Boşluk` daima birincil eylemi tetikler. **Yalnızca "Cevabı aç" (`reveal`) basılı 0.6 sn tutma ister** (tutma halkası düğme üstünde dolar): görüntüye gidip geri alınamayan tek eylemdir ve anti-spoiler açısından kritiktir. `end_stage` geri alınabildiği (`reopen_stage` var) için tutma istemez; `finalize` PC'ye göre kesinleştirir (S06: kesinleşmiş etabı yeniden açma ilk sürümde yok) ve onay diyalogu ister.
-
-**Cevap modu ve oyuncu girişi:** etkin cevap modu soru gösterilince dondurulur (PC §4.6); host onu soru sırasında değiştiremez, üst satırda salt okunur çip olarak görür. Host yalnızca **oyuncu girişini** `set_players_enabled` ile açıp kapatabilir (`lobby`, `revealed`, `scoreboard` durumlarında; etkisi sonraki gösterilen sorudan başlar). Süre azaltma yoktur; süre yalnızca `add_time` ile uzar (5–120 sn; soru başına toplam ek süre ≤ 300 sn, kalan sayaç "Ek süre 40/300 sn" gösterilir; aşılırsa `time_extension_limit`).
-
-**Doğru şık perdesi:** önizlemede ve cevap listesinde doğru şık varsayılan olarak **perdelidir** (PC §5.1; bulanık yok, ilke 4: `surface` zemin + 45° desen); dokununca açılır, durum değişince yeniden perdelenir. Host ekranını projeksiyona yansıtmak kullanıcı sorumluluğudur.
-
-**Birincil / ikincil eylemler (PC durumuna göre):**
-
-| PC durumu | Birincil | İkincil / menü |
-|---|---|---|
-| (oturum yok) | sıradaki etap için "Oturum aç" (`POST /host/game/sessions`) | "Stüdyoya dön" |
-| `lobby` | "İlk soruyu göster" (`show_question`, N) | oyuncu girişi, dil, grup çıkarma (açık girişte), `abort` |
-| `question_shown` | "Süreyi başlat" (`start_timer`, T) | `skip` (X), dil, `abort` |
-| `answering` | "Kilitle" (`close`, L) | `pause` (P), `add_time` (+), `reveal` (R, tut), `skip`, cevap girişi/override |
-| `paused` | "Sürdür" (`resume`, P) | `add_time`, `close` (L), `reveal`, `skip`, cevap girişi |
-| `locked` | "Cevabı aç" (`reveal`, R tut) | `reopen` (O, 5–120 sn; yalnız cevap açılmadıysa), `skip`, cevap girişi/override |
-| `revealed` | "Puan tablosu" (`show_scoreboard`, S) | "Sonraki soru" (N), "Etabı bitir" (E), Düzelt (rekey, void, puan), oyuncu girişi, dil |
-| `scoreboard` | "Sonraki soru" (`show_question`, N) | "Etabı bitir" (E), Düzelt, oyuncu girişi, dil |
-| `stage_results` | "Etabı kesinleştir" (`finalize`, F) | "Etabı yeniden aç" (`reopen_stage`, G), eşitlik paneli, Düzelt, dil |
-| `finished` | sonraki etap için "Oturum aç" (`POST /host/game/sessions`); son etapsa "Oyun bitti" + "Sonuçları gör" (studio oyun geçmişi) | — |
-| `aborted` | "Yeni oturum aç" (`POST /host/game/sessions`) | — |
-
-**Her PC eylemi için UI yeri (PC §4.3, §8.9):**
-
-| Eylem | UI yeri | Kısayol | Onay / not |
+| PC durumu | Birincil (Boşluk) | Çubukta | `⋯` menüsünde |
 |---|---|---|---|
-| `create_session` | ilk etapta oyun açılışında otomatik; sonra oturum yokken etap listesi, "Oturum aç" | — | koşullar sağlanmazsa `not_enough_teams`, `session_open` vb. satır içi hata |
-| `show_question` | ControlBar; "Soru seç" açılırı `question_id` verir (yedek/eşitlik sorusu) | N | `no_questions_left` hatası |
-| `start_timer` | ControlBar | T | — |
-| `pause` / `resume` | ControlBar (tek düğme, duruma göre) | P | `too_late_to_pause` |
-| `add_time` | "Süre ekle" açılırı: hızlı +10/+30/+60 ve 5–120 serbest alan | + | kalan ek süre gösterilir |
-| `close` | ControlBar | L | — |
-| `system_deadline` | host eylemi değil; olay günlüğünde "Süre doldu (otomatik)" | — | — |
-| `reopen` | `locked` ikincil "Süreyi yeniden aç" (5–120 sn) | O | yalnız cevap açılmadıysa |
-| `reveal` | ControlBar | R (basılı) | 0.6 sn tutma |
-| `show_scoreboard` | ControlBar | S | — |
-| `skip` | ikincil "Soruyu atla" | X | onay diyalogu: "Cevaplar geçersiz sayılır, doğru cevap gösterilmez" |
-| `void_question` | Düzelt paneli → açılmış sorular → "Soruyu iptal et" | — | neden zorunlu diyalog |
-| `rekey` | Düzelt paneli → "Cevap anahtarını değiştir" | — | yeni şık + neden |
-| `set_locale` | üst çubuk TR\|EN anahtarı (`content_locales` içinden) | D | `answering`/`paused`/`locked` iken devre dışı ("Cevap sürerken dil değişmez": `not_allowed_during_answering`) |
-| `set_players_enabled` | "Oyuncu girişi" anahtarı | — | yalnız `lobby`/`revealed`/`scoreboard` |
-| `end_stage` | ControlBar; **E** kısayolu bu eyleme bağlıdır | E | tutma yok (`reopen_stage` ile geri alınır); `no_scored_questions` hatası |
-| `reopen_stage` | `stage_results` ikincil "Etabı yeniden aç" | G | tutma yok |
-| `finalize` | `stage_results` birincil | F | onay diyalogu; eşitlik varsa tam `slots` seçimi şarttır (`tie_unresolved`) |
-| `tie_resolution` | `stage_results` eşitlik paneli: eşit grupların işaret kutuları, tam `slots` adet seçilince "Kesinleştir" açılır (elle karar, her zaman açık) | — | PC §6.6 |
-| `start_tiebreak` | `stage_results` eşitlik paneli birincil "Eşitlik turu başlat (N soru kaldı)"; havuz yoksa/bittiyse gizli, yerine "Eşitlik soruları bitti — elle karar verin" notu. Tur sorusunda ControlBar normal soru akışıdır; "Sonraki soru"/"Skor tablosu" yerine "Sonuçlara dön" (`end_stage`); cevap ızgarasında yalnız eşit gruplar | — | PC §4.3, §6.6; display başlığı "Eşitlik turu N", eşit gruplar öne çıkar, diğerleri soluk; play'de kümede olmayan grup "Bu turda izliyorsunuz" |
-| `abort` | Eylemler ▾ → "Oturumu iptal et" | — | diyalogta kullanıcı `ABORT` yazar (gövde `confirm: "ABORT"`) |
-| Cevap yazma (mod `host`/`both`) | grup satırında şık seçici (A–F radyo) | `1–9,0` grup, sonra `A–F` | mod `players` ise devre dışı: "Cevabı grup girer" (`answer_mode_forbids_host`) |
-| Cevap değiştirme / silme (override, delete) | grup satırında "Değiştir" / "Sil" | Delete | yalnız `revealed` öncesi; neden zorunlu (`already_revealed`) |
-| Manuel puan | Düzelt paneli "Puan ekle/çıkar": grup, `delta` (−10000…10000, ≠ 0), neden (1–200) | M | `stage_finalized` |
-| Grup çıkarma | grup satırı "Çıkar" (açık girişte lobide belirgin; hazır modda Eylemler menüsünde) | — | onay; geçmişi olan grup silinmez, etapta `withdrawn` olur (PC §3.6, `DELETE /host/game/teams/:teamId`) |
-| Ekranı aç / telefonu bağla | üst çubuk | W / Q | yukarıda |
-| Puan olayını geri alma (reverse) | puan olayları listesi satırı "Geri al (ters kayıt)", neden zorunlu; satır silinmez, yeni olay eklenir | Z (son olay) | `already_reversed`, `cannot_reverse_reversal` |
+| (oturum yok) | etap listesinde "Oturum aç" | — | — |
+| `lobby` | İlk soruyu göster | (slayt varsa) Sonraki soru | — |
+| `question_shown` | Süreyi başlat | Soruyu atla | — |
+| `answering` | Cevapları kilitle | Duraklat (P), +10 sn (+) | +30, +60 sn, Kilitlemeden cevabı aç, Soruyu atla |
+| `paused` | Süreyi sürdür | Kilitle (L), +10 sn | +30, +60 sn, Kilitlemeden cevabı aç, Soruyu atla |
+| `locked` | Cevabı aç (basılı tut) | 30 sn daha ver (O) | Soruyu atla |
+| `revealed` | Puan tablosunu göster | Sonraki soru (N) | Etabı bitir (E) |
+| `scoreboard`, `slide_shown` | Sonraki soruyu göster; yoksa Etabı bitir | Etabı bitir (E) | — |
+| `stage_results` | Etabı kesinleştir; eşitlikte Eşitlik turu başlat | Etabı yeniden aç (G) | — |
 
-**Klavye kısayolları:** tam liste bölüm 5.5'teki tek haritadadır (`?` ile açılır); yukarıdaki tablo eylem ↔ tuş eşlemesini verir. `E` **etabı bitir (`end_stage`)**, `W` ekranı aç, `Q` telefonu bağla, `Alt+S` stüdyoya dön. Değiştiricisiz kısayollar giriş alanı odakta iken devre dışıdır; her kısayol düğme üstünde mono çip olarak görünür; ekran okuyucuya `aria-keyshortcuts` verilir. Kısayolu olmayan eylemler (`void_question`, `rekey`, `abort`) Eylemler menüsündedir.
+Sırada ara slayt varsa birincil "Ara slaytı göster" olur, soru ikincile iner. Telefonda çubukta tek ikincil eylem durur, kalanı `⋯` menüsündedir.
 
-**Durumlar (host):**
-- **Oturum yok / etap seçimi:** `GET /host/game` ile etap listesi (durum, soru sayısı); koşul sağlayan etap için "Oturum aç". Oyun açılışında ilk etabın oturumu zaten `lobby`'dedir; bu görünüm yalnız etaplar arası ve `abort` sonrası görülür.
-- **Lobi (hazır gruplar):** sağ listede etabın grupları ve bağlantı durumları (`connected_devices`); **katılım kodu gösterilmez** (kodlar yalnız studio'dadır). Birincil "İlk soruyu göster".
-- **Lobi (açık giriş):** sol üstte PIN (mono 3xl) ve "Ekranda QR gösteriliyor" notu; sağ listede katılan gruplar katılış sırasıyla (pul + ad + bağlı mı), her satırda "Çıkar" (uygunsuz ad için; onaylı, PC §3.6). Liste boşken "Gruplar PIN ile katılıyor…" bekleme metni; sayaç "N / 20". Açık girişte soru sırasında da geç katılım olabilir (PC E44); yeni grup listeye `info` notuyla eklenir.
-- **Soru hazır:** önizleme (perdeli doğru şık). Süre ayarı yoktur; yalnız birincil "Süreyi başlat".
-- **Süre akıyor:** sayaç (mono 3xl) + ilerleme çubuğu; cevap veren gruplar sağ listede ✓ ve seçtikleri şık **canlı** görünür (host görebilir; display/play göremez). Host-cevap modunda grup satırında şık seçici.
-- **Süre doluyor:** sayaç `warn` + "5 sn" metni; birincil değişmez.
-- **Duraklatıldı:** sayaç donar, "DURAKLATILDI" çipi; birincil "Sürdür".
-- **Kilitli:** birincil "Cevabı aç (R, basılı tut)"; geç cevap yazımı (host) açık.
-- **Cevap açıldı:** puan olayları listesi (grup başına +puan), Düzelt paneli (anahtar değiştir, soruyu iptal et, manuel puan, ters kayıt). Birincil "Puan tablosu (S)".
-- **Etap sonucu:** sıralama + eşitlik paneli (varsa) + "Etabı kesinleştir (F)" / "Etabı yeniden aç (G)".
-- **Hata/bağlantı:** üst çubukta `● Bağlı` → `▲ Yeniden bağlanıyor…` / `✕ Bağlantı yok`; **eylem düğmeleri bağlantı yokken devre dışı** (nedeniyle birlikte). Sunucu reddederse hata kodu `errors.<kod>` anahtarıyla çevrilip satır içi gösterilir (ör. 409 `invalid_transition` → "Bu adım şu an geçerli değil"). `version_conflict` ve `applied: false` hata değildir; yukarıdaki "Çakışma" bilgi notuyla gösterilir. Aynı `request_id` ile yeniden gönderim güvenlidir (PC §4.4).
-- **Yükleme:** iskelet satırlar; **boş:** "Bu etapta soru yok" + studio bağlantısı.
-- **Yetki:** host token'ı yoksa ya da geçersizse (`revoked`: başka cihazdan çıkarıldı, oyun bitti) tam ekran "Bu cihazın kumanda yetkisi yok": admin oturumu olan bilgisayarda "Stüdyodan devam et" düğmesi (yeni host oturumu açar), telefonda "Bilgisayardaki host ekranından **Telefonu bağla** ile yeniden eşleyin". Eşleştirme sayfası (`/host/pair`) bilet geçersiz/kullanılmış/süresi dolmuşsa (`invalid_ticket`) aynı yönergeyi verir; giriş alanı yoktur.
-- Hepsi için "son olay" günlüğü (altta, salt okunur, son 5 olay) host'a ne olduğunu gösterir (`last_transition`, otomatik kapanış dahil).
+**Cevap girişi (sağ bölge; cevap modu `host` ya da `both`):** hedef, sözlü cevapları gruplar söyledikçe yazmaktır.
+- İşaretçi sıradaki cevapsız gruptadır. `A`–`F` yazar ve sonraki cevapsız gruba geçer; `↑` `↓` gezer; `Delete` siler. Değer tahmininde sayı yazılır, `Enter` kaydeder ve geçer; tıklamak/dokunmak da aynı işi yapar.
+- Yazmalar birbirini beklemez (grup başına sıra). Satır sonu: `…` kaydediliyor, `✓` kaydedildi, telefon simgesi grubun kendi cevabı, `!` + "Yeniden dene" kaydedilemedi (seçim kaybolmaz).
+- Host'un kendi yazdığı cevabı değiştirmek neden sormaz; bildirimdeki "Geri al" eski cevabı yazar. **Grubun gönderdiği cevap** hazır nedenlerden biri seçilmeden değişmez (PC §4.7).
+- "Bekleyenler" süzgeci açıldığı andaki listeyi dondurur; satırlar elin altından kaymaz.
+- Mod `players` ise satırda düğme yoktur; istisna düzeltme grup penceresinden yapılır. Cevap açılınca satır doğru/yanlış ve puanı, puan tablosunda sıralamayı gösterir.
+- 14 grup 1366×768'de kaydırmadan sığar (satır 39 px, hedef 34 px; telefonda 44 px). 5–6 şıkta telefonda düğmeler ikinci satıra iner.
+
+**Grup penceresi (ada dokununca):** puan ver/düş, cevabı düzelt/sil (yalnız açılmadan önce), açık girişte "Grubu çıkar" (onaylı; geçmişi olan grup silinmez, `withdrawn` olur: PC §3.6).
+
+**Soru bölgesi (sol):** soru, pasaj, şıklar ve şık başına cevap sayısı. Doğru şık **perdelidir**: "Doğru cevabı göster" ile açılır, yeni soruda yeniden perdelenir. Altında "Sırada": gelecek soru/slayt (doğru şık yazılmaz). Lobide açık girişte PIN. Etap sonucunda **Özet**: birinci ve soru başına doğru sayısı.
+
+**"Düzelt ve ayarlar" (M; PC'de sağdan çekmece, telefonda "Düzelt" sekmesi):** puan ver ya da düş (hazır farklar, neden boşsa "Elle düzeltme"), son puan hareketleri (tek dokunuşla "Geri al" = ters kayıt, satır silinmez), doğru cevabı değiştir (`rekey`; bir şıkka dokunmak yeter), soruyu iptal et (onaylı), yarışmacı ekranı ve içerik dili (`answering`/`paused`/`locked` iken yok), hazır gruplarda "Grup işlemleri ▾" (etap grupları, etaptan çekme, cihazlar, çıkarma), "Oturumu iptal et" (`ABORT` yazılır), bağlı cihazlar, stüdyoya dön, çıkış, arayüz dili. Çekmece yeni soru ve süre başlayınca kapanır.
+
+**"Yansıtma ekranı" (W):** üst çubuktaki düğme durumu da gösterir (`warn` "Ekranı aç" / `ok` "Ekran bağlı"). Pencerede:
+- "Bu bilgisayarda aç": eşzamanlı `window.open('about:blank', 'sorla-display')`, sonra bilet ve `location.replace` (PC §9.3). Engellenirse aynı pencerede bağlantı + QR çıkar.
+- "Başka cihaz için bağlantı oluştur": tek kullanımlık bağlantı, QR, "Bağlantıyı kopyala" ve kalan süre (5 dk); süre dolunca "Yeni bağlantı oluştur". Cihaz bağlanınca pencere kapanır ve haber verilir.
+- Bağlı ekranlar listelenir ve tek tek kapatılabilir.
+
+**"Telefonu bağla" (Q):** `POST /host/pairing-tickets` ile 2 dk'lık tek kullanımlık QR + kalan süre; süre dolunca "Yenile". Telefon bağlanınca pencere kapanır. Yalnız bilgisayarda görünür.
+
+**Telefon düzeni (< 1024 px):** üst çubuk, üç sekme ("Soru" | "Gruplar 4/14" | "Düzelt"), altta aynı kumanda çubuğu. Sekme durumla kendiliğinden değişir: soru gösterilince ve cevap açılınca Soru, süre başlayınca ve puan tablosunda Gruplar.
+
+**Eşitlik:** `stage_results` sağ bölgesinde eşit grupların işaret kutuları; tam `slots` adet seçilmeden "Etabı kesinleştir" kapalıdır (`tie_resolution`, PC §6.6). Havuzda soru varsa birincil "Eşitlik turu başlat"tır. Tur sorusunda yalnız eşit gruplara cevap girilir, diğerleri "İzliyor"; sorudan sonra yalnız sonuçlara dönülür.
+
+**Çakışma (iki kumanda):** aynı eylem iki cihazdan gelirse ikincisi `applied: false` alır; `version_conflict` da aynı muameleyi görür. Arayüz hata göstermez: 3 sn'lik bildirim ("Zaten yapıldı · Telefon", "Durum başka bir cihazdan değişti…") ve durum yenilenir; eylem otomatik tekrarlanmaz (PC §4.4, E8). Cevap yazmak oturum `version`'ını artırmaz, durum eylemleriyle çakışmaz.
+
+**Durumlar:**
+- **Oturum yok / etap seçimi:** `GET /host/game` ile etap listesi; koşulu sağlayan etapta "Oturum aç".
+- **Bağlantı yok:** üst çubukta `▲ Yeniden bağlanıyor…`, eylemler kapalı, neden düğmenin altında. Sunucu hatası `errors.<kod>` ile bildirimde gösterilir ve elle kapatılır.
+- **Yetki:** host token'ı yoksa ya da geçersizse tam ekran "Bu cihazın kumanda yetkisi yok": admin oturumu olan bilgisayarda "Stüdyodan devam et", telefonda yeniden eşleme yönergesi. Eşleştirme sayfası (`/host/pair`) geçersiz bilette (`invalid_ticket`) aynı yönergeyi verir.
 
 ### 5.3 PLAY (grubun telefon/tablet cevap ekranı; dikey, 360×640'tan itibaren)
 
@@ -973,7 +941,7 @@ Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + sl
 
 ### 5.5 Klavye kısayol haritası (tüm ekranlar)
 
-Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) **o ekranın bölümü üstte**, diğerleri katlanmış gösterilir. Kurallar: **değiştiricisiz** kısayollar metin alanı odaktayken devre dışıdır (`Esc` hariç); `Ctrl`/`⌘`/`Alt`'lı kısayollar alan odaktayken de çalışır (editörde yazarken) ve tarayıcının yerleşik kısayollarıyla çakışmayacak şekilde seçilmiştir (`Ctrl+D`, `Ctrl+P`, `Ctrl+1…9` kullanılmaz); eşleşme `KeyboardEvent.code` ile yapılır (macOS'ta `Alt` özel karakter üretse de çalışır); her kısayol ilgili düğmede mono çip olarak görünür ve `aria-keyshortcuts` ile bildirilir; macOS'ta `Ctrl` yerine `⌘` gösterilir.
+Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) **o ekranın bölümü üstte**, diğerleri katlanmış gösterilir; host'ta en üstte yalnız o an çalışan tuşlar, altında katlı tam harita vardır. Kurallar: **değiştiricisiz** kısayollar metin alanı odaktayken devre dışıdır (`Esc` hariç); `Ctrl`/`⌘`/`Alt`'lı kısayollar alan odaktayken de çalışır (editörde yazarken) ve tarayıcının yerleşik kısayollarıyla çakışmayacak şekilde seçilmiştir (`Ctrl+D`, `Ctrl+P`, `Ctrl+1…9` kullanılmaz); eşleşme `KeyboardEvent.code` ile yapılır (macOS'ta `Alt` özel karakter üretse de çalışır); her kısayol ilgili düğmede mono çip olarak görünür ve `aria-keyshortcuts` ile bildirilir; macOS'ta `Ctrl` yerine `⌘` gösterilir.
 
 | Bağlam | Tuş | Eylem |
 |---|---|---|
@@ -992,11 +960,13 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 | Stüdyo · Editör | `Ctrl+S` | Hemen kaydet (otomatik kayıt zaten var) |
 | Stüdyo · Editör | `Alt+P` | Oyna diyaloğu |
 | Oyna diyaloğu | `Enter` | Başlat |
-| Host | `Boşluk` | Birincil eylem |
-| Host | `T` `P` `+` `L` `O` `R`(basılı) `S` `N` `X` `E` `G` `F` `D` `M` `Z` | Bölüm 5.2 eylem tablosundaki kısayollar |
-| Host | `1–9`, `0`, sonra `A–F` | Grubu seç, şıkkı işaretle (host-cevap modu) |
+| Host | `Boşluk` | Birincil eylem ("Cevabı aç"ta basılı tutulur) |
+| Host | `P` `L` `+` `O` `N` `E` `G` | Duraklat/sürdür, kilitle, +10 sn, süreyi yeniden aç, sonraki soru, etabı bitir, etabı yeniden aç (yalnız o an geçerliyse) |
+| Host | `A`–`F` / sayı + `Enter` | Seçili grubun cevabını yaz, sıradakine geç (host-cevap modu) |
+| Host | `↑` `↓` | Grup değiştir |
 | Host | `Delete` | Seçili grubun cevabını sil |
-| Host | `W` | Ekranı aç (display penceresi) |
+| Host | `M` | Düzelt ve ayarlar |
+| Host | `W` | Yansıtma ekranı |
 | Host | `Q` | Telefonu bağla (eşleştirme QR'ı) |
 | Host | `Alt+S` | Stüdyoya dön (aynı sekmede; oyun sürer, kütüphanedeki "Devam" ile geri dönülür; admin oturumu olmayan cihazda, ör. eşleşmiş telefonda, yoktur) |
 | Display | `F` | Tam ekran aç/kapat |
@@ -1229,15 +1199,14 @@ Frontend'in `src/components` altında kuracağı bileşenler. Hepsi yalnızca to
 28. `QuestionBlock` (metin, kademe, sabit görsel kutusu: `object-fit: contain`, ≤ %40 yükseklik, bölüm 5.1.2) · 29. `FitText` (uzunluğa göre `font-size/wdth` kademesi, ölçüm ile; yalnız belirtilen kademeler)
 30. `OptionTag` (display etiket şeridi; harf pulu şık kimliği rengi/şekliyle; durumlar: idle, selected, locked, correct, wrong, disabled) · 30a. `OptionIdentity` (harf + renk + şekil; `data-opt`, bölüm 3.1.5; `OptionTag` ve `AnswerButton` ortak kullanır) · 31. `OptionGrid` (2–6 şık düzeni)
 32. `RevealMark` (✓/✕, desen) · 33. `VerdictStamp` (DOĞRU, SÜRE DOLDU, KİLİTLENDİ)
-34. `PickedByRow` (şıkkı seçen pullar) · 35. `ScoreDelta` (+10 çipi, ▲2 sıra farkı)
+34. `PickedNames` (şıkkı ilk seçen grupların adları, +N) · 35. `ScoreDelta` (+10 çipi, ▲2 sıra farkı)
 36. `ScoreboardList` (FLIP, tek/iki sütun, geçiş çizgisi) · 37. `Podium`
 38. `StageCard` (etap girişi/kapanışı; istemci türetmesi) · 39. `LobbyJoinCard` (iki mod: açık girişte PIN + `/play#p=<PIN>` QR'ı; hazır modda adres + kod biçimi örneği + `/play` QR'ı, gerçek kod yok; sabit 20 rem QR, bölüm 5.1.1) + `PinChip` (lobi dışı köşe çipi) · 40. `QRCode` (sessiz alan ve yeterli büyüklük)
 
 **Host**
-41. `ControlBar` (birincil + ikincil eylem, devre dışı nedeni) · 42. `ShortcutHint` + `ShortcutHelp` (`?` paneli) · 43. `HoldButton`
-44. `GroupStatusList` (20 satır, ✓, seçim görünürlüğü yalnız host) · 45. `ManualAnswerPicker` (host-cevap modu)
-46. `EventLog` · 47. `ConnectionIndicator` · 48. `PairingQrDialog` ("Telefonu bağla": 2 dk QR, kalan süre, yenile) · 49. `PlayersToggle` (`set_players_enabled`; etkin cevap modu salt okunur çip)
-49a. `OpenDisplayButton` ("Ekranı aç": eşzamanlı `window.open`, engellenince bağlantı/kopyala yedeği) · 49b. `ControllerList` (bağlı kumandalar + display göstergesi, "Çıkar") · 49c. `ConflictNote` ("Zaten yapıldı · Telefon" bilgi notu; hata değil) · 49d. `HostPhoneLayout` (telefon düzeni, sekmeler, sabit birincil düğme) · 49e. `JoinedTeamsList` (açık giriş lobisi, "Çıkar")
+41. `ControlBar` (sabit kumanda: durum/süre, ikincil eylemler, tek birincil düğme; "Cevabı aç" basılı tutma) · 42. `ShortcutHelp` (`?` paneli; üstte o an çalışan tuşlar) · 43. `MenuButton` (ARIA menü düğmesi; `⋯` ve Grup işlemleri)
+44. `TeamPane` (cevap girişi, sonuç, sıralama) + `useAnswerWriter` · 45. `TeamDialog` / `ChangeAnswerDialog` (grup işlemleri; neden seçimi) · 46. `QuestionPane` (soru + "Sırada") · 47. `StageSummary` / `StageResults`
+48. `PairDialog` ("Telefonu bağla": 2 dk QR, kalan süre, yenile) · 49. `DisplayDialog` (yansıtma ekranı: burada aç, bağlantı/QR, kapat) · 49a. `ControllerList` (bağlı kumandalar + ekranlar, "Çıkar") · 49b. `ScorePanel`, `CorrectionPanel`, `SettingsPanel`, `ActionsMenu` ("Düzelt ve ayarlar" bölümleri) · 49c. `ConfirmDialog`
 
 **Play**
 50. `JoinForm` (tek alan: 6 rakam = PIN, 8 karakter = grup kodu; PIN sonrası grup adı adımı, 24 karakter sayacı) · 51. `IdentityBar` (pul + ad + puan) · 52. `AnswerButton` (harf + şekil + renk, metin yok; 2–6 düğme ızgarası, damga) · 53. `SubmitStatusBar` · 54. `ResultSheet` · 55. `ConnectionBanner` · 55a. `LookAtScreenHint` ("Ekrana bakın")

@@ -361,6 +361,32 @@ GROUP BY e.team_id`, stageID, sessionID).Scan(&rows).Error
 	return toMap(rows), nil
 }
 
+// answerIsCorrect `a` cevabının (soru `sq`, şık `o`) doğru sayılma koşulu.
+const answerIsCorrect = `(o.is_correct OR (a.numeric_value IS NOT NULL AND (SELECT COALESCE(SUM(e.delta), 0) FROM score_events e
+    WHERE e.sq_id = sq.id AND e.team_id = a.team_id AND e.kind IN ('answer', 'reversal')) > 0))`
+
+// QuestionCorrect açılmış bir sorunun metni ve onu doğru bilen (çekilmemiş) grup sayısı.
+type QuestionCorrect struct {
+	Text    models.LocalizedText `gorm:"type:jsonb"`
+	Correct int
+}
+
+// QuestionCorrectCounts oturumun açılmış sorularını (eşitlik turu hariç) sorulma sırasıyla döner.
+func (r *Repo) QuestionCorrectCounts(sessionID uuid.UUID) ([]QuestionCorrect, error) {
+	var rows []QuestionCorrect
+	err := r.db.Raw(`SELECT gq.text, COUNT(a.id) FILTER (WHERE st.id IS NOT NULL AND `+answerIsCorrect+`)::int AS correct
+FROM session_questions sq JOIN game_sessions s ON s.id = sq.session_id JOIN game_questions gq ON gq.id = sq.game_question_id
+LEFT JOIN answers a ON a.sq_id = sq.id AND a.voided_at IS NULL
+LEFT JOIN game_options o ON o.id = a.option_id
+LEFT JOIN stage_teams st ON st.stage_id = s.stage_id AND st.team_id = a.team_id AND st.status <> 'withdrawn'
+WHERE sq.session_id = ? AND sq.status = 'revealed' AND sq.tiebreak_team_ids IS NULL
+GROUP BY sq.id, gq.text ORDER BY sq.ordinal`, sessionID).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("question correct counts: %w", err)
+	}
+	return rows, nil
+}
+
 // CorrectCounts oturumda revealed (voided olmayan) sorulardaki doğru geçerli cevap sayılarını döner;
 // değer tahmininde puan alan (en yakın) cevap doğru sayılır.
 func (r *Repo) CorrectCounts(sessionID uuid.UUID) (map[uuid.UUID]int, error) {
@@ -369,8 +395,7 @@ func (r *Repo) CorrectCounts(sessionID uuid.UUID) (map[uuid.UUID]int, error) {
 FROM answers a JOIN session_questions sq ON sq.id = a.sq_id
 LEFT JOIN game_options o ON o.id = a.option_id
 WHERE sq.session_id = ? AND sq.status = 'revealed' AND a.voided_at IS NULL AND sq.tiebreak_team_ids IS NULL
-  AND (o.is_correct OR (a.numeric_value IS NOT NULL AND (SELECT COALESCE(SUM(e.delta), 0) FROM score_events e
-    WHERE e.sq_id = sq.id AND e.team_id = a.team_id AND e.kind IN ('answer', 'reversal')) > 0))
+  AND `+answerIsCorrect+`
 GROUP BY a.team_id`, sessionID).Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("correct counts: %w", err)

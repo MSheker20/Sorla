@@ -98,6 +98,7 @@ type DisplayTeam struct {
 	Rank          int        `json:"rank"`
 	Connected     *bool      `json:"connected,omitempty"`
 	Answered      *bool      `json:"answered,omitempty"`
+	AnswerOrder   int        `json:"answer_order,omitempty"` // kaçıncı cevap verdi (1…); yalnızca revealed
 	OptionID      *uuid.UUID `json:"option_id,omitempty"`
 	Value         *float64   `json:"value,omitempty"` // değer tahmini; yalnızca revealed
 	QuestionDelta *int       `json:"question_delta,omitempty"`
@@ -156,9 +157,10 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 
 	revealed := v.Status == models.StatusRevealed
 	answeredStates := revealed || v.Status == models.StatusAnswering || v.Status == models.StatusPaused || v.Status == models.StatusLocked
-	answered := map[uuid.UUID]bool{}
-	for _, id := range v.AnsweredTeamIDs {
-		answered[id] = true
+	// AnsweredTeamIDs kabul zamanına göre sıralıdır; değer 1'den başlayan cevap sırasıdır.
+	answered := map[uuid.UUID]int{}
+	for i, id := range v.AnsweredTeamIDs {
+		answered[id] = i + 1
 	}
 	teams := map[uuid.UUID]services.TeamInfo{}
 	for _, t := range in.Dir.Teams {
@@ -176,10 +178,11 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 			dt.Connected = &c
 		}
 		if answeredStates && v.Question != nil {
-			a := answered[t.ID]
+			a := answered[t.ID] > 0
 			dt.Answered = &a
 		}
 		if revealed {
+			dt.AnswerOrder = answered[t.ID]
 			if opt, ok := v.TeamChoices[t.ID]; ok {
 				o := opt
 				dt.OptionID = &o

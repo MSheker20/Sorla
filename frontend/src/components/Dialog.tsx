@@ -11,7 +11,7 @@ interface DialogProps {
 
 /**
  * Ortak kipli diyalog: odak diyaloğa girer ve içinde döner (Tab tuzağı), Esc kapatır,
- * kapanınca odak açan öğeye döner (CODING_RULES 7.7).
+ * kapanınca odak açan öğeye döner (CODING_RULES 7.7). `data-autofocus` taşıyan öğe varsa odak ona gider.
  */
 export function Dialog({ title, onClose, children, className = 'max-w-lg' }: DialogProps): JSX.Element {
   const uid = useId()
@@ -19,7 +19,8 @@ export function Dialog({ title, onClose, children, className = 'max-w-lg' }: Dia
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    ref.current?.focus()
+    const first = ref.current?.querySelector<HTMLElement>('[data-autofocus]') ?? ref.current
+    first?.focus()
     return () => {
       opener?.focus()
     }
@@ -29,6 +30,11 @@ export function Dialog({ title, onClose, children, className = 'max-w-lg' }: Dia
     if (e.key === 'Escape') {
       e.stopPropagation()
       onClose()
+      return
+    }
+    // Diyaloğu açan tuş hâlâ basılıysa, odak alan onay düğmesi tuş tekrarıyla tetiklenmesin.
+    if (e.repeat && (e.key === ' ' || e.key === 'Enter') && e.target instanceof HTMLButtonElement) {
+      e.preventDefault()
       return
     }
     if (e.key !== 'Tab' || ref.current === null) return

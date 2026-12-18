@@ -67,6 +67,7 @@ func TestLeakGateBeforeReveal(t *testing.T) {
 			}
 			require.NotNil(t, hv.NextQuestion)
 			require.NotNil(t, hv.NextQuestion.CorrectOptionID)
+			require.NotEmpty(t, hv.NextQuestion.Options)
 		})
 	}
 }
@@ -210,4 +211,25 @@ func TestPublicViewStageCarryInAndLast(t *testing.T) {
 	require.True(t, v.Stage.IsLast)
 	require.True(t, v.Stage.CarryIn)
 	require.Nil(t, v.Stage.AdvanceCount)
+}
+
+// Etap özeti: açılmış her soru, doğru bilen grup sayısıyla; atlanan soru listede yoktur.
+func TestHostStageSummaryQuestions(t *testing.T) {
+	e := newEnv(t, envOpts{})
+	e.open(0)
+	e.must(ActionShowQuestion)
+	e.must(ActionStartTimer)
+	_, err := e.answer(0, 0)
+	require.NoError(t, err)
+	_, err = e.answer(1, 1)
+	require.NoError(t, err)
+	e.must(ActionReveal)
+	e.must(ActionShowQuestion)
+	e.must(ActionSkip)
+	e.must(ActionEndStage)
+	hv, err := e.g.HostState(e.ctx, e.sid)
+	require.NoError(t, err)
+	require.Len(t, hv.QuestionStats, 1)
+	require.Equal(t, 1, hv.QuestionStats[0].Correct)
+	require.Equal(t, e.qs[0][0].Text, hv.QuestionStats[0].Text)
 }

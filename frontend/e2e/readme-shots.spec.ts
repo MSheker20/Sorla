@@ -85,6 +85,7 @@ test('README ekran görüntüleri', async ({ browser }) => {
     await expect(desk.getByText('Güneş sistemindeki en büyük gezegen hangisidir?').first()).toBeVisible()
     await shot(desk, '03-studio-editor')
     await desk.goto(`/studio/competitions/${competitionId}`)
+    await desk.getByRole('tab', { name: 'Hazır gruplar' }).click()
     const fixedTeams = desk.getByRole('region', { name: 'Hazır gruplar', exact: true })
     await expect(fixedTeams.getByText('Kuyruklu Yıldızlar')).toBeVisible()
     await fixedTeams.evaluate((section) => { section.scrollIntoView({ block: 'start' }) })

@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type JSX } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { correctIdsOf } from '@/lib/correctOptions'
@@ -396,6 +396,8 @@ function OptionCard({
   const verdict = revealed && correctIds !== undefined ? (correctIds.includes(option.id) ? 'correct' : 'wrong') : undefined
   const chosen = picks.get(option.id) ?? []
   const count = counts[option.id] ?? 0
+  // shortcut: aynı şıkkın puanı her grupta aynı sayılır; grup başına değişen puan (hız bonusu) gelirse ad başına yazılmalı.
+  const points = verdict === 'correct' ? (chosen[0]?.question_delta ?? 0) : 0
   const pct = totalPicks > 0 ? Math.round((count / totalPicks) * 100) : 0
 
   // Doğru şıkta halka dalgası taşar: overflow yalnız orada serbest.
@@ -453,6 +455,11 @@ function OptionCard({
           </span>
         )}
       </div>
+      {points !== 0 && (
+        <span className="d-chip-in absolute -top-[2rem] right-5 rounded-1 border-[length:var(--bw-3)] border-ink bg-paper px-3 font-mono text-d-meta leading-[2.75rem] font-semibold text-ok">
+          {t('reveal.points', { delta: formatDelta(points, lang) })}
+        </span>
+      )}
       {revealed && (
         <div className="flex min-h-[3.5rem] shrink-0 flex-wrap items-center gap-2">
           <span
@@ -460,29 +467,75 @@ function OptionCard({
             className="absolute bottom-0 left-0 h-[0.5rem] rounded-bl-2 bg-current opacity-40"
             style={{ width: `${String(pct)}%` }}
           />
-          {chosen.map((team) => (
-            <PickedTeam key={team.id} team={team} lang={lang} />
-          ))}
+          {/* Gruplar ya da adları değişince sığan ad sayısı baştan ölçülür. */}
+          {chosen.length > 0 && <PickedNames key={chosen.map((team) => team.id + team.name.text).join()} teams={chosen} />}
         </div>
       )}
     </li>
   )
 }
 
-function PickedTeam({ team, lang }: { team: DisplayTeam; lang: string }): JSX.Element {
-  const delta = team.question_delta
-  return (
+const MAX_NAMES = 5
+
+/** Satırın ve ilk adın genişliği: ikisi de aynıysa sığan ad sayısı değişmez. */
+function widths(row: HTMLDivElement | null): string {
+  const first = row?.firstElementChild
+  return `${String(row?.clientWidth)}:${first instanceof HTMLElement ? String(first.offsetWidth) : ''}`
+}
+
+/** Şıkkı ilk seçen grupların şekli ve adı, en çok iki satır; sığmayanlar "+N" olur (DESIGN §5.1.5). */
+function PickedNames({ teams }: { teams: readonly DisplayTeam[] }): JSX.Element {
+  const row = useRef<HTMLDivElement>(null)
+  const measured = useRef('')
+  const most = Math.min(MAX_NAMES, teams.length)
+  const [shown, setShown] = useState(most)
+  // Üçüncü satıra taşıyorsa bir ad eksilt (çizimden önce, titreme olmaz); iki ad her zaman iki satıra sığar.
+  useLayoutEffect(() => {
+    const first = row.current?.firstElementChild
+    const last = row.current?.lastElementChild
+    if (measured.current === '') measured.current = widths(row.current)
+    if (shown <= 2 || !(first instanceof HTMLElement) || !(last instanceof HTMLElement)) return
+    if (last.offsetTop - first.offsetTop > first.offsetHeight * 1.5) setShown(shown - 1)
+  }, [shown])
+  // Genişlik (FitToHeight ölçeği) ya da yazı tipi sonradan değişirse baştan ölç.
+  useEffect(() => {
+    const el = row.current
+    if (el === null || typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(() => {
+      const now = widths(el)
+      if (now === measured.current) return
+      measured.current = now
+      setShown(most)
+    })
+    observer.observe(el)
+    if (el.firstElementChild !== null) observer.observe(el.firstElementChild)
+    return () => {
+      observer.disconnect()
+    }
+  }, [most])
+  const rest = teams.length - shown
+  const chip = (team: DisplayTeam): JSX.Element => (
     <span
+      key={team.id}
       data-team-id={team.id}
       title={team.name.text}
-      className="inline-flex items-center gap-1 rounded-1 bg-paper px-2 text-ink"
+      className="inline-flex max-w-full min-w-0 items-center gap-2 rounded-1 bg-paper px-3 leading-[3.25rem] text-ink [font-stretch:80%]"
     >
-      <TeamMark team={team} size="3rem" label={team.name.text} />
-      <span className="font-mono text-d-meta font-semibold tabular-nums">{team.number}</span>
-      {delta !== undefined && delta !== 0 && (
-        <span className="d-chip-in font-mono text-d-meta font-semibold text-ok">{formatDelta(delta, lang)}</span>
-      )}
+      <TeamMark team={team} size="2.25rem" />
+      <span className="truncate" lang={team.name.locale}>
+        {team.name.text}
+      </span>
     </span>
+  )
+  return (
+    <div ref={row} className="mt-2 flex w-full min-w-0 flex-wrap items-center gap-2 overflow-hidden text-d-meta font-semibold whitespace-nowrap">
+      {teams.slice(0, shown - 1).map(chip)}
+      {/* Son ad ile "+N" birlikte sarar: "+N" alt satırda tek başına kalmaz. */}
+      <span className="inline-flex max-w-full min-w-0 items-center gap-2">
+        {teams.slice(shown - 1, shown).map(chip)}
+        {rest > 0 && <span className="shrink-0 px-1 tabular-nums">+{rest}</span>}
+      </span>
+    </div>
   )
 }
 
@@ -528,7 +581,9 @@ function AnswerStrip({ teams, answered, enabled }: AnswerStripProps): JSX.Elemen
   )
 }
 
-/** Değer tahmini reveal'ı: doğru değer ve grupların tahminleri, doğruya uzaklık sırasıyla; puan alanlar işaretli. */
+const MAX_GUESSES = 6
+
+/** Değer tahmini reveal'ı: doğru değer ve en yakın tahminler (kalanlar "+N"); puan alanlar işaretli. */
 function NumericReveal({ correct, teams, lang }: { correct: number | undefined; teams: readonly DisplayTeam[]; lang: string }): JSX.Element | null {
   const { t } = useTranslation('display')
   if (correct === undefined) return null
@@ -540,7 +595,7 @@ function NumericReveal({ correct, teams, lang }: { correct: number | undefined; 
       <p className="font-mono text-d-meta font-semibold text-ink-muted">{t('numeric.correct')}</p>
       <p className="text-[6rem] leading-none font-extrabold tabular-nums">{formatDecimal(correct, lang)}</p>
       <ol className="flex list-none flex-wrap gap-3 p-0" aria-label={t('numeric.guesses')}>
-        {guesses.map((team) => {
+        {guesses.slice(0, MAX_GUESSES).map((team) => {
           const won = (team.question_delta ?? 0) > 0
           return (
             <li
@@ -548,11 +603,24 @@ function NumericReveal({ correct, teams, lang }: { correct: number | undefined; 
               data-verdict={won ? 'correct' : undefined}
               className={`flex items-center gap-2 rounded-1 px-3 py-2 ${won ? 'bg-ok text-on-status' : 'bg-paper-2 text-ink'}`}
             >
-              <PickedTeam team={team} lang={lang} />
+              <span className="inline-flex items-center rounded-1 bg-paper p-1">
+                <TeamMark team={team} size="2.25rem" />
+              </span>
+              <span className="text-d-meta font-semibold" lang={team.name.locale}>
+                {team.name.text}
+              </span>
               <span className="font-mono text-d-meta font-bold tabular-nums">{formatDecimal(team.value, lang)}</span>
+              {won && (
+                <span className="d-chip-in font-mono text-d-meta font-semibold">
+                  {t('reveal.points', { delta: formatDelta(team.question_delta ?? 0, lang) })}
+                </span>
+              )}
             </li>
           )
         })}
+        {guesses.length > MAX_GUESSES && (
+          <li className="flex items-center px-2 text-d-meta font-semibold text-ink-muted tabular-nums">+{guesses.length - MAX_GUESSES}</li>
+        )}
       </ol>
     </section>
   )

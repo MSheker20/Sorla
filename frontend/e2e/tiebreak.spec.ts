@@ -76,7 +76,7 @@ test('eşitlik turu: host başlatır, eşit grup cevaplar, diğeri izler, eşitl
     await hostAct(request, game.hostToken, 'reveal')
     // Tur sorusundan yalnız sonuçlara dönülür (show_question/scoreboard yok).
     await expect(host.getByRole('button', { name: 'End stage', exact: true })).toBeVisible()
-    await expect(host.getByRole('button', { name: 'Scoreboard', exact: true })).toHaveCount(0)
+    await expect(host.getByRole('button', { name: 'Show scoreboard', exact: true })).toHaveCount(0)
     await control(host, 'End stage')
 
     // Eşitlik çözüldü: panel kalkar, eşitlik puanı sütunu görünür, yeniden açma yok.

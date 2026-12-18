@@ -9,12 +9,12 @@
   "status": {
     "loading": "Yükleniyor…",
     "load_failed": "Etaplar yüklenemedi.",
-    "label": "Durum",
-    "time_left": "Kalan süre"
+    "time_left": "Kalan süre",
+    "answers": "Cevap"
   },
   "state": {
     "lobby": "Lobi",
-    "question_shown": "Soru hazır",
+    "question_shown": "Soru ekranda",
     "answering": "Süre akıyor",
     "paused": "Duraklatıldı",
     "locked": "Kilitli",
@@ -22,31 +22,33 @@
     "scoreboard": "Puan tablosu",
     "stage_results": "Etap sonucu",
     "unknown": "Bilinmeyen durum",
-    "paused_badge": "DURAKLATILDI",
     "slide_shown": "Ara slayt",
     "tiebreak_badge": "Eşitlik turu"
   },
   "controls": {
-    "label": "Eylemler",
-    "add_time": "Süre ekle",
-    "extension": "Ek süre {{used}}/{{max}} sn",
-    "seconds_short": "sn",
-    "hold_hint": "Onaylamak için basılı tutun.",
-    "show_question": "Soruyu göster",
+    "label": "Kumanda",
+    "extension": "+{{used}}/{{max}} sn eklendi",
+    "show_question": "Sonraki soruyu göster",
     "start_timer": "Süreyi başlat",
     "pause": "Duraklat",
-    "resume": "Sürdür",
-    "close": "Kilitle",
-    "reveal": "Cevabı aç (basılı tut)",
-    "show_scoreboard": "Puan tablosu",
+    "resume": "Süreyi sürdür",
+    "close": "Cevapları kilitle",
+    "reveal": "Cevabı aç",
+    "show_scoreboard": "Puan tablosunu göster",
     "end_stage": "Etabı bitir",
     "reopen_stage": "Etabı yeniden aç",
     "finalize": "Etabı kesinleştir",
     "skip": "Soruyu atla",
-    "reopen": "Süreyi yeniden aç (30 sn)",
+    "reopen": "30 sn daha ver",
     "abort": "Oturumu iptal et",
     "show_slide": "Ara slaytı göster",
-    "start_tiebreak": "Eşitlik turu başlat"
+    "start_tiebreak": "Eşitlik turu başlat",
+    "more": "Diğer eylemler",
+    "add_seconds": "+{{n}} sn",
+    "first_question": "İlk soruyu göster",
+    "next_question": "Sonraki soru",
+    "close_short": "Kilitle",
+    "reveal_now": "Kilitlemeden cevabı aç"
   },
   "reasons": {
     "offline": "Bağlantı yokken işlem yapılamaz.",
@@ -55,12 +57,16 @@
     "extension_limit": "Ek süre sınırı aşılır."
   },
   "confirm": {
-    "skip_title": "Soruyu atla",
-    "skip_body": "Cevaplar geçersiz sayılır ve doğru cevap gösterilmez.",
-    "finalize_title": "Etabı kesinleştir",
-    "finalize_body": "Kesinleşen etap yeniden açılamaz. Devam edilsin mi?",
-    "yes": "Evet, devam et",
-    "cancel": "Vazgeç"
+    "skip_title": "Soru atlansın mı?",
+    "skip_body": "Cevaplar geçersiz sayılır, doğru cevap gösterilmez.",
+    "finalize_title": "Etap kesinleşsin mi?",
+    "finalize_body": "Kesinleşen etap yeniden açılamaz ve puanı değiştirilemez.",
+    "cancel": "Vazgeç",
+    "finalize_yes": "Kesinleştir",
+    "reveal_title": "Cevap hemen açılsın mı?",
+    "reveal_body_one": "{{count}} grup henüz cevaplamadı. Açılan cevap geri alınamaz.",
+    "reveal_body_other": "{{count}} grup henüz cevaplamadı. Açılan cevap geri alınamaz.",
+    "reveal_body_all": "Herkes cevapladı. Açılan cevap geri alınamaz."
   },
   "abort": {
     "summary": "Oturumu iptal et",
@@ -73,49 +79,55 @@
     "points_one": "{{count}} puan",
     "points_other": "{{count}} puan",
     "mode": {
-      "players": "Cevabı gruplar verir",
-      "host": "Cevabı host girer",
-      "both": "Gruplar ve host"
+      "players": "Cevabı giren: Gruplar",
+      "host": "Cevabı giren: Yalnız host",
+      "both": "Cevabı giren: Gruplar ve host"
     },
-    "veiled": "Doğru şık perdeli",
-    "show_correct": "Doğruyu göster",
-    "hide_correct": "Perdele",
+    "show_correct": "Doğru cevabı göster",
+    "hide_correct": "Doğru cevabı gizle",
     "correct": "Doğru",
-    "correct_value": "Doğru değer",
-    "tiebreak": "Eşitlik turu sorusu"
-  },
-  "answer": {
-    "legend": "Cevap şıkkı",
-    "override_legend": "Cevabı değiştir",
-    "reason": "Neden",
-    "save": "Cevabı kaydet",
-    "override": "Cevabı değiştir",
-    "delete": "Cevabı sil",
-    "value": "Tahmin (sayı)"
+    "correct_value": "Doğru cevap: {{value}}",
+    "tiebreak": "Eşitlik turu sorusu",
+    "type": {
+      "multiple_choice": "Çoktan seçmeli",
+      "true_false": "Doğru / Yanlış",
+      "numeric": "Değer tahmini"
+    },
+    "explanation": "Açıklama:",
+    "image": "Soru görseli",
+    "option_count_one": "{{count}} cevap",
+    "option_count_other": "{{count}} cevap"
   },
   "teams": {
     "label": "Gruplar",
     "devices_one": "{{count}} cihaz",
     "devices_other": "{{count}} cihaz",
     "answered_with": "Cevap: {{option}}",
-    "answer_count": "Cevap sayısı: {{answered}} / {{total}}",
-    "change": "Değiştir",
-    "enter": "Cevap gir",
-    "players_enter": "Cevabı grup girer",
-    "remove": "Çıkar",
+    "remove": "Grubu çıkar",
     "remove_yes": "Evet, çıkar",
-    "remove_confirm": "{{name}} oyundan çıkarılsın mı?",
-    "waiting": "Gruplar PIN ile katılıyor…",
+    "waiting": "Henüz grup yok.",
     "count": "{{count}} / {{max}} grup",
-    "select_hint": "1–9, 0: grup seç · A–F: şık işaretle · Delete: cevabı sil",
     "withdrawn": "Çıkarıldı",
-    "remove_confirm_live": "{{name}} oyundan çıkarılsın mı? Puanı silinmez ama sıralamaya girmez; geri alınamaz.",
-    "watching": "İzliyor"
+    "watching": "İzliyor",
+    "entry": "Cevap girişi",
+    "ranking": "Sıralama",
+    "all": "Tümü",
+    "waiting_filter": "Bekleyenler {{count}}",
+    "none_waiting": "Bekleyen grup yok, herkes cevapladı.",
+    "keys": "A–{{last}} yazar, ↑ ↓ gezer",
+    "keys_numeric": "Enter kaydeder",
+    "no_device": "bağlı değil",
+    "no_answer": "cevap yok",
+    "right": "doğru",
+    "wrong": "yanlış",
+    "remove_title": "{{name}} çıkarılsın mı?",
+    "remove_body": "Grup oyundan çıkar, isterse PIN ile yeniden katılabilir.",
+    "remove_body_live": "Puanı silinmez ama sıralamaya girmez. Geri alınamaz.",
+    "remove_confirm": "{{name}} oyundan çıkarılsın mı?"
   },
   "score": {
-    "label": "Puanlar",
-    "events": "Puan olayları",
-    "empty": "Henüz puan olayı yok.",
+    "events": "Son puan hareketleri",
+    "empty": "Henüz puan verilmedi.",
     "kind": {
       "answer": "Cevap",
       "manual": "Elle",
@@ -124,13 +136,22 @@
     },
     "reversed": "geri alındı",
     "reverse": "Geri al",
-    "reverse_confirm": "Ters kayıt ekle",
     "reason": "Neden",
-    "adjust": "Elle puan ekle/çıkar",
+    "adjust": "Puan ver ya da düş",
     "team": "Grup",
     "pick_team": "Grup seçin",
-    "delta": "Puan farkı",
-    "adjust_submit": "Puanı uygula"
+    "delta": "Fark",
+    "adjust_submit": "Puanı uygula",
+    "quick": "Hazır puan farkları",
+    "reason_default": "Elle düzeltme",
+    "reason_placeholder": "Boşsa: Elle düzeltme",
+    "adjusted": "{{name}}: {{delta}} puan.",
+    "reverse_reason": "Geri alındı",
+    "reverse_for": "Geri al: {{name}} {{delta}} puan",
+    "reverse_done": "{{name}}: puan geri alındı.",
+    "show_older_one": "{{count}} eski kaydı göster",
+    "show_older_other": "{{count}} eski kaydı göster",
+    "show_recent": "Yalnız son kayıtları göster"
   },
   "stages": {
     "label": "Etaplar",
@@ -151,7 +172,6 @@
   },
   "results": {
     "label": "Etap sonucu",
-    "title": "Sıralama",
     "correct": "{{n}} doğru",
     "tie_one": "Eşitlik (sıra {{rank}}): {{count}} grup ilerler",
     "tie_other": "Eşitlik (sıra {{rank}}): {{count}} grup ilerler",
@@ -163,52 +183,24 @@
     "tiebreak_empty": "Eşitlik soruları bitti; ilerleyen grubu elle seçin.",
     "tiebreak_none": "Bu yarışmaya eşitlik quiz'i bağlı değil; ilerleyen grubu elle seçin."
   },
-  "log": {
-    "last": "Son olay: {{action}} {{actor}}"
-  },
   "settings": {
-    "label": "Oturum ayarları",
+    "label": "Oyun ayarları",
     "players_enabled": "Yarışmacı ekranı açık",
     "players_hint": "Sonraki gösterilen sorudan itibaren etkili.",
     "locale": "İçerik dili"
   },
   "corrections": {
-    "label": "Düzeltmeler",
+    "label": "Bu sorunun doğru cevabı",
     "void": "Soruyu iptal et",
-    "void_title": "Soruyu iptal et",
-    "void_body": "Bu sorunun tüm puanları geri alınır. Devam edilsin mi?",
-    "void_submit": "Soruyu iptal et",
-    "rekey": "Doğru şıkkı düzelt",
-    "rekey_new": "Yeni doğru şık",
-    "rekey_hint": "Puanlar yeni şıkka göre yeniden hesaplanır.",
-    "rekey_submit": "Doğruyu değiştir",
-    "reason": "Neden"
-  },
-  "shortcuts": {
-    "label": "Kısayollar",
-    "space": "Boşluk",
-    "space_desc": "ilerle / başlat / duraklat / sürdür",
-    "lock": "kilitle",
-    "next": "sonraki soru",
-    "scoreboard": "puan tablosu",
-    "add_time": "+{{n}} sn",
-    "none": "Cevabı aç, atla ve iptal için kısayol yoktur.",
-    "locale": "dil",
-    "score": "puan",
-    "undo": "geri al"
-  },
-  "display_now": {
-    "label": "Display şu an",
-    "next": "İlerleyince",
-    "screen": {
-      "stage_intro": "Etap girişi",
-      "question": "Soru",
-      "reveal": "Cevap",
-      "between": "Soru arası (puan tablosu)",
-      "stage_results": "Etap sonucu",
-      "stage_end": "Etap kapanışı",
-      "slide": "Ara slayt"
-    }
+    "void_title": "Soru iptal edilsin mi?",
+    "void_body": "Bu sorudan verilen puanlar geri alınır.",
+    "rekey": "Doğru cevap",
+    "rekey_hint": "Başka şıkka dokununca puanlar yeniden hesaplanır.",
+    "rekey_to": "Doğru cevap {{option}}: {{text}}",
+    "rekey_reason": "Cevap anahtarı düzeltildi",
+    "rekey_done": "Cevap anahtarı değişti, puanlar yeniden hesaplandı.",
+    "void_reason": "Soru iptal edildi",
+    "void_done": "Soru iptal edildi."
   },
   "announce": {
     "state": "Durum: {{state}}",
@@ -232,20 +224,34 @@
     "studio": "Stüdyoya git"
   },
   "indicators": {
-    "display_on": "▣ Ekran ●",
-    "display_off": "▣ Ekran bağlı değil",
+    "display_on": "Ekran bağlı",
     "controllers_one": "Diğer kumanda: {{count}}",
     "controllers_other": "Diğer kumanda: {{count}}"
   },
   "display": {
     "open": "Ekranı aç",
-    "blocked": "Açılır pencere engellendi. Bağlantıyı bu sekmede açın ya da başka cihaza kopyalayın.",
+    "blocked": "Tarayıcı pencereyi engelledi. Aşağıdaki bağlantıyı açın.",
     "open_link": "Bağlantıyı aç",
     "copy_link": "Bağlantıyı kopyala",
     "copied": "Bağlantı kopyalandı.",
-    "copy_failed": "Kopyalanamadı; bağlantıyı elle açın.",
-    "expires_label": "Bağlantının geçerlilik süresi",
-    "expired": "Süresi doldu"
+    "copy_failed": "Kopyalanamadı. Bağlantıyı seçip kendiniz kopyalayın.",
+    "expired": "Bağlantının süresi doldu.",
+    "title": "Yansıtma ekranı",
+    "here_pc": "Bu bilgisayarda aç",
+    "here_phone": "Bu telefonda aç",
+    "other": "Başka cihaz için bağlantı oluştur",
+    "label_pc": "Bilgisayar",
+    "label_phone": "Telefon",
+    "label_remote": "Başka cihaz",
+    "connected": "Bağlı:",
+    "close": "Ekranı kapat",
+    "close_named": "Ekranı kapat: {{name}}",
+    "link_hint": "Projeksiyona bağlı cihazda bu bağlantıyı açın ya da QR'ı okutun. Giriş gerekmez.",
+    "qr_label": "Yansıtma ekranı bağlantısının QR kodu",
+    "link_label": "Yansıtma ekranı bağlantısı",
+    "once": "Tek cihazda, bir kez açılır.",
+    "renew": "Yeni bağlantı oluştur",
+    "now_connected": "Yansıtma ekranı bağlandı."
   },
   "pair": {
     "open": "Telefonu bağla",
@@ -278,13 +284,18 @@
   },
   "lobby": {
     "pin_label": "Oyun PIN'i",
-    "qr_note": "Ekranda QR gösteriliyor"
+    "display_off": "Yansıtma ekranı bağlı değil, gruplar QR'ı göremiyor.",
+    "display_on": "PIN ve QR ekranda görünüyor.",
+    "display_off_teams": "Yansıtma ekranı bağlı değil.",
+    "display_on_teams": "Yansıtma ekranı hazır. Gruplar kartlarıyla katılır."
   },
   "tabs": {
     "label": "Bölümler",
     "question": "Soru",
     "teams": "Gruplar",
-    "fix": "Düzelt"
+    "fix": "Düzelt",
+    "summary": "Özet",
+    "teams_count": "Gruplar {{answered}}/{{total}}"
   },
   "cards": {
     "title": "Grup kartları",
@@ -298,7 +309,7 @@
     "instruction": "Telefonunuzla QR kodu okutun ya da {{host}}/play adresine gidip kodu girin."
   },
   "actions": {
-    "label": "Eylemler",
+    "label": "Grup işlemleri",
     "stage_teams": "Etap grupları…",
     "withdraw": "Grubu etaptan çek…",
     "remove_team": "Grubu oyundan çıkar…",
@@ -354,5 +365,78 @@
     "remove": "Çıkar",
     "remove_yes": "Evet, çıkar",
     "remove_confirm": "Bu cihaz gruptan çıkarılsın mı? Telefon katılım ekranına döner; kart koduyla yeniden girebilir."
+  },
+  "hint": {
+    "joined_one": "{{count}} grup katıldı",
+    "joined_other": "{{count}} grup katıldı",
+    "connected_one": "{{count}} grup bağlı",
+    "connected_other": "{{count}} grup bağlı",
+    "question_shown": "Ekranda soru var, süre başlamadı",
+    "slide_shown": "Ekranda ara slayt var",
+    "waiting_one": "{{count}} grup bekleniyor",
+    "waiting_other": "{{count}} grup bekleniyor",
+    "all_answered": "Herkes cevapladı",
+    "paused": "Süre durdu",
+    "locked": "Açmak için basılı tutun",
+    "revealed": "Cevap ekranda",
+    "scoreboard": "Sıralama ekranda",
+    "final": "Sonra değiştirilemez",
+    "tied_one": "{{count}} grup eşit",
+    "tied_other": "{{count}} grup eşit",
+    "unsaved_one": "{{count}} cevap kaydedilmedi",
+    "unsaved_other": "{{count}} cevap kaydedilmedi"
+  },
+  "next": {
+    "label": "Sırada",
+    "question": "Sırada: {{type}}, yalnız siz görüyorsunuz",
+    "numeric": "Gruplar sayı söyler"
+  },
+  "entry": {
+    "saving": "Kaydediliyor",
+    "saved": "Kaydedildi",
+    "failed": "Kaydedilmedi",
+    "own": "Grup kendi gönderdi",
+    "retry": "Yeniden dene",
+    "retry_for": "{{name}}: yeniden dene",
+    "value_for": "{{name}} tahmini",
+    "invalid_number": "Yalnız sayı yazın: 1453 ya da 3,5.",
+    "corrected": "{{name}}: cevap düzeltildi.",
+    "deleted": "{{name}}: cevap silindi.",
+    "undo": "Geri al",
+    "reason_wrong": "Yanlış giriş",
+    "reason_undo": "Düzeltme geri alındı",
+    "change": "Cevabı düzelt",
+    "save": "Kaydet",
+    "delete": "Cevabını sil",
+    "change_title": "{{name}} cevabı değişsin mi?",
+    "delete_title": "{{name}} cevabı silinsin mi?",
+    "change_body": "Bu cevabı grup kendi cihazından gönderdi. Nedenini seçince değişir.",
+    "change_body_host": "Bu soruda cevabı gruplar girer. Nedenini seçince kaydedilir.",
+    "reasons": {
+      "spoken": "Grup sözlü düzeltti",
+      "mistake": "Yanlışlıkla bastılar",
+      "device": "Cihaz sorunu"
+    }
+  },
+  "summary": {
+    "label": "Etap özeti",
+    "first": "Birinci, {{n}} puan",
+    "first_tied": "Birincilikte eşitlik, {{n}} puan",
+    "questions": "Sorular nasıl geçti",
+    "correct": "{{n}} / {{total}} doğru"
+  },
+  "panel": {
+    "title": "Düzelt ve ayarlar"
+  },
+  "links": {
+    "label": "Cihaz ve çıkış"
+  },
+  "keys": {
+    "hold": "{{label}} (basılı tutun)",
+    "write": "Seçili grubun cevabını yazar",
+    "save_number": "Sayıyı kaydeder, sıradaki gruba geçer",
+    "move": "Grup değiştirir",
+    "delete": "Seçili grubun cevabını siler",
+    "close": "Açık pencereyi kapatır"
   }
 }

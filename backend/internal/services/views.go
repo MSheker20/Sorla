@@ -462,10 +462,12 @@ type HostQuestion struct {
 	TiebreakTeamIDs      []uuid.UUID // eşitlik turu sorusunda eşit küme; normal soruda nil
 }
 
-// HostNextQuestion sıradaki sorunun önizlemesi (metin + doğru şık).
+// HostNextQuestion sıradaki sorunun önizlemesi (metin, şıklar, doğru şık); yalnız host görür.
 type HostNextQuestion struct {
 	GameQuestionID  uuid.UUID
+	Type            string
 	Text            models.LocalizedText
+	Options         []HostOption
 	CorrectOptionID *uuid.UUID
 }
 
@@ -489,6 +491,7 @@ type HostView struct {
 	// LastTransitionLabel son geçişi yapan host cihazının etiketi (host aktörü değilse ya da etiket yoksa boş).
 	LastTransitionLabel string
 	Question            *HostQuestion
+	QuestionStats       []repository.QuestionCorrect // yalnız Results doluyken
 	NextQuestion        *HostNextQuestion
 	// Slide ekrandaki ara slayt (slide_shown); NextSlide şimdi sırası gelen gösterilmemiş slayt.
 	Slide        *SlideView
@@ -539,6 +542,9 @@ func (g *Game) HostState(ctx context.Context, sessionID uuid.UUID) (*HostView, e
 	}
 	if s.Status == models.StatusStageResults || s.Status == models.StatusFinished {
 		v.Results = res
+		if v.QuestionStats, err = r.QuestionCorrectCounts(s.ID); err != nil {
+			return nil, err
+		}
 		if v.Tiebreak, err = tiebreakInfo(r, s); err != nil {
 			return nil, err
 		}
@@ -704,8 +710,9 @@ func previewOf(r *repository.Repo, pick *models.GameQuestion) (*HostNextQuestion
 	if err != nil {
 		return nil, err
 	}
-	nq := &HostNextQuestion{GameQuestionID: pick.ID, Text: pick.Text}
+	nq := &HostNextQuestion{GameQuestionID: pick.ID, Type: pick.Type, Text: pick.Text}
 	for i := range opts {
+		nq.Options = append(nq.Options, HostOption{ID: opts[i].ID, Position: opts[i].Position, Text: opts[i].Text, IsCorrect: opts[i].IsCorrect})
 		if opts[i].IsCorrect && nq.CorrectOptionID == nil {
 			id := opts[i].ID
 			nq.CorrectOptionID = &id

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { availableControls, formatClock, pickText, shortcutFor } from './hostLogic'
-import { makeState } from './hostFixtures'
+import { answerProgress, availableControls, canTeamAnswer, formatClock, isAnswerCorrect, pickText, secondaryActions, shortcutFor } from './hostLogic'
+import { makeQuestion, makeState, makeTeam } from './hostFixtures'
 
 const ids = (status: string, withNext = true): string[] => {
   const s = makeState(status)
@@ -24,7 +24,7 @@ describe('availableControls (PC §4.3)', () => {
   it('eşitlik turu (PC §4.3): havuz varsa start_tiebreak birincil, tur oynandıysa reopen_stage yok, tur sorusundan yalnız sonuçlara', () => {
     const tied = (tiebreak: { rounds_played: number; questions_left: number } | null) =>
       availableControls(
-        makeState('stage_results', { results: { ranking: [], tie: { rank: 2, team_ids: ['a', 'b'], slots: 1 }, tiebreak } }),
+        makeState('stage_results', { results: { ranking: [], tie: { rank: 2, team_ids: ['a', 'b'], slots: 1 }, tiebreak, questions: [] } }),
       ).map((c) => `${c.id}${c.primary ? '*' : ''}`)
     expect(tied({ rounds_played: 0, questions_left: 2 })).toEqual(['start_tiebreak*', 'finalize', 'reopen_stage', 'abort'])
     expect(tied({ rounds_played: 1, questions_left: 0 })).toEqual(['finalize*', 'abort'])
@@ -80,8 +80,51 @@ describe('ara slayt', () => {
     expect(slideIds('scoreboard')).toEqual(['show_slide', 'show_question', 'end_stage', 'abort'])
     expect(slideIds('slide_shown')).toEqual(['show_slide', 'show_question', 'end_stage', 'abort'])
     expect(ids('slide_shown')).toEqual(['show_question', 'end_stage', 'abort'])
-    expect(shortcutFor(makeState('scoreboard', { next_slide }), ' ')).toEqual({ kind: 'control', id: 'show_slide' })
-    expect(shortcutFor(makeState('slide_shown'), ' ')).toEqual({ kind: 'control', id: 'show_question' })
+    expect(availableControls(makeState('scoreboard', { next_slide })).find((c) => c.primary)?.id).toBe('show_slide')
     expect(shortcutFor(makeState('slide_shown', { next_slide }), 'n')).toEqual({ kind: 'control', id: 'show_question' })
+  })
+})
+
+describe('kısayollar ve ikincil eylemler', () => {
+  const id = (status: string, key: string): string | null => {
+    const a = shortcutFor(makeState(status), key)
+    return a === null ? null : a.kind === 'control' ? a.id : a.kind
+  }
+  it('Boşluk her durumda birincil eylemdir; harf yalnız o an izinli geçişe bağlanır', () => {
+    for (const s of ['lobby', 'question_shown', 'answering', 'paused', 'locked', 'revealed', 'scoreboard', 'stage_results']) expect(id(s, ' ')).toBe('primary')
+    expect(id('finished', ' ')).toBeNull()
+    expect(id('answering', 'p')).toBe('pause')
+    expect(id('paused', 'P')).toBe('resume')
+    expect(id('answering', 'l')).toBe('close')
+    expect(id('lobby', 'l')).toBeNull()
+    expect(id('answering', '+')).toBe('add_time')
+    expect(id('question_shown', '+')).toBeNull()
+    expect(id('locked', 'o')).toBe('reopen')
+    expect(id('revealed', 'n')).toBe('show_question')
+    expect(id('scoreboard', 'e')).toBe('end_stage')
+    expect(id('stage_results', 'g')).toBe('reopen_stage')
+    expect(id('answering', 'x')).toBeNull()
+  })
+  it('birincil ve iptal ikinciller arasında yoktur; çubuğa çıkacaklar işaretlidir', () => {
+    const list = (status: string): string[] => secondaryActions(makeState(status)).map((a) => `${a.id}${String(a.seconds ?? '')}${a.prominent ? '*' : ''}`)
+    expect(list('answering')).toEqual(['pause*', 'add_time10*', 'add_time30', 'add_time60', 'reveal', 'skip'])
+    expect(list('locked')).toEqual(['reopen*', 'skip'])
+    expect(list('lobby')).toEqual([])
+  })
+})
+
+describe('cevap durumu', () => {
+  const answered = (n: number) => makeTeam(n, { answer: { option_id: 'opt-b', source: 'host', accepted_at: '', response_ms: null }, question_delta: 0 })
+  it('çekilen grup ve eşitlik turunda izleyen grup sayılmaz', () => {
+    const teams = [answered(1), makeTeam(2), makeTeam(3, { status: 'withdrawn' })]
+    expect(answerProgress(makeState('answering', { teams }))).toEqual({ answered: 1, total: 2 })
+    const tie = makeState('answering', { teams, question: makeQuestion({ tiebreak_team_ids: ['team-id-2'] }) })
+    expect(answerProgress(tie)).toEqual({ answered: 0, total: 1 })
+    expect(canTeamAnswer(tie, teams[0] as (typeof teams)[number])).toBe(false)
+  })
+  it('şıklı soruda doğru şık, değer tahmininde puan alan cevap doğrudur', () => {
+    expect(isAnswerCorrect(makeQuestion(), answered(1))).toBe(true)
+    expect(isAnswerCorrect(makeQuestion({ type: 'numeric', options: [] }), answered(1))).toBe(false)
+    expect(isAnswerCorrect(makeQuestion({ type: 'numeric', options: [] }), { ...answered(1), question_delta: 10 })).toBe(true)
   })
 })

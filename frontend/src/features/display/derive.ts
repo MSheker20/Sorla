@@ -70,10 +70,11 @@ export function textTier(length: number, limits: readonly [number, number, numbe
   return 3
 }
 
-/** Seçilen şık → o şıkkı seçen gruplar. Yalnız `revealed` yanıtında `option_id` vardır. */
+/** Seçilen şık → o şıkkı seçen gruplar, ilk cevap veren önde. Yalnız `revealed` yanıtında `option_id` vardır. */
 export function groupByOption(teams: readonly DisplayTeam[]): Map<string, DisplayTeam[]> {
   const map = new Map<string, DisplayTeam[]>()
-  for (const team of sortByNumber(teams)) {
+  const byAnswer = sortByNumber(teams).sort((a, b) => (a.answer_order ?? 0) - (b.answer_order ?? 0))
+  for (const team of byAnswer) {
     if (team.option_id === undefined) continue
     const list = map.get(team.option_id)
     if (list === undefined) map.set(team.option_id, [team])

@@ -47,13 +47,15 @@ function runner(): HostRunner {
   }
 }
 
+const notify = vi.fn()
+
 function setup(status = 'scoreboard') {
   localStorage.setItem(LANGUAGE_STORAGE_KEY, 'tr')
   const r = runner()
   render(
     <I18nextProvider i18n={createI18n()}>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <ScorePanel state={makeState(status)} locales={['tr']} runner={r} connected />
+        <ScorePanel state={makeState(status)} locales={['tr']} runner={r} connected initialTeam="" notify={notify} />
       </QueryClientProvider>
     </I18nextProvider>,
   )
@@ -75,7 +77,7 @@ describe('ScorePanel', () => {
     const panel = (rev: number, version: number) => (
       <I18nextProvider i18n={createI18n()}>
         <QueryClientProvider client={qc}>
-          <ScorePanel state={{ ...base, session: { ...session, rev, version } }} locales={['tr']} runner={runner()} connected />
+          <ScorePanel state={{ ...base, session: { ...session, rev, version } }} locales={['tr']} runner={runner()} connected initialTeam="" notify={notify} />
         </QueryClientProvider>
       </I18nextProvider>
     )
@@ -89,7 +91,7 @@ describe('ScorePanel', () => {
 
   it('olay yokken boş ileti gösterir', async () => {
     setup()
-    expect(await screen.findByText('Henüz puan olayı yok.')).toBeInTheDocument()
+    expect(await screen.findByText('Henüz puan verilmedi.')).toBeInTheDocument()
   })
 
   it('elle düzeltme: geçersiz girdide düğme kapalı, geçerliyse hostScoreAdjust çağrılır ve form temizlenir', async () => {
@@ -98,20 +100,30 @@ describe('ScorePanel', () => {
     const submit = screen.getByRole('button', { name: 'Puanı uygula' })
     expect(submit).toBeDisabled()
     await user.selectOptions(screen.getByLabelText('Grup'), 'team-id-2')
-    await user.type(screen.getByLabelText('Puan farkı'), '0')
+    await user.type(screen.getByLabelText('Fark'), '0')
     await user.type(screen.getByLabelText('Neden'), 'tekrar sayım')
     expect(submit).toBeDisabled() // 0 geçersiz
-    await user.clear(screen.getByLabelText('Puan farkı'))
-    await user.type(screen.getByLabelText('Puan farkı'), '-5')
+    await user.clear(screen.getByLabelText('Fark'))
+    await user.type(screen.getByLabelText('Fark'), '-5')
     expect(submit).toBeEnabled()
     await user.click(submit)
     expect(api.hostScoreAdjust).toHaveBeenCalledWith('sess-1', { teamId: 'team-id-2', delta: -5, reason: 'tekrar sayım' }, 'req-1')
     await waitFor(() => {
-      expect(screen.getByLabelText('Puan farkı')).toHaveValue('')
+      expect(screen.getByLabelText('Fark')).toHaveValue('')
     })
   })
 
-  it('ters kayıt: neden zorunlu; ters kayıtlı ve reversal olaylarında geri al düğmesi yoktur', async () => {
+  it('neden boşsa hazır neden gider; hazır fark düğmesi farkı doldurur', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.selectOptions(screen.getByLabelText('Grup'), 'team-id-1')
+    await user.click(screen.getByRole('button', { name: '+10' }))
+    await user.click(screen.getByRole('button', { name: 'Puanı uygula' }))
+    expect(api.hostScoreAdjust).toHaveBeenCalledWith('sess-1', { teamId: 'team-id-1', delta: 10, reason: 'Elle düzeltme' }, 'req-1')
+    expect(notify).toHaveBeenCalledWith('Grup 1: +10 puan.')
+  })
+
+  it('geri al tek dokunuştur ve ters kayıt yazar; geri alınmış ve ters kayıtta düğme yoktur', async () => {
     api.getHostScoreEvents.mockResolvedValue([
       ev(1),
       ev(2, { kind: 'reversal', delta: -10, reverses_event_id: 'ev-1', reason: 'hata' }),
@@ -119,24 +131,22 @@ describe('ScorePanel', () => {
     ])
     const user = userEvent.setup()
     setup()
+    // En yeni hareket üsttedir.
     const items = await screen.findAllByRole('listitem')
     expect(items).toHaveLength(3)
-    expect(within(items[0] as HTMLElement).getByText('geri alındı')).toBeInTheDocument()
-    expect(within(items[0] as HTMLElement).queryByRole('button', { name: 'Geri al' })).not.toBeInTheDocument()
-    expect(within(items[1] as HTMLElement).queryByRole('button', { name: 'Geri al' })).not.toBeInTheDocument()
-    await user.click(within(items[2] as HTMLElement).getByRole('button', { name: 'Geri al' }))
-    const confirm = screen.getByRole('button', { name: 'Ters kayıt ekle' })
-    expect(confirm).toBeDisabled()
-    await user.type(within(items[2] as HTMLElement).getByLabelText('Neden'), 'yanlış grup')
-    await user.click(confirm)
-    expect(api.hostScoreReverse).toHaveBeenCalledWith('sess-1', 'ev-3', 'yanlış grup', 'req-1')
+    expect(within(items[2] as HTMLElement).getByText('geri alındı')).toBeInTheDocument()
+    expect(within(items[2] as HTMLElement).queryByRole('button')).toBeNull()
+    expect(within(items[1] as HTMLElement).queryByRole('button')).toBeNull()
+    await user.click(within(items[0] as HTMLElement).getByRole('button', { name: 'Geri al: Grup 1 +20 puan' }))
+    expect(api.hostScoreReverse).toHaveBeenCalledWith('sess-1', 'ev-3', 'Geri alındı', 'req-1')
   })
 
-  it('oturum bitince (finished) düzeltme formu ve geri al düğmeleri kalkar', async () => {
-    api.getHostScoreEvents.mockResolvedValue([ev(1)])
-    setup('finished')
-    await screen.findByText('#1')
-    expect(screen.queryByRole('button', { name: 'Geri al' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Puanı uygula' })).not.toBeInTheDocument()
+  it('son 6 hareket görünür, eskileri açılır', async () => {
+    api.getHostScoreEvents.mockResolvedValue(Array.from({ length: 8 }, (_, i) => ev(i + 1)))
+    const user = userEvent.setup()
+    setup()
+    expect(await screen.findAllByRole('listitem')).toHaveLength(6)
+    await user.click(screen.getByRole('button', { name: '2 eski kaydı göster' }))
+    expect(screen.getAllByRole('listitem')).toHaveLength(8)
   })
 })

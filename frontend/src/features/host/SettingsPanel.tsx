@@ -1,11 +1,11 @@
-import { useEffect, type JSX } from 'react'
+import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { HostState } from '@/api/types'
 
-import { canSetLocale, canSetPlayersEnabled, isInteractiveTarget, isPlainKey, localeOptions, nextLocale } from './hostLogic'
+import { canSetLocale, canSetPlayersEnabled, localeOptions } from './hostLogic'
 import type { HostRunner } from './useHostRunner'
-import { inputCls, panelCls, headingCls } from './ui'
+import { inputCls, sectionHeadCls } from './ui'
 
 function languageName(code: string, ui: string): string {
   try {
@@ -30,34 +30,14 @@ export function SettingsPanel({
   // Seçenekler yarışmanın içerik dilleridir; metinde eksik çeviri olsa da (sunucu varsayılana düşer).
   const locales = localeOptions(state)
   const showLocale = session !== null && canSetLocale(session.status) && locales.length > 1
-  const idle = !connected || runner.pending !== null
-  const sessionId = session?.id
-  const version = session?.version
-  const current = session?.content_locale
-  const runAction = runner.runAction
-  const localeKey = locales.join(',')
-  // D: içerik dilini sıradakine geçirir (DESIGN §5.2). Cevap penceresinde `set_locale` kapalıdır, A–F şık harfleriyle çakışmaz.
-  useEffect(() => {
-    if (!showLocale || idle || sessionId === undefined || version === undefined || current === undefined) return undefined
-    const next = nextLocale(localeKey.split(','), current)
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.code !== 'KeyD' || !isPlainKey(e) || isInteractiveTarget(e.target) || next === null) return
-      e.preventDefault()
-      void runAction(sessionId, 'set_locale', version, { locale: next })
-    }
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [showLocale, idle, sessionId, version, current, localeKey, runAction])
   if (session === null) return null
   const showPlayers = canSetPlayersEnabled(session.status)
   if (!showPlayers && !showLocale) return null
   const disabled = !connected || runner.pending !== null
 
   return (
-    <section aria-label={t('settings.label')} className={`${panelCls} flex flex-col gap-3`}>
-      <h2 className={headingCls}>{t('settings.label')}</h2>
+    <section aria-label={t('settings.label')} className="flex flex-col gap-3">
+      <h3 className={sectionHeadCls}>{t('settings.label')}</h3>
       {showPlayers && (
         <div className="flex flex-wrap items-center gap-3">
           <button

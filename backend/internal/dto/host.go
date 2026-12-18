@@ -60,6 +60,14 @@ type HostOption struct {
 	IsCorrect bool                 `json:"is_correct"`
 }
 
+func hostOptions(opts []services.HostOption) []HostOption {
+	out := make([]HostOption, 0, len(opts))
+	for _, o := range opts {
+		out = append(out, HostOption{ID: o.ID, Label: optionLabel(o.Position), Text: o.Text, IsCorrect: o.IsCorrect})
+	}
+	return out
+}
+
 // HostQuestion host soru görünümü: doğru cevap her zaman vardır.
 type HostQuestion struct {
 	SQID                 uuid.UUID               `json:"sq_id"`
@@ -83,10 +91,12 @@ type HostQuestion struct {
 	TiebreakTeamIDs      []uuid.UUID             `json:"tiebreak_team_ids"`
 }
 
-// HostNext sıradaki sorunun önizlemesi (metin + doğru şık).
+// HostNext sıradaki sorunun önizlemesi (metin, şıklar, doğru şık).
 type HostNext struct {
 	GameQuestionID  uuid.UUID            `json:"game_question_id"`
+	Type            string               `json:"type"`
 	Text            models.LocalizedText `json:"text"`
+	Options         []HostOption         `json:"options"`
 	CorrectOptionID *uuid.UUID           `json:"correct_option_id"`
 }
 
@@ -137,6 +147,14 @@ type HostResults struct {
 	Ranking  []HostRank    `json:"ranking"`
 	Tie      *HostTie      `json:"tie"`
 	Tiebreak *HostTiebreak `json:"tiebreak"`
+	// Questions açılmış sorular sorulma sırasıyla; payda `ranking` uzunluğudur.
+	Questions []HostQuestionStat `json:"questions"`
+}
+
+// HostQuestionStat etap özetindeki soru: metin ve doğru bilen grup sayısı.
+type HostQuestionStat struct {
+	Text         models.LocalizedText `json:"text"`
+	CorrectCount int                  `json:"correct_count"`
 }
 
 // HostTiebreak eşitlik havuzunun durumu; oyunun havuzu yoksa null.
@@ -209,17 +227,15 @@ func NewHostState(in HostInput) *HostState {
 	if q := v.Question; q != nil {
 		hq := &HostQuestion{SQID: q.SQID, GameQuestionID: q.GameQuestionID, Type: q.Type, CorrectValue: q.CorrectValue, Ordinal: q.Ordinal, Total: in.Total, Status: q.Status,
 			AnswerMode: q.AnswerMode, Points: q.Points, TimeLimitSec: q.TimeLimitSec, Text: q.Text, Passage: q.Passage,
-			Explanation: q.Explanation, ImageURL: mediaURL(in.Media, q.ImageAssetID), Video: q.Video, Options: []HostOption{},
+			Explanation: q.Explanation, ImageURL: mediaURL(in.Media, q.ImageAssetID), Video: q.Video,
 			CorrectOptionID: q.CorrectOptionID, ExtensionSecondsUsed: q.ExtensionSecondsUsed, TiebreakTeamIDs: q.TiebreakTeamIDs}
-		for _, o := range q.Options {
-			hq.Options = append(hq.Options, HostOption{ID: o.ID, Label: optionLabel(o.Position), Text: o.Text, IsCorrect: o.IsCorrect})
-		}
+		hq.Options = hostOptions(q.Options)
 		st.Question = hq
 	}
 	st.Slide = hostSlide(v.Slide, in.Media)
 	st.NextSlide = hostSlide(v.NextSlide, in.Media)
 	if n := v.NextQuestion; n != nil {
-		st.NextQuestion = &HostNext{GameQuestionID: n.GameQuestionID, Text: n.Text, CorrectOptionID: n.CorrectOptionID}
+		st.NextQuestion = &HostNext{GameQuestionID: n.GameQuestionID, Type: n.Type, Text: n.Text, Options: hostOptions(n.Options), CorrectOptionID: n.CorrectOptionID}
 	}
 
 	byTeam := map[uuid.UUID]services.HostTeamRow{}
@@ -240,7 +256,10 @@ func NewHostState(in HostInput) *HostState {
 		st.OptionCounts[id.String()] = n
 	}
 	if res := v.Results; res != nil {
-		hr := &HostResults{Ranking: []HostRank{}}
+		hr := &HostResults{Ranking: []HostRank{}, Questions: []HostQuestionStat{}}
+		for _, q := range v.QuestionStats {
+			hr.Questions = append(hr.Questions, HostQuestionStat{Text: q.Text, CorrectCount: q.Correct})
+		}
 		for _, r := range res.Ranking {
 			hr.Ranking = append(hr.Ranking, HostRank{TeamID: r.TeamID, Total: r.Total, CorrectCount: r.Correct, Tiebreak: r.Tiebreak, Rank: r.Rank})
 		}

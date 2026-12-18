@@ -7,7 +7,7 @@ import type { HostResults } from '@/api/types'
 import { createI18n, LANGUAGE_STORAGE_KEY } from '@/i18n'
 
 import { makeState, makeTeam } from './hostFixtures'
-import { StageResults } from './StageResults'
+import { StageResults, StageSummary } from './StageResults'
 
 const team1 = makeTeam(1)
 const team2 = makeTeam(2)
@@ -18,7 +18,7 @@ function setup(results: HostResults | undefined, selection: string[] = [], onTog
   const state = makeState('stage_results', { teams, results })
   const view = render(
     <I18nextProvider i18n={createI18n()}>
-      <StageResults state={state} locales={['tr']} selection={selection} onToggle={onToggle} />
+      <StageResults state={state} locales={['tr']} selection={selection} onToggle={onToggle} onTeam={vi.fn()} />
     </I18nextProvider>,
   )
   return { view, onToggle }
@@ -42,6 +42,7 @@ describe('StageResults', () => {
       ],
       tie: null,
       tiebreak: null,
+      questions: [],
     })
     const rows = within(screen.getByRole('list')).getAllByRole('listitem')
     expect(rows).toHaveLength(2)
@@ -63,6 +64,7 @@ describe('StageResults', () => {
         ],
         tie: { rank: 1, team_ids: [team1.id, team2.id], slots: 1 },
         tiebreak: { rounds_played: 0, questions_left: 2 },
+        questions: [],
       },
       [team2.id],
     )
@@ -86,9 +88,34 @@ describe('StageResults', () => {
       ],
       tie: { rank: 2, team_ids: [team2.id, team3.id], slots: 1 },
       tiebreak: { rounds_played: 1, questions_left: 0 },
+      questions: [],
     })
     const rows = within(screen.getByRole('list')).getAllByRole('listitem')
     expect(rows[0]).toHaveTextContent('Eşitlik 10')
     expect(screen.getByTestId('tiebreak-note')).toHaveTextContent('Eşitlik soruları bitti')
+  })
+})
+
+describe('StageSummary', () => {
+  it('birinci(ler)i ve soru başına doğru sayısını gösterir', () => {
+    const results: HostResults = {
+      ranking: [
+        { team_id: team2.id, rank: 1, total: 20, correct_count: 2, tiebreak_points: 0 },
+        { team_id: team1.id, rank: 2, total: 10, correct_count: 1, tiebreak_points: 0 },
+      ],
+      tie: null,
+      tiebreak: null,
+      questions: [{ text: { tr: 'Kolay soru' }, correct_count: 2 }, { text: { tr: 'Zor soru' }, correct_count: 1 }],
+    }
+    render(
+      <I18nextProvider i18n={createI18n()}>
+        <StageSummary state={makeState('stage_results', { teams, results })} locales={['tr']} />
+      </I18nextProvider>,
+    )
+    expect(screen.getByRole('heading', { name: 'Grup 2' })).toBeInTheDocument()
+    expect(screen.getByText('Birinci, 20 puan')).toBeInTheDocument()
+    const rows = screen.getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('2 / 2 doğru')
+    expect(rows[1]).toHaveTextContent('1 / 2 doğru')
   })
 })

@@ -53,18 +53,19 @@
       "editor_duplicate": "Soruyu çoğalt",
       "editor_correct": "A–F şıkkını doğru işaretle",
       "editor_save": "Hemen kaydet",
-      "host_primary": "Birincil eylem",
-      "host_actions": "Eylem kısayolları (düğmelerin üstünde yazar)",
-      "host_reveal": "Cevabı aç (basılı tut)",
-      "host_team_answer": "Grubu seç, sonra şıkkı işaretle",
+      "host_primary": "Sıradaki ana adım (Cevabı aç için basılı tutun)",
+      "host_actions": "Duraklat, kilitle, +10 sn, 30 sn daha, sonraki soru, etabı bitir, yeniden aç",
+      "host_team_answer": "Seçili grubun cevabını yaz, gruplar arasında gez",
       "host_delete_answer": "Seçili grubun cevabını sil",
-      "host_open_display": "Ekranı aç (display penceresi)",
+      "host_open_display": "Yansıtma ekranı penceresi",
       "host_pair": "Telefonu bağla (eşleştirme QR'ı)",
       "host_studio": "Stüdyoya dön",
       "display_fullscreen": "Tam ekran aç/kapat",
       "display_start": "Başlat katmanını geç",
-      "play_option": "İlgili şık (yalnız süre akarken)"
-    }
+      "play_option": "İlgili şık (yalnız süre akarken)",
+      "host_panel": "Düzelt ve ayarlar"
+    },
+    "current": "Şu an çalışan kısayollar"
   },
   "release": {
     "beta": "Beta",

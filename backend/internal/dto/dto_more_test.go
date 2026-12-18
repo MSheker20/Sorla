@@ -81,7 +81,8 @@ func TestHostStateAlwaysCarriesAnswerButNoAudio(t *testing.T) {
 			ImageAssetID: &f.img, CorrectOptionID: &f.correct, ExtensionSecondsUsed: 15,
 			Options: []services.HostOption{{ID: f.correct, Position: 0, Text: models.LocalizedText{"tr": "Doğru"}, IsCorrect: true},
 				{ID: f.wrong, Position: 1, Text: models.LocalizedText{"tr": "Yanlış"}}}},
-		NextQuestion: &services.HostNextQuestion{GameQuestionID: nextID, Text: models.LocalizedText{"tr": "Sonraki"}, CorrectOptionID: &f.wrong},
+		NextQuestion: &services.HostNextQuestion{GameQuestionID: nextID, Type: "multiple_choice", Text: models.LocalizedText{"tr": "Sonraki"}, CorrectOptionID: &f.wrong,
+			Options: []services.HostOption{{ID: f.wrong, Position: 1, Text: models.LocalizedText{"tr": "Şık"}}}},
 		Teams: []services.HostTeamRow{{TeamID: f.team1, Total: 20, QuestionDelta: 10, Rank: 1,
 			Answer: &models.Answer{OptionID: &f.correct, Source: models.SourcePlayer, AcceptedAt: now, ResponseMS: &rms}}},
 		OptionCounts: map[uuid.UUID]int{f.correct: 1},
@@ -98,6 +99,7 @@ func TestHostStateAlwaysCarriesAnswerButNoAudio(t *testing.T) {
 	assert.Equal(t, "/uploads/im/img", st.Question.ImageURL)
 	assert.EqualValues(t, 3, st.Question.Total)
 	assert.Equal(t, &f.wrong, st.NextQuestion.CorrectOptionID)
+	assert.Equal(t, []HostOption{{ID: f.wrong, Label: "B", Text: models.LocalizedText{"tr": "Şık"}}}, st.NextQuestion.Options)
 	require.Len(t, st.Teams, 2)
 	assert.Equal(t, "/uploads/tl/teamlogo", st.Teams[0].LogoURL)
 	assert.Equal(t, 2, st.Teams[0].ConnectedDevices)
@@ -184,6 +186,7 @@ func TestDisplayStateGates(t *testing.T) {
 	assert.True(t, *ans.Teams[0].Answered)
 	assert.False(t, *ans.Teams[1].Answered)
 	assert.Nil(t, ans.Teams[0].OptionID, "revealed öncesi seçilen şık yok")
+	assert.Zero(t, ans.Teams[0].AnswerOrder, "revealed öncesi cevap sırası yok")
 	assert.Nil(t, ans.OptionCounts)
 	assert.Nil(t, ans.Question.CorrectOptionID)
 	assert.Nil(t, ans.Question.Explanation)
@@ -191,7 +194,11 @@ func TestDisplayStateGates(t *testing.T) {
 	assert.Equal(t, "/uploads/oa/oaudio", ans.Question.Options[0].AudioURL)
 	assert.Equal(t, "", ans.Question.Options[1].AudioURL)
 
-	rev := NewDisplayState(DisplayInput{View: publicView(f, models.StatusRevealed), Dir: f.dir, Media: f.media})
+	rv := publicView(f, models.StatusRevealed)
+	rv.AnsweredTeamIDs = []uuid.UUID{f.team2, f.team1}
+	rev := NewDisplayState(DisplayInput{View: rv, Dir: f.dir, Media: f.media})
+	assert.Equal(t, 2, rev.Teams[0].AnswerOrder)
+	assert.Equal(t, 1, rev.Teams[1].AnswerOrder, "ilk cevap veren")
 	assert.Equal(t, &f.correct, rev.Question.CorrectOptionID)
 	assert.Equal(t, "E", rev.Question.Explanation.Text)
 	assert.Equal(t, &f.correct, rev.Teams[0].OptionID)

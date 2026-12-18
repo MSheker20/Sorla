@@ -7,12 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as client from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
-import type { HostState, ScoreEvent, StageTeam } from '@/api/types'
+import type { HostState, StageTeam } from '@/api/types'
 import { createI18n, LANGUAGE_STORAGE_KEY } from '@/i18n'
 import HostPage from '@/routes/HostPage'
 
 import * as hostApiModule from './hostApi'
-import { GAME_ID, makeGameOverview, makeQuestion, makeState, makeTeam } from './hostFixtures'
+import { GAME_ID, makeGameOverview, makeState } from './hostFixtures'
 import { nextStageTeamIds, stageEditMode } from './hostLogic'
 
 vi.mock('@/api/client', async (importOriginal) => {
@@ -23,8 +23,6 @@ vi.mock('@/api/client', async (importOriginal) => {
     getHostState: vi.fn(),
     getHostScoreEvents: vi.fn(),
     hostAction: vi.fn(),
-    hostSubmitAnswer: vi.fn(),
-    hostDeleteAnswer: vi.fn(),
   }
 })
 vi.mock('./hostApi', async (importOriginal) => {
@@ -65,6 +63,16 @@ function renderHost(): void {
   )
 }
 
+/** Menü "Düzelt ve ayarlar" çekmecesindedir (M). */
+async function openPanel(): Promise<void> {
+  await screen.findByTestId('primary-action')
+  fireEvent.keyDown(document.body, { key: 'm' })
+}
+async function openActions(): Promise<HTMLElement> {
+  await openPanel()
+  return screen.findByRole('button', { name: 'Grup işlemleri' })
+}
+
 function signIn(state: HostState): void {
   setSession('host', 'shk_test', GAME_ID)
   api.getHostState.mockResolvedValue(state)
@@ -81,9 +89,6 @@ const row = (teamId: string, position: number, over: Partial<StageTeam> = {}): S
   final_rank: null,
   team: { id: teamId, name: { tr: `Takım ${teamId}`, en: `Team ${teamId}` }, color: 'c', shape: 's', fill: 'f' },
   ...over,
-})
-const event = (id: string, seq: number, over: Partial<ScoreEvent> = {}): ScoreEvent => ({
-  id, seq, team_id: 'team-id-1', sq_id: null, kind: 'manual', delta: 5, reverses_event_id: null, reason: null, actor_type: 'host', created_at: '', ...over,
 })
 
 beforeEach(() => {
@@ -119,12 +124,12 @@ describe('hostLogic etap grupları', () => {
   })
 })
 
-describe('Eylemler menüsü', () => {
+describe('Grup işlemleri menüsü', () => {
   it('klavyeyle açılır, oklarla gezilir, Esc odağı düğmeye döndürür', async () => {
     const user = userEvent.setup()
     signIn(makeState('lobby'))
     renderHost()
-    const trigger = await screen.findByRole('button', { name: /Eylemler/ })
+    const trigger = await openActions()
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     trigger.focus()
     await user.keyboard('{ArrowDown}')
@@ -147,15 +152,15 @@ describe('Eylemler menüsü', () => {
     const state = makeState('lobby')
     signIn({ ...state, game: { ...state.game, join_mode: 'open' } })
     renderHost()
-    await screen.findByRole('heading', { name: 'Lobi' })
-    expect(screen.queryByRole('button', { name: /Eylemler/ })).toBeNull()
+    await openPanel()
+    expect(screen.queryByRole('button', { name: 'Grup işlemleri' })).toBeNull()
   })
 
-  it('Enter ile diyalog açılır; kapanınca odak Eylemler düğmesine döner', async () => {
+  it('Enter ile diyalog açılır; kapanınca odak Grup işlemleri düğmesine döner', async () => {
     const user = userEvent.setup()
     signIn(makeState('lobby'))
     renderHost()
-    const trigger = await screen.findByRole('button', { name: /Eylemler/ })
+    const trigger = await openActions()
     trigger.focus()
     await user.keyboard('{ArrowDown}{Enter}')
     const dialog = await screen.findByRole('dialog', { name: 'Etap grupları' })
@@ -170,7 +175,7 @@ describe('Eylemler menüsü', () => {
 describe('etap grupları', () => {
   async function openStageTeams(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
     renderHost()
-    const trigger = await screen.findByRole('button', { name: /Eylemler/ })
+    const trigger = await openActions()
     await user.click(trigger)
     await user.click(screen.getByRole('menuitem', { name: /Etap grupları/ }))
     return screen.findByRole('dialog', { name: 'Etap grupları' })
@@ -224,7 +229,7 @@ describe('grup çekme', () => {
     signIn(makeState('lobby'))
     hostApi.withdrawStageTeam.mockResolvedValue({})
     renderHost()
-    await user.click(await screen.findByRole('button', { name: /Eylemler/ }))
+    await user.click(await openActions())
     await user.click(screen.getByRole('menuitem', { name: /Grubu etaptan çek/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Grubu etaptan çek' })
     const submit = within(dialog).getByRole('button', { name: 'Çek' })
@@ -248,7 +253,7 @@ describe('grup cihazları', () => {
     )
     hostApi.revokeTeamDevice.mockResolvedValue({})
     renderHost()
-    await user.click(await screen.findByRole('button', { name: /Eylemler/ }))
+    await user.click(await openActions())
     await user.click(screen.getByRole('menuitem', { name: /Grup cihazları/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Grup cihazları' })
     expect(await within(dialog).findByText('Cihaz 3F2A')).toBeInTheDocument()
@@ -259,102 +264,3 @@ describe('grup cihazları', () => {
     expect(await within(dialog).findByText('Bu grupta bağlı cihaz yok.')).toBeInTheDocument()
   })
 })
-
-describe('host kısayolları', () => {
-  const key = (code: string, extra: KeyboardEventInit = {}, target: Element = document.body): void => {
-    fireEvent.keyDown(target, { code, key: code.replace(/^Key|^Digit/, ''), ...extra })
-  }
-
-  it('D içerik dilini sıradakine geçirir; alan odaktayken çalışmaz', async () => {
-    const state = makeState('revealed', { question: makeQuestion({ status: 'revealed' }) })
-    signIn(state)
-    api.hostAction.mockResolvedValue({ applied: true, state })
-    renderHost()
-    await screen.findByLabelText('İçerik dili')
-    await screen.findByRole('button', { name: 'Puan tablosu' })
-    key('KeyD', {}, screen.getByLabelText('İçerik dili'))
-    expect(api.hostAction).not.toHaveBeenCalled()
-    key('KeyD')
-    expect(api.hostAction).toHaveBeenCalledWith('sess-1', 'set_locale', 7, { locale: 'en' }, expect.any(String))
-  })
-
-  it('M manuel puan alanına odaklanır; Z son olayın ters kayıt formunu açar', async () => {
-    const state = makeState('revealed', { question: makeQuestion({ status: 'revealed' }) })
-    signIn(state)
-    api.getHostScoreEvents.mockResolvedValue([event('ev1', 1), event('ev2', 2), event('ev3', 3, { kind: 'reversal', reverses_event_id: 'ev2' })])
-    renderHost()
-    await screen.findByText('#2')
-    key('KeyM')
-    expect(screen.getByLabelText('Grup', { selector: 'select' })).toHaveFocus()
-    // Alan odaktayken Z yok sayılır.
-    key('KeyZ', {}, screen.getByLabelText('Grup', { selector: 'select' }))
-    expect(screen.queryByRole('button', { name: 'Ters kaydı yaz' })).toBeNull()
-    ;(document.activeElement as HTMLElement).blur()
-    key('KeyZ')
-    // ev2 ters kaydı olduğu için son geri alınabilir olay ev1'dir.
-    const input = await screen.findByLabelText('Neden', { selector: '#rev-ev1' })
-    expect(input).toHaveFocus()
-  })
-
-  it('1–9 grubu seçer, A–F boş gruba cevap gönderir (host-cevap modu)', async () => {
-    const base = makeState('answering')
-    const state = makeState('answering', { question: base.question && { ...base.question, answer_mode: 'host' } })
-    signIn(state)
-    api.hostSubmitAnswer.mockResolvedValue({ id: 'a', sq_id: 'sq-1', team_id: 'team-id-2', option_id: 'opt-a', source: 'host', accepted_at: '', response_ms: null })
-    renderHost()
-    await screen.findByRole('button', { name: 'Kilitle' })
-    key('Digit2')
-    expect(screen.getByText('Grup 2').closest('li')).toHaveAttribute('aria-current', 'true')
-    key('KeyA')
-    await waitFor(() => {
-      expect(api.hostSubmitAnswer).toHaveBeenCalledWith('sess-1', { sqId: 'sq-1', teamId: 'team-id-2', optionId: 'opt-a' }, expect.any(String))
-    })
-    expect(screen.getByText('Grup 2').closest('li')).not.toHaveAttribute('aria-current')
-  })
-
-  it('cevabı olan grupta A–F ön seçili düzenleyiciyi, Delete gerekçe alanını açar', async () => {
-    const base = makeState('answering')
-    const answer = { option_id: 'opt-a', source: 'host', accepted_at: '', response_ms: null }
-    const state = makeState('answering', {
-      question: base.question && { ...base.question, answer_mode: 'host' },
-      teams: [makeTeam(1, { answer }), makeTeam(2)],
-    })
-    signIn(state)
-    renderHost()
-    await screen.findByRole('button', { name: 'Kilitle' })
-    key('Digit1')
-    key('KeyB')
-    expect(await screen.findByRole('radio', { name: /B\s*Gizli doğru/ })).toBeChecked()
-    expect(document.getElementById('answer-team-id-1-reason')).toHaveFocus()
-    fireEvent.click(screen.getByRole('button', { name: 'Vazgeç' }))
-    expect(api.hostSubmitAnswer).not.toHaveBeenCalled()
-    key('Digit1')
-    key('Delete')
-    expect(document.getElementById('answer-team-id-1-reason')).toHaveFocus()
-    expect(screen.getByRole('button', { name: 'Cevabı sil' })).toBeDisabled()
-  })
-
-  it('cevap girişi kapalıyken rakam grup seçmez', async () => {
-    signIn(makeState('revealed', { question: makeQuestion({ status: 'revealed' }) }))
-    renderHost()
-    await screen.findByLabelText('İçerik dili')
-    key('Digit1')
-    expect(screen.getByText('Grup 1').closest('li')).not.toHaveAttribute('aria-current')
-  })
-
-  it('diyalog açıkken kısayollar çalışmaz', async () => {
-    const state = makeState('revealed', { question: makeQuestion({ status: 'revealed' }) })
-    signIn(state)
-    renderHost()
-    await openRemoveDialog()
-    key('KeyD', {}, screen.getByRole('dialog'))
-    expect(api.hostAction).not.toHaveBeenCalled()
-  })
-})
-
-async function openRemoveDialog(): Promise<void> {
-  const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: /Eylemler/ }))
-  await user.click(screen.getByRole('menuitem', { name: /Grubu oyundan çıkar/ }))
-  await screen.findByRole('dialog')
-}
