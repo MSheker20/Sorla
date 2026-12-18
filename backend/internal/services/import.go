@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/MSheker20/Sorla/backend/internal/services/questiontypes"
 	"github.com/google/uuid"
 )
 
@@ -50,6 +52,10 @@ const (
 	CodeUnknownSheet    = "unknown_sheet"
 	CodeDuplicateNumber = "duplicate_number"
 	CodeUnmatchedNumber = "unmatched_number"
+	CodeUnknownType     = "unknown_question_type"
+	CodeOptionsNotUsed  = "options_not_used"
+	CodeTrueFalseAnswer = "true_false_answer"
+	CodeNumericAnswer   = "numeric_answer"
 )
 
 // ImportError rapordaki tek hatadır. Row dosyadaki satır numarasıdır (başlık = 1; çok satırlı
@@ -83,7 +89,7 @@ func importColumns() []string {
 			cols = append(cols, fmt.Sprintf("option%d_%s", i, l))
 		}
 	}
-	cols = append(cols, "correct", "time_limit_sec", "points", "answer_mode")
+	cols = append(cols, "type", "correct", "time_limit_sec", "points", "answer_mode")
 	for _, l := range models.SupportedLocales {
 		cols = append(cols, "explanation_"+l)
 	}
@@ -293,7 +299,11 @@ func parseImport(r *repository.Repo, comp *models.Quiz, data []byte) ([]parsedRo
 	main := &sheets[0]
 	def := comp.DefaultLocale
 	if main.idx != nil {
-		for _, req := range []string{"text_" + def, "option1_" + def, "option2_" + def, "correct"} {
+		required := []string{"text_" + def, "correct"}
+		if _, typed := main.idx["type"]; !typed {
+			required = append(required, "option1_"+def, "option2_"+def) // tür sütunu yoksa hepsi çoktan seçmelidir
+		}
+		for _, req := range required {
 			if _, ok := main.idx[req]; !ok {
 				ic.addAt(main.name, main.headerLine, main.label(req), CodeMissingColumn)
 			}
@@ -426,6 +436,114 @@ func (ic *importCtx) row(r *repository.Repo, row int, cell func(string) string) 
 		ic.add(row, "explanation_"+def, "missing_default_locale")
 	}
 
+	switch in.Type = questionType(cell("type")); in.Type {
+	case "":
+		ic.add(row, "type", CodeUnknownType)
+	case questiontypes.MultipleChoice:
+		in.Options = ic.choices(row, cell)
+	default:
+		ic.noOptions(row, cell)
+		ic.fixedAnswer(row, cell("correct"), &in)
+	}
+
+	if v := cell("time_limit_sec"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 5 || n > 300 {
+			ic.add(row, "time_limit_sec", "validation_failed")
+		} else {
+			in.TimeLimitSec = &n
+		}
+	}
+	if v := cell("points"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 10000 {
+			ic.add(row, "points", "validation_failed")
+		} else {
+			in.Points = &n
+		}
+	}
+	if raw := cell("answer_mode"); raw != "" {
+		v := strings.ToLower(raw)
+		for mode, labels := range answerModeLabels {
+			if matchesAny(raw, labels) {
+				v = mode
+			}
+		}
+		if !validAnswerMode(v) {
+			ic.add(row, "answer_mode", "validation_failed")
+		} else {
+			in.AnswerMode = &v
+		}
+	}
+	if ic.errsAll != before {
+		return nil
+	}
+	if in.Type == questiontypes.MultipleChoice && len(in.Options) < 2 {
+		ic.add(row, "", "option_count")
+		return nil
+	}
+	// Son kapı: tek doğrulama kaynağı.
+	b, err := buildQuestion(r, ic.comp, in, nil)
+	if err != nil {
+		code := Code(err)
+		if code == "" {
+			code = "validation_failed"
+		}
+		ic.add(row, "", code)
+		return nil
+	}
+	return b
+}
+
+// questionType "Tür" hücresini iç ada çevirir; boş hücre çoktan seçmelidir, tanınmayan "" döner.
+func questionType(v string) string {
+	if v == "" {
+		return questiontypes.MultipleChoice
+	}
+	squash := func(s string) string { return strings.ReplaceAll(normLabel(s), " ", "") }
+	for typ, labels := range questionTypeLabels {
+		if n := squash(v); n == typ || n == squash(labels[0]) || n == squash(labels[1]) {
+			return typ
+		}
+	}
+	return ""
+}
+
+// noOptions şıksız türlerde A–F'nin boş olmasını ister (yazılan şık sessizce düşmesin).
+func (ic *importCtx) noOptions(row int, cell func(string) string) {
+	for i := 1; i <= importMaxOptions; i++ {
+		for _, l := range models.SupportedLocales {
+			if name := fmt.Sprintf("option%d_%s", i, l); cell(name) != "" {
+				ic.add(row, name, CodeOptionsNotUsed)
+			}
+		}
+	}
+}
+
+// fixedAnswer doğru/yanlış ve tahmin sorusunun "Doğru" hücresini okur.
+func (ic *importCtx) fixedAnswer(row int, v string, in *QuestionInput) {
+	if in.Type == questiontypes.Numeric {
+		n, err := strconv.ParseFloat(strings.Replace(v, ",", ".", 1), 64)
+		if err != nil || math.IsNaN(n) || math.Abs(n) > maxNumericAnswer {
+			ic.add(row, "correct", CodeNumericAnswer)
+			return
+		}
+		in.CorrectValue = &n
+		return
+	}
+	switch normLabel(v) {
+	case "doğru", "true", "d", "t", "a", "1":
+		in.Options = []OptionInput{{IsCorrect: true}, {}}
+	case "yanliş", "false", "y", "f", "b", "2", "0":
+		in.Options = []OptionInput{{}, {IsCorrect: true}}
+	default:
+		ic.add(row, "correct", CodeTrueFalseAnswer)
+	}
+}
+
+// choices çoktan seçmeli sorunun şıklarını ve doğru şık(lar)ını okur.
+func (ic *importCtx) choices(row int, cell func(string) string) []OptionInput {
+	def := ic.comp.DefaultLocale
 	// Şıklar: 1'den başlayıp aralıksız dolu olmalı (boşluktan sonra dolu şık hatadır).
 	var opts []OptionInput
 	gap := false
@@ -473,55 +591,7 @@ func (ic *importCtx) row(r *repository.Repo, row int, cell func(string) string) 
 	if marked == 0 || bad {
 		ic.add(row, "correct", "correct_option_required")
 	}
-	in.Options = opts
-
-	if v := cell("time_limit_sec"); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil || n < 5 || n > 300 {
-			ic.add(row, "time_limit_sec", "validation_failed")
-		} else {
-			in.TimeLimitSec = &n
-		}
-	}
-	if v := cell("points"); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil || n < 1 || n > 10000 {
-			ic.add(row, "points", "validation_failed")
-		} else {
-			in.Points = &n
-		}
-	}
-	if raw := cell("answer_mode"); raw != "" {
-		v := strings.ToLower(raw)
-		for mode, labels := range answerModeLabels {
-			if matchesAny(raw, labels) {
-				v = mode
-			}
-		}
-		if !validAnswerMode(v) {
-			ic.add(row, "answer_mode", "validation_failed")
-		} else {
-			in.AnswerMode = &v
-		}
-	}
-	if ic.errsAll != before {
-		return nil
-	}
-	if len(opts) < 2 {
-		ic.add(row, "", "option_count")
-		return nil
-	}
-	// Son kapı: tek doğrulama kaynağı.
-	b, err := buildQuestion(r, ic.comp, in, nil)
-	if err != nil {
-		code := Code(err)
-		if code == "" {
-			code = "validation_failed"
-		}
-		ic.add(row, "", code)
-		return nil
-	}
-	return b
+	return opts
 }
 
 // ---- servis

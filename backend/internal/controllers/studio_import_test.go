@@ -137,8 +137,8 @@ func TestImportTemplateRoundTrip(t *testing.T) {
 
 			mode := map[string]string{"tr": "İkisi", "en": "Both"}[lang]
 			fillSheet(t, f, main,
-				[]any{"Başkent?", "Ankara", "İzmir", nil, nil, nil, nil, "A", 25, 15, "Açıklama", "Pasaj\nikinci satır", mode},
-				[]any{"=1+1 kaçtır?", "1/2", 3, nil, nil, nil, nil, "a, B"})
+				[]any{"Başkent?", nil, "Ankara", "İzmir", nil, nil, nil, nil, "A", 25, 15, "Açıklama", "Pasaj\nikinci satır", mode},
+				[]any{"=1+1 kaçtır?", nil, "1/2", 3, nil, nil, nil, nil, "a, B"})
 			require.NoError(t, f.SetSheetRow("English", "A2", &[]any{2, "What is 1+1?"}))
 			require.NoError(t, f.SetSheetRow("English", "A3", &[]any{1, "Capital?", "Ankara", "Izmir"}))
 			d := data(t, im.upload(im.path+"?mode=commit", "q.xlsx", xlsxBytes(t, f), im.tok), http.StatusCreated)
@@ -163,7 +163,7 @@ func TestImportTemplateRoundTrip(t *testing.T) {
 func TestImportXLSXErrorsNameSheetAndHeader(t *testing.T) {
 	im := newImportSetup(t, nil)
 	f := im.template("tr")
-	fillSheet(t, f, "Sorular", []any{"S1", "A", "B", nil, nil, nil, nil, "A", 3}, []any{"S2", "A", "B", nil, nil, nil, nil, "A, Z"})
+	fillSheet(t, f, "Sorular", []any{"S1", nil, "A", "B", nil, nil, nil, nil, "A", 3}, []any{"S2", nil, "A", "B", nil, nil, nil, nil, "A, Z"})
 	require.NoError(t, f.SetSheetRow("English", "A2", &[]any{1, "Q1", strings.Repeat("x", 141)}))
 	errs := errList(im.preview(xlsxBytes(t, f)))
 	assert.ElementsMatch(t, []obj{
@@ -173,7 +173,7 @@ func TestImportXLSXErrorsNameSheetAndHeader(t *testing.T) {
 	}, errs)
 
 	f = im.template("tr")
-	fillSheet(t, f, "Sorular", []any{"S1", "A", "B", nil, nil, nil, nil, "A"})
+	fillSheet(t, f, "Sorular", []any{"S1", nil, "A", "B", nil, nil, nil, nil, "A"})
 	require.NoError(t, f.SetSheetRow("English", "A2", &[]any{1, "Q1"}))
 	require.NoError(t, f.SetSheetRow("English", "A3", &[]any{1, "Q1 again"}))
 	require.NoError(t, f.SetSheetRow("English", "A4", &[]any{9, "Nobody"}))
@@ -197,6 +197,45 @@ func TestImportXLSXErrorsNameSheetAndHeader(t *testing.T) {
 	require.NoError(t, zw.Close())
 	require.Less(t, bomb.Len(), services.ImportMaxBytes)
 	assert.Equal(t, "invalid_xlsx", errList(im.preview(bomb.Bytes()))[0]["code"])
+}
+
+// TestImportQuestionTypes: üç soru türü şablondan geçer; şıksız türde yazılan şık ve yanlış cevap hatadır.
+func TestImportQuestionTypes(t *testing.T) {
+	im := newImportSetup(t, nil)
+	f := im.template("tr")
+	none := []any{nil, nil, nil, nil, nil, nil}
+	row := func(text, typ string, correct any) []any { return append(append([]any{text, typ}, none...), correct) }
+	fillSheet(t, f, "Sorular", row("Balina balıktır.", "Doğru / Yanlış", "Yanlış"), row("Kaç yılında?", "Değer tahmini", 1453),
+		row("Pi?", "numeric estimate", "3,14"), row("Su ıslaktır.", "doğru/yanlış", true))
+	// Binlik ayırıcıyla görünen hücrenin değeri okunur.
+	style, err := f.NewStyle(&excelize.Style{NumFmt: 3})
+	require.NoError(t, err)
+	require.NoError(t, f.SetCellStyle("Sorular", "J3", "J3", style))
+	require.NoError(t, f.SetSheetRow("English", "A2", &[]any{1, "A whale is a fish."}))
+	data(t, im.upload(im.path+"?mode=commit", "q.xlsx", xlsxBytes(t, f), im.tok), http.StatusCreated)
+	list := listData(t, im.do(http.MethodGet, "/quizzes/"+im.quiz+"/questions", nil))
+	require.Len(t, list, 4)
+	tf, num := list[0].(obj), list[1].(obj)
+	assert.Equal(t, "true_false", tf["type"])
+	opts := tf["options"].([]any)
+	require.Len(t, opts, 2)
+	assert.Equal(t, obj{"tr": "Yanlış", "en": "False"}, opts[1].(obj)["text"])
+	assert.Equal(t, false, opts[0].(obj)["is_correct"])
+	assert.Equal(t, true, opts[1].(obj)["is_correct"])
+	assert.Equal(t, "numeric", num["type"])
+	assert.EqualValues(t, 1453, num["correct_value"])
+	assert.Empty(t, num["options"])
+	assert.EqualValues(t, 3.14, list[2].(obj)["correct_value"])
+	assert.Equal(t, true, list[3].(obj)["options"].([]any)[0].(obj)["is_correct"])
+
+	d := im.preview([]byte("Soru;Tür;A;Doğru\nS1;Klasik;;A\nS2;Doğru / Yanlış;Evet;Doğru\nS3;Doğru / Yanlış;;C\nS4;Değer tahmini;;1.000,5\nS5;Değer tahmini;;NaN\n"))
+	assert.Equal(t, []obj{
+		{"row": 2.0, "column": "Tür", "code": "unknown_question_type"},
+		{"row": 3.0, "column": "A", "code": "options_not_used"},
+		{"row": 4.0, "column": "Doğru", "code": "true_false_answer"},
+		{"row": 5.0, "column": "Doğru", "code": "numeric_answer"},
+		{"row": 6.0, "column": "Doğru", "code": "numeric_answer"},
+	}, errList(d))
 }
 
 // TestImportHumanHeadersInCSV: Excel/E-Tablolar'dan CSV kaydedilmiş ana sayfa da okunur.

@@ -9,10 +9,10 @@
 ## 2026-12-18 — Excel şablonu, tek sonuç dosyası ve quiz yedeği (2026.12.4)
 
 **Kararlar (kullanıcı):** soru yükleme Excel, CSV kabul edilmeye devam eder; dil başına bir sayfa, `No` ile eşleşir; sonuçlar dört sayfalı tek dosya; quiz yedeği (.zip) indirilir ve geri yüklenir.
-**Yapılanlar:** `services/sheet.go` (şablon, xlsx okuma), `import.go` iki biçimi tek tabloya çevirip tek kuraldan geçirir; `results_xlsx.go`; `backup.go`. `results.csv`, `answers.csv`, `score-events.csv`, `export.json`, `import-template.csv` ve `pkg/csvsafe` kalktı. Excel kütüphanesi `excelize` 2.11. Yedek, quiz'in dilleri sonradan değişmiş olsa da geri yüklenir. "A, Z" gibi kısmen yanlış doğru cevap artık hata verir.
+**Yapılanlar:** `services/sheet.go` (şablon, xlsx okuma), `import.go` iki biçimi tek tabloya çevirip tek kuraldan geçirir; `results_xlsx.go`; `backup.go`. `results.csv`, `answers.csv`, `score-events.csv`, `export.json`, `import-template.csv` ve `pkg/csvsafe` kalktı. Excel kütüphanesi `excelize` 2.11. Yedek, quiz'in dilleri sonradan değişmiş olsa da geri yüklenir. Şablonun Tür sütunu üç soru türünü de alır; sayı hücresinde görüntü değil değer okunur. "A, Z" gibi kısmen yanlış doğru cevap artık hata verir.
 **Düzeltme:** nginx soru dosyasını 64 KiB'ta kesiyordu (API sınırı 1 MiB); rotaya kendi sınırı verildi.
 **Doğrulama:** `go test ./... -race`, tsc, eslint, Vitest; Chromium'da şablon → önizleme → içe aktarma → yedek → geri yükleme; 64 MiB bellekli nginx konteynerinden 66 MB yedek gidiş-dönüşü.
-**Açık konular:** dosyalar Microsoft Excel'de açılmadı (macOS Hızlı Bakış ile bakıldı); şablonda soru tipi sütunu yok (yalnız çoktan seçmeli); canlıdaki host proxy'nin gövde sınırı denetlenmeli.
+**Açık konular:** dosyalar Microsoft Excel'de açılmadı (macOS Hızlı Bakış ile bakıldı); canlıdaki host proxy'nin gövde sınırı denetlenmeli.
 
 ## 2026-12-18 — Kalın/italik, hazır yazı tipleri ve stüdyo sağ tık menüsü (2026.12.4)
 

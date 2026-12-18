@@ -7,6 +7,7 @@ import (
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/MSheker20/Sorla/backend/internal/services/questiontypes"
 	"github.com/google/uuid"
 	"github.com/xuri/excelize/v2"
 )
@@ -212,6 +213,14 @@ func writeAnalysis(f *excelize.File, lang, def string, head, percent int, stages
 		for _, q := range st.questions {
 			text, _ := q.Text.Resolve(lang, def)
 			correct := q.CorrectLetters
+			if q.Type == questiontypes.TrueFalse {
+				for i, l := range questiontypes.TrueFalseLabels {
+					if correct == optionLabel(&i) {
+						correct += " (" + pick(lang, l[models.LocaleTR], l[models.LocaleEN]) + ")"
+						break
+					}
+				}
+			}
 			if q.CorrectValue != nil {
 				correct = strconv.FormatFloat(*q.CorrectValue, 'f', -1, 64)
 			}

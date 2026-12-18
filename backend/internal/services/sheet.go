@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/services/questiontypes"
 	"github.com/xuri/excelize/v2"
 )
 
@@ -26,9 +27,16 @@ func pick(lang, tr, en string) string {
 
 // columnLabels sütun kökünün {TR, EN} başlığıdır; şablon ve okuyucu aynı tabloyu kullanır. Şıklar A–F'dir.
 var columnLabels = map[string][2]string{
-	"no": {"No", "No"}, "text": {"Soru", "Question"}, "passage": {"Okuma parçası", "Passage"},
+	"no": {"No", "No"}, "type": {"Tür", "Type"}, "text": {"Soru", "Question"}, "passage": {"Okuma parçası", "Passage"},
 	"explanation": {"Açıklama", "Explanation"}, "correct": {"Doğru", "Correct"},
 	"time_limit_sec": {"Süre (sn)", "Time (s)"}, "points": {"Puan", "Points"}, "answer_mode": {"Cevaplayan", "Answered by"},
+}
+
+// questionTypeLabels "Tür" sütununun {TR, EN} değerleridir.
+var questionTypeLabels = map[string][2]string{
+	questiontypes.MultipleChoice: {"Çoktan seçmeli", "Multiple choice"},
+	questiontypes.TrueFalse:      {"Doğru / Yanlış", "True / False"},
+	questiontypes.Numeric:        {"Değer tahmini", "Numeric estimate"},
 }
 
 // answerModeLabels "Cevaplayan" sütununun {TR, EN} değerleridir.
@@ -86,13 +94,21 @@ func canonicalColumn(header, loc string) (string, bool) {
 			return base + "_" + loc, true
 		}
 	}
-	for _, base := range []string{"no", "correct", "time_limit_sec", "points", "answer_mode"} {
+	for _, base := range []string{"no", "type", "correct", "time_limit_sec", "points", "answer_mode"} {
 		if matchesAny(header, columnLabels[base]) {
 			return base, true
 		}
 	}
 	return "", false
 }
+
+func numberColumn(header string) bool {
+	c, _ := canonicalColumn(header, models.LocaleTR)
+	return c == "correct" || c == "time_limit_sec" || c == "points"
+}
+
+// isBool Excel'in mantıksal hücresidir (ham değeri 1/0 olur).
+func isBool(s string) bool { return s == "TRUE" || s == "FALSE" }
 
 // readXLSX çalışma kitabını sayfalara ayırır: ana sayfa ilk sıradadır, çeviri sayfaları ardından gelir.
 func (c *importCtx) readXLSX(data []byte) []importSheet {
@@ -112,6 +128,12 @@ func (c *importCtx) readXLSX(data []byte) []importSheet {
 			c.addAt(name, 0, "", CodeInvalidXLSX)
 			return nil
 		}
+		// Sayı sütunlarında biçimlenmiş görüntü değil değer okunur: "1,000" görünen hücre 1000'dir.
+		raw, err := f.GetRows(name, excelize.Options{RawCellValue: true})
+		if err != nil {
+			c.addAt(name, 0, "", CodeInvalidXLSX)
+			return nil
+		}
 		sh := importSheet{name: name}
 		for i, cells := range rows {
 			switch {
@@ -119,6 +141,11 @@ func (c *importCtx) readXLSX(data []byte) []importSheet {
 			case sh.header == nil:
 				sh.header, sh.headerLine = cells, i+1
 			default:
+				for j := range cells {
+					if j < len(sh.header) && i < len(raw) && j < len(raw[i]) && numberColumn(sh.header[j]) && !isBool(cells[j]) {
+						cells[j] = raw[i][j]
+					}
+				}
 				sh.rows = append(sh.rows, importRow{line: i + 1, cells: cells})
 			}
 		}
@@ -172,7 +199,7 @@ func ImportTemplateXLSX(q *models.Quiz, lang string) ([]byte, error) {
 	if err := f.SetSheetName("Sheet1", mainName); err != nil {
 		return nil, fmt.Errorf("template sheet: %w", err)
 	}
-	mainCols := []string{"no", "text"}
+	mainCols := []string{"no", "text", "type"}
 	for i := 1; i <= importMaxOptions; i++ {
 		mainCols = append(mainCols, fmt.Sprintf("option%d", i))
 	}
@@ -228,9 +255,12 @@ func templateHelp(q *models.Quiz, lang string) [][]string {
 	out := [][]string{
 		{label("text"), pick(lang, "Soru metni, en çok 500 karakter. Kalın için **kelime**, italik için *kelime* yazın.",
 			"Question text, up to 500 characters. Write **word** for bold, *word* for italic.")},
-		{"A – F", pick(lang, "Şıklar, en çok 140 karakter. En az iki şık gerekir; arada boş bırakmayın.",
-			"Options, up to 140 characters each. At least two, with no gaps.")},
-		{label("correct"), pick(lang, "Doğru şıkkın harfi: B. Birden çoksa virgülle: A, C", "Letter of the correct option: B. If several, separate with commas: A, C")},
+		{label("type"), pick(lang, "Çoktan seçmeli, Doğru / Yanlış ya da Değer tahmini. Boş bırakılırsa çoktan seçmeli.",
+			"Multiple choice, True / False or Numeric estimate. Multiple choice if left empty.")},
+		{"A – F", pick(lang, "Yalnız çoktan seçmelide. Şıklar, en çok 140 karakter. En az iki şık gerekir; arada boş bırakmayın.",
+			"Multiple choice only. Options, up to 140 characters each. At least two, with no gaps.")},
+		{label("correct"), pick(lang, "Çoktan seçmeli: doğru şıkkın harfi (B); birden çoksa virgülle (A, C). Doğru / Yanlış: Doğru ya da Yanlış. Değer tahmini: yalnız sayı, binlik ayırıcı ve birim yazmadan (1453 ya da 3,5).",
+			"Multiple choice: letter of the correct option (B); if several, separate with commas (A, C). True / False: True or False. Numeric estimate: just the number, without thousands separators or units (1453 or 3.5).")},
 		{label("time_limit_sec"), pick(lang, "5–300 saniye. Boş bırakılırsa 20.", "5–300 seconds. 20 if left empty.")},
 		{label("points"), pick(lang, "1–10000. Boş bırakılırsa 10.", "1–10000. 10 if left empty.")},
 		{label("explanation"), pick(lang, "Cevap açılınca gösterilir (isteğe bağlı).", "Shown once the answer is revealed (optional).")},
@@ -242,9 +272,14 @@ func templateHelp(q *models.Quiz, lang string) [][]string {
 			"Diğer diller kendi sayfasındadır. No sütunu, ana sayfadaki soruyla aynı olmalıdır.",
 			"Other languages have their own sheet. The No column must match the question on the main sheet.")})
 	}
-	return append(out, []string{pick(lang, "Örnek", "Example"), pick(lang,
-		"Soru: Türkiye'nin başkenti neresidir?   A: İstanbul   B: Ankara   Doğru: B",
-		"Question: What is the capital of Turkey?   A: Istanbul   B: Ankara   Correct: B")})
+	example := pick(lang, "Örnek", "Example")
+	return append(out,
+		[]string{example, pick(lang, "Soru: Türkiye'nin başkenti neresidir?   A: İstanbul   B: Ankara   Doğru: B",
+			"Question: What is the capital of Turkey?   A: Istanbul   B: Ankara   Correct: B")},
+		[]string{example, pick(lang, "Soru: Balina bir balıktır.   Tür: Doğru / Yanlış   Doğru: Yanlış",
+			"Question: A whale is a fish.   Type: True / False   Correct: False")},
+		[]string{example, pick(lang, "Soru: İstanbul hangi yıl fethedildi?   Tür: Değer tahmini   Doğru: 1453",
+			"Question: In which year was Istanbul conquered?   Type: Numeric estimate   Correct: 1453")})
 }
 
 // templateSheet başlıkları, numaraları, sütun biçimlerini ve hücre denetimlerini yazar.
@@ -271,11 +306,18 @@ func templateSheet(f *excelize.File, sheet, lang string, cols []string, head, te
 		case "explanation":
 			width = 40
 			err = dv.SetRange(0, ruleExplanation.max, excelize.DataValidationTypeTextLength, excelize.DataValidationOperatorBetween)
+		case "type":
+			width = 16
+			var types []string
+			for _, t := range []string{questiontypes.MultipleChoice, questiontypes.TrueFalse, questiontypes.Numeric} {
+				types = append(types, pick(lang, questionTypeLabels[t][0], questionTypeLabels[t][1]))
+			}
+			err = dv.SetDropList(types)
 		case "correct":
-			// Yalnız öneri listesi: "A, C" de yazılabilsin diye hata göstermez.
+			// Yalnız öneri listesi: "A, C" ya da sayı da yazılabilsin diye hata göstermez.
 			width = 10
 			dv.ShowErrorMessage = false
-			err = dv.SetDropList([]string{"A", "B", "C", "D", "E", "F"})
+			err = dv.SetDropList([]string{"A", "B", "C", "D", "E", "F", pick(lang, "Doğru", "True"), pick(lang, "Yanlış", "False")})
 		case "time_limit_sec":
 			width, style = 11, num
 			err = dv.SetRange(5, 300, excelize.DataValidationTypeWhole, excelize.DataValidationOperatorBetween)
