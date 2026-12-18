@@ -1,6 +1,7 @@
 /**
  * Sürüm notları: tek kaynak. Sitedeki sürüm, dizinin ilk (en yeni) girdisidir.
- * Sürüm biçimi `YYYY.AA.N` (N: o aydaki sıra), kod adı okul/kırtasiye temalı tek kelime.
+ * Sürüm biçimi `YYYY.AA.N` (N: o aydaki sıra). Kod adı okul/kırtasiye temalı tek kelimedir ve aya aittir:
+ * aynı ayın bütün sürümleri aynı adı taşır (2026.12.* = Cetvel), yeni ay yeni ad alır.
  * Kullanıcının fark edeceği her değişiklik PR öncesi buraya yazılır (CODING_RULES §9).
  */
 export interface Release {
@@ -15,6 +16,25 @@ export interface Release {
 export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
+  {
+    version: '2026.12.4',
+    codename: 'Cetvel',
+    date: '2026-12-18',
+    items: {
+      tr: [
+        'Kalın ve italik: soru, şık, okuma parçası ve açıklamada kelimeleri seçip K / İ düğmesiyle (ya da Ctrl+B, Ctrl+I) vurgulayın.',
+        'Dört hazır yazı tipi: Nunito, Lexend, Lora ve Fredoka. Temadan seçilir; istenen soruda ayrıca değiştirilebilir.',
+        'Stüdyoda sağ tık menüsü: soru, quiz, yarışma, tema ve medya kartlarında sık kullanılan işlemler; boş alanda yeni quiz ve yarışma.',
+        'Temalar çoğaltılabilir: hazır bir temanın kopyasını alıp kendinize göre düzenleyin.',
+      ],
+      en: [
+        'Bold and italic: select words in a question, option, passage or explanation and use the B / I buttons (or Ctrl+B, Ctrl+I).',
+        'Four ready-made fonts: Nunito, Lexend, Lora and Fredoka. Pick one in the theme, or change it for a single question.',
+        'Right-click menu in the studio: common actions on question, quiz, competition, theme and media cards; new quiz and competition on empty space.',
+        'Themes can be duplicated: copy a ready-made theme and make it your own.',
+      ],
+    },
+  },
   {
     version: '2026.12.3',
     codename: 'Cetvel',
@@ -56,7 +76,7 @@ export const RELEASES: readonly Release[] = [
   },
   {
     version: '2026.12.2',
-    codename: 'Pergel',
+    codename: 'Cetvel',
     date: '2026-12-14',
     items: {
       tr: [
@@ -77,7 +97,7 @@ export const RELEASES: readonly Release[] = [
   },
   {
     version: '2026.12.1',
-    codename: 'Tebeşir',
+    codename: 'Cetvel',
     date: '2026-12-13',
     items: {
       tr: [

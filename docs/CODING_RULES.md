@@ -370,7 +370,7 @@ frontend/src/
 - Öneri (kullanıcı onayı bekliyor): Commit biçimi Conventional Commits'tir: `<tür>(<kapsam>): <özet>`; özet emir kipinde, nokta yok, en çok ~50 karakter; kapsamlar örn. `api`, `ui`, `db`, `realtime`, `auth`, `i18n`.
 - Gövde "ne"yi değil "neden"i anlatır; kırıcı değişiklik `!` veya `BREAKING CHANGE:` altbilgisiyle belirtilir.
 - Bir commit bir mantıksal değişikliktir; commit'te derlenmeyen veya testi kıran durum bırakılmaz.
-- **Sürüm notu:** kullanıcının fark edeceği her değişiklik (yeni özellik, görünür düzeltme, davranış değişikliği) PR açılmadan önce `frontend/src/lib/changelog.ts` içine TR ve EN olarak yazılır. Aynı ay içindeki yayımlanmamış girdi varsa maddeler ona eklenir; yoksa en üste yeni girdi açılır (`YYYY.AA.N`, yeni kırtasiye kod adı, tarih). İç değişiklikler (refactor, test, CI, doküman) yazılmaz. Maddeler son kullanıcı dilindedir, kısa ve teknik terimsizdir. Yayımlanan sürüm `vYYYY.AA.N` git etiketiyle işaretlenir.
+- **Sürüm notu:** kullanıcının fark edeceği her değişiklik (yeni özellik, görünür düzeltme, davranış değişikliği) PR açılmadan önce `frontend/src/lib/changelog.ts` içine TR ve EN olarak yazılır. Aynı ay içindeki yayımlanmamış girdi varsa maddeler ona eklenir; yoksa en üste yeni girdi açılır (`YYYY.AA.N`, kod adı, tarih). Kod adı aya aittir: aynı ayın sürümleri aynı adı taşır (2026.12.* = Cetvel), yeni ayın ilk sürümü yeni bir kırtasiye adı alır. İç değişiklikler (refactor, test, CI, doküman) yazılmaz. Maddeler son kullanıcı dilindedir, kısa ve teknik terimsizdir. Yayımlanan sürüm `vYYYY.AA.N` git etiketiyle işaretlenir.
 - Öneri: Birleştirmeden önce yerel geçmiş toparlanır (anlamsız "wip/fix" commit'leri birleştirilir); paylaşılmış dalda geçmiş yeniden yazılmaz.
 
 PR kontrol listesi:

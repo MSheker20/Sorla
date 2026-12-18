@@ -23,4 +23,10 @@ describe('sürüm notları', () => {
     const dates = RELEASES.map((r) => r.date)
     expect([...dates].sort().reverse()).toEqual(dates)
   })
+
+  it('kod adı aya aittir: aynı ayda tek ad, farklı aylarda farklı ad', () => {
+    const pairs = new Set(RELEASES.map((r) => `${r.version.slice(0, 7)} ${r.codename}`))
+    expect(pairs.size).toBe(new Set(RELEASES.map((r) => r.version.slice(0, 7))).size)
+    expect(pairs.size).toBe(new Set(RELEASES.map((r) => r.codename)).size)
+  })
 })
