@@ -1,9 +1,7 @@
 package services
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"go/parser"
 	"go/token"
@@ -15,7 +13,6 @@ import (
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
-	"github.com/MSheker20/Sorla/backend/pkg/csvsafe"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -1018,7 +1015,7 @@ func TestRevokeAllRevokesOpenGameHosts(t *testing.T) {
 func TestImportExportResults(t *testing.T) {
 	se := newStudioEnv(t, 0, 2)
 	ctx := se.ctx
-	tmpl := ImportTemplateCSV()
+	tmpl := []byte("text_tr,option1_tr,option2_tr,correct\nS1,A,B,1\nS2,A,B,B\n")
 	prev, err := se.studio.ImportQuestions(ctx, se.quiz, tmpl, false)
 	require.NoError(t, err)
 	assert.Equal(t, 2, prev.ValidCount)
@@ -1038,18 +1035,7 @@ func TestImportExportResults(t *testing.T) {
 	_, err = se.studio.ImportQuestions(ctx, uuid.New(), tmpl, false)
 	require.ErrorIs(t, err, ErrNotFound)
 
-	exp, err := se.studio.ExportQuiz(ctx, se.quiz)
-	require.NoError(t, err)
-	assert.Equal(t, 2, exp.Version)
-	assert.Len(t, exp.Questions, 2)
-	assert.Empty(t, exp.Teams)
-	raw, err := json.Marshal(exp)
-	require.NoError(t, err)
-	assert.NotContains(t, string(raw), se.teams[0].JoinCode, "giriş kodu dışa aktarılmaz")
-	_, err = se.studio.ExportQuiz(ctx, uuid.New())
-	require.ErrorIs(t, err, ErrNotFound)
-
-	// Bir soru oynanır; sonuçlar ve oturum CSV'leri.
+	// Bir soru oynanır; sonuçlar.
 	res := se.open(OpenGameInput{})
 	hp := se.hostPrincipal(*res.HostToken)
 	sess, err := testStore.Repo(ctx).FindOpenSession(res.Game.ID)
@@ -1081,25 +1067,7 @@ func TestImportExportResults(t *testing.T) {
 	require.Len(t, gr.Stages, 1)
 	require.NotEmpty(t, gr.Stages[0].Ranking)
 	assert.Equal(t, 10, gr.Stages[0].Ranking[0].Total)
-	var buf bytes.Buffer
-	cw := csvsafe.NewWriter(&buf)
-	require.NoError(t, WriteResultsCSV(cw, gr))
-	cw.Flush()
-	assert.Contains(t, buf.String(), "Grup A")
 	_, err = se.studio.GameResults(ctx, uuid.New())
-	require.ErrorIs(t, err, ErrNotFound)
-
-	sx, err := se.studio.SessionForExport(ctx, sess.ID)
-	require.NoError(t, err)
-	var ab, eb bytes.Buffer
-	aw, ew := csvsafe.NewWriter(&ab), csvsafe.NewWriter(&eb)
-	require.NoError(t, se.studio.StreamAnswersCSV(ctx, sx, aw))
-	require.NoError(t, se.studio.StreamScoreEventsCSV(ctx, sx, ew))
-	aw.Flush()
-	ew.Flush()
-	assert.Equal(t, 2, strings.Count(strings.TrimSpace(ab.String()), "\n")+1, "başlık + 1 cevap")
-	assert.Contains(t, eb.String(), "answer")
-	_, err = se.studio.SessionForExport(ctx, uuid.New())
 	require.ErrorIs(t, err, ErrNotFound)
 }
 

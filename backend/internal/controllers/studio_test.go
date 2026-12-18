@@ -118,12 +118,12 @@ func TestStudioRoutesRegisteredAsAdmin(t *testing.T) {
 		"DELETE /api/v1/games/:id/host-sessions/:hsId", "POST /api/v1/games/:id/finish", "POST /api/v1/games/:id/sessions/current/abort",
 		"DELETE /api/v1/games/:id", "GET /api/v1/games/:id/sessions", "GET /api/v1/scoring-rules",
 		"GET /api/v1/competitions/:id/readiness", "GET /api/v1/competitions/:id/games", "POST /api/v1/competitions/:id/games",
-		"GET /api/v1/competitions/:id/teams", "POST /api/v1/competitions/:id/teams", "PUT /api/v1/competitions/:id/teams/order",
+		"GET /api/v1/competitions/:id/teams", "POST /api/v1/competitions/:id/teams/import", "GET /api/v1/competitions/:id/teams/import-template.xlsx", "POST /api/v1/competitions/:id/teams", "PUT /api/v1/competitions/:id/teams/order",
 		"PATCH /api/v1/competition-teams/:id", "DELETE /api/v1/competition-teams/:id", "POST /api/v1/competition-teams/:id/rotate-code",
 		"GET /api/v1/quizzes/:id/questions", "POST /api/v1/quizzes/:id/questions", "PUT /api/v1/quizzes/:id/questions/order",
 		"GET /api/v1/questions/:id", "PUT /api/v1/questions/:id", "DELETE /api/v1/questions/:id", "POST /api/v1/questions/:id/duplicate",
-		"POST /api/v1/quizzes/:id/questions/import", "GET /api/v1/quizzes/:id/export.json", "GET /api/v1/games/:id/results",
-		"GET /api/v1/games/:id/results.csv", "GET /api/v1/quizzes/:id/slides", "POST /api/v1/quizzes/:id/slides",
+		"POST /api/v1/quizzes/:id/questions/import", "GET /api/v1/quizzes/:id/import-template.xlsx", "GET /api/v1/games/:id/results",
+		"GET /api/v1/games/:id/results.xlsx", "GET /api/v1/quizzes/:id/slides", "POST /api/v1/quizzes/:id/slides",
 		"PUT /api/v1/slides/:id", "DELETE /api/v1/slides/:id",
 	}
 	got := map[string]string{}

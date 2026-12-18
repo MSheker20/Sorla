@@ -1,9 +1,11 @@
-import { useId, type JSX } from 'react'
+import { useId, type JSX, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { Locale } from '@/api/types'
 
 import type { Errors } from './contentLogic'
+import { emphasisKeys } from './emphasis'
+import { EmphasisBar } from './EmphasisBar'
 import { studioText } from './errorText'
 import { runeCount } from './studioLogic'
 import { errorCls, helpCls, inputCls, labelCls } from './ui'
@@ -33,6 +35,8 @@ interface LocalizedFieldsProps {
   /** Alan ve etiket sınıfı (varsayılan: ortak `inputCls`/`labelCls`). */
   fieldClassName?: string
   labelClassName?: string
+  /** Kalın/italik düğmeleri ve Ctrl/⌘+B, I (PC §3.8). */
+  rich?: boolean
 }
 
 /** Her içerik dili için bir metin alanı: etiket, rune sayacı, sunucu kurallarının istemci aynası hatası. */
@@ -54,6 +58,7 @@ export function LocalizedFields({
   only,
   fieldClassName = inputCls,
   labelClassName = labelCls,
+  rich = false,
 }: LocalizedFieldsProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const uid = useId()
@@ -65,6 +70,9 @@ export function LocalizedFields({
         const value = values[loc] ?? ''
         const count = runeCount(value.trim())
         const msg = code !== undefined ? studioText(i18n, `form.error.${code}`, { max }) : t('form.counter', { current: count, max })
+        const set = (next: string): void => {
+          onChange({ ...values, [loc]: next })
+        }
         const common = {
           id,
           lang: loc,
@@ -73,13 +81,21 @@ export function LocalizedFields({
           'aria-invalid': code !== undefined,
           'aria-describedby': `${id}-msg${describedBy === undefined ? '' : ` ${describedBy}`}`,
           onChange: (e: { target: { value: string } }) => {
-            onChange({ ...values, [loc]: e.target.value })
+            set(e.target.value)
           },
+          ...(rich
+            ? {
+                onKeyDown: (e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+                  emphasisKeys(e, set)
+                },
+              }
+            : {}),
         }
+        const label = studioText(i18n, labelKey, { ...labelVars, language: studioText(i18n, `locale.${loc}`) })
         return (
           <div key={loc} className="flex flex-col gap-2">
             <label htmlFor={id} className={labelClassName}>
-              {studioText(i18n, labelKey, { ...labelVars, language: studioText(i18n, `locale.${loc}`) })}
+              {label}
               {required && loc === defaultLocale ? ` (${t('form.required')})` : ''}
             </label>
             {multiline ? (
@@ -87,9 +103,12 @@ export function LocalizedFields({
             ) : (
               <input {...common} type="text" className={fieldClassName} />
             )}
-            <p id={`${id}-msg`} className={code !== undefined || count > max ? errorCls : helpCls}>
-              {msg}
-            </p>
+            <div className="flex items-center gap-3">
+              {rich && <EmphasisBar fieldId={id} label={label} onChange={set} />}
+              <p id={`${id}-msg`} className={code !== undefined || count > max ? errorCls : helpCls}>
+                {msg}
+              </p>
+            </div>
           </div>
         )
       })}

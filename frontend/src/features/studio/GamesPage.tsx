@@ -14,9 +14,7 @@ import { formatDateTime } from './formatDate'
 import { QuizFrame } from './QuizFrame'
 import {
   deleteGame,
-  downloadAnswersCsv,
-  downloadResultsCsv,
-  downloadScoreEventsCsv,
+  downloadResults,
   finishGame,
   getResults,
   handOffToHost,
@@ -30,7 +28,7 @@ import { resolveText } from './studioLogic'
 import { useToast } from './toastContext'
 import { btnPrimary, btnSecondary, errorCls, headingCls, helpCls, panelCls } from './ui'
 
-/** Rota: /studio/quizzes/:quizId/games — oyun geçmişi, sonuçlar ve CSV indirmeleri (DESIGN §5.4). */
+/** Rota: /studio/quizzes/:quizId/games — oyun geçmişi, sonuçlar ve Excel indirme (DESIGN §5.4). */
 export default function GamesPage(): JSX.Element {
   return <QuizFrame>{(q) => <GamesView quiz={{ id: q.id, default_locale: q.default_locale, gamesKey: studioKeys.games(q.id), load: () => listGames(q.id) }} />}</QuizFrame>
 }
@@ -203,7 +201,7 @@ function GameDetails({ game: g, quiz }: { game: GameListItem; quiz: GamesOwner }
   return (
     <div className="flex flex-col gap-5 border-t-(length:--bw-1) border-line pt-4">
       <div className="flex flex-wrap items-start gap-3" role="group" aria-label={t('results.downloads')}>
-        <DownloadButton label={t('results.download_csv')} action={() => downloadResultsCsv(g.id)} />
+        <DownloadButton label={t('results.download_xlsx')} action={() => downloadResults(g.id, i18n.language)} />
       </div>
 
       {(results.isPending || sessions.isPending) && (
@@ -271,16 +269,6 @@ function GameDetails({ game: g, quiz }: { game: GameListItem; quiz: GamesOwner }
                   <span className="font-semibold">{name}</span>
                   <span>{studioText(i18n, `sessions.status.${s.status}`, { defaultValue: s.status })}</span>
                   <span className="text-ink-muted">{formatDateTime(i18n.language, s.started_at)}</span>
-                  <DownloadButton
-                    label={t('sessions.answers_csv')}
-                    ariaLabel={t('sessions.answers_csv_for', { stage: name })}
-                    action={() => downloadAnswersCsv(s.id)}
-                  />
-                  <DownloadButton
-                    label={t('sessions.score_csv')}
-                    ariaLabel={t('sessions.score_csv_for', { stage: name })}
-                    action={() => downloadScoreEventsCsv(s.id)}
-                  />
                 </li>
               )
             })}

@@ -32,7 +32,7 @@
    - çocuklar (quiz'e join): `FindQuestion/LockQuestion`, `FindQuizTeam/LockQuizTeam`, oyun ve etap uçları
    - listeler: `ListQuizzes`, `ListThemes` (kendi + sistem), `ListMedia`
    - referans doğrulama: `ThemeExists` (kendi ya da sistem), `MediaKinds` (kendi ya da sistem). Başka hesabın medyasını quiz'e bağlama bu yolla engellenir.
-   - içe/dışa aktarma (CSV), oyun açma, host oturumu açma, `AbortOpenSession`: önce quiz sahipliği.
+   - içe/dışa aktarma (Excel, yedek), oyun açma, host oturumu açma, `AbortOpenSession`: önce quiz sahipliği.
    Bulunamazsa her zaman `not_found`; `forbidden` dönmez (A2).
 3. **Sistem temaları:** güncelleme/silme isteği `not_found` değil `theme_read_only` (409) döner; seçmek serbest.
 4. **Hız sınırı ve loglar:** anahtar zaten `a:<userID>`; değişmez. Loglara `owner_id` alanı eklenir.

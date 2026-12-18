@@ -3,7 +3,6 @@ package controllers
 import (
 	"bytes"
 	"context"
-
 	"errors"
 	"io"
 	"log/slog"
@@ -11,40 +10,45 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"time"
 
+	"github.com/MSheker20/Sorla/backend/internal/middleware"
+	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/services"
-	"github.com/MSheker20/Sorla/backend/pkg/csvsafe"
+	"github.com/MSheker20/Sorla/backend/pkg/mediaproc"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
 
-// Bu dosya soru CSV içe aktarma ve admin dışa aktarma uçlarıdır (PC §8.5, §8.12). Hepsi AuthAdmin.
+// Bu dosya soru içe aktarma, sonuç dosyası ve quiz yedeği uçlarıdır (PC §8.5, §8.12). Hepsi AuthAdmin.
 
 func registerStudioIO(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.HandlerFunc) {
 	s := &studioController{d: d}
 	add := func(method, path string, h gin.HandlerFunc) { reg.add(g, method, path, AuthAdmin, lim, h) }
 
 	add(http.MethodPost, "/quizzes/:id/questions/import", s.importQuestions)
-	add(http.MethodGet, "/questions/import-template.csv", s.importTemplate)
+	add(http.MethodGet, "/quizzes/:id/import-template.xlsx", s.importTemplate)
+	add(http.MethodPost, "/competitions/:id/teams/import", s.importTeams)
+	add(http.MethodGet, "/competitions/:id/teams/import-template.xlsx", s.teamTemplate)
 
 	add(http.MethodGet, "/games/:id/results", s.results)
-	add(http.MethodGet, "/games/:id/results.csv", s.resultsCSV)
-	add(http.MethodGet, "/quizzes/:id/export.json", s.exportJSON)
-	add(http.MethodGet, "/sessions/:id/answers.csv", s.answersCSV)
-	add(http.MethodGet, "/sessions/:id/score-events.csv", s.scoreEventsCSV)
+	add(http.MethodGet, "/games/:id/results.xlsx", s.resultsXLSX)
+	if d.Media != nil {
+		add(http.MethodGet, "/quizzes/:id/backup.zip", s.backup)
+		add(http.MethodPost, "/quizzes/restore", s.restore)
+	}
 }
 
 // ---- içe aktarma
 
-// readImportFile multipart gövdesinden `file` parçasını okur (diske yazılmaz; en çok ImportMaxBytes).
-// Hata durumunda yanıtı yazar ve false döner. Dosya adı/içeriği loglanmaz.
-func readImportFile(c *gin.Context) ([]byte, bool) {
+// filePart multipart gövdesindeki `file` parçasını bulur. Hata durumunda yanıtı yazar ve false döner.
+func filePart(c *gin.Context) (*multipart.Part, bool) {
 	mr, err := c.Request.MultipartReader()
 	if err != nil {
 		RespondError(c, http.StatusBadRequest, "file_missing")
 		return nil, false
 	}
-	for i := 0; i < 8; i++ { // en çok 8 parça incelenir
+	for range 8 { // en çok 8 parça incelenir
 		part, err := mr.NextPart()
 		if errors.Is(err, io.EOF) {
 			break
@@ -52,19 +56,24 @@ func readImportFile(c *gin.Context) ([]byte, bool) {
 		if err != nil {
 			return nil, importReadFail(c, err)
 		}
-		if part.FormName() != "file" {
-			_ = part.Close()
-			continue
+		if part.FormName() == "file" {
+			return part, true
 		}
-		return readCSVPart(c, part)
+		_ = part.Close() // bilinmeyen parça atlanır
 	}
 	RespondError(c, http.StatusBadRequest, "file_missing")
 	return nil, false
 }
 
-func readCSVPart(c *gin.Context, part *multipart.Part) ([]byte, bool) {
+// readImportFile .xlsx ya da .csv dosyasını okur (diske yazılmaz; en çok ImportMaxBytes). Dosya
+// adı/içeriği loglanmaz; biçimi servis içerikten belirler.
+func readImportFile(c *gin.Context) ([]byte, bool) {
+	part, ok := filePart(c)
+	if !ok {
+		return nil, false
+	}
 	defer part.Close()
-	if !strings.EqualFold(filepath.Ext(part.FileName()), ".csv") {
+	if ext := strings.ToLower(filepath.Ext(part.FileName())); ext != ".csv" && ext != ".xlsx" {
 		RespondError(c, http.StatusUnsupportedMediaType, "unsupported_media_type")
 		return nil, false
 	}
@@ -76,8 +85,8 @@ func readCSVPart(c *gin.Context, part *multipart.Part) ([]byte, bool) {
 		RespondError(c, http.StatusRequestEntityTooLarge, "file_too_large")
 		return nil, false
 	}
-	// Excel/ZIP/OLE imzası: yanlış biçim (xlsx/xls) için net kod.
-	if bytes.HasPrefix(data, []byte("PK\x03\x04")) || bytes.HasPrefix(data, []byte{0xD0, 0xCF, 0x11, 0xE0}) {
+	// OLE imzası: eski .xls (ya da parolalı .xlsx) okunamaz.
+	if bytes.HasPrefix(data, []byte{0xD0, 0xCF, 0x11, 0xE0}) {
 		RespondError(c, http.StatusUnsupportedMediaType, "unsupported_media_type")
 		return nil, false
 	}
@@ -107,6 +116,15 @@ type importReportDTO struct {
 }
 
 func (s *studioController) importQuestions(c *gin.Context) {
+	importFile(c, s.d.Studio.ImportQuestions, func(rep *importReportDTO, ids []uuid.UUID) { rep.QuestionIDs = ids })
+}
+
+func (s *studioController) importTeams(c *gin.Context) {
+	importFile(c, s.d.Studio.ImportCompetitionTeams, nil)
+}
+
+// importFile `?mode=preview|commit` ile dosyayı run'a verir ve raporu yazar; ids yeni kimlikleri rapora koyar.
+func importFile(c *gin.Context, run func(context.Context, uuid.UUID, []byte, bool) (*services.ImportResult, error), ids func(*importReportDTO, []uuid.UUID)) {
 	id, ok := pathUUID(c, "id")
 	if !ok {
 		return
@@ -120,7 +138,7 @@ func (s *studioController) importQuestions(c *gin.Context) {
 	if !ok {
 		return
 	}
-	res, err := s.d.Studio.ImportQuestions(c.Request.Context(), id, data, mode == "commit")
+	res, err := run(c.Request.Context(), id, data, mode == "commit")
 	if err != nil {
 		Fail(c, err)
 		return
@@ -134,15 +152,44 @@ func (s *studioController) importQuestions(c *gin.Context) {
 	}
 	if mode == "commit" {
 		n := len(res.Imported)
-		rep.ImportedCount, rep.QuestionIDs = &n, res.Imported
+		rep.ImportedCount = &n
+		if ids != nil {
+			ids(&rep, res.Imported)
+		}
 		Respond(c, http.StatusCreated, rep)
 		return
 	}
 	Respond(c, http.StatusOK, rep)
 }
 
+// sheetLang `?lang=` değeridir; desteklenmeyen ya da boşsa "" (içeriğin varsayılan dili).
+func sheetLang(c *gin.Context) string {
+	if l := c.Query("lang"); models.IsSupportedLocale(l) {
+		return l
+	}
+	return ""
+}
+
 func (s *studioController) importTemplate(c *gin.Context) {
-	sendCSVBytes(c, "sorla-question-template.csv", services.ImportTemplateCSV())
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	q, err := s.d.Studio.GetQuiz(c.Request.Context(), id)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	lang := sheetLang(c)
+	if lang == "" {
+		lang = q.Row.DefaultLocale
+	}
+	body, err := services.ImportTemplateXLSX(&q.Row.Quiz, lang)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	sendXLSX(c, "sorla-question-template.xlsx", body)
 }
 
 // ---- dışa aktarma
@@ -156,29 +203,31 @@ func attachment(c *gin.Context, filename string) {
 
 func shortID(id uuid.UUID) string { return strings.ReplaceAll(id.String(), "-", "")[:8] }
 
-// sendCSVBytes hazır (BOM'lu) CSV baytlarını zarfsız yollar.
-func sendCSVBytes(c *gin.Context, filename string, body []byte) {
-	attachment(c, filename)
-	c.Data(http.StatusOK, "text/csv; charset=utf-8", body)
+func (s *studioController) teamTemplate(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	q, err := s.d.Studio.FindCompetition(c.Request.Context(), id)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	lang := sheetLang(c)
+	if lang == "" {
+		lang = q.DefaultLocale
+	}
+	body, err := services.TeamTemplateXLSX(&q.Competition, lang)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	sendXLSX(c, "sorla-team-template.xlsx", body)
 }
 
-// streamCSV başlıkları yazar, UTF-8 BOM'u koyar ve fill ile satırları akıtır. Bu noktadan sonra
-// durum kodu değişemez: akış hatası loglanır (istek kimliğiyle) ve yanıt orada biter.
-func streamCSV(c *gin.Context, filename string, fill func(w *csvsafe.Writer) error) {
+func sendXLSX(c *gin.Context, filename string, body []byte) {
 	attachment(c, filename)
-	c.Header("Content-Type", "text/csv; charset=utf-8")
-	c.Status(http.StatusOK)
-	if _, err := c.Writer.Write([]byte("\uFEFF")); err != nil {
-		return
-	}
-	w := csvsafe.NewWriter(c.Writer) // metin hücreleri her zaman tırnaklı, satır sonu CRLF
-	if err := fill(w); err != nil {
-		slog.ErrorContext(c.Request.Context(), "csv export stream failed",
-			"request_id", c.Writer.Header().Get(requestIDHeader), "path", c.FullPath(), "err", err)
-		c.Abort() // durum kodu gitti; kesik dosya yalnızca logdan anlaşılır
-		return
-	}
-	c.Writer.Flush()
+	c.Data(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", body)
 }
 
 type resultRowDTO struct {
@@ -225,52 +274,75 @@ func (s *studioController) results(c *gin.Context) {
 	Respond(c, http.StatusOK, gin.H{"stages": stages})
 }
 
-func (s *studioController) resultsCSV(c *gin.Context) {
+func (s *studioController) resultsXLSX(c *gin.Context) {
 	id, ok := pathUUID(c, "id")
 	if !ok {
 		return
 	}
-	res, err := s.d.Studio.GameResults(c.Request.Context(), id)
+	body, err := s.d.Studio.ResultsXLSX(c.Request.Context(), id, sheetLang(c))
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	streamCSV(c, "sorla-"+shortID(id)+"-results.csv", func(w *csvsafe.Writer) error { return services.WriteResultsCSV(w, res) })
+	sendXLSX(c, "sorla-"+shortID(id)+"-results.xlsx", body)
 }
 
-func (s *studioController) exportJSON(c *gin.Context) {
+// ---- quiz yedeği
+
+// restoreReadTimeout büyük yedeğin yükleme süresidir (sunucunun genel ReadTimeout'u 30 sn'dir).
+const restoreReadTimeout = 10 * time.Minute
+
+func (s *studioController) backup(c *gin.Context) {
 	id, ok := pathUUID(c, "id")
 	if !ok {
 		return
 	}
-	exp, err := s.d.Studio.ExportQuiz(c.Request.Context(), id)
+	b, err := s.d.Studio.PrepareBackup(c.Request.Context(), id)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	attachment(c, "sorla-"+shortID(id)+"-export.json")
-	Respond(c, http.StatusOK, exp)
+	attachment(c, "sorla-"+shortID(id)+"-backup.zip")
+	c.Header("Content-Type", "application/zip")
+	c.Status(http.StatusOK)
+	if err := b.Write(c.Request.Context(), s.d.Media.Storage(), c.Writer); err != nil {
+		slog.ErrorContext(c.Request.Context(), "backup stream failed",
+			"request_id", c.Writer.Header().Get(requestIDHeader), "path", c.FullPath(), "err", err)
+		// Durum kodu gitti: bağlantı kesilir ki istemci yarım zip'i tamamlanmış sanmasın.
+		panic(http.ErrAbortHandler)
+	}
 }
 
-func (s *studioController) answersCSV(c *gin.Context) {
-	s.sessionCSV(c, "answers", s.d.Studio.StreamAnswersCSV)
-}
-
-func (s *studioController) scoreEventsCSV(c *gin.Context) {
-	s.sessionCSV(c, "score-events", s.d.Studio.StreamScoreEventsCSV)
-}
-
-func (s *studioController) sessionCSV(c *gin.Context, name string, fn func(ctx context.Context, se *services.SessionExport, w *csvsafe.Writer) error) {
-	id, ok := pathUUID(c, "id")
+func (s *studioController) restore(c *gin.Context) {
+	// Desteklemeyen yazıcıda (test kaydedicisi) genel süre geçerli kalır.
+	_ = http.NewResponseController(c.Writer).SetReadDeadline(time.Now().Add(restoreReadTimeout))
+	part, ok := filePart(c)
 	if !ok {
 		return
 	}
-	se, err := s.d.Studio.SessionForExport(c.Request.Context(), id)
+	defer part.Close()
+	f, err := s.d.Media.Storage().Spool()
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	streamCSV(c, "sorla-"+shortID(id)+"-"+name+".csv", func(w *csvsafe.Writer) error {
-		return fn(c.Request.Context(), se, w)
-	})
+	defer f.Close()
+	n, err := io.Copy(f, io.LimitReader(part, services.BackupMaxBytes+1))
+	switch {
+	case mediaproc.IsNoSpace(err):
+		Fail(c, services.ErrStorageFull)
+		return
+	case err != nil:
+		importReadFail(c, err)
+		return
+	case n > services.BackupMaxBytes:
+		Fail(c, services.ErrBackupTooLarge)
+		return
+	}
+	res, err := s.d.Studio.RestoreBackup(c.Request.Context(), s.d.Media, middleware.AdminFrom(c).UserID, f, n)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusCreated, gin.H{"quiz_id": res.Quiz.Row.ID, "missing_media": res.MissingMedia, "missing_theme": res.MissingTheme})
 }

@@ -84,6 +84,9 @@ var (
 	ErrFileTooLarge         = newErr("file_too_large")
 	ErrUnsupportedMediaType = newErr("unsupported_media_type")
 	ErrImportInvalid        = newErr("import_invalid")
+	ErrBackupInvalid        = newErr("backup_invalid")
+	ErrBackupVersion        = newErr("backup_version")
+	ErrBackupTooLarge       = newErr("backup_too_large")
 
 	// Yaşam döngüsü hataları (PC §3.3, §8.3).
 	ErrInvalidStatus = newErr("invalid_status")

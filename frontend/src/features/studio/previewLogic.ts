@@ -33,6 +33,7 @@ export function previewState({ values, lang, defaultLocale, ordinal, total, imag
     image_url: imageUrl ?? undefined,
     image_layout: values.imageLayout,
     text_size: values.textSize,
+    font: values.font,
     options: values.type === 'numeric' ? [] : values.options.map((option, i) => ({
       id: option.id ?? option.key,
       label: 'ABCDEF'[i] ?? '?',

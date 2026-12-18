@@ -4,16 +4,18 @@ import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
 import type { Question, Quiz, QuizSlide } from '@/api/types'
+import { plainText } from '@/lib/richText'
 
 import { ConfirmInline } from './ConfirmInline'
 import { moveId, moveTo, slideMove, slidePayload, slideValues, truncate } from './contentLogic'
+import { useContextMenu } from './menuContext'
 import { ErrorAlert } from './ErrorAlert'
 import { errorText } from './errorText'
 import { ImportPanel } from './ImportPanel'
 import { QuestionEditor } from './QuestionEditor'
 import { QuizFrame } from './QuizFrame'
 import { SlideEditor } from './SlideEditor'
-import { deleteQuestion, duplicateQuestion, invalidateContent, listQuestions, listSlides, reorderQuestions, studioKeys, updateSlide } from './studioApi'
+import { deleteQuestion, deleteSlide, downloadImportTemplate, duplicateQuestion, importQuestions, invalidateContent, listQuestions, listSlides, reorderQuestions, studioKeys, updateSlide } from './studioApi'
 import { resolveText } from './studioLogic'
 import { useToast } from './toastContext'
 import { UnsavedChangesPrompt } from './UnsavedChanges'
@@ -48,6 +50,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const qc = useQueryClient()
   const notify = useToast()
+  const openMenu = useContextMenu()
   const query = useQuery({ queryKey: studioKeys.questions(quiz.id), queryFn: () => listQuestions(quiz.id), retry: false })
   const [sel, setSel] = useState<Selection | null>(null)
   const [importing, setImporting] = useState(false)
@@ -63,7 +66,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
   useFlip(listRef, [...shown.map((q) => q.id), ...slides.map((s) => `${s.id}:${s.after_question_id ?? ''}:${String(s.position)}`)].join())
   const slidesAfter = (after: string | null): QuizSlide[] => slides.filter((s) => s.after_question_id === after).sort((a, b) => a.position - b.position)
   const def = quiz.default_locale
-  const textOf = (q: Question): string => resolveText(q.text, [i18n.language, def]) || t('question.untitled')
+  const textOf = (q: Question): string => plainText(resolveText(q.text, [i18n.language, def])) || t('question.untitled')
   const first = questions[0]
   const current: Selection | null = sel ?? (first !== undefined ? { key: first.id, id: first.id } : null)
   const currentSlide = current?.slide !== undefined && current.id !== null ? slides.find((s) => s.id === current.id) : undefined
@@ -95,9 +98,12 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
     mutationFn: (q: Question) => deleteQuestion(q.id),
     onSuccess: async (_r, q) => {
       notify(t('question.deleted'))
-      const i = questions.findIndex((x) => x.id === q.id)
-      const next = questions[i + 1] ?? questions[i - 1]
-      setSel(next !== undefined ? { key: next.id, id: next.id } : null)
+      // Menüden başka bir soru silindiyse açık editör (ve kaydedilmemiş değişikliği) yerinde kalır.
+      if (current?.id === q.id) {
+        const i = questions.findIndex((x) => x.id === q.id)
+        const next = questions[i + 1] ?? questions[i - 1]
+        setSel(next !== undefined ? { key: next.id, id: next.id } : null)
+      }
       await invalidateContent(qc, quiz.id, [studioKeys.questions(quiz.id), studioKeys.slides(quiz.id)])
     },
     onError: async () => {
@@ -112,7 +118,18 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
       await qc.invalidateQueries({ queryKey: studioKeys.slides(quiz.id) })
     },
   })
-  const busy = reorder.isPending || duplicate.isPending || remove.isPending || moveSlide.isPending
+  const removeSlide = useMutation({
+    mutationFn: (s: QuizSlide) => deleteSlide(s.id),
+    onSuccess: async (_r, s) => {
+      notify(t('slide.deleted'))
+      if (current?.id === s.id) {
+        const q = questions.find((x) => x.id === s.after_question_id) ?? first
+        setSel(q !== undefined ? { key: q.id, id: q.id } : null)
+      }
+      await qc.invalidateQueries({ queryKey: studioKeys.slides(quiz.id) })
+    },
+  })
+  const busy = reorder.isPending || duplicate.isPending || remove.isPending || moveSlide.isPending || removeSlide.isPending
 
   // Açık editörde kaybolacak değişiklik varken başka öğeye geçiş onay ister (rota değişimi için de).
   const [unsafe, setUnsafe] = useState(false)
@@ -168,6 +185,31 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
           key={s.id}
           data-flip={s.id}
           className={`group flex items-stretch gap-1 rounded-2 border-(length:--bw-2) border-dashed ${current?.id === s.id ? 'border-accent bg-paper' : 'border-line'}`}
+          onContextMenu={(e) => {
+            const to = (dir: -1 | 1) => slideMove(ids, slides, s.id, dir)
+            const step = (dir: -1 | 1) => () => {
+              const next = to(dir)
+              if (next !== null) moveSlide.mutate({ s, to: next })
+            }
+            openMenu(e, slideText(s), [
+              {
+                label: t('theme.edit_short'),
+                onSelect: () => {
+                  selectSlide(s)
+                },
+              },
+              { label: t('menu.move_up'), disabled: busy || to(-1) === null, onSelect: step(-1) },
+              { label: t('menu.move_down'), disabled: busy || to(1) === null, onSelect: step(1) },
+              {
+                label: t('editor.delete'),
+                disabled: busy,
+                confirm: { message: t('slide.delete_confirm'), yes: t('slide.delete_yes') },
+                onSelect: () => {
+                  removeSlide.mutate(s)
+                },
+              },
+            ])
+          }}
         >
           <button
             type="button"
@@ -262,7 +304,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
         {announce}
       </div>
       <div className="flex min-w-0 flex-col gap-3">
-        <ErrorAlert error={reorder.error ?? duplicate.error ?? remove.error ?? moveSlide.error} />
+        <ErrorAlert error={reorder.error ?? duplicate.error ?? remove.error ?? moveSlide.error ?? removeSlide.error} />
         <ol
           ref={listRef}
           aria-label={t('question.list')}
@@ -284,6 +326,47 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
                 data-flip={q.id}
                 draggable={!busy}
                 className={`group flex items-stretch gap-1 rounded-2 border-(length:--bw-2) ${current?.id === q.id ? 'border-accent bg-paper' : 'border-line bg-transparent'} ${drag === q.id ? 'opacity-50' : ''}`}
+                onContextMenu={(e) => {
+                  openMenu(e, textOf(q), [
+                    {
+                      label: t('theme.edit_short'),
+                      onSelect: () => {
+                        select(q)
+                      },
+                    },
+                    {
+                      label: t('question.duplicate'),
+                      disabled: busy,
+                      onSelect: () => {
+                        leave(() => {
+                          duplicate.mutate(q)
+                        })
+                      },
+                    },
+                    {
+                      label: t('menu.move_up'),
+                      disabled: busy || i === 0,
+                      onSelect: () => {
+                        move(q, -1)
+                      },
+                    },
+                    {
+                      label: t('menu.move_down'),
+                      disabled: busy || i === shown.length - 1,
+                      onSelect: () => {
+                        move(q, 1)
+                      },
+                    },
+                    {
+                      label: t('editor.delete'),
+                      disabled: busy,
+                      confirm: { message: t('question.delete_confirm', { n: i + 1 }), yes: t('question.delete_yes') },
+                      onSelect: () => {
+                        remove.mutate(q)
+                      },
+                    },
+                  ])
+                }}
                 onDragStart={(e) => {
                   e.dataTransfer.effectAllowed = 'move'
                   e.dataTransfer.setData('text/plain', q.id)
@@ -395,7 +478,9 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
         />
         {importing && (
           <ImportPanel
-            quiz={quiz}
+            template={(lang) => downloadImportTemplate(quiz.id, lang)}
+            upload={(file, mode) => importQuestions(quiz.id, file, mode)}
+            onImported={() => invalidateContent(qc, quiz.id, [studioKeys.questions(quiz.id)])}
             onClose={() => {
               setImporting(false)
             }}

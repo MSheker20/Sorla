@@ -59,6 +59,8 @@ const (
 	fontSystem   = "system"
 	fontSystemUI = "system_ui"
 	fontCustom   = "custom"
+	// fontTheme yalnız soruda geçerlidir: temanın yazı tipi.
+	fontTheme = "theme"
 
 	assetFontRegular = "font_regular"
 )
@@ -149,7 +151,12 @@ func (c ThemeColors) CheckContrast() error {
 	return nil
 }
 
-func validThemeFont(f string) bool { return f == fontSystem || f == fontSystemUI || f == fontCustom }
+// presetFonts temada da soruda da seçilebilen hazır yazı tipleridir (DESIGN §3.2).
+var presetFonts = map[string]bool{"nunito": true, "lexend": true, "lora": true, "fredoka": true}
+
+func validThemeFont(f string) bool {
+	return f == fontSystem || f == fontSystemUI || f == fontCustom || presetFonts[f]
+}
 
 func normalizeThemeName(s string) (string, error) {
 	s = strings.TrimSpace(s)

@@ -1,9 +1,10 @@
-import { apiRequest } from '@/api/client'
+import { apiRequest, apiUpload } from '@/api/client'
 import type { QueryClient } from '@tanstack/react-query'
 
-import type { AnswerMode, GameListItem, Locale, LocalizedText, OpenGameResult, QuizTeam, ReadinessReport, TeamInput, TeamPatchInput, Uuid } from '@/api/types'
+import type { AnswerMode, GameListItem, ImportReport, Locale, LocalizedText, OpenGameResult, QuizTeam, ReadinessReport, TeamInput, TeamPatchInput, Uuid } from '@/api/types'
 
 import type { QuizFormValues } from './studioLogic'
+import { downloadFile } from './studioApi'
 import { toPayload } from './studioLogic'
 
 // Yarışma uçları (PC §8.3a). Tipler burada tutulur; yalnız yarışma ekranları kullanır.
@@ -179,6 +180,16 @@ export function reorderCompetitionTeams(id: string, teamIds: string[]): Promise<
 
 export function rotateCompetitionTeamCode(teamId: string): Promise<{ join_code: string }> {
   return apiRequest<{ join_code: string }>(`/competition-teams/${enc(teamId)}/rotate-code`, { method: 'POST', auth: 'admin' })
+}
+
+export const downloadTeamTemplate = (id: string, lang: string): Promise<void> =>
+  downloadFile(`/competitions/${enc(id)}/teams/import-template.xlsx?lang=${enc(lang)}`, 'sorla-team-template.xlsx')
+
+/** Grup adlarını Excel/CSV'den ekler; renk, şekil ve kod sunucuda atanır. */
+export function importCompetitionTeams(id: string, file: File, mode: 'preview' | 'commit'): Promise<ImportReport> {
+  const form = new FormData()
+  form.append('file', file, file.name)
+  return apiUpload<ImportReport>(`/competitions/${enc(id)}/teams/import`, form, { auth: 'admin', query: { mode } })
 }
 
 /** Grup değişince liste, hazırlık ve kart sayıları yeniden çekilir. */

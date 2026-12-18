@@ -2,6 +2,7 @@ import { useState, type SyntheticEvent, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { HostQuestion, HostSession } from '@/api/types'
+import { RichText } from '@/components/RichText'
 
 import { pickText } from './hostLogic'
 import type { HostRunner } from './useHostRunner'
@@ -105,7 +106,7 @@ export function CorrectionPanel({ session, question, locales, runner, connected 
                       }}
                     />
                     <span className="font-mono font-bold">{o.label}</span>
-                    <span className="min-w-0 truncate text-sm">{pickText(o.text, locales)}</span>
+                    <span className="min-w-0 truncate text-sm"><RichText text={pickText(o.text, locales)} /></span>
                   </label>
                 ))}
               <p className="text-sm text-ink-muted">{t('corrections.rekey_hint')}</p>

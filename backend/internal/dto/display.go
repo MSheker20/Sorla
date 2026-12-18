@@ -52,6 +52,7 @@ type DisplayQuestion struct {
 	ImageURL    string    `json:"image_url,omitempty"`
 	ImageLayout string    `json:"image_layout,omitempty"`
 	TextSize    string    `json:"text_size,omitempty"`
+	Font        string    `json:"font,omitempty"`
 	// Zoom host'un canlı büyütmesi: none | text | media.
 	Zoom            string          `json:"zoom,omitempty"`
 	Video           *DisplayVideo   `json:"video,omitempty"`
@@ -217,7 +218,7 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 	q := v.Question
 	dq := &DisplayQuestion{SQID: q.SQID, Ordinal: v.Ordinal, Total: v.TotalQuestions, Type: q.Type, Text: fromResolved(q.Text),
 		Passage: fromResolvedPtr(q.Passage), ImageURL: mediaURL(in.Media, q.ImageAssetID),
-		AudioURL: mediaURL(in.Media, q.AudioAssetID), TextSize: q.TextSize, Zoom: q.Zoom, Options: []DisplayOption{}}
+		AudioURL: mediaURL(in.Media, q.AudioAssetID), TextSize: q.TextSize, Font: q.Font, Zoom: q.Zoom, Options: []DisplayOption{}}
 	if q.Video != nil {
 		dq.Video = &DisplayVideo{ID: q.Video.ID, StartSec: q.Video.StartSec, EndSec: q.Video.EndSec, Playing: q.Video.Playing}
 	}

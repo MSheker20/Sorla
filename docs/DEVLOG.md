@@ -6,6 +6,26 @@
 
 ---
 
+## 2026-12-18 — Excel şablonu, tek sonuç dosyası ve quiz yedeği (2026.12.4)
+
+**Kararlar (kullanıcı):** soru yükleme Excel, CSV kabul edilmeye devam eder; dil başına bir sayfa, `No` ile eşleşir; sonuçlar dört sayfalı tek dosya; quiz yedeği (.zip) indirilir ve geri yüklenir.
+**Yapılanlar:** `services/sheet.go` (şablon, xlsx okuma), `import.go` iki biçimi tek tabloya çevirip tek kuraldan geçirir; `results_xlsx.go`; `backup.go`. `results.csv`, `answers.csv`, `score-events.csv`, `export.json`, `import-template.csv` ve `pkg/csvsafe` kalktı. Excel kütüphanesi `excelize` 2.11. Yedek, quiz'in dilleri sonradan değişmiş olsa da geri yüklenir. Şablonun Tür sütunu üç soru türünü de alır; sayı hücresinde görüntü değil değer okunur. "A, Z" gibi kısmen yanlış doğru cevap artık hata verir. Yarışmanın hazır grupları da aynı panelle eklenir (`team_import.go`; yalnız ad, kimlik ve kod otomatik; aynı ad ikinci kez eklenmez).
+**Düzeltme:** nginx soru dosyasını 64 KiB'ta kesiyordu (API sınırı 1 MiB); rotaya kendi sınırı verildi.
+**Doğrulama:** `go test ./... -race`, tsc, eslint, Vitest; Chromium'da şablon → önizleme → içe aktarma → yedek → geri yükleme; 64 MiB bellekli nginx konteynerinden 66 MB yedek gidiş-dönüşü.
+**Açık konular:** dosyalar Microsoft Excel'de açılmadı (macOS Hızlı Bakış ile bakıldı); canlıdaki host proxy'nin gövde sınırı denetlenmeli.
+
+## 2026-12-18 — Kalın/italik, hazır yazı tipleri ve stüdyo sağ tık menüsü (2026.12.4)
+
+**Kararlar (kullanıcı):** vurgu seçili kelimelere ve dört metnin hepsine (soru, şık, pasaj, açıklama); yazı tipi hem temadan hem soru başına; sağ tık soru listesi, quiz/yarışma kartları, tema/medya ve boş alanda.
+**Yapılanlar:** Vurgu metnin içinde `**`/`*` işaretiyle saklanır (şema değişmez, HTML yok); çözücü `lib/richText.ts`, çizim `RichText`. İşaret harf/rakama bitişik olamaz ("2*3*4" düz kalır); düğme tam kelimeye uygulanır. Cevap CSV'sinde işaretler silinir (`stripEmphasis`, aynı kural). Yazı tipi: `font` sütunu (migration 0014), oyuna kopyalanır, yalnız display'e gider; temaya aynı dört tip eklendi. Sağ tık: `ContextMenuProvider` + `useContextMenu`; metin alanı, diyalog, seçili metin ve Shift+sağ tıkta tarayıcı menüsü kalır; silme menü içinde onay ister. Tema çoğaltma yeni (hazır temanın düzenlenebilir kopyası). Başka bir soru silinince açık editör yerinde kalır.
+**Açık konular:** işaretler karakter sınırına sayılır.
+**Sonradan kapatılanlar:** vurgu `insertText` komutuyla yazılır, Ctrl+Z geri alır; quiz JSON dışa aktarımına `image_layout`, `text_size`, `font` eklendi.
+
+## 2026-12-18 — Sürüm kod adı aya bağlandı
+
+**Karar (kullanıcı):** kod adı artık sürüme değil aya ait. 2026.12.* sürümlerinin hepsi "Cetvel" ("Tebeşir" ve "Pergel" adları kalktı); 2027.01.* yeni bir ad alacak (ad henüz seçilmedi).
+**Yapılanlar:** `changelog.ts` girdileri, CODING_RULES §9 ve DESIGN güncellendi; kuralı `changelog.test.ts` korur.
+
 ## 2026-12-17 — Yarışma düzenleyicisi alt menülere bölündü
 
 **Yapılanlar:** Yarışma düzenleyicisi tek uzun sayfa yerine sekmeler: Genel (ayarlar + silme) · Etaplar · Eşitlik soruları · Hazır gruplar (`SectionTabs`, WAI-ARIA sekmeleri, ←/→/Home/End; seçim `?bolum=` ile adreste). Yarışma oluşturma ve Genel sekmesinde yanıt modu, tema, kapak ve grup ekranı "Diğer ayarlar" altında katlı (`QuizForm` `collapseExtras`; doğrulama hataları yalnız açık alanlarda olduğundan gizli hata kalmaz). Quiz formları değişmedi.

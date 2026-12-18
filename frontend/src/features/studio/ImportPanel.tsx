@@ -1,18 +1,17 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState, type ChangeEvent, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
-import type { ImportErrorRow, ImportReport, Quiz } from '@/api/types'
+import type { ImportErrorRow, ImportReport } from '@/api/types'
 
 import { errorText } from './errorText'
 import { checkImportFile, IMPORT_MAX_BYTES } from './importLogic'
-import { downloadImportTemplate, importQuestions, invalidateContent, studioKeys } from './studioApi'
 import { btnPrimary, btnSecondary, errorCls, helpCls, inputCls, labelCls, panelCls } from './ui'
 
-/** Hata raporu tablosu: satır no, sütun, çevrilmiş hata. Hücre içeriği sunucudan gelmez. */
+/** Hata raporu tablosu: (Excel'de) sayfa, satır no, sütun, çevrilmiş hata. Hücre içeriği sunucudan gelmez. */
 function ErrorTable({ errors }: { errors: ImportErrorRow[] }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
+  const sheets = errors.some((e) => e.sheet !== undefined)
   const columnText = (c: string): string => (c === '' ? t('import.col_row_level') : c)
   return (
     <div className="max-h-80 overflow-auto rounded-1 border-(length:--bw-1) border-line">
@@ -20,6 +19,11 @@ function ErrorTable({ errors }: { errors: ImportErrorRow[] }): JSX.Element {
         <caption className="sr-only">{t('import.errors_caption')}</caption>
         <thead className="sticky top-0 bg-paper-2">
           <tr>
+            {sheets && (
+              <th scope="col" className="px-3 py-2 font-bold">
+                {t('import.col_sheet')}
+              </th>
+            )}
             <th scope="col" className="px-3 py-2 font-bold">
               {t('import.col_row')}
             </th>
@@ -33,7 +37,8 @@ function ErrorTable({ errors }: { errors: ImportErrorRow[] }): JSX.Element {
         </thead>
         <tbody>
           {errors.map((e, i) => (
-            <tr key={`${String(e.row)}:${e.column}:${e.code}:${String(i)}`} className="border-t-(length:--bw-1) border-line">
+            <tr key={`${e.sheet ?? ''}:${String(e.row)}:${e.column}:${e.code}:${String(i)}`} className="border-t-(length:--bw-1) border-line">
+              {sheets && <td className="px-3 py-2">{e.sheet}</td>}
               <td className="px-3 py-2 font-mono tabular-nums">{e.row === 0 ? t('import.row_file') : e.row}</td>
               <td className="px-3 py-2 font-mono">{columnText(e.column)}</td>
               <td className="px-3 py-2">{errorText(i18n, e.code)}</td>
@@ -45,10 +50,19 @@ function ErrorTable({ errors }: { errors: ImportErrorRow[] }): JSX.Element {
   )
 }
 
-/** Quiz için CSV içe aktarma: dosya seç → önizle → (hata yoksa) içe aktar. */
-export function ImportPanel({ quiz, onClose }: { quiz: Quiz; onClose: () => void }): JSX.Element {
+interface ImportPanelProps {
+  /** Metin bağlamı: `team` grup metinlerini (`import.<anahtar>_team`) kullanır; boşsa soru metinleri. */
+  context?: 'team'
+  template: (lang: string) => Promise<void>
+  upload: (file: File, mode: 'preview' | 'commit') => Promise<ImportReport>
+  onImported: () => Promise<void>
+  onClose: () => void
+}
+
+/** Excel/CSV içe aktarma (soru ya da grup): dosya seç → önizle → (hata yoksa) içe aktar. */
+export function ImportPanel({ context, template, upload, onImported, onClose }: ImportPanelProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
-  const qc = useQueryClient()
+  const ctx = context === undefined ? {} : { context }
   const uid = useId()
   const [file, setFile] = useState<File | null>(null)
   const [fileProblem, setFileProblem] = useState<string | null>(null)
@@ -90,18 +104,18 @@ export function ImportPanel({ quiz, onClose }: { quiz: Quiz; onClose: () => void
     setError(null)
     try {
       if (kind === 'template') {
-        await downloadImportTemplate()
+        await template(i18n.language)
       } else if (file !== null) {
         if (kind === 'preview') {
           setDone(null)
           setRejected(false)
-          setReport(await importQuestions(quiz.id, file, 'preview'))
+          setReport(await upload(file, 'preview'))
         } else {
-          const res = await importQuestions(quiz.id, file, 'commit')
+          const res = await upload(file, 'commit')
           setReport(res)
           setRejected(false)
           setDone(res.imported_count ?? res.valid_count)
-          await invalidateContent(qc, quiz.id, [studioKeys.questions(quiz.id)])
+          await onImported()
         }
       }
     } catch (err) {
@@ -131,7 +145,7 @@ export function ImportPanel({ quiz, onClose }: { quiz: Quiz; onClose: () => void
       <h2 id={`${uid}-h`} className="text-lg font-bold">
         {t('import.title')}
       </h2>
-      <p className={helpCls}>{t('import.help', { max: maxMiB })}</p>
+      <p className={helpCls}>{t('import.help', { ...ctx, max: maxMiB })}</p>
       <div>
         <button
           type="button"
@@ -153,7 +167,7 @@ export function ImportPanel({ quiz, onClose }: { quiz: Quiz; onClose: () => void
           ref={inputRef}
           id={`${uid}-file`}
           type="file"
-          accept=".csv,text/csv"
+          accept=".xlsx,.csv"
           className={inputCls}
           aria-invalid={fileProblem !== null}
           aria-describedby={fileProblem !== null ? `${uid}-fp` : undefined}
@@ -189,7 +203,7 @@ export function ImportPanel({ quiz, onClose }: { quiz: Quiz; onClose: () => void
               void run('commit')
             }}
           >
-            {busy === 'commit' ? t('import.committing') : t('import.commit', { count: report.valid_count })}
+            {busy === 'commit' ? t('import.committing') : t('import.commit', { ...ctx, count: report.valid_count })}
           </button>
         )}
         <button type="button" className={btnSecondary} disabled={busy === 'commit'} onClick={onClose}>
@@ -208,17 +222,17 @@ export function ImportPanel({ quiz, onClose }: { quiz: Quiz; onClose: () => void
       <div aria-live="polite" className="flex flex-col gap-3">
         {done !== null && (
           <p role="status" className="text-sm font-semibold text-ok">
-            {t('import.done', { count: done })}
+            {t('import.done', { ...ctx, count: done })}
           </p>
         )}
         {report !== null && done === null && !hasErrors && report.valid_count > 0 && (
           <p role="status" className="text-sm font-semibold">
-            {t('import.preview_ok', { count: report.valid_count })}
+            {t('import.preview_ok', { ...ctx, count: report.valid_count })}
           </p>
         )}
         {report !== null && done === null && !hasErrors && report.valid_count === 0 && (
           <p role="status" className="text-sm font-semibold">
-            {t('import.nothing')}
+            {t('import.nothing', ctx)}
           </p>
         )}
       </div>
@@ -228,7 +242,7 @@ export function ImportPanel({ quiz, onClose }: { quiz: Quiz; onClose: () => void
           <p role="alert" className="text-sm font-semibold text-bad">
             {t('import.summary_errors', { count: report.error_count, valid: t('import.summary_valid', { count: report.valid_count }) })}
           </p>
-          {rejected && <p className="text-sm font-semibold">{t('import.nothing_written')}</p>}
+          {rejected && <p className="text-sm font-semibold">{t('import.nothing_written', ctx)}</p>}
           <ErrorTable errors={report.errors} />
           {report.error_count > report.errors.length && (
             <p className={helpCls}>{t('import.limit_note', { shown: report.errors.length, count: report.error_count })}</p>

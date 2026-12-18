@@ -108,6 +108,23 @@ describe('hazır gruplar', () => {
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ name: { tr: 'Aslanlar' } })
   })
 
+  it('gruplar Excel ile eklenir: önizleme, sonra içe aktarma', async () => {
+    const calls = teamApi()
+    vi.mocked(client.apiUpload).mockResolvedValue({ valid_count: 2, error_count: 0, errors: [] })
+    const user = userEvent.setup()
+    renderStudio(`/studio${competition}?bolum=gruplar`)
+    await user.click(await screen.findByRole('button', { name: "Excel'den içe aktar" }))
+    await user.upload(screen.getByLabelText('Excel ya da CSV dosyası'), new File(['a'], 'gruplar.xlsx'))
+    await user.click(screen.getByRole('button', { name: 'Önizle' }))
+    expect(await screen.findByText('Hata yok: 2 grup içe aktarılabilir.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'İçe aktar (2 grup)' }))
+    expect(await screen.findByText('2 grup içe aktarıldı.')).toBeInTheDocument()
+    expect(client.apiUpload).toHaveBeenLastCalledWith(`${competition}/teams/import`, expect.any(FormData), { auth: 'admin', query: { mode: 'commit' } })
+    await waitFor(() => {
+      expect(calls.filter((c) => c.method === 'GET' && c.path === `${competition}/teams`).length).toBeGreaterThan(1)
+    })
+  })
+
   it('sıralama tam grup listesini PUT eder', async () => {
     const calls = teamApi({ [`PUT ${competition}/teams/order`]: () => [] })
     const user = userEvent.setup()
@@ -129,7 +146,7 @@ describe('hazır gruplar', () => {
 describe('oyun geçmişi ve sonuçlar', () => {
   const GAME = { id: 'g1', join_mode: 'teams', status: 'finished', started_at: '2026-12-01T10:00:00Z', finished_at: '2026-12-01T11:00:00Z', team_count: 2, stage_count: 1, winner: { name: { tr: 'Kartallar' } } }
 
-  it('listeler; sonuçlar sıralama tablosunu ve CSV indirmelerini gösterir', async () => {
+  it('listeler; sonuçlar sıralama tablosunu ve Excel indirmesini gösterir', async () => {
     mockApi({
       'GET /me': () => ME,
       [`GET ${Q}`]: () => makeQuiz(),
@@ -139,20 +156,16 @@ describe('oyun geçmişi ve sonuçlar', () => {
       }),
       'GET /games/g1/sessions': () => [{ id: 'se1', stage_id: 's1', status: 'finished', started_at: '2026-12-01T10:00:00Z', ended_at: null, question_count: 3 }],
     })
-    vi.mocked(client.apiDownload).mockResolvedValue({ blob: new Blob(['x']), filename: 'sorla-g1-results.csv' })
+    vi.mocked(client.apiDownload).mockResolvedValue({ blob: new Blob(['x']), filename: 'sorla-g1-results.xlsx' })
     const user = userEvent.setup()
     renderStudio(`/studio/quizzes/${QUIZ_ID}/games`)
     expect(await screen.findByText('Kazanan: Kartallar')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Sonuçlar ve indirmeler/ }))
     const table = await screen.findByRole('table', { name: 'Final sıralaması' })
     expect(within(table).getByText('Kartallar')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Sonuçlar (CSV)' }))
+    await user.click(screen.getByRole('button', { name: 'Sonuçlar (Excel)' }))
     await waitFor(() => {
-      expect(client.apiDownload).toHaveBeenCalledWith('/games/g1/results.csv', { auth: 'admin' })
-    })
-    await user.click(await screen.findByRole('button', { name: 'Final oturumu: cevaplar (CSV)' }))
-    await waitFor(() => {
-      expect(client.apiDownload).toHaveBeenCalledWith('/sessions/se1/answers.csv', { auth: 'admin' })
+      expect(client.apiDownload).toHaveBeenCalledWith('/games/g1/results.xlsx?lang=tr', { auth: 'admin' })
     })
   })
 
@@ -234,7 +247,7 @@ describe('quiz ayarları', () => {
   })
 })
 
-describe('CSV içe aktarma', () => {
+describe('Excel içe aktarma', () => {
   it('önizleme quiz uçuna yüklenir ve rapor gösterilir', async () => {
     mockApi({
       'GET /me': () => ME,
@@ -244,12 +257,34 @@ describe('CSV içe aktarma', () => {
     vi.mocked(client.apiUpload).mockResolvedValue({ valid_count: 2, error_count: 0, errors: [] })
     const user = userEvent.setup()
     renderStudio(`/studio/quizzes/${QUIZ_ID}`)
-    await user.click(await screen.findByRole('button', { name: "CSV'den içe aktar" }))
-    await user.upload(screen.getByLabelText('CSV dosyası'), new File(['a'], 'sorular.csv', { type: 'text/csv' }))
-    await user.click(within(screen.getByRole('region', { name: "CSV'den içe aktar" })).getByRole('button', { name: 'Önizle' }))
+    await user.click(await screen.findByRole('button', { name: "Excel'den içe aktar" }))
+    await user.upload(screen.getByLabelText('Excel ya da CSV dosyası'), new File(['a'], 'sorular.xlsx'))
+    await user.click(within(screen.getByRole('region', { name: "Excel'den içe aktar" })).getByRole('button', { name: 'Önizle' }))
     await waitFor(() => {
       expect(client.apiUpload).toHaveBeenCalledWith(`${Q}/questions/import`, expect.any(FormData), { auth: 'admin', query: { mode: 'preview' } })
     })
     expect(await screen.findByText('Hata yok: 2 soru içe aktarılabilir.')).toBeInTheDocument()
+
+    vi.mocked(client.apiUpload).mockResolvedValue({ valid_count: 0, error_count: 1, errors: [{ sheet: 'English', row: 4, column: 'No', code: 'unmatched_number' }] })
+    await user.click(within(screen.getByRole('region', { name: "Excel'den içe aktar" })).getByRole('button', { name: 'Önizle' }))
+    expect(await screen.findByRole('row', { name: 'English 4 No Ana sayfada bu numarada bir soru yok.' })).toBeInTheDocument()
+  })
+})
+
+describe('yedekten yükleme', () => {
+  it('zip yüklenir, yeni quiz açılır ve eksikler bildirilir', async () => {
+    mockApi({
+      'GET /me': () => ME,
+      'GET /quizzes': () => ({ items: [], next_cursor: null }),
+      [`GET ${Q}`]: () => makeQuiz(),
+      [`GET ${Q}/questions`]: () => [makeQuestion('q1', 'Soru')],
+    })
+    vi.mocked(client.apiUpload).mockResolvedValue({ quiz_id: QUIZ_ID, missing_media: 2, missing_theme: 'Okul' })
+    const user = userEvent.setup()
+    renderStudio('/studio/quizzes')
+    await user.upload(await screen.findByLabelText('Quiz yedeği (.zip)'), new File(['a'], 'yedek.zip'))
+    expect(await screen.findByText(/2 görsel ya da ses yedekte bulunamadı\. “Okul” teması/)).toBeInTheDocument()
+    expect(client.apiUpload).toHaveBeenCalledWith('/quizzes/restore', expect.any(FormData), { auth: 'admin' })
+    expect(await screen.findByRole('button', { name: "Excel'den içe aktar" })).toBeInTheDocument()
   })
 })

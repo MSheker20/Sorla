@@ -12,6 +12,7 @@ import type {
   HostSessionCreated,
   HostSessionInfo,
   ImportReport,
+  RestoreReport,
   MediaAsset,
   MediaKind,
   MediaPage,
@@ -229,7 +230,7 @@ export async function invalidateContent(qc: QueryClient, quizId: string, keys: r
   ])
 }
 
-// ---- Soru CSV içe aktarma (PC §8.5) ----
+// ---- Soru içe aktarma (PC §8.5) ----
 
 /** Dosya yalnız bu çağrıda okunur/gönderilir; içeriği hiçbir yere yazılmaz. 422 `import_invalid` ApiError.details taşır. */
 export function importQuestions(quizId: string, file: File, mode: 'preview' | 'commit'): Promise<ImportReport> {
@@ -246,12 +247,18 @@ export async function downloadFile(path: string, fallback: string): Promise<void
   saveBlob(blob, filename ?? fallback)
 }
 
-export const downloadImportTemplate = (): Promise<void> => downloadFile('/questions/import-template.csv', 'sorla-question-template.csv')
-export const downloadResultsCsv = (gameId: string): Promise<void> => downloadFile(`/games/${enc(gameId)}/results.csv`, 'sorla-results.csv')
-export const downloadExportJson = (quizId: string): Promise<void> => downloadFile(`/quizzes/${enc(quizId)}/export.json`, 'sorla-export.json')
-export const downloadAnswersCsv = (sessionId: string): Promise<void> => downloadFile(`/sessions/${enc(sessionId)}/answers.csv`, 'sorla-answers.csv')
-export const downloadScoreEventsCsv = (sessionId: string): Promise<void> =>
-  downloadFile(`/sessions/${enc(sessionId)}/score-events.csv`, 'sorla-score-events.csv')
+export const downloadImportTemplate = (quizId: string, lang: string): Promise<void> =>
+  downloadFile(`/quizzes/${enc(quizId)}/import-template.xlsx?lang=${enc(lang)}`, 'sorla-question-template.xlsx')
+export const downloadResults = (gameId: string, lang: string): Promise<void> =>
+  downloadFile(`/games/${enc(gameId)}/results.xlsx?lang=${enc(lang)}`, 'sorla-results.xlsx')
+export const downloadBackup = (quizId: string): Promise<void> => downloadFile(`/quizzes/${enc(quizId)}/backup.zip`, 'sorla-backup.zip')
+
+/** Yedek zip'inden yeni bir quiz açar. */
+export function restoreQuiz(file: File): Promise<RestoreReport> {
+  const form = new FormData()
+  form.append('file', file, file.name)
+  return apiUpload<RestoreReport>('/quizzes/restore', form, { auth: 'admin' })
+}
 
 // ---- Medya kütüphanesi (PC §8.6) ----
 

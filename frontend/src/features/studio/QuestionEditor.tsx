@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
 import type { ImageLayout, Locale, Question, Quiz, TextSize } from '@/api/types'
+import { QUESTION_FONTS, type QuestionFont } from '@/lib/fonts'
 import { OptionShape } from '@/components/OptionTile'
 import { optionPos } from '@/components/optionPos'
 
@@ -30,6 +31,8 @@ import {
   type Errors,
   type QuestionFormValues,
 } from './contentLogic'
+import { emphasisKeys } from './emphasis'
+import { EmphasisBar } from './EmphasisBar'
 import { errorText, studioText } from './errorText'
 import { LocalizedFields } from './LocalizedFields'
 import { MediaPicker } from './MediaParts'
@@ -97,6 +100,8 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
   const [audioOpen, setAudioOpen] = useState<string | null>(null)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [previewOpen, setPreviewOpen] = useState(false)
+  // Şıkların ortak kalın/italik düğmeleri en son odaklanan şıkka uygulanır.
+  const [lastOption, setLastOption] = useState<string | null>(null)
   const latest = useRef(values)
   const lastSig = useRef(savedSig)
   const idRef = useRef(savedId)
@@ -106,6 +111,9 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
   const dyn = (key: string, opts?: Record<string, unknown>): string => studioText(i18n, key, opts)
   const patch = (p: Partial<QuestionFormValues>): void => {
     setValues((v) => ({ ...v, ...p }))
+  }
+  const setOptionText = (key: string, text: string): void => {
+    patch({ options: values.options.map((x) => (x.key === key ? { ...x, text: { ...x.text, [lang]: text } } : x)) })
   }
 
   // Çalışırken gelen yeni istek bayrağı; döngü koşulunda daralmasın diye işlevle okunur.
@@ -482,6 +490,7 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
                     }}
                     max={MAX_EXPLANATION}
                     errorPrefix="explanation"
+                    rich
                     errors={shown}
                     multiline
                     rows={3}
@@ -499,6 +508,7 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
                       }}
                       max={MAX_PASSAGE}
                       errorPrefix="passage"
+                      rich
                       errors={shown}
                       multiline
                       rows={4}
@@ -541,6 +551,7 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
             }}
             max={MAX_QUESTION}
             errorPrefix="text"
+            rich
             errors={shown}
             required
             multiline
@@ -551,7 +562,7 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
           {locales.some((l) => runeCount(values.text[l] ?? '') > LONG_QUESTION) && (
             <p className={helpCls}>{t('question.long_hint')}</p>
           )}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <label htmlFor={`${uid}-size`} className={labelCls}>
               {t('question.text_size')}
             </label>
@@ -566,6 +577,23 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
               <option value="normal">{t('question.text_size_normal')}</option>
               <option value="large">{t('question.text_size_large')}</option>
               <option value="huge">{t('question.text_size_huge')}</option>
+            </select>
+            <label htmlFor={`${uid}-font`} className={labelCls}>
+              {t('question.font')}
+            </label>
+            <select
+              id={`${uid}-font`}
+              className={`${inputCls} max-w-56`}
+              value={values.font}
+              onChange={(e) => {
+                patch({ font: e.target.value as QuestionFont })
+              }}
+            >
+              {QUESTION_FONTS.map((f) => (
+                <option key={f} value={f}>
+                  {f === 'theme' ? t('question.font_theme') : dyn(`theme.font_${f}`)}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -622,6 +650,13 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
           <p id={`${uid}-opts-help`} className="sr-only">
             {t('question.options_help', { min: MIN_OPTIONS, max: MAX_OPTIONS })} {t('question.correct_private')}
           </p>
+          <EmphasisBar
+            label={t('question.options')}
+            fieldId={values.options.some((o) => o.key === lastOption) ? `${uid}-opt-${String(lastOption)}` : null}
+            onChange={(text) => {
+              if (lastOption !== null) setOptionText(lastOption, text)
+            }}
+          />
           <div className="grid gap-3 @2xl:grid-cols-2">
             {values.options.map((o, i) => {
               const letter = optionLetter(i)
@@ -653,8 +688,15 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
                       aria-describedby={code !== undefined ? `${fieldId}-msg` : undefined}
                       className="min-h-10 min-w-0 flex-1 basis-48 rounded-1 bg-transparent px-1 text-md font-semibold text-ink placeholder:text-ink-muted"
                       onChange={(e) => {
-                        const text = { ...o.text, [lang]: e.target.value }
-                        patch({ options: values.options.map((x) => (x.key === o.key ? { ...x, text } : x)) })
+                        setOptionText(o.key, e.target.value)
+                      }}
+                      onKeyDown={(e) => {
+                        emphasisKeys(e, (text) => {
+                          setOptionText(o.key, text)
+                        })
+                      }}
+                      onFocus={() => {
+                        setLastOption(o.key)
                       }}
                     />
                     <button

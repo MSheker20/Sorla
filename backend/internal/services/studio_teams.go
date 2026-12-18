@@ -225,68 +225,81 @@ func (s *Studio) CreateCompetitionTeam(ctx context.Context, competitionID uuid.U
 	if err := validateIdentity(in.Color, in.Shape, in.Fill); err != nil {
 		return nil, err
 	}
-	var lastErr error
+	var out *models.CompetitionTeam
+	err := s.teamTx(ctx, competitionID, func(r *repository.Repo, q *models.Competition) (err error) {
+		out, err = s.addTeam(r, q, in)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// teamTx yarışmayı kilitleyip fn'i tek transaction'da çalıştırır; üretilen giriş kodu başka bir grupla
+// çakışırsa hepsini yeniden dener.
+func (s *Studio) teamTx(ctx context.Context, competitionID uuid.UUID, fn func(*repository.Repo, *models.Competition) error) error {
+	var err error
 	for try := 0; try < joinCodeTries; try++ {
-		code, err := GenerateJoinCode()
-		if err != nil {
-			return nil, err
-		}
-		var out models.CompetitionTeam
 		err = s.store.InTx(ctx, func(r *repository.Repo) error {
 			q, err := r.LockCompetition(competitionID)
 			if err != nil {
 				return mapRepoErr(err)
 			}
-			name, err := normalizeText(in.Name, ruleTitle, q.ContentLocales, q.DefaultLocale)
-			if err != nil {
-				return err
-			}
-			if err := checkLogo(r, q.OwnerID, in.LogoAssetID); err != nil {
-				return err
-			}
-			existing, err := r.ListCompetitionTeams(competitionID)
-			if err != nil {
-				return err
-			}
-			if len(existing) >= maxTeamsPerCompetition {
-				return ErrTeamLimit
-			}
-			id := identity{}
-			id.Color, id.Shape, id.Fill = suggestIdentity(existing)
-			if in.Color != nil {
-				id.Color = *in.Color
-			}
-			if in.Shape != nil {
-				id.Shape = *in.Shape
-			}
-			if in.Fill != nil {
-				id.Fill = *in.Fill
-			}
-			if err := identityClash(identities(existing), id); err != nil {
-				return err
-			}
-			pos, err := r.NextCompetitionTeamPosition(competitionID)
-			if err != nil {
-				return err
-			}
-			now := s.clock.Now()
-			out = models.CompetitionTeam{CompetitionID: competitionID, Position: pos, Name: name, Color: id.Color, Shape: id.Shape, Fill: id.Fill,
-				LogoAssetID: in.LogoAssetID, JoinCode: code, JoinCodeRotatedAt: now, CreatedAt: now, UpdatedAt: now}
-			if err := r.CreateCompetitionTeam(&out); err != nil {
-				return err
-			}
-			return r.TouchCompetition(competitionID, now)
+			return fn(r, q)
 		})
-		if repository.IsUniqueViolation(err, models.ConstraintCompetitionTeamJoinCode) {
-			lastErr = err
-			continue
+		if !repository.IsUniqueViolation(err, models.ConstraintCompetitionTeamJoinCode) {
+			return err
 		}
-		if err != nil {
-			return nil, err
-		}
-		return &out, nil
 	}
-	return nil, fmt.Errorf("create competition team: no unique join code found: %w", lastErr)
+	return fmt.Errorf("create competition team: no unique join code found: %w", err)
+}
+
+// addTeam kilitli yarışmaya tek grup yazar.
+func (s *Studio) addTeam(r *repository.Repo, q *models.Competition, in TeamInput) (*models.CompetitionTeam, error) {
+	name, err := normalizeText(in.Name, ruleTitle, q.ContentLocales, q.DefaultLocale)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkLogo(r, q.OwnerID, in.LogoAssetID); err != nil {
+		return nil, err
+	}
+	existing, err := r.ListCompetitionTeams(q.ID)
+	if err != nil {
+		return nil, err
+	}
+	if len(existing) >= maxTeamsPerCompetition {
+		return nil, ErrTeamLimit
+	}
+	id := identity{}
+	id.Color, id.Shape, id.Fill = suggestIdentity(existing)
+	if in.Color != nil {
+		id.Color = *in.Color
+	}
+	if in.Shape != nil {
+		id.Shape = *in.Shape
+	}
+	if in.Fill != nil {
+		id.Fill = *in.Fill
+	}
+	if err := identityClash(identities(existing), id); err != nil {
+		return nil, err
+	}
+	pos, err := r.NextCompetitionTeamPosition(q.ID)
+	if err != nil {
+		return nil, err
+	}
+	code, err := GenerateJoinCode()
+	if err != nil {
+		return nil, err
+	}
+	now := s.clock.Now()
+	out := models.CompetitionTeam{CompetitionID: q.ID, Position: pos, Name: name, Color: id.Color, Shape: id.Shape, Fill: id.Fill,
+		LogoAssetID: in.LogoAssetID, JoinCode: code, JoinCodeRotatedAt: now, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateCompetitionTeam(&out); err != nil {
+		return nil, err
+	}
+	return &out, r.TouchCompetition(q.ID, now)
 }
 
 // PatchCompetitionTeam hazır grubu kısmen günceller; açık oyundaki kopyayı değiştirmez.

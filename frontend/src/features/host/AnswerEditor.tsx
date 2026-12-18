@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { hostDeleteAnswer, hostSubmitAnswer } from '@/api/client'
 import type { HostQuestion, HostSession, HostTeam } from '@/api/types'
 import { parseDecimal } from '@/lib/decimal'
+import { RichText } from '@/components/RichText'
 
 import { hostOverrideAnswer } from './hostApi'
 import { pickText } from './hostLogic'
@@ -102,7 +103,7 @@ export function AnswerEditor({ session, question, team, locales, runner, onClose
               }}
             />
             <span className="font-mono font-bold">{opt.label}</span>
-            <span className="min-w-0 truncate text-sm">{pickText(opt.text, locales)}</span>
+            <span className="min-w-0 truncate text-sm"><RichText text={pickText(opt.text, locales)} /></span>
           </label>
         ))}
       </fieldset>

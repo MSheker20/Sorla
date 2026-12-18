@@ -311,6 +311,8 @@ type Question struct {
 	ImageLayout string `gorm:"type:varchar(8);not null;default:side"`
 	// TextSize display'de soru cümlesinin başlangıç boyutu: normal | large | huge.
 	TextSize string `gorm:"type:varchar(8);not null;default:normal"`
+	// Font display'de sorunun yazı tipi: theme (temanınki) ya da hazır tiplerden biri (DESIGN §3.2).
+	Font string `gorm:"type:varchar(16);not null;default:theme"`
 	// VideoID YouTube video kimliği (11 karakter); görselle birlikte olamaz.
 	VideoID       *string   `gorm:"type:varchar(11)"`
 	VideoStartSec *int      `gorm:"type:integer"`
@@ -351,6 +353,7 @@ type GameQuestion struct {
 	ImageAssetID     *uuid.UUID    `gorm:"type:uuid"`
 	ImageLayout      string        `gorm:"type:varchar(8);not null;default:side"`
 	TextSize         string        `gorm:"type:varchar(8);not null;default:normal"`
+	Font             string        `gorm:"type:varchar(16);not null;default:theme"`
 	VideoID          *string       `gorm:"type:varchar(11)"`
 	VideoStartSec    *int          `gorm:"type:integer"`
 	VideoEndSec      *int          `gorm:"type:integer"`

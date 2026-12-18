@@ -9,9 +9,11 @@ import { safeAssetUrl } from '@/lib/theme'
 
 import { isTypingTarget } from '@/lib/keyboard'
 
+import { openTab, useContextMenu } from './menuContext'
 import { errorText } from './errorText'
 import { formatRelative } from './formatDate'
 import { PlayActions } from './PlayActions'
+import { RestoreButton } from './RestoreButton'
 import { listQuizzes, QUIZ_PAGE_SIZE, studioKeys } from './studioApi'
 import { resolveText } from './studioLogic'
 import { btnPrimary, btnSecondary, inputCls, labelCls, linkCls } from './ui'
@@ -22,8 +24,36 @@ function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
   const cover = safeAssetUrl(item.cover_url)
   const played = item.last_played_at === null ? null : formatRelative(i18n.language, item.last_played_at)
   const base = `/studio/quizzes/${item.id}`
+  const navigate = useNavigate()
+  const openMenu = useContextMenu()
+  const go = (to: string) => () => {
+    void navigate(to)
+  }
   return (
-    <li data-quiz-card className="flex flex-col rounded-2 border-(length:--bw-2) border-ink bg-paper shadow-(--shadow-stamp)">
+    <li
+      data-quiz-card
+      onContextMenu={(e) => {
+        const card = e.currentTarget
+        openMenu(e, title, [
+          { label: t('quizzes.edit'), onSelect: go(base) },
+          {
+            label: item.open_game_id === null ? t('play.open') : t('play.resume'),
+            onSelect: () => {
+              card.querySelector<HTMLButtonElement>('button[data-play]')?.click()
+            },
+          },
+          { label: t('quizzes.history'), onSelect: go(`${base}/games`) },
+          { label: t('quizzes.settings_delete'), onSelect: go(`${base}/settings`) },
+          {
+            label: t('menu.new_tab'),
+            onSelect: () => {
+              openTab(base)
+            },
+          },
+        ])
+      }}
+      className="flex flex-col rounded-2 border-(length:--bw-2) border-ink bg-paper shadow-(--shadow-stamp)"
+    >
       <div className="grid aspect-[16/10] place-items-center overflow-hidden rounded-t-[inherit] bg-paper-2 text-4xl font-extrabold text-ink-muted">
         {cover !== null ? <img src={cover} alt="" className="size-full object-cover" loading="lazy" /> : <span aria-hidden="true">{Array.from(title)[0] ?? '?'}</span>}
       </div>
@@ -125,9 +155,12 @@ export default function QuizzesPage(): JSX.Element {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-extrabold">{t('quizzes.title')}</h1>
-        <Link to="/studio/quizzes/new" className={btnPrimary} aria-keyshortcuts="N">
-          {t('quizzes.create')}
-        </Link>
+        <div className="flex flex-wrap items-start gap-3">
+          <RestoreButton />
+          <Link to="/studio/quizzes/new" className={btnPrimary} aria-keyshortcuts="N">
+            {t('quizzes.create')}
+          </Link>
+        </div>
       </div>
 
       <div className="flex max-w-sm flex-col gap-2">

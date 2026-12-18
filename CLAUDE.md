@@ -44,7 +44,7 @@ Kaynak dokümanlar (**tamamını okuma**; işe gereken bölümü başlıkla bul,
 - **Bilet, PIN ve kodlar** URL'nin `#` parçasında taşınır, tek kullanımlık biletler hash'lenerek saklanır; PIN/kod/bilet uçlarında hız sınırı vardır.
 - **Puan olayları değişmez log'dur:** Puan düzeltme ve geri alma yeni olay ekler; satır silinmez/güncellenmez.
 - **Dosya yükleme:** ses/görsel/logo için tür, boyut ve içerik doğrulaması, rastgele dosya adı, yol gezinmesi engeli. Yüklemeler `/uploads` volume'ünde.
-- **Yanıt formatı:** `{"success": true, "data": ...}` veya `{"success": false, "error": "<kararlı_snake_case_kod>"}`. `error` bir kod'dur; arayüz `errors.<kod>` anahtarıyla TR/EN metne çevirir. İstisna: `/health*` ve CSV uçları zarfsızdır. İç hata istemciye değil loga gider (`RespondInternal`).
+- **Yanıt formatı:** `{"success": true, "data": ...}` veya `{"success": false, "error": "<kararlı_snake_case_kod>"}`. `error` bir kod'dur; arayüz `errors.<kod>` anahtarıyla TR/EN metne çevirir. İstisna: `/health*` ve dosya indirme uçları (`.xlsx`, `.zip`) zarfsızdır. İç hata istemciye değil loga gider (`RespondInternal`).
 - **Hata kontrolü** açıkça yapılır (`if err != nil`). Çeviri anahtarları TR ve EN'de birlikte eklenir.
 - **Sürüm notu PR'dan önce:** kullanıcının fark edeceği her değişiklik, PR açılmadan önce `frontend/src/lib/changelog.ts` içine TR+EN madde olarak yazılır (biçim ve kurallar `docs/CODING_RULES.md` §9). Ajan da bu işi yapıyorsa notu o yazar; iç değişiklikler (refactor, test, CI, doküman) yazılmaz.
 - `.env`, `JWT_SECRET`, yönetici şifresi, biletler ve token'lar commit edilmez.

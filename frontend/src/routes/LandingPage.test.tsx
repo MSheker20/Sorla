@@ -81,7 +81,7 @@ describe('sürüm ve beta', () => {
   it('/changelog güncel sürümün notlarını dile göre listeler', async () => {
     renderAt('/changelog', 'en')
     expect(await screen.findByRole('heading', { level: 1, name: 'Release notes' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: new RegExp(CURRENT.codename) })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: new RegExp(CURRENT.version) })).toBeInTheDocument()
     expect(screen.getByText(CURRENT.items.en[0] as string)).toBeInTheDocument()
   })
 })

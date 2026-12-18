@@ -2,6 +2,8 @@
 // Go `omitempty` / işaretçi alanları: anahtar yoksa `?`, null gelebiliyorsa `| null`.
 // Doğru cevap alanları (correct_option_id, explanation) play/display'de yalnızca revealed iken gelir.
 
+import type { QuestionFont } from '@/lib/fonts'
+
 export type Uuid = string
 /** ISO-8601 zaman damgası (RFC 3339). */
 export type Timestamp = string
@@ -207,6 +209,8 @@ export interface DisplayQuestion {
   image_layout?: ImageLayout
   /** Soru cümlesinin başlangıç boyutu; yoksa normal. */
   text_size?: TextSize
+  /** Sorunun yazı tipi; yoksa ya da theme ise temanınki. */
+  font?: QuestionFont
   /** Host'un canlı büyütmesi; yoksa none. */
   zoom?: Zoom
   /** YouTube videosu (görselle birlikte olmaz); playing host'un oynat/durdur durumu. */
@@ -720,6 +724,7 @@ export interface Question {
   image_asset_id: Uuid | null
   image_layout: ImageLayout
   text_size: TextSize
+  font: QuestionFont
   video_id: string | null
   video_start_sec: number | null
   video_end_sec: number | null
@@ -786,6 +791,7 @@ export interface QuestionInput {
   image_asset_id?: Uuid | null
   image_layout?: ImageLayout
   text_size?: TextSize
+  font?: QuestionFont
   /** YouTube adresi ya da kimliği; boş = video yok. Görselle birlikte gönderilemez. */
   video_url?: string
   video_start_sec?: number | null
@@ -860,10 +866,12 @@ export interface SessionSummary {
   question_count: number
 }
 
-// ---- Soru CSV içe aktarma ve sonuçlar (PC §8.5, §8.12) ----
+// ---- Soru içe aktarma, sonuçlar ve quiz yedeği (PC §8.5, §8.12) ----
 
 /** `row` 0 = dosya düzeyi; `column` "" = satır düzeyi, `#<sıra>` = adı bilinmeyen sütun. Hücre içeriği gelmez. */
 export interface ImportErrorRow {
+  /** Excel sayfası; CSV'de gelmez. */
+  sheet?: string
   row: number
   column: string
   code: string
@@ -876,6 +884,15 @@ export interface ImportReport {
   /** Yalnız başarılı `commit` yanıtında. */
   imported_count?: number
   question_ids?: Uuid[]
+}
+
+/** `POST /quizzes/restore` yanıtı. */
+export interface RestoreReport {
+  quiz_id: Uuid
+  /** Yedekte dosyası bulunmayan medya sayısı. */
+  missing_media: number
+  /** Bu hesapta olmayan tema adı; boşsa sorun yok. */
+  missing_theme: string
 }
 
 export interface ResultRow {

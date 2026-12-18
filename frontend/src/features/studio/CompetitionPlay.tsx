@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState, type JSX, type SyntheticEvent } from 'react'
+import { useEffect, useRef, useState, type JSX, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 
 import { isApiError } from '@/api/client'
 import { Dialog } from '@/components/Dialog'
@@ -36,6 +36,21 @@ export function CompetitionPlay({ competition: c }: { competition: Competition }
       setPending(false)
     }
   }
+  const start = (): void => {
+    if (c.open_game_id !== null) void resume(c.open_game_id)
+    else setOpen(true)
+  }
+
+  // Liste sağ tık menüsünden "Oyna": bir kez başlatılır; state silinir ki yenilemede yeniden açılmasın.
+  const location = useLocation()
+  const wanted = (location.state as { play?: boolean } | null)?.play === true
+  const handled = useRef(false)
+  useEffect(() => {
+    if (!wanted || handled.current) return
+    handled.current = true
+    void navigate('.', { replace: true, state: null })
+    start()
+  })
 
   return (
     <div className="flex flex-col gap-2">
@@ -45,8 +60,7 @@ export function CompetitionPlay({ competition: c }: { competition: Competition }
           className={btnPrimary}
           disabled={pending}
           onClick={() => {
-            if (c.open_game_id !== null) void resume(c.open_game_id)
-            else setOpen(true)
+            start()
           }}
         >
           {c.open_game_id === null ? t('play.open') : t('play.resume')}

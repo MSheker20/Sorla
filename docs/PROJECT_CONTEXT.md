@@ -47,7 +47,7 @@ Bilet, PIN ve kodlar URL'nin `#` sonrası parçasında taşınır; tarayıcı bu
 4. Gruplar katılır (açık girişte PIN + grup adı, hazır modda kod); display'de katılan gruplar görünür.
 5. Host sırayla: soruyu göster → süreyi başlat → (süre biter ya da host kapatır) → cevabı aç (puanlar yazılır) → skor tablosu → sonraki soru.
 6. Son sorudan sonra host etabı bitirir; sıralama hesaplanır; eşitlik varsa host karar verir; etap kesinleşir. Son etap kesinleşince oyun `finished` olur.
-7. Admin oyunun sonuçlarını CSV olarak dışa aktarır. Quiz aynı ya da düzenlenmiş haliyle yeniden oynatılabilir; prova normal bir oyundur.
+7. Admin oyunun sonuçlarını Excel dosyası olarak indirir. Quiz aynı ya da düzenlenmiş haliyle yeniden oynatılabilir; prova normal bir oyundur.
 
 ---
 
@@ -319,6 +319,7 @@ Etaplar oyuna aittir. Hızlı oyunun (açık giriş) tek etabı vardır; çok et
 | `correct_value` | DOUBLE PRECISION | NULL; yalnız `numeric`'te dolu ve zorunlu (CHECK `(type = 'numeric') = (correct_value IS NOT NULL)`); ondalık olabilir, birim yok, \|değer\| ≤ 1e15. Sızıntı kapsamında (§5). |
 | `text` | LocalizedText | NOT NULL; soru cümlesi, 1–500 rune |
 | `text_size` | VARCHAR(8) | NOT NULL DEFAULT `normal`; CHECK ∈ (`normal`, `large`, `huge`); display'de soru cümlesinin başlangıç boyutu (uzun metinde yine kademeli küçülür, DESIGN §8.6) |
+| `font` | VARCHAR(16) | NOT NULL DEFAULT `theme`; CHECK ∈ (`theme`, `system`, `nunito`, `lexend`, `lora`, `fredoka`); display'de sorunun yazı tipi, `theme` temanınki (DESIGN §3.2) |
 | `passage` | LocalizedText | NULL; isteğe bağlı metin/pasaj (şiir, paragraf, alıntı), 1–600 rune. Satır sonları korunur (düz metin; HTML/markdown yorumlanmaz). `text` ile aynı anda, `question_shown`'dan itibaren display'de görünür (§5). |
 | `explanation` | LocalizedText | NULL; cevap açıldıktan sonra display'de gösterilir (sızıntı kapsamında, §5) |
 | `time_limit_sec` | SMALLINT | NOT NULL DEFAULT 20; CHECK 5–300 |
@@ -332,6 +333,7 @@ Etaplar oyuna aittir. Hızlı oyunun (açık giriş) tek etabı vardır; çok et
 | `video_autoplay` | BOOLEAN | NOT NULL DEFAULT false; true: soru gösterilince video kendiliğinden oynar; false: host başlatır |
 | `created_at`, `updated_at` | | |
 
+- **Vurgu:** `text`, `passage`, `explanation` ve şık metninde `**kalın**`, `*italik*`, `***ikisi***` (satır içi, iç içe değil). İşaretler metnin parçasıdır ve uzunluk sınırına sayılır; harf/rakama bitişik ya da kapanmamış yıldız düz metindir. Sunucu yorumlamaz; display, host ve stüdyo çizer (HTML yok), sonuç dosyasında silinir.
 - Soru tek istekte şıklarıyla birlikte oluşturulur/güncellenir (§8.5); şıklar "tam liste yerine koyma" ile yazılır. Soru her zaman düzenlenebilir ve silinebilir (oyunlar kopyasını oynatır).
 
 **`GameQuestion`** (oyundaki anlık kopya; açılıştan sonra içeriği değişmez, yalnız `rekey` doğru şıkkı değiştirir):
@@ -343,7 +345,7 @@ Etaplar oyuna aittir. Hızlı oyunun (açık giriş) tek etabı vardır; çok et
 | `stage_id` | UUID | NULL; FK → `game_stages.id` ON DELETE CASCADE. **NULL ⇔ eşitlik havuzu sorusu** (§6.6) |
 | `position` | SMALLINT | NOT NULL; etap içi sıra; UNIQUE(`stage_id`, `position`). Havuzda havuz içi sıra; kısmi UNIQUE(`game_id`, `position`) WHERE `stage_id IS NULL` |
 | `source_question_id` | UUID | NULL; FK → `questions.id` ON DELETE SET NULL; yalnızca bilgi (hangi sorudan kopyalandı) |
-| `type`, `correct_value`, `text`, `passage`, `explanation`, `time_limit_sec`, `points`, `answer_mode`, `audio_asset_id`, `image_asset_id`, `image_layout`, `text_size`, `video_id`, `video_start_sec`, `video_end_sec`, `video_autoplay` | | `Question` ile aynı tip ve kurallar; açılıştaki değerin kopyası. Medya kayıtları kopyalanmaz, aynı `MediaAsset`'e referans verilir (FK ON DELETE RESTRICT). |
+| `type`, `correct_value`, `text`, `passage`, `explanation`, `time_limit_sec`, `points`, `answer_mode`, `audio_asset_id`, `image_asset_id`, `image_layout`, `text_size`, `font`, `video_id`, `video_start_sec`, `video_end_sec`, `video_autoplay` | | `Question` ile aynı tip ve kurallar; açılıştaki değerin kopyası. Medya kayıtları kopyalanmaz, aynı `MediaAsset`'e referans verilir (FK ON DELETE RESTRICT). |
 | `created_at` | | |
 
 - Kopya, `Question.position` sırasıyla etap planının dilimlerine dağıtılır (§3.5).
@@ -1049,12 +1051,12 @@ data: {"reason":"revoked"}
 
 ### 8.1 Genel
 
-- Taban yol `/api/v1`. Gövdeler JSON (`Content-Type: application/json`), yüklemeler `multipart/form-data`, dışa aktarmalar CSV.
-- Başarı: `{"success": true, "data": …}`. Hata: `{"success": false, "error": "<kod>"}`. `error` alanı **kararlı, snake_case bir koddur**; frontend `errors.<kod>` çeviri anahtarıyla TR/EN metne çevirir. Beklenmeyen hatalar 500 + `internal_error`; ayrıntı yalnızca loga (`RespondInternal`, istek kimliğiyle). Zarf istisnaları: `/health*` (§8.13) ve başarılı CSV yanıtları (§8.12) zarfsızdır.
+- Taban yol `/api/v1`. Gövdeler JSON (`Content-Type: application/json`), yüklemeler `multipart/form-data`, indirmeler `.xlsx` ve `.zip`.
+- Başarı: `{"success": true, "data": …}`. Hata: `{"success": false, "error": "<kod>"}`. `error` alanı **kararlı, snake_case bir koddur**; frontend `errors.<kod>` çeviri anahtarıyla TR/EN metne çevirir. Beklenmeyen hatalar 500 + `internal_error`; ayrıntı yalnızca loga (`RespondInternal`, istek kimliğiyle). Zarf istisnaları: `/health*` (§8.13) ve başarılı dosya indirmeleri (`.xlsx`, `.zip`; §8.5, §8.12) zarfsızdır.
 - Doğrulama hataları 400 + `validation_failed` ya da daha özel bir kod (ör. `missing_default_locale`). Alan bazlı ayrıntı dönmez (karar S10); frontend aynı kuralları istemcide doğrular.
 - Her yanıtta `X-Request-ID` başlığı (istemci gönderdiyse ve UUID ise o, değilse yeni).
 - Kimlik başlığı: `Authorization: Bearer <token>`. Token türü önekle ayrılır: admin JWT (önek yok, üç parçalı), `shk_` host, `spk_` player, `sdk_` display. Başka rolün token'ı 403 `forbidden` alır (kimlik geçerli, yetki yok); SSE istemcisi 401 ve 403'te yeniden bağlanmaz.
-- Gövde sınırı: yükleme uçları hariç 64 KiB; soru CSV içe aktarma ucunda 1 MiB + 64 KiB (aşarsa 413 `body_too_large`).
+- Gövde sınırı: yükleme uçları hariç 64 KiB; soru içe aktarma ucunda 1 MiB + 64 KiB, quiz yedeği yükleme ucunda 100 MiB + 64 KiB (aşarsa 413 `body_too_large`).
 - Ortak kodlar: 401 `unauthorized`, 403 `forbidden`, 404 `not_found`, 409 (aşağıda belirtilen kodlar), 413, 415, 422 `quiz_not_ready`, 429 `rate_limited` (+ `Retry-After`), 503 `stream_limit` / `db_unavailable`, 507 `storage_full` (yalnızca `POST /media`, E37).
 - Sayfalama: liste uçları `?limit=` (1–200, varsayılan 50) ve `?cursor=` (opak); yanıt `{items, next_cursor}`. Quiz ve oyun içi listeler (sorular, gruplar, etaplar) sayfalanmaz (üst sınırlar küçüktür).
 
@@ -1095,7 +1097,7 @@ Tek yönetici hesabı vardır (§3.2); yönetici ekleme, listeleme ve silme uçl
 | POST | `/games/:id/finish` | admin | → game (`open` → `finished`) | 409 `session_open`, 409 `invalid_status` |
 | POST | `/games/:id/sessions/current/abort` | admin | `{confirm: "ABORT"}` → `{}`; açık oturumu `aborted` yapar (§4.3) | 404 `no_open_session` (açık oturum yoksa; onaydan önce denetlenir), 400 `confirmation_mismatch` (sürüm yarışması `version_conflict` ile en çok 3 kez yeniden denenir) |
 | DELETE | `/games/:id` | admin | `{confirm: "DELETE"}` → `{}` (§3.19) | 409 `session_open`, 400 `confirmation_mismatch` |
-| GET | `/games/:id/sessions` | admin | → `[{id, stage_id, status, started_at, ended_at, question_count}]` (`started_at` azalan, en çok 500); `GET /sessions/:id/answers.csv` ve `score-events.csv` (§8.12) bu listedeki kimliklerle çağrılır | 404 |
+| GET | `/games/:id/sessions` | admin | → `[{id, stage_id, status, started_at, ended_at, question_count}]` (`started_at` azalan, en çok 500) | 404 |
 
 Stüdyo "Oyna" akışı: `POST /quizzes/:id/games` yanıtındaki `host_token` aynı pencerede host paneline aktarılır (§9.3); admin ayrıca PIN ya da şifre girmez.
 
@@ -1123,6 +1125,8 @@ Hazır gruplar (içerik, admin):
 |---|---|---|---|---|
 | GET | `/competitions/:id/teams` | admin | → `[competition_team (+ join_code)]` (`position` sırasıyla) | 404 |
 | POST | `/competitions/:id/teams` | admin | `{name, color?, shape?, fill?, logo_asset_id?}` → competition_team (kod üretilir), 201; boş bırakılan `color`/`shape`/`fill` sıradaki boş kimlikle doldurulur (§3.6) | 409 `team_limit` (yarışmada en fazla 40), 409 `team_identity_taken`, 400 `asset_kind_mismatch` |
+| GET | `/competitions/:id/teams/import-template.xlsx?lang=` | admin | → tek sayfalı grup şablonu: içerik dili başına bir `Grup adı` sütunu (zarfsız) | 404 |
+| POST | `/competitions/:id/teams/import?mode=preview\|commit` | admin | multipart `file` (.xlsx/.csv, en çok 1 MiB) → §8.5'teki rapor (`question_ids` yok). Gruplar sona eklenir; renk, şekil ve kod otomatik. Tek hata varsa hiçbiri yazılmaz. Varsayılan dilde mevcut ya da dosyada tekrarlanan ad hatadır | 422 `import_invalid`; satır kodları §8.5 + `team_name_taken`, `team_limit` |
 | PATCH | `/competition-teams/:id` | admin | kısmi (`logo_asset_id: null` logoyu kaldırır) → competition_team; açık oyundaki kopyayı değiştirmez | 409 `team_identity_taken` |
 | DELETE | `/competition-teams/:id` | admin | → `{}`; konumlar sıkıştırılır; açık oyundaki kopya etkilenmez (yalnız `competition_team_id` NULL olur, kodla giriş biter) | 404 |
 | PUT | `/competitions/:id/teams/order` | admin | `{team_ids}` (tam liste) → competition_teams | 400 `order_mismatch` |
@@ -1159,19 +1163,21 @@ Oyun grupları ve etap grupları (oyun, host; host token'ı yalnızca kendi oyun
 
 Sorular her zaman düzenlenebilir ve silinebilir; açık ya da geçmiş oyunlar kendi kopyalarını oynatır (§3.8). Soru editörü her alan değişikliğinde değil, açık kayıtla ya da soru değiştirilirken (şerit seçimi) `PUT` gönderir (DESIGN.md §5.4).
 
-**Soru CSV içe aktarma** (yalnızca CSV; xlsx yok, S12). Quiz JSON içe aktarma ilk sürümde yoktur.
+**Soru içe aktarma** (Excel `.xlsx` ya da `.csv`, S12).
 
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
-| POST | `/quizzes/:id/questions/import?mode=preview\|commit` | admin | `multipart/form-data`, alan `file` (`.csv`) → `{valid_count, error_count, errors: [{row, column, code}]}`; `commit` başarılıysa 201 + `imported_count`, `question_ids` | 400 `validation_failed` (mode yok/geçersiz), 400 `file_missing`, 413 `file_too_large` (dosya > 1 MiB), 413 `body_too_large` (gövde > 1 MiB + 64 KiB, gövde okunmadan), 415 `unsupported_media_type` (uzantı `.csv` değil ya da xlsx/xls imzası), 404 (quiz yok), 422 `import_invalid` (yalnız `commit`; gövde `{success:false, error, valid_count, error_count, errors}`; hiçbir kayıt yazılmaz) |
-| GET | `/questions/import-template.csv` | admin | zarfsız CSV (UTF-8 BOM, `attachment`): başlık + 2 örnek satır | — |
+| POST | `/quizzes/:id/questions/import?mode=preview\|commit` | admin | `multipart/form-data`, alan `file` (`.xlsx`/`.csv`) → `{valid_count, error_count, errors: [{sheet?, row, column, code}]}`; `commit` başarılıysa 201 + `imported_count`, `question_ids` | 400 `validation_failed` (mode yok/geçersiz), 400 `file_missing`, 413 `file_too_large` (dosya > 1 MiB), 413 `body_too_large` (gövde > 1 MiB + 64 KiB, gövde okunmadan), 415 `unsupported_media_type` (başka uzantı ya da eski `.xls`/parolalı dosya imzası), 404 (quiz yok), 422 `import_invalid` (yalnız `commit`; gövde `{success:false, error, valid_count, error_count, errors}`; hiçbir kayıt yazılmaz) |
+| GET | `/quizzes/:id/import-template.xlsx?lang=tr\|en` | admin | zarfsız Excel (`attachment`); `lang` başlık dilidir, yoksa quiz'in varsayılan dili | 404 |
 
-- **Dosya:** bellekte ayrıştırılır (diske yazılmaz, rastgele ad gerekmez); en çok 1 MiB, 200 veri satırı, 40 sütun. UTF-8 (BOM tolere edilir; geçersiz UTF-8 ya da NUL baytı reddedilir). `encoding/csv`, katı tırnak kuralı. Ayırıcı başlık satırından seçilir: `,` (varsayılan) ya da `;` (Türkçe Excel). Boş satırlar atlanır; başlıktan kısa satır boş hücreyle tamamlanır, uzun satır hatadır.
-- **Sütunlar** (başlık küçük harf, sırası serbest, ihtiyaç duyulmayan isteğe bağlı sütun atlanabilir; `<dil>` = `tr`, `en`): `text_<dil>`, `passage_<dil>`, `option1_<dil>` … `option6_<dil>`, `correct`, `time_limit_sec`, `points`, `answer_mode`, `explanation_<dil>`. Zorunlu: `text_<varsayılan dil>`, `option1_<varsayılan dil>`, `option2_<varsayılan dil>`, `correct`. Quiz'in `content_locales` dışındaki dil sütunları bulunabilir ama dolu hücre `unsupported_locale` olur.
-- **Hücre kuralları** soru oluşturmayla aynıdır (§3.1; tek doğrulama kaynağı `buildQuestion`): soru ≤ 500, pasaj ≤ 600 (satır sonu serbest), şık ≤ 140, açıklama ≤ 1000 rune; soru/şıkta satır sonu ve kontrol karakteri yok; süre 5–300, puan 1–10000, `answer_mode` `players|host|both` (boş = varsayılan). Şıklar 1'den başlayıp aralıksız dolu olmalı (2–6). `correct` = doğru şıkkın numarası (`1`–`6`) ya da harfi (`A`–`F`). Medya (ses/görsel) CSV ile bağlanmaz.
-- **Hata raporu:** `row` dosyadaki satır numarasıdır (başlık = 1; çok satırlı hücrede kaydın başladığı satır), 0 = dosya düzeyi; `column` sütun adı (`""` satır düzeyi, `#<sıra>` adı bilinmeyen sütun). Hücre içeriği yanıtta ve logda yer almaz; en çok 100 hata listelenir, `error_count` toplamdır. Hata kodları: `invalid_encoding`, `invalid_csv`, `too_many_columns`, `too_many_rows`, `unknown_column`, `duplicate_column`, `missing_column`, `empty_file`, `too_long` (rune sınırı), ayrıca `validation_failed`, `missing_default_locale`, `unsupported_locale`, `option_count`, `correct_option_required`, `question_limit` (quiz'de toplam 200 aşılırsa; `row` 0).
+- **Dosya:** biçim içerikten belirlenir (`PK` imzası = Excel). Bellekte ayrıştırılır, diske yazılmaz; en çok 1 MiB, sayfa başına 200 dolu satır ve 40 sütun. Excel'in açılmış hâli en çok 8 MiB (zip bombası → `invalid_xlsx`). CSV: UTF-8 (BOM tolere edilir; geçersiz UTF-8 ya da NUL reddedilir), katı tırnak, ayırıcı `,` ya da `;` başlıktan seçilir. Boş satırlar (yalnız No dolu olanlar dahil) atlanır.
+- **Sayfalar:** ana sayfa (`Sorular`/`Questions`; yoksa ilk sayfa) varsayılan dildedir. Diğer dil kendi sayfasındadır (`English`, `Türkçe`) ve `No` ile ana sayfadaki soruya bağlanır; boş `No` satırın sırasıdır. `Nasıl doldurulur` sayfası okunmaz. Adı tanınmayan dolu sayfa hatadır (çeviri sessizce düşmesin). CSV tek sayfadır.
+- **Sütunlar** (TR ya da EN başlık; büyük/küçük harf ve parantez içi fark etmez; sıra serbest): No, Soru, Tür (Çoktan seçmeli/Doğru / Yanlış/Değer tahmini; boş = çoktan seçmeli), A–F, Doğru, Süre (sn), Puan, Açıklama, Okuma parçası, Cevaplayan (Gruplar/Sunucu/İkisi). Çeviri sayfasında yalnız No ve metin sütunları vardır. Zorunlu: Soru, Doğru; Tür sütunu yoksa A ve B de. Şıksız türlerde A–F boş olmalıdır; Doğru hücresi doğru/yanlışta `Doğru`/`Yanlış`, tahminde tek sayıdır (`3,5` ya da `3.5`, binlik ayırıcı yok). Eski teknik adlar (`text_<dil>`, `type`, `option1_<dil>`…, `correct`, `time_limit_sec`, `points`, `answer_mode`, `passage_<dil>`, `explanation_<dil>`) kabul edilmeye devam eder. `content_locales` dışındaki dilde dolu hücre `unsupported_locale` olur.
+- **Şablon:** quiz'in dil sayısı kadar sayfa + açıklama sayfası; 1–200 numaralı, metin hücreleri metin biçimli (Excel `1/2`'yi tarihe çevirmez), Tür/Doğru/Cevaplayan listeli, süre/puan/uzunluk denetimli.
+- **Hücre kuralları** soru oluşturmayla aynıdır (§3.1; tek doğrulama kaynağı `buildQuestion`): soru ≤ 500, pasaj ≤ 600 (satır sonu serbest), şık ≤ 140, açıklama ≤ 1000 rune; soru/şıkta satır sonu ve kontrol karakteri yok; süre 5–300, puan 1–10000, `answer_mode` `players|host|both` (boş = varsayılan). Şıklar 1'den başlayıp aralıksız dolu olmalı (2–6). Çoktan seçmelide Doğru = şıkkın harfi (`A`–`F`) ya da numarası (`1`–`6`), birden çoksa virgülle; biri geçersizse satır hatalıdır. Medya bu dosyayla bağlanmaz.
+- **Hata raporu:** `row` dosyadaki satır numarasıdır (başlık = 1; çok satırlı hücrede kaydın başladığı satır), 0 = dosya düzeyi; `sheet` Excel sayfası (CSV'de yok); `column` dosyadaki başlık (`""` satır düzeyi, `#<sıra>` adı bilinmeyen sütun). Hücre içeriği yanıtta ve logda yer almaz; en çok 100 hata listelenir, `error_count` toplamdır. Hata kodları: `invalid_encoding`, `invalid_csv`, `invalid_xlsx`, `unknown_sheet`, `duplicate_number`, `unmatched_number`, `unknown_question_type`, `options_not_used`, `true_false_answer`, `numeric_answer`, `too_many_columns`, `too_many_rows`, `unknown_column`, `duplicate_column`, `missing_column`, `empty_file`, `too_long` (rune sınırı), ayrıca `validation_failed`, `missing_default_locale`, `unsupported_locale`, `option_count`, `correct_option_required`, `question_limit` (quiz'de toplam 200 aşılırsa; `row` 0).
 - **Önizleme** DB'ye yazmaz (her zaman 200). **Commit** tek transaction'dır ve quiz satırını kilitler: tek hata varsa hiçbir kayıt yazılmaz. Sorular quiz'in sonuna dosya sırasıyla eklenir; açık oyunu olan quiz'de de izinlidir (oyunu etkilemez, E20).
-- **Formül karakteriyle başlayan hücreler** (`=`, `+`, `-`, `@`) içe aktarmada olduğu gibi kabul edilir (soru metnidir); CSV enjeksiyonu koruması dışa aktarmadadır (§8.12).
+- **Formül karakteriyle başlayan hücreler** (`=`, `+`, `-`, `@`) olduğu gibi kabul edilir (soru metnidir).
 
 ### 8.6 Medya
 
@@ -1309,15 +1315,15 @@ DisplayState, §5.1 Display sütunlarına göre doldurulan, grup-özel alanı ol
 | Yöntem | Yol | Rol | Yanıt |
 |---|---|---|---|
 | GET | `/games/:id/results` | admin | `{stages: [{stage_id, title, status, ranking: [{team_id, name, total, correct_count, tiebreak_points, rank, status}], tie_resolution}]}` |
-| GET | `/games/:id/results.csv` | admin | `text/csv; charset=utf-8`, UTF-8 BOM ile; sütunlar: `stage_position, stage_title, rank, team_name, total, correct_count, tiebreak_points, status` |
-| GET | `/sessions/:id/answers.csv` | admin | `ordinal, question_text, team_name, option_label, correct, source, accepted_at, response_ms, voided` |
-| GET | `/sessions/:id/score-events.csv` | admin | `seq, created_at, team_name, kind, delta, question_ordinal, reason, actor_type, reverses_seq` |
-| GET | `/quizzes/:id/export.json` | admin | Quiz'in tam içeriği (soru, şık, hazır grup — kodlar hariç, tema adı, medya `storage_key`'leri) — yedek/aktarma için; quiz JSON içe aktarma ilk sürümde yok (S12) |
+| GET | `/games/:id/results.xlsx?lang=tr\|en` | admin | tek Excel dosyası, dört sayfa (aşağıda); `lang` yoksa oyunun varsayılan dili |
+| GET | `/quizzes/:id/backup.zip` | admin | quiz yedeği; medya 92 MiB'ı aşarsa 413 `backup_too_large` |
+| POST | `/quizzes/restore` | admin | `multipart/form-data`, alan `file` (`.zip`, ≤ 100 MiB) → 201 `{quiz_id, missing_media, missing_theme}`; 422 `backup_invalid`, 422 `backup_version`, 413 `backup_too_large`/`body_too_large`, medya hataları §8.6 |
 
-- CSV metinleri `default_locale` dilindedir. CSV formül enjeksiyonu koruması (`pkg/csvsafe`): (1) **Tüm METİN hücreleri her zaman çift tırnak içinde yazılır** (başlıklar, grup/etap/soru adı, gerekçe, `status`, `kind`, `source`, zaman, `true|false`, şık harfi); TR yerel ayarlı Excel `;` ile böler, tırnaksız `ok;=HYPERLINK(…)` iki hücreye ayrılıp ikincisi formül olurdu. (2) Değeri `=`, `+`, `-`, `@`, sekme ya da CR ile başlayan hücrenin başına `'` eklenir. (3) Hücre içinde `,`, `;`, TAB, CR ya da LF'den **hemen sonra** `=`, `+`, `-`, `@` gelirse o alt alanın başına da `'` eklenir (ayırıcıdan sonra boşluk varsa eklenmez; boşlukla başlayan hücre formül başlatmaz). Gerçek sayı sütunları (`stage_position`, `rank`, `total`, `correct_count`, `delta`, `response_ms`, `seq`, `ordinal`, `question_ordinal`, `reverses_seq`) tırnaksız sayı olarak yazılır ve kaçırılmaz (negatif puan `-5` kalır); boş sayı hücresi tırnaksız boştur. `export.json` ve `/results` JSON'u ham metindir (kaçırma yok). `Content-Disposition: attachment; filename="sorla-<kısa-id>-<results|answers|score-events|export>.csv|json"` (kısa kimlik = UUID'nin ilk 8 hanesi; dosya adı yalnızca `[a-z0-9.-]`). Yanıtlar `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`.
-- CSV'ler UTF-8 BOM ile başlar, satır sonu CRLF'tir (metin hücresindeki CR atılır, LF CRLF yazılır; baştaki `'` yine eklenir); akıtılarak yazılır (cevaplar ve puan olayları DB'den satır satır okunur, belleğe doldurulmaz). `answers.csv`: `option_label` şık konumundan harftir (`A`–`F`), `correct`/`voided` `true|false`, iptal edilmiş cevaplar da yer alır. `results.csv`: `stage_position` 1 tabanlıdır, sıralama `rank` artan; çekilmiş (`withdrawn`) grup en sonda, `rank` boş. Akış başladıktan sonra hata olursa durum kodu değişemez: istek kimliğiyle loglanır ve yanıt orada biter.
-- `/results` JSON: `{stages: [{stage_id, position, title (çok dilli), status, ranking: [{team_id, name (çok dilli), total, correct_count, tiebreak_points, rank (çekilmişte null), status}], tie_resolution}]}`; etabın kesinleşmiş ya da açık en son oturumundan hesaplanır, oturumu yoksa `ranking` boştur. `export.json` zarflıdır: `{version: 2, exported_at, quiz, teams: [{position, name, color, shape, fill, logo_storage_key}], questions: [{position, …, image_storage_key, audio_storage_key, options: [{position, text, is_correct, audio_storage_key}]}]}`; giriş kodu, oyunlar, kullanıcı/cihaz kimlikleri ve özgün dosya adları yoktur. Dışa aktarma admin yüzeyidir (doğru şık görünür); play/display/host DTO'larıyla ilgisi yoktur.
-- CSV uçları yanıt zarfı kullanmaz; hata durumunda zarflı JSON döner.
+- `/results` JSON: etabın kesinleşmiş ya da açık en son oturumundan hesaplanır, oturumu yoksa `ranking` boştur; `title` ve `name` çok dillidir, `rank` çekilmişte null'dır.
+- **Sonuç dosyası** aynı oturumları kullanır (iptal edilmiş oturumlar ve iptal edilmiş cevaplar yoktur). Sayfalar: **Sıralama** (etap, sıra, grup, puan, doğru, eşitlik puanı, durum) · **Soru analizi** (soru, doğru cevap, cevap veren, doğru, başarı, ort. süre, durum, A–F dağılımı) · **Cevaplar** (grup × soru; `A ✓`, `C ✗`, cevapsız `–`; açılmamış soruda işaret yok) · **Puan hareketleri** (puan olayları günlüğü). Metinler dize hücresidir, `=` ile başlayan ad formül olmaz; vurgu işaretleri silinir; saatler Europe/Istanbul (§10.4).
+- **Quiz yedeği:** `quiz.json` (`format: "sorla-quiz"`, `version: 3`: quiz ayarları, sorular, slaytlar, medya etiketleri, tema adı) + `media/<32 hex>.<uzantı>`. Oyunlar, sonuçlar, kodlar, kullanıcı bilgileri ve özgün dosya adları yoktur. Diskte olmayan medya atlanır.
+- **Geri yükleme** hep yeni quiz açar ve zip'i güvenilmez sayar: dosya uploads diskine adsız geçici dosya olarak akıtılır (`/tmp` bellektedir), en çok 2000 girdi, yalnız `quiz.json`'un andığı ve biçimi denetlenmiş yollar okunur, boyut açılan bayttan sayılır, her medya normal yükleme denetiminden geçer (§9.6). Önce içerik doğrulanır; hata olursa quiz ve eklenen medya kalmaz. Aynı içerikli medya (SHA-256) hesapta varsa yeniden kullanılır. Tema adıyla eşleşir; bulunamazsa `missing_theme`.
+- İndirmeler zarfsızdır, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`; ad `sorla-<kimliğin ilk 8 hanesi>-<results|backup>.<uzantı>`. Hata zarflı JSON'dur; yedek akışı yarıda kalırsa bağlantı kesilir. Hepsi admin yüzeyidir (doğru şık görünür); play/display/host DTO'larıyla ilgisi yoktur.
 
 ### 8.13 Sistem
 
@@ -1475,7 +1481,7 @@ Cross-Origin-Opener-Policy: same-origin
 - Sunucu tüm zamanları UTC RFC 3339 (ms) yazar. İstemci `Intl.DateTimeFormat(aktifDil, {timeZone: tarayıcı saat dilimi})` ile gösterir.
 - Sayılar `Intl.NumberFormat(aktifDil)` (TR: `1.250`, EN: `1,250`). Puanlar tamsayıdır.
 - Geri sayım saniye cinsinden tamsayı (yukarı yuvarlanmış; 0,2 sn kaldıysa `1`); son 5 saniyede ondalık gösterimi yoktur.
-- CSV'de zaman `YYYY-MM-DD HH:MM:SS` biçiminde **Europe/Istanbul** saatiyle yazılır (dışa aktarmayı okuyacak kişi Türkiye'dedir varsayımı; S18).
+- Sonuç dosyasında zaman `YYYY-MM-DD HH:MM:SS` biçiminde **Europe/Istanbul** saatiyle yazılır (dışa aktarmayı okuyacak kişi Türkiye'dedir varsayımı; S18).
 
 ---
 
@@ -1558,13 +1564,13 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S09 | Yalnızca eşit grupların katıldığı ayrı bir eşitlik turu (ayrı soru havuzu) olacak mı? | Karar | Evet (2026-12-14, `docs/TIEBREAK.md`): yarışmaya bağlı eşitlik quiz'i oyun başına havuza kopyalanır; `start_tiebreak` ile tur başına tek soru, yalnız eşit küme cevap verir, puan toplama girmez (§6.6). Elle karar geri düşüştür. |
 | S10 | Doğrulama hatalarında alan bazlı ayrıntı (`fields`) zarfa eklenecek mi? | Karar | Hayır; yalnızca kod (400 `validation_failed` ya da daha özel kod). |
 | S11 | Admin şifresinde sızmış şifre listesi kontrolü yapılacak mı? | Karar | Hayır; uzunluk kuralı (§8.2). |
-| S12 | Quiz ya da soru içe aktarma ilk sürümde olacak mı? | Karar | Quiz JSON içe aktarma ilk sürümde yok (dışa aktarma var). Soru CSV içe aktarma var; yalnızca CSV, xlsx yok (§8.5). |
+| S12 | Quiz ya da soru içe aktarma ilk sürümde olacak mı? | Karar | **Değişti (2026-12-18, kullanıcı):** sorular Excel (.xlsx) ya da CSV ile eklenir (§8.5); quiz yedeği (.zip) indirilir ve geri yüklenir (§8.12). |
 | S13 | Admin JWT'si `sessionStorage` yerine `httpOnly` cookie'de mi tutulmalı? | Karar | `sessionStorage` + Bearer (§9.2). |
 | S14 | Görsellerde EXIF yönü uygulanacak mı? | Karar | Hayır; metadata atılır, yön uygulanmaz (§9.6). |
 | S15 | Ses dosyalarında süre/ses seviyesi (LUFS, tepe) denetimi olacak mı? | Karar | Hayır; yalnızca bayt imzası ve boyut (≤ 10 MiB) denetlenir (§9.6). |
 | S16 | Tarayıcı dili TR/EN değilse arayüz hangi dilde açılmalı? | Karar | `en` (§10.1). |
 | S17 | Soru ve şık sesleri dile göre ayrı olabilmeli mi? | Karar | Hayır; tek ses dosyası (§10.3). |
-| S18 | CSV dışa aktarmadaki saat dilimi sabit mi, quiz ayarı mı? | Karar | Sabit Europe/Istanbul (§10.4). |
+| S18 | Sonuç dosyasındaki saat dilimi sabit mi, quiz ayarı mı? | Karar | Sabit Europe/Istanbul (§10.4). |
 | S19 | Çekilen (`withdrawn`) grup aynı etaba geri alınabilmeli mi? | Karar | Hayır (§11 E15). |
 | S20 | `/health/ready` yükleme diskinin doluluğunu denetlemeli mi? | Karar | Hayır; yalnızca veritabanı (§8.13). |
 | S21 | Bir etap içinde gruplar alt gruplara bölünecek mi? | Karar | Hayır; etaptaki tüm gruplar aynı anda. |

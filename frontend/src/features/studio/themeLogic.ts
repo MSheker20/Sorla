@@ -1,11 +1,12 @@
 import type { ContrastFailure, MediaKind, StudioTheme, Theme, ThemeInput } from '@/api/types'
+import { PRESET_FONT_KEYS } from '@/lib/fonts'
 import { isHexColor, parseThemeColors } from '@/lib/theme'
 
 import { COLOR_KEYS, type RawColors } from './contrastLogic'
 import { runeCount } from './studioLogic'
 
 export const MAX_THEME_NAME = 80
-export const FONT_FAMILIES = ['system', 'system_ui', 'custom'] as const
+export const FONT_FAMILIES = ['system', ...PRESET_FONT_KEYS, 'system_ui', 'custom'] as const
 export type FontFamily = (typeof FONT_FAMILIES)[number]
 
 /** Tema varlık yuvaları (PC §3.4, DESIGN §7.1). `kind` sunucudaki `ThemeAsset.kind` ile birebir. */

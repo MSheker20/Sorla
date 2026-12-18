@@ -45,6 +45,7 @@ type QuestionInput struct {
 	ImageAssetID *uuid.UUID           `json:"image_asset_id"`
 	ImageLayout  string               `json:"image_layout"` // boş = side
 	TextSize     string               `json:"text_size"`    // boş = normal
+	Font         string               `json:"font"`         // boş = theme
 	// VideoURL YouTube adresi ya da kimliği (boş = video yok); görselle birlikte olamaz.
 	VideoURL      string `json:"video_url"`
 	VideoStartSec *int   `json:"video_start_sec"`
@@ -140,6 +141,13 @@ func buildQuestion(r *repository.Repo, c *models.Quiz, in QuestionInput, existin
 	if size != "normal" && size != "large" && size != "huge" {
 		return nil, ErrValidation
 	}
+	font := in.Font
+	if font == "" {
+		font = fontTheme
+	}
+	if font != fontTheme && font != fontSystem && !presetFonts[font] {
+		return nil, ErrValidation
+	}
 	videoID, videoStart, videoEnd, videoAuto, err := videoInput(in.VideoURL, in.VideoStartSec, in.VideoEndSec, in.VideoAutoplay, in.ImageAssetID != nil)
 	if err != nil {
 		return nil, err
@@ -171,7 +179,7 @@ func buildQuestion(r *repository.Repo, c *models.Quiz, in QuestionInput, existin
 		"type": typ, "text": text, "passage": passage, "explanation": expl,
 		"time_limit_sec": int16(limit), "points": pts, "answer_mode": in.AnswerMode,
 		"audio_asset_id": in.AudioAssetID, "image_asset_id": in.ImageAssetID,
-		"image_layout": layout, "text_size": size, "video_id": videoID, "video_start_sec": videoStart, "video_end_sec": videoEnd,
+		"image_layout": layout, "text_size": size, "font": font, "video_id": videoID, "video_start_sec": videoStart, "video_end_sec": videoEnd,
 		"video_autoplay": videoAuto, "correct_value": correctValue,
 	}}, nil
 }
@@ -189,6 +197,7 @@ func questionFromFields(quizID uuid.UUID, pos int16, f map[string]any) models.Qu
 	q.ImageAssetID = f["image_asset_id"].(*uuid.UUID)
 	q.ImageLayout = f["image_layout"].(string)
 	q.TextSize = f["text_size"].(string)
+	q.Font = f["font"].(string)
 	q.VideoID = f["video_id"].(*string)
 	q.VideoStartSec = f["video_start_sec"].(*int)
 	q.VideoEndSec = f["video_end_sec"].(*int)
@@ -474,7 +483,7 @@ func (s *Studio) DuplicateQuestion(ctx context.Context, id uuid.UUID) (*Question
 		now := s.clock.Now()
 		cp := models.Question{QuizID: quiz.ID, Position: pos, Type: src.Type, Text: src.Text, Passage: src.Passage,
 			Explanation: src.Explanation, TimeLimitSec: src.TimeLimitSec, Points: src.Points, AnswerMode: src.AnswerMode,
-			AudioAssetID: src.AudioAssetID, ImageAssetID: src.ImageAssetID, ImageLayout: src.ImageLayout, TextSize: src.TextSize,
+			AudioAssetID: src.AudioAssetID, ImageAssetID: src.ImageAssetID, ImageLayout: src.ImageLayout, TextSize: src.TextSize, Font: src.Font,
 			VideoID: src.VideoID, VideoStartSec: src.VideoStartSec, VideoEndSec: src.VideoEndSec, VideoAutoplay: src.VideoAutoplay}
 		if err := r.CreateQuestion(&cp); err != nil {
 			return fmt.Errorf("duplicate question: %w", err)

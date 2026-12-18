@@ -3,6 +3,7 @@ package controllers_test
 import (
 	"bytes"
 	"encoding/json"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -51,6 +52,8 @@ func newTenantEnv(t *testing.T) *tenantEnv {
 	q := models.Question{QuizID: rw.quiz.ID, Type: "multiple_choice", Text: models.LocalizedText{"tr": "A'nın sorusu"},
 		TimeLimitSec: 20, Points: 10, Position: 0}
 	rw.create(&q)
+	rw.create(&models.Option{QuestionID: q.ID, Position: 0, IsCorrect: true, Text: models.LocalizedText{"tr": "A"}})
+	rw.create(&models.Option{QuestionID: q.ID, Position: 1, Text: models.LocalizedText{"tr": "B"}})
 	mediaID, _ := rw.newMedia("image", "a.png")
 	slide := models.QuizSlide{QuizID: rw.quiz.ID, SlideContent: models.SlideContent{Title: models.LocalizedText{"tr": "A'nın slaytı"}}}
 	rw.create(&slide)
@@ -153,7 +156,7 @@ func TestTenantIsolationEveryAdminRoute(t *testing.T) {
 	// Kontrol: aynı uçlar A'ya açıktır (yanlışlıkla her şeyi 404 yapan denetim testi geçirmesin).
 	for _, p := range []string{"/quizzes/" + e.rw().quiz.ID.String(), "/games/" + e.rw().gm.ID.String(),
 		"/themes/" + e.ids[repository.OwnedTheme].String(), "/questions/" + e.ids[repository.OwnedQuestion].String(),
-		"/sessions/" + e.ids[repository.OwnedSession].String() + "/answers.csv"} {
+		"/games/" + e.rw().gm.ID.String() + "/results.xlsx", "/quizzes/" + e.rw().quiz.ID.String() + "/backup.zip"} {
 		assert.Equal(t, http.StatusOK, e.do(http.MethodGet, p, e.tokA, nil).Code, p)
 	}
 }
@@ -230,4 +233,43 @@ func TestTenantRevokeAllAndDisable(t *testing.T) {
 	errCode(t, e.do(http.MethodPost, "/auth/login", "", obj{"email": e.userB.Email, "password": "yanlis-parola-123"}),
 		http.StatusUnauthorized, "invalid_credentials")
 	require.Equal(t, http.StatusOK, e.do(http.MethodGet, "/me", e.tokA, nil).Code)
+}
+
+// TestBackupRestoreEndpoints: A'nın yedeği B'nin hesabına yüklenir ve B'nin quiz'i olur.
+func TestBackupRestoreEndpoints(t *testing.T) {
+	e := newTenantEnv(t)
+	rec := e.do(http.MethodGet, "/quizzes/"+e.rw().quiz.ID.String()+"/backup.zip", e.tokA, nil)
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "application/zip", rec.Header().Get("Content-Type"))
+	assert.Regexp(t, `^attachment; filename="sorla-[0-9a-f]{8}-backup\.zip"$`, rec.Header().Get("Content-Disposition"))
+
+	send := func(tok string, content []byte) *httptest.ResponseRecorder {
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		fw, err := mw.CreateFormFile("file", "yedek.zip")
+		require.NoError(t, err)
+		_, err = fw.Write(content)
+		require.NoError(t, err)
+		require.NoError(t, mw.Close())
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/quizzes/restore", &body)
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		if tok != "" {
+			req.Header.Set("Authorization", "Bearer "+tok)
+		}
+		out := httptest.NewRecorder()
+		e.r.ServeHTTP(out, req)
+		return out
+	}
+	assert.Equal(t, http.StatusUnauthorized, send("", rec.Body.Bytes()).Code)
+	res := send(e.tokB, rec.Body.Bytes())
+	require.Equal(t, http.StatusCreated, res.Code, res.Body.String())
+	var out struct {
+		Data struct {
+			QuizID uuid.UUID `json:"quiz_id"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(res.Body.Bytes(), &out))
+	assert.Equal(t, http.StatusOK, e.do(http.MethodGet, "/quizzes/"+out.Data.QuizID.String(), e.tokB, nil).Code)
+	assert.Equal(t, http.StatusNotFound, e.do(http.MethodGet, "/quizzes/"+out.Data.QuizID.String(), e.tokA, nil).Code)
+	errCode(t, send(e.tokB, []byte("zip değil")), http.StatusUnprocessableEntity, "backup_invalid")
 }

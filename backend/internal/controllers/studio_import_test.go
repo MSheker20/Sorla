@@ -1,6 +1,7 @@
 package controllers_test
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/csv"
 	"fmt"
@@ -16,9 +17,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/xuri/excelize/v2"
 )
 
-// Soru CSV içe aktarma (PC §8.5, S12): önizleme, tek transaction'lı commit, sınırlar, bozuk dosyalar.
+// Soru içe aktarma (PC §8.5, S12): önizleme, tek transaction'lı commit, sınırlar, bozuk dosyalar.
 
 var importHeader = []string{"text_tr", "text_en", "option1_tr", "option2_tr", "option3_tr", "correct", "time_limit_sec", "points"}
 
@@ -97,23 +99,151 @@ func errList(d obj) []obj {
 	return out
 }
 
-func TestImportTemplateDownload(t *testing.T) {
-	s := newStudioEnv(t)
-	rec := s.do(http.MethodGet, "/questions/import-template.csv", nil)
-	require.Equal(t, http.StatusOK, rec.Code)
-	assert.Equal(t, "text/csv; charset=utf-8", rec.Header().Get("Content-Type"))
-	assert.Contains(t, rec.Header().Get("Content-Disposition"), "attachment")
-	body := rec.Body.Bytes()
-	require.True(t, bytes.HasPrefix(body, []byte("\xEF\xBB\xBF")), "UTF-8 BOM")
-	// Şablon kendi içe aktarmasından geçer (zarfsız CSV; hata durumu hariç).
+// fillSheet şablonun ilk boş satırlarını doldurur (ilk sütun No hazırdır).
+func fillSheet(t *testing.T, f *excelize.File, sheet string, rows ...[]any) {
+	t.Helper()
+	for i, row := range rows {
+		require.NoError(t, f.SetSheetRow(sheet, fmt.Sprintf("B%d", i+2), &row))
+	}
+}
+
+func xlsxBytes(t *testing.T, f *excelize.File) []byte {
+	t.Helper()
+	buf, err := f.WriteToBuffer()
+	require.NoError(t, err)
+	return buf.Bytes()
+}
+
+func (i *importSetup) template(lang string) *excelize.File {
+	i.t.Helper()
+	rec := i.do(http.MethodGet, "/quizzes/"+i.quiz+"/import-template.xlsx?lang="+lang, nil)
+	require.Equal(i.t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Contains(i.t, rec.Header().Get("Content-Disposition"), `filename="sorla-question-template.xlsx"`)
+	f, err := excelize.OpenReader(bytes.NewReader(rec.Body.Bytes()))
+	require.NoError(i.t, err)
+	return f
+}
+
+// TestImportTemplateRoundTrip: şablon doldurulup geri yüklenir; çeviri kendi sayfasından No ile eşleşir.
+func TestImportTemplateRoundTrip(t *testing.T) {
+	for _, lang := range []string{"tr", "en"} {
+		t.Run(lang, func(t *testing.T) {
+			im := newImportSetup(t, nil)
+			f := im.template(lang)
+			main := map[string]string{"tr": "Sorular", "en": "Questions"}[lang]
+			assert.Equal(t, []string{main, "English", map[string]string{"tr": "Nasıl doldurulur", "en": "How to fill in"}[lang]}, f.GetSheetList())
+			// Boş şablon: hazır numaralar soru sayılmaz.
+			assert.Equal(t, "empty_file", errList(im.preview(xlsxBytes(t, f)))[0]["code"])
+
+			mode := map[string]string{"tr": "İkisi", "en": "Both"}[lang]
+			fillSheet(t, f, main,
+				[]any{"Başkent?", nil, "Ankara", "İzmir", nil, nil, nil, nil, "A", 25, 15, "Açıklama", "Pasaj\nikinci satır", mode},
+				[]any{"=1+1 kaçtır?", nil, "1/2", 3, nil, nil, nil, nil, "a, B"})
+			require.NoError(t, f.SetSheetRow("English", "A2", &[]any{2, "What is 1+1?"}))
+			require.NoError(t, f.SetSheetRow("English", "A3", &[]any{1, "Capital?", "Ankara", "Izmir"}))
+			d := data(t, im.upload(im.path+"?mode=commit", "q.xlsx", xlsxBytes(t, f), im.tok), http.StatusCreated)
+			assert.EqualValues(t, 2, d["imported_count"])
+			list := listData(t, im.do(http.MethodGet, "/quizzes/"+im.quiz+"/questions", nil))
+			q0, q1 := list[0].(obj), list[1].(obj)
+			assert.Equal(t, obj{"tr": "Başkent?", "en": "Capital?"}, q0["text"])
+			assert.Equal(t, "both", q0["answer_mode"])
+			assert.EqualValues(t, 25, q0["time_limit_sec"])
+			assert.EqualValues(t, 15, q0["points"])
+			assert.Equal(t, "Pasaj\nikinci satır", q0["passage"].(obj)["tr"])
+			assert.Equal(t, obj{"tr": "İzmir", "en": "Izmir"}, q0["options"].([]any)[1].(obj)["text"])
+			assert.Equal(t, "What is 1+1?", q1["text"].(obj)["en"])
+			assert.Equal(t, "1/2", q1["options"].([]any)[0].(obj)["text"].(obj)["tr"])
+			assert.Equal(t, true, q1["options"].([]any)[0].(obj)["is_correct"])
+			assert.Equal(t, true, q1["options"].([]any)[1].(obj)["is_correct"])
+		})
+	}
+}
+
+// TestImportXLSXErrorsNameSheetAndHeader: hata dosyadaki sayfayı, satırı ve görünen başlığı söyler.
+func TestImportXLSXErrorsNameSheetAndHeader(t *testing.T) {
 	im := newImportSetup(t, nil)
-	d := im.preview(body)
-	assert.EqualValues(t, 2, d["valid_count"])
-	assert.EqualValues(t, 0, d["error_count"])
+	f := im.template("tr")
+	fillSheet(t, f, "Sorular", []any{"S1", nil, "A", "B", nil, nil, nil, nil, "A", 3}, []any{"S2", nil, "A", "B", nil, nil, nil, nil, "A, Z"})
+	require.NoError(t, f.SetSheetRow("English", "A2", &[]any{1, "Q1", strings.Repeat("x", 141)}))
+	errs := errList(im.preview(xlsxBytes(t, f)))
+	assert.ElementsMatch(t, []obj{
+		{"sheet": "English", "row": 2.0, "column": "A", "code": "too_long"},
+		{"sheet": "Sorular", "row": 2.0, "column": "Süre (sn)", "code": "validation_failed"},
+		{"sheet": "Sorular", "row": 3.0, "column": "Doğru", "code": "correct_option_required"},
+	}, errs)
+
+	f = im.template("tr")
+	fillSheet(t, f, "Sorular", []any{"S1", nil, "A", "B", nil, nil, nil, nil, "A"})
+	require.NoError(t, f.SetSheetRow("English", "A2", &[]any{1, "Q1"}))
+	require.NoError(t, f.SetSheetRow("English", "A3", &[]any{1, "Q1 again"}))
+	require.NoError(t, f.SetSheetRow("English", "A4", &[]any{9, "Nobody"}))
+	assert.Equal(t, []obj{
+		{"sheet": "English", "row": 3.0, "column": "No", "code": "duplicate_number"},
+		{"sheet": "English", "row": 4.0, "column": "No", "code": "unmatched_number"},
+	}, errList(im.preview(xlsxBytes(t, f))))
+
+	require.NoError(t, f.SetSheetName("English", "İngilizcesi"))
+	assert.Equal(t, "unknown_sheet", errList(im.preview(xlsxBytes(t, f)))[0]["code"], "adı bozulan çeviri sayfası sessizce atlanmaz")
+
+	assert.Equal(t, "invalid_xlsx", errList(im.preview([]byte("PK\x03\x04bozuk")))[0]["code"])
+
+	// Sıkıştırılmış hâli küçük, açılmış hâli büyük dosya belleğe açılmaz.
+	var bomb bytes.Buffer
+	zw := zip.NewWriter(&bomb)
+	w, err := zw.Create("xl/workbook.xml")
+	require.NoError(t, err)
+	_, err = w.Write(make([]byte, 64<<20))
+	require.NoError(t, err)
+	require.NoError(t, zw.Close())
+	require.Less(t, bomb.Len(), services.ImportMaxBytes)
+	assert.Equal(t, "invalid_xlsx", errList(im.preview(bomb.Bytes()))[0]["code"])
+}
+
+// TestImportQuestionTypes: üç soru türü şablondan geçer; şıksız türde yazılan şık ve yanlış cevap hatadır.
+func TestImportQuestionTypes(t *testing.T) {
+	im := newImportSetup(t, nil)
+	f := im.template("tr")
+	none := []any{nil, nil, nil, nil, nil, nil}
+	row := func(text, typ string, correct any) []any { return append(append([]any{text, typ}, none...), correct) }
+	fillSheet(t, f, "Sorular", row("Balina balıktır.", "Doğru / Yanlış", "Yanlış"), row("Kaç yılında?", "Değer tahmini", 1453),
+		row("Pi?", "numeric estimate", "3,14"), row("Su ıslaktır.", "doğru/yanlış", true))
+	// Binlik ayırıcıyla görünen hücrenin değeri okunur.
+	style, err := f.NewStyle(&excelize.Style{NumFmt: 3})
+	require.NoError(t, err)
+	require.NoError(t, f.SetCellStyle("Sorular", "J3", "J3", style))
+	require.NoError(t, f.SetSheetRow("English", "A2", &[]any{1, "A whale is a fish."}))
+	data(t, im.upload(im.path+"?mode=commit", "q.xlsx", xlsxBytes(t, f), im.tok), http.StatusCreated)
+	list := listData(t, im.do(http.MethodGet, "/quizzes/"+im.quiz+"/questions", nil))
+	require.Len(t, list, 4)
+	tf, num := list[0].(obj), list[1].(obj)
+	assert.Equal(t, "true_false", tf["type"])
+	opts := tf["options"].([]any)
+	require.Len(t, opts, 2)
+	assert.Equal(t, obj{"tr": "Yanlış", "en": "False"}, opts[1].(obj)["text"])
+	assert.Equal(t, false, opts[0].(obj)["is_correct"])
+	assert.Equal(t, true, opts[1].(obj)["is_correct"])
+	assert.Equal(t, "numeric", num["type"])
+	assert.EqualValues(t, 1453, num["correct_value"])
+	assert.Empty(t, num["options"])
+	assert.EqualValues(t, 3.14, list[2].(obj)["correct_value"])
+	assert.Equal(t, true, list[3].(obj)["options"].([]any)[0].(obj)["is_correct"])
+
+	d := im.preview([]byte("Soru;Tür;A;Doğru\nS1;Klasik;;A\nS2;Doğru / Yanlış;Evet;Doğru\nS3;Doğru / Yanlış;;C\nS4;Değer tahmini;;1.000,5\nS5;Değer tahmini;;NaN\n"))
+	assert.Equal(t, []obj{
+		{"row": 2.0, "column": "Tür", "code": "unknown_question_type"},
+		{"row": 3.0, "column": "A", "code": "options_not_used"},
+		{"row": 4.0, "column": "Doğru", "code": "true_false_answer"},
+		{"row": 5.0, "column": "Doğru", "code": "numeric_answer"},
+		{"row": 6.0, "column": "Doğru", "code": "numeric_answer"},
+	}, errList(d))
+}
+
+// TestImportHumanHeadersInCSV: Excel/E-Tablolar'dan CSV kaydedilmiş ana sayfa da okunur.
+func TestImportHumanHeadersInCSV(t *testing.T) {
+	im := newImportSetup(t, nil)
+	d := im.preview([]byte("No;SORU;A;B;DOĞRU;Süre\r\n1;Başkent?;Ankara;İzmir;A;30\r\n2;;;;;\r\n"))
+	assert.EqualValues(t, 1, d["valid_count"], d)
 	assert.Empty(t, d["errors"])
-	// Başlık sütunları sabit şemadır.
-	assert.Contains(t, string(body), "text_tr,text_en,passage_tr,passage_en,option1_tr,option1_en")
-	assert.Contains(t, string(body), "correct,time_limit_sec,points,answer_mode,explanation_tr,explanation_en")
 }
 
 func TestImport20QuestionsCommit(t *testing.T) {
@@ -256,9 +386,8 @@ func TestImportRequestLevelLimitsAndFileTypes(t *testing.T) {
 	errCode(t, im.upload("/quizzes/"+uuid.NewString()+"/questions/import?mode=preview", "q.csv", good, im.tok), http.StatusNotFound, "not_found")
 	errCode(t, im.upload("/quizzes/zzz/questions/import?mode=preview", "q.csv", good, im.tok), http.StatusNotFound, "not_found")
 
-	// Yalnızca CSV: uzantı ve xlsx/xls imzası reddedilir.
-	errCode(t, im.upload(p, "q.xlsx", good, im.tok), http.StatusUnsupportedMediaType, "unsupported_media_type")
-	errCode(t, im.upload(p, "q.csv", append([]byte("PK\x03\x04"), good...), im.tok), http.StatusUnsupportedMediaType, "unsupported_media_type")
+	// Yalnızca .xlsx ve .csv: başka uzantı ve eski .xls imzası reddedilir.
+	errCode(t, im.upload(p, "q.txt", good, im.tok), http.StatusUnsupportedMediaType, "unsupported_media_type")
 	errCode(t, im.upload(p, "q.csv", append([]byte{0xD0, 0xCF, 0x11, 0xE0}, good...), im.tok), http.StatusUnsupportedMediaType, "unsupported_media_type")
 	assert.Equal(t, http.StatusOK, im.upload(p, "q.CSV", good, im.tok).Code)
 }
@@ -423,10 +552,10 @@ func TestImportRoleMatrixAndRoutes(t *testing.T) {
 	good := csvBytes(t, validRows(1))
 	for _, tok := range []string{host, player, display} {
 		errCode(t, im.upload(im.path+"?mode=commit", "q.csv", good, tok), http.StatusForbidden, "forbidden")
-		errCode(t, w.call(http.MethodGet, "/questions/import-template.csv", tok, nil), http.StatusForbidden, "forbidden")
+		errCode(t, w.call(http.MethodGet, "/quizzes/"+im.quiz+"/import-template.xlsx", tok, nil), http.StatusForbidden, "forbidden")
 	}
 	errCode(t, im.upload(im.path+"?mode=commit", "q.csv", good, ""), http.StatusUnauthorized, "unauthorized")
-	errCode(t, w.call(http.MethodGet, "/questions/import-template.csv", "", nil), http.StatusUnauthorized, "unauthorized")
+	errCode(t, w.call(http.MethodGet, "/quizzes/"+im.quiz+"/import-template.xlsx", "", nil), http.StatusUnauthorized, "unauthorized")
 	assert.Equal(t, 0, im.questionCount(im.quiz))
 
 	got := map[string]string{}
@@ -434,7 +563,7 @@ func TestImportRoleMatrixAndRoutes(t *testing.T) {
 		got[ri.Method+" "+ri.Path] = ri.Auth
 	}
 	assert.Equal(t, "admin", got["POST /api/v1/quizzes/:id/questions/import"])
-	assert.Equal(t, "admin", got["GET /api/v1/questions/import-template.csv"])
+	assert.Equal(t, "admin", got["GET /api/v1/quizzes/:id/import-template.xlsx"])
 	// /questions/:id ile çakışmaz.
 	q := im.newQuestion(im.quiz, "Q")
 	assert.Equal(t, http.StatusOK, im.do(http.MethodGet, "/questions/"+q["id"].(string), nil).Code)
@@ -447,4 +576,58 @@ func TestImportWhileGameOpenAllowed(t *testing.T) {
 	im.openGame(im.quiz, obj{})
 	data(t, im.upload(im.path+"?mode=commit", "q.csv", csvBytes(t, validRows(3)), im.tok), http.StatusCreated)
 	assert.Equal(t, 4, im.questionCount(im.quiz))
+}
+
+// TestImportTeams: grup şablonu doldurulup yüklenir; kod ve kimlik atanır, aynı dosya ikinci kez eklenmez.
+func TestImportTeams(t *testing.T) {
+	s := newStudioEnv(t)
+	comp := data(t, s.do(http.MethodPost, "/competitions", obj{"title": obj{"tr": "Kupa"}, "content_locales": []string{"tr", "en"}, "default_locale": "tr"}), http.StatusCreated)["id"].(string)
+	path := "/competitions/" + comp + "/teams"
+	rec := s.do(http.MethodGet, path+"/import-template.xlsx?lang=tr", nil)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	f, err := excelize.OpenReader(bytes.NewReader(rec.Body.Bytes()))
+	require.NoError(t, err)
+	header, err := f.GetRows("Gruplar")
+	require.NoError(t, err)
+	assert.Equal(t, [][]string{{"Grup adı (Türkçe)", "Grup adı (English)"}}, header)
+	assert.Equal(t, "empty_file", errList(data(t, s.upload(path+"/import?mode=preview", "g.xlsx", xlsxBytes(t, f), s.tok), http.StatusOK))[0]["code"])
+
+	require.NoError(t, f.SetSheetRow("Gruplar", "A2", &[]any{"=Kartallar", "Eagles"}))
+	require.NoError(t, f.SetSheetRow("Gruplar", "A4", &[]any{"9-A"}))
+	file := xlsxBytes(t, f)
+	assert.EqualValues(t, 2, data(t, s.upload(path+"/import?mode=preview", "g.xlsx", file, s.tok), http.StatusOK)["valid_count"])
+	assert.Empty(t, listData(t, s.do(http.MethodGet, path, nil)))
+	d := data(t, s.upload(path+"/import?mode=commit", "g.xlsx", file, s.tok), http.StatusCreated)
+	assert.EqualValues(t, 2, d["imported_count"])
+	list := listData(t, s.do(http.MethodGet, path, nil))
+	require.Len(t, list, 2)
+	a, b := list[0].(obj), list[1].(obj)
+	assert.Equal(t, obj{"tr": "=Kartallar", "en": "Eagles"}, a["name"])
+	assert.Equal(t, obj{"tr": "9-A"}, b["name"])
+	assert.NotEqual(t, a["color"], b["color"])
+	assert.NotEqual(t, a["join_code"], b["join_code"])
+
+	again := s.upload(path+"/import?mode=commit", "g.xlsx", file, s.tok)
+	errCode(t, again, http.StatusUnprocessableEntity, "import_invalid")
+	assert.Equal(t, obj{"sheet": "Gruplar", "row": 2.0, "column": "Grup adı (Türkçe)", "code": "team_name_taken"}, errList(decode(t, again))[0])
+
+	// CSV; tek hatalı satır hepsini durdurur.
+	d = data(t, s.upload(path+"/import?mode=preview", "g.csv", []byte("Grup adı;Grup adı (İngilizce)\nA;\na;\n;Only EN\n"+strings.Repeat("x", 121)+";\nB;"+strings.Repeat("y", 121)+"\n"), s.tok), http.StatusOK)
+	assert.Equal(t, []obj{
+		{"row": 3.0, "column": "Grup adı", "code": "team_name_taken"},
+		{"row": 4.0, "column": "Grup adı", "code": "missing_default_locale"},
+		{"row": 5.0, "column": "Grup adı", "code": "too_long"},
+		{"row": 6.0, "column": "Grup adı (İngilizce)", "code": "too_long"},
+	}, errList(d))
+	assert.Equal(t, "unknown_column", errList(data(t, s.upload(path+"/import?mode=preview", "g.csv", []byte("Renk\nA\n"), s.tok), http.StatusOK))[0]["code"])
+
+	// 40 sınırı mevcut gruplarla birlikte sayılır.
+	var b40 strings.Builder
+	b40.WriteString("Grup\n")
+	for i := range 39 {
+		fmt.Fprintf(&b40, "G%d\n", i)
+	}
+	errs := errList(data(t, s.upload(path+"/import?mode=preview", "g.csv", []byte(b40.String()), s.tok), http.StatusOK))
+	assert.Equal(t, "team_limit", errs[0]["code"])
+	assert.Len(t, listData(t, s.do(http.MethodGet, path, nil)), 2)
 }

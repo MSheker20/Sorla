@@ -1,12 +1,13 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useEffect, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 
 import { isApiError } from '@/api/client'
 import { safeAssetUrl } from '@/lib/theme'
 
 import { competitionKeys, listCompetitions, type CompetitionListItem } from './competitionApi'
+import { openTab, useContextMenu } from './menuContext'
 import { errorText } from './errorText'
 import { formatRelative } from './formatDate'
 import { resolveText } from './studioLogic'
@@ -17,14 +18,33 @@ function CompetitionCard({ item }: { item: CompetitionListItem }): JSX.Element {
   const title = resolveText(item.title, [i18n.language, 'tr', 'en']) || t('competitions.untitled')
   const cover = safeAssetUrl(item.cover_url)
   const played = item.last_played_at === null ? null : formatRelative(i18n.language, item.last_played_at)
+  const base = `/studio/competitions/${item.id}`
+  const navigate = useNavigate()
+  const openMenu = useContextMenu()
   return (
-    <li className="flex flex-col rounded-2 border-(length:--bw-2) border-ink bg-paper shadow-(--shadow-stamp)">
+    <li
+      onContextMenu={(e) => {
+        openMenu(e, title, [
+          { label: t('quizzes.edit'), onSelect: () => void navigate(base) },
+          // Diyalog yarışmanın tam verisini ister: düzenleyicide açılır.
+          { label: item.open_game_id === null ? t('play.open') : t('play.resume'), onSelect: () => void navigate(base, { state: { play: true } }) },
+          { label: t('quizzes.history'), onSelect: () => void navigate(`${base}/games`) },
+          {
+            label: t('menu.new_tab'),
+            onSelect: () => {
+              openTab(base)
+            },
+          },
+        ])
+      }}
+      className="flex flex-col rounded-2 border-(length:--bw-2) border-ink bg-paper shadow-(--shadow-stamp)"
+    >
       <div className="grid aspect-[16/10] place-items-center overflow-hidden rounded-t-[inherit] bg-paper-2 text-4xl font-extrabold text-ink-muted">
         {cover !== null ? <img src={cover} alt="" className="size-full object-cover" loading="lazy" /> : <span aria-hidden="true">{Array.from(title)[0] ?? '?'}</span>}
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">
         <h2 className="line-clamp-2 text-lg font-bold">
-          <Link to={`/studio/competitions/${item.id}`} className="hover:underline">
+          <Link to={base} className="hover:underline">
             {title}
           </Link>
         </h2>

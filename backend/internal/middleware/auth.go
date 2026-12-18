@@ -281,6 +281,9 @@ var statusByCode = map[string]int{
 	"media_in_use":                 http.StatusConflict,
 	"storage_full":                 http.StatusInsufficientStorage,
 	"import_invalid":               http.StatusUnprocessableEntity,
+	"backup_invalid":               http.StatusUnprocessableEntity,
+	"backup_version":               http.StatusUnprocessableEntity,
+	"backup_too_large":             http.StatusRequestEntityTooLarge,
 	// Quiz/oyun ve giriş (PC §8.3, §8.8, §8.10).
 	"quiz_in_competition":        http.StatusConflict,
 	"game_open":                  http.StatusConflict,
