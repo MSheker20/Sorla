@@ -37,6 +37,7 @@ test('bilgisayar + telefon: çakışan eylem, tek kullanımlık biletler, cihaz 
     await phone.goto(pairUrl)
     await expect(phone.getByRole('heading', { name: 'Lobby' })).toBeVisible()
     await expect(desktop.getByText('Phone connected.')).toBeVisible()
+    await desktop.keyboard.press('m')
     await expect(desktop.getByRole('button', { name: 'Other controllers: 1' })).toBeVisible()
 
     // Aynı eylem iki cihazdan: telefonun isteği, bilgisayarınki bitene dek bekletilir.
@@ -48,13 +49,13 @@ test('bilgisayar + telefon: çakışan eylem, tek kullanımlık biletler, cihaz 
       await gate
       await route.continue()
     })
-    await phone.getByRole('button', { name: 'Show question', exact: true }).click()
-    await desktop.getByRole('button', { name: 'Show question', exact: true }).click()
-    await expect(desktop.getByRole('heading', { name: 'Question ready' })).toBeVisible()
+    await phone.getByRole('button', { name: 'Show first question', exact: true }).click()
+    await desktop.getByRole('button', { name: 'Show first question', exact: true }).click()
+    await expect(desktop.getByRole('heading', { name: 'Question on screen' })).toBeVisible()
     release()
     await expect(phone.getByText(/Already done/)).toBeVisible()
     await expect(phone.getByRole('alert')).toHaveCount(0)
-    await expect(phone.getByRole('heading', { name: 'Question ready' })).toBeVisible()
+    await expect(phone.getByRole('heading', { name: 'Question on screen' })).toBeVisible()
     await phone.unroute('**/api/v1/host/game/*/actions/*')
 
     // Eşleştirme bileti tek kullanımlık: aynı adres üçüncü cihazda geçersiz.
@@ -77,12 +78,13 @@ test('bilgisayar + telefon: çakışan eylem, tek kullanımlık biletler, cihaz 
     await expect(d2.getByRole('heading', { name: 'No session found for this screen' })).toBeVisible()
 
     // Bilgisayar telefonu çıkarır; telefon yetkisini kaybeder.
+    await desktop.keyboard.press('m')
     await desktop.getByRole('button', { name: 'Other controllers: 1' }).click()
     const dialog = desktop.getByRole('dialog')
     await dialog.getByRole('button', { name: 'Remove' }).first().click()
     await dialog.getByRole('button', { name: 'Yes, remove' }).click()
     await expect(phone.getByRole('heading', { name: 'This device has no control access' })).toBeVisible()
-    await expect(desktop.getByRole('heading', { name: 'Question ready' })).toBeVisible()
+    await expect(desktop.getByRole('heading', { name: 'Question on screen' })).toBeVisible()
   } finally {
     await Promise.all(ctxs.map((c) => c.close()))
   }

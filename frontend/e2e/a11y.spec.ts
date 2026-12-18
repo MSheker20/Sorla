@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 import { E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } from './env.ts'
-import { API, bearer, control, createCompetition, createTeams, enterHost, holdReveal, joinWithCode, newScreen, openGame, optionButton, readEnvelope, setupGame, uniq } from './helpers.ts'
+import { API, bearer, control, createCompetition, createTeams, enterHost, holdReveal, joinWithCode, newScreen, openGame, optionButton, readEnvelope, setupGame, showQuestion, uniq } from './helpers.ts'
 
 // WCAG 2.2 AA axe taraması (ROADMAP Faz 4 / 4.5). Kabul: ciddi/kritik ihlal yok (display, host, play, stüdyo).
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
@@ -54,6 +54,11 @@ test('axe: host paneli ve display/play oturum ekranları', async ({ browser, req
     await expect(host.getByRole('img', { name: 'Phone pairing QR code' })).toBeVisible()
     await expectNoSevereViolations(host, 'host: telefonu bağla diyaloğu')
     await host.keyboard.press('Escape')
+    await host.keyboard.press('w')
+    await host.getByRole('button', { name: 'Create a link for another device' }).click()
+    await expect(host.getByRole('img', { name: 'QR code of the display link' })).toBeVisible()
+    await expectNoSevereViolations(host, 'host: yansıtma ekranı diyaloğu')
+    await host.keyboard.press('Escape')
 
     const ticket = await readEnvelope<{ display_url: string }>(
       await host.request.post(`${API}/host/display-tickets`, {
@@ -65,8 +70,8 @@ test('axe: host paneli ve display/play oturum ekranları', async ({ browser, req
     await expect(display.getByTestId('game-pin').or(display.getByRole('img', { name: 'QR code for the join page' }))).toBeVisible()
     await expectNoSevereViolations(display, 'display: lobi')
 
-    await control(host, 'Show question')
-    await expect(host.getByRole('heading', { name: 'Question ready' })).toBeVisible()
+    await showQuestion(host)
+    await expect(host.getByRole('heading', { name: 'Question on screen' })).toBeVisible()
     await expectNoSevereViolations(host, 'host: soru hazır')
     await expect(display.locator('main')).toHaveAttribute('data-status', 'question_shown')
     await expectNoSevereViolations(display, 'display: soru')
@@ -142,12 +147,12 @@ test('axe: cevap açıldı, puan tablosu, etap sonucu ve final durumları', asyn
     await expect(display.getByTestId('game-pin').or(display.getByRole('img', { name: 'QR code for the join page' }))).toBeVisible()
     await joinWithCode(play, game.teams[0]?.join_code ?? '')
 
-    await control(host, 'Show question')
+    await showQuestion(host)
     await control(host, 'Start timer')
     await expect(host.getByRole('heading', { name: 'Timer running' })).toBeVisible()
     await optionButton(play, 'A').click()
     await expect(play.getByText('Your answer is received and locked')).toBeVisible()
-    await control(host, 'Lock')
+    await control(host, 'Lock answers')
     await expect(host.getByRole('heading', { name: 'Locked' })).toBeVisible()
     await expectNoSevereViolations(host, 'host: kilitli')
     await expectNoSevereViolations(play, 'play: kilitli')
@@ -156,21 +161,25 @@ test('axe: cevap açıldı, puan tablosu, etap sonucu ve final durumları', asyn
     await expect(display.locator('main')).toHaveAttribute('data-status', 'revealed')
     await expect(play.getByText(/CORRECT|Wrong/).first()).toBeVisible()
     await expectNoSevereViolations(host, 'host: cevap açıldı')
+    await host.keyboard.press('m')
+    await expect(host.getByRole('region', { name: 'Fix and settings' })).toBeVisible()
+    await expectNoSevereViolations(host, 'host: düzelt ve ayarlar')
+    await host.keyboard.press('Escape')
     await expectNoSevereViolations(display, 'display: cevap açıldı')
     await expectNoSevereViolations(play, 'play: cevap açıldı')
 
-    await control(host, 'Scoreboard')
+    await control(host, 'Show scoreboard')
     await expect(display.locator('main')).toHaveAttribute('data-status', 'scoreboard')
     await expectNoSevereViolations(host, 'host: puan tablosu')
     await expectNoSevereViolations(display, 'display: puan tablosu')
     await expectNoSevereViolations(play, 'play: puan tablosu')
 
     // İkinci (son) soruyu cevapsız geç, etabı bitir.
-    await control(host, 'Show question')
+    await showQuestion(host)
     await control(host, 'Start timer')
-    await control(host, 'Lock')
+    await control(host, 'Lock answers')
     await holdReveal(host)
-    await control(host, 'Scoreboard')
+    await control(host, 'Show scoreboard')
     await control(host, 'End stage')
     await expect(host.getByRole('heading', { name: 'Stage results' })).toBeVisible()
     await expect(display.locator('main')).toHaveAttribute('data-status', 'stage_results')
@@ -180,7 +189,7 @@ test('axe: cevap açıldı, puan tablosu, etap sonucu ve final durumları', asyn
 
     // Final: etap kesinleştirilir; display/play bitiş durumunda.
     await control(host, 'Finalize stage')
-    await control(host, 'Yes, continue')
+    await control(host, 'Finalize')
     await expect(host.getByRole('listitem').filter({ hasText: 'Completed' })).toBeVisible()
     await expect(play.getByText('Competition complete')).toBeVisible()
     await expectNoSevereViolations(host, 'host: final')

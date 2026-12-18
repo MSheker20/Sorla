@@ -1216,7 +1216,7 @@ Host oturumunun admin tarafındaki uçları §8.3'tedir (`POST /quizzes/:id/game
 | DELETE | `/host/sessions/:hsId` | host | → `{}`; aynı oyunun başka bir host cihazını çıkarır (`revoked`); kendini çıkarmak için `current` | 404 |
 | POST | `/host/pairing-tickets` | host | → `{ticket, pair_url, expires_at}`, 201 (`pair_url = https://<host>/host/pair#t=<ticket>`; host ekranında QR olarak gösterilir; ömür 2 dk) | 409 `game_finished`, 429 |
 | POST | `/host/pair` | — | `{ticket, label?}` → `{host_token, expires_at, game_id}`, 201; bileti tüketir | 401 `invalid_ticket` (yok, süresi dolmuş, kullanılmış, üreten oturum iptal — hepsi aynı kod), 409 `game_finished`, 429 |
-| POST | `/host/display-tickets` | host | `{label?}` → `{ticket, display_url, expires_at}`, 201 (`display_url = https://<host>/display#t=<ticket>`; "Ekranı aç" bunu `window.open` ile açar, "Bağlantıyı kopyala" başka cihaz için verir; ömür 5 dk) | 409 `game_finished`, 429 |
+| POST | `/host/display-tickets` | host | `{label?}` → `{ticket, display_url, expires_at}`, 201 (`display_url = https://<host>/display#t=<ticket>`; "Bu bilgisayarda aç" bunu `window.open` ile açar, "Başka cihaz için bağlantı oluştur" bağlantı ve QR olarak verir; ömür 5 dk) | 409 `game_finished`, 429 |
 | POST | `/display/claim` | — | `{ticket}` → `{display_token, game_id}`, 201; bileti tüketir, `DisplaySession` açar | 401 `invalid_ticket`, 409 `game_finished`, 429 |
 | GET | `/host/display-sessions` | host | → `[{id, label, connected, last_seen_at}]` | — |
 | DELETE | `/host/display-sessions/:id` | host | → `{}` (`revoked` olayı) | 404 |
@@ -1256,13 +1256,14 @@ Grup ve etap grubu uçları §8.4'tedir.
                 "options": [{"id", "label", "text", "is_correct"}],
                 "correct_option_id", "extension_seconds_used",
                 "tiebreak_team_ids": [...] | null },
-  "next_question": { "game_question_id", "text", "correct_option_id" },
+  "next_question": { "game_question_id", "type", "text", "options": [{"id", "label", "text", "is_correct"}], "correct_option_id" },
   "teams": [{ "id", "number", "name", "color", "shape", "fill", "logo_url", "status", "connected_devices",
               "answer": {"option_id", "source", "accepted_at", "response_ms"} | null,
               "total", "question_delta", "rank" }],
   "option_counts": { "<option_id>": 3 },
   "results": { "ranking": [{..., "total", "correct_count", "tiebreak_points", "rank"}], "tie": {"rank", "team_ids", "slots"} | null,
-               "tiebreak": {"rounds_played", "questions_left"} | null } ,
+               "tiebreak": {"rounds_played", "questions_left"} | null,
+               "questions": [{"text", "correct_count"}] } ,
   "theme": { ... }
 }
 ```
@@ -1365,7 +1366,7 @@ host token ──(Ekranı aç: display bileti, 5 dk, tek kullanım)──> displ
 
 - **Token'lar:** host, player ve display token'ı 32 bayt `crypto/rand`, istemciye önekle base64url (`shk_` host, `spk_` player, `sdk_` display), veritabanında SHA-256 hex. Ham token yalnızca üretim yanıtında bir kez döner.
 - **Biletler (`AccessTicket`, §3.17):** 32 bayt `crypto/rand`, `stk_` öneki, veritabanında SHA-256 hex. Bilet yalnız URL'nin `#` parçasında taşınır (sunucu ve nginx loglarına düşmez; Referer'a girmez, `Referrer-Policy: no-referrer` ayrıca korur), tek kullanımlıktır (`used_at` koşullu atomik güncelleme; aynı bileti iki pencere aynı anda sunarsa yalnız biri kazanır), kısa ömürlüdür (display 5 dk, eşleştirme 2 dk) ve değiş tokuş anında üreten host oturumu hâlâ geçerli, oyun `open` olmalıdır. Geçersiz biletin tüm nedenleri aynı yanıtı verir (401 `invalid_ticket`). 256 bit entropi tahmini imkânsız kılar; uçlar yine de IP başına sınırlıdır (§9.5).
-- **"Ekranı aç" (aynı bilgisayar, karar K4):** host panelindeki düğme tıklama olayında eşzamanlı olarak `window.open('about:blank', 'sorla-display')` ile pencereyi açar (açılır pencere engelleyicisine takılmamak için), ardından `POST /host/display-tickets` yanıtındaki `display_url`'yi bu pencereye `location.replace` ile yükler. Display sayfası açılışta `window.opener = null` yapar, tarayıcının `window.open` ile kopyaladığı `sessionStorage` içindeki `sorla.session.*` anahtarlarından kendi rolü dışındakileri siler (host token'ı display penceresinde kalmaz), bileti `history.replaceState` ile adresten siler ve `POST /display/claim` ile display token'ına çevirir. Kullanıcı pencereyi projeksiyon ekranına sürükleyip tam ekran yapar; anahtar girmez. Pencere engellenirse host paneli bağlantıyı ve "Bağlantıyı kopyala" düğmesini gösterir. Başka bir cihazdaki display için aynı bilet bağlantı/QR olarak verilir.
+- **"Ekranı aç" → "Bu bilgisayarda aç" (karar K4):** host panelindeki düğme tıklama olayında eşzamanlı olarak `window.open('about:blank', 'sorla-display')` ile pencereyi açar (açılır pencere engelleyicisine takılmamak için), ardından `POST /host/display-tickets` yanıtındaki `display_url`'yi bu pencereye `location.replace` ile yükler. Display sayfası açılışta `window.opener = null` yapar, tarayıcının `window.open` ile kopyaladığı `sessionStorage` içindeki `sorla.session.*` anahtarlarından kendi rolü dışındakileri siler (host token'ı display penceresinde kalmaz), bileti `history.replaceState` ile adresten siler ve `POST /display/claim` ile display token'ına çevirir. Kullanıcı pencereyi projeksiyon ekranına sürükleyip tam ekran yapar; anahtar girmez. Pencere engellenirse host paneli bağlantıyı ve "Bağlantıyı kopyala" düğmesini gösterir. Başka bir cihazdaki display için aynı bilet bağlantı/QR olarak verilir.
 - **"Telefonu bağla" (karar K4, S30):** host paneli `POST /host/pairing-tickets` ile bilet üretir ve `pair_url`'yi QR olarak gösterir; diyalog açık kaldıkça süresi dolan bilet otomatik yenilenir (eskisi geçersizleşir). Telefon QR'ı tarar, `/host/pair` sayfası `POST /host/pair` ile host token alır ve host paneline geçer. Yeni cihaz bilgisayardaki panelde anında "bağlı kumandalar" listesinde görünür; tanınmayan cihaz tek dokunuşla çıkarılır (`DELETE /host/sessions/:hsId`). Eşleştirme oyun başına 3 host oturumu sınırına tabidir (§3.15).
 - **Kalan risk (kabul edildi):** QR'ı 2 dakika içinde fotoğraflayıp ilk taratan kişi host olur. Azaltımlar: tek kullanım (asıl telefon taratınca bilet tükenir; saldırganınki geçersizdir ya da asıl telefon hata alır ve bu görünür), kısa ömür, bilgisayardaki cihaz listesi ve çıkarma düğmesi, QR'ın yalnızca diyalog açıkken çizilmesi. Host ekranının projeksiyona yansıtılmaması zaten kullanıcı sorumluluğudur (§5.1).
 - Host token frontend'de `sessionStorage` anahtarı `sorla.session.host`'ta (`{token, gameId}`), display token'ı `sorla.session.display`'de tutulur: sayfa yenilemede oturum korunur, sekme/tarayıcı kapanınca silinir (okul bilgisayarlarında paylaşımlı cihaz riski; karar: sessionStorage). Rol başına tek kayıt vardır. Admin JWT'si bilet ya da host token yerine kullanılamaz (yanlış tür 403).

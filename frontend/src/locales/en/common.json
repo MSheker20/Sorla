@@ -53,18 +53,19 @@
       "editor_duplicate": "Duplicate question",
       "editor_correct": "Mark option A–F as correct",
       "editor_save": "Save now",
-      "host_primary": "Primary action",
-      "host_actions": "Action shortcuts (shown on the buttons)",
-      "host_reveal": "Reveal answer (hold)",
-      "host_team_answer": "Select team, then mark option",
+      "host_primary": "Next main step (hold to reveal the answer)",
+      "host_actions": "Pause, lock, +10 s, 30 s more, next question, end stage, reopen",
+      "host_team_answer": "Write the selected team answer, move between teams",
       "host_delete_answer": "Delete the selected team's answer",
-      "host_open_display": "Open display (display window)",
+      "host_open_display": "Projection display window",
       "host_pair": "Connect phone (pairing QR)",
       "host_studio": "Back to studio",
       "display_fullscreen": "Toggle fullscreen",
       "display_start": "Dismiss the start overlay",
-      "play_option": "Matching option (only while answering)"
-    }
+      "play_option": "Matching option (only while answering)",
+      "host_panel": "Fix and settings"
+    },
+    "current": "Shortcuts that work right now"
   },
   "release": {
     "beta": "Beta",

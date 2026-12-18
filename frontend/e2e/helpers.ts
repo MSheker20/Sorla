@@ -211,9 +211,15 @@ export async function control(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name, exact: true }).click()
 }
 
-/** "Cevabı aç" basılı tutma düğmesi. */
+/** Birincil düğme: lobide "ilk", sonra "sonraki" soru. */
+export async function showQuestion(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /^Show (first|next) question$/ }).click()
+}
+
+/** "Cevabı aç" basılı tutulur. */
 export async function holdReveal(page: Page): Promise<void> {
-  const btn = page.getByRole('button', { name: 'Reveal answer (hold)' })
+  const btn = page.getByRole('button', { name: 'Reveal answer', exact: true })
+  await expect(btn).toBeEnabled()
   await btn.hover()
   await page.mouse.down()
   await expect(page.getByRole('heading', { name: 'Answer revealed' })).toBeVisible()

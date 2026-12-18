@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
-import { API, control, enterHost, holdReveal, joinWithPin, newScreen, optionButton, readEnvelope, setupGame } from './helpers.ts'
+import { API, control, enterHost, holdReveal, joinWithPin, newScreen, optionButton, readEnvelope, setupGame, showQuestion } from './helpers.ts'
 
 // ROADMAP Faz 4.5 kabul: açık giriş + "Ekranı aç" (bilet, sessionStorage'da host token'ı yok) + tek etapta bitiş.
 
@@ -22,7 +22,8 @@ test('açık giriş: ekranı aç, PIN ile katılım, ad çakışması, grup çı
     await expect(host.getByTestId('game-pin')).toHaveText(pin)
 
     // "Ekranı aç": ikinci pencere biletle açılır, host token'ı taşımaz.
-    const [display] = await Promise.all([hostCtx.waitForEvent('page'), host.getByRole('button', { name: /Open display/ }).click()])
+    await host.getByRole('button', { name: 'Open display' }).click()
+    const [display] = await Promise.all([hostCtx.waitForEvent('page'), host.getByRole('button', { name: 'Open on this computer' }).click()])
     await expect(display.getByTestId('game-pin')).toHaveText(pin)
     await expect(display.getByRole('img', { name: 'QR code for the join page' })).toBeVisible()
     const stored = await display.evaluate(() => ({
@@ -49,30 +50,32 @@ test('açık giriş: ekranı aç, PIN ile katılım, ad çakışması, grup çı
     await expect(p3.getByText('Waiting for a question')).toBeVisible()
 
     // Host'a "display bağlı" bilgisi bir sonraki durum güncellemesinde (grup katılımı) düşer.
-    await expect(host.getByTestId('display-chip')).toContainText('Display ●')
+    await expect(host.getByTestId('display-chip')).toContainText('Display connected')
 
     // Host lobide bir grubu çıkarır; display'in yuvası ve host listesi güncellenir.
     const gamma = host.getByRole('listitem').filter({ hasText: 'Gamma Team' })
     await expect(gamma).toBeVisible()
-    await gamma.getByRole('button', { name: 'Remove' }).click()
+    await gamma.getByRole('button', { name: 'Gamma Team' }).click()
+    await host.getByRole('button', { name: 'Remove team' }).click()
     await host.getByRole('button', { name: 'Yes, remove' }).click()
     await expect(host.getByRole('listitem').filter({ hasText: 'Gamma Team' })).toHaveCount(0)
     await expect(display.getByText('2 / 2 teams connected')).toBeVisible()
 
     // Tek etap: bir soru oynanır, etap kesinleştirilince oyun biter.
-    await control(host, 'Show question')
+    await showQuestion(host)
     await control(host, 'Start timer')
     await optionButton(p1, 'A').click()
     await expect(p1.getByText('Your answer is received and locked')).toBeVisible()
     await optionButton(p2, 'B').click()
     await expect(p2.getByText('Your answer is received and locked')).toBeVisible()
-    await control(host, 'Lock')
+    await control(host, 'Lock answers')
     await holdReveal(host)
     await expect(p1.getByText('+10 pts')).toBeVisible()
-    await control(host, 'End stage')
+    await control(host, 'More actions')
+    await host.getByRole('menuitem', { name: 'End stage' }).click()
     await expect(host.getByRole('heading', { name: 'Stage results' })).toBeVisible()
     await control(host, 'Finalize stage')
-    await control(host, 'Yes, continue')
+    await control(host, 'Finalize')
     await expect(p1.getByText('Competition complete')).toBeVisible()
 
     // Oyun bitti: PIN geçersiz (API ve katılım ekranı).

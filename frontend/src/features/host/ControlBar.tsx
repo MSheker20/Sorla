@@ -1,210 +1,394 @@
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useRef, useState, type JSX, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { liveKeys } from '@/api/queryKeys'
 import type { HostState } from '@/api/types'
+import { useIsWide } from '@/hooks/useIsWide'
+import { useCountdown } from '@/hooks/useLiveState'
 
-import { HoldButton } from './HoldButton'
+import { ConfirmDialog } from './ConfirmDialog'
+import { usePrimaryLabel, useSecondaryLabel } from './controlLabels'
+import { MenuButton, type MenuItem } from './MenuButton'
 import {
+  answerProgress,
   availableControls,
-  canAddTime,
-  canSetLocale,
-  localeOptions,
+  canEditAnswers,
+  CONTROL_KEYS,
+  formatClock,
   isInteractiveTarget,
   MAX_EXTENSION_SEC,
-  SHORTCUT_ADD_SECONDS,
+  ownsLetterKeys,
+  secondaryActions,
   shortcutFor,
+  stateKey,
   type ControlId,
-  type ControlSpec,
+  type SecondaryAction,
 } from './hostLogic'
 import type { HostRunner } from './useHostRunner'
-import { btnPrimary, btnSecondary } from './ui'
+import { btnPrimary, btnSecondary, kbdCls } from './ui'
 
-/** Ekranda görünen kısayol ipucu: yalnız o an çalışanlar. */
-function ShortcutHints({ state }: { state: HostState }): JSX.Element {
-  const { t } = useTranslation('host')
-  const items: { key: string; label: string }[] = []
-  const space = shortcutFor(state, ' ')
-  if (space !== null) items.push({ key: t('shortcuts.space'), label: t('shortcuts.space_desc') })
-  if (shortcutFor(state, 'l') !== null) items.push({ key: 'L', label: t('shortcuts.lock') })
-  if (shortcutFor(state, 'n') !== null) items.push({ key: 'N', label: t('shortcuts.next') })
-  if (shortcutFor(state, 's') !== null) items.push({ key: 'S', label: t('shortcuts.scoreboard') })
-  if (shortcutFor(state, 't') !== null) items.push({ key: 'T', label: t('shortcuts.add_time', { n: SHORTCUT_ADD_SECONDS }) })
-  if (state.session !== null && canSetLocale(state.session.status) && localeOptions(state).length > 1) {
-    items.push({ key: 'D', label: t('shortcuts.locale') })
-  }
-  items.push({ key: 'M', label: t('shortcuts.score') }, { key: 'Z', label: t('shortcuts.undo') })
-  return (
-    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted max-lg:hidden" data-testid="shortcut-hints">
-      <span className="font-semibold">{t('shortcuts.label')}:</span>
-      {items.map((i) => (
-        <span key={i.key}>
-          <kbd className="rounded-1 border-(length:--bw-1) border-line px-1 font-mono">{i.key}</kbd> {i.label}
-        </span>
-      ))}
-      <span>{t('shortcuts.none')}</span>
-    </p>
-  )
-}
-
-const ADD_TIME_STEPS = [10, 30, 60] as const
 const REOPEN_SECONDS = 30
+const HOLD_MS = 600
+/** Durum değişince birincil düğme bu kadar kilitli kalır: çift dokunuş bir sonraki adımı tetiklemesin. */
+const SETTLE_MS = 350
 
 interface ControlBarProps {
   state: HostState
+  receivedAt: number
   runner: HostRunner
   connected: boolean
   /** `finalize` için gereken eşitlik kararı; null = karar gerekmiyor. */
   tieSelection: string[] | null
   tieSlots: number | null
+  /** Kaydedilemeyen hızlı girişler; açmadan önce uyarılır. */
+  unsaved: number
 }
 
-/** Yalnızca geçerli duruma izinli geçiş düğmeleri (PC §4.3); diğerleri hiç çizilmez. */
-export function ControlBar({ state, runner, connected, tieSelection, tieSlots }: ControlBarProps): JSX.Element | null {
-  const { t } = useTranslation('host')
-  const [confirming, setConfirming] = useState<ControlId | null>(null)
-  const session = state.session
-  const busy = runner.pending !== null
-  const offline = !connected
-  const extension = state.question?.extension_seconds_used ?? 0
+type Confirm = 'skip' | 'finalize' | 'reveal'
 
-  const fire = (id: ControlId): void => {
+/** Sabit kumanda çubuğu: durum ve süre solda, ikincil eylemler ve hep aynı yerdeki tek birincil düğme sağda (DESIGN §5.2). */
+export function ControlBar({ state, receivedAt, runner, connected, tieSelection, tieSlots, unsaved }: ControlBarProps): JSX.Element | null {
+  const { t } = useTranslation('host')
+  const qc = useQueryClient()
+  const wide = useIsWide()
+  const primaryLabelOf = usePrimaryLabel()
+  const secondaryLabel = useSecondaryLabel()
+  const [confirming, setConfirming] = useState<Confirm | null>(null)
+  const [holding, setHolding] = useState(false)
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const swallowClick = useRef(false)
+
+  const session = state.session
+  const status = session?.status ?? ''
+  const step = `${status}:${state.question?.sq_id ?? ''}:${state.slide?.id ?? ''}`
+  const [seenStep, setSeenStep] = useState(step)
+  const [settling, setSettling] = useState(false)
+  if (seenStep !== step) {
+    setSeenStep(step)
+    setSettling(true)
+    setConfirming(null)
+  }
+  const cancelHold = useCallback((): void => {
+    if (holdTimer.current !== null) clearTimeout(holdTimer.current)
+    holdTimer.current = null
+    setHolding(false)
+  }, [])
+  useEffect(() => {
+    if (!settling) return undefined
+    const id = setTimeout(() => {
+      setSettling(false)
+    }, SETTLE_MS)
+    return () => {
+      clearTimeout(id)
+    }
+  }, [settling, step])
+  useEffect(() => cancelHold, [step, cancelHold])
+
+  const primary = availableControls(state).find((c) => c.primary)?.id
+  const progress = answerProgress(state)
+  const waiting = progress.total - progress.answered
+  const extension = state.question?.extension_seconds_used ?? 0
+  const tieIncomplete = primary === 'finalize' && tieSlots !== null && tieSelection?.length !== tieSlots
+  const busy = runner.pending !== null
+  const unavailable = !connected || tieIncomplete
+  const blocked = busy || settling || unavailable
+
+  const fire = (id: ControlId, params: Record<string, unknown> = {}): void => {
     if (session === null) return
     setConfirming(null)
-    const params: Record<string, unknown> = {}
     if (id === 'reopen') params.seconds = REOPEN_SECONDS
     if (id === 'finalize' && tieSlots !== null) params.tie_resolution = { advancing_team_ids: tieSelection ?? [] }
-    void runner.runAction(session.id, id, session.version, params)
+    void runner.runAction(session.id, id, session.version, params).then((ok) => {
+      if (ok && id === 'skip') showNextAfterSkip()
+    })
+  }
+  // Atlanan sorudan sonra puan tablosunda beklenmez. Sırada yalnız atlanan soru kaldıysa durulur (sunucu onu yeniden önerir).
+  const showNextAfterSkip = (): void => {
+    const next = qc.getQueryData<HostState>(liveKeys.host())
+    if (next?.session?.status !== 'scoreboard') return
+    const id = availableControls(next).find((c) => c.primary)?.id
+    const sameAgain = next.next_question?.game_question_id === state.question?.game_question_id
+    if (id === 'show_slide' || (id === 'show_question' && !sameAgain)) {
+      void runner.runAction(next.session.id, id, next.session.version)
+    }
+  }
+  const addTime = (seconds: number): void => {
+    if (session !== null && extension + seconds <= MAX_EXTENSION_SEC) {
+      void runner.runAction(session.id, 'add_time', session.version, { seconds })
+    }
+  }
+  const choose = (a: SecondaryAction): void => {
+    if (a.id === 'add_time') addTime(a.seconds ?? 0)
+    else if (a.id === 'skip' || a.id === 'finalize' || a.id === 'reveal') setConfirming(a.id)
+    else fire(a.id)
+  }
+  const activatePrimary = (): void => {
+    if (blocked || primary === undefined || primary === 'reveal') return
+    if (primary === 'finalize') setConfirming('finalize')
+    else fire(primary)
+  }
+  const startHold = (): void => {
+    if (blocked || primary !== 'reveal' || holdTimer.current !== null) return
+    setHolding(true)
+    holdTimer.current = setTimeout(() => {
+      cancelHold()
+      fire('reveal')
+    }, HOLD_MS)
   }
 
-  // Klavye kısayolları (DESIGN §5.2): odak input/button değilken; reveal/abort/skip/finalize kısayolsuz.
+  // Klavye: Boşluk birincil eylem (Cevabı aç'ta basılı tutulur), harfler ikincil eylemler (DESIGN §5.5).
   const onKey = (e: KeyboardEvent): void => {
-    if (session === null || busy || offline || confirming !== null) return
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || isInteractiveTarget(e.target)) return
-    const action = shortcutFor(state, e.key)
-    if (action === null) return
-    e.preventDefault()
-    if (action.kind === 'control') fire(action.id)
-    else if (extension + action.seconds <= MAX_EXTENSION_SEC) {
-      void runner.runAction(session.id, 'add_time', session.version, { seconds: action.seconds })
+    if (session === null || e.ctrlKey || e.metaKey || e.altKey || confirming !== null) return
+    if (e.key === ' ') {
+      if (isInteractiveTarget(e.target)) return
+      e.preventDefault()
+      if (e.repeat) return
+      if (primary === 'reveal') startHold()
+      else activatePrimary()
+      return
     }
+    if (e.repeat || ownsLetterKeys(e.target)) return
+    const action = shortcutFor(state, e.key)
+    if (action === null || action.kind === 'primary') return
+    e.preventDefault()
+    if (busy || !connected) return
+    if (action.kind === 'add_time') addTime(action.seconds)
+    else fire(action.id)
   }
-  const onKeyRef = useRef(onKey)
+  const handlers = useRef({ onKey, cancelHold })
   useEffect(() => {
-    onKeyRef.current = onKey
+    handlers.current = { onKey, cancelHold }
   })
   useEffect(() => {
-    const handler = (e: KeyboardEvent): void => {
-      onKeyRef.current(e)
+    const down = (e: KeyboardEvent): void => {
+      handlers.current.onKey(e)
     }
-    document.addEventListener('keydown', handler)
+    const up = (e: KeyboardEvent): void => {
+      if (e.key === ' ') handlers.current.cancelHold()
+    }
+    const blur = (): void => {
+      handlers.current.cancelHold()
+    }
+    document.addEventListener('keydown', down)
+    document.addEventListener('keyup', up)
+    window.addEventListener('blur', blur)
     return () => {
-      document.removeEventListener('keydown', handler)
+      document.removeEventListener('keydown', down)
+      document.removeEventListener('keyup', up)
+      window.removeEventListener('blur', blur)
     }
   }, [])
 
-  if (session === null) return null
+  if (session === null || primary === undefined) return null
 
-  const tieIncomplete = tieSlots !== null && tieSelection?.length !== tieSlots
-  const controls = availableControls(state).filter((c) => c.id !== 'abort')
+  const primaryLabel = primaryLabelOf(primary, status)
+  const keyOf = (a: SecondaryAction): string | undefined => (a.id === 'add_time' ? (a.seconds === 10 ? '+' : undefined) : CONTROL_KEYS[a.id])
+  const overLimit = (a: SecondaryAction): boolean => a.id === 'add_time' && extension + (a.seconds ?? 0) > MAX_EXTENSION_SEC
 
-  const reasonFor = (id: ControlId): string | undefined => {
-    if (offline) return t('reasons.offline')
-    if (id === 'finalize' && tieIncomplete) return t('reasons.tie_incomplete', { count: tieSlots })
-    return undefined
+  let hint = ''
+  if (!connected) hint = t('reasons.offline')
+  else if (tieIncomplete) hint = t('reasons.tie_incomplete', { count: tieSlots })
+  else if (unsaved > 0 && canEditAnswers(status)) hint = t('hint.unsaved', { count: unsaved })
+  else if (status === 'lobby') {
+    hint =
+      state.game.join_mode === 'open'
+        ? t('hint.joined', { count: state.teams.length })
+        : t('hint.connected', { count: state.teams.filter((tm) => tm.connected_devices > 0).length })
+  } else if (status === 'answering') hint = waiting > 0 ? t('hint.waiting', { count: waiting }) : t('hint.all_answered')
+  else if (status === 'stage_results') hint = primary === 'start_tiebreak' ? t('hint.tied', { count: state.results?.tie?.team_ids.length ?? 0 }) : t('hint.final')
+  else if (status === 'question_shown' || status === 'paused' || status === 'locked' || status === 'revealed' || status === 'scoreboard' || status === 'slide_shown') {
+    hint = t(`hint.${status}`)
   }
+  const hintWarn = !connected || tieIncomplete || (unsaved > 0 && canEditAnswers(status))
 
-  const render = (c: ControlSpec): JSX.Element => {
-    const reason = reasonFor(c.id)
-    const disabled = busy || reason !== undefined
-    // Telefonda birincil eylem tam genişlik, 64 px, en üstte (başparmak bölgesi).
-    const cls = c.primary ? `${btnPrimary} max-lg:order-first max-lg:min-h-16 max-lg:w-full` : btnSecondary
-    const label = t(`controls.${c.id}`)
-    if (c.id === 'reveal') {
-      return (
-        <HoldButton
-          key={c.id}
-          label={label}
-          hint={t('controls.hold_hint')}
-          className={cls}
-          disabled={disabled}
-          title={reason}
-          onComplete={() => {
-            fire('reveal')
-          }}
-        />
-      )
+  const secondary = secondaryActions(state)
+  const shown = secondary.filter((a) => a.prominent).slice(0, wide ? 2 : 1)
+  const menu: MenuItem[] = secondary
+    .filter((a) => !shown.includes(a) && !overLimit(a))
+    .map((a) => {
+      const shortcut = wide ? keyOf(a) : undefined
+      return {
+        id: `${a.id}${String(a.seconds ?? '')}`,
+        label: secondaryLabel(a),
+        ...(shortcut === undefined ? {} : { shortcut }),
+        onSelect: () => {
+          choose(a)
+        },
+      }
+    })
+
+  const onPrimaryKeyDown = (e: ReactKeyboardEvent): void => {
+    if (e.key !== ' ' && e.key !== 'Enter') return
+    // Basılı tutarken gelen tuş tekrarı, açılan yeni adımı tetiklemesin.
+    if (e.repeat || primary === 'reveal') e.preventDefault()
+    if (!e.repeat) {
+      swallowClick.current = primary === 'reveal'
+      startHold()
     }
-    const needsConfirm = c.id === 'skip' || c.id === 'finalize'
-    return (
-      <button
-        key={c.id}
-        type="button"
-        className={cls}
-        disabled={disabled}
-        title={reason}
-        aria-busy={runner.pending?.startsWith(`${c.id}@`) === true}
-        onClick={() => {
-          if (needsConfirm) setConfirming(c.id)
-          else fire(c.id)
-        }}
-      >
-        {label}
-      </button>
-    )
+  }
+  const onPrimaryKeyUp = (e: ReactKeyboardEvent): void => {
+    if (e.key !== ' ' && e.key !== 'Enter') return
+    if (swallowClick.current) e.preventDefault()
+    swallowClick.current = false
+    cancelHold()
   }
 
-  const confirmId = confirming !== null && controls.some((c) => c.id === confirming) ? confirming : null
+  const confirmTexts = {
+    skip: { title: t('confirm.skip_title'), body: t('confirm.skip_body'), yes: t('controls.skip') },
+    finalize: { title: t('confirm.finalize_title'), body: t('confirm.finalize_body'), yes: t('confirm.finalize_yes') },
+    reveal: {
+      title: t('confirm.reveal_title'),
+      body: waiting > 0 ? t('confirm.reveal_body', { count: waiting }) : t('confirm.reveal_body_all'),
+      yes: t('controls.reveal'),
+    },
+  }
 
   return (
-    <section aria-label={t('controls.label')} className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">{controls.map(render)}</div>
-      <ShortcutHints state={state} />
-      {canAddTime(session.status) && (
-        <div role="group" aria-label={t('controls.add_time')} className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-ink-muted">
-            {t('controls.extension', { used: extension, max: MAX_EXTENSION_SEC })}
+    <section
+      aria-label={t('controls.label')}
+      className="relative flex shrink-0 flex-col gap-2 border-t-(length:--bw-2) border-ink bg-paper-2 px-4 pt-3 pb-[max(var(--s-4),env(safe-area-inset-bottom))] lg:flex-row lg:items-center lg:gap-6 lg:px-5"
+    >
+      <div className="flex min-h-12 items-center gap-3 lg:contents">
+        <div className="whitespace-nowrap">
+          <h2 className="text-sm font-medium text-ink-muted">{t(`state.${stateKey(status)}`)}</h2>
+          <TimeLeft state={state} receivedAt={receivedAt} />
+        </div>
+        {canEditAnswers(status) && (
+          <div className="whitespace-nowrap lg:min-w-28" data-testid="answer-count">
+            <span className="block text-sm text-ink-muted">{t('status.answers')}</span>
+            <span className="font-mono text-xl leading-tight font-semibold lg:text-2xl">
+              {progress.answered}/{progress.total}
+            </span>
+          </div>
+        )}
+        {state.question?.tiebreak_team_ids != null && status !== 'stage_results' && (
+          <span className="rounded-1 border-(length:--bw-1) border-warn px-2 text-sm font-bold text-warn" data-testid="tiebreak-badge">
+            {t('state.tiebreak_badge')}
           </span>
-          {ADD_TIME_STEPS.map((sec) => (
-            <button
-              key={sec}
-              type="button"
-              className={btnSecondary}
-              disabled={busy || offline || extension + sec > MAX_EXTENSION_SEC}
-              title={extension + sec > MAX_EXTENSION_SEC ? t('reasons.extension_limit') : reasonFor('close')}
-              onClick={() => {
-                void runner.runAction(session.id, 'add_time', session.version, { seconds: sec })
-              }}
+        )}
+        {extension > 0 && (status === 'answering' || status === 'paused') && (
+          <span className="text-sm text-ink-muted max-lg:hidden">{t('controls.extension', { used: extension, max: MAX_EXTENSION_SEC })}</span>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          {shown.map((a) => {
+            const shortcut = keyOf(a)
+            return (
+              <button
+                key={`${a.id}${String(a.seconds ?? '')}`}
+                type="button"
+                className={`${btnSecondary} min-h-12 whitespace-nowrap lg:min-h-16`}
+                aria-keyshortcuts={shortcut}
+                disabled={busy || !connected || overLimit(a)}
+                title={overLimit(a) ? t('reasons.extension_limit') : undefined}
+                onClick={() => {
+                  choose(a)
+                }}
+              >
+                {secondaryLabel(a)}
+                {shortcut !== undefined && (
+                  <kbd aria-hidden="true" className={`${kbdCls} max-lg:hidden`}>
+                    {shortcut}
+                  </kbd>
+                )}
+              </button>
+            )
+          })}
+          {menu.length > 0 && (
+            <MenuButton
+              label={t('controls.more')}
+              className={`${btnSecondary} min-h-12 px-2 text-xl lg:min-h-16 lg:min-w-12`}
+              placement="right-0 bottom-full mb-2"
+              disabled={busy || !connected}
+              items={menu}
             >
-              +{sec} {t('controls.seconds_short')}
-            </button>
-          ))}
+              <span aria-hidden="true">⋯</span>
+            </MenuButton>
+          )}
         </div>
-      )}
-      {confirmId !== null && (
-        <div role="alertdialog" aria-label={t(`confirm.${confirmId === 'skip' ? 'skip' : 'finalize'}_title`)} className="flex flex-wrap items-center gap-3 rounded-1 border-(length:--bw-1) border-warn p-3">
-          <p className="min-w-0 flex-1 text-sm">{t(`confirm.${confirmId === 'skip' ? 'skip' : 'finalize'}_body`)}</p>
-          <button
-            type="button"
-            className={btnPrimary}
-            disabled={busy}
-            autoFocus
-            onClick={() => {
-              fire(confirmId)
-            }}
-          >
-            {t('confirm.yes')}
-          </button>
-          <button
-            type="button"
-            className={btnSecondary}
-            onClick={() => {
-              setConfirming(null)
-            }}
-          >
-            {t('confirm.cancel')}
-          </button>
-        </div>
+      </div>
+      <div className="relative lg:w-80 lg:shrink-0">
+        <button
+          type="button"
+          data-testid="primary-action"
+          aria-describedby="primary-hint"
+          aria-keyshortcuts="Space"
+          // Meşgulken `disabled` verilmez: odak ve düğmenin yeri korunur.
+          aria-disabled={busy || settling ? true : undefined}
+          aria-busy={busy}
+          disabled={unavailable}
+          data-holding={holding}
+          className={`${btnPrimary} peer relative min-h-16 w-full touch-manipulation overflow-hidden pt-1 pb-6 select-none`}
+          onPointerDown={() => {
+            swallowClick.current = primary === 'reveal'
+            startHold()
+          }}
+          onPointerUp={cancelHold}
+          onPointerLeave={cancelHold}
+          onPointerCancel={cancelHold}
+          onKeyDown={onPrimaryKeyDown}
+          onKeyUp={onPrimaryKeyUp}
+          onBlur={cancelHold}
+          onClick={(e) => {
+            // Basılı tutma bittiğinde gelen tıklama, aynı yerdeki yeni eylemi çalıştırmasın.
+            if (swallowClick.current && e.detail > 0) {
+              swallowClick.current = false
+              return
+            }
+            activatePrimary()
+          }}
+        >
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-0 left-0 bg-ink/40"
+            style={{ width: holding ? '100%' : '0%', transition: holding ? `width ${String(HOLD_MS)}ms linear` : 'none' }}
+          />
+          <span className="relative text-lg leading-tight font-extrabold">{primaryLabel}</span>
+        </button>
+        {/* Düğmenin dışında: erişilebilir ad yalnız eylemdir, ipucu açıklamadır (axe label-content-name-mismatch). */}
+        <span
+          id="primary-hint"
+          className={`pointer-events-none absolute inset-x-0 bottom-2 px-3 text-center text-sm leading-tight font-semibold text-on-accent transition-[translate] duration-(--dur-fast) ease-(--ease-out) peer-enabled:peer-active:translate-x-0.5 peer-enabled:peer-active:translate-y-0.5 peer-disabled:opacity-50 ${hintWarn ? 'underline decoration-2 underline-offset-2' : ''}`}
+        >
+          {hint}
+        </span>
+      </div>
+      {confirming !== null && (
+        <ConfirmDialog
+          {...confirmTexts[confirming]}
+          onClose={() => {
+            setConfirming(null)
+          }}
+          onYes={() => {
+            if (!busy && connected) fire(confirming)
+          }}
+        />
       )}
     </section>
+  )
+}
+
+/** Kalan süre ve üst kenardaki süre çizgisi ayrı yapraktır: 250 ms'lik geri sayım yalnız bunu yeniden çizer. */
+function TimeLeft({ state, receivedAt }: { state: HostState; receivedAt: number }): JSX.Element | null {
+  const { t } = useTranslation('host')
+  const session = state.session
+  const answering = session?.status === 'answering'
+  const remaining = session?.remaining_ms ?? null
+  const ticking = useCountdown(answering ? remaining : null, receivedAt)
+  const ms = answering ? ticking : remaining
+  if (ms === null) return null
+  const totalMs = ((state.question?.time_limit_sec ?? 0) + (state.question?.extension_seconds_used ?? 0)) * 1000
+  const low = answering && ms <= 5000
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className={`absolute top-0 left-0 h-[5px] ${low ? 'bg-warn' : 'bg-ink'}`}
+        style={{ width: `${String(totalMs > 0 ? Math.min(100, Math.max(0, (ms / totalMs) * 100)) : 0)}%` }}
+      />
+      <span role="timer" aria-label={t('status.time_left')} className={`font-mono text-xl leading-tight font-semibold lg:text-2xl ${low ? 'text-warn' : ''}`}>
+        {formatClock(ms)}
+      </span>
+    </>
   )
 }

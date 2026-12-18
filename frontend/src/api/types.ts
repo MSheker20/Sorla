@@ -364,7 +364,9 @@ export interface HostSlide {
 
 export interface HostNext {
   game_question_id: Uuid
+  type: QuestionKind
   text: LocalizedText
+  options: HostOption[]
   correct_option_id: Uuid | null
 }
 
@@ -416,6 +418,8 @@ export interface HostResults {
   ranking: HostRank[]
   tie: HostTie | null
   tiebreak: HostTiebreak | null
+  /** Açılmış sorular sorulma sırasıyla; payda `ranking` uzunluğu. */
+  questions: { text: LocalizedText; correct_count: number }[]
 }
 
 /** HostState.game: PIN ve katılım adresi yalnız açık girişte ve oyun açıkken gelir. */

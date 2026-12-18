@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-18 — Host ekranı yeniden yazıldı (2026.12.5)
+
+**Kararlar (kullanıcı):** onaylı prototip uygulanır; cevap girişi klavyeyle art arda; yansıtma ekranı başka cihaz için bağlantı/QR ile de açılır.
+**Yapılanlar:** Sabit kumanda çubuğu (tek birincil düğme hep aynı yerde, Boşluk her durumda birincil; "Cevabı aç" 0.6 sn basılı), hızlı cevap tablosu (`TeamPane`, `useAnswerWriter`: grup başına sıra, aynı `request_id` ile yeniden deneme), grup penceresi, "Düzelt ve ayarlar" çekmecesi, etap özeti, `DisplayDialog`. Sunucu: `HostState.results.questions` (soru başına doğru sayısı) ve `next_question.type/options` (yalnız host). Eski `S T D Z F R X` ve rakamla grup seçme kısayolları kalktı.
+**Kararlar (teknik):** Birincil düğmenin ipucu düğmenin dışında durur; erişilebilir ad yalnız eylemdir (axe `label-content-name-mismatch`). Durum değişince düğme 350 ms kilitli kalır.
+**Doğrulama:** `go test`, tsc, eslint, Vitest, Playwright (axe ve yalnız klavyeyle tam akış dahil); gerçek sunucuda 14 grupla 1366×768, 390×844 ve 360×640.
+**Açık konular:** gerçek telefonda ve gerçek projeksiyonda denenmedi.
+
 ## 2026-12-18 — Excel şablonu, tek sonuç dosyası ve quiz yedeği (2026.12.4)
 
 **Kararlar (kullanıcı):** soru yükleme Excel, CSV kabul edilmeye devam eder; dil başına bir sayfa, `No` ile eşleşir; sonuçlar dört sayfalı tek dosya; quiz yedeği (.zip) indirilir ve geri yüklenir.

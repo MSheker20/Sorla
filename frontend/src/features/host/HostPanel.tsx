@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useCallback, useEffect, useState, type JSX } from 'react'
+import { useCallback, useEffect, useState, type JSX, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 
@@ -9,20 +9,23 @@ import type { HostState } from '@/api/types'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { LiveAnnouncer } from '@/components/LiveAnnouncer'
 import { ShortcutHelp } from '@/components/ShortcutHelp'
+import { Wordmark } from '@/components/Wordmark'
 import { useHostState } from '@/hooks/useLiveState'
+import { errorText } from '@/lib/errorText'
 
 import { useHostAnnouncement } from './announce'
 import { ControllerList } from './Controllers'
-import { errorText } from '@/lib/errorText'
+import { DisplayDialog } from './DisplayDialog'
 import { getHostGame, hostKeys } from './hostApi'
-import { hasLiveSession, isInteractiveTarget, isTerminalStatus, resolveTitle } from './hostLogic'
-import { DisplayFallback } from './OpenDisplay'
+import { hasLiveSession, isTerminalStatus, ownsLetterKeys, resolveTitle } from './hostLogic'
 import { PairDialog } from './PairDialog'
 import { SessionView } from './SessionView'
 import { StageStart } from './StageStart'
+import { useCurrentShortcuts } from './useCurrentShortcuts'
 import { useHostRunner } from './useHostRunner'
-import { useOpenDisplay } from './useOpenDisplay'
-import { btnSecondary } from './ui'
+import { btnSecondary, kbdCls } from './ui'
+
+const TOAST_MS = 5000
 
 /** Oturum açıkken host paneli: durum canlı çekilir (SSE `changed` → yeniden çek). */
 export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
@@ -31,34 +34,55 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
   const live = useHostState()
   const runner = useHostRunner()
   const game = useQuery({ queryKey: hostKeys.game(), queryFn: ({ signal }) => getHostGame(signal), retry: false })
-  const display = useOpenDisplay()
-  const [dialog, setDialog] = useState<'pair' | 'controllers' | null>(null)
-  const [pairedNote, setPairedNote] = useState(false)
+  const [dialog, setDialog] = useState<'pair' | 'controllers' | 'display' | null>(null)
+  const [panelOpen, setPanelOpen] = useState(false)
+  const [message, setMessage] = useState<{ text: string; undo: (() => void) | null } | null>(null)
   const state = live.data
   const locales = [i18n.language, 'tr', 'en']
   const title = game.data ? resolveTitle(game.data.game.title, locales) : ''
   const session = state?.session ?? null
+  const status = session?.status
   const live_ = hasLiveSession(state)
   const hasAdmin = getToken('admin') !== null
   const others = state?.host_devices.filter((d) => !d.is_self) ?? []
+  const shortcuts = useCurrentShortcuts(state)
 
-  const openDisplay = display.open
-  // Kısayollar: W ekranı aç, Q telefonu bağla, Alt+S stüdyoya dön (DESIGN §5.5). Alan/diyalog odaktayken çalışmaz.
+  // Yeni soru ve cevap girişi başlarken çekmece kapanır; grupların üstünü örtmesin.
+  const [seenStatus, setSeenStatus] = useState(status)
+  if (seenStatus !== status) {
+    setSeenStatus(status)
+    if (status === 'question_shown' || status === 'answering') setPanelOpen(false)
+  }
+
+  const notify = useCallback((text: string, undo?: () => void) => {
+    setMessage({ text, undo: undo ?? null })
+  }, [])
+  const closeDialog = useCallback(() => {
+    setDialog(null)
+  }, [])
+
+  // Kısayollar: W yansıtma ekranı, Q telefonu bağla, M düzelt paneli, Alt+S stüdyoya dön (DESIGN §5.5).
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.repeat || e.ctrlKey || e.metaKey || isInteractiveTarget(e.target)) return
+      if (e.key === 'Escape') {
+        setPanelOpen(false)
+        return
+      }
+      if (e.repeat || e.ctrlKey || e.metaKey || ownsLetterKeys(e.target)) return
+      const key = e.key.toLowerCase()
       if (e.altKey && e.code === 'KeyS' && hasAdmin) {
         e.preventDefault()
         void navigate('/studio')
       } else if (e.altKey) return
-      else if (e.code === 'KeyW') openDisplay()
-      else if (e.code === 'KeyQ') setDialog('pair')
+      else if (key === 'w') setDialog('display')
+      else if (key === 'q') setDialog('pair')
+      else if (key === 'm' && live_) setPanelOpen((v) => !v)
     }
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
     }
-  }, [openDisplay, hasAdmin, navigate])
+  }, [hasAdmin, live_, navigate])
 
   // Çakışma notu 3 sn görünür (DESIGN §5.2); hata notu elle kapatılır.
   const notice = runner.notice
@@ -71,32 +95,98 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
     }
   }, [notice, dismiss])
   useEffect(() => {
-    if (!pairedNote) return undefined
+    if (message === null) return undefined
     const id = setTimeout(() => {
-      setPairedNote(false)
-    }, 4000)
+      setMessage(null)
+    }, TOAST_MS)
     return () => {
       clearTimeout(id)
     }
-  }, [pairedNote])
+  }, [message])
   const onPaired = useCallback(() => {
     setDialog(null)
-    setPairedNote(true)
-  }, [])
+    notify(t('pair.paired'))
+  }, [notify, t])
+  const onDisplayConnected = useCallback(() => {
+    setDialog(null)
+    notify(t('display.now_connected'))
+  }, [notify, t])
+
+  // Fareyle/dokunarak basılan düğme odağı tutmaz: Boşluk hep kumanda çubuğunun birincil eylemidir (klavye odağı değişmez).
+  const releasePointerFocus = (e: MouseEvent): void => {
+    if (e.detail === 0 || !(e.target instanceof Element)) return
+    const button = e.target.closest('button')
+    if (button !== null && button.closest('[role="dialog"], [role="menu"]') === null) button.blur()
+  }
+
+  let noticeText = ''
+  if (notice?.kind === 'conflict') {
+    if (!notice.already) noticeText = t('notice.changed')
+    else noticeText = notice.by !== null ? t('notice.already_by', { by: notice.by }) : t('notice.already')
+  } else if (notice?.kind === 'error') noticeText = errorText(i18n, notice.code)
+  const isError = notice?.kind === 'error'
+  const toastText = noticeText !== '' ? noticeText : (message?.text ?? '')
+  const undo = noticeText === '' ? (message?.undo ?? null) : null
+  const toast: ReactNode = toastText !== '' && (
+    <div
+      role={isError ? 'alert' : 'status'}
+      data-testid="host-toast"
+      className={`absolute z-(--z-toast) flex items-center gap-4 rounded-1 px-4 py-2 font-semibold shadow-(--shadow-stamp) max-lg:inset-x-4 max-lg:top-2 lg:bottom-4 lg:left-5 lg:max-w-xl ${isError ? 'bg-bad text-on-status' : 'bg-ink text-paper'}`}
+    >
+      <span className="min-w-0 flex-1 py-1">{toastText}</span>
+      {undo !== null && (
+        <button
+          type="button"
+          className="min-h-11 shrink-0 font-bold underline underline-offset-2"
+          onClick={() => {
+            undo()
+            setMessage(null)
+          }}
+        >
+          {t('entry.undo')}
+        </button>
+      )}
+      {isError && (
+        <button type="button" className="min-h-11 shrink-0 font-bold underline underline-offset-2" onClick={dismiss}>
+          {t('notice.dismiss')}
+        </button>
+      )}
+    </div>
+  )
+
+  const links = (
+    <section aria-label={t('links.label')} className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
+      {state !== undefined && (
+        <button
+          type="button"
+          className={btnSecondary}
+          onClick={() => {
+            setDialog('controllers')
+          }}
+        >
+          {t('indicators.controllers', { count: others.length })}
+        </button>
+      )}
+      {hasAdmin && (
+        <Link to="/studio" className={btnSecondary} aria-keyshortcuts="Alt+S">
+          {t('studio_back')}
+        </Link>
+      )}
+      <button
+        type="button"
+        className={btnSecondary}
+        onClick={() => {
+          void hostLogout()
+        }}
+      >
+        {t('logout')}
+      </button>
+      <LanguageSwitch />
+    </section>
+  )
 
   let body: JSX.Element
-  if (state === undefined) {
-    body =
-      live.error !== null ? (
-        <p role="alert" className="text-bad">
-          {errorText(i18n, isApiError(live.error) ? live.error.code : 'unknown')}
-        </p>
-      ) : (
-        <p role="status" className="text-ink-muted">
-          {t('status.loading')}
-        </p>
-      )
-  } else if (live_) {
+  if (live_ && state !== undefined) {
     body = (
       <SessionView
         key={session?.id ?? ''}
@@ -105,133 +195,113 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
         locales={locales}
         runner={runner}
         connected={live.connected}
+        notify={notify}
+        panelOpen={panelOpen}
+        onPanel={setPanelOpen}
+        toast={toast}
+        links={links}
       />
     )
   } else {
     const last = session !== null && isTerminalStatus(session.status) ? session.status : null
-    body = <StageStart runner={runner} connected={live.connected} locales={locales} lastStatus={last} />
+    body = (
+      <main id="host-main" tabIndex={-1} className="relative min-h-0 flex-1 overflow-y-auto focus:outline-none">
+        <div className="mx-auto flex max-w-3xl flex-col gap-6 p-5">
+          {state !== undefined && <StageStart runner={runner} connected={live.connected} locales={locales} lastStatus={last} />}
+          {state === undefined && live.error !== null && (
+            <p role="alert" className="text-bad">
+              {errorText(i18n, isApiError(live.error) ? live.error.code : 'unknown')}
+            </p>
+          )}
+          {state === undefined && live.error === null && (
+            <p role="status" className="text-ink-muted">
+              {t('status.loading')}
+            </p>
+          )}
+          {links}
+        </div>
+        {toast}
+      </main>
+    )
   }
 
-  let noticeText = ''
-  if (notice?.kind === 'conflict') {
-    if (!notice.already) noticeText = t('notice.changed')
-    else noticeText = notice.by !== null ? t('notice.already_by', { by: notice.by }) : t('notice.already')
-  } else if (notice?.kind === 'error') noticeText = errorText(i18n, notice.code)
+  let place = ''
+  if (live_ && status === 'lobby') place = t('state.lobby')
+  else if (live_ && status === 'stage_results') place = t('state.stage_results')
+  else if (live_ && state?.question !== undefined) {
+    place =
+      state.question.tiebreak_team_ids != null
+        ? t('question.tiebreak')
+        : t('question.ordinal', { n: state.question.ordinal, total: state.question.total })
+  }
+  const displayOn = state?.display_connected === true
 
   return (
-    <div className="min-h-dvh bg-paper text-ink" data-game-id={gameId}>
+    <div className="flex h-dvh flex-col overflow-hidden bg-paper text-ink" data-game-id={gameId} onClick={releasePointerFocus}>
       <HostAnnouncer state={state} receivedAt={live.receivedAt} />
-      <ShortcutHelp context="host" />
       <a
         href="#host-main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-(--z-overlay) focus:bg-paper focus:p-3"
       >
         {t('skip_to_main')}
       </a>
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-5 py-3">
-        <span className="font-mono text-sm font-bold">Sorla</span>
-        <h1 className="min-w-0 flex-1 basis-40 truncate text-lg font-bold">{title !== '' ? title : t('title')}</h1>
-        {live_ && state?.question !== undefined && (
-          <span className="font-mono text-sm text-ink-muted">
-            {state.question.tiebreak_team_ids != null
-              ? t('question.tiebreak')
-              : t('question.ordinal', { n: state.question.ordinal, total: state.question.total })}
-          </span>
-        )}
+      <header className="flex shrink-0 items-center gap-3 border-b-(length:--bw-2) border-line px-4 py-2 lg:px-5">
+        <Wordmark className="text-md" />
+        <h1 className="min-w-0 truncate text-md font-bold max-lg:sr-only">{title !== '' ? title : t('title')}</h1>
+        <span className="flex-1 font-mono text-[0.9375rem] font-semibold whitespace-nowrap">{place}</span>
+        <span role="status" className={live.connected ? 'sr-only' : 'text-sm font-bold text-warn'} data-connected={live.connected}>
+          {live.connected ? t('connection.online') : t('connection.reconnecting')}
+        </span>
         {state !== undefined && (
-          <>
-            <span
-              data-testid="display-chip"
-              className={`font-mono text-sm ${state.display_connected ? '' : 'rounded-1 border-(length:--bw-1) border-warn px-2 text-warn'}`}
-            >
-              {state.display_connected ? t('indicators.display_on') : t('indicators.display_off')}
-            </span>
-            <button type="button" className={`${btnSecondary} font-mono`} onClick={() => {
-                setDialog('controllers')
-              }}>
-              {t('indicators.controllers', { count: others.length })}
-            </button>
-          </>
+          <button
+            type="button"
+            data-testid="display-chip"
+            className={`${btnSecondary} whitespace-nowrap ${displayOn ? 'border-ok text-ok' : 'border-warn text-warn'}`}
+            aria-haspopup="dialog"
+            aria-keyshortcuts="W"
+            onClick={() => {
+              setDialog('display')
+            }}
+          >
+            {t(displayOn ? 'indicators.display_on' : 'display.open')}
+            <kbd aria-hidden="true" className={`${kbdCls} max-lg:hidden`}>
+              W
+            </kbd>
+          </button>
         )}
         <button
           type="button"
-          className={`${btnSecondary} max-lg:hidden`}
-          aria-keyshortcuts="W"
-          disabled={display.pending}
-          onClick={display.open}
-        >
-          {t('display.open')} <kbd className="font-mono text-xs">W</kbd>
-        </button>
-        <button
-          type="button"
-          className={`${btnSecondary} max-lg:hidden`}
+          className={`${btnSecondary} whitespace-nowrap max-lg:hidden`}
+          aria-haspopup="dialog"
           aria-keyshortcuts="Q"
           onClick={() => {
             setDialog('pair')
           }}
         >
-          {t('pair.open')} <kbd className="font-mono text-xs">Q</kbd>
+          {t('pair.open')}
         </button>
-        <span role="status" className="font-mono text-sm" data-connected={live.connected}>
-          {live.connected ? t('connection.online') : t('connection.reconnecting')}
-        </span>
-        {hasAdmin && (
-          <Link to="/studio" className={btnSecondary} aria-keyshortcuts="Alt+S">
-            {t('studio_back')}
-          </Link>
-        )}
-        <button
-          type="button"
-          className={btnSecondary}
-          onClick={() => {
-            void hostLogout()
-          }}
-        >
-          {t('logout')}
-        </button>
-        <DisplayFallback blocked={display.blocked} error={display.error} onDismiss={display.dismiss} />
-      </header>
-      <main id="host-main" tabIndex={-1} className="mx-auto flex max-w-[90rem] flex-col gap-4 p-5">
-        {(noticeText !== '' || pairedNote) && (
-          <div
-            role={notice?.kind === 'error' ? 'alert' : 'status'}
-            aria-live={notice?.kind === 'error' ? 'assertive' : 'polite'}
-            className={`flex items-center gap-3 rounded-1 border-(length:--bw-2) p-3 font-semibold ${notice?.kind === 'error' ? 'border-bad' : 'border-ink'}`}
+        {live_ && (
+          <button
+            type="button"
+            className={`${btnSecondary} whitespace-nowrap max-lg:hidden`}
+            aria-expanded={panelOpen}
+            aria-keyshortcuts="M"
+            onClick={() => {
+              setPanelOpen((v) => !v)
+            }}
           >
-            <span className="min-w-0 flex-1">{noticeText !== '' ? noticeText : t('pair.paired')}</span>
-            {notice?.kind === 'error' && (
-              <button type="button" className={btnSecondary} onClick={runner.dismiss}>
-                {t('notice.dismiss')}
-              </button>
-            )}
-          </div>
+            {t('panel.title')}
+            <kbd aria-hidden="true" className={kbdCls}>
+              M
+            </kbd>
+          </button>
         )}
-        {body}
-        {session?.last_transition != null && live_ && (
-          <p className="font-mono text-sm text-ink-muted">
-            {t('log.last', { action: session.last_transition.action, actor: session.last_transition.actor_type ?? '' })}
-          </p>
-        )}
-        <div className="self-start">
-          <LanguageSwitch />
-        </div>
-      </main>
-      {dialog === 'pair' && (
-        <PairDialog
-          otherDevices={others.length}
-          onClose={() => {
-            setDialog(null)
-          }}
-          onPaired={onPaired}
-        />
-      )}
-      {dialog === 'controllers' && (
-        <ControllerList
-          onClose={() => {
-            setDialog(null)
-          }}
-        />
-      )}
+        <ShortcutHelp context="host" current={shortcuts} triggerClassName={`${btnSecondary} max-lg:hidden`} />
+      </header>
+      {body}
+      {dialog === 'pair' && <PairDialog otherDevices={others.length} onClose={closeDialog} onPaired={onPaired} />}
+      {dialog === 'controllers' && <ControllerList onClose={closeDialog} />}
+      {dialog === 'display' && <DisplayDialog onClose={closeDialog} onConnected={onDisplayConnected} />}
     </div>
   )
 }

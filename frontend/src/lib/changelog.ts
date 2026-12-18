@@ -17,6 +17,33 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.5',
+    codename: 'Cetvel',
+    date: '2026-12-18',
+    items: {
+      tr: [
+        'Sunucu ekranı yenilendi: süre, cevap sayısı ve sıradaki adımın düğmesi altta hep aynı yerde durur; Boşluk tuşu her zaman o düğmeye basar.',
+        'Hızlı cevap girişi: grupların sözlü cevabını A–F tuşlarıyla art arda yazın; ekran sıradaki gruba kendiliğinden geçer. Değer tahmininde sayıyı yazıp Enter’a basın.',
+        'Yanlış girilen cevap tek dokunuşla düzeltilir ve “Geri al” ile eski haline döner. Bağlantı koparsa girilen cevap kaybolmaz, yeniden denenir.',
+        'Yansıtma ekranı başka bir cihazda da açılabilir: “Ekranı aç” penceresinden bağlantı ya da QR oluşturun.',
+        'Puan verme, cevap anahtarı ve oyun ayarları “Düzelt ve ayarlar” panelinde toplandı; grup adına dokununca o grubun işlemleri açılır.',
+        'Etap sonunda özet: birinci grup ve her soruyu kaç grubun doğru bildiği.',
+        'Telefondan yönetirken doğru sekme kendiliğinden öne gelir.',
+        'Sunucu kısayolları sadeleşti: rakamla grup seçme ile S, T, D, Z, F, R ve X tuşları kalktı. “?” yalnız o an çalışan tuşları gösterir.',
+      ],
+      en: [
+        'Redesigned host screen: the timer, answer count and the button for the next step always stay in the same place at the bottom, and Space always presses that button.',
+        'Fast answer entry: type spoken answers one after another with the A–F keys; the screen moves to the next team by itself. For estimates, type the number and press Enter.',
+        'Fix a wrongly entered answer with one tap, or bring the old one back with “Undo”. If the connection drops, the entered answer is kept and can be retried.',
+        'The projection display can be opened on another device too: create a link or QR code from “Open display”.',
+        'Points, answer key and game settings are now together in “Fix and settings”; tap a team name for that team’s actions.',
+        'A summary at the end of each stage: the winning team and how many teams got each question right.',
+        'When hosting from a phone, the right tab comes forward by itself.',
+        'Simpler host shortcuts: selecting teams with number keys and the S, T, D, Z, F, R and X keys are gone. “?” shows only the keys that work right now.',
+      ],
+    },
+  },
+  {
     version: '2026.12.4',
     codename: 'Cetvel',
     date: '2026-12-18',

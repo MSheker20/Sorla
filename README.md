@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>2026.12.1 “Tebeşir” · Beta</b><br>
+  <b>2026.12.5 “Cetvel” · Beta</b><br>
   <a href="https://sorla.msheker.dev">sorla.msheker.dev</a> ·
   <a href="docs/PROJECT_CONTEXT.md">Şartname</a> ·
   <a href="docs/DESIGN.md">Tasarım</a> ·
@@ -20,13 +20,13 @@
 
 ---
 
-Sorla, okulların, kulüplerin ve toplulukların canlı sunduğu çok gruplu, çoktan seçmeli bir bilgi yarışması platformudur. Dört ekran birlikte çalışır:
+Sorla, okulların, kulüplerin ve toplulukların canlı sunduğu çok gruplu bir bilgi yarışması platformudur (çoktan seçmeli, doğru/yanlış ve değer tahmini). Dört ekran birlikte çalışır:
 
 | Ekran | Kim kullanır | Ne yapar |
 |---|---|---|
 | **Stüdyo** | Yarışmayı hazırlayan | Quiz, soru, hazır grup, tema ve medya yönetimi; oyun açma |
 | **Display** | Salondaki projeksiyon | Soru, süre, cevap dağılımı ve puan durumu; sesler yalnız burada çalar |
-| **Host** | Sunucu (PC ve/veya telefon) | Akışı yönetir: soruyu göster, süreyi başlat, kilitle, cevabı aç, puan düzelt |
+| **Host** | Sunucu (PC ve/veya telefon) | Akışı tek düğmeyle (Boşluk) yönetir; sözlü cevapları klavyeden hızlıca girer, puan düzeltir |
 | **Play** | Her grubun telefonu | Yalnız renkli harf düğmeleri (A/B/C/D…); soru metni telefona hiç gitmez |
 
 ## Ekran görüntüleri
@@ -78,7 +78,7 @@ Sorla, okulların, kulüplerin ve toplulukların canlı sunduğu çok gruplu, ç
     <td colspan="3"><img src="docs/screenshots/09-host-panel.png" alt="Host paneli (masaüstü)"></td>
   </tr>
   <tr>
-    <td colspan="3" align="center">Host paneli: canlı cevap sayıları, kısayollar, gruplar ve puan olayları</td>
+    <td colspan="3" align="center">Host paneli: soru ve canlı cevap sayıları, gruplar, altta sabit kumanda çubuğu</td>
   </tr>
   <tr>
     <td width="33%"><img src="docs/screenshots/12-host-phone.png" alt="Host (telefon)"></td>
@@ -95,10 +95,12 @@ Sorla, okulların, kulüplerin ve toplulukların canlı sunduğu çok gruplu, ç
 ## Öne çıkanlar
 
 - **Quiz ≠ oyun.** Quiz içeriktir ve her zaman düzenlenir; her "Oyna" yeni bir oyun açar ve soruları anlık kopya olarak dondurur. Sonuçlar oyuna aittir.
-- **İki katılım modu.** *Açık giriş* (oyun PIN'i/QR + grup adı) ya da *hazır gruplar* (grup kartı kodu/QR). Hazır gruplarda çok etaplı eleme kurulabilir: her etaptan ilk X grup ilerler, puan taşınabilir. 2–20 grup.
+- **İki katılım modu.** *Açık giriş* (oyun PIN'i/QR + grup adı) ya da *hazır gruplar* (grup kartı kodu/QR). Hazır gruplarda çok etaplı eleme kurulabilir: her etaptan ilk X grup ilerler, puan taşınabilir. Açık girişte 100, hazır gruplarda 40 gruba kadar.
 - **Cevap sızıntısı yok.** Doğru cevap, sunucu "cevabı aç" diyene kadar play ve display istemcilerine hiçbir yanıtta, SSE olayında ya da logda gitmez. Play hiçbir durumda soru metni ve medyası almaz. Bu, arayüzde gizleyerek değil sunucuda yapılır ve entegrasyon testleriyle korunur.
 - **Süre sunucunun.** Geri sayım ve cevap penceresi sunucu zaman damgalarıyla belirlenir; geç gelen cevap reddedilir (küçük bir tolerans dışında).
 - **Çift kumanda.** Sunucu PC'den ve telefondan aynı anda yönetebilir; çakışmalar sürüm numarasıyla çözülür. Telefon, host ekranındaki tek kullanımlık QR ile eşleşir.
+- **Hızlı cevap girişi.** Sözlü yarışmada sunucu cevapları A–F tuşlarıyla art arda yazar; ekran sıradaki gruba kendiliğinden geçer.
+- **Excel ve yedek.** Sorular ve hazır gruplar Excel şablonuyla eklenir, sonuçlar tek Excel dosyasında iner; quiz medyasıyla birlikte .zip olarak yedeklenir.
 - **Zengin içerik.** Sorulara görsel, video ve ses; şıklara ses eklenebilir. Soru aralarına ara slaytlar konur, stüdyoda canlı önizleme vardır.
 - **Temalar ve ses paketleri.** Renk, logo ve ses paketi (ör. Gerilim, Kalem) quiz başına seçilir.
 - **Değişmez puan kaydı.** Puan düzeltme ve geri alma yeni olay ekler; satır silinmez.

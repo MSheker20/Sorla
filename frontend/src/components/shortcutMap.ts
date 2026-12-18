@@ -38,10 +38,10 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     id: 'host',
     rows: [
       { keys: ['@space'], id: 'host_primary' },
-      { keys: ['T', 'P', '+', 'L', 'O', 'S', 'N', 'X', 'E', 'G', 'F', 'D', 'M', 'Z'], id: 'host_actions' },
-      { keys: ['R'], id: 'host_reveal' },
-      { keys: ['1–9', '0', 'A–F'], id: 'host_team_answer' },
+      { keys: ['P', 'L', '+', 'O', 'N', 'E', 'G'], id: 'host_actions' },
+      { keys: ['A–F', '↑', '↓'], id: 'host_team_answer' },
       { keys: ['Delete'], id: 'host_delete_answer' },
+      { keys: ['M'], id: 'host_panel' },
       { keys: ['W'], id: 'host_open_display' },
       { keys: ['Q'], id: 'host_pair' },
       { keys: ['Alt+S'], id: 'host_studio' },

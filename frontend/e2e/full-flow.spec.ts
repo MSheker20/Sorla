@@ -1,21 +1,21 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 import { E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } from './env.ts'
-import { control, holdReveal, joinWithCode, newScreen, optionButton, questionsCsv, sessionToken, uniq, API, adminToken, bearer } from './helpers.ts'
+import { control, holdReveal, joinWithCode, newScreen, optionButton, questionsCsv, sessionToken, showQuestion, uniq, API, adminToken, bearer } from './helpers.ts'
 
 // ROADMAP Faz 4.5 kabul: tek yönetici sıfırdan quiz kurar, CSV ile 20 soru yükler, 4 hazır grup ve
 // 2 etaplı plan (ilk 2 grup finale) ile oyunu açar ve baştan sona oynatır.
 
 async function questionRound(host: Page, players: { page: Page; letter: string }[]): Promise<void> {
-  await control(host, 'Show question')
-  await expect(host.getByRole('heading', { name: 'Question ready' })).toBeVisible()
+  await showQuestion(host)
+  await expect(host.getByRole('heading', { name: 'Question on screen' })).toBeVisible()
   await control(host, 'Start timer')
   await expect(host.getByRole('heading', { name: 'Timer running' })).toBeVisible()
   for (const p of players) {
     await optionButton(p.page, p.letter).click()
     await expect(p.page.getByText('Your answer is received and locked')).toBeVisible()
   }
-  await control(host, 'Lock')
+  await control(host, 'Lock answers')
   await expect(host.getByRole('heading', { name: 'Locked' })).toBeVisible()
   await holdReveal(host)
 }
@@ -121,13 +121,13 @@ test('hazır gruplar: stüdyoda kurulum, 2 etaplı plan, baştan sona oyun', asy
         await expect(p1.getByText('+10 pts')).toBeVisible()
         await expect(p3.getByText('✕ Wrong')).toBeVisible()
       }
-      await control(host, 'Scoreboard')
-      if (q < 3) await expect(host.getByRole('button', { name: 'Show question', exact: true })).toBeVisible()
+      await control(host, 'Show scoreboard')
+      if (q < 3) await expect(host.getByRole('button', { name: 'Show next question', exact: true })).toBeVisible()
     }
     await control(host, 'End stage')
     await expect(host.getByRole('heading', { name: 'Stage results' })).toBeVisible()
     await control(host, 'Finalize stage')
-    await control(host, 'Yes, continue')
+    await control(host, 'Finalize')
     await expect(host.getByRole('listitem').filter({ hasText: 'Qualifier' })).toContainText('Completed')
 
     // 7) Final etabı: yalnız ilk iki grup oynar (3 ve 4 elendi). İki soru.
@@ -138,13 +138,13 @@ test('hazır gruplar: stüdyoda kurulum, 2 etaplı plan, baştan sona oyun', asy
         { page: p1, letter: 'A' },
         { page: p2, letter: 'B' },
       ])
-      await control(host, 'Scoreboard')
-      if (q < 2) await expect(host.getByRole('button', { name: 'Show question', exact: true })).toBeVisible()
+      await control(host, 'Show scoreboard')
+      if (q < 2) await expect(host.getByRole('button', { name: 'Show next question', exact: true })).toBeVisible()
     }
     await control(host, 'End stage')
     await expect(host.getByRole('heading', { name: 'Stage results' })).toBeVisible()
     await control(host, 'Finalize stage')
-    await control(host, 'Yes, continue')
+    await control(host, 'Finalize')
     await expect(host.getByRole('listitem').filter({ hasText: 'Final' })).toContainText('Completed')
     await expect(p1.getByText('Competition complete')).toBeVisible()
 

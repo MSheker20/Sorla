@@ -22,7 +22,6 @@ vi.mock('@/api/client', async (importOriginal) => {
     getHostState: vi.fn(),
     getHostScoreEvents: vi.fn(),
     hostAction: vi.fn(),
-    hostSubmitAnswer: vi.fn(),
   }
 })
 vi.mock('./hostApi', async (importOriginal) => {
@@ -31,6 +30,8 @@ vi.mock('./hostApi', async (importOriginal) => {
     ...actual,
     getHostGame: vi.fn(),
     createDisplayTicket: vi.fn(),
+    listDisplaySessions: vi.fn(),
+    revokeDisplaySession: vi.fn(),
     hostRemoveTeam: vi.fn(),
     hostContinueFromAdmin: vi.fn(),
   }
@@ -72,6 +73,7 @@ beforeEach(() => {
   clearSession('host')
   api.getHostScoreEvents.mockResolvedValue([])
   hostApi.getHostGame.mockResolvedValue(makeGameOverview())
+  hostApi.listDisplaySessions.mockResolvedValue([])
 })
 afterEach(() => {
   clearSession('host')
@@ -102,7 +104,7 @@ describe('yetki', () => {
     renderHost()
     await user.click(await screen.findByRole('button', { name: 'Stüdyodan devam et' }))
     expect(hostApi.hostContinueFromAdmin).toHaveBeenCalledWith(GAME_ID)
-    expect(await screen.findByRole('button', { name: 'Soruyu göster' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'İlk soruyu göster' })).toBeInTheDocument()
     expect(getToken('host')).toBe('shk_new')
     clearSession('admin')
   })
@@ -119,7 +121,8 @@ describe('Ekranı aç', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window)
     hostApi.createDisplayTicket.mockResolvedValue(ticket)
     renderHost()
-    await user.click(await screen.findByRole('button', { name: /Ekranı aç/ }))
+    await user.click(await screen.findByTestId('display-chip'))
+    await user.click(await screen.findByRole('button', { name: 'Bu bilgisayarda aç' }))
     expect(open).toHaveBeenCalledWith('about:blank', 'sorla-display')
     await waitFor(() => {
       expect(popup.location.replace).toHaveBeenCalledWith(url)
@@ -137,13 +140,36 @@ describe('Ekranı aç', () => {
     vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(writeText)
     hostApi.createDisplayTicket.mockResolvedValue(ticket)
     renderHost()
-    await user.click(await screen.findByRole('button', { name: /Ekranı aç/ }))
-    expect(await screen.findByText(/Açılır pencere engellendi/)).toBeInTheDocument()
+    await user.click(await screen.findByTestId('display-chip'))
+    await user.click(await screen.findByRole('button', { name: 'Bu bilgisayarda aç' }))
+    expect(await screen.findByText(/Tarayıcı pencereyi engelledi/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Bağlantıyı aç' })).toHaveAttribute('href', url)
     await user.click(screen.getByRole('button', { name: 'Bağlantıyı kopyala' }))
     expect(writeText).toHaveBeenCalledWith(url)
     open.mockRestore()
     vi.unstubAllGlobals()
+  })
+
+  it('başka cihaz için bağlantı ve QR üretir; yeni ekran bağlanınca pencere kapanır ve haber verir', async () => {
+    const user = userEvent.setup()
+    signIn(makeState('lobby'))
+    const open = vi.spyOn(window, 'open')
+    const display = { id: 'd1', label: 'Salon', connected: true, created_at: '', last_seen_at: null }
+    hostApi.listDisplaySessions.mockResolvedValue([display])
+    hostApi.createDisplayTicket.mockResolvedValue(ticket)
+    renderHost()
+    await user.click(await screen.findByTestId('display-chip'))
+    expect(await screen.findByRole('button', { name: 'Ekranı kapat: Salon' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Başka cihaz için bağlantı oluştur' }))
+    expect(await screen.findByLabelText('Yansıtma ekranı bağlantısı')).toHaveValue(url)
+    expect(screen.getByRole('img', { name: /QR/ })).toBeInTheDocument()
+    expect(open).not.toHaveBeenCalled()
+    // Zaten bağlı olan ekran bağlantıyı "kullanılmış" yapmaz; yenisi yapar.
+    expect(screen.getByRole('dialog', { name: 'Yansıtma ekranı' })).toBeInTheDocument()
+    hostApi.listDisplaySessions.mockResolvedValue([display, { ...display, id: 'd2' }])
+    expect(await screen.findByText('Yansıtma ekranı bağlandı.', {}, { timeout: 4000 })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    open.mockRestore()
   })
 })
 
@@ -157,28 +183,30 @@ describe('çakışma', () => {
       state: makeState('locked'),
     })
     renderHost()
-    await user.click(await screen.findByRole('button', { name: 'Kilitle' }))
+    await user.click(await screen.findByRole('button', { name: 'Cevapları kilitle' }))
     expect(await screen.findByText('Zaten yapıldı · Telefon')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(await screen.findByRole('button', { name: 'Cevabı aç (basılı tut)' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Cevabı aç' })).toBeInTheDocument()
   })
 })
 
 describe('açık giriş lobisi', () => {
-  it('PIN görünür; "Çıkar" onaydan sonra DELETE çağırır', async () => {
+  it('PIN görünür; "Grubu çıkar" onaydan sonra DELETE çağırır', async () => {
     const user = userEvent.setup()
     const open = makeState('lobby')
     signIn({ ...open, game: { id: GAME_ID, join_mode: 'open', status: 'open', pin: '482913' }, teams: [makeTeam(1, { name: { tr: 'Kartallar' } })] })
     hostApi.hostRemoveTeam.mockResolvedValue({ deleted: true })
     renderHost()
     expect(await screen.findByTestId('game-pin')).toHaveTextContent('482913')
-    await user.click(screen.getByRole('button', { name: 'Çıkar' }))
+    await user.click(screen.getByRole('button', { name: 'Kartallar' }))
+    await user.click(screen.getByRole('button', { name: 'Grubu çıkar' }))
     expect(hostApi.hostRemoveTeam).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Evet, çıkar' }))
     expect(hostApi.hostRemoveTeam).toHaveBeenCalledWith('team-id-1')
   })
 
-  it('oyun sürerken de "Çıkar" vardır; çıkarılan grup işaretlenir ve düğmesi kalkar', async () => {
+  it('oyun sürerken de "Grubu çıkar" vardır; çıkarılan grup işaretlenir ve düğmesi kalkar', async () => {
+    const user = userEvent.setup()
     const live = makeState('answering')
     signIn({
       ...live,
@@ -186,15 +214,22 @@ describe('açık giriş lobisi', () => {
       teams: [makeTeam(1, { name: { tr: 'Kartallar' } }), makeTeam(2, { name: { tr: 'Atmacalar' }, status: 'withdrawn' })],
     })
     renderHost()
-    expect(await screen.findAllByRole('button', { name: 'Çıkar' })).toHaveLength(1)
-    expect(screen.getByText('Çıkarıldı')).toBeInTheDocument()
+    expect(await screen.findByText('Çıkarıldı')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Kartallar' }))
+    expect(screen.getByRole('button', { name: 'Grubu çıkar' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Atmacalar' }))
+    expect(screen.queryByRole('button', { name: 'Grubu çıkar' })).toBeNull()
   })
 
-  it('hazır gruplar modunda "Çıkar" yoktur', async () => {
+  it('hazır gruplar modunda "Grubu çıkar" yoktur', async () => {
+    const user = userEvent.setup()
     signIn(makeState('lobby'))
     renderHost()
-    await screen.findByRole('button', { name: 'Soruyu göster' })
-    expect(screen.queryByRole('button', { name: 'Çıkar' })).toBeNull()
+    await screen.findByRole('button', { name: 'İlk soruyu göster' })
+    await user.click(screen.getByRole('button', { name: 'Grup 1' }))
+    expect(screen.getByRole('button', { name: 'Puan ver ya da düş' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Grubu çıkar' })).toBeNull()
   })
 })
 
@@ -203,27 +238,29 @@ describe('kısayol haritası', () => {
     const user = userEvent.setup()
     signIn(makeState('lobby'))
     renderHost()
-    await screen.findByRole('button', { name: 'Soruyu göster' })
+    await screen.findByRole('button', { name: 'İlk soruyu göster' })
     await user.keyboard('?')
     const dialog = await screen.findByRole('dialog', { name: 'Klavye kısayolları' })
-    expect(within(dialog).getByText('Ekranı aç (display penceresi)')).toBeInTheDocument()
+    const current = within(dialog).getByRole('region', { name: 'Şu an çalışan kısayollar' })
+    expect(current).toHaveTextContent('Boşlukİlk soruyu göster')
+    expect(current).not.toHaveTextContent('Duraklat')
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
 
 describe('panel', () => {
-  it('süre akarken yalnız izinli düğmeleri çizer', async () => {
+  it('süre akarken yalnız izinli eylemleri çizer; menüdekiler "Diğer eylemler" altındadır', async () => {
+    const user = userEvent.setup()
     signIn(makeState('answering'))
     renderHost()
-    const bar = await screen.findByRole('region', { name: 'Eylemler' })
+    const bar = await screen.findByRole('region', { name: 'Kumanda' })
     const names = within(bar)
       .getAllByRole('button')
-      .map((b) => b.textContent)
-    expect(names).toEqual(expect.arrayContaining(['Kilitle', 'Duraklat', 'Cevabı aç (basılı tut)', 'Soruyu atla']))
-    for (const forbidden of ['Süreyi başlat', 'Sürdür', 'Soruyu göster', 'Puan tablosu', 'Etabı bitir', 'Etabı kesinleştir']) {
-      expect(within(bar).queryByRole('button', { name: forbidden })).toBeNull()
-    }
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent)
+    expect(names).toEqual(['DuraklatP', '+10 sn+', 'Diğer eylemler', 'Cevapları kilitle'])
+    await user.click(within(bar).getByRole('button', { name: 'Diğer eylemler' }))
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['+30 sn', '+60 sn', 'Kilitlemeden cevabı aç', 'Soruyu atla'])
   })
 
   it('doğru şık perdelidir ve dokununca açılır', async () => {
@@ -231,9 +268,9 @@ describe('panel', () => {
     signIn(makeState('answering'))
     renderHost()
     await screen.findByText('İlk matbaa nerede kuruldu?')
-    expect(screen.queryByText('Gizli doğru')).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Doğruyu göster' }))
-    expect(screen.getByText('Gizli doğru')).toBeInTheDocument()
+    expect(screen.queryByText(/^✓ ?Doğru$/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Doğru cevabı göster' }))
+    expect(screen.getByText(/^✓ ?Doğru$/)).toBeInTheDocument()
   })
 
   it('çift tıklamada tek istek gider ve from_version gönderilir', async () => {
@@ -247,14 +284,14 @@ describe('panel', () => {
         }),
     )
     renderHost()
-    await user.dblClick(await screen.findByRole('button', { name: 'Kilitle' }))
+    await user.dblClick(await screen.findByRole('button', { name: 'Cevapları kilitle' }))
     expect(api.hostAction).toHaveBeenCalledTimes(1)
     expect(api.hostAction).toHaveBeenCalledWith('sess-1', 'close', 7, {}, expect.any(String))
     await act(async () => {
       resolve({ applied: true, state: makeState('locked') })
       await Promise.resolve()
     })
-    expect(await screen.findByRole('button', { name: 'Cevabı aç (basılı tut)' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Cevabı aç' })).toBeInTheDocument()
   })
 
   it('version_conflict durumu yeniden çeker, bildirir ve otomatik tekrarlamaz', async () => {
@@ -262,15 +299,15 @@ describe('panel', () => {
     signIn(makeState('answering'))
     api.hostAction.mockRejectedValue(new client.ApiError('version_conflict', 409))
     renderHost()
-    await screen.findByRole('button', { name: 'Kilitle' })
+    await screen.findByRole('button', { name: 'Cevapları kilitle' })
     const before = api.getHostState.mock.calls.length
     api.getHostState.mockResolvedValue(makeState('locked'))
-    await user.click(screen.getByRole('button', { name: 'Kilitle' }))
+    await user.click(screen.getByRole('button', { name: 'Cevapları kilitle' }))
     expect(await screen.findByText(/başka bir cihazdan değişti/)).toBeInTheDocument()
     await waitFor(() => {
       expect(api.getHostState.mock.calls.length).toBeGreaterThan(before)
     })
-    expect(await screen.findByRole('button', { name: 'Cevabı aç (basılı tut)' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Cevabı aç' })).toBeInTheDocument()
     expect(api.hostAction).toHaveBeenCalledTimes(1)
   })
 
@@ -278,7 +315,7 @@ describe('panel', () => {
     signIn(makeState('locked'))
     api.hostAction.mockResolvedValue({ applied: true, state: makeState('revealed') })
     renderHost()
-    const reveal = await screen.findByRole('button', { name: 'Cevabı aç (basılı tut)' })
+    const reveal = await screen.findByRole('button', { name: 'Cevabı aç' })
     vi.useFakeTimers()
     fireEvent.pointerDown(reveal)
     act(() => {
@@ -301,37 +338,13 @@ describe('panel', () => {
     signIn(makeState('lobby'))
     api.hostAction.mockResolvedValue({ applied: true, state: makeState('lobby') })
     renderHost()
+    await screen.findByTestId('primary-action')
+    await user.keyboard('m')
     await user.click(await screen.findByText('Oturumu iptal et', { selector: 'summary' }))
     const submit = screen.getByRole('button', { name: 'Oturumu iptal et' })
     expect(submit).toBeDisabled()
     await user.type(screen.getByLabelText(/ABORT yazın/), 'ABORT')
     await user.click(submit)
     expect(api.hostAction).toHaveBeenCalledWith('sess-1', 'abort', 7, { confirm: 'ABORT' }, expect.any(String))
-  })
-
-  it('host cevap modunda grup için şık seçip cevabı gönderir; mevcut cevap ✓ ile görünür', async () => {
-    const user = userEvent.setup()
-    const base = makeState('answering')
-    const state = makeState('answering', {
-      question: base.question && { ...base.question, answer_mode: 'host' },
-      teams: [
-        makeTeam(1),
-        makeTeam(2, { answer: { option_id: 'opt-a', source: 'player', accepted_at: '2026-12-01T10:00:01Z', response_ms: 900 } }),
-      ],
-    })
-    signIn(state)
-    api.hostSubmitAnswer.mockResolvedValue({
-      id: 'a1', sq_id: 'sq-1', team_id: 'team-id-1', option_id: 'opt-a', source: 'host', accepted_at: '', response_ms: null,
-    })
-    renderHost()
-    await screen.findByText('✓ A')
-    await user.click(screen.getByRole('button', { name: 'Cevap gir' }))
-    await user.click(screen.getByRole('radio', { name: /A\s*İstanbul/ }))
-    await user.click(screen.getByRole('button', { name: 'Cevabı kaydet' }))
-    expect(api.hostSubmitAnswer).toHaveBeenCalledWith(
-      'sess-1',
-      { sqId: 'sq-1', teamId: 'team-id-1', optionId: 'opt-a' },
-      expect.any(String),
-    )
   })
 })

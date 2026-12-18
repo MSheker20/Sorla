@@ -9,12 +9,12 @@
   "status": {
     "loading": "Loading…",
     "load_failed": "Could not load stages.",
-    "label": "Status",
-    "time_left": "Time left"
+    "time_left": "Time left",
+    "answers": "Answers"
   },
   "state": {
     "lobby": "Lobby",
-    "question_shown": "Question ready",
+    "question_shown": "Question on screen",
     "answering": "Timer running",
     "paused": "Paused",
     "locked": "Locked",
@@ -22,31 +22,33 @@
     "scoreboard": "Scoreboard",
     "stage_results": "Stage results",
     "unknown": "Unknown state",
-    "paused_badge": "PAUSED",
     "slide_shown": "Slide",
     "tiebreak_badge": "Tiebreak round"
   },
   "controls": {
-    "label": "Actions",
-    "add_time": "Add time",
-    "extension": "Extra time {{used}}/{{max}} s",
-    "seconds_short": "s",
-    "hold_hint": "Press and hold to confirm.",
-    "show_question": "Show question",
+    "label": "Controls",
+    "extension": "+{{used}}/{{max}} s added",
+    "show_question": "Show next question",
     "start_timer": "Start timer",
     "pause": "Pause",
-    "resume": "Resume",
-    "close": "Lock",
-    "reveal": "Reveal answer (hold)",
-    "show_scoreboard": "Scoreboard",
+    "resume": "Resume timer",
+    "close": "Lock answers",
+    "reveal": "Reveal answer",
+    "show_scoreboard": "Show scoreboard",
     "end_stage": "End stage",
     "reopen_stage": "Reopen stage",
     "finalize": "Finalize stage",
     "skip": "Skip question",
-    "reopen": "Reopen timer (30 s)",
+    "reopen": "Give 30 s more",
     "abort": "Abort session",
     "show_slide": "Show slide",
-    "start_tiebreak": "Start tiebreak round"
+    "start_tiebreak": "Start tiebreak round",
+    "more": "More actions",
+    "add_seconds": "+{{n}} s",
+    "first_question": "Show first question",
+    "next_question": "Next question",
+    "close_short": "Lock",
+    "reveal_now": "Reveal without locking"
   },
   "reasons": {
     "offline": "Actions are unavailable while offline.",
@@ -55,12 +57,16 @@
     "extension_limit": "Extra time limit would be exceeded."
   },
   "confirm": {
-    "skip_title": "Skip question",
+    "skip_title": "Skip this question?",
     "skip_body": "Answers are voided and the correct answer is not shown.",
-    "finalize_title": "Finalize stage",
-    "finalize_body": "A finalized stage cannot be reopened. Continue?",
-    "yes": "Yes, continue",
-    "cancel": "Cancel"
+    "finalize_title": "Finalize this stage?",
+    "finalize_body": "A finalized stage cannot be reopened and its scores cannot be changed.",
+    "cancel": "Cancel",
+    "finalize_yes": "Finalize",
+    "reveal_title": "Reveal the answer now?",
+    "reveal_body_one": "{{count}} team has not answered yet. A revealed answer cannot be hidden again.",
+    "reveal_body_other": "{{count}} teams have not answered yet. A revealed answer cannot be hidden again.",
+    "reveal_body_all": "Everyone answered. A revealed answer cannot be hidden again."
   },
   "abort": {
     "summary": "Abort session",
@@ -73,49 +79,55 @@
     "points_one": "{{count}} point",
     "points_other": "{{count}} points",
     "mode": {
-      "players": "Teams answer",
-      "host": "Host enters answers",
-      "both": "Teams and host"
+      "players": "Answers by: Teams",
+      "host": "Answers by: Host only",
+      "both": "Answers by: Teams and host"
     },
-    "veiled": "Correct option veiled",
-    "show_correct": "Show correct",
-    "hide_correct": "Veil",
+    "show_correct": "Show correct answer",
+    "hide_correct": "Hide correct answer",
     "correct": "Correct",
-    "correct_value": "Correct value",
-    "tiebreak": "Tiebreak question"
-  },
-  "answer": {
-    "legend": "Answer option",
-    "override_legend": "Change answer",
-    "reason": "Reason",
-    "save": "Save answer",
-    "override": "Change answer",
-    "delete": "Delete answer",
-    "value": "Estimate (number)"
+    "correct_value": "Correct answer: {{value}}",
+    "tiebreak": "Tiebreak question",
+    "type": {
+      "multiple_choice": "Multiple choice",
+      "true_false": "True / False",
+      "numeric": "Estimate"
+    },
+    "explanation": "Explanation:",
+    "image": "Question image",
+    "option_count_one": "{{count}} answer",
+    "option_count_other": "{{count}} answers"
   },
   "teams": {
     "label": "Teams",
     "devices_one": "{{count}} device",
     "devices_other": "{{count}} devices",
     "answered_with": "Answer: {{option}}",
-    "answer_count": "Answers: {{answered}} / {{total}}",
-    "change": "Change",
-    "enter": "Enter answer",
-    "players_enter": "The team enters its own answer",
-    "remove": "Remove",
+    "remove": "Remove team",
     "remove_yes": "Yes, remove",
-    "remove_confirm": "Remove {{name}} from the game?",
-    "waiting": "Teams are joining with the PIN…",
+    "waiting": "No teams yet.",
     "count": "{{count}} / {{max}} teams",
-    "select_hint": "1–9, 0: pick team · A–F: mark option · Delete: delete answer",
     "withdrawn": "Removed",
-    "remove_confirm_live": "Remove {{name}} from the game? Its score stays but no longer counts in the ranking; this cannot be undone.",
-    "watching": "Watching"
+    "watching": "Watching",
+    "entry": "Answer entry",
+    "ranking": "Ranking",
+    "all": "All",
+    "waiting_filter": "Waiting {{count}}",
+    "none_waiting": "No team is waiting, everyone answered.",
+    "keys": "A–{{last}} writes, ↑ ↓ moves",
+    "keys_numeric": "Enter saves",
+    "no_device": "not connected",
+    "no_answer": "no answer",
+    "right": "correct",
+    "wrong": "wrong",
+    "remove_title": "Remove {{name}}?",
+    "remove_body": "The team leaves the game and can join again with the PIN.",
+    "remove_body_live": "Its score stays but no longer counts in the ranking. This cannot be undone.",
+    "remove_confirm": "Remove {{name}} from the game?"
   },
   "score": {
-    "label": "Scores",
-    "events": "Score events",
-    "empty": "No score events yet.",
+    "events": "Recent score changes",
+    "empty": "No points yet.",
     "kind": {
       "answer": "Answer",
       "manual": "Manual",
@@ -123,14 +135,23 @@
       "carry_in": "Carried in"
     },
     "reversed": "reversed",
-    "reverse": "Reverse",
-    "reverse_confirm": "Add reversal",
+    "reverse": "Undo",
     "reason": "Reason",
     "adjust": "Add or remove points",
     "team": "Team",
     "pick_team": "Pick a team",
     "delta": "Points",
-    "adjust_submit": "Apply points"
+    "adjust_submit": "Apply points",
+    "quick": "Quick point values",
+    "reason_default": "Manual correction",
+    "reason_placeholder": "If empty: Manual correction",
+    "adjusted": "{{name}}: {{delta}} points.",
+    "reverse_reason": "Undone",
+    "reverse_for": "Undo: {{name}} {{delta}} points",
+    "reverse_done": "{{name}}: points undone.",
+    "show_older_one": "Show {{count}} older entry",
+    "show_older_other": "Show {{count}} older entries",
+    "show_recent": "Show only recent entries"
   },
   "stages": {
     "label": "Stages",
@@ -151,7 +172,6 @@
   },
   "results": {
     "label": "Stage results",
-    "title": "Ranking",
     "correct": "{{n}} correct",
     "tie_one": "Tie (rank {{rank}}): {{count}} team advances",
     "tie_other": "Tie (rank {{rank}}): {{count}} teams advance",
@@ -163,52 +183,24 @@
     "tiebreak_empty": "No tiebreak questions left; pick the advancing team manually.",
     "tiebreak_none": "No tiebreak quiz is linked to this competition; pick the advancing team manually."
   },
-  "log": {
-    "last": "Last event: {{action}} {{actor}}"
-  },
   "settings": {
-    "label": "Session settings",
+    "label": "Game settings",
     "players_enabled": "Player screens enabled",
     "players_hint": "Takes effect from the next shown question.",
     "locale": "Content language"
   },
   "corrections": {
-    "label": "Corrections",
+    "label": "Correct answer for this question",
     "void": "Void question",
-    "void_title": "Void question",
-    "void_body": "All points for this question will be reversed. Continue?",
-    "void_submit": "Void question",
-    "rekey": "Correct the right answer",
-    "rekey_new": "New correct option",
-    "rekey_hint": "Points are recalculated with the new option.",
-    "rekey_submit": "Change correct option",
-    "reason": "Reason"
-  },
-  "shortcuts": {
-    "label": "Shortcuts",
-    "space": "Space",
-    "space_desc": "advance / start / pause / resume",
-    "lock": "lock",
-    "next": "next question",
-    "scoreboard": "scoreboard",
-    "add_time": "+{{n}} s",
-    "none": "Reveal, skip and abort have no shortcut.",
-    "locale": "language",
-    "score": "score",
-    "undo": "undo"
-  },
-  "display_now": {
-    "label": "Display now",
-    "next": "Next",
-    "screen": {
-      "stage_intro": "Stage intro",
-      "question": "Question",
-      "reveal": "Answer",
-      "between": "Between questions (scoreboard)",
-      "stage_results": "Stage results",
-      "stage_end": "Stage close",
-      "slide": "Slide"
-    }
+    "void_title": "Void this question?",
+    "void_body": "All points given for this question are taken back.",
+    "rekey": "Correct answer",
+    "rekey_hint": "Tap another option to recalculate the scores.",
+    "rekey_to": "Correct answer {{option}}: {{text}}",
+    "rekey_reason": "Answer key corrected",
+    "rekey_done": "Answer key changed, scores recalculated.",
+    "void_reason": "Question voided",
+    "void_done": "Question voided."
   },
   "announce": {
     "state": "Status: {{state}}",
@@ -232,20 +224,34 @@
     "studio": "Go to studio"
   },
   "indicators": {
-    "display_on": "▣ Display ●",
-    "display_off": "▣ Display not connected",
+    "display_on": "Display connected",
     "controllers_one": "Other controllers: {{count}}",
     "controllers_other": "Other controllers: {{count}}"
   },
   "display": {
     "open": "Open display",
-    "blocked": "The pop-up was blocked. Open the link in this tab or copy it to another device.",
+    "blocked": "The browser blocked the window. Open the link below.",
     "open_link": "Open link",
     "copy_link": "Copy link",
     "copied": "Link copied.",
-    "copy_failed": "Could not copy; open the link manually.",
-    "expires_label": "Link validity",
-    "expired": "Expired"
+    "copy_failed": "Could not copy. Select the link and copy it yourself.",
+    "expired": "The link has expired.",
+    "title": "Projection display",
+    "here_pc": "Open on this computer",
+    "here_phone": "Open on this phone",
+    "other": "Create a link for another device",
+    "label_pc": "Computer",
+    "label_phone": "Phone",
+    "label_remote": "Another device",
+    "connected": "Connected:",
+    "close": "Close display",
+    "close_named": "Close display: {{name}}",
+    "link_hint": "Open this link or scan the QR on the device connected to the projector. No sign-in needed.",
+    "qr_label": "QR code of the display link",
+    "link_label": "Display link",
+    "once": "Opens once, on one device.",
+    "renew": "Create a new link",
+    "now_connected": "Display connected."
   },
   "pair": {
     "open": "Connect phone",
@@ -278,13 +284,18 @@
   },
   "lobby": {
     "pin_label": "Game PIN",
-    "qr_note": "The QR code is shown on the display"
+    "display_off": "No display is connected, teams cannot see the QR.",
+    "display_on": "The PIN and QR are on the display.",
+    "display_off_teams": "No display is connected.",
+    "display_on_teams": "The display is ready. Teams join with their cards."
   },
   "tabs": {
     "label": "Sections",
     "question": "Question",
     "teams": "Teams",
-    "fix": "Fix"
+    "fix": "Fix",
+    "summary": "Summary",
+    "teams_count": "Teams {{answered}}/{{total}}"
   },
   "cards": {
     "title": "Team cards",
@@ -298,7 +309,7 @@
     "instruction": "Scan the QR code with your phone, or go to {{host}}/play and enter the code."
   },
   "actions": {
-    "label": "Actions",
+    "label": "Team actions",
     "stage_teams": "Stage teams…",
     "withdraw": "Withdraw team from stage…",
     "remove_team": "Remove team from game…",
@@ -354,5 +365,78 @@
     "remove": "Remove",
     "remove_yes": "Yes, remove",
     "remove_confirm": "Remove this device from the team? The phone returns to the join screen and can rejoin with the card code."
+  },
+  "hint": {
+    "joined_one": "{{count}} team joined",
+    "joined_other": "{{count}} teams joined",
+    "connected_one": "{{count}} team connected",
+    "connected_other": "{{count}} teams connected",
+    "question_shown": "Question is up, timer not started",
+    "slide_shown": "A slide is on screen",
+    "waiting_one": "Waiting for {{count}} team",
+    "waiting_other": "Waiting for {{count}} teams",
+    "all_answered": "Everyone answered",
+    "paused": "Timer is stopped",
+    "locked": "Press and hold to reveal",
+    "revealed": "Answer is on screen",
+    "scoreboard": "Ranking is on screen",
+    "final": "Cannot be changed later",
+    "tied_one": "{{count}} team tied",
+    "tied_other": "{{count}} teams tied",
+    "unsaved_one": "{{count}} answer not saved",
+    "unsaved_other": "{{count}} answers not saved"
+  },
+  "next": {
+    "label": "Up next",
+    "question": "Up next: {{type}}, only you can see this",
+    "numeric": "Teams answer with a number"
+  },
+  "entry": {
+    "saving": "Saving",
+    "saved": "Saved",
+    "failed": "Not saved",
+    "own": "Sent by the team",
+    "retry": "Retry",
+    "retry_for": "{{name}}: retry",
+    "value_for": "{{name}} estimate",
+    "invalid_number": "Type only a number: 1453 or 3.5.",
+    "corrected": "{{name}}: answer corrected.",
+    "deleted": "{{name}}: answer deleted.",
+    "undo": "Undo",
+    "reason_wrong": "Wrong entry",
+    "reason_undo": "Correction undone",
+    "change": "Correct the answer",
+    "save": "Save",
+    "delete": "Delete answer",
+    "change_title": "Change the answer of {{name}}?",
+    "delete_title": "Delete the answer of {{name}}?",
+    "change_body": "The team sent this answer from its own device. It changes when you pick a reason.",
+    "change_body_host": "Teams enter their own answers here. It is saved when you pick a reason.",
+    "reasons": {
+      "spoken": "Team corrected it verbally",
+      "mistake": "Pressed by mistake",
+      "device": "Device problem"
+    }
+  },
+  "summary": {
+    "label": "Stage summary",
+    "first": "First place, {{n}} points",
+    "first_tied": "Tied for first, {{n}} points",
+    "questions": "How the questions went",
+    "correct": "{{n}} / {{total}} correct"
+  },
+  "panel": {
+    "title": "Fix and settings"
+  },
+  "links": {
+    "label": "Device and sign out"
+  },
+  "keys": {
+    "hold": "{{label}} (hold)",
+    "write": "Writes the answer of the selected team",
+    "save_number": "Saves the number and moves to the next team",
+    "move": "Moves between teams",
+    "delete": "Deletes the answer of the selected team",
+    "close": "Closes the open window"
   }
 }
