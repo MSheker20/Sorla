@@ -277,7 +277,7 @@ flowchart LR
 - [x] Üretim imajları: `backend/Dockerfile` (çok aşamalı, distroless/nonroot, Go 1.27.4), `frontend/Dockerfile` (Node 26 LTS alpine derleme + `nginx-unprivileged:1.31-alpine`), `nginx.conf.template` (gerçek SSE yolları, gzip yalnızca statik, `^/api/v1/media$` için 12m gövde sınırı, `/uploads` sunumu, dev uçları 404, PC güvenlik başlıkları)
 - [x] Üretim `docker-compose.prod.yml`: db + api + web, healthcheck, volume'ler (`pgdata`, `uploads`; `web` uploads'u salt okunur bağlar), kaynak sınırları; yerelde gerçek imajlarla denendi (2026-12-06)
 - [x] TLS/reverse proxy kararı uygulanır (DEPLOY.md karar noktaları); DNS `sorla.msheker.dev` — karar: ortak edge Caddy (`ops/edge`, AlterF1 ile aynı sunucu); sunucuda kurulu (2026-12-11 doğrulandı)
-- [ ] Yedekleme: `pg_dump` zamanlaması, `uploads` yedeği, sunucu dışına kopya, **geri yükleme testi** — `ops/backup.sh`/`restore.sh` yazıldı, her yedek geçici konteynere geri yüklenip denenir (`verify-backup.sh`) ve şifreli olarak R2'ye kopyalanır (2026-12-18); sunucuda R2 anahtarlarını girmek ve cron'u doğrulamak kaldı (DEPLOY §10.3)
+- [x] Yedekleme: `pg_dump` zamanlaması, `uploads` yedeği, sunucu dışına kopya, **geri yükleme testi** — `ops/backup.sh`/`restore.sh` yazıldı, her yedek geçici konteynere geri yüklenip denenir (`verify-backup.sh`) ve şifreli olarak R2'ye kopyalanır (2026-12-18, canlıda; DEPLOY §10.3)
 - [ ] İzleme: dış sağlık kontrolü (`/health/ready`; canlılık `/health`, sürüm `/api/v1/version`), disk/bellek uyarısı, log döndürme (`json-file` max-size), API slog JSON
 - [x] **Sürümlü migration:** ilk üretim dağıtımından **önce** mevcut şemadan baseline migration üretilir, AutoMigrate üretimde kapatılır — `internal/models/migrations/0001_baseline.sql` + `models.MigrateSQL`, eşdeğerlik testi `TestMigrateSQLMatchesAutoMigrate` (2026-12-06)
 - [ ] **Prova:** etkinlikten önce aynı quiz gerçek ekipmanla (projeksiyon, okul ağı, telefonlar) normal bir oyun olarak oynanır; prova oyunu sonra silinir ya da geçmişte kalır (PC S24). Kopyalama, `is_rehearsal`, tek tıkla sıfırlama, bot istemci ve özel prova oturumu yoktur; puan günlüğü değişmezliği korunur
@@ -289,7 +289,7 @@ flowchart LR
 - [x] `https://sorla.msheker.dev` HTTPS ile açılır; `/health` ve `/health/ready` 200; `/api/v1/version` beklenen commit; HTTP → HTTPS yönlenir
 - [ ] `/api/v1/dev/*` dışarıdan 404 (üretimde rota kayıtlı değil, nginx ayrıca keser); `docker compose ps` içinde yalnızca web portu dışarıya açık (db ve api değil)
 - [ ] Akış 10 dakikada sunucu tarafından kapanır ve istemci ≥ 3 yeniden bağlanma turunda sağlıklı kalır (durum doğru, ping 20 sn, proxy zaman aşımı kaynaklı kopma yok); gzip `text/event-stream`'e uygulanmaz
-- [ ] Yedekten **ayrı bir ortamda** geri yükleme yapıldı; satır sayıları eşleşti; uploads açıldı
+- [x] Yedekten **ayrı bir ortamda** geri yükleme yapıldı; satır sayıları eşleşti; uploads açıldı (2026-12-18, R2 kopyasından)
 - [ ] Bir imaj yükseltmesi ve bir geri alma, canlı veriyi bozmadan denendi
 - [ ] Prova: üretimde bir quiz 20 grupla (Faz 4 yük testi aracı) açık giriş modunda baştan sona oynandı; prova oyunu silindi ve aynı quiz'in sonraki oyununda önceki oyunun oturum/cevap/puanı görünmüyor
 

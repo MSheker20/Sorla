@@ -71,6 +71,7 @@ function parseRetryAfter(res: Response): number | null {
 
 function fallbackCode(status: number): string {
   if (status === 429) return 'rate_limited'
+  if (status === 413) return 'body_too_large' // nginx gövde sınırı: yanıt HTML'dir
   if (status >= 500) return 'internal_error'
   return 'unknown'
 }
