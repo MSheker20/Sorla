@@ -192,8 +192,10 @@ func (r *Repo) MissingDefaultCount(quizID uuid.UUID, locale string) (int, error)
  (SELECT count(*) FROM quizzes c WHERE c.id = ? AND coalesce(btrim(c.title ->> ?::text), '') = '')
 +(SELECT count(*) FROM questions q WHERE q.quiz_id = ? AND coalesce(btrim(q.text ->> ?::text), '') = '')
 +(SELECT count(*) FROM options o JOIN questions q ON q.id = o.question_id
-    WHERE q.quiz_id = ? AND coalesce(btrim(o.text ->> ?::text), '') = '')`,
-		quizID, locale, quizID, locale, quizID, locale).Scan(&n).Error
+    WHERE q.quiz_id = ? AND coalesce(btrim(o.text ->> ?::text), '') = '')
++(SELECT count(*) FROM question_entries e JOIN questions q ON q.id = e.question_id
+    WHERE q.quiz_id = ? AND coalesce(btrim(e.text ->> ?::text), '') = '')`,
+		quizID, locale, quizID, locale, quizID, locale, quizID, locale).Scan(&n).Error
 	if err != nil {
 		return 0, fmt.Errorf("missing default count: %w", err)
 	}
@@ -276,11 +278,12 @@ func (r *Repo) DeleteGameTeam(id uuid.UUID) error {
 	return r.db.Where("id = ?", id).Delete(&models.GameTeam{}).Error
 }
 
-// TeamHistoryCount grubun cevap ve puan olayı kayıtlarının toplamını döner.
+// TeamHistoryCount grubun cevap, oy ve puan olayı kayıtlarının toplamını döner.
 func (r *Repo) TeamHistoryCount(teamID uuid.UUID) (int64, error) {
 	var n int64
-	err := r.db.Raw(`SELECT (SELECT count(*) FROM answers WHERE team_id = ?) + (SELECT count(*) FROM score_events WHERE team_id = ?)`,
-		teamID, teamID).Scan(&n).Error
+	err := r.db.Raw(`SELECT (SELECT count(*) FROM answers WHERE team_id = ?) + (SELECT count(*) FROM score_events WHERE team_id = ?)
+ + (SELECT count(*) FROM versus_votes WHERE team_id = ?)`,
+		teamID, teamID, teamID).Scan(&n).Error
 	return n, err
 }
 

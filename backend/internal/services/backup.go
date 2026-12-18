@@ -32,8 +32,8 @@ const (
 	// BackupMaxBytes yedeğin (ve içindeki medyanın) üst sınırıdır; indirilen her yedek geri yüklenebilir.
 	BackupMaxBytes    = 100 << 20
 	backupManifestMax = 8 << 20
-	// backupMaxFiles en çok 200 soru × (görsel + ses + 6 şık sesi) + 100 slayt + kapak + quiz.json.
-	backupMaxFiles = 2000
+	// backupMaxFiles en çok 200 soru × 16 giriş görseli (şıklı soruda en çok 8 medya) + 100 slayt + kapak + quiz.json.
+	backupMaxFiles = 5000
 )
 
 var backupMediaPath = regexp.MustCompile(`^media/[0-9a-f]{32}\.[a-z0-9]{2,5}$`)
@@ -42,6 +42,11 @@ type backupOption struct {
 	Text      models.LocalizedText `json:"text"`
 	IsCorrect bool                 `json:"is_correct"`
 	Audio     string               `json:"audio,omitempty"`
+}
+
+type backupEntry struct {
+	Text  models.LocalizedText `json:"text"`
+	Image string               `json:"image,omitempty"`
 }
 
 type backupVideo struct {
@@ -67,6 +72,10 @@ type backupQuestion struct {
 	Font         string               `json:"font"`
 	Video        *backupVideo         `json:"video,omitempty"`
 	Options      []backupOption       `json:"options"`
+	// versus; alanlar isteğe bağlı olduğundan eski yedekler aynı sürümle açılır.
+	Entries        []backupEntry `json:"entries,omitempty"`
+	ShuffleEntries bool          `json:"shuffle_entries,omitempty"`
+	LiveTally      bool          `json:"live_tally,omitempty"`
 }
 
 // backupSlide: AfterQuestion 0 ilk sorudan önce, n n'inci sorudan sonradır; grup içi sıra dosya sırasıdır.
@@ -113,6 +122,9 @@ func (m *backupManifest) mediaRefs() map[string]string {
 		for _, o := range q.Options {
 			add(o.Audio, "audio")
 		}
+		for _, e := range q.Entries {
+			add(e.Image, "image")
+		}
 	}
 	for _, sl := range m.Slides {
 		add(sl.Image, "image")
@@ -155,6 +167,9 @@ func (s *Studio) PrepareBackup(ctx context.Context, quizID uuid.UUID) (*Backup, 
 		add(qq.ImageAssetID)
 		for _, o := range c.options[qq.ID] {
 			add(o.AudioAssetID)
+		}
+		for _, e := range qq.Entries {
+			add(e.ImageAssetID)
 		}
 	}
 	for _, sl := range slides {
@@ -208,9 +223,13 @@ func (s *Studio) PrepareBackup(ctx context.Context, quizID uuid.UUID) (*Backup, 
 		bq := backupQuestion{Type: qq.Type, Text: qq.Text, Passage: qq.Passage, Explanation: qq.Explanation, TimeLimitSec: int(qq.TimeLimitSec),
 			Points: qq.Points, AnswerMode: qq.AnswerMode, CorrectValue: qq.CorrectValue, Image: path(qq.ImageAssetID), Audio: path(qq.AudioAssetID),
 			ImageLayout: qq.ImageLayout, TextSize: qq.TextSize, Font: qq.Font,
-			Video: video(qq.VideoID, qq.VideoStartSec, qq.VideoEndSec, qq.VideoAutoplay), Options: []backupOption{}}
+			Video: video(qq.VideoID, qq.VideoStartSec, qq.VideoEndSec, qq.VideoAutoplay), Options: []backupOption{},
+			ShuffleEntries: qq.ShuffleEntries, LiveTally: qq.LiveTally}
 		for _, o := range c.options[qq.ID] {
 			bq.Options = append(bq.Options, backupOption{Text: o.Text, IsCorrect: o.IsCorrect, Audio: path(o.AudioAssetID)})
+		}
+		for _, e := range qq.Entries {
+			bq.Entries = append(bq.Entries, backupEntry{Text: e.Text, Image: path(e.ImageAssetID)})
 		}
 		m.Questions = append(m.Questions, bq)
 	}
@@ -467,10 +486,14 @@ func (v *backupVideo) input() (url string, start, end *int, auto bool) {
 func (q *backupQuestion) input(assets map[string]*uuid.UUID) QuestionInput {
 	in := QuestionInput{Type: q.Type, Text: q.Text, Passage: q.Passage, Explanation: q.Explanation, TimeLimitSec: &q.TimeLimitSec, Points: &q.Points,
 		AnswerMode: q.AnswerMode, CorrectValue: q.CorrectValue, AudioAssetID: assets[q.Audio], ImageAssetID: assets[q.Image],
-		ImageLayout: q.ImageLayout, TextSize: q.TextSize, Font: q.Font}
+		ImageLayout: q.ImageLayout, TextSize: q.TextSize, Font: q.Font,
+		ShuffleEntries: q.ShuffleEntries, LiveTally: q.LiveTally}
 	in.VideoURL, in.VideoStartSec, in.VideoEndSec, in.VideoAutoplay = q.Video.input()
 	for _, o := range q.Options {
 		in.Options = append(in.Options, OptionInput{Text: o.Text, IsCorrect: o.IsCorrect, AudioAssetID: assets[o.Audio]})
+	}
+	for _, e := range q.Entries {
+		in.Entries = append(in.Entries, EntryInput{Text: e.Text, ImageAssetID: assets[e.Image]})
 	}
 	return in
 }
@@ -535,7 +558,7 @@ func (s *Studio) restoreContent(r *repository.Repo, quiz *models.Quiz, m *backup
 		if err := r.CreateQuestion(&q); err != nil {
 			return fmt.Errorf("create question: %w", err)
 		}
-		if err := r.ReplaceOptions(q.ID, optionRows(q.ID, b.options, nil, now)); err != nil {
+		if err := writeQuestionParts(r, q.ID, b, nil, now); err != nil {
 			return err
 		}
 		ids[i] = q.ID

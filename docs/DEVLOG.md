@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-19 — "O mu bu mu", 2. parça: veri modeli ve stüdyo API'si
+
+**Yapılanlar:** migration 0016, `versus` tipi ve giriş doğrulaması, soru uçlarında `entries`/`shuffle_entries`/`live_tally`, oyun açılışında yeni kimlikli kopya ve karıştırma (`crypto/rand`), eşitlik havuzundan dışlama, quiz yedeğinde girişler ve görselleri, medya kullanım sayımı, Excel içe aktarmada `versus_not_importable`.
+**Düzeltme:** değer tahmini sorusu çoğaltılamıyordu (`correct_value` kopyalanmadığı için DB kısıtına takılıyordu); kopya artık satırın tamamını alır.
+**Karar:** yedek sürümü 3 kaldı; yeni alanlar isteğe bağlıdır, eski yedekler açılır.
+
 ## 2026-12-19 — "O mu bu mu", 1. parça: şartname
 
 **Kararlar (kullanıcı, plan dokümanı):** S43–S49: puansız mola turu, oyu gruplar verir, 2–16 giriş ve tek eleme tablosu, beraberlikte kura/yeniden oylat/ben seçerim, canlı sayım projeksiyonda varsayılan kapalı, telefona giriş adı gitmez, ayrı oyun türü yok.

@@ -55,6 +55,9 @@ func TestBackupRoundTrip(t *testing.T) {
 	lone, err := media.Upload(ctx, UploadInput{Data: pngBytes(t, 80, 80), OriginalName: "x.png", OwnerID: testOwner})
 	require.NoError(t, err)
 
+	entryImg, err := media.Upload(ctx, UploadInput{Data: pngBytes(t, 90, 90), OriginalName: "y.png", Label: "Giriş", OwnerID: testOwner})
+	require.NoError(t, err)
+
 	opts := []OptionInput{{Text: models.LocalizedText{"tr": "**A**"}, IsCorrect: true}, {Text: models.LocalizedText{"tr": "B"}}}
 	start, value := 5, 42.5
 	q1, err := se.studio.CreateQuestion(ctx, se.quiz, QuestionInput{Text: models.LocalizedText{"tr": "Görselli"}, ImageAssetID: &img.Asset.ID,
@@ -64,6 +67,9 @@ func TestBackupRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	_, err = se.studio.CreateQuestion(ctx, se.quiz, QuestionInput{Text: models.LocalizedText{"tr": "Videolu"}, VideoURL: "dQw4w9WgXcQ",
 		VideoStartSec: &start, VideoAutoplay: true, Options: opts})
+	require.NoError(t, err)
+	_, err = se.studio.CreateQuestion(ctx, se.quiz, QuestionInput{Type: "versus", Text: models.LocalizedText{"tr": "Hangisi"}, ShuffleEntries: true, LiveTally: true,
+		Entries: []EntryInput{{Text: models.LocalizedText{"tr": "Çay"}, ImageAssetID: &entryImg.Asset.ID}, {Text: models.LocalizedText{"tr": "Kahve"}}}})
 	require.NoError(t, err)
 	for _, in := range []SlideInput{{Title: models.LocalizedText{"tr": "Giriş"}}, {AfterQuestionID: &q1.Question.ID, Title: models.LocalizedText{"tr": "Bir"}},
 		{AfterQuestionID: &q1.Question.ID, Title: models.LocalizedText{"tr": "İki"}}, {AfterQuestionID: &q1.Question.ID, ImageAssetID: &lone.Asset.ID}} {
@@ -86,7 +92,7 @@ func TestBackupRoundTrip(t *testing.T) {
 	}
 	raw := write(se.quiz)
 	files := unzip(t, raw)
-	require.Len(t, files, 3)
+	require.Len(t, files, 4)
 	require.NotContains(t, string(files["quiz.json"]), "gizli-ad", "özgün dosya adı yedeğe girmez")
 
 	other := models.User{Email: "backup-" + randHex(6) + "@x.test", Name: "b", PasswordHash: "x", TokenVersion: 1}
@@ -102,7 +108,7 @@ func TestBackupRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, other.ID, res.Quiz.Row.OwnerID)
 	require.Zero(t, res.MissingMedia)
-	require.EqualValues(t, 2, countMedia(other.ID))
+	require.EqualValues(t, 3, countMedia(other.ID))
 
 	// Yeni yedek eskisiyle aynı içeriği taşır (medya yolları ve tarih dışında).
 	norm := func(data []byte) backupManifest {
@@ -112,6 +118,9 @@ func TestBackupRoundTrip(t *testing.T) {
 		for i := range m.Questions {
 			if m.Questions[i].Image != "" {
 				m.Questions[i].Image = m.Labels[m.Questions[i].Image]
+			}
+			for j, e := range m.Questions[i].Entries {
+				m.Questions[i].Entries[j].Image = m.Labels[e.Image]
 			}
 		}
 		for i := range m.Slides {
@@ -123,16 +132,17 @@ func TestBackupRoundTrip(t *testing.T) {
 		return m
 	}
 	require.Equal(t, norm(raw), norm(write(res.Quiz.Row.ID)))
+	require.Equal(t, []backupEntry{{Text: models.LocalizedText{"tr": "Çay"}, Image: "Giriş"}, {Text: models.LocalizedText{"tr": "Kahve"}}}, norm(raw).Questions[3].Entries)
 
 	// Aynı hesaba ikinci yükleme medyayı çoğaltmaz.
 	_, err = restore(other.ID, write(res.Quiz.Row.ID))
 	require.NoError(t, err)
-	require.EqualValues(t, 2, countMedia(other.ID))
+	require.EqualValues(t, 3, countMedia(other.ID))
 
 	// Dosyası olmayan medya bildirilir; yalnız o görselden oluşan slayt atlanır.
 	bare, err := restore(other.ID, zipOf(t, map[string][]byte{"quiz.json": files["quiz.json"]}))
 	require.NoError(t, err)
-	require.Equal(t, 2, bare.MissingMedia)
+	require.Equal(t, 3, bare.MissingMedia)
 	slides, err := se.studio.ListSlides(ctx, bare.Quiz.Row.ID)
 	require.NoError(t, err)
 	require.Len(t, slides, 3)

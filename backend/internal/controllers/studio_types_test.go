@@ -51,6 +51,16 @@ func TestQuestionTypesHTTP(t *testing.T) {
 	assert.Equal(t, 3.75, q["correct_value"])
 	num["options"] = []obj{{"text": obj{"tr": "A"}, "is_correct": true}}
 	s.fail(http.MethodPost, path, num, http.StatusBadRequest, "option_count")
+
+	vs := obj{"type": "versus", "text": obj{"tr": "Hangisi?"}, "entries": []obj{{"text": obj{"tr": "Çay"}}}}
+	s.fail(http.MethodPost, path, vs, http.StatusBadRequest, "invalid_entry_count")
+	vs["entries"] = []obj{{"text": obj{"tr": "Çay"}}, {"text": obj{"tr": "Kahve"}}}
+	vs["shuffle_entries"] = true
+	q = s.ok(http.MethodPost, path, vs, http.StatusCreated)
+	assert.Equal(t, true, q["shuffle_entries"])
+	assert.Equal(t, false, q["live_tally"])
+	assert.EqualValues(t, 10, q["time_limit_sec"])
+	assert.Equal(t, obj{"tr": "Kahve"}, obj(q["entries"].([]any)[1].(map[string]any)["text"].(map[string]any)))
 }
 
 // Yazı tipi soruda ve temada izin listesinden seçilir; boş bırakılan soru temayı izler, kopya korur (PC §3.4, §3.8).

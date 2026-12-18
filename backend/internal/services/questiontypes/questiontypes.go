@@ -17,6 +17,14 @@ const (
 	TrueFalse = "true_false"
 	// Numeric değer tahminidir: şık yoktur; doğru değer soruda (correct_value) durur.
 	Numeric = "numeric"
+	// Versus "O mu bu mu" oylamasıdır: şık ve doğru cevap yoktur, girişler eşleşerek elenir (PC §3.8b).
+	Versus = "versus"
+)
+
+// MinEntries ve MaxEntries versus sorusunun giriş sınırlarıdır.
+const (
+	MinEntries = 2
+	MaxEntries = 16
 )
 
 // TrueFalseLabels doğru/yanlış şıklarının dil başına sabit metinleridir (şık sırasıyla).
@@ -83,7 +91,11 @@ func (numeric) Validate(opts []Option) error {
 	return nil
 }
 
-var registry = map[string]Type{MultipleChoice: multipleChoice{}, TrueFalse: trueFalse{}, Numeric: numeric{}}
+type versus struct{ numeric }
+
+func (versus) Name() string { return Versus }
+
+var registry = map[string]Type{MultipleChoice: multipleChoice{}, TrueFalse: trueFalse{}, Numeric: numeric{}, Versus: versus{}}
 
 // Lookup tip adından doğrulayıcıyı döner; boş ad varsayılan tiptir. Bilinmeyen tip için ok=false.
 func Lookup(name string) (Type, bool) {

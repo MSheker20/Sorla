@@ -69,6 +69,7 @@ var (
 	ErrStageNotEditable     = newErr("stage_not_editable")
 	ErrQuestionLimit        = newErr("question_limit")
 	ErrOptionCount          = newErr("option_count")
+	ErrEntryCount           = newErr("invalid_entry_count")
 	ErrNoCorrect            = newErr("correct_option_required")
 	ErrAssetKindMismatch    = newErr("asset_kind_mismatch")
 	ErrInvalidVideoURL      = newErr("invalid_video_url")

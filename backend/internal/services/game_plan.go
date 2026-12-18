@@ -7,6 +7,7 @@ import (
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/MSheker20/Sorla/backend/internal/services/questiontypes"
 	"github.com/google/uuid"
 )
 
@@ -115,6 +116,9 @@ func competitionPlan(r *repository.Repo, c *models.Competition, lock bool) (*gam
 	if err != nil {
 		return nil, err
 	}
+	if err := r.LoadEntries(questions); err != nil {
+		return nil, err
+	}
 	remaining := map[uuid.UUID][]models.Question{}
 	questionIDs := make([]uuid.UUID, len(questions))
 	for i, q := range questions {
@@ -172,6 +176,9 @@ func (p *gamePlan) sliceStages(stages []models.CompetitionStage, sources map[uui
 			for k, opt := range p.options[item.ID] {
 				p.options[item.ID][k].Text = p.stageText(s.ID, q.DefaultLocale, opt.Text, true)
 			}
+			for k, e := range item.Entries {
+				item.Entries[k].Text = p.stageText(s.ID, q.DefaultLocale, e.Text, true)
+			}
 		}
 		p.questions = append(p.questions, rest[:n])
 	}
@@ -197,7 +204,9 @@ func (p *gamePlan) loadPool(r *repository.Repo, q models.Quiz) error {
 	if err != nil {
 		return err
 	}
-	p.pool, p.poolOptions = content.questions, content.options
+	// Oylama puansızdır, eşitlik çözemez (PC §3.8).
+	p.pool = slices.DeleteFunc(content.questions, func(q models.Question) bool { return q.Type == questiontypes.Versus })
+	p.poolOptions = content.options
 	for i := range p.pool {
 		item := &p.pool[i]
 		item.Text = p.text("quiz", q.ID, q.DefaultLocale, item.Text, true)

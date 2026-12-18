@@ -20,6 +20,8 @@ import (
 const (
 	maxQuestionsPerQuiz = 200
 	defaultTimeLimitSec = 20
+	defaultVoteSec      = 10 // versus: eşleşme başına
+	maxVoteSec          = 60
 	defaultQuestionPts  = 10
 )
 
@@ -29,6 +31,12 @@ type OptionInput struct {
 	Text         models.LocalizedText `json:"text"`
 	IsCorrect    bool                 `json:"is_correct"`
 	AudioAssetID *uuid.UUID           `json:"audio_asset_id"`
+}
+
+// EntryInput "O mu bu mu" girişidir; liste her yazımda tam değiştirilir.
+type EntryInput struct {
+	Text         models.LocalizedText `json:"text"`
+	ImageAssetID *uuid.UUID           `json:"image_asset_id"`
 }
 
 // QuestionInput POST /quizzes/:id/questions ve PUT /questions/:id gövdesidir (PUT tam değiştirmedir;
@@ -54,6 +62,10 @@ type QuestionInput struct {
 	// CorrectValue değer tahmininde (numeric) zorunlu doğru sayıdır; diğer tiplerde yok sayılır.
 	CorrectValue *float64      `json:"correct_value"`
 	Options      []OptionInput `json:"options"`
+	// Entries, ShuffleEntries ve LiveTally yalnız versus içindir.
+	Entries        []EntryInput `json:"entries"`
+	ShuffleEntries bool         `json:"shuffle_entries"`
+	LiveTally      bool         `json:"live_tally"`
 	// AfterQuestionID verilirse (yalnız POST) yeni soru o sorunun hemen arkasına eklenir.
 	AfterQuestionID *uuid.UUID `json:"after_question_id"`
 }
@@ -68,6 +80,7 @@ type QuestionView struct {
 type builtQuestion struct {
 	fields  map[string]any // soru sütunları (Updates için)
 	options []OptionInput  // temizlenmiş şıklar
+	entries []models.EntryContent
 	typ     string
 }
 
@@ -121,6 +134,20 @@ func buildQuestion(r *repository.Repo, c *models.Quiz, in QuestionInput, existin
 	if in.Points != nil {
 		pts = *in.Points
 	}
+	if typ == questiontypes.Versus {
+		if err := checkVersusInput(in); err != nil {
+			return nil, err
+		}
+		pts = defaultQuestionPts // puansız; CHECK için geçerli bir değer saklanır
+		if in.TimeLimitSec == nil {
+			limit = defaultVoteSec
+		}
+		if limit > maxVoteSec {
+			return nil, ErrValidation
+		}
+	} else if len(in.Entries) > 0 || in.ShuffleEntries || in.LiveTally {
+		return nil, ErrValidation
+	}
 	if limit < 5 || limit > 300 || pts < 1 || pts > 10000 {
 		return nil, ErrValidation
 	}
@@ -172,16 +199,45 @@ func buildQuestion(r *repository.Repo, c *models.Quiz, in QuestionInput, existin
 		opts[i] = OptionInput{ID: o.ID, Text: ot, IsCorrect: o.IsCorrect, AudioAssetID: o.AudioAssetID}
 		checks = append(checks, assetCheck{o.AudioAssetID, "audio"})
 	}
+	entries := make([]models.EntryContent, len(in.Entries))
+	for i, e := range in.Entries {
+		et, err := normalizeText(e.Text, ruleEntry, c.ContentLocales, c.DefaultLocale)
+		if err != nil {
+			return nil, err
+		}
+		entries[i] = models.EntryContent{Position: int16(i), Text: et, ImageAssetID: e.ImageAssetID}
+		checks = append(checks, assetCheck{e.ImageAssetID, "image"})
+	}
 	if err := checkAssets(r, c.OwnerID, checks...); err != nil {
 		return nil, err
 	}
-	return &builtQuestion{typ: typ, options: opts, fields: map[string]any{
+	return &builtQuestion{typ: typ, options: opts, entries: entries, fields: map[string]any{
 		"type": typ, "text": text, "passage": passage, "explanation": expl,
 		"time_limit_sec": int16(limit), "points": pts, "answer_mode": in.AnswerMode,
 		"audio_asset_id": in.AudioAssetID, "image_asset_id": in.ImageAssetID,
 		"image_layout": layout, "text_size": size, "font": font, "video_id": videoID, "video_start_sec": videoStart, "video_end_sec": videoEnd,
 		"video_autoplay": videoAuto, "correct_value": correctValue,
+		"shuffle_entries": in.ShuffleEntries, "live_tally": in.LiveTally,
 	}}, nil
+}
+
+// checkVersusInput giriş sayısını ve bu tipte yeri olmayan içeriği denetler: sessizce düşürülmez, reddedilir.
+func checkVersusInput(in QuestionInput) error {
+	if len(in.Entries) < questiontypes.MinEntries || len(in.Entries) > questiontypes.MaxEntries {
+		return ErrEntryCount
+	}
+	if in.CorrectValue != nil || len(in.Passage) > 0 || len(in.Explanation) > 0 || in.ImageAssetID != nil || in.AudioAssetID != nil || in.VideoURL != "" {
+		return ErrValidation
+	}
+	return nil
+}
+
+// writeQuestionParts sorunun şıklarını ve girişlerini tam liste olarak yazar.
+func writeQuestionParts(r *repository.Repo, questionID uuid.UUID, b *builtQuestion, prior map[uuid.UUID]models.Option, now time.Time) error {
+	if err := r.ReplaceOptions(questionID, optionRows(questionID, b.options, prior, now)); err != nil {
+		return err
+	}
+	return r.ReplaceEntries(questionID, b.entries)
 }
 
 func questionFromFields(quizID uuid.UUID, pos int16, f map[string]any) models.Question {
@@ -203,6 +259,8 @@ func questionFromFields(quizID uuid.UUID, pos int16, f map[string]any) models.Qu
 	q.VideoEndSec = f["video_end_sec"].(*int)
 	q.VideoAutoplay = f["video_autoplay"].(bool)
 	q.CorrectValue = f["correct_value"].(*float64)
+	q.ShuffleEntries = f["shuffle_entries"].(bool)
+	q.LiveTally = f["live_tally"].(bool)
 	return q
 }
 
@@ -224,7 +282,11 @@ func loadQuestionView(r *repository.Repo, id uuid.UUID) (*QuestionView, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &QuestionView{Question: *q, Options: opts}, nil
+	qs := []models.Question{*q}
+	if err := r.LoadEntries(qs); err != nil {
+		return nil, err
+	}
+	return &QuestionView{Question: qs[0], Options: opts}, nil
 }
 
 // ListQuestions quiz'in sorularını şıklarıyla konum sırasıyla döner.
@@ -247,6 +309,9 @@ func listQuestionViews(r *repository.Repo, quizID uuid.UUID) ([]QuestionView, er
 	}
 	opts, err := r.ListOptionsByQuestions(ids)
 	if err != nil {
+		return nil, err
+	}
+	if err := r.LoadEntries(qs); err != nil {
 		return nil, err
 	}
 	out := make([]QuestionView, len(qs))
@@ -346,7 +411,7 @@ func (s *Studio) CreateQuestion(ctx context.Context, quizID uuid.UUID, in Questi
 			return fmt.Errorf("create question: %w", err)
 		}
 		now := s.clock.Now()
-		if err := r.ReplaceOptions(q.ID, optionRows(q.ID, b.options, nil, now)); err != nil {
+		if err := writeQuestionParts(r, q.ID, b, nil, now); err != nil {
 			return err
 		}
 		if err := r.TouchQuiz(quizID, now); err != nil {
@@ -388,7 +453,7 @@ func (s *Studio) UpdateQuestion(ctx context.Context, id uuid.UUID, in QuestionIn
 		if err := r.UpdateQuestion(id, b.fields); err != nil {
 			return fmt.Errorf("update question: %w", err)
 		}
-		if err := r.ReplaceOptions(id, optionRows(id, b.options, priorByID, now)); err != nil {
+		if err := writeQuestionParts(r, id, b, priorByID, now); err != nil {
 			return err
 		}
 		if err := r.TouchQuiz(quiz.ID, now); err != nil {
@@ -481,10 +546,8 @@ func (s *Studio) DuplicateQuestion(ctx context.Context, id uuid.UUID) (*Question
 			return err
 		}
 		now := s.clock.Now()
-		cp := models.Question{QuizID: quiz.ID, Position: pos, Type: src.Type, Text: src.Text, Passage: src.Passage,
-			Explanation: src.Explanation, TimeLimitSec: src.TimeLimitSec, Points: src.Points, AnswerMode: src.AnswerMode,
-			AudioAssetID: src.AudioAssetID, ImageAssetID: src.ImageAssetID, ImageLayout: src.ImageLayout, TextSize: src.TextSize, Font: src.Font,
-			VideoID: src.VideoID, VideoStartSec: src.VideoStartSec, VideoEndSec: src.VideoEndSec, VideoAutoplay: src.VideoAutoplay}
+		cp := *src
+		cp.ID, cp.Position, cp.CreatedAt, cp.UpdatedAt = uuid.Nil, pos, now, now
 		if err := r.CreateQuestion(&cp); err != nil {
 			return fmt.Errorf("duplicate question: %w", err)
 		}
@@ -494,6 +557,9 @@ func (s *Studio) DuplicateQuestion(ctx context.Context, id uuid.UUID) (*Question
 				AudioAssetID: o.AudioAssetID, CreatedAt: now, UpdatedAt: now}
 		}
 		if err := r.ReplaceOptions(cp.ID, rows); err != nil {
+			return err
+		}
+		if err := r.CopyEntries(src.ID, cp.ID); err != nil {
 			return err
 		}
 		if err := r.TouchQuiz(quiz.ID, now); err != nil {

@@ -93,6 +93,8 @@
   "invalid_xlsx": "The Excel file could not be read. It may be damaged, password-protected or too large.",
   "unknown_sheet": "This sheet was not recognised. Keep the sheet names as in the template and delete added sheets.",
   "duplicate_number": "This number is used on more than one row.",
+  "invalid_entry_count": "Add between 2 and 16 entries.",
+  "versus_not_importable": "“This or That” can’t be imported. Remove this row and add the vote in the studio.",
   "unknown_question_type": "Type not recognised. Write Multiple choice, True / False or Numeric estimate.",
   "options_not_used": "This question type has no written options; leave A–F empty.",
   "true_false_answer": "Write True or False in the Correct column.",

@@ -93,6 +93,8 @@
   "invalid_xlsx": "Excel dosyası okunamadı. Dosya bozuk, parolalı ya da çok büyük olabilir.",
   "unknown_sheet": "Bu sayfa tanınmadı. Sayfa adlarını şablondaki gibi bırakın, eklenen sayfaları silin.",
   "duplicate_number": "Bu numara birden çok satırda kullanılmış.",
+  "invalid_entry_count": "Girişler 2 ile 16 arasında olmalı.",
+  "versus_not_importable": "“O mu bu mu” dosyadan eklenmez. Bu satırı silin ve oylamayı stüdyoda ekleyin.",
   "unknown_question_type": "Tür tanınmadı. Çoktan seçmeli, Doğru / Yanlış ya da Değer tahmini yazın.",
   "options_not_used": "Bu soru türünde şık yazılmaz; A–F boş kalmalı.",
   "true_false_answer": "Doğru sütununa Doğru ya da Yanlış yazın.",

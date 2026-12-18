@@ -20,6 +20,7 @@ const (
 	maxQuestionRunes    = 500
 	maxPassageRunes     = 600
 	maxOptionRunes      = 140
+	maxEntryRunes       = 80
 	maxExplanationRunes = 1000
 )
 
@@ -48,6 +49,7 @@ var (
 	ruleQuestion    = textRule{max: maxQuestionRunes, required: true}
 	rulePassage     = textRule{max: maxPassageRunes, multiline: true}
 	ruleOption      = textRule{max: maxOptionRunes, required: true}
+	ruleEntry       = textRule{max: maxEntryRunes, required: true}
 	ruleExplanation = textRule{max: maxExplanationRunes, multiline: true}
 )
 
