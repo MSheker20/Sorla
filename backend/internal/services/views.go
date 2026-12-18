@@ -398,7 +398,7 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		return nil, err
 	}
 	// Süre halkası oranı için sorunun toplam süresi (uzatmalar dahil); sızıntı değildir.
-	used, err := r.SumExtensionSeconds(s.ID, sq.ID)
+	used, err := r.SumExtensionSeconds(s.ID, windowID(s, sq))
 	if err != nil {
 		return nil, err
 	}
@@ -640,7 +640,7 @@ func hostQuestion(r *repository.Repo, s *models.GameSession, sq *models.SessionQ
 	if err != nil {
 		return nil, err
 	}
-	used, err := r.SumExtensionSeconds(s.ID, sq.ID)
+	used, err := r.SumExtensionSeconds(s.ID, windowID(s, sq))
 	if err != nil {
 		return nil, err
 	}

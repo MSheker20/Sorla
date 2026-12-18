@@ -26,6 +26,11 @@ func Fail(c *gin.Context, err error) {
 		c.JSON(http.StatusConflict, body)
 		return
 	}
+	var av *services.AlreadyVotedError
+	if errors.As(err, &av) {
+		c.JSON(http.StatusConflict, gin.H{"success": false, "error": "already_voted", "entry_id": av.EntryID})
+		return
+	}
 	var conflict *services.QuizInCompetitionError
 	if errors.As(err, &conflict) {
 		c.JSON(http.StatusConflict, gin.H{"success": false, "error": conflict.Error(), "competitions": conflict.Competitions})

@@ -150,9 +150,7 @@ func (g *Game) closeIfExpired(ctx context.Context, id uuid.UUID) (*models.GameSe
 		if err != nil {
 			return err
 		}
-		sq.ClosedAt = &now
-		sq.Status = models.SQLocked
-		if err := r.SaveSQ(sq); err != nil {
+		if err := setWindow(t, sq, false); err != nil {
 			return err
 		}
 		if err := t.record("system_deadline", models.StatusLocked, nil, false); err != nil {

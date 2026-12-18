@@ -340,6 +340,20 @@ type PlayAnswerResponse struct {
 	AcceptedAt time.Time  `json:"accepted_at"`
 }
 
+// PlayVoteResponse POST /play/vote yanıtıdır.
+type PlayVoteResponse struct {
+	EntryID    uuid.UUID `json:"entry_id"`
+	AcceptedAt time.Time `json:"accepted_at"`
+}
+
+// HostVote host'un gördüğü grup oyudur.
+type HostVote struct {
+	TeamID     uuid.UUID `json:"team_id"`
+	EntryID    uuid.UUID `json:"entry_id"`
+	Source     string    `json:"source"`
+	AcceptedAt time.Time `json:"accepted_at"`
+}
+
 // contentLocales nil dilimi JSON'da null yerine [] yazar.
 func contentLocales(l []string) []string {
 	if l == nil {

@@ -308,6 +308,9 @@ func checkTeamAndChoice(r *repository.Repo, s *models.GameSession, sq *models.Se
 	if err != nil {
 		return err
 	}
+	if q.Type == questiontypes.Versus {
+		return ErrValidation // oylar /votes uçlarından gelir
+	}
 	if q.Type == questiontypes.Numeric {
 		if optionID != uuid.Nil {
 			return ErrOptionNotInQuestion
@@ -395,6 +398,10 @@ func (g *Game) afterAnswer(ctx context.Context, sessionID uuid.UUID, res *Answer
 	if res == nil || res.Replayed {
 		return
 	}
+	g.bumpRev(ctx, sessionID)
+}
+
+func (g *Game) bumpRev(ctx context.Context, sessionID uuid.UUID) {
 	v, err := g.store.Repo(ctx).BumpSessionRev(sessionID, g.clock.Now())
 	if err != nil {
 		// Cevap kaydedildi; rev artışı başarısızsa yalnızca bildirim gecikir.

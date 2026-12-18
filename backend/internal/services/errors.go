@@ -45,6 +45,13 @@ var (
 	ErrPreviousStageIncomplete  = newErr("previous_stage_incomplete")
 	ErrNotEnoughTeams           = newErr("not_enough_teams")
 	ErrAlreadyAnswered          = newErr("already_answered")
+	ErrAlreadyVoted             = newErr("already_voted")
+	ErrMatchNotCurrent          = newErr("match_not_current")
+	ErrEntryNotInMatch          = newErr("entry_not_in_match")
+	ErrMatchTied                = newErr("match_tied")
+	ErrMatchNotTied             = newErr("match_not_tied")
+	ErrRevoteUsed               = newErr("revote_used")
+	ErrNoMatchesLeft            = newErr("no_matches_left")
 	ErrAnswerWindowClosed       = newErr("answer_window_closed")
 	ErrGamePaused               = newErr("game_paused")
 	ErrQuestionNotCurrent       = newErr("question_not_current")
@@ -125,6 +132,16 @@ func (e *AlreadyAnsweredError) Error() string { return ErrAlreadyAnswered.Code }
 
 // Is errors.Is(err, ErrAlreadyAnswered) eşleşmesini sağlar.
 func (e *AlreadyAnsweredError) Is(target error) bool { return target == ErrAlreadyAnswered }
+
+// AlreadyVotedError grubun bu eşleşmedeki kendi oyunu taşır.
+type AlreadyVotedError struct {
+	EntryID uuid.UUID
+}
+
+func (e *AlreadyVotedError) Error() string { return ErrAlreadyVoted.Code }
+
+// Unwrap errors.Is(err, ErrAlreadyVoted) ve Code eşlemesini sağlar.
+func (e *AlreadyVotedError) Unwrap() error { return ErrAlreadyVoted }
 
 // GameOpenError quiz'in zaten açık bir oyunu olduğunu ve o oyunun kimliğini taşır (409 game_open, E49).
 type GameOpenError struct {

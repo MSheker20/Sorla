@@ -18,16 +18,17 @@ var expectedTable = map[string]struct {
 	from   []string
 	target string
 }{
-	ActionShowQuestion:      {[]string{"lobby", "revealed", "scoreboard", "slide_shown"}, "question_shown"},
-	ActionShowSlide:         {[]string{"lobby", "revealed", "scoreboard", "slide_shown"}, "slide_shown"},
-	ActionStartTimer:        {[]string{"question_shown"}, "answering"},
-	ActionPause:             {[]string{"answering"}, "paused"},
-	ActionResume:            {[]string{"paused"}, "answering"},
-	ActionAddTime:           {[]string{"answering", "paused"}, ""},
-	ActionClose:             {[]string{"answering", "paused"}, "locked"},
-	ActionReopen:            {[]string{"locked"}, "answering"},
-	ActionReveal:            {[]string{"answering", "paused", "locked"}, "revealed"},
-	ActionShowScoreboard:    {[]string{"revealed"}, "scoreboard"},
+	ActionShowQuestion:   {[]string{"lobby", "revealed", "scoreboard", "slide_shown"}, "question_shown"},
+	ActionShowSlide:      {[]string{"lobby", "revealed", "scoreboard", "slide_shown"}, "slide_shown"},
+	ActionStartTimer:     {[]string{"question_shown"}, "answering"},
+	ActionPause:          {[]string{"answering"}, "paused"},
+	ActionResume:         {[]string{"paused"}, "answering"},
+	ActionAddTime:        {[]string{"answering", "paused"}, ""},
+	ActionClose:          {[]string{"answering", "paused"}, "locked"},
+	ActionReopen:         {[]string{"locked"}, "answering"},
+	ActionReveal:         {[]string{"answering", "paused", "locked"}, "revealed"},
+	ActionShowScoreboard: {[]string{"revealed"}, "scoreboard"},
+	// revealed'dan skip yalnız yarıdaki oylamada geçerlidir: versus_flow_test.go.
 	ActionSkip:              {[]string{"question_shown", "answering", "paused", "locked"}, "scoreboard"},
 	ActionVoidQuestion:      {[]string{"revealed", "scoreboard", "stage_results"}, ""},
 	ActionRekey:             {[]string{"revealed", "scoreboard", "stage_results"}, ""},
@@ -44,7 +45,8 @@ var expectedTable = map[string]struct {
 }
 
 func TestTransitionTableComplete(t *testing.T) {
-	require.ElementsMatch(t, Actions(), keys(expectedTable))
+	// "O mu bu mu" eylemleri kendi ortamını ister: versus_flow_test.go.
+	require.ElementsMatch(t, Actions(), append(keys(expectedTable), ActionNextMatch, ActionResolveTie))
 }
 
 func keys[V any](m map[string]V) []string {

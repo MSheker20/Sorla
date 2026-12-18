@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-19 — "O mu bu mu", 4. parça: oyun akışı ve oy uçları
+
+**Yapılanlar:** `show_question`, `start_timer`, `close`, `reopen`, `reveal`, `skip` ve süre dolması versus'ta geçerli eşleşmeye yazar (`setWindow` tek yerde); yeni eylemler `next_match` ve `resolve_tie`; `POST /play/vote` ve `POST /host/game/:sid/votes`. Yalnız oylamadan oluşan etap bitirilebilir; puan olayı yazılmaz.
+**Kararlar:** oy kabulü cevapla aynı kilidi kullanır (oturum FOR SHARE, `received_at` transaction'dan önce). Kura ve karıştırma `crypto/rand` iledir. Çekilen grubun oyu sayılmaz.
+**Doğrulama:** iki kumandanın aynı anda "Sonraki eşleşme" ve iki ayrı beraberlik kararı, aynı grubun eşzamanlı üç oyu, kazananı gösterme ve süre dolması ile yarışan oylar `-race` ile tekrarlı çalıştırıldı.
+
 ## 2026-12-19 — "O mu bu mu", 3. parça: eleme tablosu
 
 **Yapılanlar:** `services/versus.go` içinde veritabanına dokunmayan üç fonksiyon: tabloyu kurma, kazananı sonraki tura taşıma, sıradaki eşleşmeyi bulma. 2–16 arası 11 farklı giriş sayısı baştan sona oynatılarak sınanır.

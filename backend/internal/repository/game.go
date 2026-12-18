@@ -12,7 +12,7 @@ import (
 
 // sessionStateColumns oyun durumu yazımında güncellenen sütunlardır.
 var sessionStateColumns = []string{
-	"status", "version", "rev", "current_sq_id", "current_slide_id", "content_locale", "players_enabled", "video_playing", "zoom", "final_view", "answers_open_at",
+	"status", "version", "rev", "current_sq_id", "current_match_id", "current_slide_id", "content_locale", "players_enabled", "video_playing", "zoom", "final_view", "answers_open_at",
 	"deadline_at", "paused_remaining_ms", "tie_resolution", "ended_at", "updated_at",
 }
 
@@ -147,11 +147,12 @@ func (r *Repo) LastTransition(sessionID uuid.UUID) (*models.SessionTransition, e
 	return &t, nil
 }
 
-// SumExtensionSeconds bir sorunun add_time + reopen ile kullanılan toplam ek süresini döner.
-func (r *Repo) SumExtensionSeconds(sessionID, sqID uuid.UUID) (int, error) {
+// SumExtensionSeconds bir pencerenin (soru ya da versus eşleşmesi) add_time + reopen ile kullanılan
+// toplam ek süresini döner.
+func (r *Repo) SumExtensionSeconds(sessionID, windowID uuid.UUID) (int, error) {
 	var n int
 	err := r.db.Raw(`SELECT COALESCE(SUM((params->>'seconds')::int), 0) FROM session_transitions
-WHERE session_id = ? AND action IN ('add_time','reopen') AND params->>'sq_id' = ?`, sessionID, sqID.String()).
+WHERE session_id = ? AND action IN ('add_time','reopen') AND COALESCE(params->>'match_id', params->>'sq_id') = ?`, sessionID, windowID.String()).
 		Scan(&n).Error
 	if err != nil {
 		return 0, fmt.Errorf("sum extension seconds: %w", err)

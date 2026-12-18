@@ -19,6 +19,7 @@ var leakCoverage = map[string]string{
 	"POST /api/v1/play/pin":          "TestLeakEntryBodies (L2/L2b)",
 	"POST /api/v1/play/join":         "TestLeakEntryBodies (L2/L2b)",
 	"POST /api/v1/play/answers":      "TestLeakEntryBodies, TestLeakAlreadyAnsweredOwnChoiceOnly, TestLeakErrorBodies (L6)",
+	"POST /api/v1/play/vote":         "TestVersusHTTP",
 	"DELETE /api/v1/play/session":    "TestLeakEntryBodies (L2/L2b)",
 	"POST /api/v1/display/claim":     "TestLeakEntryBodies (L2)",
 	"DELETE /api/v1/display/session": "TestLeakEntryBodies (L2)",
