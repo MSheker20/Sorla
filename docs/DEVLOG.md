@@ -6,6 +6,10 @@
 
 ---
 
+## 2026-12-19 — "O mu bu mu", 3. parça: eleme tablosu
+
+**Yapılanlar:** `services/versus.go` içinde veritabanına dokunmayan üç fonksiyon: tabloyu kurma, kazananı sonraki tura taşıma, sıradaki eşleşmeyi bulma. 2–16 arası 11 farklı giriş sayısı baştan sona oynatılarak sınanır.
+
 ## 2026-12-19 — "O mu bu mu", 2. parça: veri modeli ve stüdyo API'si
 
 **Yapılanlar:** migration 0016, `versus` tipi ve giriş doğrulaması, soru uçlarında `entries`/`shuffle_entries`/`live_tally`, oyun açılışında yeni kimlikli kopya ve karıştırma (`crypto/rand`), eşitlik havuzundan dışlama, quiz yedeğinde girişler ve görselleri, medya kullanım sayımı, Excel içe aktarmada `versus_not_importable`.
