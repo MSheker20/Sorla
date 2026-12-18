@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-19 — "O mu bu mu", 5. parça: ekran yanıtları ve sızıntı testleri
+
+**Yapılanlar:** display, host ve play durum yanıtlarına oylama eklendi. Geçerli eşleşmenin iki girişi `question.options`'ta, oylar mevcut `option_id` / `option_counts` / `my_answer` alanlarında taşınır; `question.versus` yalnız tabloyu (telefonda yalnız eşleşme kimliği ve kazanan taraf) taşır. Yalnız oylamadan oluşan oyun bitince `champion`.
+**Kararlar:** canlı sayım kapısı servistedir (`live_tally` ve durum). Yeniden oylamada süre halkası 10 sn üzerinden hesaplanır.
+**Doğrulama:** `TestLeakVersus` (L10) oylamanın her anını izin listesiyle birebir karşılaştırır; canlı sayım açık ve kapalı ayrı koşulur.
+
 ## 2026-12-19 — "O mu bu mu", 4. parça: oyun akışı ve oy uçları
 
 **Yapılanlar:** `show_question`, `start_timer`, `close`, `reopen`, `reveal`, `skip` ve süre dolması versus'ta geçerli eşleşmeye yazar (`setWindow` tek yerde); yeni eylemler `next_match` ve `resolve_tie`; `POST /play/vote` ve `POST /host/game/:sid/votes`. Yalnız oylamadan oluşan etap bitirilebilir; puan olayı yazılmaz.

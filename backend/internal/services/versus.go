@@ -177,14 +177,18 @@ func leaveBracket(t *txn) error {
 	return t.r.UpdateMatch(m.ID, map[string]any{"status": models.MatchPending, "opened_at": nil, "closed_at": nil})
 }
 
-// voteTally eşleşmenin iki tarafının oy sayısıdır; yalnız etapta etkin grupların oyu sayılır (E15).
-func voteTally(m *models.VersusMatch, votes []models.VersusVote, teams []models.StageTeam) (a, b int) {
-	for _, v := range votes {
-		if !slices.ContainsFunc(teams, func(st models.StageTeam) bool {
+// activeVotes yalnız etapta etkin grupların oylarını bırakır (E15).
+func activeVotes(votes []models.VersusVote, teams []models.StageTeam) []models.VersusVote {
+	return slices.DeleteFunc(votes, func(v models.VersusVote) bool {
+		return !slices.ContainsFunc(teams, func(st models.StageTeam) bool {
 			return st.TeamID == v.TeamID && st.Status == models.StageTeamActive
-		}) {
-			continue
-		}
+		})
+	})
+}
+
+// voteTally eşleşmenin iki tarafının oy sayısıdır; yalnız etapta etkin grupların oyu sayılır.
+func voteTally(m *models.VersusMatch, votes []models.VersusVote, teams []models.StageTeam) (a, b int) {
+	for _, v := range activeVotes(votes, teams) {
 		if m.EntryAID != nil && v.EntryID == *m.EntryAID {
 			a++
 		} else {
@@ -450,4 +454,83 @@ func replayVote(r *repository.Repo, req VoteRequest) (*VoteResult, error) {
 		return nil, ErrRequestIDReused
 	}
 	return &VoteResult{Vote: *v, Replayed: true}, nil
+}
+
+// VersusView geçerli eşleşme ve tablodur (PC §5.1). Play'de Entries ve Matches boştur.
+type VersusView struct {
+	Match   models.VersusMatch   `json:"match"`
+	Entries []models.GameEntry   `json:"entries,omitempty"`
+	Matches []models.VersusMatch `json:"matches,omitempty"`
+}
+
+// versusView geçerli eşleşmeyi tablosuyla okur; oylama sürmüyorsa nil.
+func versusView(r *repository.Repo, s *models.GameSession, sq *models.SessionQuestion) (*VersusView, error) {
+	if s.CurrentMatchID == nil {
+		return nil, nil
+	}
+	v, err := &VersusView{}, error(nil)
+	if v.Matches, err = r.ListMatches(sq.ID); err != nil {
+		return nil, err
+	}
+	if v.Entries, err = r.ListGameEntries(sq.GameQuestionID); err != nil {
+		return nil, err
+	}
+	i := slices.IndexFunc(v.Matches, func(m models.VersusMatch) bool { return m.ID == *s.CurrentMatchID })
+	if i < 0 {
+		return nil, fmt.Errorf("match %s not in question %s", *s.CurrentMatchID, sq.ID)
+	}
+	v.Match = v.Matches[i]
+	return v, nil
+}
+
+// sides geçerli eşleşmenin A ve B girişidir.
+func (v *VersusView) sides() []models.GameEntry {
+	out := make([]models.GameEntry, 2)
+	for _, e := range v.Entries {
+		switch e.ID {
+		case *v.Match.EntryAID:
+			out[0] = e
+		case *v.Match.EntryBID:
+			out[1] = e
+		}
+	}
+	return out
+}
+
+// counts taraf başına oy sayısıdır; oy almayan taraf da 0 ile döner.
+func (v *VersusView) counts(votes []models.Answer) map[uuid.UUID]int {
+	out := map[uuid.UUID]int{*v.Match.EntryAID: 0, *v.Match.EntryBID: 0}
+	for _, a := range votes {
+		out[*a.OptionID]++
+	}
+	return out
+}
+
+// windowSec sorunun ya da (yeniden oylamada) eşleşmenin pencere süresidir; v nil olabilir.
+func (v *VersusView) windowSec(q *models.GameQuestion) int16 {
+	if v != nil && v.Match.RevoteUsed {
+		return revoteSeconds
+	}
+	return q.TimeLimitSec
+}
+
+// validAnswers görünümlerin okuduğu geçerli cevaplardır. Oylamada geçerli eşleşmenin, etapta etkin
+// gruplardan gelen oyları aynı biçimde döner (OptionID = giriş).
+func validAnswers(r *repository.Repo, s *models.GameSession, sq *models.SessionQuestion) ([]models.Answer, error) {
+	if s.CurrentMatchID == nil {
+		return r.ListValidAnswers(sq.ID)
+	}
+	votes, err := r.ListValidVotes(*s.CurrentMatchID)
+	if err != nil {
+		return nil, err
+	}
+	teams, err := r.ListStageTeams(s.StageID)
+	if err != nil {
+		return nil, err
+	}
+	var out []models.Answer
+	for _, v := range activeVotes(votes, teams) {
+		out = append(out, models.Answer{ID: v.ID, SQID: sq.ID, TeamID: v.TeamID, OptionID: &v.EntryID, Source: v.Source, AcceptedAt: v.AcceptedAt})
+	}
+	return out, nil
 }

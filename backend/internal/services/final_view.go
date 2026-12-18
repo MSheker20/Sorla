@@ -174,8 +174,11 @@ func (g *Game) fillFinal(r *repository.Repo, s *models.GameSession, v *PublicVie
 		// Puan düzeltmesi bulguyu kaldırmış olabilir: o zaman podyum.
 		if contains(sum.Views(), s.FinalView) {
 			v.FinalView = s.FinalView
-			v.Finding, err = publicFinding(r, sum, s.FinalView, v.Locale, def)
+			if v.Finding, err = publicFinding(r, sum, s.FinalView, v.Locale, def); err != nil {
+				return err
+			}
 		}
+		v.Champion, err = r.VoteOnlyChampion(s.GameID)
 		return err
 	}
 	for _, t := range sum.Teams {

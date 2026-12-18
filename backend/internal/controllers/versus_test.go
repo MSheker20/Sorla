@@ -90,3 +90,95 @@ func TestVersusHTTP(t *testing.T) {
 	g.act("next_match", nil)
 	assert.NotEqual(t, m.ID, rw.currentMatch(g).ID)
 }
+
+// L10 (PC §5.3): oylamanın her anında anahtar kümesi izin listesine birebir eşittir; telefona giriş metni
+// ve görseli hiç gitmez, taraf sayıları live_tally kapalıyken sonuçtan önce yalnız host'tadır.
+func TestLeakVersus(t *testing.T) {
+	allow := loadAllowlist(t).Versus
+	seen := map[string]bool{}
+	for _, live := range []bool{false, true} {
+		rw, _, secrets := versusWorld(t, 3, worldCfg{})
+		// Yalnız oylamadan oluşan oyun: öteki soruları kaldır, finalde şampiyon görünsün.
+		require.NoError(t, testDB.Where("game_id = ? AND id <> ?", rw.gm.ID, rw.qs[0].ID).Delete(&models.GameQuestion{}).Error)
+		require.NoError(t, testDB.Model(&models.GameQuestion{}).Where("id = ?", rw.qs[0].ID).Update("live_tally", live).Error)
+		cl := rw.clients()
+		g := rw.startGame(cl.host)
+		check := func(moment string, counts bool) (play, disp obj) {
+			t.Helper()
+			key := moment
+			if live {
+				key += "_live"
+			}
+			for aud, tok := range map[string]string{"play": cl.players[0], "display": cl.display} {
+				rec := rw.call(http.MethodGet, "/"+aud+"/state", tok, nil)
+				d := data(t, rec, http.StatusOK)
+				want := allow[aud][moment]
+				if v, ok := allow[aud][key]; ok {
+					want, seen[aud+"."+key] = v, true
+				}
+				seen[aud+"."+moment] = true
+				extra, missing := diff(dataPaths(t, rec), want)
+				assert.Empty(t, extra, "%s %s: izin listesinde olmayan anahtar", aud, key)
+				assert.Empty(t, missing, "%s %s: eksik anahtar", aud, key)
+				if aud == "play" {
+					play = d
+					assert.Empty(t, containsAny(rec.Body.String(), append(secrets, rw.texts[rw.qs[0].ID][:2]...)), "%s play: giriş içeriği sızdı", key)
+					assert.NotContains(t, rec.Body.String(), "option_counts")
+				} else {
+					disp = d
+					assert.Equal(t, counts, d["option_counts"] != nil, "%s display: taraf sayıları", key)
+				}
+			}
+			return play, disp
+		}
+		winner := func(st obj) any { return st["question"].(obj)["versus"].(obj)["winner_entry_id"] }
+
+		g.act("show_question", nil)
+		check("question_shown", false)
+		g.act("start_timer", nil)
+		m := rw.currentMatch(g)
+		errBody := rw.vote(cl.players[2], uuid.New(), *m.EntryAID)
+		errCode(t, errBody, http.StatusConflict, "match_not_current")
+		assert.NotContains(t, errBody.Body.String(), m.ID.String())
+		data(t, rw.vote(cl.players[0], m.ID, *m.EntryAID), http.StatusCreated)
+		data(t, rw.vote(cl.players[1], m.ID, *m.EntryBID), http.StatusCreated)
+		play, disp := check("answering", live)
+		assert.Equal(t, m.EntryAID.String(), play["my_answer"].(obj)["option_id"], "telefon yalnız kendi oyunu görür")
+		for _, tm := range disp["teams"].([]any) {
+			assert.Nil(t, tm.(obj)["option_id"], "kimin neye oy verdiği sonuçtan önce görünmez")
+		}
+		assert.Equal(t, map[string]any{m.EntryAID.String(): 1.0, m.EntryBID.String(): 1.0}, g.hostState()["option_counts"], "host canlı sayımı görür")
+		g.act("pause", nil)
+		check("paused", live)
+		g.act("resume", nil)
+		g.act("close", nil)
+		check("locked", live)
+
+		g.act("reveal", nil)
+		play, disp = check("tied", true)
+		assert.Nil(t, winner(play))
+		assert.Nil(t, winner(disp))
+		g.act("resolve_tie", obj{"mode": "host", "entry_id": m.EntryBID})
+		play, _ = check("revealed", true)
+		assert.Equal(t, m.EntryBID.String(), winner(play))
+
+		g.act("next_match", nil)
+		play, _ = check("question_shown", false)
+		assert.Nil(t, play["my_answer"], "önceki eşleşmenin oyu taşınmaz")
+		g.act("start_timer", nil)
+		m = rw.currentMatch(g)
+		data(t, rw.vote(cl.players[0], m.ID, *m.EntryAID), http.StatusCreated)
+		g.act("reveal", nil)
+		g.act("end_stage", nil)
+		check("stage_results", false)
+		g.act("finalize", nil)
+		_, disp = check("finished", false)
+		assert.NotEmpty(t, disp["champion"].(obj)["text"].(obj)["text"])
+		assert.NotNil(t, g.hostState()["champion"])
+	}
+	for aud, moments := range allow {
+		for k := range moments {
+			assert.True(t, seen[aud+"."+k], "izin listesinde kullanılmayan versus.%s.%s", aud, k)
+		}
+	}
+}

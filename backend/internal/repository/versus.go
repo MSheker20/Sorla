@@ -128,3 +128,39 @@ func (r *Repo) VoidVotes(matchID uuid.UUID, at time.Time) error {
 	}
 	return nil
 }
+
+// Champion yalnız oylamadan oluşan oyunun son oylamasını kazanan giriştir.
+type Champion struct {
+	Question     models.LocalizedText `gorm:"type:jsonb" json:"question"`
+	Text         models.LocalizedText `gorm:"type:jsonb" json:"text"`
+	ImageAssetID *uuid.UUID           `json:"image_asset_id,omitempty"`
+}
+
+// VoteOnlyChampion oyunda tamamlanmış oylama varsa ve başka tipte açılmış soru yoksa son oylamanın
+// şampiyonunu döner; yoksa nil (PC §5.1).
+func (r *Repo) VoteOnlyChampion(gameID uuid.UUID) (*Champion, error) {
+	var out []Champion
+	err := r.db.Raw(`
+WITH played AS (
+  SELECT sq.id, sq.ordinal, st.position AS stage, q.type, q.text
+  FROM session_questions sq
+  JOIN game_sessions s ON s.id = sq.session_id AND s.status <> 'aborted'
+  JOIN game_stages st ON st.id = s.stage_id
+  JOIN game_questions q ON q.id = sq.game_question_id
+  WHERE s.game_id = ? AND sq.status = 'revealed'
+)
+SELECT p.text AS question, e.text, e.image_asset_id
+FROM played p
+JOIN versus_matches m ON m.sq_id = p.id
+JOIN game_entries e ON e.id = m.winner_entry_id
+WHERE NOT EXISTS (SELECT 1 FROM played WHERE type <> 'versus')
+ORDER BY p.stage DESC, p.ordinal DESC, m.round DESC
+LIMIT 1`, gameID).Scan(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("vote only champion: %w", err)
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	return &out[0], nil
+}

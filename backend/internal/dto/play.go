@@ -61,6 +61,7 @@ type PlayQuestion struct {
 	// CorrectOptionIDs tüm doğru şıklar; yalnızca revealed.
 	CorrectOptionIDs []uuid.UUID `json:"correct_option_ids,omitempty"`
 	CorrectValue     *float64    `json:"correct_value,omitempty"`
+	Versus           *PlayVersus `json:"versus,omitempty"`
 }
 
 // PlayAnswer grubun kendi cevabı; Correct yalnızca revealed iken dolar.
@@ -217,6 +218,7 @@ func NewPlayState(in PlayInput) *PlayState {
 		pq.CorrectValue = q.Reveal.CorrectValue
 		pq.CorrectOptionIDs = q.Reveal.CorrectOptionIDs
 	}
+	pq.Versus = newPlayVersus(q.Versus, v.Status == models.StatusRevealed)
 	st.Question = pq
 	return st
 }

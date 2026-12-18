@@ -62,8 +62,9 @@ type DisplayQuestion struct {
 	// CorrectOptionIDs tüm doğru şıklar (birden çok olabilir); yalnızca revealed.
 	CorrectOptionIDs []uuid.UUID `json:"correct_option_ids,omitempty"`
 	// CorrectValue değer tahmininin doğru değeri; yalnızca revealed.
-	CorrectValue *float64 `json:"correct_value,omitempty"`
-	Explanation  *Text    `json:"explanation,omitempty"`
+	CorrectValue *float64       `json:"correct_value,omitempty"`
+	Explanation  *Text          `json:"explanation,omitempty"`
+	Versus       *DisplayVersus `json:"versus,omitempty"`
 }
 
 // DisplayVideo YouTube videosu: kimlik, isteğe bağlı aralık ve host'un oynat/durdur durumu.
@@ -116,9 +117,10 @@ type DisplayState struct {
 	OptionCounts map[string]int   `json:"option_counts,omitempty"`
 	Tie          *Tie             `json:"tie,omitempty"`
 	// FinalView ve Summary yalnız oyun bitince: seçili görünüm ve (podyum dışında) ekrandaki bulgu.
-	FinalView string          `json:"final_view,omitempty"`
-	Summary   *DisplayFinding `json:"summary,omitempty"`
-	Theme     *Theme          `json:"theme,omitempty"`
+	FinalView string           `json:"final_view,omitempty"`
+	Summary   *DisplayFinding  `json:"summary,omitempty"`
+	Champion  *DisplayChampion `json:"champion,omitempty"`
+	Theme     *Theme           `json:"theme,omitempty"`
 }
 
 // DisplayFinding ekrandaki özet bulgusu: hardest'ta question, fastest/streak'te teams.
@@ -212,6 +214,10 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 	}
 	st.Tie = newTie(v.Tie)
 	st.FinalView, st.Summary = v.FinalView, newDisplayFinding(v.Finding, v.ContentLocale, in.Dir.DefaultLocale)
+	if c := v.Champion; c != nil {
+		st.Champion = &DisplayChampion{Question: ResolveText(c.Question, v.ContentLocale, in.Dir.DefaultLocale),
+			Text: ResolveText(c.Text, v.ContentLocale, in.Dir.DefaultLocale), ImageURL: mediaURL(in.Media, c.ImageAssetID)}
+	}
 
 	revealed := v.Status == models.StatusRevealed
 	answeredStates := revealed || v.Status == models.StatusAnswering || v.Status == models.StatusPaused || v.Status == models.StatusLocked
@@ -256,7 +262,8 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 		st.Teams = append(st.Teams, dt)
 	}
 
-	if revealed && len(v.OptionCounts) > 0 {
+	// Oylamada servis canlı sayımı yalnız live_tally açıkken doldurur (S47).
+	if (revealed || (v.Question != nil && v.Question.Versus != nil)) && len(v.OptionCounts) > 0 {
 		st.OptionCounts = map[string]int{}
 		for id, n := range v.OptionCounts {
 			st.OptionCounts[id.String()] = n
@@ -296,6 +303,7 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 		dq.CorrectOptionIDs = q.Reveal.CorrectOptionIDs
 		dq.Explanation = fromResolvedPtr(q.Reveal.Explanation)
 	}
+	dq.Versus = newDisplayVersus(q.Versus, in.Media, v.ContentLocale, in.Dir.DefaultLocale)
 	st.Question = dq
 	return st
 }

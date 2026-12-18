@@ -25,6 +25,8 @@ type allowlist struct {
 	Play           map[string][]string `json:"play"`
 	PlayPlayersOff map[string][]string `json:"play_players_disabled"`
 	Display        map[string][]string `json:"display"`
+	// Versus "O mu bu mu" akışı: istemci → an → anahtarlar (TestLeakVersus).
+	Versus map[string]map[string][]string `json:"versus"`
 	// OpenMode açık giriş farkı: Remove liste → her durumda düşen, Add liste → durum → eklenen anahtarlar.
 	OpenMode struct {
 		Remove map[string][]string            `json:"remove"`

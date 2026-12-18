@@ -888,6 +888,7 @@ Gösterim: ✔ = döner, ✘ = anahtar yok, "kendi" = yalnızca isteyen grubunki
 Notlar:
 - Ses yalnızca display'de çalar (S25): play ve host hiçbir ses URL'si almaz, ses indirmez; `PlayState` ve `HostState`'te `audio_url` alanı yoktur ve `theme.assets` içinde `sound_*` anahtarları bulunmaz.
 - `versus`'ta doğru cevap yoktur ama K5 aynen geçerlidir: giriş metni ve görseli play'e hiçbir durumda gitmez. Taraf sayıları `live_tally` kapalıyken `revealed`'dan önce display ve play yanıtlarında, hata gövdelerinde ve loglarda bulunmaz.
+- `versus` alan adları: geçerli eşleşmenin iki girişi `question.options`'ta (`label` A/B), oylar `option_id`, `option_counts` ve `my_answer.option_id`'dedir. `question.versus` display ve host'ta `{match_id, entries[], matches[]}`, play'de `{match_id, winner_entry_id?}`'dir. Beraberlik = `revealed` ve geçerli eşleşmenin kazananı boş.
 - "Play" sütunu, `players_enabled = false` iken şık listesi yerine `{"players_disabled": true}` döner; grup yalnızca kendi puanını ve sıralamayı görür.
 - Play istemcisi geçerli soru `revealed` olduktan sonra bile önceki sorulara ait ayrıntı almaz; yalnızca geçerli soru.
 - Oyun PIN'i bir sır değildir (odadaki herkes görür); display'de gösterilmesi bilinçlidir. Hazır grup kodları ise grup kimliği olduğundan yalnız admin yanıtlarında bulunur.

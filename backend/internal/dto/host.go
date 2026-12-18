@@ -90,6 +90,7 @@ type HostQuestion struct {
 	CorrectValue         *float64                `json:"correct_value,omitempty"`
 	ExtensionSecondsUsed int                     `json:"extension_seconds_used"`
 	TiebreakTeamIDs      []uuid.UUID             `json:"tiebreak_team_ids"`
+	Versus               *HostVersus             `json:"versus,omitempty"`
 }
 
 // HostNext sıradaki sorunun önizlemesi (metin, şıklar, doğru şık).
@@ -99,6 +100,7 @@ type HostNext struct {
 	Text            models.LocalizedText `json:"text"`
 	Options         []HostOption         `json:"options"`
 	CorrectOptionID *uuid.UUID           `json:"correct_option_id"`
+	EntryCount      int                  `json:"entry_count,omitempty"` // versus
 }
 
 // HostAnswer grubun geçerli cevabı (canlı).
@@ -180,8 +182,9 @@ type HostState struct {
 	OptionCounts map[string]int `json:"option_counts"`
 	Results      *HostResults   `json:"results,omitempty"`
 	// Summary yalnız oyun bitince (son etap `finished`).
-	Summary *GameSummary `json:"summary,omitempty"`
-	Theme   *Theme       `json:"theme,omitempty"`
+	Summary  *GameSummary  `json:"summary,omitempty"`
+	Champion *HostChampion `json:"champion,omitempty"`
+	Theme    *Theme        `json:"theme,omitempty"`
 }
 
 // HostInput HostState üretimi için servis çıktılarıdır.
@@ -233,12 +236,13 @@ func NewHostState(in HostInput) *HostState {
 			Explanation: q.Explanation, ImageURL: mediaURL(in.Media, q.ImageAssetID), Video: q.Video,
 			CorrectOptionID: q.CorrectOptionID, ExtensionSecondsUsed: q.ExtensionSecondsUsed, TiebreakTeamIDs: q.TiebreakTeamIDs}
 		hq.Options = hostOptions(q.Options)
+		hq.Versus = newHostVersus(q.Versus, in.Media)
 		st.Question = hq
 	}
 	st.Slide = hostSlide(v.Slide, in.Media)
 	st.NextSlide = hostSlide(v.NextSlide, in.Media)
 	if n := v.NextQuestion; n != nil {
-		st.NextQuestion = &HostNext{GameQuestionID: n.GameQuestionID, Type: n.Type, Text: n.Text, Options: hostOptions(n.Options), CorrectOptionID: n.CorrectOptionID}
+		st.NextQuestion = &HostNext{GameQuestionID: n.GameQuestionID, Type: n.Type, Text: n.Text, Options: hostOptions(n.Options), CorrectOptionID: n.CorrectOptionID, EntryCount: n.EntryCount}
 	}
 
 	byTeam := map[uuid.UUID]services.HostTeamRow{}
@@ -275,6 +279,9 @@ func NewHostState(in HostInput) *HostState {
 		st.Results = hr
 	}
 	st.Summary = NewGameSummary(v.Summary)
+	if c := v.Champion; c != nil {
+		st.Champion = &HostChampion{Question: c.Question, Text: c.Text, ImageURL: mediaURL(in.Media, c.ImageAssetID)}
+	}
 	return st
 }
 
