@@ -6,6 +6,11 @@
 
 ---
 
+## 2026-12-19 — "O mu bu mu", 1. parça: şartname
+
+**Kararlar (kullanıcı, plan dokümanı):** S43–S49: puansız mola turu, oyu gruplar verir, 2–16 giriş ve tek eleme tablosu, beraberlikte kura/yeniden oylat/ben seçerim, canlı sayım projeksiyonda varsayılan kapalı, telefona giriş adı gitmez, ayrı oyun türü yok.
+**Planda yazmayan seçimler:** oylama yarıdayken `revealed`'dan başka soruya ya da skora geçilemez, yol `skip`'tir (aksi hâlde yarım tablo sahipsiz kalırdı); atlanan oylama yeniden gösterilirse kaldığı yerden sürer; beraberlik ayrı alan değil, kapalı ve kazanansız eşleşmeden türetilir; canlı sayım ayarı için `live_tally` alanı eklendi; oylama sorusunda görsel, ses, video, pasaj ve açıklama yoktur; host'un yazdığı oyu düzelten uç yoktur.
+
 ## 2026-12-19 — Oyun özeti, 5. parça: yayın öncesi doğrulama (2026.12.8)
 
 **Yapılanlar:** üretim derlemesi `nginx.conf.template`'teki CSP ile sunulup oyun sonu akışı WebKit (iPhone 15 profili) ve Chromium'da (Pixel 7 profili) denendi: kart çiziliyor, paylaşma çağrısı doğru PNG ile ve dokunma izni geçerliyken yapılıyor, konsolda hata yok. 100 gruplu ve milyonluk puanlı kartlar taşmıyor.
