@@ -224,37 +224,24 @@ func writeAnalysis(f *excelize.File, lang, def string, head, percent int, stages
 			if q.CorrectValue != nil {
 				correct = strconv.FormatFloat(*q.CorrectValue, 'f', -1, 64)
 			}
-			var answered, right, timed, ms int
-			var picks [importMaxOptions]int
+			var stats answerStats
 			for _, byOrdinal := range st.answers {
-				a, ok := byOrdinal[q.Ordinal]
-				if !ok {
-					continue
-				}
-				answered++
-				if a.Correct {
-					right++
-				}
-				if a.ResponseMS != nil {
-					timed++
-					ms += *a.ResponseMS
-				}
-				if a.OptionPos != nil && *a.OptionPos >= 0 && *a.OptionPos < len(picks) {
-					picks[*a.OptionPos]++
+				if a, ok := byOrdinal[q.Ordinal]; ok {
+					stats.add(a)
 				}
 			}
-			row := []any{st.name, q.Ordinal, stripEmphasis(text), correct, answered, nil, nil, nil, questionStatus(lang, q)}
+			row := []any{st.name, q.Ordinal, stripEmphasis(text), correct, stats.Answered, nil, nil, nil, questionStatus(lang, q)}
 			if q.Status == models.SQRevealed {
-				row[5] = right
-				if answered > 0 {
-					row[6] = excelize.Cell{StyleID: percent, Value: float64(right) / float64(answered)}
+				row[5] = stats.Correct
+				if stats.Answered > 0 {
+					row[6] = excelize.Cell{StyleID: percent, Value: float64(stats.Correct) / float64(stats.Answered)}
 				}
 			}
-			if timed > 0 {
-				row[7] = float64(ms/timed/100) / 10
+			if ms := stats.AvgMS(); ms != nil {
+				row[7] = float64(*ms/100) / 10
 			}
 			if q.CorrectValue == nil {
-				for _, n := range picks {
+				for _, n := range stats.Picks {
 					row = append(row, n)
 				}
 			}

@@ -6,6 +6,13 @@
 
 ---
 
+## 2026-12-19 — Oyun özeti, 1. parça: hesap ve uç
+
+**Kararlar (plan, varsayılanlarla):** özet bütün etapları kapsar; telefona yalnız soru numarası gidecek; sonuç kartı yalnız PNG; display özeti host düğmesiyle açılacak.
+**Yapılanlar:** `services/summary.go` ve `GET /games/:id/summary` (PC §8.12). Soru istatistiği `writeAnalysis`'ten buraya taşındı, Excel de bunu kullanır; Excel'in saydığı cevaplar ve çıktısı değişmedi.
+**Planda yazmayan seçimler:** geç katılan grup önceki soruların paydasına girmez; yarışmada genel sıra kalınan etaba göredir; en uzun seride eşit grupların hepsi döner; çekilen grup en hızlı/en uzun seri olmaz.
+**Açık konular:** 2–5. parçalar (stüdyo, canlı ekranlar, sonuç kartı, yayın). Sürüm 2026.12.8 olur (2026.12.7 kullanıldı).
+
 ## 2026-12-19 — Küçük kontroller: büyük yedek, Excel, Firefox (2026.12.7)
 
 **Yapılanlar:** iki hata düzeltildi. (1) nginx gövde sınırını aşan yükleme HTML 413 döndürüyordu ve arayüz "beklenmeyen hata" yazıyordu; `fallbackCode` artık `body_too_large` verir. (2) Vite 4 KB'tan küçük Fredoka `latin-ext` dosyalarını CSS'e gömüyor, CSP `font-src 'self'` de bunları engelliyordu: ğ, ş, ı, İ yedek yazı tipiyle çiziliyordu. `assetsInlineLimit` woff2'yi dosya olarak bırakır; CSP gevşetilmedi.

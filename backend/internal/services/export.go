@@ -36,6 +36,8 @@ type ResultRow struct {
 	Tiebreak     int // eşitlik turu puanı (PC §6.6)
 	Rank         *int
 	Status       string
+	JoinedAt     time.Time
+	WithdrawnAt  *time.Time
 }
 
 // StageResultExport bir etabın sonuçlarıdır; oturumu olmayan etapta Ranking boştur.
@@ -105,10 +107,12 @@ func (s *Studio) GameResults(ctx context.Context, gameID uuid.UUID) (*GameResult
 			return nil, err
 		}
 		var in []RankInput
-		var withdrawn []StageTeamLite
+		var withdrawn []models.StageTeam
+		joined := make(map[uuid.UUID]time.Time, len(sts))
 		for _, t := range sts {
+			joined[t.TeamID] = t.CreatedAt
 			if t.Status == models.StageTeamWithdrawn {
-				withdrawn = append(withdrawn, StageTeamLite{TeamID: t.TeamID, Status: t.Status})
+				withdrawn = append(withdrawn, t)
 				continue
 			}
 			in = append(in, RankInput{TeamID: t.TeamID, StageTeamID: t.ID, Position: t.Position, Total: totals[t.TeamID], Correct: correct[t.TeamID], Tiebreak: tiebreak[t.TeamID]})
@@ -116,19 +120,13 @@ func (s *Studio) GameResults(ctx context.Context, gameID uuid.UUID) (*GameResult
 		for _, rr := range Rank(in, nil).Ranking {
 			rank := rr.Rank
 			row.Ranking = append(row.Ranking, ResultRow{TeamID: rr.TeamID, Name: names[rr.TeamID], Total: rr.Total,
-				CorrectCount: rr.Correct, Tiebreak: rr.Tiebreak, Rank: &rank, Status: models.StageTeamActive})
+				CorrectCount: rr.Correct, Tiebreak: rr.Tiebreak, Rank: &rank, Status: models.StageTeamActive, JoinedAt: joined[rr.TeamID]})
 		}
 		for _, w := range withdrawn {
 			row.Ranking = append(row.Ranking, ResultRow{TeamID: w.TeamID, Name: names[w.TeamID], Total: totals[w.TeamID],
-				CorrectCount: correct[w.TeamID], Tiebreak: tiebreak[w.TeamID], Status: w.Status})
+				CorrectCount: correct[w.TeamID], Tiebreak: tiebreak[w.TeamID], Status: w.Status, JoinedAt: w.CreatedAt, WithdrawnAt: w.WithdrawnAt})
 		}
 		out.Stages = append(out.Stages, row)
 	}
 	return out, nil
-}
-
-// StageTeamLite çekilmiş grubun özetidir.
-type StageTeamLite struct {
-	TeamID uuid.UUID
-	Status string
 }
