@@ -9,6 +9,7 @@ import type { GameListItem, Locale } from '@/api/types'
 import { ConfirmInline } from './ConfirmInline'
 import { DownloadButton } from './DownloadButton'
 import { ErrorAlert } from './ErrorAlert'
+import { GameSummaryPanel } from './GameSummaryPanel'
 import { errorText, studioText } from './errorText'
 import { formatDateTime } from './formatDate'
 import { QuizFrame } from './QuizFrame'
@@ -17,6 +18,7 @@ import {
   downloadResults,
   finishGame,
   getResults,
+  getSummary,
   handOffToHost,
   listGames,
   listHostSessions,
@@ -184,6 +186,7 @@ function GameDetails({ game: g, quiz }: { game: GameListItem; quiz: GamesOwner }
   const qc = useQueryClient()
   const prefer = [i18n.language, quiz.default_locale]
   const results = useQuery({ queryKey: studioKeys.results(g.id), queryFn: () => getResults(g.id), retry: false })
+  const summary = useQuery({ queryKey: studioKeys.summary(g.id), queryFn: () => getSummary(g.id), enabled: g.status === 'finished', retry: false })
   const sessions = useQuery({ queryKey: studioKeys.sessions(g.id), queryFn: () => listSessions(g.id), retry: false })
   const hostSessions = useQuery({ queryKey: studioKeys.hostSessions(g.id), queryFn: () => listHostSessions(g.id), enabled: g.status === 'open', retry: false })
   const revoke = useMutation({
@@ -214,12 +217,16 @@ function GameDetails({ game: g, quiz }: { game: GameListItem; quiz: GamesOwner }
           {errorText(i18n, isApiError(results.error) ? results.error.code : 'unknown')}
         </p>
       )}
+      {summary.isError && <ErrorAlert error={summary.error} />}
+      {summary.isSuccess && summary.data !== null && (
+        <GameSummaryPanel summary={summary.data} prefer={prefer} stageTitle={(results.data?.stages.length ?? 0) > 1 ? stageTitle : null} />
+      )}
       {results.isSuccess && ranked.length === 0 && <p className={helpCls}>{t('results.empty')}</p>}
       {ranked.map((s) => {
         const title = resolveText(s.title, prefer) || t('games.untitled_stage')
         return (
           <div key={s.stage_id} className="flex flex-col gap-2">
-            <h3 className="text-md font-bold">{`${String(s.position)}. ${title}`}</h3>
+            <h3 className="text-md font-bold">{`${String(s.position + 1)}. ${title}`}</h3>
             <div className="overflow-x-auto rounded-1 border-(length:--bw-1) border-line bg-paper">
               <table className="w-full text-left text-sm">
                 <caption className="sr-only">{t('results.caption', { stage: title })}</caption>

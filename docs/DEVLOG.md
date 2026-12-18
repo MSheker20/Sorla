@@ -6,12 +6,17 @@
 
 ---
 
+## 2026-12-19 — Oyun özeti, 2. parça: stüdyo (2026.12.8)
+
+**Yapılanlar:** oyun geçmişinde bitmiş oyunun sonuç tablosunun üstünde "Özet" (`GameSummaryPanel`): oyun bulguları ve grup grup tablo. Herkesin bildiği soru "en zor" diye, 1 uzunluğundaki seri de "en uzun seri" diye gösterilmez. Etap başlıkları 0'dan değil 1'den numaralanır (eski hata).
+**Doğrulama:** Playwright ile iki etaplı gerçek oyun; masaüstü, 390 px ve İngilizce ekran görüntüleri.
+
 ## 2026-12-19 — Oyun özeti, 1. parça: hesap ve uç
 
 **Kararlar (plan, varsayılanlarla):** özet bütün etapları kapsar; telefona yalnız soru numarası gidecek; sonuç kartı yalnız PNG; display özeti host düğmesiyle açılacak.
 **Yapılanlar:** `services/summary.go` ve `GET /games/:id/summary` (PC §8.12). Soru istatistiği `writeAnalysis`'ten buraya taşındı, Excel de bunu kullanır; Excel'in saydığı cevaplar ve çıktısı değişmedi.
 **Planda yazmayan seçimler:** geç katılan grup önceki soruların paydasına girmez; yarışmada genel sıra kalınan etaba göredir; en uzun seride eşit grupların hepsi döner; çekilen grup en hızlı/en uzun seri olmaz.
-**Açık konular:** 2–5. parçalar (stüdyo, canlı ekranlar, sonuç kartı, yayın). Sürüm 2026.12.8 olur (2026.12.7 kullanıldı).
+**Açık konular:** 3–5. parçalar (canlı ekranlar, sonuç kartı, yayın). Sürüm 2026.12.8 olur (2026.12.7 kullanıldı).
 
 ## 2026-12-19 — Küçük kontroller: büyük yedek, Excel, Firefox (2026.12.7)
 

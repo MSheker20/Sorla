@@ -923,6 +923,45 @@ export interface GameResults {
   stages: StageResult[]
 }
 
+export interface QuestionFinding {
+  stage_id: Uuid
+  stage_position: number
+  ordinal: number
+  text: LocalizedText
+  correct_letters: string
+  correct_value: number | null
+  correct: number
+  /** Soruda cevap hakkı olan grup. */
+  teams: number
+  avg_ms: number | null
+  top_wrong: { option: string; count: number } | null
+}
+
+export interface TeamFinding {
+  team_id: Uuid
+  name: LocalizedText
+  rank: number | null
+  total: number
+  correct: number
+  questions: number
+  avg_ms: number | null
+  longest_streak: number
+  knew_hardest: boolean
+  status: string
+}
+
+/** Bitmiş oyunun özeti (PC §8.12). */
+export interface GameSummary {
+  team_count: number
+  correct: number
+  possible: number
+  hardest: QuestionFinding | null
+  easiest: QuestionFinding | null
+  fastest: { team_id: Uuid; avg_ms: number } | null
+  streak: { team_ids: Uuid[]; length: number } | null
+  teams: TeamFinding[]
+}
+
 // ---- Medya ve tema (PC §8.6, §8.7) ----
 
 export type MediaKind = 'image' | 'audio' | 'font'

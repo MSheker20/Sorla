@@ -152,7 +152,7 @@ describe('oyun geçmişi ve sonuçlar', () => {
       [`GET ${Q}`]: () => makeQuiz(),
       [`GET ${Q}/games`]: () => [GAME],
       'GET /games/g1/results': () => ({
-        stages: [{ stage_id: 's1', position: 1, title: { tr: 'Final' }, status: 'completed', tie_resolution: null, ranking: [{ team_id: 't1', name: { tr: 'Kartallar' }, total: 30, correct_count: 3, rank: 1, status: 'active' }] }],
+        stages: [{ stage_id: 's1', position: 0, title: { tr: 'Final' }, status: 'completed', tie_resolution: null, ranking: [{ team_id: 't1', name: { tr: 'Kartallar' }, total: 30, correct_count: 3, rank: 1, status: 'active' }] }],
       }),
       'GET /games/g1/sessions': () => [{ id: 'se1', stage_id: 's1', status: 'finished', started_at: '2026-12-01T10:00:00Z', ended_at: null, question_count: 3 }],
     })
@@ -162,11 +162,66 @@ describe('oyun geçmişi ve sonuçlar', () => {
     expect(await screen.findByText('Kazanan: Kartallar')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Sonuçlar ve indirmeler/ }))
     const table = await screen.findByRole('table', { name: 'Final sıralaması' })
+    expect(screen.getByRole('heading', { name: '1. Final' })).toBeInTheDocument()
     expect(within(table).getByText('Kartallar')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Sonuçlar (Excel)' }))
     await waitFor(() => {
       expect(client.apiDownload).toHaveBeenCalledWith('/games/g1/results.xlsx?lang=tr', { auth: 'admin' })
     })
+  })
+
+  const FINDING = { stage_id: 's1', stage_position: 0, correct_letters: 'A', correct_value: null, teams: 5, avg_ms: 2000, top_wrong: null }
+  const TEAMS = ['Kartallar', 'Şahinler', 'Doğanlar', 'Atmacalar', 'İğneler'].map((n, i) => ({
+    team_id: `t${String(i + 1)}`, name: { tr: n }, rank: i === 4 ? null : i + 1, total: 0, correct: 2, questions: 3, avg_ms: i === 0 ? 1250 : null,
+    longest_streak: 2, knew_hardest: i === 0, status: i === 4 ? 'withdrawn' : 'active',
+  }))
+  const SUMMARY = {
+    team_count: 4, correct: 9, possible: 15, teams: TEAMS,
+    hardest: { ...FINDING, ordinal: 3, text: { tr: 'Zor **soru**' }, correct: 1, top_wrong: { option: 'C', count: 2 } },
+    easiest: { ...FINDING, ordinal: 1, text: { tr: 'Kolay soru' }, correct: 5 },
+    fastest: { team_id: 't1', avg_ms: 1250 },
+    streak: { team_ids: ['t1', 't2', 't3', 't4'], length: 2 },
+  }
+  const openSummary = async (summary: unknown): Promise<void> => {
+    mockApi({
+      'GET /me': () => ME,
+      [`GET ${Q}`]: () => makeQuiz(),
+      [`GET ${Q}/games`]: () => [GAME],
+      'GET /games/g1/results': () => ({ stages: [] }),
+      'GET /games/g1/summary': () => ({ summary }),
+      'GET /games/g1/sessions': () => [],
+    })
+    renderStudio(`/studio/quizzes/${QUIZ_ID}/games`)
+    await userEvent.click(await screen.findByRole('button', { name: /Sonuçlar ve indirmeler/ }))
+    await screen.findByText('Henüz sonuç yok.')
+  }
+
+  it('bitmiş oyunun özeti bulguları ve grup tablosunu gösterir', async () => {
+    await openSummary(SUMMARY)
+    const box = within(await screen.findByRole('region', { name: 'Özet' }))
+    expect(box.getByText('3. soru')).toBeInTheDocument()
+    expect(box.getByText('5 gruptan 1 grup bildi')).toBeInTheDocument()
+    expect(box.getByText('En çok seçilen yanlış şık: C (2 grup)')).toBeInTheDocument()
+    expect(box.getByText('Herkes bildi')).toBeInTheDocument()
+    expect(box.getByText('%60')).toBeInTheDocument()
+    expect(box.getByText('Doğru cevapta ortalama 1,3 sn')).toBeInTheDocument()
+    expect(box.getByText('Kartallar, Şahinler, Doğanlar +1')).toBeInTheDocument()
+    const rows = within(box.getByRole('table', { name: 'Grup grup özet' })).getAllByRole('row')
+    expect(rows[1]).toHaveTextContent('1KartallarEn zor soruyu bildi2/31,32')
+    expect(rows[5]).toHaveTextContent('–İğneler(çekildi)2/3–2')
+  })
+
+  it('herkes her soruyu bildiyse en zor soru yazmaz; olmayan bulgular gizlenir', async () => {
+    const q = { ...FINDING, ordinal: 1, text: { tr: 'Tek soru' }, correct: 5 }
+    await openSummary({ ...SUMMARY, hardest: q, easiest: q, fastest: null, streak: { team_ids: ['t1'], length: 1 } })
+    const box = within(await screen.findByRole('region', { name: 'Özet' }))
+    expect(box.getByText('En kolay soru')).toBeInTheDocument()
+    for (const gone of ['En zor soru', 'En zor soruyu bildi', 'En hızlı grup', 'En uzun doğru serisi']) expect(box.queryByText(gone)).not.toBeInTheDocument()
+  })
+
+  it('özet yoksa (son etap bitmedi) bölüm çıkmaz', async () => {
+    await openSummary(null)
+    expect(screen.queryByRole('region', { name: 'Özet' })).not.toBeInTheDocument()
   })
 
   it('açık oyun: host oturumları listelenir ve çıkarılır; bitir onay ister', async () => {

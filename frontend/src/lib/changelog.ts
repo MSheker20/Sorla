@@ -17,6 +17,21 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.8',
+    codename: 'Cetvel',
+    date: '2026-12-19',
+    items: {
+      tr: [
+        'Oyun geçmişinde bitmiş oyunlar için “Özet”: en zor ve en kolay soru, genel başarı, en hızlı grup, en uzun doğru serisi ve grup grup istatistikler.',
+        'Oyun geçmişinde etap numaraları artık 0 yerine 1’den başlar.',
+      ],
+      en: [
+        'Game history now has a “Summary” for finished games: hardest and easiest question, overall success, fastest team, longest correct streak and stats for each team.',
+        'Stage numbers in game history now start at 1 instead of 0.',
+      ],
+    },
+  },
+  {
     version: '2026.12.7',
     codename: 'Cetvel',
     date: '2026-12-19',
