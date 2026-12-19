@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react'
+import { useState, type CSSProperties, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { correctIdsOf } from '@/lib/correctOptions'
@@ -13,11 +13,13 @@ import { TeamMark } from '@/components/team/TeamMark'
 
 import { FitToHeight } from './FitToHeight'
 import { QuestionVideo } from './QuestionVideo'
-import { groupByOption, isClosing, sortByNumber, textTier, timeLimitOf } from './derive'
+import { groupByOption, isClosing, textTier, timeLimitOf } from './derive'
 import { formatDelta, formatNumber } from './format'
+import { AnswerStrip, PickedNames } from './TeamRows'
 import { TimerRing } from './TimerRing'
 import { VoidedQuestion } from './Notices'
 import { INTRO_SWEEP_MS } from './useQuestionIntro'
+import { VersusStage } from './VersusStage'
 
 // İlk iki basamak yalnız soru boyutu (`text_size`) ya da canlı metin büyütmesiyle kullanılır.
 const QUESTION_TIER = [
@@ -63,6 +65,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
   if (enter.sqId !== sqId) setEnter({ sqId, delay: enterDelayMs })
   const enterDelay = enter.sqId === sqId ? enter.delay : enterDelayMs
   if (session === null || question === undefined) return <VoidedQuestion />
+  if (question.versus !== undefined) return <VersusStage state={state} question={question} versus={question.versus} receivedAt={receivedAt} />
 
   const status = session.status
   const revealed = status === 'revealed'
@@ -475,109 +478,12 @@ function OptionCard({
   )
 }
 
-const MAX_NAMES = 5
-
-/** Satırın ve ilk adın genişliği: ikisi de aynıysa sığan ad sayısı değişmez. */
-function widths(row: HTMLDivElement | null): string {
-  const first = row?.firstElementChild
-  return `${String(row?.clientWidth)}:${first instanceof HTMLElement ? String(first.offsetWidth) : ''}`
-}
-
-/** Şıkkı ilk seçen grupların şekli ve adı, en çok iki satır; sığmayanlar "+N" olur (DESIGN §5.1.5). */
-function PickedNames({ teams }: { teams: readonly DisplayTeam[] }): JSX.Element {
-  const row = useRef<HTMLDivElement>(null)
-  const measured = useRef('')
-  const most = Math.min(MAX_NAMES, teams.length)
-  const [shown, setShown] = useState(most)
-  // Üçüncü satıra taşıyorsa bir ad eksilt (çizimden önce, titreme olmaz); iki ad her zaman iki satıra sığar.
-  useLayoutEffect(() => {
-    const first = row.current?.firstElementChild
-    const last = row.current?.lastElementChild
-    if (measured.current === '') measured.current = widths(row.current)
-    if (shown <= 2 || !(first instanceof HTMLElement) || !(last instanceof HTMLElement)) return
-    if (last.offsetTop - first.offsetTop > first.offsetHeight * 1.5) setShown(shown - 1)
-  }, [shown])
-  // Genişlik (FitToHeight ölçeği) ya da yazı tipi sonradan değişirse baştan ölç.
-  useEffect(() => {
-    const el = row.current
-    if (el === null || typeof ResizeObserver === 'undefined') return undefined
-    const observer = new ResizeObserver(() => {
-      const now = widths(el)
-      if (now === measured.current) return
-      measured.current = now
-      setShown(most)
-    })
-    observer.observe(el)
-    if (el.firstElementChild !== null) observer.observe(el.firstElementChild)
-    return () => {
-      observer.disconnect()
-    }
-  }, [most])
-  const rest = teams.length - shown
-  const chip = (team: DisplayTeam): JSX.Element => (
-    <span
-      key={team.id}
-      data-team-id={team.id}
-      title={team.name.text}
-      className="inline-flex max-w-full min-w-0 items-center gap-2 rounded-1 bg-paper px-3 leading-[3.25rem] text-ink [font-stretch:80%]"
-    >
-      <TeamMark team={team} size="2.25rem" />
-      <span className="truncate" lang={team.name.locale}>
-        {team.name.text}
-      </span>
-    </span>
-  )
-  return (
-    <div ref={row} className="mt-2 flex w-full min-w-0 flex-wrap items-center gap-2 overflow-hidden text-d-meta font-semibold whitespace-nowrap">
-      {teams.slice(0, shown - 1).map(chip)}
-      {/* Son ad ile "+N" birlikte sarar: "+N" alt satırda tek başına kalmaz. */}
-      <span className="inline-flex max-w-full min-w-0 items-center gap-2">
-        {teams.slice(shown - 1, shown).map(chip)}
-        {rest > 0 && <span className="shrink-0 px-1 tabular-nums">+{rest}</span>}
-      </span>
-    </div>
-  )
-}
-
 function LockIcon(): JSX.Element {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[2.5rem] shrink-0" focusable="false">
       <rect x="5" y="11" width="14" height="10" fill="currentColor" />
       <path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" strokeWidth="2.5" />
     </svg>
-  )
-}
-
-interface AnswerStripProps {
-  teams: readonly DisplayTeam[]
-  answered: number
-  enabled: boolean
-}
-
-/** Cevap ilerlemesi: grup başına bir yuva; hangi şıkkın seçildiği gösterilmez (DESIGN §5.1.2). */
-function AnswerStrip({ teams, answered, enabled }: AnswerStripProps): JSX.Element {
-  const { t } = useTranslation('display')
-  const sorted = sortByNumber(teams)
-  return (
-    <div className="flex shrink-0 items-center gap-5" data-testid="answer-strip">
-      <ul className="flex min-w-0 flex-1 list-none flex-wrap gap-2 p-0" aria-label={t('answers.strip')}>
-        {sorted.map((team) => {
-          const done = enabled && team.answered === true
-          return (
-            <li
-              key={team.id}
-              data-answered={done ? 'true' : 'false'}
-              className={`${done ? 'd-slot-filled d-stamp' : 'd-slot'} flex size-[4rem] items-center justify-center`}
-            >
-              {done && <TeamMark team={team} size="3rem" label={team.name.text} />}
-            </li>
-          )
-        })}
-      </ul>
-      <p className="shrink-0 font-mono text-d-meta font-semibold tabular-nums">
-        {t('answers.count', { answered, total: teams.length })}
-      </p>
-    </div>
   )
 }
 

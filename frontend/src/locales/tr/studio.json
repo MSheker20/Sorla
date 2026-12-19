@@ -326,6 +326,7 @@
     "shuffle_help": "Sıra, oyun açılırken bir kez karıştırılır.",
     "live_tally": "Canlı sayımı göster",
     "live_tally_help": "Oylama sürerken hangi tarafın kaç oy aldığı projeksiyonda görünür. Kapalıyken yalnız kaç grubun oy verdiği görünür.",
+    "preview_match": "Eşleşmeyi göster",
     "info": "{{entries}} giriş · {{matches}} eşleşme · {{rounds}} tur · yaklaşık {{time}}",
     "seconds": "{{n}} sn",
     "minutes": "{{n}} dk"

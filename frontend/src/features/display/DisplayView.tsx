@@ -29,6 +29,7 @@ import { SlideStage } from './SlideStage'
 import { TopBar } from './TopBar'
 import { useDelayedFlag } from './useDelayedFlag'
 import { useThemeSounds } from './useThemeSounds'
+import { Champion } from './VersusStage'
 import { collectTracks, useQuestionAudio } from './useQuestionAudio'
 import { INTRO_ENTER_DELAY_MS, useQuestionIntro } from './useQuestionIntro'
 
@@ -137,7 +138,7 @@ function DisplayScene({
   const answered = state.teams.filter((team) => team.answered === true).length
   // Lobi dışında küçük PIN çipi: geç gelenler katılım için PIN'e bakabilir (lobide büyük PIN var).
   const showPin = view !== 'lobby' && view !== 'empty'
-  const showProgress = view === 'question' && status !== 'question_shown' && status !== 'revealed'
+  const showProgress = view === 'question' && status !== 'question_shown' && status !== 'revealed' && state.question?.type !== 'versus'
   const screenKind = displayScreenOf(status, stage)
   // Tema görseli yalnız lobi ve finalde zemin olur, üstüne %85 kâğıt örtü (DESIGN §5.1.1); soru/puan ekranında yok.
   const backdrop = screenKind === 'stage_intro' || screenKind === 'final' ? themeBackgroundUrl(state.theme) : null
@@ -231,6 +232,7 @@ function ScoresView({
   if (status === 'finished' && stage?.isLast === true) {
     const view = state.final_view
     if (view !== undefined && view !== 'podium' && state.summary !== undefined) return <FinalFinding key={view} view={view} finding={state.summary} />
+    if (state.champion !== undefined) return <Champion question={state.champion.question} text={state.champion.text} imageUrl={state.champion.image_url} />
     return <Podium teams={state.teams} />
   }
   const session = state.session

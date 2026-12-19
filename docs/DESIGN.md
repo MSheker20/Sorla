@@ -756,6 +756,16 @@ Sıralama hesaplanmış, etap henüz kesinleşmemiştir.
 - **Yetki:** display bileti geçersiz, kullanılmış ya da süresi dolmuşsa (`invalid_ticket`; bilet tek kullanımlık, 5 dk) ya da display oturumu iptal edilmişse (`revoked` olayı dahil) tam ekran: "Bu ekran bağlı değil" + "Host ekranında **Ekranı aç** (W) ile yeniden açın" yönergesi. Anahtar girme alanı yoktur. Sayfa yenilemede bilet yeniden gerekmez; `sorla.session.display` içindeki display token'ı kullanılır (PC §9.3).
 - **Kısmi:** soru görseli yüklenmediyse görsel alanı kesikli çerçeveli pul + "görsel yüklenemedi" mono; soru ve şıklar etkilenmez.
 
+#### 5.1.10 "O mu bu mu" (`versus`)
+
+Üstte soru, sağında tur ("1. tur", "Yarı final", "Final") ve "Eşleşme 2 / 7". Puan, doğru şık ve yanıt çipi yoktur.
+
+- **Tablo** (`question_shown`): tur başına sütun, geçerli eşleşme vurgu renkli kalın kenar ve gölgeyle; bay kesikli kenar ve "tur atladı"; kazanan ✓, kaybeden üstü çizili; belli olmayan yer "?". Turda 4'ten çok eşleşme varsa (9–16 girişin ilk turu) yalnız o tur iki sütunda, yanında yazısız küçük tablo.
+- **Eşleşme** (`answering`, `paused`, `locked`): iki kart (A ve B renk + şekil, varsa görsel, ad), ortada süre halkası ve "mı?". Altta yanıt yuvaları ve "12 gruptan 7 grup oy verdi". Canlı sayım açıksa kartlarda yüzde, oy ve dolan çubuk.
+- **Sonuç** (`revealed`): çubuklar yüzdeye dolar, kazanan kalkar ve "Kazanan" çipi alır, kaybeden solar; her kartta oy veren ilk 5 grup ve "+N". Kura ya da host kararı ortada yazar. Beraberlikte ortada "Berabere" / "Oy verilmedi" damgası, kazanan yoktur.
+- **Şampiyon:** final sonuçlandığı anda tam ekran: görsel, ad, soru, oylar. Oyun yalnız oylamadan oluşuyorsa finalde podyumun yerini alır.
+- **Ses:** tablo `question`, kilit `lock`, kazanan `correct`, şampiyon `final`; beraberlik sessizdir.
+
 ### 5.2 HOST (sunucu/yönetmen masası; bilgisayar klavye öncelikli ≥ 1024 px, telefon dikey ≥ 360 px)
 
 Adres `/host/:gameId`. **PIN yoktur:** host oturumu yönetici girişinden türetilir (studio "Oyna" ya da "Devam"; PC §3.15) ya da bilgisayardaki host ekranının "Telefonu bağla" QR'ıyla (`/host/pair#t=<bilet>`) telefonda açılır (PC §9.3). Bilgisayar ve telefon **aynı anda** bağlı olabilir ve eşit yetkilidir (karar K4). Mürekkep teması (yerleşik) sabit. **Host'ta ses yoktur** (ses yalnız display'de, bölüm 7).

@@ -326,6 +326,7 @@
     "shuffle_help": "The order is shuffled once, when the game opens.",
     "live_tally": "Show live tally",
     "live_tally_help": "While voting is open, the screen shows how many votes each side has. When off, it only shows how many teams have voted.",
+    "preview_match": "Show a match",
     "info": "Entries: {{entries}} · Matches: {{matches}} · Rounds: {{rounds}} · About {{time}}",
     "seconds": "{{n}} s",
     "minutes": "{{n}} min"

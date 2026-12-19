@@ -241,6 +241,39 @@ export interface DisplayQuestion {
   correct_value?: number
   /** Yalnızca revealed. */
   explanation?: Text
+  /** Yalnız `versus`. */
+  versus?: DisplayVersus
+}
+
+/** "O mu bu mu" eleme tablosunun bir eşleşmesi; bay'de `entry_b_id` boştur (PC §5.1). */
+export interface VersusMatch {
+  id: Uuid
+  round: number
+  slot: number
+  entry_a_id: Uuid | null
+  entry_b_id: Uuid | null
+  winner_entry_id: Uuid | null
+  decided_by: 'votes' | 'coin' | 'host' | 'bye' | null
+  revote_used: boolean
+}
+
+export interface DisplayEntry {
+  id: Uuid
+  text: Text
+  image_url?: string
+}
+
+/** `match_id` geçerli eşleşmedir; iki girişi `question.options`'tadır. */
+export interface DisplayVersus {
+  match_id: Uuid
+  entries: DisplayEntry[]
+  matches: VersusMatch[]
+}
+
+export interface DisplayChampion {
+  question: Text
+  text: Text
+  image_url?: string
 }
 
 export interface DisplaySlide {
@@ -297,13 +330,15 @@ export interface DisplayState {
   /** Yalnız slide_shown: ekrandaki ara slayt. */
   slide?: DisplaySlide
   teams: DisplayTeam[]
-  /** Yalnızca revealed. */
+  /** Yalnızca revealed; `versus`'ta canlı sayım açıksa öncesinde de. */
   option_counts?: Record<string, number>
   /** Eşitlik sorusunda ve eşitlik bekleyen stage_results'ta (PC §5.1). */
   tie?: PublicTie
   /** Yalnız oyun bitince: host'un seçtiği görünüm ve (podyum dışında) ekrandaki bulgu. */
   final_view?: FinalView
   summary?: DisplayFinding
+  /** Yalnız oylamadan oluşan oyun bitince: podyumun yerine. */
+  champion?: DisplayChampion
   theme?: Theme
 }
 

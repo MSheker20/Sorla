@@ -10,6 +10,7 @@ import { LiveAnnouncer } from '@/components/LiveAnnouncer'
 import { useCountdown } from '@/hooks/useLiveState'
 import { currentLanguage } from '@/i18n'
 import { trackTimerAnnouncement } from '@/lib/announce'
+import { currentMatch, isFinalMatch } from '@/lib/versus'
 
 import { ceilSeconds, stageOf } from './derive'
 
@@ -61,6 +62,27 @@ function findingMessage(t: TFunction<'display'>, uiLang: string, state: DisplayS
   return `${title}: ${(f.teams ?? []).map((team) => team.name.text).join(', ')}`
 }
 
+/** "O mu bu mu" duyuruları; null ise sorunun genel duyurusu geçerlidir. */
+function versusMessage(t: TFunction<'display'>, state: DisplayState, prevSq: string | undefined, spokenLock: boolean): string | null {
+  const versus = state.question?.versus
+  const match = versus === undefined ? undefined : currentMatch(versus)
+  if (versus === undefined || match === undefined) return null
+  const name = (id: string | null): string => versus.entries.find((e) => e.id === id)?.text.text ?? ''
+  switch (state.session?.status ?? '') {
+    case 'question_shown':
+      return prevSq === state.question?.sq_id ? t('announce.match', { a: name(match.entry_a_id), b: name(match.entry_b_id) }) : null
+    case 'locked':
+      return spokenLock ? '' : t('announce.votes_locked')
+    case 'revealed': {
+      if (match.winner_entry_id === null) return t('versus.tie')
+      const winner = name(match.winner_entry_id)
+      return isFinalMatch(match, versus.matches) ? t('announce.champion', { name: winner }) : t('announce.match_winner', { name: winner })
+    }
+    default:
+      return null
+  }
+}
+
 /** Durum geçişi için duyuru metni; duyurulmayacak geçişte boş. */
 function statusMessage(
   t: TFunction<'display'>,
@@ -73,6 +95,8 @@ function statusMessage(
   const session = state.session
   const status = session?.status ?? ''
   const question = state.question
+  const vote = versusMessage(t, state, prev.key?.split('|')[1], prev.timeUpFor === sqId)
+  if (vote !== null) return vote
   switch (status) {
     case 'question_shown':
       if (question === undefined) return ''
@@ -101,6 +125,7 @@ function statusMessage(
       return t('board.stage_results')
     case 'finished':
       if (state.summary !== undefined) return findingMessage(t, uiLang, state)
+      if (state.champion !== undefined) return t('announce.champion', { name: state.champion.text.text })
       return stageOf(state)?.isLast === true ? t('podium.over') : t('board.finished')
     case 'lobby':
       return t('announce.lobby')
@@ -124,7 +149,10 @@ export function DisplayAnnouncer({ state, receivedAt }: { state: DisplayState; r
   const sqId = state.question?.sq_id ?? ''
   const ticking = useCountdown(status === 'answering' ? (session?.remaining_ms ?? null) : null, receivedAt, TICK_MS)
   const seconds = ticking === null ? null : ceilSeconds(ticking)
-  const key = `${status ?? ''}|${sqId}|${state.final_view ?? ''}`
+  // Beraberlik karara bağlanınca durum değişmez, kazanan değişir.
+  const versus = state.question?.versus
+  const winner = versus === undefined ? null : currentMatch(versus)?.winner_entry_id
+  const key = `${status ?? ''}|${sqId}|${state.final_view ?? ''}|${winner ?? ''}`
 
   const [memory, setMemory] = useState<Memory>(INITIAL)
 

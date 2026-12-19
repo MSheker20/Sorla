@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-19 — "O mu bu mu", 7. parça: projeksiyon
+
+**Yapılanlar:** `VersusStage` (tablo, eşleşme, sonuç, şampiyon), oylama oyununda finalde podyum yerine şampiyon, sesler ve ekran okuyucu duyuruları. Stüdyo önizlemesi aynı bileşenle tabloyu ve ilk eşleşmeyi gösterir. Ad satırı ve yanıt şeridi `TeamRows.tsx`'e taşındı.
+**Kararlar:** bir turda 4'ten çok eşleşme varsa yalnız o tur + küçük tablo çizilir (9–16 girişin ilk turu), sonraki turlarda tam tablo. Şampiyon, final sonuçlandığı anda açılır. Beraberlikte ses çalmaz; karar gelince çalar.
+**Doğrulama:** Vitest; gerçek oyunda 5 ve 16 giriş, 1366×768: kırpılma ve axe ihlali yok; mevcut e2e paketi.
+
 ## 2026-12-19 — "O mu bu mu", 6. parça: stüdyo
 
 **Yapılanlar:** soru tipi seçicide "O mu bu mu"; `VersusFields` giriş listesi (sürükle ya da ↑/↓, görsel, 16'da kapanır), karıştırma ve canlı sayım ayarları, "8 giriş · 7 eşleşme · 3 tur · yaklaşık 2,5 dk" satırı. Puan, medya, pasaj ve açıklama bu tipte gizlidir.
