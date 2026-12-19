@@ -14,7 +14,7 @@ import { themeLogoUrl } from '@/lib/theme'
 
 import { QUESTION_STATUSES, usePlayAnnouncement } from './announce'
 import { QuestionPanel } from './QuestionPanel'
-import { findOwnRow } from './own'
+import { findOwnRow, isVoteOnly } from './own'
 import { RankCard, StandingsList } from './Standings'
 import { TeamSummary } from './TeamSummary'
 
@@ -92,8 +92,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
   const tie = state.tie
   const watching = tie !== undefined && !tie.team_ids.includes(state.team.id)
 
-  // Hiç puanlı soru yok (ör. yalnız "O mu bu mu"): sıra, özet ve kart gösterilmez.
-  const voteOnly = state.summary?.questions === 0 && state.scoreboard.every((r) => r.total === 0)
+  const voteOnly = isVoteOnly(state)
   const card = status === 'finished' && !voteOnly ? playCard(tc, currentLanguage(i18n), state) : null
 
   let body: JSX.Element
@@ -115,7 +114,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
         <WaitingMark state={state} />
       </Message>
     )
-  } else if (status === 'slide_shown') {
+  } else if (status === 'slide_shown' || (status === 'stage_results' && voteOnly)) {
     body = (
       <Message title={t('waiting.slide')}>
         <WaitingMark state={state} />

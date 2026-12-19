@@ -122,7 +122,7 @@ function statusMessage(
     case 'scoreboard':
       return t('board.scoreboard')
     case 'stage_results':
-      return t('board.stage_results')
+      return state.champion !== undefined ? t('announce.champion', { name: state.champion.text.text }) : t('board.stage_results')
     case 'finished':
       if (state.summary !== undefined) return findingMessage(t, uiLang, state)
       if (state.champion !== undefined) return t('announce.champion', { name: state.champion.text.text })

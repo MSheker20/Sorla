@@ -4,7 +4,7 @@ import type { PlayState } from '@/api/types'
 import { trackTimerAnnouncement } from '@/lib/announce'
 import { useCountdown } from '@/hooks/useLiveState'
 
-import { findOwnRow } from './own'
+import { findOwnRow, isVoteOnly } from './own'
 
 export const QUESTION_STATUSES = new Set(['question_shown', 'answering', 'paused', 'locked', 'revealed'])
 const STANDINGS_STATUSES = new Set(['scoreboard', 'stage_results', 'finished'])
@@ -41,6 +41,8 @@ export type AnnounceKey =
   | 'versus.lost'
   | 'versus.tie'
   | 'versus.winner'
+  | 'waiting.slide'
+  | 'stage.competition_finished'
 
 export interface Announcement {
   key: AnnounceKey
@@ -93,6 +95,7 @@ function resultAnnouncement(state: PlayState): Announcement {
 }
 
 function standingsAnnouncement(state: PlayState): Announcement | null {
+  if (isVoteOnly(state)) return { key: state.session?.status === 'finished' ? 'stage.competition_finished' : 'waiting.slide' }
   const own = findOwnRow(state)
   if (own === undefined) return null
   return {

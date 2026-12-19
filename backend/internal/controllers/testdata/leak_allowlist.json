@@ -3333,6 +3333,14 @@
     "theme.font_family"
    ],
    "stage_results": [
+    "champion",
+    "champion.image_url",
+    "champion.question",
+    "champion.question.locale",
+    "champion.question.text",
+    "champion.text",
+    "champion.text.locale",
+    "champion.text.text",
     "server_now",
     "session",
     "session.content_locale",

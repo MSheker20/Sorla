@@ -229,6 +229,7 @@ function ScoresView({
   rankBefore: ReadonlyMap<string, number>
   stage: StageInfo | null
 }): JSX.Element {
+  if (status === 'stage_results' && state.champion !== undefined) return <Champion question={state.champion.question} text={state.champion.text} imageUrl={state.champion.image_url} />
   if (status === 'finished' && stage?.isLast === true) {
     const view = state.final_view
     if (view !== undefined && view !== 'podium' && state.summary !== undefined) return <FinalFinding key={view} view={view} finding={state.summary} />

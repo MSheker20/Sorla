@@ -96,6 +96,11 @@ describe('"O mu bu mu" projeksiyonu', () => {
   it('final sonuçlanınca ve oylama oyunu bitince şampiyonu gösterir', () => {
     const v = show(versusState(2, { status: 'revealed', matchId: '1-0', edit: decide('1-0', 'e2', 'coin'), option_counts: { e1: 1, e2: 1 } }))
     expect(within(screen.getByTestId('champion')).getByRole('heading', { name: 'Oyun 2' })).toBeInTheDocument()
+    const champion = { question: txt('En iyi oyun?'), text: txt('Oyun 2') }
+    v.update({ ...state({ status: 'stage_results', stage: { is_last: true } }), champion })
+    expect(screen.getByTestId('champion')).toBeInTheDocument()
+    expect(v.say()).toBe('Şampiyon: Oyun 2')
+    expect(screen.queryByText('Etap sonucu')).not.toBeInTheDocument()
     v.update({ ...state({ status: 'finished', stage: { is_last: true } }), champion: { question: txt('En iyi oyun?'), text: txt('Oyun 2') } })
     expect(screen.getByTestId('champion')).toBeInTheDocument()
     expect(screen.queryByTestId('podium')).not.toBeInTheDocument()
@@ -127,6 +132,7 @@ describe('"O mu bu mu" projeksiyonu', () => {
     expect(detectSlots(locked, tie)).toEqual([])
     expect(detectSlots(tie, won)).toEqual(['correct'])
     expect(detectSlots(won, won)).toEqual([])
+    expect(detectSlots(won, snap({ ...state({ status: 'stage_results' }), champion: { question: txt('En iyi oyun?'), text: txt('Oyun 1') } }))).toEqual([])
     expect(detectSlots(locked, snap(versusState(2, { status: 'revealed', matchId: '1-0', edit: decide('1-0', 'e1') })))).toEqual(['final'])
   })
 })

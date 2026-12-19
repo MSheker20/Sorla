@@ -154,7 +154,7 @@ type PublicView struct {
 	OwnSummary *OwnSummary    `json:"own_summary,omitempty"`
 	// Tie eşit küme (PC §5.1): eşitlik sorusunda ve eşitlik bekleyen stage_results'ta dolu.
 	Tie *PublicTie `json:"tie,omitempty"`
-	// Champion yalnız oylamadan oluşan oyun bitince, yalnız display'de.
+	// Champion yalnız oylamadan oluşan oyunda son etap kapanınca (stage_results, finished), yalnız display'de.
 	Champion *repository.Champion `json:"champion,omitempty"`
 }
 
@@ -309,6 +309,12 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 			}
 		} else {
 			v.Tie.TeamIDs = res.Tie.TeamIDs
+		}
+	}
+	// Yalnız oylama oynandıysa etap sonucunda da 0 puanlı tablo yerine şampiyon görünür.
+	if s.Status == models.StatusStageResults && v.Stage.IsLast && req.Audience == AudienceDisplay {
+		if v.Champion, err = r.VoteOnlyChampion(s.GameID); err != nil {
+			return nil, err
 		}
 	}
 	if s.Status == models.StatusFinished && v.Stage.IsLast {

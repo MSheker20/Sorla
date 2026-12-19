@@ -339,7 +339,7 @@ export interface DisplayState {
   /** Yalnız oyun bitince: host'un seçtiği görünüm ve (podyum dışında) ekrandaki bulgu. */
   final_view?: FinalView
   summary?: DisplayFinding
-  /** Yalnız oylamadan oluşan oyun bitince: podyumun yerine. */
+  /** Yalnız oylamadan oluşan oyunda: etap sonucu tablosunun ve podyumun yerine. */
   champion?: DisplayChampion
   theme?: Theme
 }

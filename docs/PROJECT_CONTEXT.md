@@ -882,7 +882,7 @@ Gösterim: ✔ = döner, ✘ = anahtar yok, "kendi" = yalnızca isteyen grubunki
 | `versus` taraf başına oy sayısı (geçerli eşleşme) | ✘ | ✘ (`live_tally` açıksa ✔) | ✔ | ✘ | ✘ | ✘ | ✔ (canlı) |
 | `versus` grup başına seçilen taraf | ✘ | ✘ | ✔ | ✘ | "kendi" | "kendi" | ✔ (canlı) |
 | `versus` geçerli eşleşmenin kazananı, beraberlik | ✘ | ✘ | ✔ | ✘ | ✘ | ✔ (yalnız giriş kimliği) | ✔ |
-| Yalnız oylamadan oluşan oyunda şampiyon (`champion`: soru, giriş metni, görsel) | ✘ | ✘ | ✘ | oyun bitince ✔ | ✘ | ✘ | ✔ |
+| Yalnız oylamadan oluşan oyunda şampiyon (`champion`: soru, giriş metni, görsel) | ✘ | ✘ | ✘ | son etabın `stage_results`'ında ve oyun bitince ✔ | ✘ | ✘ | oyun bitince ✔ |
 | Oyun özeti (`summary`, §8.12) | ✘ | ✘ | ✘ | yalnız oyun bitince ve yalnız host'un seçtiği bulgu (`final_view`); `hardest` açılmış sorunun metnini, şık dağılımını ve doğru cevabını taşır | ✘ | ✘ (oyun bitince yalnız "kendi" bulguları; soru yalnız sıra numarasıyla) | oyun bitince tamamı |
 
 Notlar:

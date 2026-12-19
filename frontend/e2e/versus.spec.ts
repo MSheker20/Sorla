@@ -108,9 +108,12 @@ test('"O mu bu mu": tablo, oylama, beraberlik, şampiyon, sonuçlar', async ({ b
 
     // Bitiş: podyum değil şampiyon
     await press('End stage')
+    await expect(display.locator('[data-status="stage_results"]').getByText('Champion', { exact: true })).toBeVisible()
+    await expect(phones[0].locator('p', { hasText: 'Look at the screen' })).toBeVisible()
+    await expectAccessible(display, 'display etap sonucu')
     await press('Finalize stage')
     await host.getByRole('button', { name: 'Finalize', exact: true }).click()
-    await expect(phones[0].getByText('Competition complete')).toBeVisible()
+    await expect(phones[0].locator('p', { hasText: 'Competition complete' })).toBeVisible()
     await expect(display.getByText('Champion', { exact: true })).toBeVisible()
 
     // Sonuçlar: özet kazananı ve Excel sayfası

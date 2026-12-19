@@ -59,6 +59,7 @@ export function snapshotOf(state: DisplayState): SoundSnapshot | null {
     anyCorrect: state.teams.some((team) => team.option_id !== undefined && correctIds.includes(team.option_id)),
     finalStage: stage?.isLast === true,
     ...(versus !== undefined && match !== undefined ? { winner: match.winner_entry_id, champion: match.winner_entry_id !== null && isFinalMatch(match, versus.matches) } : {}),
+    ...(state.champion !== undefined ? { champion: true } : {}),
   }
 }
 
@@ -102,7 +103,8 @@ export function detectSlots(prev: SoundSnapshot | null, next: SoundSnapshot | nu
       break
     case 'scoreboard':
     case 'stage_results':
-      out.push('board')
+      // Şampiyon ekranda kalıyorsa tablo açılmaz, sesi de çalmaz.
+      if (next.champion !== true) out.push('board')
       break
     case 'finished':
       out.push(next.finalStage ? 'final' : 'stage')

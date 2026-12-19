@@ -6,6 +6,11 @@
 
 ---
 
+## 2026-12-19 — "O mu bu mu": etap sonucunda şampiyon
+
+**Yapılanlar:** yalnız oylamadan oluşan oyunda `stage_results` ekranı 0 puanlı tablo yerine şampiyonu gösterir; display `champion` alanını son etabın `stage_results`'ında da alır. Telefonda sıra yerine "Ekrana bakın" yazar, 0 puanlı sıra ekran okuyucuya da okunmaz.
+**Kararlar:** play şampiyonu almaz (K5); telefon, son etapta bütün puanlar 0 ise sırayı gizler.
+
 ## 2026-12-19 — "O mu bu mu", 10. parça: sonuçlar ve tam akış testi
 
 **Yapılanlar:** Excel'de "Oylamalar" sayfası (yalnız oynandıysa), oyun özetinde "O mu bu mu kazananı" (`versus_winners`), oylamaların soru istatistiğinden ve ilk üç sayfadan çıkarılması, sürüm notu 2026.12.9, `e2e/versus.spec.ts`.

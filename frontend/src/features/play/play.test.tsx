@@ -12,6 +12,7 @@ import { createI18n, LANGUAGE_STORAGE_KEY } from '@/i18n'
 
 import { formatCode, normalizeCode } from './code'
 import { JoinScreen } from './JoinScreen'
+import { isVoteOnly } from './own'
 import { PlayScreen } from './PlayScreen'
 
 const { playJoinMock, playPinMock, postAnswerMock } = vi.hoisted(() => ({
@@ -385,6 +386,21 @@ describe('durum ekranları', () => {
   it('stage_results ve finished', () => {
     renderScreen(makeState({ status: 'stage_results', question: undefined }))
     expect(screen.getByText('Stage over. Waiting for the result')).toBeInTheDocument()
+  })
+
+  it('yalnız oylama oynandıysa son etap sonucunda ve bitişte 0 puanlı sıra yoktur', () => {
+    const zero = (status: string): PlayState => {
+      const base = makeState({ status, question: undefined })
+      return { ...base, stage: { name: { text: 'Final', locale: 'tr' }, ordinal: 1, stage_count: 1 }, scoreboard: base.scoreboard.map((r) => ({ ...r, total: 0, rank: 1 })) }
+    }
+    const results = zero('stage_results')
+    renderScreen(results)
+    expect(screen.getByText('Look at the screen')).toBeInTheDocument()
+    expect(screen.queryByText('Standings are not final yet.')).toBeNull()
+    expect(isVoteOnly(results)).toBe(true)
+    expect(isVoteOnly(zero('scoreboard'))).toBe(false)
+    expect(isVoteOnly({ ...results, stage: { name: { text: 'Final', locale: 'tr' }, ordinal: 1, stage_count: 2 } })).toBe(false)
+    expect(isVoteOnly({ ...results, scoreboard: results.scoreboard.map((r, i) => ({ ...r, total: i })) })).toBe(false)
   })
 
   it('finished: etap sonucu kartı', () => {
