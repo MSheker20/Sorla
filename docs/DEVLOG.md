@@ -13,7 +13,7 @@
 
 ## 2026-12-19 — "O mu bu mu", 10. parça: sonuçlar ve tam akış testi
 
-**Yapılanlar:** Excel'de "Oylamalar" sayfası (yalnız oynandıysa), oyun özetinde "O mu bu mu kazananı" (`versus_winners`), oylamaların soru istatistiğinden ve ilk üç sayfadan çıkarılması, sürüm notu 2026.12.9, `e2e/versus.spec.ts`.
+**Yapılanlar:** Excel'de "Oylamalar" sayfası (yalnız oynandıysa), oyun özetinde "O mu bu mu kazananı" (`versus_winners`), oylamaların soru istatistiğinden ve ilk üç sayfadan çıkarılması, sürüm notu (oyun özetiyle birlikte 2026.12.8), `e2e/versus.spec.ts`.
 **Kararlar:** "Cevaplar" sayfasında sütun adı sorunun gerçek sırasıdır (araya oylama girerse S1, S3). Yalnız oylamadan oluşan oyunda telefonda sıra/özet, stüdyoda grup tablosu ve sonuç kartları gösterilmez.
 **Doğrulama:** `go test ./...`, Vitest, bütün e2e paketi (axe dahil).
 
