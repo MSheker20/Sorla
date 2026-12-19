@@ -95,7 +95,8 @@
     "type": {
       "multiple_choice": "Çoktan seçmeli",
       "true_false": "Doğru / Yanlış",
-      "numeric": "Değer tahmini"
+      "numeric": "Değer tahmini",
+      "versus": "O mu bu mu"
     },
     "explanation": "Açıklama:",
     "image": "Soru görseli",

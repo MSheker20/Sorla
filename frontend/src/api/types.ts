@@ -79,7 +79,7 @@ export interface PlayOption {
 }
 
 /** Soru tipi; değer tahmininde (`numeric`) şık yoktur, grup sayı girer. */
-export type QuestionKind = 'multiple_choice' | 'true_false' | 'numeric'
+export type QuestionKind = 'multiple_choice' | 'true_false' | 'numeric' | 'versus'
 
 export interface PlayQuestion {
   sq_id: Uuid
@@ -758,6 +758,13 @@ export interface QuestionOption {
   audio_asset_id: Uuid | null
 }
 
+/** "O mu bu mu" girişi. */
+export interface QuestionEntry {
+  id: Uuid
+  text: LocalizedText
+  image_asset_id: Uuid | null
+}
+
 export interface Question {
   id: Uuid
   quiz_id: Uuid
@@ -781,6 +788,10 @@ export interface Question {
   /** Yalnız değer tahmini: doğru sayı. */
   correct_value?: number
   options: QuestionOption[]
+  /** Yalnız `versus`: girişler, konum sırasıyla. */
+  entries?: QuestionEntry[]
+  shuffle_entries?: boolean
+  live_tally?: boolean
   created_at: Timestamp
   updated_at: Timestamp
 }
@@ -849,6 +860,9 @@ export interface QuestionInput {
   /** Değer tahmininde zorunlu doğru sayı. */
   correct_value?: number
   options: QuestionOptionInput[]
+  entries?: Omit<QuestionEntry, 'id'>[]
+  shuffle_entries?: boolean
+  live_tally?: boolean
   /** Yalnız POST: verilirse o sorunun hemen arkasına eklenir. */
   after_question_id?: Uuid
 }

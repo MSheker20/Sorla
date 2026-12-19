@@ -95,7 +95,8 @@
     "type": {
       "multiple_choice": "Multiple choice",
       "true_false": "True / False",
-      "numeric": "Estimate"
+      "numeric": "Estimate",
+      "versus": "This or that"
     },
     "explanation": "Explanation:",
     "image": "Question image",

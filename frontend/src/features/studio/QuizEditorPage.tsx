@@ -291,12 +291,12 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
   }
 
   const meta = (q: Question): string =>
-    [q.type === 'true_false' && t('question.meta_tf'), q.type === 'numeric' && t('question.meta_numeric'), t('question.meta_time', { n: q.time_limit_sec }), q.image_asset_id !== null && t('question.meta_image'), q.video_id !== null && t('question.meta_video'), q.audio_asset_id !== null && t('question.meta_audio')]
+    [q.type === 'true_false' && t('question.meta_tf'), q.type === 'numeric' && t('question.meta_numeric'), q.type === 'versus' && t('question.meta_versus', { n: q.entries?.length ?? 0 }), t('question.meta_time', { n: q.time_limit_sec }), q.image_asset_id !== null && t('question.meta_image'), q.video_id !== null && t('question.meta_video'), q.audio_asset_id !== null && t('question.meta_audio')]
       .filter(Boolean)
       .join(' · ')
   const slideText = (s: QuizSlide): string =>
     resolveText(s.title, [i18n.language, def]) || (s.video_id !== null ? t('question.meta_video') : t('question.meta_image'))
-  const warn = (q: Question): boolean => (q.text[def] ?? '').trim() === '' || q.options.some((o) => (o.text[def] ?? '').trim() === '')
+  const warn = (q: Question): boolean => (q.text[def] ?? '').trim() === '' || q.options.some((o) => (o.text[def] ?? '').trim() === '') || (q.entries ?? []).some((e) => (e.text[def] ?? '').trim() === '')
 
   return (
     <div className="grid gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]" onKeyDown={onKeyDown}>

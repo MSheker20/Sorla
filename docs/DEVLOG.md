@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-19 — "O mu bu mu", 6. parça: stüdyo
+
+**Yapılanlar:** soru tipi seçicide "O mu bu mu"; `VersusFields` giriş listesi (sürükle ya da ↑/↓, görsel, 16'da kapanır), karıştırma ve canlı sayım ayarları, "8 giriş · 7 eşleşme · 3 tur · yaklaşık 2,5 dk" satırı. Puan, medya, pasaj ve açıklama bu tipte gizlidir.
+**Kararlar:** liste 8 boş satırla açılır; tamamen boş satırlar kaydedilmez ve sayılmaz.
+**Doğrulama:** typecheck, lint, Vitest 654 yeşil; gerçek tarayıcıda 1440 ve 390 px görünüm, sürükle-bırak, axe ihlalsiz.
+
 ## 2026-12-19 — "O mu bu mu", 5. parça: ekran yanıtları ve sızıntı testleri
 
 **Yapılanlar:** display, host ve play durum yanıtlarına oylama eklendi. Geçerli eşleşmenin iki girişi `question.options`'ta, oylar mevcut `option_id` / `option_counts` / `my_answer` alanlarında taşınır; `question.versus` yalnız tabloyu (telefonda yalnız eşleşme kimliği ve kazanan taraf) taşır. Yalnız oylamadan oluşan oyun bitince `champion`.

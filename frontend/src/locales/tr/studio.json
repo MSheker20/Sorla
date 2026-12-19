@@ -87,7 +87,8 @@
       "invalid_video_url": "Geçerli bir YouTube adresi girin.",
       "video_range": "Başlangıç ve bitiş geçerli olmalı; bitiş başlangıçtan sonra gelmeli.",
       "slide_empty": "Başlık, görsel ya da videodan en az birini ekleyin.",
-      "value_required": "Doğru değeri sayı olarak girin."
+      "value_required": "Doğru değeri sayı olarak girin.",
+      "entry_count": "{{min}} ile {{max}} arasında giriş yazın."
     },
     "theme": "Tema",
     "theme_default": "Yerleşik Sorla teması",
@@ -243,7 +244,8 @@
       "text": "soru metni",
       "passage": "pasaj",
       "explanation": "açıklama",
-      "options": "şıklar"
+      "options": "şıklar",
+      "entries": "girişler"
     },
     "empty_title": "Bu quiz’de henüz soru yok.",
     "empty_help": "Oyun açmak için en az bir soru gerekir. Soru ekleyin ya da Excel'den içe aktarın.",
@@ -295,7 +297,8 @@
     "types": {
       "multiple_choice": "Çoktan seçmeli",
       "true_false": "Doğru / Yanlış",
-      "numeric": "Değer tahmini"
+      "numeric": "Değer tahmini",
+      "versus": "O mu bu mu (oylama)"
     },
     "tf_answer": "Doğru cevap",
     "tf_true": "Doğru",
@@ -303,7 +306,29 @@
     "meta_tf": "D/Y",
     "correct_value": "Doğru değer",
     "correct_value_help": "Ondalık olabilir (3,5 ya da 3.5); birim yazılmaz. En yakın tahmin(ler) puan alır.",
-    "meta_numeric": "Tahmin"
+    "meta_numeric": "Tahmin",
+    "meta_versus": "O mu bu mu · {{n}} giriş"
+  },
+  "versus": {
+    "time_limit": "Eşleşme başına oy süresi (sn)",
+    "entries": "Girişler",
+    "help": "Girişler ikişer ikişer oylanır, çok oy alan sonraki tura geçer. Puan verilmez. Boş satırlar sayılmaz.",
+    "entry_in": "{{n}}. giriş ({{language}})",
+    "image": "{{n}}. girişin görseli",
+    "image_button": "Görsel",
+    "drag": "Sürükleyip sırala",
+    "move_up": "{{n}}. girişi yukarı taşı",
+    "move_down": "{{n}}. girişi aşağı taşı",
+    "remove": "{{n}}. girişi sil",
+    "add": "Giriş ekle",
+    "full": "En çok {{max}} giriş eklenebilir.",
+    "shuffle": "Girişleri karıştır",
+    "shuffle_help": "Sıra, oyun açılırken bir kez karıştırılır.",
+    "live_tally": "Canlı sayımı göster",
+    "live_tally_help": "Oylama sürerken hangi tarafın kaç oy aldığı projeksiyonda görünür. Kapalıyken yalnız kaç grubun oy verdiği görünür.",
+    "info": "{{entries}} giriş · {{matches}} eşleşme · {{rounds}} tur · yaklaşık {{time}}",
+    "seconds": "{{n}} sn",
+    "minutes": "{{n}} dk"
   },
   "restore": {
     "open": "Yedekten yükle",
