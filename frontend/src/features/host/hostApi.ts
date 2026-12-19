@@ -3,6 +3,7 @@ import { setSession } from '@/api/session'
 import type {
   DisplaySessionInfo,
   DisplayTicket,
+  HostAnswer,
   HostAnswerResponse,
   HostDeviceInfo,
   HostGameOverview,
@@ -25,6 +26,16 @@ export function hostOverrideAnswer(
     auth: 'host',
     body: { sq_id: input.sqId, ...choiceBody(input.optionId), reason: input.reason, request_id: requestId },
   })
+}
+
+/** "O mu bu mu": host'un grup adına oyu (PC §8.9). Oy kesindir; düzeltme ve silme yoktur. */
+export async function hostSubmitVote(sessionId: string, input: { matchId: string; teamId: string; entryId: string }, requestId: string): Promise<HostAnswer> {
+  const v = await apiRequest<{ entry_id: string; source: string; accepted_at: string }>(`/host/game/${enc(sessionId)}/votes`, {
+    method: 'POST',
+    auth: 'host',
+    body: { match_id: input.matchId, team_id: input.teamId, entry_id: input.entryId, request_id: requestId },
+  })
+  return { option_id: v.entry_id, source: v.source, accepted_at: v.accepted_at, response_ms: null }
 }
 
 /** GET /host/game: oyun başlığı, etaplar, gruplar (PC §8.9). */

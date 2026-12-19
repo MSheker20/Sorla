@@ -22,13 +22,14 @@ export function useCurrentShortcuts(state: HostState | undefined): CurrentShortc
     }
     for (const a of secondaryActions(state)) {
       const key = a.id === 'add_time' ? (a.seconds === SHORTCUT_ADD_SECONDS ? '+' : undefined) : CONTROL_KEYS[a.id]
-      if (key !== undefined) rows.push({ keys: [key], label: secondaryLabel(a) })
+      if (key !== undefined) rows.push({ keys: [key], label: secondaryLabel(a, state) })
     }
     const question = state.question
     if (question !== undefined && question.answer_mode !== 'players' && canEditAnswers(status)) {
       if (question.type === 'numeric') rows.push({ keys: ['Enter'], label: t('keys.save_number') })
       else rows.push({ keys: question.options.map((o) => o.label), label: t('keys.write') })
-      rows.push({ keys: ['↑', '↓'], label: t('keys.move') }, { keys: ['Delete'], label: t('keys.delete') })
+      rows.push({ keys: ['↑', '↓'], label: t('keys.move') })
+      if (question.type !== 'versus') rows.push({ keys: ['Delete'], label: t('keys.delete') })
     }
     if (hasLiveSession(state)) rows.push({ keys: ['M'], label: t('panel.title') })
   }

@@ -9,6 +9,7 @@ import { formatDecimal, parseDecimal } from '@/lib/decimal'
 
 import {
   answerProgress,
+  answerScope,
   canEditAnswers,
   canTeamAnswer,
   isAnswerCorrect,
@@ -51,7 +52,8 @@ export function TeamPane(props: TeamPaneProps): JSX.Element {
   const { t, i18n } = useTranslation('host')
   const status = state.session?.status ?? ''
   const question = status === 'lobby' || status === 'slide_shown' ? undefined : state.question
-  const sqId = question?.sq_id ?? null
+  const sqId = answerScope(question) ?? null
+  const versus = question?.type === 'versus'
   const editable = question !== undefined && canEditAnswers(status)
   const entry = editable && question.answer_mode !== 'players'
   const numeric = question?.type === 'numeric'
@@ -104,6 +106,8 @@ export function TeamPane(props: TeamPaneProps): JSX.Element {
   }
   const request = (team: HostTeam, choice: AnswerChoice | null): void => {
     const current = writer.choiceOf(team)
+    // Oy kesindir: yalnız kaydedilemeyen seçim değişebilir.
+    if (versus && (choice === null || (current !== null && writer.phaseOf(team) !== 'error'))) return
     if (choice === current) {
       if (choice !== null) goNext(team.id)
       return
@@ -162,7 +166,7 @@ export function TeamPane(props: TeamPaneProps): JSX.Element {
 
   const progress = answerProgress(state)
   const lastLabel = question?.options[question.options.length - 1]?.label ?? ''
-  const title = status === 'stage_results' || ranking ? t('teams.ranking') : entry ? t('teams.entry') : t('teams.label')
+  const title = status === 'stage_results' || ranking ? t('teams.ranking') : entry ? t(versus ? 'versus.entry' : 'teams.entry') : t('teams.label')
   const team = state.teams.find((tm) => tm.id === openTeam)
   const changing = state.teams.find((tm) => tm.id === change?.teamId)
 
@@ -288,7 +292,7 @@ export function TeamPane(props: TeamPaneProps): JSX.Element {
           })}
           {frozen !== null && teams.length === 0 && (
             <li role="status" className="px-1 py-5 font-semibold">
-              {t('teams.none_waiting')}
+              {t(versus ? 'versus.none_waiting' : 'teams.none_waiting')}
             </li>
           )}
           {state.teams.length === 0 && (
@@ -356,17 +360,19 @@ function AnswerResult({
   const { t } = useTranslation('host')
   const revealed = question.status === 'revealed'
   const correct = isAnswerCorrect(question, team)
-  const tone = !revealed || text === null ? 'text-ink-muted' : correct ? 'text-ok' : 'text-bad'
+  const versus = question.type === 'versus'
+  const none = t(versus ? 'versus.no_vote' : 'teams.no_answer')
+  const tone = versus && text !== null ? '' : !revealed || text === null ? 'text-ink-muted' : correct ? 'text-ok' : 'text-bad'
   const phase = editable ? writer.phaseOf(team) : null
   return (
     <>
       {phase === 'error' && <RetryButton team={team} writer={writer} />}
-      {revealed && (
-        <span className={`shrink-0 text-sm ${tone}`}>{text === null ? t('teams.no_answer') : correct ? t('teams.right') : t('teams.wrong')}</span>
+      {revealed && (text === null || !versus) && (
+        <span className={`shrink-0 text-sm ${tone}`}>{text === null ? none : correct ? t('teams.right') : t('teams.wrong')}</span>
       )}
       <span
         className={`min-w-9 shrink-0 text-right font-mono font-semibold ${tone}`}
-        aria-label={text === null ? t('teams.no_answer') : t('teams.answered_with', { option: text })}
+        aria-label={text === null ? none : t(versus ? 'versus.voted_for' : 'teams.answered_with', { option: text })}
       >
         {text ?? '–'}
       </span>
@@ -436,7 +442,7 @@ function EntryCells(p: EntryCellsProps): JSX.Element {
               data-opt={optionPos(i)}
               aria-label={`${p.name}: ${p.question.type === 'true_false' ? pickText(o.text, p.locales) : o.label}`}
               aria-pressed={p.choice === o.id}
-              disabled={p.disabled}
+              disabled={p.disabled || (p.question.type === 'versus' && p.phase !== 'error' && p.choice !== null && p.choice !== o.id)}
               className={`min-h-11 touch-manipulation rounded-1 border-(length:--bw-2) border-line bg-paper text-[0.9375rem] font-bold hover:enabled:border-ink disabled:opacity-50 aria-pressed:border-opt aria-pressed:bg-opt aria-pressed:text-opt-on lg:min-h-[2.125rem] ${size}`}
               onClick={() => {
                 p.onPick(o.id)

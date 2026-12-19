@@ -380,7 +380,7 @@ FROM session_questions sq JOIN game_sessions s ON s.id = sq.session_id JOIN game
 LEFT JOIN answers a ON a.sq_id = sq.id AND a.voided_at IS NULL
 LEFT JOIN game_options o ON o.id = a.option_id
 LEFT JOIN stage_teams st ON st.stage_id = s.stage_id AND st.team_id = a.team_id AND st.status <> 'withdrawn'
-WHERE sq.session_id = ? AND sq.status = 'revealed' AND sq.tiebreak_team_ids IS NULL
+WHERE sq.session_id = ? AND sq.status = 'revealed' AND sq.tiebreak_team_ids IS NULL AND gq.type <> 'versus'
 GROUP BY sq.id, gq.text ORDER BY sq.ordinal`, sessionID).Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("question correct counts: %w", err)

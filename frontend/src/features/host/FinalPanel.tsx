@@ -38,7 +38,17 @@ export function FinalPanel({ state, summary, locales }: { state: HostState; summ
           </ol>
         )}
       </section>
-      <StageSummary state={state} locales={locales} />
+      {state.champion !== undefined ? (
+        <section aria-label={t('versus.champion')} className="flex flex-col gap-1">
+          <h2 className={sectionHeadCls}>{t('versus.champion')}</h2>
+          <p className="text-[1.875rem] leading-tight font-extrabold wrap-anywhere">{pickText(state.champion.text, locales)}</p>
+          <p className="text-ink-muted">
+            <RichText text={pickText(state.champion.question, locales)} />
+          </p>
+        </section>
+      ) : (
+        <StageSummary state={state} locales={locales} />
+      )}
     </div>
   )
 }

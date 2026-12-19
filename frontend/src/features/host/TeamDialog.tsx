@@ -36,7 +36,8 @@ export function TeamDialog({ state, team, name, contentLocales, choice, runner, 
   const [value, setValue] = useState('')
   const status = state.session?.status ?? ''
   const question = state.question
-  const answerable = question !== undefined && canEditAnswers(status) && canTeamAnswer(state, team) && connected
+  // Verilen oy düzeltilmez ve silinmez.
+  const answerable = question !== undefined && question.type !== 'versus' && canEditAnswers(status) && canTeamAnswer(state, team) && connected
   // Gruplar girerken satırda düğme yoktur; istisna düzeltme buradan yapılır (PC §4.7).
   const changeable = answerable && question.answer_mode === 'players'
   // Açık girişte (uygunsuz ad vb.) grup çıkarma: lobide ve oyun sürerken, onaylı (PC §3.6, E15, E46).

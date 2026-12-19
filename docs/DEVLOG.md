@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-19 — "O mu bu mu", 8. parça: host
+
+**Yapılanlar:** tek birincil düğme akışı, beraberlik paneli, canlı sayım (`VersusPane`), `useAnswerWriter` üzerinden A/B oy girişi, ekran okuyucuya kazanan/beraberlik duyurusu, bitişte şampiyon. Etap özetindeki soru başına doğru oranı oylamayı saymaz.
+**Kararlar:** "Kazananı göster" süre akarken de birincildir, ayrı kilitleme adımı yoktur. Yerel seçimler eşleşme + oylama turuna bağlıdır; yeniden oylamada eskisi taşınmaz. Verilen oyu düzeltme ucu yok; tek yol yeniden oylatmaktır.
+**Doğrulama:** Vitest; gerçek oyunda 1366×768 ve 390 px, axe.
+
 ## 2026-12-19 — "O mu bu mu", 7. parça: projeksiyon
 
 **Yapılanlar:** `VersusStage` (tablo, eşleşme, sonuç, şampiyon), oylama oyununda finalde podyum yerine şampiyon, sesler ve ekran okuyucu duyuruları. Stüdyo önizlemesi aynı bileşenle tabloyu ve ilk eşleşmeyi gösterir. Ad satırı ve yanıt şeridi `TeamRows.tsx`'e taşındı.

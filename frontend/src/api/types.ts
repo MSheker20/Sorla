@@ -423,6 +423,15 @@ export interface HostQuestion {
   extension_seconds_used: number
   /** Eşitlik turu sorusunda cevap verebilecek eşit küme; normal soruda null (PC §8.9). */
   tiebreak_team_ids: Uuid[] | null
+  /** Yalnız `versus`. */
+  versus?: HostVersus
+}
+
+/** Geçerli eşleşmenin iki girişi `question.options`'tadır; görseller burada. */
+export interface HostVersus {
+  match_id: Uuid
+  entries: { id: Uuid; text: LocalizedText; image_url?: string }[]
+  matches: VersusMatch[]
 }
 
 export interface HostVideo {
@@ -446,6 +455,8 @@ export interface HostNext {
   text: LocalizedText
   options: HostOption[]
   correct_option_id: Uuid | null
+  /** Yalnız `versus`. */
+  entry_count?: number
 }
 
 export interface HostAnswer {
@@ -534,6 +545,8 @@ export interface HostState {
   results?: HostResults
   /** Yalnız oyun bitince. */
   summary?: GameSummary
+  /** Yalnız oylamadan oluşan oyun bitince. */
+  champion?: { question: LocalizedText; text: LocalizedText; image_url?: string }
   theme?: Theme
 }
 

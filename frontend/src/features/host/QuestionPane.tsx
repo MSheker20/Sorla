@@ -10,6 +10,7 @@ import { pickText } from './hostLogic'
 import { SlidePreview } from './SlidePreview'
 import type { HostRunner } from './useHostRunner'
 import { btnSecondary } from './ui'
+import { VersusPane } from './VersusPane'
 import { VideoControl } from './VideoControl'
 import { ZoomControl } from './ZoomControl'
 
@@ -35,7 +36,8 @@ export function QuestionPane({ state, locales, runner, connected }: PaneProps): 
           <DisplayControls state={state} runner={runner} connected={connected} />
         </div>
       )}
-      {question !== undefined && (
+      {question?.versus !== undefined && <VersusPane state={state} question={question} versus={question.versus} locales={locales} runner={runner} connected={connected} />}
+      {question !== undefined && question.versus === undefined && (
         <CurrentQuestion key={question.sq_id} state={state} question={question} locales={locales} runner={runner} connected={connected} />
       )}
       {(next !== undefined || state.next_slide !== undefined) && (
@@ -187,7 +189,8 @@ function NextQuestion({ next, locales }: { next: HostNext; locales: readonly str
           ))}
         </p>
       )}
-      {next.options.length === 0 && <p className="text-ink-muted">{t('next.numeric')}</p>}
+      {next.type === 'numeric' && <p className="text-ink-muted">{t('next.numeric')}</p>}
+      {next.entry_count !== undefined && <p className="text-ink-muted">{t('versus.next_info', { entries: next.entry_count, matches: next.entry_count - 1 })}</p>}
     </div>
   )
 }

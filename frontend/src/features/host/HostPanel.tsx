@@ -19,7 +19,7 @@ import { ControllerList } from './Controllers'
 import { DisplayDialog } from './DisplayDialog'
 import { FinalPanel } from './FinalPanel'
 import { getHostGame, hostKeys } from './hostApi'
-import { hasLiveSession, isTerminalStatus, ownsLetterKeys, resolveTitle } from './hostLogic'
+import { hasLiveSession, isTerminalStatus, ownsLetterKeys, resolveTitle, pickText } from './hostLogic'
 import { PairDialog } from './PairDialog'
 import { SessionView } from './SessionView'
 import { StageStart } from './StageStart'
@@ -329,13 +329,17 @@ const STATE_KEYS = ['question_shown', 'answering', 'paused', 'locked', 'revealed
  * tamamını değil (DisplayAnnouncer ile aynı desen).
  */
 function HostAnnouncer({ state, receivedAt }: { state: HostState | undefined; receivedAt: number }): JSX.Element {
-  const { t } = useTranslation('host')
+  const { t, i18n } = useTranslation('host')
   const announced = useHostAnnouncement(state, receivedAt)
   const a = announced.announcement
   let text = ''
   if (a?.kind === 'state') text = t('announce.state', { state: t(`state.${announcedStateKey(a.status)}`) })
   else if (a?.kind === 'remaining') text = t('announce.remaining', { count: a.seconds })
   else if (a?.kind === 'time_up') text = t('announce.time_up')
+  else if (a?.kind === 'versus') {
+    const winner = state?.question?.options.find((o) => o.id === a.outcome)
+    text = winner === undefined ? t('versus.tie_title') : t('versus.announce_winner', { name: pickText(winner.text, [state?.session?.content_locale ?? '', i18n.language]) })
+  }
   return <LiveAnnouncer message={text} nonce={announced.nonce} />
 }
 

@@ -23,6 +23,7 @@ import {
   secondaryActions,
   shortcutFor,
   stateKey,
+  versusOf,
   type ControlId,
   type SecondaryAction,
 } from './hostLogic'
@@ -62,7 +63,9 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
 
   const session = state.session
   const status = session?.status ?? ''
-  const step = `${status}:${state.question?.sq_id ?? ''}:${state.slide?.id ?? ''}:${session?.final_view ?? ''}`
+  const versus = versusOf(state)
+  // Oylamada durum aynı kalıp eşleşme ya da kazanan değişebilir.
+  const step = `${versus?.match.id ?? ''}:${versus?.match.winner_entry_id ?? ''}:${status}:${state.question?.sq_id ?? ''}:${state.slide?.id ?? ''}:${session?.final_view ?? ''}`
   const [seenStep, setSeenStep] = useState(step)
   const [settling, setSettling] = useState(false)
   if (seenStep !== step) {
@@ -100,6 +103,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
     setConfirming(null)
     if (id === 'reopen') params.seconds = REOPEN_SECONDS
     if (id === 'set_final_view') params.view = nextFinalView(state)
+    if (id === 'resolve_tie') params.mode = 'coin'
     if (id === 'finalize' && tieSlots !== null) params.tie_resolution = { advancing_team_ids: tieSelection ?? [] }
     void runner.runAction(session.id, id, session.version, params).then((ok) => {
       if (ok && id === 'skip') showNextAfterSkip()
@@ -193,7 +197,9 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
   if (!connected) hint = t('reasons.offline')
   else if (tieIncomplete) hint = t('reasons.tie_incomplete', { count: tieSlots })
   else if (unsaved > 0 && canEditAnswers(status)) hint = t('hint.unsaved', { count: unsaved })
-  else if (status === 'lobby') {
+  else if (versus !== null && (status === 'question_shown' || status === 'locked' || status === 'revealed' || (status === 'answering' && waiting === 0))) {
+    hint = t(status === 'question_shown' ? 'versus.hint_table' : status !== 'revealed' ? 'hint.locked' : versus.tie ? 'versus.hint_tie' : 'versus.hint_winner')
+  } else if (status === 'lobby') {
     hint =
       state.game.join_mode === 'open'
         ? t('hint.joined', { count: state.teams.length })
@@ -214,7 +220,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
       const shortcut = wide ? keyOf(a) : undefined
       return {
         id: `${a.id}${String(a.seconds ?? '')}`,
-        label: secondaryLabel(a),
+        label: secondaryLabel(a, state),
         ...(shortcut === undefined ? {} : { shortcut }),
         onSelect: () => {
           choose(a)
@@ -239,7 +245,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
   }
 
   const confirmTexts = {
-    skip: { title: t('confirm.skip_title'), body: t('confirm.skip_body'), yes: t('controls.skip') },
+    skip: versus !== null ? { title: t('versus.skip_title'), body: t('versus.skip_body'), yes: t('versus.skip') } : { title: t('confirm.skip_title'), body: t('confirm.skip_body'), yes: t('controls.skip') },
     finalize: { title: t('confirm.finalize_title'), body: t('confirm.finalize_body'), yes: t('confirm.finalize_yes') },
     reveal: {
       title: t('confirm.reveal_title'),
@@ -255,12 +261,12 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
     >
       <div className="flex min-h-12 items-center gap-3 lg:contents">
         <div className="whitespace-nowrap">
-          <h2 className="text-sm font-medium text-ink-muted">{t(`state.${stateKey(status)}`)}</h2>
+          <h2 className="text-sm font-medium text-ink-muted">{versus !== null && (status === 'revealed' || status === 'question_shown') ? t(status === 'revealed' ? 'versus.state_result' : 'versus.state_table') : t(`state.${stateKey(status)}`)}</h2>
           <TimeLeft state={state} receivedAt={receivedAt} />
         </div>
         {canEditAnswers(status) && (
           <div className="whitespace-nowrap lg:min-w-28" data-testid="answer-count">
-            <span className="block text-sm text-ink-muted">{t('status.answers')}</span>
+            <span className="block text-sm text-ink-muted">{t(versus === null ? 'status.answers' : 'versus.votes')}</span>
             <span className="font-mono text-xl leading-tight font-semibold lg:text-2xl">
               {progress.answered}/{progress.total}
             </span>
@@ -289,7 +295,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
                   choose(a)
                 }}
               >
-                {secondaryLabel(a)}
+                {secondaryLabel(a, state)}
                 {shortcut !== undefined && (
                   <kbd aria-hidden="true" className={`${kbdCls} max-lg:hidden`}>
                     {shortcut}
