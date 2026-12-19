@@ -312,6 +312,16 @@ export function postPlayAnswer(sqId: string, choice: AnswerChoice, requestId: st
   })
 }
 
+/** "O mu bu mu" oyu (PC §8.10): eşleşme başına bir kez, kesin. */
+export async function postPlayVote(matchId: string, entryId: string, requestId: string): Promise<PlayAnswerResponse> {
+  const v = await apiRequest<{ entry_id: string; accepted_at: string }>('/play/vote', {
+    method: 'POST',
+    auth: 'play',
+    body: { match_id: matchId, entry_id: entryId, request_id: requestId },
+  })
+  return { option_id: v.entry_id, accepted_at: v.accepted_at }
+}
+
 /** Cihazı iptal eder ve yerel oturumu siler (sunucu hatası olsa da yerel oturum kapanır). */
 export async function playLeave(): Promise<void> {
   try {

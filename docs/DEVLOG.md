@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-19 — "O mu bu mu", 9. parça: telefon
+
+**Yapılanlar:** `QuestionPanel` oylamada iki büyük düğme, kilitli oy, taraf sonucu ve beraberlik gösterir; `useAnswerSubmit` oyu da aynı tekrar kurallarıyla (tek istek, aynı `request_id`) gönderir; ekran okuyucu duyuruları.
+**Kararlar:** yeniden oylamada eşleşme kimliği aynı kalır; cihazdaki eski oy, sonuç ekranında ya da sunucu saatine göre oydan sonra "oyun yok" yanıtı gelince bırakılır (arada uyuyan telefon kilitli kalmaz).
+**Doğrulama:** Vitest; gerçek oyunda 390×844 ve 360×640, axe.
+
 ## 2026-12-19 — "O mu bu mu", 8. parça: host
 
 **Yapılanlar:** tek birincil düğme akışı, beraberlik paneli, canlı sayım (`VersusPane`), `useAnswerWriter` üzerinden A/B oy girişi, ekran okuyucuya kazanan/beraberlik duyurusu, bitişte şampiyon. Etap özetindeki soru başına doğru oranı oylamayı saymaz.

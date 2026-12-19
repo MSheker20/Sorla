@@ -881,6 +881,7 @@ Adresler: `/play` (PIN ya da kod girişi), `/play#p=<PIN>` (display lobisindeki 
   - **Host bağlantısı yok (`host_connected: false`):** üstte ince, bloklamayan şerit "Host bağlantısı bekleniyor" (`--c-paper-2`, `--c-warn` kenarlık). Düğmeler ve süre **etkilenmez**.
   - **Bağlantı koptu (cihazın kendi akışı):** üstte sabit bant (`--c-warn` zemin, `--c-ink` yazı ≥ 4.5), düğmeler devre dışı; bağlantı gelince bant kapanır ve durum sunucudan yeniden çekilir.
   - **Cihaz iptal edildi (`revoked`: grup çıkarıldı, kod yenilendi ya da cihaz kaldırıldı):** "Bu cihazın oturumu sonlandırıldı." + giriş ekranı.
+  - **"O mu bu mu" (`versus`):** ekranı dolduran iki düğme (A, B); giriş adı ve görsel gitmez. Basınca "Oyun A, kilitlendi". Tablo görünümünde düğmeler soluk, çip "Sıradaki eşleşme bekleniyor". Sonuç: "Seçtiğin taraf kazandı" / "Diğer taraf kazandı", oy verilmediyse "Kazanan: A"; altında kazanan tarafın karosu, puan satırı yok. Beraberlikte "Berabere, karar bekleniyor". Yeniden oylamada düğmeler yeniden açılır.
 - Yatay (landscape) telefonlarda: düğmeler tek satırda yan yana (2–4) ya da 3×2; kimlik şeridi tek satıra sıkışır.
 - Tablet (≥ 768): düğme ızgarası 600 px ortada kolon.
 - **Klavye:** `A`–`F` ilgili düğmeye basar (yalnız `answering`'de); harici klavyeli tablet ve erişilebilirlik için (bölüm 5.5).

@@ -164,7 +164,8 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
   } else if (QUESTION_STATUSES.has(status) && state.question !== undefined) {
     body = (
       <QuestionPanel
-        key={state.question.sq_id}
+        // Oylamada sonuç gösterilince panel yenilenir: yeniden oylamada bu cihazın eski oyu kalmaz.
+        key={state.question.versus === undefined ? state.question.sq_id : `${state.question.versus.match_id}:${String(status === 'revealed')}`}
         state={state}
         question={state.question}
         status={status}

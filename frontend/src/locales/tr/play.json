@@ -51,7 +51,10 @@
     "locked": "Cevabın alındı ve kilitlendi",
     "other_device": "Grubun cevabı başka cihazdan alındı",
     "time_up": "Süre doldu. Sonuç bekleniyor",
-    "no_answer": "Bu soruda cevap vermedin"
+    "no_answer": "Bu soruda cevap vermedin",
+    "vote_locked": "Oyun alındı ve kilitlendi",
+    "vote_other_device": "Grubun oyu başka cihazdan alındı",
+    "no_vote": "Bu eşleşmede oy vermedin"
   },
   "result": {
     "correct": "DOĞRU",
@@ -130,5 +133,18 @@
     "hardest_other": "En zor soruyu bilen {{count}} gruptan biriydiniz!",
     "hardest_numbered_one": "En zor soruyu ({{n}}. soru) yalnız siz bildiniz!",
     "hardest_numbered_other": "En zor soruyu ({{n}}. soru) bilen {{count}} gruptan biriydiniz!"
+  },
+  "versus": {
+    "group": "Oy ver",
+    "name": "{{letter}} tarafı",
+    "submitted": "Oyun {{letter}}, kilitlendi",
+    "waiting": "Sıradaki eşleşme bekleniyor",
+    "look_at_screen": "Eşleşme ekranda",
+    "host_entering": "Oyu host giriyor",
+    "won": "Seçtiğin taraf kazandı",
+    "lost": "Diğer taraf kazandı",
+    "winner": "Kazanan: {{letter}}",
+    "tie": "Berabere",
+    "tie_hint": "Karar bekleniyor"
   }
 }

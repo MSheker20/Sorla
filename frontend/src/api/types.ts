@@ -94,6 +94,8 @@ export interface PlayQuestion {
   correct_option_ids?: Uuid[]
   /** Yalnızca revealed, değer tahmini. */
   correct_value?: number
+  /** Yalnız `versus`; kazanan yalnızca revealed (beraberlikte yok). */
+  versus?: { match_id: Uuid; winner_entry_id?: Uuid }
 }
 
 export interface PlayGame {
