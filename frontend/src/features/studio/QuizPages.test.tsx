@@ -185,6 +185,7 @@ describe('oyun geçmişi ve sonuçlar', () => {
     fastest: { team_id: 't1', avg_ms: 1250 },
     streak: { team_ids: ['t1', 't2', 't3', 't4'], length: 2 },
     views: ['hardest', 'fastest', 'streak'],
+    versus_winners: [{ stage_id: 's1', stage_position: 0, ordinal: 2, text: { tr: 'En iyi oyun?' }, winner: { tr: 'Satranç' } }],
   }
   const openSummary = async (summary: unknown): Promise<void> => {
     mockApi({
@@ -203,6 +204,7 @@ describe('oyun geçmişi ve sonuçlar', () => {
   it('bitmiş oyunun özeti bulguları ve grup tablosunu gösterir', async () => {
     await openSummary(SUMMARY)
     const box = within(await screen.findByRole('region', { name: 'Özet' }))
+    expect(box.getByText('"O mu bu mu" kazananı').parentElement).toHaveTextContent('Satranç2. soruEn iyi oyun?')
     expect(box.getByText('3. soru')).toBeInTheDocument()
     expect(box.getByText('5 gruptan 1 grup bildi')).toBeInTheDocument()
     expect(box.getByText('En çok seçilen yanlış şık: C (2 grup)')).toBeInTheDocument()
@@ -226,6 +228,14 @@ describe('oyun geçmişi ve sonuçlar', () => {
     const box = within(await screen.findByRole('region', { name: 'Özet' }))
     expect(box.getByText('En kolay soru')).toBeInTheDocument()
     for (const gone of ['En zor soru', 'En zor soruyu bildi', 'En hızlı grup', 'En uzun doğru serisi']) expect(box.queryByText(gone)).not.toBeInTheDocument()
+  })
+
+  it('yalnız oylamadan oluşan oyunda kazanan yazar; puan tablosu ve kartlar yoktur', async () => {
+    await openSummary({ ...SUMMARY, correct: 0, possible: 0, hardest: null, easiest: null, fastest: null, streak: null, views: [] })
+    const box = within(await screen.findByRole('region', { name: 'Özet' }))
+    expect(box.getByText('Satranç')).toBeInTheDocument()
+    expect(box.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Oyun kartını indir' })).toBeNull()
   })
 
   it('özet yoksa (son etap bitmedi) bölüm çıkmaz', async () => {

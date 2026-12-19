@@ -44,7 +44,7 @@ const row = (i: number, over: Partial<TeamFinding> = {}): TeamFinding => ({
   correct: 2, questions: 3, avg_ms: null, longest_streak: 2, knew_hardest: false, status: 'active', ...over,
 })
 const summary = (teams: TeamFinding[]): GameSummary => ({
-  team_count: teams.length, correct: 1, possible: 2, easiest: null, fastest: null, streak: null, views: [], teams,
+  team_count: teams.length, correct: 1, possible: 2, easiest: null, fastest: null, streak: null, views: [], teams, versus_winners: [],
   hardest: { stage_id: 's', stage_position: 1, ordinal: 7, text: { tr: 'GİZLİ SORU' }, correct_letters: 'A', correct_value: null, correct: 3, teams: 100, avg_ms: null, top_wrong: null },
 })
 const input = (s: GameSummary) => ({ title: 'Iğdır Bilgi Şöleni', finishedAt: '2026-12-19T10:00:00Z', summary: s, nameOf: (r: TeamFinding) => r.name.tr ?? '' })

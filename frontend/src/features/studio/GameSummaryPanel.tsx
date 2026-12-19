@@ -5,7 +5,7 @@ import type { GameSummary, QuestionFinding, TeamFinding } from '@/api/types'
 import { RichText } from '@/components/RichText'
 
 import { DownloadButton } from './DownloadButton'
-import { resolveText } from './studioLogic'
+import { isVoteOnly, resolveText } from './studioLogic'
 import { headingCls } from './ui'
 
 /** Seriye ulaşan grupların en çok bu kadarı adıyla yazılır. */
@@ -29,7 +29,7 @@ export function GameSummaryPanel({ summary: s, prefer, stageTitle, onTeamCard }:
   const easiest = s.easiest !== null && (hardest === null || s.easiest.stage_id !== hardest.stage_id || s.easiest.ordinal !== hardest.ordinal) ? s.easiest : null
   const streak = s.streak !== null && s.streak.length > 1 ? s.streak : null
 
-  const question = (q: QuestionFinding): JSX.Element => (
+  const question = (q: Pick<QuestionFinding, 'stage_id' | 'ordinal' | 'text'>): JSX.Element => (
     <>
       <span className="block text-sm font-semibold text-ink-muted">
         {stageTitle === null ? t('summary.question', { n: q.ordinal }) : t('summary.question_stage', { stage: stageTitle(q.stage_id), n: q.ordinal })}
@@ -43,6 +43,11 @@ export function GameSummaryPanel({ summary: s, prefer, stageTitle, onTeamCard }:
     <section aria-label={t('summary.title')} className="flex flex-col gap-3">
       <h3 className={headingCls}>{t('summary.title')}</h3>
       <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+        {s.versus_winners.map((v) => (
+          <Finding key={`${v.stage_id}:${String(v.ordinal)}`} label={t('summary.versus_winner')} value={resolveText(v.winner, prefer)}>
+            {question(v)}
+          </Finding>
+        ))}
         {hardest !== null && (
           <Finding label={t('summary.hardest')} value={question(hardest)}>
             {knew(hardest)}
@@ -76,7 +81,8 @@ export function GameSummaryPanel({ summary: s, prefer, stageTitle, onTeamCard }:
           </Finding>
         )}
       </dl>
-      <div className="overflow-x-auto rounded-1 border-(length:--bw-1) border-line bg-paper">
+      {!isVoteOnly(s) && (
+        <div className="overflow-x-auto rounded-1 border-(length:--bw-1) border-line bg-paper">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">{t('summary.teams_caption')}</caption>
           <thead className="bg-paper-2">
@@ -116,7 +122,8 @@ export function GameSummaryPanel({ summary: s, prefer, stageTitle, onTeamCard }:
             ))}
           </tbody>
         </table>
-      </div>
+        </div>
+      )}
     </section>
   )
 }

@@ -408,7 +408,8 @@
     "knew_hardest": "Got the hardest question right",
     "game_card": "Download game card",
     "team_card": "Card",
-    "team_card_named": "Download the team card for {{name}}"
+    "team_card_named": "Download the team card for {{name}}",
+    "versus_winner": "\"This or that\" winner"
   },
   "results": {
     "downloads": "Downloads",

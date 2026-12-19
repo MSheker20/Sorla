@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
@@ -13,7 +14,7 @@ import (
 )
 
 // Bu dosya oyunun tek Excel sonuç dosyasıdır (PC §8.12): Sıralama, Soru analizi, Cevaplar, Puan
-// hareketleri. Metinler dize hücresi olarak yazılır; "=" ile başlayan grup adı formül olmaz.
+// hareketleri ve oynandıysa Oylamalar. Metinler dize hücresi olarak yazılır; "=" ile başlayan grup adı formül olmaz.
 
 // sheetWriter bir sayfaya sırayla satır yazar (akış: büyük oyunda bellek sabit kalır).
 type sheetWriter struct {
@@ -72,7 +73,8 @@ type stageExport struct {
 	StageResultExport
 	name      string
 	sessionID uuid.UUID
-	questions []repository.QuestionExportRow
+	questions []repository.QuestionExportRow // "O mu bu mu" hariç
+	versus    []repository.VersusExportRow
 	answers   map[uuid.UUID]map[int]repository.AnswerExportRow // grup → soru sırası
 }
 
@@ -94,6 +96,13 @@ func loadStageExports(r *repository.Repo, res *GameResults, lang string) ([]stag
 		e.sessionID = sess.ID
 		if e.questions, err = r.SessionQuestionsExport(sess.ID); err != nil {
 			return nil, err
+		}
+		all := len(e.questions)
+		e.questions = slices.DeleteFunc(e.questions, func(q repository.QuestionExportRow) bool { return q.Type == questiontypes.Versus })
+		if len(e.questions) < all {
+			if e.versus, err = r.SessionVersusExport(sess.ID); err != nil {
+				return nil, err
+			}
 		}
 		err = r.StreamAnswers(sess.ID, func(x repository.AnswerExportRow) error {
 			if e.answers[x.TeamID] == nil {
@@ -149,6 +158,7 @@ func (s *Studio) ResultsXLSX(ctx context.Context, gameID uuid.UUID, lang string)
 		func() error { return writeAnalysis(f, lang, res.Game.DefaultLocale, head, percent, stages) },
 		func() error { return writeAnswerGrid(f, lang, res.Game.DefaultLocale, head, okCell, badCell, stages) },
 		func() error { return writeScoreEvents(r, f, lang, res.Game.DefaultLocale, head, stages) },
+		func() error { return writeVersus(f, lang, res.Game.DefaultLocale, head, stages) },
 	} {
 		if err := write(); err != nil {
 			return nil, err
@@ -269,13 +279,18 @@ func questionStatus(lang string, q repository.QuestionExportRow) string {
 
 // writeAnswerGrid grup × soru tablosudur. Yalnız açılmış soruda ✓/✗ vardır; cevapsız soru "–".
 func writeAnswerGrid(f *excelize.File, lang, def string, head, okCell, badCell int, stages []stageExport) error {
-	most := 0
+	// Sütunlar soru sırasıyla adlanır; aradaki oylamanın sütunu yoktur.
+	var ordinals []int
 	for _, st := range stages {
-		most = max(most, len(st.questions))
+		for _, q := range st.questions {
+			ordinals = append(ordinals, q.Ordinal)
+		}
 	}
+	slices.Sort(ordinals)
+	ordinals = slices.Compact(ordinals)
 	header, widths := []any{pick(lang, "Etap", "Stage"), pick(lang, "Grup", "Team")}, []float64{22, 30}
-	for i := range most {
-		header, widths = append(header, pick(lang, "S", "Q")+strconv.Itoa(i+1)), append(widths, 8)
+	for _, n := range ordinals {
+		header, widths = append(header, pick(lang, "S", "Q")+strconv.Itoa(n)), append(widths, 8)
 	}
 	header, widths = append(header, pick(lang, "Doğru", "Correct"), pick(lang, "Puan", "Points")), append(widths, 9, 9)
 	w, err := newSheet(f, pick(lang, "Cevaplar", "Answers"), head, widths, header...)
@@ -286,8 +301,9 @@ func writeAnswerGrid(f *excelize.File, lang, def string, head, okCell, badCell i
 		for _, team := range st.Ranking {
 			name, _ := team.Name.Resolve(lang, def)
 			row := []any{st.name, name}
-			for i := range most {
-				if i >= len(st.questions) {
+			for _, n := range ordinals {
+				i := slices.IndexFunc(st.questions, func(q repository.QuestionExportRow) bool { return q.Ordinal == n })
+				if i < 0 {
 					row = append(row, nil)
 					continue
 				}
@@ -344,6 +360,43 @@ func writeScoreEvents(r *repository.Repo, f *excelize.File, lang, def string, he
 		})
 		if err != nil {
 			return err
+		}
+	}
+	return flushSheet(w)
+}
+
+// writeVersus "O mu bu mu" eşleşmelerini yazar; oylama oynanmadıysa sayfa yoktur.
+func writeVersus(f *excelize.File, lang, def string, head int, stages []stageExport) error {
+	if !slices.ContainsFunc(stages, func(st stageExport) bool { return len(st.versus) > 0 }) {
+		return nil
+	}
+	w, err := newSheet(f, pick(lang, "Oylamalar", "Votes"), head, []float64{22, 9, 40, 7, 10, 30, 30, 9, 9, 30, 18},
+		pick(lang, "Etap", "Stage"), pick(lang, "Soru no", "No"), pick(lang, "Soru", "Question"), pick(lang, "Tur", "Round"), pick(lang, "Eşleşme", "Match"),
+		pick(lang, "Giriş A", "Entry A"), pick(lang, "Giriş B", "Entry B"), pick(lang, "A oyu", "Votes A"), pick(lang, "B oyu", "Votes B"),
+		pick(lang, "Kazanan", "Winner"), pick(lang, "Karar", "Decided by"))
+	if err != nil {
+		return err
+	}
+	decided := map[string]string{models.DecidedVotes: pick(lang, "Oylama", "Votes"), models.DecidedCoin: pick(lang, "Kura", "Coin toss"),
+		models.DecidedHost: pick(lang, "Sunucu", "Host"), models.DecidedBye: pick(lang, "Tur atladı", "Bye")}
+	for _, st := range stages {
+		n, ordinal := 0, 0
+		for _, m := range st.versus {
+			if m.Ordinal != ordinal {
+				n, ordinal = 0, m.Ordinal
+			}
+			question, _ := m.Question.Resolve(lang, def)
+			a, _ := m.EntryA.Resolve(lang, def)
+			b, _ := m.EntryB.Resolve(lang, def)
+			winner, _ := m.Winner.Resolve(lang, def)
+			row := []any{st.name, m.Ordinal, stripEmphasis(question), m.Round, nil, a, nil, nil, nil, winner, decided[m.DecidedBy]}
+			if m.DecidedBy != models.DecidedBye { // tur atlayan oylanmadı: eşleşme numarası ve oyu yok
+				n++
+				row[4], row[6], row[7], row[8] = n, b, m.VotesA, m.VotesB
+			}
+			if err := w.add(row...); err != nil {
+				return err
+			}
 		}
 	}
 	return flushSheet(w)

@@ -69,6 +69,17 @@ type GameSummary struct {
 	Streak    *LongestStreak   `json:"streak"`
 	Views     []string         `json:"views"`
 	Teams     []TeamFinding    `json:"teams"`
+	// VersusWinners tamamlanmış "O mu bu mu" oylamaları; yoksa boş dizi.
+	VersusWinners []VersusWinner `json:"versus_winners"`
+}
+
+// VersusWinner bir oylamanın kazananıdır.
+type VersusWinner struct {
+	StageID       uuid.UUID            `json:"stage_id"`
+	StagePosition int16                `json:"stage_position"`
+	Ordinal       int                  `json:"ordinal"`
+	Text          models.LocalizedText `json:"text"`
+	Winner        models.LocalizedText `json:"winner"`
 }
 
 func newQuestionFinding(q *services.QuestionFinding) *QuestionFinding {
@@ -90,7 +101,11 @@ func NewGameSummary(sum *services.GameSummary) *GameSummary {
 		teams[i] = TeamFinding{TeamID: t.TeamID, Name: t.Name, Color: t.Mark.Color, Shape: t.Mark.Shape, Fill: t.Mark.Fill, Rank: t.Rank, Total: t.Total, Correct: t.Correct, Questions: t.Questions,
 			AvgMS: t.AvgMS, LongestStreak: t.LongestStreak, KnewHardest: t.KnewHardest, Status: t.Status}
 	}
+	winners := make([]VersusWinner, len(sum.VersusWinners))
+	for i, w := range sum.VersusWinners {
+		winners[i] = VersusWinner(w)
+	}
 	return &GameSummary{TeamCount: sum.TeamCount, Correct: sum.Correct, Possible: sum.Possible,
 		Hardest: newQuestionFinding(sum.Hardest), Easiest: newQuestionFinding(sum.Easiest),
-		Fastest: (*FastestTeam)(sum.Fastest), Streak: (*LongestStreak)(sum.Streak), Views: sum.Views(), Teams: teams}
+		Fastest: (*FastestTeam)(sum.Fastest), Streak: (*LongestStreak)(sum.Streak), Views: sum.Views(), Teams: teams, VersusWinners: winners}
 }

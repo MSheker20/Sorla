@@ -110,6 +110,7 @@ export function makeSummary(over: Partial<GameSummary> = {}): GameSummary {
     fastest: { team_id: 'team-id-1', avg_ms: 2140 },
     streak: { team_ids: ['team-id-1', 'team-id-2'], length: 2 },
     views: ['hardest', 'fastest', 'streak'],
+    versus_winners: [],
     ...over,
   }
 }

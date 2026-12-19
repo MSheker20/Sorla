@@ -120,6 +120,14 @@ type LongestStreak struct {
 	Length  int
 }
 
+// VersusWinner tamamlanmış bir "O mu bu mu" oylamasının kazananıdır.
+type VersusWinner struct {
+	StageID       uuid.UUID
+	StagePosition int16
+	Ordinal       int
+	Text, Winner  models.LocalizedText
+}
+
 // GameSummary bitmiş oyunun özetidir.
 type GameSummary struct {
 	TeamCount         int // sıralamadaki (çekilmemiş) grup
@@ -128,6 +136,7 @@ type GameSummary struct {
 	Fastest           *FastestTeam
 	Streak            *LongestStreak
 	Teams             []TeamFinding
+	VersusWinners     []VersusWinner
 }
 
 // GameSummary oyunun özetini hesaplar; son etap bitmediyse nil döner.
@@ -176,6 +185,11 @@ func summarize(stages []stageExport) *GameSummary {
 		for _, row := range st.Ranking {
 			if tallies[row.TeamID] == nil {
 				tallies[row.TeamID] = &teamTally{knew: map[*QuestionFinding]bool{}}
+			}
+		}
+		for _, m := range st.versus {
+			if m.Champion {
+				out.VersusWinners = append(out.VersusWinners, VersusWinner{StageID: st.StageID, StagePosition: st.Position, Ordinal: m.Ordinal, Text: m.Question, Winner: m.Winner})
 			}
 		}
 		for _, q := range st.questions {

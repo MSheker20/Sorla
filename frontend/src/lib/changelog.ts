@@ -17,6 +17,27 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.9',
+    codename: 'Cetvel',
+    date: '2026-12-19',
+    items: {
+      tr: [
+        'Yeni soru tipi “O mu bu mu”: 2–16 giriş ikişer ikişer eşleşir, gruplar oylar, kazanan tur atlar ve sonunda şampiyon belli olur. Puan vermez, sıralamayı değiştirmez.',
+        'Ekranda eşleşme tablosu, iki büyük kart, oy çubukları ve şampiyon görünür. Oylar sürerken sayım gizlidir; istersen soru ayarından açabilirsin.',
+        'Gruplar telefondan A ya da B’ye basarak oy verir; cevap modu uygunsa yönetici de grup adına oy girebilir.',
+        'Beraberlikte yönetici kura çeker, eşleşmeyi bir kez yeniden oylatır ya da kazananı kendisi seçer.',
+        'Oyun geçmişindeki özette oylamanın kazananı, Excel sonuç dosyasında bütün eşleşmelerin yer aldığı “Oylamalar” sayfası var.',
+      ],
+      en: [
+        'New question type “This or that”: 2–16 entries face off in pairs, teams vote, winners move on and a champion is crowned. It gives no points and does not change the ranking.',
+        'The screen shows the bracket, two big cards, vote bars and the champion. Counts stay hidden while voting; you can turn them on in the question settings.',
+        'Teams vote by tapping A or B on their phones; if the answer mode allows it, the host can also enter votes for teams.',
+        'On a tie, the host can toss a coin, have the match voted on once more or pick the winner.',
+        'The summary in game history shows the winner of the vote, and the Excel results file has a “Votes” sheet with every match.',
+      ],
+    },
+  },
+  {
     version: '2026.12.8',
     codename: 'Cetvel',
     date: '2026-12-19',

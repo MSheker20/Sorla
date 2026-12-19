@@ -1072,6 +1072,8 @@ export interface GameSummary {
   /** Display'de gösterilebilecek bulgular, gösterim sırasıyla. */
   views: FinalView[]
   teams: TeamFinding[]
+  /** Tamamlanmış "O mu bu mu" oylamaları. */
+  versus_winners: { stage_id: Uuid; stage_position: number; ordinal: number; text: LocalizedText; winner: LocalizedText }[]
 }
 
 /** GET /games/:id/summary; ad ve tema sonuç kartı içindir. */

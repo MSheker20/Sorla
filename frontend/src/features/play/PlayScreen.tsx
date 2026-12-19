@@ -92,7 +92,9 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
   const tie = state.tie
   const watching = tie !== undefined && !tie.team_ids.includes(state.team.id)
 
-  const card = status === 'finished' ? playCard(tc, currentLanguage(i18n), state) : null
+  // Hiç puanlı soru yok (ör. yalnız "O mu bu mu"): sıra, özet ve kart gösterilmez.
+  const voteOnly = state.summary?.questions === 0 && state.scoreboard.every((r) => r.total === 0)
+  const card = status === 'finished' && !voteOnly ? playCard(tc, currentLanguage(i18n), state) : null
 
   let body: JSX.Element
   if (session === null || status === null) {
@@ -136,6 +138,12 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
         <RankCard state={state} />
         <StandingsList state={state} />
       </>
+    )
+  } else if (status === 'finished' && voteOnly) {
+    body = (
+      <Message title={t('stage.competition_finished')}>
+        <LeaveButton />
+      </Message>
     )
   } else if (status === 'finished') {
     body = (

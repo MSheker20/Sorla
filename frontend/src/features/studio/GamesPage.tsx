@@ -27,7 +27,7 @@ import {
   revokeHostSession,
   studioKeys,
 } from './studioApi'
-import { resolveText } from './studioLogic'
+import { isVoteOnly, resolveText } from './studioLogic'
 import { useToast } from './toastContext'
 import { btnPrimary, btnSecondary, errorCls, headingCls, helpCls, panelCls } from './ui'
 
@@ -221,7 +221,7 @@ function GameDetails({ game: g, quiz }: { game: GameListItem; quiz: GamesOwner }
     <div className="flex flex-col gap-5 border-t-(length:--bw-1) border-line pt-4">
       <div className="flex flex-wrap items-start gap-3" role="group" aria-label={t('results.downloads')}>
         <DownloadButton label={t('results.download_xlsx')} action={() => downloadResults(g.id, i18n.language)} />
-        {sum !== null && results.isSuccess && (
+        {sum !== null && !isVoteOnly(sum) && results.isSuccess && (
           <DownloadButton label={t('summary.game_card')} action={() => saveCard(gameCard(tc, i18n.language, { ...cardInput(sum), multiStage }))} />
         )}
       </div>

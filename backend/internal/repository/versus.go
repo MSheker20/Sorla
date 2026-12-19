@@ -164,3 +164,45 @@ LIMIT 1`, gameID).Scan(&out).Error
 	}
 	return &out[0], nil
 }
+
+// VersusExportRow sonuçlanmış bir eşleşmedir (sonuç dosyası ve oyun özeti). Bay'de ikinci giriş boştur.
+type VersusExportRow struct {
+	Ordinal   int
+	Question  models.LocalizedText `gorm:"type:jsonb"`
+	Round     int
+	EntryA    models.LocalizedText `gorm:"type:jsonb"`
+	EntryB    models.LocalizedText `gorm:"type:jsonb"`
+	Winner    models.LocalizedText `gorm:"type:jsonb"`
+	VotesA    int
+	VotesB    int
+	DecidedBy string
+	Champion  bool // tamamlanmış oylamanın finali
+}
+
+// SessionVersusExport oturumun sonuçlanmış eşleşmelerini oynanma sırasıyla döner. Sayım sonuçtakiyle
+// aynıdır: geçersiz oylar ve eşleşme kapanmadan çekilen grupların oyları girmez.
+func (r *Repo) SessionVersusExport(sessionID uuid.UUID) ([]VersusExportRow, error) {
+	var out []VersusExportRow
+	err := r.db.Raw(`
+SELECT sq.ordinal, q.text AS question, m.round, a.text AS entry_a, COALESCE(b.text, '{}'::jsonb) AS entry_b, w.text AS winner,
+       COALESCE(v.a, 0) AS votes_a, COALESCE(v.b, 0) AS votes_b, m.decided_by,
+       sq.status = 'revealed' AND NOT EXISTS (SELECT 1 FROM versus_matches n WHERE n.sq_id = m.sq_id AND n.round > m.round) AS champion
+FROM versus_matches m
+JOIN session_questions sq ON sq.id = m.sq_id
+JOIN game_sessions s ON s.id = sq.session_id
+JOIN game_questions q ON q.id = sq.game_question_id
+JOIN game_entries a ON a.id = m.entry_a_id
+JOIN game_entries w ON w.id = m.winner_entry_id
+LEFT JOIN game_entries b ON b.id = m.entry_b_id
+LEFT JOIN LATERAL (
+  SELECT COUNT(*) FILTER (WHERE x.entry_id = m.entry_a_id)::int AS a, COUNT(*) FILTER (WHERE x.entry_id = m.entry_b_id)::int AS b
+  FROM versus_votes x JOIN stage_teams st ON st.stage_id = s.stage_id AND st.team_id = x.team_id
+  WHERE x.match_id = m.id AND x.voided_at IS NULL AND (st.status <> 'withdrawn' OR st.withdrawn_at > m.closed_at)
+) v ON TRUE
+WHERE sq.session_id = ?
+ORDER BY sq.ordinal, m.round, m.slot`, sessionID).Scan(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("session versus export: %w", err)
+	}
+	return out, nil
+}
