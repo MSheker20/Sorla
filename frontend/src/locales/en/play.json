@@ -51,7 +51,10 @@
     "locked": "Your answer is received and locked",
     "other_device": "Your team's answer came from another device",
     "time_up": "Time is up. Waiting for the result",
-    "no_answer": "You did not answer this question"
+    "no_answer": "You did not answer this question",
+    "vote_locked": "Your vote is in and locked",
+    "vote_other_device": "Your team's vote came from another device",
+    "no_vote": "You did not vote in this match"
   },
   "result": {
     "correct": "CORRECT",
@@ -118,5 +121,30 @@
     "round": "Tiebreak round {{round}}"
   },
   "load_error": "Could not connect",
-  "load_error_hint": "Retrying every few seconds; keep this page open."
+  "load_error_hint": "Retrying every few seconds; keep this page open.",
+  "summary": {
+    "title": "Your team’s summary",
+    "rank": "Overall rank",
+    "correct": "Correct answers",
+    "avg_time": "Average time",
+    "seconds": "{{time}} s",
+    "streak": "Longest correct streak",
+    "hardest_one": "You were the only team to get the toughest question!",
+    "hardest_other": "You were one of {{count}} teams to get the toughest question!",
+    "hardest_numbered_one": "You were the only team to get the toughest question (question {{n}})!",
+    "hardest_numbered_other": "You were one of {{count}} teams to get the toughest question (question {{n}})!"
+  },
+  "versus": {
+    "group": "Vote",
+    "name": "Side {{letter}}",
+    "submitted": "Your vote: {{letter}}, locked",
+    "waiting": "Waiting for the next match",
+    "look_at_screen": "The match is on screen",
+    "host_entering": "The host is entering votes",
+    "won": "Your side won",
+    "lost": "The other side won",
+    "winner": "Winner: {{letter}}",
+    "tie": "It's a tie",
+    "tie_hint": "Waiting for the decision"
+  }
 }

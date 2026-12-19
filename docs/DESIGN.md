@@ -522,7 +522,7 @@ Sunucu durumları `PROJECT_CONTEXT.md` §4.1'dedir ve tek kaynaktır. Tablo her 
 | `revealed` | doğru/yanlış damgaları, seçen gruplar | puan olayları, düzeltme | sonuç şeridi (+puan) | 5.1.5 |
 | `scoreboard` | puan tablosu | "Sonraki soru" / "Etabı bitir" | sıran ve puanın | 5.1.6 |
 | `stage_results` | etap sıralaması; eşitlikte "karar bekleniyor" | "Etabı kesinleştir" + eşitlik paneli | "Etap bitti, sonuç bekleniyor" | 5.1.7 |
-| `finished` | etap kapanışı (ilerleyenler); son etapsa final | sonraki etap için oturum aç; son etapsa "Oyun bitti" | etap sonucu + sıran | 5.1.8 |
+| `finished` | etap kapanışı (ilerleyenler); son etapsa final | sonraki etap için oturum aç; son etapsa "Oyun bitti" ve özet (bölüm 5.2) | etap sonucu + sıran | 5.1.8 |
 | `aborted` | "Oturum sonlandırıldı" | "Yeni oturum aç" | "Oturum sonlandırıldı" | 5.1.9 |
 
 **İstemci türetmeleri (yeni sunucu durumu değildir):**
@@ -739,6 +739,9 @@ Sıralama hesaplanmış, etap henüz kesinleşmemiştir.
 - Kalan sıralar şeridi 10. sıraya dek ad yazar; gerisi "+N grup daha" ile sayılır.
 - Konfeti, havai fişek, ışık efekti yok. Final ekranı hareketi yalnızca damga serisi ve iptal çizgilerinin yavaş (24 s döngü, 4 px) yatay kayması; azaltılmış harekette durağan.
 - Beraberlik: aynı basamağa iki pul yan yana; ikisi de damga alır. Bir basamakta 3'ten fazla grup eşitse ilk 3 pul + "+N grup"; başlıktaki birinciler satırı en çok 5 ad yazar, gerisi "+N grup".
+- **Özet bulguları** (`final_view`, PC §4.3): podyumdan sonra host sırayla açar; her biri tam ekrandır ve sonunda podyuma dönülür. Merak payı: önce ödülün adı ve altındaki kısa açıklama görünür, sonuç 1.8 s sonra `d-stamp` ile damgalanır; azaltılmış harekette hepsi hemen görünür. Yeni ses yoktur.
+  - **En zor soru:** soru metni; 1.8 s'de şıklar (harf + şekil + renk), grup sayısı çubukları, ✓ + "Doğru" ve "N gruptan M grup bildi"; 3.6 s'de en çok seçilen yanlış şık ayrı bir an olarak: "5 grup C dedi!" (en az 2 grup seçtiyse). Görsel gösterilmez. Uzun içerik `FitToHeight` ile sığar.
+  - **Şimşek** (en hızlı grup) ve **Durdurulamayanlar** (en uzun doğru serisi): pul + ad, altında ölçü. Eşitlikte en çok 5 grup, gerisi "+N grup".
 - **Açık (DS-A2):** istemcinin etabın "son etap" olduğunu display yanıtındaki hangi alandan çıkaracağı PC'de tanımlı değildir; alan adı PC display DTO'sunda kesinleşince bağlanır.
 
 #### 5.1.9 Hata, bağlantı ve iptal (`aborted`)
@@ -752,6 +755,16 @@ Sıralama hesaplanmış, etap henüz kesinleşmemiştir.
 - **Oyun bitti (`game_finished`):** son etabın final ekranı kalır; oyun `finished` olduktan sonra display yeniden yüklenirse düz "Oyun bitti" ekranı (PIN çipi yok).
 - **Yetki:** display bileti geçersiz, kullanılmış ya da süresi dolmuşsa (`invalid_ticket`; bilet tek kullanımlık, 5 dk) ya da display oturumu iptal edilmişse (`revoked` olayı dahil) tam ekran: "Bu ekran bağlı değil" + "Host ekranında **Ekranı aç** (W) ile yeniden açın" yönergesi. Anahtar girme alanı yoktur. Sayfa yenilemede bilet yeniden gerekmez; `sorla.session.display` içindeki display token'ı kullanılır (PC §9.3).
 - **Kısmi:** soru görseli yüklenmediyse görsel alanı kesikli çerçeveli pul + "görsel yüklenemedi" mono; soru ve şıklar etkilenmez.
+
+#### 5.1.10 "O mu bu mu" (`versus`)
+
+Üstte soru, sağında tur ("1. tur", "Yarı final", "Final") ve "Eşleşme 2 / 7". Puan, doğru şık ve yanıt çipi yoktur.
+
+- **Tablo** (`question_shown`): tur başına sütun, geçerli eşleşme vurgu renkli kalın kenar ve gölgeyle; bay kesikli kenar ve "tur atladı"; kazanan ✓, kaybeden üstü çizili; belli olmayan yer "?". Turda 4'ten çok eşleşme varsa (9–16 girişin ilk turu) yalnız o tur iki sütunda, yanında yazısız küçük tablo.
+- **Eşleşme** (`answering`, `paused`, `locked`): iki kart (A ve B renk + şekil, varsa görsel, ad), ortada süre halkası ve "mı?". Altta yanıt yuvaları ve "12 gruptan 7 grup oy verdi". Canlı sayım açıksa kartlarda yüzde, oy ve dolan çubuk.
+- **Sonuç** (`revealed`): çubuklar yüzdeye dolar, kazanan kalkar ve "Kazanan" çipi alır, kaybeden solar; her kartta oy veren ilk 5 grup ve "+N". Kura ya da host kararı ortada yazar. Beraberlikte ortada "Berabere" / "Oy verilmedi" damgası, kazanan yoktur.
+- **Şampiyon:** final sonuçlandığı anda tam ekran: görsel, ad, soru, oylar. Oyun yalnız oylamadan oluşuyorsa finalde podyumun yerini alır.
+- **Ses:** tablo `question`, kilit `lock`, kazanan `correct`, şampiyon `final`; beraberlik sessizdir.
 
 ### 5.2 HOST (sunucu/yönetmen masası; bilgisayar klavye öncelikli ≥ 1024 px, telefon dikey ≥ 360 px)
 
@@ -787,6 +800,11 @@ Adres `/host/:gameId`. **PIN yoktur:** host oturumu yönetici girişinden türet
 | `revealed` | Puan tablosunu göster | Sonraki soru (N) | Etabı bitir (E) |
 | `scoreboard`, `slide_shown` | Sonraki soruyu göster; yoksa Etabı bitir | Etabı bitir (E) | — |
 | `stage_results` | Etabı kesinleştir; eşitlikte Eşitlik turu başlat | Etabı yeniden aç (G) | — |
+| `finished` (oyun bitti) | Özeti göster → Sonraki bulgu → Podyuma dön | — | — |
+
+Oyun bitince ana bölgede etap listesi yerine oyun özeti (bulgular; ekrandaki "Ekranda" ile işaretli) ve son etabın sıralaması durur. Gösterilecek bulgu yoksa kumanda çubuğu çizilmez.
+
+**"O mu bu mu" (`versus`):** aynı çubuk, tek düğme akışı: Tabloyu göster → Oylamayı başlat → Kazananı göster → Sonraki eşleşme → … → Şampiyonu göster. "Kazananı göster" ara kilitleme istemez; basılı tutma kuralı aynıdır. Beraberlikte birincil düğme "Kura çek" olur; soru bölgesindeki panelde kura, "Yeniden oylat (10 sn)" (bir kez) ve "Ben seçerim" durur. "Oylamayı bırak" onay ister. Soru bölgesi iki girişi, canlı oy sayısını ve yüzdeyi gösterir; puan, doğru cevap perdesi ve büyütme yoktur. Grup satırında A/B yazılır; verilen oy değişmez ve silinmez. Doğru/yanlış yerine yalnız harf görünür. "Sırada" bölümü giriş ve eşleşme sayısını yazar.
 
 Sırada ara slayt varsa birincil "Ara slaytı göster" olur, soru ikincile iner. Telefonda çubukta tek ikincil eylem durur, kalanı `⋯` menüsündedir.
 
@@ -859,10 +877,11 @@ Adresler: `/play` (PIN ya da kod girişi), `/play#p=<PIN>` (display lobisindeki 
   - **`players_disabled`:** yanıtta şık listesi yoktur (`{"players_disabled": true}`). Kimlik şeridi + ortada tek kart "Cevap girişi kapalı. Cevapları host alıyor." + sıran ve puanın kartı.
   - **`locked`:** düğmeler kilit simgeli; alt bant "Süre doldu. Sonuç ekranda"; kendi cevabın işaretli kalır.
   - **`revealed`:** tam ekran sonuç kartı: doğruysa ✓ + "DOĞRU" damgası + "+10 puan"; yanlışsa ✕ + desen + "Doğru cevap: C" (yalnız harf ve kimlik; metin yok); cevapsızsa "Cevap vermedin". Renk + simge + metin.
-  - **`stage_results`:** "Etap bitti. Sonuç bekleniyor" + sıran (kesinleşmedi notu). **`finished`:** sıran ve puan. **`aborted`:** "Oturum sonlandırıldı" (puan gösterilmez).
+  - **`stage_results`:** "Etap bitti. Sonuç bekleniyor" + sıran (kesinleşmedi notu). **`finished`:** sıran ve puan; oyun bittiyse sıralamanın altında "Grubunuzun özeti" (doğru sayısı, ortalama süre, en uzun seri; en zor soruyu bildiyse övgü kutusu, soru metni olmadan) ve "Kartı paylaş" (paylaşma menüsü yoksa "Kartı indir"); altında 24 saat notu. **`aborted`:** "Oturum sonlandırıldı" (puan gösterilmez).
   - **Host bağlantısı yok (`host_connected: false`):** üstte ince, bloklamayan şerit "Host bağlantısı bekleniyor" (`--c-paper-2`, `--c-warn` kenarlık). Düğmeler ve süre **etkilenmez**.
   - **Bağlantı koptu (cihazın kendi akışı):** üstte sabit bant (`--c-warn` zemin, `--c-ink` yazı ≥ 4.5), düğmeler devre dışı; bağlantı gelince bant kapanır ve durum sunucudan yeniden çekilir.
   - **Cihaz iptal edildi (`revoked`: grup çıkarıldı, kod yenilendi ya da cihaz kaldırıldı):** "Bu cihazın oturumu sonlandırıldı." + giriş ekranı.
+  - **"O mu bu mu" (`versus`):** ekranı dolduran iki düğme (A, B); giriş adı ve görsel gitmez. Basınca "Oyun A, kilitlendi". Tablo görünümünde düğmeler soluk, çip "Sıradaki eşleşme bekleniyor". Sonuç: "Seçtiğin taraf kazandı" / "Diğer taraf kazandı", oy verilmediyse "Kazanan: A"; altında kazanan tarafın karosu, puan satırı yok. Beraberlikte "Berabere, karar bekleniyor". Yeniden oylamada düğmeler yeniden açılır.
 - Yatay (landscape) telefonlarda: düğmeler tek satırda yan yana (2–4) ya da 3×2; kimlik şeridi tek satıra sıkışır.
 - Tablet (≥ 768): düğme ızgarası 600 px ortada kolon.
 - **Klavye:** `A`–`F` ilgili düğmeye basar (yalnız `answering`'de); harici klavyeli tablet ve erişilebilirlik için (bölüm 5.5).
@@ -917,6 +936,7 @@ Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + sl
 - **Ayar menüsü:** ince kenarlıklı, hafif zeminli tek çerçeve içinde hap düğmeler; satırı tam doldurur, düğmeler genişliği paylaşır, dar ekranda alt satıra geçer. Sıra: **Soru tipi** (etiket seçili tip) · **Süre** ("20 sn"; 5–300) · **Puan** ("10 puan"; 1–10000) · **Medya** (görsel ya da YouTube, görselin yeri, soru sesi; bağlıysa "●") · **Daha fazla** (cevap modu, açıklama, pasaj) · **Önizle**. Düğmeye basınca altında o ayarın bölmesi açılır (aynı anda tek bölme; yeniden basınca kapanır). Kapalı bölmedeki bir alanda doğrulama hatası varsa düğme `--c-warn` rengine döner ve "!" alır.
 - **Önizle:** kaydedilmemiş form değerleri display'in gerçek `QuestionStage` bileşeniyle 1920×1080 kutuda çizilip sütuna ölçeklenir (`[data-display-preview]` display boyut tokenlarını alır); quiz teması yalnız bu kutuya uygulanır, stüdyo kromu yerleşik temada kalır. "Cevabı göster" doğru şıkkı (ve açıklama, değer tahmininin doğrusu) yalnız istenince işaretler. Önizleme ses çalmaz, video oynatmaz, geri sayım işletmez; `inert` + `aria-hidden` (odak formda kalır).
 - **Soru metni ve şıklar:** soru metni büyük alanda (karakter sayacı: 500 sert sınır, 280'den sonra "projeksiyonda küçülür" uyarısı; PC §3.1). Soru boyutu seçimi: Normal / Büyük / Kocaman. Şıklar harf + renk + şekil pulu (bölüm 3.1.5), satır içi metin, ♪ şık sesi, "✓ Doğru" işaretçisi (birden çok doğru olabilir), ✕ kaldır; "Şık ekle" 6'ya, kaldır 2'ye kadar. Şıklar ve medya alanları sütun genişliğine göre (`@container`) dizilir: dar sütunda alt alta, geniş sütunda 2×2. Doğru/yanlış tipinde iki büyük seçim düğmesi, değer tahmininde tek sayı alanı.
+- **"O mu bu mu" (`versus`):** Puan ve Medya düğmeleri, pasaj ve açıklama gizlidir; süre "eşleşme başına" 5–60 sn. Şıkların yerinde giriş listesi: numara (sürükleme tutamacı), metin (80), Görsel, ↑/↓, ✕; 8 boş satırla açılır, boş satır sayılmaz, 16'da "Giriş ekle" kapanır. Altında "8 giriş · 7 eşleşme · 3 tur · yaklaşık 2,5 dk" ve iki ayar: Girişleri karıştır, Canlı sayımı göster.
 - **Satır içi medya** (Medya bölmesi): görsel alanına dosya **sürükle-bırak** ya da tıkla-seç; yükleme anında `POST /media`'ya gider ve dönen kimlik soruya bağlanır (ayrı medya sayfasına gidilmez). Görsel varken video eklenemez (ve tersi). Doğrulama hataları (biçim, boyut, `unsupported_media_type`, `file_too_large`) bırakılan yerde satır içi gösterilir. Önceden yüklenmiş medya kütüphaneden seçilir (`GET /media`).
 - **Kayıt modeli:** otomatik kayıt; değişiklik 800 ms durunca ya da soru şeridi değişince `PUT` gönderilir; üst çubukta durum. Ağ hatasında "Kaydedilemedi · Yeniden dene" ve değişiklik yerelde tutulur; sayfadan çıkarken kaydedilmemiş değişiklik varsa uyarı. Açık oyunu olan quiz'de üstte bilgi bandı: "Bu quiz'in açık bir oyunu var; değişiklikler o oyunu etkilemez."
 - **Quiz ayarları** (üst çubukta quiz adının yanındaki ⚙): açıklama, içerik dilleri ve varsayılan dil, varsayılan cevap modu, oyuncu girişi, tema seçimi (galeri küçük kartları), kapak görseli (sürükle-bırak). Quiz bir yarışmada kullanılıyorsa bu yarışmalar salt okunur bir listede gösterilir.
@@ -930,7 +950,9 @@ Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + sl
 **Hazır gruplar (yarışma düzenleyicisinde):** başlıkta "Excel'den içe aktar" (soru içe aktarmayla aynı panel); kimlik seçici (20 kimlik: renk anahtarı + şekil + dolgu, serbest renk yok), ad (TR/EN), logo (sürükle-bırak), giriş kodu ve **kod yenileme** (`rotate-code`; "Açık oyundaki cihazlar çıkarılır" uyarısı), sürükle-bırak sıralama, "Kartları yazdır".
 - **Grup kartı (yazdırma):** A6 yatay, düz beyaz zemin, tek yüz: solda büyük pul (şekil + renk + sıra numarası, 3 cm), grup adı (Archivo 800), altında kod `ABCD-EFGH` (IBM Plex Mono 600, en az 24 pt), sağda `/play#c=<kod>` QR'ı (en az 3 cm, sessiz alan 2 modül) ve alt satırda "sorla.msheker.dev/play". Kartta yalnızca bu grubun kodu bulunur; yazıcıda renk kaybolsa da şekil + numara okunur. Kart yarışmaya aittir ve yarışmanın her oyununda yeniden kullanılır.
 
-**Geçmiş oyunlar (quiz ya da yarışma `⋯` → Geçmiş oyunlar):** tablo: tarih, mod, grup sayısı, kazanan, durum (açık/bitti); satırda "Sonuçlar" (sıralama + tek Excel dosyası), açık oyunda "Host paneline git" ve "Bitir", bitmiş oyunda "Sil" (`confirm: "DELETE"`).
+**Sonuç kartı:** 1080×1080 PNG; zemin, yazı tipi ve vurgu oyunun temasından (okunmayan temada yerleşik renkler), üstte wordmark ve tarih. *Grup kartı:* oyun adı, pul, grup adı, sıra, varsa övgü satırı, üç sayı kutusu (puan, doğru, en uzun seri). *Oyun kartı:* oyun adı, ilk üç satır (birinci vurgu zemininde), altta grup sayısı ve en zor sorunun numarası. Uzun ad önce küçülür, sonra ikinci satıra geçer, en son "…" ile kısalır.
+
+**Geçmiş oyunlar (quiz ya da yarışma `⋯` → Geçmiş oyunlar):** tablo: tarih, mod, grup sayısı, kazanan, durum (açık/bitti); satırda "Sonuçlar" (bitmiş oyunda üstte "Özet": en zor/en kolay soru, genel başarı, en hızlı grup, en uzun seri, grup tablosu ve satırda "Kart"; altında sıralama + tek Excel dosyası ve "Oyun kartını indir"), açık oyunda "Host paneline git" ve "Bitir", bitmiş oyunda "Sil" (`confirm: "DELETE"`).
 
 **Temalar:** galeri + birkaç ayar + gelişmiş (bölüm 4.1); kontrast raporu (S1–S3 zorunlu, K1–K12 öneriler, "öneri düzelt"; bölüm 4.3); "Projeksiyonda önizle". Bir tema açık oyunda kullanılırken de düzenlenebilir (PC §3.4).
 

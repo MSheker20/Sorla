@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MSheker20/Sorla/backend/internal/dto"
 	"github.com/MSheker20/Sorla/backend/internal/middleware"
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/services"
@@ -32,6 +33,7 @@ func registerStudioIO(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.Handle
 	add(http.MethodGet, "/competitions/:id/teams/import-template.xlsx", s.teamTemplate)
 
 	add(http.MethodGet, "/games/:id/results", s.results)
+	add(http.MethodGet, "/games/:id/summary", s.summary)
 	add(http.MethodGet, "/games/:id/results.xlsx", s.resultsXLSX)
 	if d.Media != nil {
 		add(http.MethodGet, "/quizzes/:id/backup.zip", s.backup)
@@ -272,6 +274,30 @@ func (s *studioController) results(c *gin.Context) {
 		stages[i] = stageResultDTO{StageID: st.StageID, Position: st.Position, Title: st.Title, Status: st.Status, Ranking: rows, TieResolution: tie}
 	}
 	Respond(c, http.StatusOK, gin.H{"stages": stages})
+}
+
+func (s *studioController) summary(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	sum, err := s.d.Studio.GameSummary(c.Request.Context(), id)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	// Ad ve tema sonuç kartı içindir (PC §8.12).
+	dir, err := s.d.Game.Directory(c.Request.Context(), id, uuid.Nil, false)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	media, err := s.d.Game.MediaURLs(c.Request.Context(), dir.MediaIDs(false))
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{"summary": dto.NewGameSummary(sum), "title": dir.Title, "theme": dto.NewTheme(dir, media)})
 }
 
 func (s *studioController) resultsXLSX(c *gin.Context) {

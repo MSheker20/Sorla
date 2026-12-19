@@ -7,10 +7,12 @@ import { liveKeys } from '@/api/queryKeys'
 import type { HostAnswer, HostState, HostTeam } from '@/api/types'
 import { errorText } from '@/lib/errorText'
 
-import { hostOverrideAnswer } from './hostApi'
+import { hostOverrideAnswer, hostSubmitVote } from './hostApi'
+import { answerScope } from './hostLogic'
 
 interface LocalAnswer {
-  sqId: string
+  /** Soru ya da (oylamada) eşleşme. */
+  scope: string
   /** null = cevabı sil. */
   choice: AnswerChoice | null
   reason: string
@@ -47,7 +49,7 @@ export function useAnswerWriter(state: HostState, notify: (text: string) => void
   const [local, setLocal] = useState<Record<string, LocalAnswer>>({})
   const latest = useRef(new Map<string, string>())
   const queue = useRef(new Map<string, Promise<void>>())
-  const sqId = state.question?.sq_id
+  const scope = answerScope(state.question)
 
   const send = useCallback(
     async (teamId: string, job: LocalAnswer): Promise<void> => {
@@ -62,21 +64,23 @@ export function useAnswerWriter(state: HostState, notify: (text: string) => void
       if (!mine()) return
       const now = qc.getQueryData<HostState>(liveKeys.host())
       const session = now?.session
-      if (session == null || now?.question?.sq_id !== job.sqId) {
+      if (session == null || now?.question === undefined || answerScope(now.question) !== job.scope) {
         settle(null)
         return
       }
       const had = now.teams.find((tm) => tm.id === teamId)?.answer != null
-      const target = { sqId: job.sqId, teamId }
+      const target = { sqId: now.question.sq_id, teamId }
       try {
         let answer: HostAnswer | null = null
-        if (job.choice === null) {
+        if (now.question.versus !== undefined) {
+          if (typeof job.choice === 'string') answer = await hostSubmitVote(session.id, { matchId: now.question.versus.match_id, teamId, entryId: job.choice }, job.requestId)
+        } else if (job.choice === null) {
           if (had) await hostDeleteAnswer(session.id, { ...target, reason: job.reason })
         } else if (had || now.question.answer_mode === 'players') answer = await hostOverrideAnswer(session.id, { ...target, optionId: job.choice, reason: job.reason }, job.requestId)
         else answer = await hostSubmitAnswer(session.id, { ...target, optionId: job.choice }, job.requestId)
         // Canlı durum yeniden çekilene kadar satır boş görünmesin.
         qc.setQueryData<HostState>(liveKeys.host(), (cur) =>
-          cur?.question?.sq_id !== job.sqId ? cur : { ...cur, teams: cur.teams.map((tm) => (tm.id === teamId ? { ...tm, answer } : tm)) },
+          cur === undefined || answerScope(cur.question) !== job.scope ? cur : { ...cur, teams: cur.teams.map((tm) => (tm.id === teamId ? { ...tm, answer } : tm)) },
         )
         settle(null)
       } catch (err) {
@@ -102,7 +106,7 @@ export function useAnswerWriter(state: HostState, notify: (text: string) => void
 
   const current = (teamId: string): LocalAnswer | null => {
     const entry = local[teamId]
-    return entry !== undefined && entry.sqId === sqId ? entry : null
+    return entry !== undefined && entry.scope === scope ? entry : null
   }
 
   return {
@@ -112,12 +116,12 @@ export function useAnswerWriter(state: HostState, notify: (text: string) => void
     },
     phaseOf: (team) => current(team.id)?.phase ?? null,
     write: (teamId, choice, reason) => {
-      if (sqId !== undefined) enqueue(teamId, { sqId, choice, reason, requestId: newRequestId(), phase: 'saving' })
+      if (scope !== undefined) enqueue(teamId, { scope, choice, reason, requestId: newRequestId(), phase: 'saving' })
     },
     retry: (teamId) => {
       const entry = current(teamId)
       if (entry !== null) enqueue(teamId, { ...entry, phase: 'saving' })
     },
-    unsaved: Object.values(local).filter((e) => e.sqId === sqId && e.phase === 'error').length,
+    unsaved: Object.values(local).filter((e) => e.scope === scope && e.phase === 'error').length,
   }
 }

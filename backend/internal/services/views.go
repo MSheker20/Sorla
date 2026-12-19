@@ -9,6 +9,7 @@ import (
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/MSheker20/Sorla/backend/internal/services/questiontypes"
 	"github.com/google/uuid"
 )
 
@@ -88,6 +89,7 @@ type PublicQuestion struct {
 	AudioAssetID   *uuid.UUID     `json:"audio_asset_id,omitempty"` // yalnızca display (S25)
 	Options        []PublicOption `json:"options"`
 	Reveal         *PublicReveal  `json:"reveal,omitempty"`
+	Versus         *VersusView    `json:"versus,omitempty"` // versus; Options geçerli eşleşmenin iki girişidir
 }
 
 // OwnAnswer play: grubun kendi cevabı; Correct yalnızca revealed'da.
@@ -146,8 +148,14 @@ type PublicView struct {
 	// Slide yalnız display'de ve slide_shown iken dolar (play ara slayt içeriği almaz).
 	Slide     *SlideView `json:"slide,omitempty"`
 	Standings []Standing `json:"standings"`
+	// Oyun bitince (son etap): display'de seçili görünüm ve bulgusu, play'de kendi grubunun bulguları.
+	FinalView  string         `json:"final_view,omitempty"`
+	Finding    *PublicFinding `json:"finding,omitempty"`
+	OwnSummary *OwnSummary    `json:"own_summary,omitempty"`
 	// Tie eşit küme (PC §5.1): eşitlik sorusunda ve eşitlik bekleyen stage_results'ta dolu.
 	Tie *PublicTie `json:"tie,omitempty"`
+	// Champion yalnız oylamadan oluşan oyunda son etap kapanınca (stage_results, finished), yalnız display'de.
+	Champion *repository.Champion `json:"champion,omitempty"`
 }
 
 // questionStates sorunun içeriğinin görünür olduğu durumlar (play/display).
@@ -303,6 +311,17 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 			v.Tie.TeamIDs = res.Tie.TeamIDs
 		}
 	}
+	// Yalnız oylama oynandıysa etap sonucunda da 0 puanlı tablo yerine şampiyon görünür.
+	if s.Status == models.StatusStageResults && v.Stage.IsLast && req.Audience == AudienceDisplay {
+		if v.Champion, err = r.VoteOnlyChampion(s.GameID); err != nil {
+			return nil, err
+		}
+	}
+	if s.Status == models.StatusFinished && v.Stage.IsLast {
+		if err := g.fillFinal(r, s, v, req, comp.DefaultLocale); err != nil {
+			return nil, err
+		}
+	}
 	if sq == nil || !contains(questionStates, s.Status) || sq.Status == models.SQSkipped || sq.Status == models.SQVoided {
 		if req.Audience == AudienceDisplay && s.Status == models.StatusSlideShown && s.CurrentSlideID != nil {
 			sl, err := r.FindGameSlide(*s.CurrentSlideID)
@@ -321,10 +340,15 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		}
 		return v, nil
 	}
-	revealed := revealVisible(s, sq)
 	locale := v.Locale
+	versus, err := versusView(r, s, sq)
+	if err != nil {
+		return nil, err
+	}
+	// Oylamada soru finale kadar açılmış sayılmaz; görünürlüğü eşleşmenin sonucu belirler.
+	revealed := revealVisible(s, sq) || (versus != nil && s.Status == models.StatusRevealed)
 
-	answers, err := r.ListValidAnswers(sq.ID)
+	answers, err := validAnswers(r, s, sq)
 	if err != nil {
 		return nil, err
 	}
@@ -333,7 +357,7 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		for _, a := range answers {
 			if a.TeamID == req.TeamID {
 				own := &OwnAnswer{OptionID: a.OptionID, Value: a.NumericValue, AcceptedAt: a.AcceptedAt}
-				if revealed {
+				if revealed && versus == nil {
 					c, err := answerCorrect(r, sq, &a)
 					if err != nil {
 						return nil, err
@@ -389,11 +413,11 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		return nil, err
 	}
 	// Süre halkası oranı için sorunun toplam süresi (uzatmalar dahil); sızıntı değildir.
-	used, err := r.SumExtensionSeconds(s.ID, sq.ID)
+	used, err := r.SumExtensionSeconds(s.ID, windowID(s, sq))
 	if err != nil {
 		return nil, err
 	}
-	limitMS := (int(q.TimeLimitSec) + used) * 1000
+	limitMS := (int(versus.windowSec(q)) + used) * 1000
 	v.TimeLimitMS = &limitMS
 	// Play hiçbir durumda soru/şık metni, pasaj, açıklama ya da soru medyası almaz (PC §5.1, K3):
 	// bu alanlar yalnızca display için doldurulur.
@@ -414,7 +438,22 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		}
 		pq.Options = append(pq.Options, po)
 	}
-	if revealed {
+	if versus != nil {
+		pq.Versus = versus
+		for i, e := range versus.sides() {
+			po := PublicOption{ID: e.ID, Position: int16(i)}
+			if display {
+				po.Text = resolve(e.Text, locale, comp.DefaultLocale)
+			}
+			pq.Options = append(pq.Options, po)
+		}
+		if display && (revealed || (q.LiveTally && s.Status != models.StatusQuestionShown)) {
+			v.OptionCounts = versus.counts(answers)
+		}
+		if !display {
+			versus.Entries, versus.Matches = nil, nil // K5: girişler ve tablo telefona gitmez
+		}
+	} else if revealed {
 		pq.Reveal = &PublicReveal{CorrectOptionID: sq.CorrectOptionID, CorrectValue: q.CorrectValue}
 		for _, o := range opts {
 			if o.IsCorrect {
@@ -460,6 +499,7 @@ type HostQuestion struct {
 	CorrectValue         *float64
 	ExtensionSecondsUsed int
 	TiebreakTeamIDs      []uuid.UUID // eşitlik turu sorusunda eşit küme; normal soruda nil
+	Versus               *VersusView // versus; Options geçerli eşleşmenin iki girişidir
 }
 
 // HostNextQuestion sıradaki sorunun önizlemesi (metin, şıklar, doğru şık); yalnız host görür.
@@ -469,6 +509,7 @@ type HostNextQuestion struct {
 	Text            models.LocalizedText
 	Options         []HostOption
 	CorrectOptionID *uuid.UUID
+	EntryCount      int // versus
 }
 
 // HostTeamRow grup satırı.
@@ -501,6 +542,10 @@ type HostView struct {
 	Results      *StageResults
 	// Tiebreak oyunun eşitlik havuzu varsa ve sonuç ekranındaysa dolu (PC §8.9 results.tiebreak).
 	Tiebreak *TiebreakInfo
+	// Summary oyunun özeti; yalnız son etap kesinleşince.
+	Summary *GameSummary
+	// Champion yalnız oylamadan oluşan oyun bitince.
+	Champion *repository.Champion
 }
 
 // TiebreakInfo eşitlik havuzunun durumu.
@@ -549,6 +594,16 @@ func (g *Game) HostState(ctx context.Context, sessionID uuid.UUID) (*HostView, e
 			return nil, err
 		}
 	}
+	if s.Status == models.StatusFinished {
+		if v.Summary, err = g.finalSummary(r, s); err != nil {
+			return nil, err
+		}
+		if v.Summary != nil {
+			if v.Champion, err = r.VoteOnlyChampion(s.GameID); err != nil {
+				return nil, err
+			}
+		}
+	}
 	byTeam := map[uuid.UUID]RankRow{}
 	for _, row := range res.Ranking {
 		byTeam[row.TeamID] = row
@@ -565,7 +620,7 @@ func (g *Game) HostState(ctx context.Context, sessionID uuid.UUID) (*HostView, e
 			return nil, err
 		}
 		v.Question = hq
-		list, err := r.ListValidAnswers(sq.ID)
+		list, err := validAnswers(r, s, sq)
 		if err != nil {
 			return nil, err
 		}
@@ -624,7 +679,7 @@ func hostQuestion(r *repository.Repo, s *models.GameSession, sq *models.SessionQ
 	if err != nil {
 		return nil, err
 	}
-	used, err := r.SumExtensionSeconds(s.ID, sq.ID)
+	used, err := r.SumExtensionSeconds(s.ID, windowID(s, sq))
 	if err != nil {
 		return nil, err
 	}
@@ -634,6 +689,15 @@ func hostQuestion(r *repository.Repo, s *models.GameSession, sq *models.SessionQ
 		ExtensionSecondsUsed: used}
 	for _, o := range opts {
 		hq.Options = append(hq.Options, HostOption{ID: o.ID, Position: o.Position, Text: o.Text, IsCorrect: o.IsCorrect})
+	}
+	if hq.Versus, err = versusView(r, s, sq); err != nil {
+		return nil, err
+	}
+	if hq.Versus != nil {
+		hq.TimeLimitSec = hq.Versus.windowSec(q)
+		for i, e := range hq.Versus.sides() {
+			hq.Options = append(hq.Options, HostOption{ID: e.ID, Position: int16(i), Text: e.Text})
+		}
 	}
 	if sq.TiebreakTeamIDs != nil {
 		if hq.TiebreakTeamIDs, err = parseUUIDs(sq.TiebreakTeamIDs); err != nil {
@@ -717,6 +781,13 @@ func previewOf(r *repository.Repo, pick *models.GameQuestion) (*HostNextQuestion
 			id := opts[i].ID
 			nq.CorrectOptionID = &id
 		}
+	}
+	if pick.Type == questiontypes.Versus {
+		entries, err := r.ListGameEntries(pick.ID)
+		if err != nil {
+			return nil, err
+		}
+		nq.EntryCount = len(entries)
 	}
 	return nq, nil
 }

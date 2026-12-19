@@ -145,7 +145,11 @@
     "revealed": "Answer revealed. Correct option: {{label}}",
     "revealed_plain": "Answer revealed",
     "lobby": "Join screen",
-    "revealed_value": "Correct value: {{value}}"
+    "revealed_value": "Correct value: {{value}}",
+    "match": "Next match: {{a}} or {{b}}?",
+    "votes_locked": "Voting is closed",
+    "match_winner": "Winner: {{name}}",
+    "champion": "Champion: {{name}}"
   },
   "pin_chip": "PIN {{pin}}",
   "intro": {
@@ -157,5 +161,48 @@
   "numeric": {
     "correct": "Correct value",
     "guesses": "Team estimates"
+  },
+  "final": {
+    "hardest": {
+      "title": "Toughest question",
+      "lead": "The one that gave teams the most trouble…",
+      "detail_one": "{{count}} of {{total}} teams got it",
+      "detail_other": "{{count}} of {{total}} teams got it",
+      "wrong_one": "{{count}} team said {{option}}!",
+      "wrong_other": "{{count}} teams said {{option}}!"
+    },
+    "fastest": {
+      "title": "Lightning",
+      "lead": "The team fastest to the right answer…",
+      "detail": "{{time}} seconds on average when correct"
+    },
+    "streak": {
+      "title": "Unstoppable",
+      "lead": "The most correct answers in a row…",
+      "detail_one": "{{count}} correct in a row",
+      "detail_other": "{{count}} correct in a row"
+    },
+    "teams_one": "{{count}} team",
+    "teams_other": "{{count}} teams"
+  },
+  "versus": {
+    "or": "or",
+    "table": "Bracket",
+    "round": "Round {{n}}",
+    "semifinal": "Semifinal",
+    "final": "Final",
+    "match": "Match {{n}} / {{total}}",
+    "bye": "bye",
+    "tbd": "To be decided",
+    "voted_one": "{{count}} of {{total}} teams voted",
+    "voted_other": "{{count}} of {{total}} teams voted",
+    "votes_one": "{{count}} vote",
+    "votes_other": "{{count}} votes",
+    "tie": "Tie",
+    "no_votes": "No votes",
+    "winner": "Winner",
+    "by_coin": "By coin toss",
+    "by_host": "Host's pick",
+    "champion": "Champion"
   }
 }

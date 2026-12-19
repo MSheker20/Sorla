@@ -36,19 +36,22 @@ func (r *Repo) ThemeName(id uuid.UUID) (string, error) {
 
 // QuestionExportRow oturumda gösterilmiş bir sorudur (sonuç dosyası).
 type QuestionExportRow struct {
+	QuestionID     uuid.UUID
 	Type           string
 	Ordinal        int
 	Text           models.LocalizedText `gorm:"type:jsonb"`
 	Status         string
 	Tiebreak       bool
-	CorrectLetters string   // "A" ya da "A, C"; şıksız soruda boş
-	CorrectValue   *float64 // değer tahmini sorusu
+	CorrectLetters string    // "A" ya da "A, C"; şıksız soruda boş
+	CorrectValue   *float64  // değer tahmini sorusu
+	ClosedAt       time.Time // cevabın kapandığı an; kapanmamışsa gösterim anı
 }
 
 // SessionQuestionsExport oturumun sorularını sırasıyla döner.
 func (r *Repo) SessionQuestionsExport(sessionID uuid.UUID) ([]QuestionExportRow, error) {
 	var out []QuestionExportRow
-	err := r.db.Raw(`SELECT sq.ordinal, q.type, q.text, sq.status, sq.tiebreak_team_ids IS NOT NULL AS tiebreak, q.correct_value,
+	err := r.db.Raw(`SELECT q.id AS question_id, sq.ordinal, q.type, q.text, sq.status, sq.tiebreak_team_ids IS NOT NULL AS tiebreak, q.correct_value,
+       COALESCE(sq.closed_at, sq.revealed_at, sq.shown_at) AS closed_at,
        COALESCE((SELECT string_agg(chr(65 + o.position), ', ' ORDER BY o.position) FROM game_options o
                  WHERE o.game_question_id = q.id AND o.is_correct), '') AS correct_letters
 FROM session_questions sq JOIN game_questions q ON q.id = sq.game_question_id

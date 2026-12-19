@@ -57,6 +57,7 @@ func registerHost(api *gin.RouterGroup, reg *registrar, d Deps, st *stateBuilder
 	reg.add(game, http.MethodPost, "/answers", AuthHost, act, h.submitAnswer)
 	reg.add(game, http.MethodPut, "/answers/:teamId", AuthHost, act, h.overrideAnswer)
 	reg.add(game, http.MethodDelete, "/answers/:teamId", AuthHost, act, h.deleteAnswer)
+	reg.add(game, http.MethodPost, "/votes", AuthHost, act, h.submitVote)
 	reg.add(game, http.MethodPost, "/score-adjustments", AuthHost, act, h.scoreAdjust)
 	reg.add(game, http.MethodPost, "/score-events/:eventId/reverse", AuthHost, act, h.reverse)
 	reg.add(game, http.MethodGet, "/score-events", AuthHost, state, h.scoreEvents)
@@ -242,13 +243,20 @@ func (h *hostController) revokeDisplay(c *gin.Context) {
 
 // ---- durum
 
-// state GET /host/game/state: açık oturum yoksa session null (oyun ve cihaz bilgisi yine döner).
+// state GET /host/game/state: açık ya da (oyun bittiyse) son oturum; ikisi de yoksa session null (oyun ve cihaz bilgisi yine döner).
 func (h *hostController) state(c *gin.Context) {
 	p := middleware.HostFrom(c)
 	s, err := h.d.Game.OpenSession(c.Request.Context(), p.GameID)
 	if err != nil {
 		Fail(c, err)
 		return
+	}
+	if s == nil {
+		// Oyun bittiyse host özeti yönetebilsin diye son etabın oturumu döner.
+		if s, err = h.d.Game.FinalSession(c.Request.Context(), p.GameID); err != nil {
+			Fail(c, err)
+			return
+		}
 	}
 	sid := uuid.Nil
 	if s != nil {
@@ -360,6 +368,9 @@ type actionBody struct {
 	Enabled         *bool      `json:"enabled"`
 	Playing         *bool      `json:"playing"`
 	Zoom            string     `json:"zoom"`
+	View            string     `json:"view"`
+	Mode            string     `json:"mode"`
+	EntryID         *uuid.UUID `json:"entry_id"`
 	Confirm         string     `json:"confirm"`
 	TieResolution   *tieBody   `json:"tie_resolution"`
 }
@@ -409,7 +420,7 @@ func (h *hostController) action(c *gin.Context) {
 	res, err := h.d.Game.Act(c.Request.Context(), services.ActionRequest{SessionID: sid, Action: name,
 		FromVersion: *body.FromVersion, RequestID: rid, Actor: services.HostActor(middleware.HostFrom(c).SessionID),
 		QuestionID: body.QuestionID, SlideID: body.SlideID, Seconds: body.Seconds, SQID: body.SQID, CorrectOptionID: body.CorrectOptionID,
-		Reason: body.Reason, Locale: body.Locale, Enabled: body.Enabled, Playing: body.Playing, Zoom: body.Zoom, Confirm: body.Confirm, TieResolution: body.tieIDs()})
+		Reason: body.Reason, Locale: body.Locale, Enabled: body.Enabled, Playing: body.Playing, Zoom: body.Zoom, View: body.View, Mode: body.Mode, EntryID: body.EntryID, Confirm: body.Confirm, TieResolution: body.tieIDs()})
 	if err != nil {
 		Fail(c, err)
 		return
@@ -460,6 +471,36 @@ func (h *hostController) submitAnswer(c *gin.Context) {
 		return
 	}
 	Respond(c, answerStatus(res.Replayed), dto.NewHostAnswer(res.Answer))
+}
+
+type hostVoteBody struct {
+	MatchID   uuid.UUID `json:"match_id"`
+	TeamID    uuid.UUID `json:"team_id"`
+	EntryID   uuid.UUID `json:"entry_id"`
+	RequestID string    `json:"request_id"`
+}
+
+// submitVote POST /host/game/:sid/votes: host'un bir grup adına oyu.
+func (h *hostController) submitVote(c *gin.Context) {
+	var body hostVoteBody
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	if body.MatchID == uuid.Nil || body.TeamID == uuid.Nil || body.EntryID == uuid.Nil {
+		invalid(c)
+		return
+	}
+	rid, ok := parseRequestID(c, body.RequestID)
+	if !ok {
+		return
+	}
+	res, err := h.d.Game.SubmitVote(c.Request.Context(), services.VoteRequest{SessionID: sessionID(c), TeamID: body.TeamID,
+		MatchID: body.MatchID, EntryID: body.EntryID, RequestID: rid, Source: models.SourceHost})
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, answerStatus(res.Replayed), dto.HostVote{TeamID: res.Vote.TeamID, EntryID: res.Vote.EntryID, Source: res.Vote.Source, AcceptedAt: res.Vote.AcceptedAt})
 }
 
 type overrideBody struct {

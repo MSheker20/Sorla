@@ -122,7 +122,7 @@ func TestStudioRoutesRegisteredAsAdmin(t *testing.T) {
 		"PATCH /api/v1/competition-teams/:id", "DELETE /api/v1/competition-teams/:id", "POST /api/v1/competition-teams/:id/rotate-code",
 		"GET /api/v1/quizzes/:id/questions", "POST /api/v1/quizzes/:id/questions", "PUT /api/v1/quizzes/:id/questions/order",
 		"GET /api/v1/questions/:id", "PUT /api/v1/questions/:id", "DELETE /api/v1/questions/:id", "POST /api/v1/questions/:id/duplicate",
-		"POST /api/v1/quizzes/:id/questions/import", "GET /api/v1/quizzes/:id/import-template.xlsx", "GET /api/v1/games/:id/results",
+		"POST /api/v1/quizzes/:id/questions/import", "GET /api/v1/quizzes/:id/import-template.xlsx", "GET /api/v1/games/:id/results", "GET /api/v1/games/:id/summary",
 		"GET /api/v1/games/:id/results.xlsx", "GET /api/v1/quizzes/:id/slides", "POST /api/v1/quizzes/:id/slides",
 		"PUT /api/v1/slides/:id", "DELETE /api/v1/slides/:id",
 	}

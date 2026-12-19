@@ -13,9 +13,9 @@ import { useAnswerSubmit } from './useAnswerSubmit'
 const WARN_MS = 5_000
 
 /** Alt bant durumları (`play:banner.<anahtar>`). */
-type FooterKey = 'sending' | 'other_device' | 'locked' | 'time_up' | 'no_answer'
+type FooterKey = 'sending' | 'other_device' | 'locked' | 'time_up' | 'no_answer' | 'vote_locked' | 'vote_other_device' | 'no_vote'
 /** Ortak duyuru bölgesince söylenenler: burada canlı bölge olmaz. */
-const SILENT_FOOTERS: ReadonlySet<FooterKey> = new Set<FooterKey>(['time_up', 'no_answer'])
+const SILENT_FOOTERS: ReadonlySet<FooterKey> = new Set<FooterKey>(['time_up', 'no_answer', 'no_vote'])
 
 function formatClock(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000))
@@ -57,6 +57,9 @@ export function QuestionPanel({
   const { t, i18n } = useTranslation(['play', 'errors'])
   const answer = useAnswerSubmit()
   const session = state.session
+  const versus = question.versus
+  /** Cevabın ait olduğu birim: soru ya da oylanan eşleşme. */
+  const scope = versus?.match_id ?? question.sq_id
 
   const timed = status === 'answering' || status === 'paused'
   const frozenMs = status === 'paused' ? (session?.remaining_ms ?? null) : null
@@ -68,7 +71,7 @@ export function QuestionPanel({
 
   const serverAnswer = state.my_answer
   const localAnswer =
-    answer.accepted !== null && answer.accepted.sqId === question.sq_id ? answer.accepted : null
+    answer.accepted !== null && answer.accepted.sqId === scope && !staleVote(state, answer.accepted.acceptedAt) ? answer.accepted : null
   const myOptionId = serverAnswer?.option_id ?? localAnswer?.optionId ?? null
   const numeric = question.type === 'numeric'
   const myValue = serverAnswer?.value ?? localAnswer?.value ?? null
@@ -84,30 +87,31 @@ export function QuestionPanel({
   const timeLeft = remaining === null || remaining > 0
   const interactive =
     status === 'answering' && question.can_answer && !hasAnswer && !answer.sending && timeLeft && !offline
-  const showErrors = answer.forSqId === question.sq_id
+  const showErrors = answer.forSqId === scope
   const errorCode = showErrors ? answer.errorCode : null
   const other_device = showErrors && answer.other_device
 
   function pick(option: PlayOption): void {
     if (!interactive) return
-    answer.submit(question.sq_id, option.id)
+    if (versus !== undefined) answer.vote(versus.match_id, option.id)
+    else answer.submit(question.sq_id, option.id)
   }
 
   // Durum çipi: süre/mod ile ilgili neden (cevap verilmişse gerekmez).
   let chip: string | null = null
-  if (status === 'question_shown') chip = t('play:chip.not_started')
+  if (status === 'question_shown') chip = t(versus === undefined ? 'play:chip.not_started' : 'play:versus.waiting')
   else if (status === 'paused') chip = t('play:chip.paused')
   else if (status === 'answering' && !question.can_answer && !hasAnswer && timeLeft) {
-    chip = t('play:chip.host_entering')
+    chip = t(versus === undefined ? 'play:chip.host_entering' : 'play:versus.host_entering')
   }
 
   // Alt bant: gönderim/kilit durumu (tek, canlı bölge). Anahtar tutulur; çeviri en sonda yapılır.
   let footer: FooterKey | null = null
   if (revealed) {
-    footer = hasAnswer ? null : 'no_answer'
+    footer = hasAnswer ? null : versus === undefined ? 'no_answer' : 'no_vote'
   } else if (answer.sending) footer = 'sending'
-  else if (other_device) footer = 'other_device'
-  else if (hasAnswer) footer = 'locked'
+  else if (other_device) footer = versus === undefined ? 'other_device' : 'vote_other_device'
+  else if (hasAnswer) footer = versus === undefined ? 'locked' : 'vote_locked'
   else if (status === 'locked' || (status === 'answering' && !timeLeft)) footer = 'time_up'
 
   // Süre bitti ve "cevap vermedin" ortak duyuru bölgesince söylenir; çift okumayı önlemek için canlı değildir.
@@ -162,10 +166,12 @@ export function QuestionPanel({
         {state.tie !== undefined
           ? t('tiebreak.round', { round: state.tie.round })
           : t('question.progress', { ordinal: question.ordinal, total: question.total })}
-        {!hasAnswer && !revealed && ` · ${t('question.read_on_screen')}`}
+        {!hasAnswer && !revealed && ` · ${t(versus === undefined ? 'question.read_on_screen' : 'versus.look_at_screen')}`}
       </p>
 
-      {revealed ? (
+      {revealed && versus !== undefined ? (
+        <VersusResult question={question} winnerId={versus.winner_entry_id} mine={myOptionId} />
+      ) : revealed ? (
         <section
           aria-label={t('result.title')}
           className="flex flex-1 flex-col items-center justify-center gap-4 border-ink bg-paper-2 p-4 text-center"
@@ -220,18 +226,18 @@ export function QuestionPanel({
         )
       ) : hasAnswer && myOption !== undefined ? (
         <section
-          aria-label={t('option.submitted', { letter: myOption.label })}
+          aria-label={t(versus === undefined ? 'option.submitted' : 'versus.submitted', { letter: myOption.label })}
           className="flex flex-1 flex-col items-center justify-center gap-4"
         >
           <div className="relative size-48 border-ink" style={{ borderWidth: 'var(--bw-2)' }}>
             <OptionTile index={myIndex} letter={myOption.label} />
           </div>
-          <p className="text-xl font-bold">{t('option.submitted', { letter: myOption.label })}</p>
+          <p className="text-xl font-bold">{t(versus === undefined ? 'option.submitted' : 'versus.submitted', { letter: myOption.label })}</p>
         </section>
       ) : (
         <div
           role="group"
-          aria-label={t('option.group')}
+          aria-label={t(versus === undefined ? 'option.group' : 'versus.group')}
           className="grid min-h-0 flex-1 grid-cols-2 gap-3"
           style={{ gridAutoRows: 'minmax(7.5rem, 1fr)' }}
         >
@@ -243,7 +249,7 @@ export function QuestionPanel({
               <button
                 key={option.id}
                 type="button"
-                aria-label={t('option.name', { letter: option.label })}
+                aria-label={t(versus === undefined ? 'option.name' : 'versus.name', { letter: option.label })}
                 aria-pressed={false}
                 aria-disabled={disabled}
                 onClick={() => {
@@ -285,6 +291,39 @@ export function QuestionPanel({
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * Yeniden oylama eşleşme kimliğini değiştirmez. Sunucu, bu cihazın oyundan sonra "oyun yok" diyorsa oy
+ * geçersiz sayılmıştır (telefon arada uyuduysa sonuç ekranını hiç görmemiş olabilir).
+ */
+function staleVote(state: PlayState, acceptedAt: string): boolean {
+  return state.question?.versus !== undefined && state.my_answer === null && acceptedAt !== '' && Date.parse(state.server_now) > Date.parse(acceptedAt)
+}
+
+/** "O mu bu mu" sonucu: puan ve giriş adı yok, yalnız taraf (DESIGN §5.3). Kazanan yoksa berabere. */
+function VersusResult({ question, winnerId, mine }: { question: PlayQuestion; winnerId: Uuid | undefined; mine: Uuid | null }): JSX.Element {
+  const { t } = useTranslation('play')
+  const index = question.options.findIndex((o) => o.id === winnerId)
+  const winner = question.options[index]
+  return (
+    <section
+      aria-label={t('result.title')}
+      className="flex flex-1 flex-col items-center justify-center gap-4 border-ink bg-paper-2 p-4 text-center"
+      style={{ borderWidth: 'var(--bw-2)' }}
+    >
+      <p className="text-3xl font-extrabold text-balance">
+        {winner === undefined ? t('versus.tie') : mine === null ? t('versus.winner', { letter: winner.label }) : t(mine === winner.id ? 'versus.won' : 'versus.lost')}
+      </p>
+      {winner === undefined ? (
+        <p className="text-lg">{t('versus.tie_hint')}</p>
+      ) : (
+        <div className="size-30">
+          <OptionTile index={index} letter={winner.label} />
+        </div>
+      )}
+    </section>
   )
 }
 

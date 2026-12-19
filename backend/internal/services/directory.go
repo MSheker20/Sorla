@@ -170,6 +170,9 @@ func (v *PublicView) MediaIDs() []uuid.UUID {
 	if v.Slide != nil && v.Slide.ImageAssetID != nil {
 		ids = append(ids, *v.Slide.ImageAssetID)
 	}
+	if v.Champion != nil && v.Champion.ImageAssetID != nil {
+		ids = append(ids, *v.Champion.ImageAssetID)
+	}
 	if v.Question == nil {
 		return ids
 	}
@@ -184,6 +187,19 @@ func (v *PublicView) MediaIDs() []uuid.UUID {
 			ids = append(ids, *o.AudioAssetID)
 		}
 	}
+	return append(ids, v.Question.Versus.mediaIDs()...)
+}
+
+func (v *VersusView) mediaIDs() []uuid.UUID {
+	var ids []uuid.UUID
+	if v == nil {
+		return nil
+	}
+	for _, e := range v.Entries {
+		if e.ImageAssetID != nil {
+			ids = append(ids, *e.ImageAssetID)
+		}
+	}
 	return ids
 }
 
@@ -192,6 +208,12 @@ func (v *HostView) MediaIDs() []uuid.UUID {
 	var ids []uuid.UUID
 	if v.Question != nil && v.Question.ImageAssetID != nil {
 		ids = append(ids, *v.Question.ImageAssetID)
+	}
+	if v.Question != nil {
+		ids = append(ids, v.Question.Versus.mediaIDs()...)
+	}
+	if v.Champion != nil && v.Champion.ImageAssetID != nil {
+		ids = append(ids, *v.Champion.ImageAssetID)
 	}
 	for _, sl := range []*SlideView{v.Slide, v.NextSlide} {
 		if sl != nil && sl.ImageAssetID != nil {
@@ -226,6 +248,22 @@ func (g *Game) LatestSession(ctx context.Context, gameID uuid.UUID) (*models.Gam
 		return nil, nil
 	}
 	return s, err
+}
+
+// FinalSession biten oyunun son etap oturumudur (host özeti); oyun bitmediyse (nil, nil).
+func (g *Game) FinalSession(ctx context.Context, gameID uuid.UUID) (*models.GameSession, error) {
+	comp, err := g.store.Repo(ctx).FindGame(gameID)
+	if err != nil {
+		return nil, mapRepoErr(err)
+	}
+	if comp.Status != models.GameFinished {
+		return nil, nil
+	}
+	s, err := g.LatestSession(ctx, gameID)
+	if err != nil || s == nil || s.Status != models.StatusFinished {
+		return nil, err
+	}
+	return s, nil
 }
 
 // TeamInfo tek grubun kimliğini döner (oturum yokken player'ın kendi grubu için); Number 0'dır.

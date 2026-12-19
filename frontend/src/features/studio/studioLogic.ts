@@ -1,4 +1,4 @@
-import type { AnswerMode, LocalizedText, Locale, Quiz, QuizInput } from '@/api/types'
+import type { AnswerMode, GameSummary, LocalizedText, Locale, Quiz, QuizInput } from '@/api/types'
 
 export const CONTENT_LOCALES: readonly Locale[] = ['tr', 'en']
 export const ANSWER_MODES: readonly AnswerMode[] = ['players', 'host', 'both']
@@ -114,3 +114,8 @@ export function confirmTitleOf(q: Quiz): string {
   return (q.title[q.default_locale] ?? '').trim()
 }
 
+
+/** Yalnız oylamadan oluşan oyun puansızdır: grup istatistiği ve sonuç kartı anlamsız olur. */
+export function isVoteOnly(s: GameSummary): boolean {
+  return s.possible === 0 && s.versus_winners.length > 0
+}

@@ -87,7 +87,8 @@
       "invalid_video_url": "Enter a valid YouTube link.",
       "video_range": "Start and end must be valid, and the end must come after the start.",
       "slide_empty": "Add at least a title, an image or a video.",
-      "value_required": "Enter the correct value as a number."
+      "value_required": "Enter the correct value as a number.",
+      "entry_count": "Add between {{min}} and {{max}} entries."
     },
     "theme": "Theme",
     "theme_default": "Built-in Sorla theme",
@@ -243,7 +244,8 @@
       "text": "question text",
       "passage": "passage",
       "explanation": "explanation",
-      "options": "options"
+      "options": "options",
+      "entries": "entries"
     },
     "empty_title": "This quiz has no questions yet.",
     "empty_help": "A game needs at least one question. Add one or import them from Excel.",
@@ -295,7 +297,8 @@
     "types": {
       "multiple_choice": "Multiple choice",
       "true_false": "True / False",
-      "numeric": "Numeric estimate"
+      "numeric": "Numeric estimate",
+      "versus": "This or that (vote)"
     },
     "tf_answer": "Correct answer",
     "tf_true": "True",
@@ -303,7 +306,30 @@
     "meta_tf": "T/F",
     "correct_value": "Correct value",
     "correct_value_help": "Decimals allowed (3.5 or 3,5); no unit. The closest guess(es) score.",
-    "meta_numeric": "Est."
+    "meta_numeric": "Est.",
+    "meta_versus": "This or that · {{n}} entries"
+  },
+  "versus": {
+    "time_limit": "Voting time per match (s)",
+    "entries": "Entries",
+    "help": "Entries face off two at a time and the one with more votes moves on. No points are given. Empty rows are ignored.",
+    "entry_in": "Entry {{n}} ({{language}})",
+    "image": "Image for entry {{n}}",
+    "image_button": "Image",
+    "drag": "Drag to reorder",
+    "move_up": "Move entry {{n}} up",
+    "move_down": "Move entry {{n}} down",
+    "remove": "Delete entry {{n}}",
+    "add": "Add entry",
+    "full": "You can add up to {{max}} entries.",
+    "shuffle": "Shuffle entries",
+    "shuffle_help": "The order is shuffled once, when the game opens.",
+    "live_tally": "Show live tally",
+    "live_tally_help": "While voting is open, the screen shows how many votes each side has. When off, it only shows how many teams have voted.",
+    "preview_match": "Show a match",
+    "info": "Entries: {{entries}} · Matches: {{matches}} · Rounds: {{rounds}} · About {{time}}",
+    "seconds": "{{n}} s",
+    "minutes": "{{n}} min"
   },
   "restore": {
     "open": "Restore from backup",
@@ -357,6 +383,33 @@
     "row_file": "File",
     "limit_note_one": "Showing the first {{shown}} of {{count}} error.",
     "limit_note_other": "Showing the first {{shown}} of {{count}} errors."
+  },
+  "summary": {
+    "title": "Summary",
+    "hardest": "Hardest question",
+    "easiest": "Easiest question",
+    "success": "Overall success",
+    "fastest": "Fastest team",
+    "streak": "Longest correct streak",
+    "question": "Question {{n}}",
+    "question_stage": "{{stage}}, question {{n}}",
+    "knew": "{{n}} of {{total}} teams got it right",
+    "everyone": "Everyone got it right",
+    "top_wrong": "Most picked wrong option: {{option}} (teams: {{n}})",
+    "success_detail": "{{n}} correct out of {{total}} possible answers",
+    "fastest_detail": "{{time}} s on average for correct answers",
+    "streak_detail_one": "{{count}} correct in a row",
+    "streak_detail_other": "{{count}} correct in a row",
+    "more": "+{{n}}",
+    "teams_caption": "Summary by team",
+    "correct": "Correct / questions",
+    "avg_time": "Avg. time (s)",
+    "longest": "Longest streak",
+    "knew_hardest": "Got the hardest question right",
+    "game_card": "Download game card",
+    "team_card": "Card",
+    "team_card_named": "Download the team card for {{name}}",
+    "versus_winner": "\"This or that\" winner"
   },
   "results": {
     "downloads": "Downloads",

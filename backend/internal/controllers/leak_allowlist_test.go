@@ -25,6 +25,8 @@ type allowlist struct {
 	Play           map[string][]string `json:"play"`
 	PlayPlayersOff map[string][]string `json:"play_players_disabled"`
 	Display        map[string][]string `json:"display"`
+	// Versus "O mu bu mu" akışı: istemci → an → anahtarlar (TestLeakVersus).
+	Versus map[string]map[string][]string `json:"versus"`
 	// OpenMode açık giriş farkı: Remove liste → her durumda düşen, Add liste → durum → eklenen anahtarlar.
 	OpenMode struct {
 		Remove map[string][]string            `json:"remove"`
@@ -86,6 +88,8 @@ type phase struct {
 	cur        int
 	revealed   bool
 	inQuestion bool
+	// onDisplay özet ekranındaki sorunun sırası + 1 (0: yok): metni ve şık metinleri yalnız display'de serbesttir.
+	onDisplay int
 }
 
 type leakChecker struct {
@@ -225,8 +229,11 @@ func (lc *leakChecker) check(p phase) {
 			if p.inQuestion && j == p.cur {
 				continue
 			}
-			banned := append(append(append([]string{}, rw.optIDs[q.ID]...), rw.texts[q.ID]...), rw.urls[q.ID]...)
+			banned := append(append([]string{}, rw.optIDs[q.ID]...), rw.urls[q.ID]...)
 			banned = append(banned, rw.secret[q.ID][:2]...) // açıklamalar
+			if aud != "display" || p.onDisplay != j+1 {
+				banned = append(banned, rw.texts[q.ID]...)
+			}
 			assert.Empty(t, containsAny(body, banned), "%s: soru %d (geçerli değil) içeriği sızdı", label, j+1)
 		}
 		// Ses: play hiçbir ses URL'si almaz (S25); display yalnızca geçerli sorunun seslerini ve tema seslerini.
@@ -341,6 +348,8 @@ func runMainLeakFlow(t *testing.T, rw *rich, cl leakClients, check func(phase)) 
 	check(phase{name: "q3 question_shown (q2 skip sonrası)", cur: 2, inQuestion: true})
 	st = g.act("start_timer", nil)
 	data(t, rw.answer(cl.players[0], g.sqID(st), rw.correctID(2), uuid.NewString()), http.StatusCreated)
+	// İkisi de bilir: en zor soru süreye bağlı kalmadan q1'dir.
+	data(t, rw.answer(cl.players[1], g.sqID(st), rw.correctID(2), uuid.NewString()), http.StatusCreated)
 	check(phase{name: "q3 answering", cur: 2, inQuestion: true})
 	g.act("close", nil)
 	g.act("reveal", nil)
@@ -349,6 +358,13 @@ func runMainLeakFlow(t *testing.T, rw *rich, cl leakClients, check func(phase)) 
 	check(phase{name: "stage_results", playKey: "stage_results", playList: "play", dispKey: "stage_results", cur: -1})
 	g.act("finalize", nil)
 	check(phase{name: "finished", playKey: "finished", playList: "play", dispKey: "finished", cur: -1})
+	// Özet bulguları: en zor soru (q1) yalnız kendi ekranında ve yalnız display'de görünür.
+	g.act("set_final_view", obj{"view": "hardest"})
+	check(phase{name: "finished hardest", playKey: "finished", playList: "play", dispKey: "finished_hardest", cur: -1, onDisplay: 1})
+	g.act("set_final_view", obj{"view": "fastest"})
+	check(phase{name: "finished fastest", playKey: "finished", playList: "play", dispKey: "finished_fastest", cur: -1})
+	g.act("set_final_view", obj{"view": "podium"})
+	check(phase{name: "finished podium", playKey: "finished", playList: "play", dispKey: "finished", cur: -1})
 }
 
 // runTiebreakLeakFlow eşitlik turu (PC §5.1 tie satırı, §5.3 L3 havuz, L3b): grup0 10, grup1 ve

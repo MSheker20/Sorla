@@ -4,7 +4,7 @@ import type { PlayState } from '@/api/types'
 import { trackTimerAnnouncement } from '@/lib/announce'
 import { useCountdown } from '@/hooks/useLiveState'
 
-import { findOwnRow } from './own'
+import { findOwnRow, isVoteOnly } from './own'
 
 export const QUESTION_STATUSES = new Set(['question_shown', 'answering', 'paused', 'locked', 'revealed'])
 const STANDINGS_STATUSES = new Set(['scoreboard', 'stage_results', 'finished'])
@@ -19,6 +19,9 @@ export interface PlaySnap {
   timeUpSaid: boolean
   /** Bu soru için söylenmiş süre eşikleri (aynı eşik, yeniden çekim zıplamasında tekrar okunmaz). */
   spoken: readonly number[]
+  /** "O mu bu mu": oylanan eşleşme ve sonucu; soru ve durum aynı kalırken değişebilir. */
+  match?: string | null
+  winner?: string | null
 }
 
 export type AnnounceKey =
@@ -33,10 +36,17 @@ export type AnnounceKey =
   | 'announce.result_no_answer'
   | 'announce.result_no_points'
   | 'announce.standings'
+  | 'versus.waiting'
+  | 'versus.won'
+  | 'versus.lost'
+  | 'versus.tie'
+  | 'versus.winner'
+  | 'waiting.slide'
+  | 'stage.competition_finished'
 
 export interface Announcement {
   key: AnnounceKey
-  options?: Record<string, number>
+  options?: Record<string, number | string>
 }
 
 function snapOf(state: PlayState, secs: number | null, prev: PlaySnap | null): PlaySnap {
@@ -47,6 +57,8 @@ function snapOf(state: PlayState, secs: number | null, prev: PlaySnap | null): P
   return {
     sqId,
     status,
+    match: state.question?.versus?.match_id ?? null,
+    winner: state.question?.versus?.winner_entry_id ?? null,
     secs: status === 'answering' ? secs : null,
     timeUpSaid: prev !== null && same && !reopens ? prev.timeUpSaid : false,
     spoken: prev !== null && same && !reopens ? prev.spoken : [],
@@ -59,6 +71,13 @@ function reopened(from: string | null, to: string | null): boolean {
 }
 
 function resultAnnouncement(state: PlayState): Announcement {
+  const versus = state.question?.versus
+  if (versus !== undefined) {
+    const winner = state.question?.options.find((o) => o.id === versus.winner_entry_id)
+    if (winner === undefined) return { key: 'versus.tie' }
+    if (state.my_answer === null) return { key: 'versus.winner', options: { letter: winner.label } }
+    return { key: state.my_answer.option_id === winner.id ? 'versus.won' : 'versus.lost' }
+  }
   const answer = state.my_answer
   const delta = state.my_delta ?? 0
   if (answer === null) return { key: 'announce.result_no_answer' }
@@ -76,6 +95,7 @@ function resultAnnouncement(state: PlayState): Announcement {
 }
 
 function standingsAnnouncement(state: PlayState): Announcement | null {
+  if (isVoteOnly(state)) return { key: state.session?.status === 'finished' ? 'stage.competition_finished' : 'waiting.slide' }
   const own = findOwnRow(state)
   if (own === undefined) return null
   return {
@@ -112,7 +132,12 @@ export function playAnnouncement(
     }
   }
 
+  if (status === 'revealed' && prev.status === status && (prev.winner ?? null) !== (next.winner ?? null)) {
+    return { announcement: resultAnnouncement(state), timeUpSaid, spoken }
+  }
+
   if (prev.status !== status) {
+    if (status === 'question_shown' && next.match != null) return { announcement: { key: 'versus.waiting' }, timeUpSaid, spoken }
     if (status === 'answering') return { announcement: { key: 'announce.timer_started' }, timeUpSaid, spoken }
     if (status === 'locked') {
       if (timeUpSaid) return { announcement: null, timeUpSaid, spoken }
@@ -163,7 +188,8 @@ export function usePlayAnnouncement(state: PlayState, receivedAt: number): PlayA
     prev === null ||
     prev.sqId !== next.sqId ||
     prev.status !== next.status ||
-    prev.secs !== next.secs
+    prev.secs !== next.secs ||
+    prev.winner !== next.winner
   ) {
     const { announcement, timeUpSaid, spoken } = playAnnouncement(prev, next, state)
     setHeld({

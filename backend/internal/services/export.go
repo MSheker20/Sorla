@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/repository"
 	"github.com/google/uuid"
 )
 
@@ -31,11 +32,19 @@ func fmtTime(t time.Time) string { return t.In(istanbul).Format("2006-01-02 15:0
 type ResultRow struct {
 	TeamID       uuid.UUID
 	Name         models.LocalizedText
+	Mark         TeamMark
 	Total        int
 	CorrectCount int
 	Tiebreak     int // eşitlik turu puanı (PC §6.6)
 	Rank         *int
 	Status       string
+	JoinedAt     time.Time
+	WithdrawnAt  *time.Time
+}
+
+// TeamMark grubun pulu: renk, şekil ve dolgu (sonuç kartı).
+type TeamMark struct {
+	Color, Shape, Fill string
 }
 
 // StageResultExport bir etabın sonuçlarıdır; oturumu olmayan etapta Ranking boştur.
@@ -57,7 +66,10 @@ type GameResults struct {
 // GameResults oyunun etap sonuçlarını hesaplar. Her etap için kesinleşmiş ya da açık en son oturum
 // kullanılır (puanlar her seferinde olaylardan hesaplanır, S07).
 func (s *Studio) GameResults(ctx context.Context, gameID uuid.UUID) (*GameResults, error) {
-	r := s.store.Repo(ctx)
+	return gameResults(s.store.Repo(ctx), gameID)
+}
+
+func gameResults(r *repository.Repo, gameID uuid.UUID) (*GameResults, error) {
 	c, err := r.FindGame(gameID)
 	if err != nil {
 		return nil, mapRepoErr(err)
@@ -70,9 +82,12 @@ func (s *Studio) GameResults(ctx context.Context, gameID uuid.UUID) (*GameResult
 	if err != nil {
 		return nil, fmt.Errorf("list teams: %w", err)
 	}
-	names := make(map[uuid.UUID]models.LocalizedText, len(teams))
+	byID := make(map[uuid.UUID]models.GameTeam, len(teams))
 	for _, t := range teams {
-		names[t.ID] = t.Name
+		byID[t.ID] = t
+	}
+	mark := func(id uuid.UUID) TeamMark {
+		return TeamMark{Color: byID[id].Color, Shape: byID[id].Shape, Fill: byID[id].Fill}
 	}
 	out := &GameResults{Game: c, Stages: make([]StageResultExport, 0, len(stages))}
 	for _, st := range stages {
@@ -105,30 +120,26 @@ func (s *Studio) GameResults(ctx context.Context, gameID uuid.UUID) (*GameResult
 			return nil, err
 		}
 		var in []RankInput
-		var withdrawn []StageTeamLite
+		var withdrawn []models.StageTeam
+		joined := make(map[uuid.UUID]time.Time, len(sts))
 		for _, t := range sts {
+			joined[t.TeamID] = t.CreatedAt
 			if t.Status == models.StageTeamWithdrawn {
-				withdrawn = append(withdrawn, StageTeamLite{TeamID: t.TeamID, Status: t.Status})
+				withdrawn = append(withdrawn, t)
 				continue
 			}
 			in = append(in, RankInput{TeamID: t.TeamID, StageTeamID: t.ID, Position: t.Position, Total: totals[t.TeamID], Correct: correct[t.TeamID], Tiebreak: tiebreak[t.TeamID]})
 		}
 		for _, rr := range Rank(in, nil).Ranking {
 			rank := rr.Rank
-			row.Ranking = append(row.Ranking, ResultRow{TeamID: rr.TeamID, Name: names[rr.TeamID], Total: rr.Total,
-				CorrectCount: rr.Correct, Tiebreak: rr.Tiebreak, Rank: &rank, Status: models.StageTeamActive})
+			row.Ranking = append(row.Ranking, ResultRow{TeamID: rr.TeamID, Name: byID[rr.TeamID].Name, Mark: mark(rr.TeamID), Total: rr.Total,
+				CorrectCount: rr.Correct, Tiebreak: rr.Tiebreak, Rank: &rank, Status: models.StageTeamActive, JoinedAt: joined[rr.TeamID]})
 		}
 		for _, w := range withdrawn {
-			row.Ranking = append(row.Ranking, ResultRow{TeamID: w.TeamID, Name: names[w.TeamID], Total: totals[w.TeamID],
-				CorrectCount: correct[w.TeamID], Tiebreak: tiebreak[w.TeamID], Status: w.Status})
+			row.Ranking = append(row.Ranking, ResultRow{TeamID: w.TeamID, Name: byID[w.TeamID].Name, Mark: mark(w.TeamID), Total: totals[w.TeamID],
+				CorrectCount: correct[w.TeamID], Tiebreak: tiebreak[w.TeamID], Status: w.Status, JoinedAt: w.CreatedAt, WithdrawnAt: w.WithdrawnAt})
 		}
 		out.Stages = append(out.Stages, row)
 	}
 	return out, nil
-}
-
-// StageTeamLite çekilmiş grubun özetidir.
-type StageTeamLite struct {
-	TeamID uuid.UUID
-	Status string
 }

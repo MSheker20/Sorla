@@ -32,6 +32,14 @@ const (
 	ZoomMedia = "media"
 )
 
+// Oyun bitince display görünümü (GameSession.FinalView, PC §3.11).
+const (
+	FinalPodium  = "podium"
+	FinalHardest = "hardest"
+	FinalFastest = "fastest"
+	FinalStreak  = "streak"
+)
+
 // SessionQuestion durumları (PC §3.12).
 const (
 	SQShown     = "shown"
@@ -80,6 +88,19 @@ const (
 	StageTeamEliminated = "eliminated"
 	EntryManual         = "manual"
 	EntryAdvanced       = "advanced"
+)
+
+// Eşleşme durumları (VersusMatch.Status) ve karar yolları (VersusMatch.DecidedBy), PC §3.8b.
+const (
+	MatchPending = "pending"
+	MatchOpen    = "open"
+	MatchClosed  = "closed"
+	MatchDecided = "decided"
+
+	DecidedVotes = "votes"
+	DecidedCoin  = "coin"
+	DecidedHost  = "host"
+	DecidedBye   = "bye"
 )
 
 // Cevap kaynakları (PC §3.13).
@@ -304,9 +325,12 @@ type Question struct {
 	Explanation  LocalizedText `gorm:"type:jsonb" json:"-"`
 	TimeLimitSec int16         `gorm:"type:smallint;not null;default:20"`
 	Points       int           `gorm:"not null;default:10"`
-	AnswerMode   *string       `gorm:"type:varchar(8)"`
-	AudioAssetID *uuid.UUID    `gorm:"type:uuid"`
-	ImageAssetID *uuid.UUID    `gorm:"type:uuid"`
+	// ShuffleEntries ve LiveTally yalnız versus'ta anlamlıdır (PC §3.8b).
+	ShuffleEntries bool       `gorm:"not null;default:false"`
+	LiveTally      bool       `gorm:"not null;default:false"`
+	AnswerMode     *string    `gorm:"type:varchar(8)"`
+	AudioAssetID   *uuid.UUID `gorm:"type:uuid"`
+	ImageAssetID   *uuid.UUID `gorm:"type:uuid"`
 	// ImageLayout display'de görselin (ya da videonun) yeri: side (sorunun yanında) | below (soru üstte, medya altta).
 	ImageLayout string `gorm:"type:varchar(8);not null;default:side"`
 	// TextSize display'de soru cümlesinin başlangıç boyutu: normal | large | huge.
@@ -320,6 +344,61 @@ type Question struct {
 	VideoAutoplay bool      `gorm:"not null;default:false"`
 	CreatedAt     time.Time `gorm:"type:timestamptz;not null;default:now()"`
 	UpdatedAt     time.Time `gorm:"type:timestamptz;not null;default:now()"`
+	// Entries versus girişleridir; sütun değildir, repository.LoadEntries doldurur.
+	Entries []QuestionEntry `gorm:"-"`
+}
+
+// EntryContent "O mu bu mu" girişinin içeriğidir (stüdyo ve oyun kopyasında ortak, PC §3.8b).
+type EntryContent struct {
+	Position     int16         `gorm:"type:smallint;not null"`
+	Text         LocalizedText `gorm:"type:jsonb;not null"`
+	ImageAssetID *uuid.UUID    `gorm:"type:uuid"`
+}
+
+// QuestionEntry versus sorusunun girişidir.
+type QuestionEntry struct {
+	ID           uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	QuestionID   uuid.UUID `gorm:"type:uuid;not null"`
+	EntryContent `gorm:"embedded"`
+}
+
+// GameEntry girişin oyundaki kopyasıdır; kimliği yeni ve rastgeledir.
+type GameEntry struct {
+	ID             uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	GameQuestionID uuid.UUID `gorm:"type:uuid;not null"`
+	EntryContent   `gorm:"embedded"`
+}
+
+// VersusMatch tek eleme tablosunun bir eşleşmesidir. Bay'de EntryBID boştur; sonraki turların
+// girişleri önceki eşleşmeler sonuçlandıkça dolar.
+type VersusMatch struct {
+	ID            uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	SQID          uuid.UUID  `gorm:"column:sq_id;type:uuid;not null"`
+	Round         int16      `gorm:"type:smallint;not null"`
+	Slot          int16      `gorm:"type:smallint;not null"`
+	EntryAID      *uuid.UUID `gorm:"column:entry_a_id;type:uuid"`
+	EntryBID      *uuid.UUID `gorm:"column:entry_b_id;type:uuid"`
+	WinnerEntryID *uuid.UUID `gorm:"type:uuid"`
+	DecidedBy     *string    `gorm:"type:varchar(8)"`
+	Status        string     `gorm:"type:varchar(8);not null;default:pending"`
+	OpenedAt      *time.Time `gorm:"type:timestamptz"`
+	ClosedAt      *time.Time `gorm:"type:timestamptz"`
+	RevoteUsed    bool       `gorm:"not null;default:false"`
+}
+
+// TableName GORM tablo adı.
+func (VersusMatch) TableName() string { return "versus_matches" }
+
+// VersusVote bir grubun bir eşleşmedeki oyudur; silinmez, VoidedAt ile geçersiz sayılır.
+type VersusVote struct {
+	ID         uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	MatchID    uuid.UUID  `gorm:"type:uuid;not null"`
+	TeamID     uuid.UUID  `gorm:"type:uuid;not null"`
+	EntryID    uuid.UUID  `gorm:"type:uuid;not null"`
+	Source     string     `gorm:"type:varchar(8);not null"`
+	RequestID  uuid.UUID  `gorm:"type:uuid;not null"`
+	AcceptedAt time.Time  `gorm:"type:timestamptz;not null"`
+	VoidedAt   *time.Time `gorm:"type:timestamptz"`
 }
 
 // Option şıktır (PC §3.9). IsCorrect JSON'a asla doğrudan çıkmaz (PC §5).
@@ -348,6 +427,8 @@ type GameQuestion struct {
 	Explanation      LocalizedText `gorm:"type:jsonb" json:"-"`
 	TimeLimitSec     int16         `gorm:"type:smallint;not null;default:20"`
 	Points           int           `gorm:"not null;default:10"`
+	ShuffleEntries   bool          `gorm:"not null;default:false"`
+	LiveTally        bool          `gorm:"not null;default:false"`
 	AnswerMode       *string       `gorm:"type:varchar(8)"`
 	AudioAssetID     *uuid.UUID    `gorm:"type:uuid"`
 	ImageAssetID     *uuid.UUID    `gorm:"type:uuid"`
@@ -385,6 +466,8 @@ type GameSession struct {
 	// Rev her başarılı değişiklikte artar (cevaplar dahil): SSE olay kimliği ve görünüm tazeliği.
 	Rev         int64      `gorm:"not null;default:1"`
 	CurrentSQID *uuid.UUID `gorm:"column:current_sq_id;type:uuid"`
+	// CurrentMatchID geçerli soru versus ise oylanan eşleşme, değilse NULL.
+	CurrentMatchID *uuid.UUID `gorm:"column:current_match_id;type:uuid"`
 	// CurrentSlideID yalnız slide_shown iken dolu: ekrandaki ara slayt. CurrentSQID bu sırada son
 	// gösterilen soruda kalır (sıradaki öğe ondan hesaplanır).
 	CurrentSlideID *uuid.UUID `gorm:"column:current_slide_id;type:uuid"`
@@ -394,7 +477,9 @@ type GameSession struct {
 	// öğenin otomatik oynatma ayarıyla kurar, host set_video_playing ile değiştirir.
 	VideoPlaying bool `gorm:"not null;default:false"`
 	// Zoom display'de büyütülen parça: none | text | media; soru/slayt açılınca none, host set_zoom ile değiştirir.
-	Zoom                 string     `gorm:"type:varchar(8);not null;default:none"`
+	Zoom string `gorm:"type:varchar(8);not null;default:none"`
+	// FinalView oyun bitince display'deki görünüm: podium ya da özet bulgusu; host set_final_view ile değiştirir.
+	FinalView            string     `gorm:"type:varchar(8);not null;default:podium"`
 	AnswersOpenAt        *time.Time `gorm:"type:timestamptz"`
 	DeadlineAt           *time.Time `gorm:"type:timestamptz"`
 	PausedRemainingMS    *int       `gorm:"column:paused_remaining_ms;type:integer"`
@@ -593,5 +678,6 @@ func All() []any {
 		&Game{}, &GameStage{}, &GameTeam{}, &StageTeam{}, &GameQuestion{}, &GameOption{},
 		&HostSession{}, &GameSession{}, &SessionQuestion{}, &Answer{}, &ScoreEvent{}, &PlayerDevice{},
 		&AccessTicket{}, &DisplaySession{}, &SessionTransition{}, &QuizSlide{}, &GameSlide{}, &SessionSlide{},
+		&QuestionEntry{}, &GameEntry{}, &VersusMatch{}, &VersusVote{},
 	}
 }

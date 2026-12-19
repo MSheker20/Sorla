@@ -228,13 +228,14 @@ func TestImportQuestionTypes(t *testing.T) {
 	assert.EqualValues(t, 3.14, list[2].(obj)["correct_value"])
 	assert.Equal(t, true, list[3].(obj)["options"].([]any)[0].(obj)["is_correct"])
 
-	d := im.preview([]byte("Soru;Tür;A;Doğru\nS1;Klasik;;A\nS2;Doğru / Yanlış;Evet;Doğru\nS3;Doğru / Yanlış;;C\nS4;Değer tahmini;;1.000,5\nS5;Değer tahmini;;NaN\n"))
+	d := im.preview([]byte("Soru;Tür;A;Doğru\nS1;Klasik;;A\nS2;Doğru / Yanlış;Evet;Doğru\nS3;Doğru / Yanlış;;C\nS4;Değer tahmini;;1.000,5\nS5;Değer tahmini;;NaN\nS6;O mu bu mu;;\n"))
 	assert.Equal(t, []obj{
 		{"row": 2.0, "column": "Tür", "code": "unknown_question_type"},
 		{"row": 3.0, "column": "A", "code": "options_not_used"},
 		{"row": 4.0, "column": "Doğru", "code": "true_false_answer"},
 		{"row": 5.0, "column": "Doğru", "code": "numeric_answer"},
 		{"row": 6.0, "column": "Doğru", "code": "numeric_answer"},
+		{"row": 7.0, "column": "Tür", "code": "versus_not_importable"},
 	}, errList(d))
 }
 

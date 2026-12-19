@@ -23,6 +23,8 @@ const (
 	ConstraintSessionStageFinished    = "game_sessions_one_finished_per_stage"
 	ConstraintSQSessionQuestion       = "session_questions_session_question_key"
 	ConstraintStageTeamUnique         = "stage_teams_stage_team_key"
+	ConstraintVoteOneValid            = "versus_votes_one_valid_per_team"
+	ConstraintVoteRequest             = "versus_votes_match_request_key"
 )
 
 // Migrate şemayı kurar: AutoMigrate + GORM etiketiyle ifade edilemeyen FK, CHECK,
@@ -271,14 +273,14 @@ func schemaExtras() []string {
 		fk("questions", "audio_asset_id", "media_assets", "RESTRICT"),
 		fk("questions", "image_asset_id", "media_assets", "RESTRICT"),
 		`CREATE UNIQUE INDEX IF NOT EXISTS questions_quiz_position_key ON questions (quiz_id, position)`,
-		// Tip listesi genişledi: eski geliştirme şemasındaki kısıt yeniden kurulur (üretimde 0007).
+		// Tip listesi genişledi: eski geliştirme şemasındaki kısıt yeniden kurulur (üretimde 0016).
 		`DO $$ BEGIN
 IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_questions_type'
-  AND conrelid = 'questions'::regclass AND pg_get_constraintdef(oid) NOT LIKE '%numeric%') THEN
+  AND conrelid = 'questions'::regclass AND pg_get_constraintdef(oid) NOT LIKE '%versus%') THEN
   ALTER TABLE questions DROP CONSTRAINT chk_questions_type;
 END IF;
 END $$`,
-		check("questions", "type", inList("type", "multiple_choice", "true_false", "numeric")),
+		check("questions", "type", inList("type", "multiple_choice", "true_false", "numeric", "versus")),
 		check("questions", "time_limit_sec", "time_limit_sec BETWEEN 5 AND 300"),
 		check("questions", "points", "points BETWEEN 1 AND 10000"),
 		check("questions", "correct_value", "(type = 'numeric') = (correct_value IS NOT NULL)"),
@@ -313,14 +315,14 @@ END $$`,
 		fk("game_questions", "image_asset_id", "media_assets", "RESTRICT"),
 		`CREATE UNIQUE INDEX IF NOT EXISTS game_questions_stage_position_key ON game_questions (stage_id, position)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS game_questions_pool_position_key ON game_questions (game_id, position) WHERE stage_id IS NULL`,
-		// Tip listesi genişledi: eski geliştirme şemasındaki kısıt yeniden kurulur (üretimde 0007).
+		// Tip listesi genişledi: eski geliştirme şemasındaki kısıt yeniden kurulur (üretimde 0016).
 		`DO $$ BEGIN
 IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_game_questions_type'
-  AND conrelid = 'game_questions'::regclass AND pg_get_constraintdef(oid) NOT LIKE '%numeric%') THEN
+  AND conrelid = 'game_questions'::regclass AND pg_get_constraintdef(oid) NOT LIKE '%versus%') THEN
   ALTER TABLE game_questions DROP CONSTRAINT chk_game_questions_type;
 END IF;
 END $$`,
-		check("game_questions", "type", inList("type", "multiple_choice", "true_false", "numeric")),
+		check("game_questions", "type", inList("type", "multiple_choice", "true_false", "numeric", "versus")),
 		check("game_questions", "answer_mode", "answer_mode IS NULL OR "+inList("answer_mode", modes...)),
 		// media yerleşimi sonradan eklendi: eski geliştirme şemasındaki kısıt yeniden kurulur (üretimde 0013).
 		`DO $$ BEGIN
@@ -365,6 +367,7 @@ END $$`,
 		check("game_sessions", "status", inList("status", StatusLobby, StatusQuestionShown, StatusSlideShown, StatusAnswering, StatusPaused,
 			StatusLocked, StatusRevealed, StatusScoreboard, StatusStageResults, StatusFinished, StatusAborted)),
 		check("game_sessions", "zoom", inList("zoom", ZoomNone, ZoomText, ZoomMedia)),
+		check("game_sessions", "final_view", inList("final_view", FinalPodium, FinalHardest, FinalFastest, FinalStreak)),
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintSessionOnePerGame + ` ON game_sessions (game_id) WHERE status NOT IN ('finished','aborted')`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintSessionStageFinished + ` ON game_sessions (stage_id) WHERE status = 'finished'`,
 		`CREATE INDEX IF NOT EXISTS game_sessions_status_idx ON game_sessions (status)`,
@@ -409,6 +412,34 @@ END $$`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintAnswerOneValid + ` ON answers (sq_id, team_id) WHERE voided_at IS NULL`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintAnswerRequest + ` ON answers (session_id, request_id)`,
 		`CREATE INDEX IF NOT EXISTS answers_sq_voided_idx ON answers (sq_id, voided_at)`,
+
+		// --- "O mu bu mu" (PC §3.8b, üretimde 0016)
+		fk("question_entries", "question_id", "questions", "CASCADE"),
+		fk("question_entries", "image_asset_id", "media_assets", "RESTRICT"),
+		check("question_entries", "position", "position BETWEEN 0 AND 15"),
+		`CREATE UNIQUE INDEX IF NOT EXISTS question_entries_question_position_key ON question_entries (question_id, position)`,
+		fk("game_entries", "game_question_id", "game_questions", "CASCADE"),
+		fk("game_entries", "image_asset_id", "media_assets", "RESTRICT"),
+		check("game_entries", "position", "position BETWEEN 0 AND 15"),
+		`CREATE UNIQUE INDEX IF NOT EXISTS game_entries_question_position_key ON game_entries (game_question_id, position)`,
+		`CREATE INDEX IF NOT EXISTS game_entries_image_idx ON game_entries (image_asset_id) WHERE image_asset_id IS NOT NULL`,
+		fk("versus_matches", "sq_id", "session_questions", "CASCADE"),
+		fk("versus_matches", "entry_a_id", "game_entries", "RESTRICT"),
+		fk("versus_matches", "entry_b_id", "game_entries", "RESTRICT"),
+		fk("versus_matches", "winner_entry_id", "game_entries", "RESTRICT"),
+		check("versus_matches", "round", "round BETWEEN 1 AND 4 AND slot BETWEEN 0 AND 7"),
+		check("versus_matches", "status", inList("status", MatchPending, MatchOpen, MatchClosed, MatchDecided)),
+		check("versus_matches", "decided_by", "decided_by IS NULL OR "+inList("decided_by", DecidedVotes, DecidedCoin, DecidedHost, DecidedBye)),
+		check("versus_matches", "decided", "(status = 'decided') = (winner_entry_id IS NOT NULL) AND (status = 'decided') = (decided_by IS NOT NULL)"),
+		`CREATE UNIQUE INDEX IF NOT EXISTS versus_matches_sq_round_slot_key ON versus_matches (sq_id, round, slot)`,
+		fk("game_sessions", "current_match_id", "versus_matches", "SET NULL"),
+		fk("versus_votes", "match_id", "versus_matches", "CASCADE"),
+		fk("versus_votes", "team_id", "game_teams", "RESTRICT"),
+		fk("versus_votes", "entry_id", "game_entries", "RESTRICT"),
+		check("versus_votes", "source", inList("source", SourcePlayer, SourceHost)),
+		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintVoteOneValid + ` ON versus_votes (match_id, team_id) WHERE voided_at IS NULL`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintVoteRequest + ` ON versus_votes (match_id, request_id)`,
+		`CREATE INDEX IF NOT EXISTS versus_votes_team_idx ON versus_votes (team_id)`,
 
 		// --- score_events
 		fk("score_events", "session_id", "game_sessions", "CASCADE"),

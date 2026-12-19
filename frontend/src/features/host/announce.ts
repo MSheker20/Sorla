@@ -4,6 +4,8 @@ import type { HostState } from '@/api/types'
 import { useCountdown } from '@/hooks/useLiveState'
 import { trackTimerAnnouncement } from '@/lib/announce'
 
+import { versusOf } from './hostLogic'
+
 /** Duyurulan durumlar (h2 başlığı durum değişince yeniden kurulur; ekran okuyucu söylemez). */
 const ANNOUNCED = new Set(['question_shown', 'answering', 'paused', 'locked', 'revealed', 'scoreboard', 'stage_results'])
 
@@ -14,12 +16,15 @@ export interface HostSnap {
   timeUpSaid: boolean
   /** Bu tur için söylenmiş süre eşikleri (yeniden çekim zıplamasında aynı eşik tekrar okunmaz). */
   spoken: readonly number[]
+  /** "O mu bu mu" sonucu: 'tie' ya da kazanan girişin kimliği; durum değişmeden de değişebilir (kura). */
+  outcome?: string | null
 }
 
 export type HostAnnouncement =
   | { kind: 'state'; status: string }
   | { kind: 'remaining'; seconds: number }
   | { kind: 'time_up' }
+  | { kind: 'versus'; outcome: string }
 
 /** Tek duyuru üretir. İlk yükleme ve oturum değişimi sessizdir; yalnız geçişler söylenir. */
 export function hostAnnouncement(
@@ -30,6 +35,9 @@ export function hostAnnouncement(
   const spoken = next.spoken
   if (prev === null || prev.sessionId !== next.sessionId || next.status === null) {
     return { announcement: null, timeUpSaid, spoken }
+  }
+  if (next.outcome != null && (prev.status !== next.status || prev.outcome !== next.outcome)) {
+    return { announcement: { kind: 'versus', outcome: next.outcome }, timeUpSaid, spoken }
   }
   if (prev.status !== next.status) {
     if (!ANNOUNCED.has(next.status)) return { announcement: null, timeUpSaid, spoken }
@@ -63,7 +71,9 @@ export function useHostAnnouncement(state: HostState | undefined, receivedAt: nu
   const prev = held.snap
   const sessionId = session?.id ?? null
   const status = session?.status ?? null
+  const versus = state === undefined || status !== 'revealed' ? null : versusOf(state)
   const next: HostSnap = {
+    outcome: versus === null ? null : (versus.match.winner_entry_id ?? 'tie'),
     sessionId,
     status,
     secs: status === 'answering' && ms !== null ? Math.ceil(ms / 1000) : null,
@@ -77,7 +87,7 @@ export function useHostAnnouncement(state: HostState | undefined, receivedAt: nu
     if (prev.status !== 'paused') next.spoken = []
   } else if (prev !== null && status === 'answering') next.timeUpSaid = prev.timeUpSaid
 
-  if (prev === null || prev.sessionId !== next.sessionId || prev.status !== next.status || prev.secs !== next.secs) {
+  if (prev === null || prev.sessionId !== next.sessionId || prev.status !== next.status || prev.secs !== next.secs || prev.outcome !== next.outcome) {
     const { announcement, timeUpSaid, spoken } = hostAnnouncement(prev, next)
     setHeld({
       snap: { ...next, timeUpSaid, spoken },

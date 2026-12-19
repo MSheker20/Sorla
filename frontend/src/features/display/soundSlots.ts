@@ -1,6 +1,8 @@
 import { correctIdsOf } from '@/lib/correctOptions'
 import type { DisplayState } from '@/api/types'
 
+import { currentMatch, isFinalMatch } from '@/lib/versus'
+
 import { stageOf } from './derive'
 
 /** DESIGN §7.1: 13 ses yuvası. Anahtardaki `-` tema varlığında `_` olur (`sound_tick_end`). */
@@ -36,6 +38,9 @@ export interface SoundSnapshot {
   /** `revealed`'da en az bir grup doğru şıkkı seçti mi. */
   anyCorrect: boolean
   finalStage: boolean
+  /** "O mu bu mu": geçerli eşleşmenin kazananı (beraberlikte null); başka soruda alan yoktur. */
+  winner?: string | null
+  champion?: boolean
 }
 
 export function snapshotOf(state: DisplayState): SoundSnapshot | null {
@@ -43,6 +48,8 @@ export function snapshotOf(state: DisplayState): SoundSnapshot | null {
   if (session === null) return null
   const correctIds = correctIdsOf(state.question)
   const stage = stageOf(state)
+  const versus = state.question?.versus
+  const match = versus === undefined ? undefined : currentMatch(versus)
   return {
     status: session.status,
     version: session.version,
@@ -51,6 +58,8 @@ export function snapshotOf(state: DisplayState): SoundSnapshot | null {
     answeredCount: state.teams.filter((team) => team.answered === true).length,
     anyCorrect: state.teams.some((team) => team.option_id !== undefined && correctIds.includes(team.option_id)),
     finalStage: stage?.isLast === true,
+    ...(versus !== undefined && match !== undefined ? { winner: match.winner_entry_id, champion: match.winner_entry_id !== null && isFinalMatch(match, versus.matches) } : {}),
+    ...(state.champion !== undefined ? { champion: true } : {}),
   }
 }
 
@@ -71,6 +80,10 @@ export function detectSlots(prev: SoundSnapshot | null, next: SoundSnapshot | nu
   if (next.status === 'lobby' && entered && prev.stageOrdinal !== null && next.stageOrdinal !== prev.stageOrdinal) {
     out.push('stage')
   }
+  // Oylamada ses kazanan belli olunca çalar: açılışta ya da beraberlik karara bağlanınca.
+  if (next.status === 'revealed' && next.winner !== undefined) {
+    return next.winner !== null && (entered || prev.winner === null) ? [next.champion === true ? 'final' : 'correct'] : []
+  }
   if (!entered) {
     if (next.status === 'answering' && next.answeredCount > prev.answeredCount) out.push('answer')
     return out
@@ -90,7 +103,8 @@ export function detectSlots(prev: SoundSnapshot | null, next: SoundSnapshot | nu
       break
     case 'scoreboard':
     case 'stage_results':
-      out.push('board')
+      // Şampiyon ekranda kalıyorsa tablo açılmaz, sesi de çalmaz.
+      if (next.champion !== true) out.push('board')
       break
     case 'finished':
       out.push(next.finalStage ? 'final' : 'stage')

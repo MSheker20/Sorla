@@ -79,7 +79,7 @@ export interface PlayOption {
 }
 
 /** Soru tipi; değer tahmininde (`numeric`) şık yoktur, grup sayı girer. */
-export type QuestionKind = 'multiple_choice' | 'true_false' | 'numeric'
+export type QuestionKind = 'multiple_choice' | 'true_false' | 'numeric' | 'versus'
 
 export interface PlayQuestion {
   sq_id: Uuid
@@ -94,6 +94,8 @@ export interface PlayQuestion {
   correct_option_ids?: Uuid[]
   /** Yalnızca revealed, değer tahmini. */
   correct_value?: number
+  /** Yalnız `versus`; kazanan yalnızca revealed (beraberlikte yok). */
+  versus?: { match_id: Uuid; winner_entry_id?: Uuid }
 }
 
 export interface PlayGame {
@@ -110,6 +112,20 @@ export interface PlayAnswer {
   correct?: boolean
 }
 
+/** Oyun bitince grubun kendi bulguları; soru yalnız sıra numarasıyla anılır (PC §5.1). */
+export interface PlaySummary {
+  rank: number | null
+  team_count: number
+  total: number
+  finished_at: Timestamp | null
+  correct: number
+  questions: number
+  avg_ms: number | null
+  longest_streak: number
+  /** Yalnız grup en zor soruyu bildiyse. */
+  hardest: { ordinal: number; correct: number } | null
+}
+
 export interface PlayState {
   server_now: Timestamp
   team: PlayTeam
@@ -123,6 +139,8 @@ export interface PlayState {
   scoreboard: ScoreRow[]
   /** Eşitlik sorusunda ve eşitlik bekleyen stage_results'ta (PC §5.1). */
   tie?: PublicTie
+  /** Yalnız oyun bitince. */
+  summary?: PlaySummary
   available_locales: Locale[]
   theme?: Theme
 }
@@ -225,6 +243,39 @@ export interface DisplayQuestion {
   correct_value?: number
   /** Yalnızca revealed. */
   explanation?: Text
+  /** Yalnız `versus`. */
+  versus?: DisplayVersus
+}
+
+/** "O mu bu mu" eleme tablosunun bir eşleşmesi; bay'de `entry_b_id` boştur (PC §5.1). */
+export interface VersusMatch {
+  id: Uuid
+  round: number
+  slot: number
+  entry_a_id: Uuid | null
+  entry_b_id: Uuid | null
+  winner_entry_id: Uuid | null
+  decided_by: 'votes' | 'coin' | 'host' | 'bye' | null
+  revote_used: boolean
+}
+
+export interface DisplayEntry {
+  id: Uuid
+  text: Text
+  image_url?: string
+}
+
+/** `match_id` geçerli eşleşmedir; iki girişi `question.options`'tadır. */
+export interface DisplayVersus {
+  match_id: Uuid
+  entries: DisplayEntry[]
+  matches: VersusMatch[]
+}
+
+export interface DisplayChampion {
+  question: Text
+  text: Text
+  image_url?: string
 }
 
 export interface DisplaySlide {
@@ -281,11 +332,36 @@ export interface DisplayState {
   /** Yalnız slide_shown: ekrandaki ara slayt. */
   slide?: DisplaySlide
   teams: DisplayTeam[]
-  /** Yalnızca revealed. */
+  /** Yalnızca revealed; `versus`'ta canlı sayım açıksa öncesinde de. */
   option_counts?: Record<string, number>
   /** Eşitlik sorusunda ve eşitlik bekleyen stage_results'ta (PC §5.1). */
   tie?: PublicTie
+  /** Yalnız oyun bitince: host'un seçtiği görünüm ve (podyum dışında) ekrandaki bulgu. */
+  final_view?: FinalView
+  summary?: DisplayFinding
+  /** Yalnız oylamadan oluşan oyunda: etap sonucu tablosunun ve podyumun yerine. */
+  champion?: DisplayChampion
   theme?: Theme
+}
+
+/** Oyun bitince display görünümü: podyum ya da özet bulgusu (PC §4.3 `set_final_view`). */
+export type FinalView = 'podium' | 'hardest' | 'fastest' | 'streak'
+
+export interface DisplayFindingQuestion {
+  text: Text
+  options: { label: string; text: Text; count: number; correct: boolean }[]
+  correct_value?: number
+  correct: number
+  teams: number
+  top_wrong: { option: string; count: number } | null
+}
+
+/** Ekrandaki bulgu: hardest'ta `question`, fastest/streak'te `teams`. */
+export interface DisplayFinding {
+  question?: DisplayFindingQuestion
+  teams?: { id: Uuid; name: Text; color: string; shape: string; fill: string }[]
+  avg_ms?: number
+  length?: number
 }
 
 // ---- Host ----
@@ -312,6 +388,8 @@ export interface HostSession {
   players_enabled: boolean
   /** Display'de büyütülen parça; eski fikstürler için isteğe bağlı. */
   zoom?: Zoom
+  /** Oyun bitince display görünümü; eski fikstürler için isteğe bağlı. */
+  final_view?: FinalView
   deadline_at: Timestamp | null
   remaining_ms: number | null
   host_connected: boolean
@@ -347,6 +425,15 @@ export interface HostQuestion {
   extension_seconds_used: number
   /** Eşitlik turu sorusunda cevap verebilecek eşit küme; normal soruda null (PC §8.9). */
   tiebreak_team_ids: Uuid[] | null
+  /** Yalnız `versus`. */
+  versus?: HostVersus
+}
+
+/** Geçerli eşleşmenin iki girişi `question.options`'tadır; görseller burada. */
+export interface HostVersus {
+  match_id: Uuid
+  entries: { id: Uuid; text: LocalizedText; image_url?: string }[]
+  matches: VersusMatch[]
 }
 
 export interface HostVideo {
@@ -370,6 +457,8 @@ export interface HostNext {
   text: LocalizedText
   options: HostOption[]
   correct_option_id: Uuid | null
+  /** Yalnız `versus`. */
+  entry_count?: number
 }
 
 export interface HostAnswer {
@@ -456,6 +545,10 @@ export interface HostState {
   teams: HostTeam[]
   option_counts: Record<string, number>
   results?: HostResults
+  /** Yalnız oyun bitince. */
+  summary?: GameSummary
+  /** Yalnız oylamadan oluşan oyun bitince. */
+  champion?: { question: LocalizedText; text: LocalizedText; image_url?: string }
   theme?: Theme
 }
 
@@ -715,6 +808,13 @@ export interface QuestionOption {
   audio_asset_id: Uuid | null
 }
 
+/** "O mu bu mu" girişi. */
+export interface QuestionEntry {
+  id: Uuid
+  text: LocalizedText
+  image_asset_id: Uuid | null
+}
+
 export interface Question {
   id: Uuid
   quiz_id: Uuid
@@ -738,6 +838,10 @@ export interface Question {
   /** Yalnız değer tahmini: doğru sayı. */
   correct_value?: number
   options: QuestionOption[]
+  /** Yalnız `versus`: girişler, konum sırasıyla. */
+  entries?: QuestionEntry[]
+  shuffle_entries?: boolean
+  live_tally?: boolean
   created_at: Timestamp
   updated_at: Timestamp
 }
@@ -806,6 +910,9 @@ export interface QuestionInput {
   /** Değer tahmininde zorunlu doğru sayı. */
   correct_value?: number
   options: QuestionOptionInput[]
+  entries?: Omit<QuestionEntry, 'id'>[]
+  shuffle_entries?: boolean
+  live_tally?: boolean
   /** Yalnız POST: verilirse o sorunun hemen arkasına eklenir. */
   after_question_id?: Uuid
 }
@@ -921,6 +1028,59 @@ export interface StageResult {
 
 export interface GameResults {
   stages: StageResult[]
+}
+
+export interface QuestionFinding {
+  stage_id: Uuid
+  stage_position: number
+  ordinal: number
+  text: LocalizedText
+  correct_letters: string
+  correct_value: number | null
+  correct: number
+  /** Soruda cevap hakkı olan grup. */
+  teams: number
+  avg_ms: number | null
+  top_wrong: { option: string; count: number } | null
+}
+
+export interface TeamFinding {
+  team_id: Uuid
+  name: LocalizedText
+  color: string
+  shape: string
+  fill: string
+  rank: number | null
+  total: number
+  correct: number
+  questions: number
+  avg_ms: number | null
+  longest_streak: number
+  knew_hardest: boolean
+  status: string
+}
+
+/** Bitmiş oyunun özeti (PC §8.12). */
+export interface GameSummary {
+  team_count: number
+  correct: number
+  possible: number
+  hardest: QuestionFinding | null
+  easiest: QuestionFinding | null
+  fastest: { team_id: Uuid; avg_ms: number } | null
+  streak: { team_ids: Uuid[]; length: number } | null
+  /** Display'de gösterilebilecek bulgular, gösterim sırasıyla. */
+  views: FinalView[]
+  teams: TeamFinding[]
+  /** Tamamlanmış "O mu bu mu" oylamaları. */
+  versus_winners: { stage_id: Uuid; stage_position: number; ordinal: number; text: LocalizedText; winner: LocalizedText }[]
+}
+
+/** GET /games/:id/summary; ad ve tema sonuç kartı içindir. */
+export interface GameSummaryResponse {
+  summary: GameSummary | null
+  title: LocalizedText
+  theme: Theme | null
 }
 
 // ---- Medya ve tema (PC §8.6, §8.7) ----

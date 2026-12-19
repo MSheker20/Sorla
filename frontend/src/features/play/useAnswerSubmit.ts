@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
 
-import { isApiError, newRequestId, postPlayAnswer, type AnswerChoice } from '@/api/client'
+import { isApiError, newRequestId, postPlayAnswer, postPlayVote, type AnswerChoice } from '@/api/client'
 import { liveKeys } from '@/api/queryKeys'
 import type { PlayAnswerResponse, Uuid } from '@/api/types'
 
@@ -22,6 +22,8 @@ export interface AnswerSubmit {
   other_device: boolean
   /** Şık kimliği ya da (değer tahmininde) sayı. */
   submit: (sqId: Uuid, choice: AnswerChoice) => void
+  /** "O mu bu mu" oyu; bu kancada soru kimliğinin yerini eşleşme kimliği tutar. */
+  vote: (matchId: Uuid, entryId: Uuid) => void
 }
 
 function wait(ms: number): Promise<void> {
@@ -46,8 +48,8 @@ export function useAnswerSubmit(): AnswerSubmit {
     void queryClient.invalidateQueries({ queryKey: liveKeys.playAll() })
   }, [queryClient])
 
-  const submit = useCallback(
-    (sqId: Uuid, choice: AnswerChoice) => {
+  const start = useCallback(
+    (sqId: Uuid, choice: AnswerChoice, send: (requestId: string) => Promise<PlayAnswerResponse>) => {
       if (inFlight.current) return
       inFlight.current = true
       setPending(choice)
@@ -58,7 +60,7 @@ export function useAnswerSubmit(): AnswerSubmit {
       const run = async (): Promise<void> => {
         for (let attempt = 0; ; attempt++) {
           try {
-            const res: PlayAnswerResponse = await postPlayAnswer(sqId, choice, requestId)
+            const res: PlayAnswerResponse = await send(requestId)
             setAccepted({
               sqId,
               optionId: res.option_id ?? null,
@@ -74,10 +76,10 @@ export function useAnswerSubmit(): AnswerSubmit {
               continue
             }
             const code = isApiError(err) ? err.code : 'unknown'
-            if (code === 'already_answered') {
+            if (code === 'already_answered' || code === 'already_voted') {
               setOtherDevice(true)
               // 409 yanıtı grubun kendi cevabını taşır; durum yenilenene dek onu göster.
-              const own = isApiError(err) ? err.details?.option_id : undefined
+              const own = isApiError(err) ? (err.details?.option_id ?? err.details?.entry_id) : undefined
               const ownValue = isApiError(err) ? err.details?.value : undefined
               if (typeof own === 'string' && own !== '') setAccepted({ sqId, optionId: own, value: null, acceptedAt: '' })
               else if (typeof ownValue === 'number') setAccepted({ sqId, optionId: null, value: ownValue, acceptedAt: '' })
@@ -97,6 +99,18 @@ export function useAnswerSubmit(): AnswerSubmit {
     },
     [refetch],
   )
+  const submit = useCallback(
+    (sqId: Uuid, choice: AnswerChoice) => {
+      start(sqId, choice, (requestId) => postPlayAnswer(sqId, choice, requestId))
+    },
+    [start],
+  )
+  const vote = useCallback(
+    (matchId: Uuid, entryId: Uuid) => {
+      start(matchId, entryId, (requestId) => postPlayVote(matchId, entryId, requestId))
+    },
+    [start],
+  )
 
   return {
     accepted,
@@ -106,5 +120,6 @@ export function useAnswerSubmit(): AnswerSubmit {
     errorCode,
     other_device,
     submit,
+    vote,
   }
 }

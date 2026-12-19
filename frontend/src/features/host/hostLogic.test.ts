@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { answerProgress, availableControls, canTeamAnswer, formatClock, isAnswerCorrect, pickText, secondaryActions, shortcutFor } from './hostLogic'
-import { makeQuestion, makeState, makeTeam } from './hostFixtures'
+import type { FinalView, HostState } from '@/api/types'
+
+import { answerProgress, availableControls, canTeamAnswer, formatClock, isAnswerCorrect, nextFinalView, pickText, secondaryActions, shortcutFor } from './hostLogic'
+import { makeQuestion, makeState, makeTeam, makeSummary } from './hostFixtures'
 
 const ids = (status: string, withNext = true): string[] => {
   const s = makeState(status)
@@ -43,6 +45,17 @@ describe('availableControls (PC §4.3)', () => {
     expect(ids('finished')).toEqual([])
     expect(ids('aborted')).toEqual([])
     expect(availableControls(makeState('lobby', { session: null }))).toEqual([])
+  })
+
+  it('oyun bitince özet adımları: podyum → bulgular → podyum', () => {
+    const at = (final_view: FinalView): HostState => {
+      const st = makeState('finished', { summary: makeSummary() })
+      if (st.session) st.session.final_view = final_view
+      return st
+    }
+    expect(availableControls(at('podium'))).toEqual([{ id: 'set_final_view', primary: true }])
+    expect((['podium', 'hardest', 'fastest', 'streak'] as const).map((v) => nextFinalView(at(v)))).toEqual(['hardest', 'fastest', 'streak', 'podium'])
+    expect(availableControls(makeState('finished', { summary: makeSummary({ views: [] }) }))).toEqual([])
   })
 
   it('her durumda en çok bir birincil eylem vardır', () => {

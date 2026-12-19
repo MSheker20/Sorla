@@ -145,7 +145,11 @@
     "revealed": "Cevap açıldı. Doğru şık: {{label}}",
     "revealed_plain": "Cevap açıldı",
     "lobby": "Katılım ekranı",
-    "revealed_value": "Doğru değer: {{value}}"
+    "revealed_value": "Doğru değer: {{value}}",
+    "match": "Sıradaki eşleşme: {{a}} mı, {{b}} mı?",
+    "votes_locked": "Oylama kapandı",
+    "match_winner": "Kazanan: {{name}}",
+    "champion": "Şampiyon: {{name}}"
   },
   "pin_chip": "PIN {{pin}}",
   "intro": {
@@ -157,5 +161,48 @@
   "numeric": {
     "correct": "Doğru değer",
     "guesses": "Grupların tahminleri"
+  },
+  "final": {
+    "hardest": {
+      "title": "En zor soru",
+      "lead": "Grupları en çok zorlayan soru…",
+      "detail_one": "{{total}} gruptan {{count}} grup bildi",
+      "detail_other": "{{total}} gruptan {{count}} grup bildi",
+      "wrong_one": "{{count}} grup {{option}} dedi!",
+      "wrong_other": "{{count}} grup {{option}} dedi!"
+    },
+    "fastest": {
+      "title": "Şimşek",
+      "lead": "Doğru cevapları en hızlı veren grup…",
+      "detail": "Doğru cevaplarında ortalama {{time}} saniye"
+    },
+    "streak": {
+      "title": "Durdurulamayanlar",
+      "lead": "Üst üste en çok doğru cevap…",
+      "detail_one": "Üst üste {{count}} doğru",
+      "detail_other": "Üst üste {{count}} doğru"
+    },
+    "teams_one": "{{count}} grup",
+    "teams_other": "{{count}} grup"
+  },
+  "versus": {
+    "or": "mı?",
+    "table": "Eleme tablosu",
+    "round": "{{n}}. tur",
+    "semifinal": "Yarı final",
+    "final": "Final",
+    "match": "Eşleşme {{n}} / {{total}}",
+    "bye": "tur atladı",
+    "tbd": "Belli değil",
+    "voted_one": "{{total}} gruptan {{count}} grup oy verdi",
+    "voted_other": "{{total}} gruptan {{count}} grup oy verdi",
+    "votes_one": "{{count}} oy",
+    "votes_other": "{{count}} oy",
+    "tie": "Berabere",
+    "no_votes": "Oy verilmedi",
+    "winner": "Kazanan",
+    "by_coin": "Kura ile",
+    "by_host": "Sunucunun seçimi",
+    "champion": "Şampiyon"
   }
 }

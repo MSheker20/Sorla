@@ -12,6 +12,7 @@ import { createI18n, LANGUAGE_STORAGE_KEY } from '@/i18n'
 
 import { formatCode, normalizeCode } from './code'
 import { JoinScreen } from './JoinScreen'
+import { isVoteOnly } from './own'
 import { PlayScreen } from './PlayScreen'
 
 const { playJoinMock, playPinMock, postAnswerMock } = vi.hoisted(() => ({
@@ -387,6 +388,21 @@ describe('durum ekranları', () => {
     expect(screen.getByText('Stage over. Waiting for the result')).toBeInTheDocument()
   })
 
+  it('yalnız oylama oynandıysa son etap sonucunda ve bitişte 0 puanlı sıra yoktur', () => {
+    const zero = (status: string): PlayState => {
+      const base = makeState({ status, question: undefined })
+      return { ...base, stage: { name: { text: 'Final', locale: 'tr' }, ordinal: 1, stage_count: 1 }, scoreboard: base.scoreboard.map((r) => ({ ...r, total: 0, rank: 1 })) }
+    }
+    const results = zero('stage_results')
+    renderScreen(results)
+    expect(screen.getByText('Look at the screen')).toBeInTheDocument()
+    expect(screen.queryByText('Standings are not final yet.')).toBeNull()
+    expect(isVoteOnly(results)).toBe(true)
+    expect(isVoteOnly(zero('scoreboard'))).toBe(false)
+    expect(isVoteOnly({ ...results, stage: { name: { text: 'Final', locale: 'tr' }, ordinal: 1, stage_count: 2 } })).toBe(false)
+    expect(isVoteOnly({ ...results, scoreboard: results.scoreboard.map((r, i) => ({ ...r, total: i })) })).toBe(false)
+  })
+
   it('finished: etap sonucu kartı', () => {
     renderScreen(makeState({ status: 'finished', question: undefined }))
     expect(screen.getByText('Stage result')).toBeInTheDocument()
@@ -397,6 +413,23 @@ describe('durum ekranları', () => {
     renderScreen({ ...base, stage: { name: { text: 'Final', locale: 'tr' }, ordinal: 2, stage_count: 2 } })
     expect(screen.getByText('Competition complete')).toBeInTheDocument()
     expect(screen.queryByText('Stage result')).not.toBeInTheDocument()
+  })
+
+  it('oyun özeti: kendi bulguları, en zor soru övgüsü; elenen grup genel sırasını görür', () => {
+    const base = makeState({ status: 'finished', question: undefined })
+    const stage = { name: { text: 'Final', locale: 'tr' }, ordinal: 1, stage_count: 1 }
+    const summary = { rank: 5, team_count: 8, total: 600, finished_at: '2026-12-19T10:00:00Z', correct: 6, questions: 9, avg_ms: 2140, longest_streak: 4, hardest: { ordinal: 3, correct: 2 } }
+    renderScreen({ ...base, stage, summary })
+    const box = within(screen.getByTestId('team-summary'))
+    expect(box.getByText('You were one of 2 teams to get the toughest question (question 3)!')).toBeInTheDocument()
+    expect(box.getByText('6/9')).toBeInTheDocument()
+    expect(box.getByText('2.1 s')).toBeInTheDocument()
+    expect(box.queryByText('Overall rank')).toBeNull()
+    cleanup()
+    renderScreen({ ...base, scoreboard: [], stage: { ...stage, ordinal: 2, stage_count: 2 }, summary: { ...summary, avg_ms: null, hardest: { ordinal: 3, correct: 1 } } })
+    expect(screen.getByText('You were the only team to get the toughest question!')).toBeInTheDocument()
+    expect(screen.getByText('5 / 8')).toBeInTheDocument()
+    expect(screen.queryByText('Average time')).toBeNull()
   })
 
   it('Message canlı bölge değildir: finished/aborted ekranında role=status ve aria-live metni yok (tek bölge LiveAnnouncer)', () => {

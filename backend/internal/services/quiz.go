@@ -392,6 +392,9 @@ func loadQuizContent(r *repository.Repo, quizID uuid.UUID) (*quizContent, error)
 	if err != nil {
 		return nil, err
 	}
+	if err := r.LoadEntries(qs); err != nil {
+		return nil, err
+	}
 	return &quizContent{questions: qs, options: opts}, nil
 }
 
@@ -424,6 +427,9 @@ func readiness(q *models.Quiz, c *quizContent) *Readiness {
 		check(qq.Explanation, false, "question", qq.ID)
 		for _, o := range c.options[qq.ID] {
 			check(o.Text, true, "option", o.ID)
+		}
+		for _, e := range qq.Entries {
+			check(e.Text, true, "question", qq.ID)
 		}
 	}
 	out.Ready = len(out.Problems) == 0
@@ -695,27 +701,39 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 	}
 	var gqs []models.GameQuestion
 	var gos []models.GameOption
-	copyQuestions := func(stageID *uuid.UUID, questions []models.Question, options map[uuid.UUID][]models.Option) {
+	var ges []models.GameEntry
+	copyQuestions := func(stageID *uuid.UUID, questions []models.Question, options map[uuid.UUID][]models.Option) error {
 		for j, q := range questions {
 			src := q.ID
 			gq := models.GameQuestion{ID: uuid.New(), GameID: g.ID, StageID: stageID, Position: int16(j),
 				SourceQuestionID: &src, Type: q.Type, Text: q.Text, Passage: q.Passage, Explanation: q.Explanation,
 				TimeLimitSec: q.TimeLimitSec, Points: q.Points, AnswerMode: q.AnswerMode, AudioAssetID: q.AudioAssetID,
 				ImageAssetID: q.ImageAssetID, ImageLayout: q.ImageLayout, TextSize: q.TextSize, Font: q.Font, VideoID: q.VideoID, VideoStartSec: q.VideoStartSec,
-				VideoEndSec: q.VideoEndSec, VideoAutoplay: q.VideoAutoplay, CorrectValue: q.CorrectValue, CreatedAt: now}
+				VideoEndSec: q.VideoEndSec, VideoAutoplay: q.VideoAutoplay, CorrectValue: q.CorrectValue,
+				ShuffleEntries: q.ShuffleEntries, LiveTally: q.LiveTally, CreatedAt: now}
 			gqs = append(gqs, gq)
 			for _, o := range options[q.ID] {
 				gos = append(gos, models.GameOption{ID: uuid.New(), GameQuestionID: gq.ID, Position: o.Position, Text: o.Text,
 					IsCorrect: o.IsCorrect, AudioAssetID: o.AudioAssetID, CreatedAt: now, UpdatedAt: now})
 			}
+			entries, err := copyEntries(gq.ID, q)
+			if err != nil {
+				return err
+			}
+			ges = append(ges, entries...)
 		}
+		return nil
 	}
 	for i := range stages {
 		stages[i].ID, stages[i].GameID, stages[i].CreatedAt, stages[i].UpdatedAt = uuid.New(), g.ID, now, now
-		copyQuestions(&stages[i].ID, plan.questions[i], plan.options)
+		if err := copyQuestions(&stages[i].ID, plan.questions[i], plan.options); err != nil {
+			return nil, nil, err
+		}
 	}
 	stageQuestions := len(gqs)
-	copyQuestions(nil, plan.pool, plan.poolOptions) // eşitlik havuzu (PC §3.8)
+	if err := copyQuestions(nil, plan.pool, plan.poolOptions); err != nil { // eşitlik havuzu (PC §3.8)
+		return nil, nil, err
+	}
 	gts := make([]models.GameTeam, len(teams))
 	sts := make([]models.StageTeam, len(teams))
 	for i, t := range teams {
@@ -732,6 +750,9 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 		return nil, nil, err
 	}
 	if err := repository.CreateRows(r, gos); err != nil {
+		return nil, nil, err
+	}
+	if err := repository.CreateRows(r, ges); err != nil {
 		return nil, nil, err
 	}
 	byQuestion := make(map[uuid.UUID]models.GameQuestion, stageQuestions)

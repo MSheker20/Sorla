@@ -9,6 +9,7 @@ import type {
   Game,
   GameListItem,
   GameResults,
+  GameSummaryResponse,
   HostSessionCreated,
   HostSessionInfo,
   ImportReport,
@@ -43,6 +44,7 @@ export const studioKeys = {
   sessions: (gameId: string) => ['studio', 'sessions', gameId] as const,
   hostSessions: (gameId: string) => ['studio', 'host-sessions', gameId] as const,
   results: (gameId: string) => ['studio', 'results', gameId] as const,
+  summary: (gameId: string) => ['studio', 'summary', gameId] as const,
   scoringRules: () => ['studio', 'scoring-rules'] as const,
   questions: (quizId: string) => ['studio', 'questions', quizId] as const,
   slides: (quizId: string) => ['studio', 'slides', quizId] as const,
@@ -168,6 +170,11 @@ export function deleteGame(gameId: string): Promise<Empty> {
 
 export function listSessions(gameId: string): Promise<SessionSummary[]> {
   return apiRequest<SessionSummary[]>(`/games/${enc(gameId)}/sessions`, { auth: 'admin' })
+}
+
+/** Son etap tamamlanmadıysa null. */
+export function getSummary(gameId: string): Promise<GameSummaryResponse> {
+  return apiRequest<GameSummaryResponse>(`/games/${enc(gameId)}/summary`, { auth: 'admin' })
 }
 
 export function getResults(gameId: string): Promise<GameResults> {

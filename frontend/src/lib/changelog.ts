@@ -17,6 +17,39 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.8',
+    codename: 'Cetvel',
+    date: '2026-12-19',
+    items: {
+      tr: [
+        'Yeni soru tipi “O mu bu mu”: 2–16 giriş ikişer ikişer eşleşir, gruplar oylar, kazanan tur atlar ve sonunda şampiyon belli olur. Puan vermez, sıralamayı değiştirmez.',
+        'Ekranda eşleşme tablosu, iki büyük kart, oy çubukları ve şampiyon görünür. Oylar sürerken sayım gizlidir; istersen soru ayarından açabilirsin.',
+        'Gruplar telefondan A ya da B’ye basarak oy verir; cevap modu uygunsa yönetici de grup adına oy girebilir.',
+        'Beraberlikte yönetici kura çeker, eşleşmeyi bir kez yeniden oylatır ya da kazananı kendisi seçer.',
+        'Oyun geçmişindeki özette oylamanın kazananı, Excel sonuç dosyasında bütün eşleşmelerin yer aldığı “Oylamalar” sayfası var.',
+        'Oyun geçmişinde bitmiş oyunlar için “Özet”: en zor ve en kolay soru, genel başarı, en hızlı grup, en uzun doğru serisi ve grup grup istatistikler.',
+        'Oyun bitince yönetici “Özeti göster” ile ekranda sırayla en zor soruyu (kaç grup hangi şıkkı seçti), en hızlı grubu (“Şimşek”) ve en uzun doğru serisini (“Durdurulamayanlar”) açabilir.',
+        'Oyun bitince telefonda grubun kendi özeti: doğru sayısı, ortalama süre, en uzun seri ve en zor soruyu bildiyse kutlama.',
+        'Sonuç kartı: oyun bitince gruplar telefondan kendi kartını paylaşabilir ya da indirebilir; oyun geçmişinden oyunun ve her grubun kartı indirilir. Kart oyunun temasıyla hazırlanan bir görseldir.',
+        'Oyun geçmişinde etap numaraları artık 0 yerine 1’den başlar.',
+        'Fredoka’da bulunmayan ğ, ş ve İ harfleri artık ona benzeyen yuvarlak bir yazı tipiyle ve yakın kalınlıkta görünür.',
+      ],
+      en: [
+        'New question type “This or that”: 2–16 entries face off in pairs, teams vote, winners move on and a champion is crowned. It gives no points and does not change the ranking.',
+        'The screen shows the bracket, two big cards, vote bars and the champion. Counts stay hidden while voting; you can turn them on in the question settings.',
+        'Teams vote by tapping A or B on their phones; if the answer mode allows it, the host can also enter votes for teams.',
+        'On a tie, the host can toss a coin, have the match voted on once more or pick the winner.',
+        'The summary in game history shows the winner of the vote, and the Excel results file has a “Votes” sheet with every match.',
+        'Game history now has a “Summary” for finished games: hardest and easiest question, overall success, fastest team, longest correct streak and stats for each team.',
+        'When a game ends, the host can press “Show summary” to reveal the toughest question (and how many teams picked each option), the fastest team (“Lightning”) and the longest correct streak (“Unstoppable”) on the screen, one by one.',
+        'When a game ends, phones show the team’s own summary: correct answers, average time, longest streak and a cheer if they got the toughest question.',
+        'Result cards: when a game ends, teams can share or download their own card from their phone; game history lets you download a card for the game and for each team. Cards are images in the game’s theme.',
+        'Stage numbers in game history now start at 1 instead of 0.',
+        'The Turkish letters ğ, ş and İ, which Fredoka does not include, now appear in a similar rounded font at a matching weight.',
+      ],
+    },
+  },
+  {
     version: '2026.12.7',
     codename: 'Cetvel',
     date: '2026-12-19',

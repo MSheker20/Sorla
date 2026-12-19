@@ -190,11 +190,16 @@ test('axe: cevap açıldı, puan tablosu, etap sonucu ve final durumları', asyn
     // Final: etap kesinleştirilir; display/play bitiş durumunda.
     await control(host, 'Finalize stage')
     await control(host, 'Finalize')
-    await expect(host.getByRole('listitem').filter({ hasText: 'Completed' })).toBeVisible()
+    await expect(host.getByRole('heading', { name: 'Game over' })).toBeVisible()
     await expect(play.getByText('Competition complete')).toBeVisible()
     await expectNoSevereViolations(host, 'host: final')
     await expectNoSevereViolations(display, 'display: final')
     await expectNoSevereViolations(play, 'play: final')
+
+    // Özet bulgusu: en zor soru ekranda.
+    await control(host, 'Show summary')
+    await expect(display.getByTestId('final-finding')).toBeVisible()
+    await expectNoSevereViolations(display, 'display: özet bulgusu')
   } finally {
     await Promise.all(ctxs.map((c) => c.close()))
   }

@@ -169,6 +169,12 @@ type optionDTO struct {
 	AudioAssetID *uuid.UUID           `json:"audio_asset_id"`
 }
 
+type entryDTO struct {
+	ID           uuid.UUID            `json:"id"`
+	Text         models.LocalizedText `json:"text"`
+	ImageAssetID *uuid.UUID           `json:"image_asset_id"`
+}
+
 type questionDTO struct {
 	ID            uuid.UUID            `json:"id"`
 	QuizID        uuid.UUID            `json:"quiz_id"`
@@ -191,8 +197,12 @@ type questionDTO struct {
 	VideoAutoplay bool                 `json:"video_autoplay"`
 	CorrectValue  *float64             `json:"correct_value,omitempty"`
 	Options       []optionDTO          `json:"options"`
-	CreatedAt     time.Time            `json:"created_at"`
-	UpdatedAt     time.Time            `json:"updated_at"`
+	// versus; girişler konum sırasıyladır.
+	Entries        []entryDTO `json:"entries,omitempty"`
+	ShuffleEntries bool       `json:"shuffle_entries"`
+	LiveTally      bool       `json:"live_tally"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
 }
 
 func toQuestionDTO(v services.QuestionView) questionDTO {
@@ -201,10 +211,15 @@ func toQuestionDTO(v services.QuestionView) questionDTO {
 	for i, o := range v.Options {
 		opts[i] = optionDTO{ID: o.ID, Position: o.Position, Text: o.Text, IsCorrect: o.IsCorrect, AudioAssetID: o.AudioAssetID}
 	}
+	var entries []entryDTO
+	for _, e := range q.Entries {
+		entries = append(entries, entryDTO{ID: e.ID, Text: e.Text, ImageAssetID: e.ImageAssetID})
+	}
 	return questionDTO{ID: q.ID, QuizID: q.QuizID, Position: q.Position, Type: q.Type, Text: q.Text, Passage: q.Passage,
 		Explanation: q.Explanation, TimeLimitSec: q.TimeLimitSec, Points: q.Points, AnswerMode: q.AnswerMode,
 		AudioAssetID: q.AudioAssetID, ImageAssetID: q.ImageAssetID, ImageLayout: q.ImageLayout, TextSize: q.TextSize, Font: q.Font,
 		VideoID: q.VideoID, VideoStartSec: q.VideoStartSec, VideoEndSec: q.VideoEndSec, VideoAutoplay: q.VideoAutoplay, CorrectValue: q.CorrectValue, Options: opts,
+		Entries: entries, ShuffleEntries: q.ShuffleEntries, LiveTally: q.LiveTally,
 		CreatedAt: q.CreatedAt.UTC(), UpdatedAt: q.UpdatedAt.UTC()}
 }
 

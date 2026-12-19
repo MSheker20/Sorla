@@ -46,6 +46,7 @@ type HostSession struct {
 	ContentLocales []string        `json:"content_locales"`
 	PlayersEnabled bool            `json:"players_enabled"`
 	Zoom           string          `json:"zoom"`
+	FinalView      string          `json:"final_view"`
 	DeadlineAt     *time.Time      `json:"deadline_at"`
 	RemainingMS    *int            `json:"remaining_ms"`
 	HostConnected  bool            `json:"host_connected"`
@@ -89,6 +90,7 @@ type HostQuestion struct {
 	CorrectValue         *float64                `json:"correct_value,omitempty"`
 	ExtensionSecondsUsed int                     `json:"extension_seconds_used"`
 	TiebreakTeamIDs      []uuid.UUID             `json:"tiebreak_team_ids"`
+	Versus               *HostVersus             `json:"versus,omitempty"`
 }
 
 // HostNext sıradaki sorunun önizlemesi (metin, şıklar, doğru şık).
@@ -98,6 +100,7 @@ type HostNext struct {
 	Text            models.LocalizedText `json:"text"`
 	Options         []HostOption         `json:"options"`
 	CorrectOptionID *uuid.UUID           `json:"correct_option_id"`
+	EntryCount      int                  `json:"entry_count,omitempty"` // versus
 }
 
 // HostAnswer grubun geçerli cevabı (canlı).
@@ -178,7 +181,10 @@ type HostState struct {
 	Teams        []HostTeam     `json:"teams"`
 	OptionCounts map[string]int `json:"option_counts"`
 	Results      *HostResults   `json:"results,omitempty"`
-	Theme        *Theme         `json:"theme,omitempty"`
+	// Summary yalnız oyun bitince (son etap `finished`).
+	Summary  *GameSummary  `json:"summary,omitempty"`
+	Champion *HostChampion `json:"champion,omitempty"`
+	Theme    *Theme        `json:"theme,omitempty"`
 }
 
 // HostInput HostState üretimi için servis çıktılarıdır.
@@ -213,7 +219,7 @@ func NewHostState(in HostInput) *HostState {
 	s := v.Session
 	hs := &HostSession{ID: s.ID, StageID: s.StageID, Status: s.Status, Version: s.Version, Rev: s.Rev,
 		ContentLocale: s.ContentLocale, DefaultLocale: in.Dir.DefaultLocale, ContentLocales: contentLocales(in.Dir.ContentLocales),
-		PlayersEnabled: s.PlayersEnabled, Zoom: s.Zoom, DeadlineAt: s.DeadlineAt,
+		PlayersEnabled: s.PlayersEnabled, Zoom: s.Zoom, FinalView: s.FinalView, DeadlineAt: s.DeadlineAt,
 		RemainingMS: v.RemainingMS, HostConnected: in.HostConnected}
 	if lt := v.LastTransition; lt != nil {
 		t := &HostTransition{Action: lt.Action, At: lt.CreatedAt, HostSessionLabel: v.LastTransitionLabel}
@@ -230,12 +236,13 @@ func NewHostState(in HostInput) *HostState {
 			Explanation: q.Explanation, ImageURL: mediaURL(in.Media, q.ImageAssetID), Video: q.Video,
 			CorrectOptionID: q.CorrectOptionID, ExtensionSecondsUsed: q.ExtensionSecondsUsed, TiebreakTeamIDs: q.TiebreakTeamIDs}
 		hq.Options = hostOptions(q.Options)
+		hq.Versus = newHostVersus(q.Versus, in.Media)
 		st.Question = hq
 	}
 	st.Slide = hostSlide(v.Slide, in.Media)
 	st.NextSlide = hostSlide(v.NextSlide, in.Media)
 	if n := v.NextQuestion; n != nil {
-		st.NextQuestion = &HostNext{GameQuestionID: n.GameQuestionID, Type: n.Type, Text: n.Text, Options: hostOptions(n.Options), CorrectOptionID: n.CorrectOptionID}
+		st.NextQuestion = &HostNext{GameQuestionID: n.GameQuestionID, Type: n.Type, Text: n.Text, Options: hostOptions(n.Options), CorrectOptionID: n.CorrectOptionID, EntryCount: n.EntryCount}
 	}
 
 	byTeam := map[uuid.UUID]services.HostTeamRow{}
@@ -270,6 +277,10 @@ func NewHostState(in HostInput) *HostState {
 			hr.Tiebreak = &HostTiebreak{RoundsPlayed: tb.RoundsPlayed, QuestionsLeft: tb.QuestionsLeft}
 		}
 		st.Results = hr
+	}
+	st.Summary = NewGameSummary(v.Summary)
+	if c := v.Champion; c != nil {
+		st.Champion = &HostChampion{Question: c.Question, Text: c.Text, ImageURL: mediaURL(in.Media, c.ImageAssetID)}
 	}
 	return st
 }
@@ -334,6 +345,20 @@ type PlayAnswerResponse struct {
 	OptionID   *uuid.UUID `json:"option_id,omitempty"`
 	Value      *float64   `json:"value,omitempty"`
 	AcceptedAt time.Time  `json:"accepted_at"`
+}
+
+// PlayVoteResponse POST /play/vote yanıtıdır.
+type PlayVoteResponse struct {
+	EntryID    uuid.UUID `json:"entry_id"`
+	AcceptedAt time.Time `json:"accepted_at"`
+}
+
+// HostVote host'un gördüğü grup oyudur.
+type HostVote struct {
+	TeamID     uuid.UUID `json:"team_id"`
+	EntryID    uuid.UUID `json:"entry_id"`
+	Source     string    `json:"source"`
+	AcceptedAt time.Time `json:"accepted_at"`
 }
 
 // contentLocales nil dilimi JSON'da null yerine [] yazar.

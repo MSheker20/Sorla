@@ -36,11 +36,14 @@ const (
 	ActionSetPlayersEnabled = "set_players_enabled"
 	ActionSetVideoPlaying   = "set_video_playing"
 	ActionSetZoom           = "set_zoom"
+	ActionSetFinalView      = "set_final_view"
 	ActionEndStage          = "end_stage"
 	ActionReopenStage       = "reopen_stage"
 	ActionFinalize          = "finalize"
 	ActionAbort             = "abort"
 	ActionStartTiebreak     = "start_tiebreak"
+	ActionNextMatch         = "next_match"
+	ActionResolveTie        = "resolve_tie"
 )
 
 const (
@@ -69,6 +72,9 @@ type ActionRequest struct {
 	Enabled         *bool      // set_players_enabled
 	Playing         *bool      // set_video_playing
 	Zoom            string     // set_zoom: none | text | media
+	View            string     // set_final_view: podium | hardest | fastest | streak
+	Mode            string     // resolve_tie: coin | host | revote
+	EntryID         *uuid.UUID // resolve_tie host: kazanan giriş
 	Confirm         string     // abort: "ABORT"
 	// TieResolution finalize'da elle eşitlik kararıdır (ilerleyen grup kimlikleri); nil = verilmedi.
 	TieResolution []uuid.UUID
@@ -107,18 +113,22 @@ var actionSpecs = map[string]actionSpec{
 	ActionReopen:            {from: []string{models.StatusLocked}, target: models.StatusAnswering, run: runReopen},
 	ActionReveal:            {from: []string{models.StatusAnswering, models.StatusPaused, models.StatusLocked}, target: models.StatusRevealed, run: runReveal},
 	ActionShowScoreboard:    {from: []string{models.StatusRevealed}, target: models.StatusScoreboard, run: runShowScoreboard},
-	ActionSkip:              {from: []string{models.StatusQuestionShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked}, target: models.StatusScoreboard, run: runSkip},
+	ActionSkip:              {from: []string{models.StatusQuestionShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, target: models.StatusScoreboard, run: runSkip},
 	ActionVoidQuestion:      {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runVoidQuestion},
 	ActionRekey:             {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runRekey},
 	ActionSetLocale:         {from: []string{models.StatusLobby, models.StatusQuestionShown, models.StatusSlideShown, models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runSetLocale},
 	ActionSetPlayersEnabled: {from: []string{models.StatusLobby, models.StatusSlideShown, models.StatusRevealed, models.StatusScoreboard}, run: runSetPlayersEnabled},
 	ActionSetVideoPlaying:   {from: []string{models.StatusQuestionShown, models.StatusSlideShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetVideoPlaying},
 	ActionSetZoom:           {from: []string{models.StatusQuestionShown, models.StatusSlideShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetZoom},
+	ActionSetFinalView:      {from: []string{models.StatusFinished}, run: runSetFinalView},
 	ActionEndStage:          {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusSlideShown}, target: models.StatusStageResults, run: runEndStage},
 	ActionReopenStage:       {from: []string{models.StatusStageResults}, target: models.StatusScoreboard, run: runReopenStage},
 	ActionFinalize:          {from: []string{models.StatusStageResults}, target: models.StatusFinished, run: runFinalize, lockParents: true},
 	ActionAbort:             {from: nonTerminal, target: models.StatusAborted, run: runAbort, lockParents: true},
 	ActionStartTiebreak:     {from: []string{models.StatusStageResults}, target: models.StatusQuestionShown, run: runStartTiebreak},
+	// "O mu bu mu" (PC §4.3). resolve_tie hedefsizdir: sürüm eşleşmesi zorunlu olsun diye.
+	ActionNextMatch:  {from: []string{models.StatusRevealed}, target: models.StatusQuestionShown, run: runNextMatch},
+	ActionResolveTie: {from: []string{models.StatusRevealed}, run: runResolveTie},
 }
 
 // Actions geçiş tablosundaki eylem adlarını döner.
@@ -268,7 +278,7 @@ func effectiveMode(q *models.GameQuestion, st *models.GameStage, c *models.Game,
 }
 
 func runShowQuestion(t *txn) error {
-	if err := blockInTiebreak(t); err != nil {
+	if err := blockMidRound(t); err != nil {
 		return err
 	}
 	stage, err := t.r.FindStage(t.s.StageID)
@@ -362,7 +372,7 @@ func showGameQuestion(t *txn, action string, q *models.GameQuestion, stage *mode
 			n++
 		}
 	}
-	if n == 0 && q.Type != questiontypes.Numeric {
+	if n == 0 && q.Type != questiontypes.Numeric && q.Type != questiontypes.Versus {
 		return fmt.Errorf("question %s has %d correct options", q.ID, n)
 	}
 	mode := effectiveMode(q, stage, comp, t.s.PlayersEnabled)
@@ -387,6 +397,12 @@ func showGameQuestion(t *txn, action string, q *models.GameQuestion, stage *mode
 		return err
 	}
 	t.s.CurrentSQID = &sq.ID
+	t.s.CurrentMatchID = nil
+	if q.Type == questiontypes.Versus {
+		if err := enterBracket(t, sq); err != nil {
+			return err
+		}
+	}
 	t.s.AnswersOpenAt, t.s.DeadlineAt, t.s.PausedRemainingMS = nil, nil, nil
 	t.s.VideoPlaying = q.VideoID != nil && q.VideoAutoplay
 	t.s.Zoom = models.ZoomNone
@@ -406,7 +422,8 @@ func inTiebreakRound(t *txn) (bool, error) {
 	return sq.TiebreakTeamIDs != nil, nil
 }
 
-func blockInTiebreak(t *txn) error {
+// blockMidRound eşitlik turu ya da yarıdaki oylama sürerken başka içeriğe geçişi reddeder.
+func blockMidRound(t *txn) error {
 	in, err := inTiebreakRound(t)
 	if err != nil {
 		return err
@@ -414,7 +431,7 @@ func blockInTiebreak(t *txn) error {
 	if in {
 		return ErrInvalidTransition
 	}
-	return nil
+	return blockMidVersus(t)
 }
 
 // runStartTiebreak eşitlik havuzundan sıradaki soruyu yalnız eşit kümenin cevaplayacağı şekilde
@@ -470,11 +487,7 @@ func runStartTimer(t *txn) error {
 	now := t.now
 	deadline := now.Add(time.Duration(q.TimeLimitSec) * time.Second)
 	t.s.AnswersOpenAt, t.s.DeadlineAt, t.s.PausedRemainingMS = &now, &deadline, nil
-	if sq.FirstOpenedAt == nil {
-		sq.FirstOpenedAt = &now
-	}
-	sq.Status = models.SQAnswering
-	if err := t.r.SaveSQ(sq); err != nil {
+	if err := setWindow(t, sq, true); err != nil {
 		return err
 	}
 	// Cevap penceresi açılırken büyütme kapanır: metin büyütmesi şıkları gizler, gruplar şıksız kalmasın.
@@ -498,9 +511,53 @@ func runResume(t *txn) error {
 	return t.record(ActionResume, models.StatusAnswering, nil, true)
 }
 
-// checkExtension sorunun toplam ek süresini (add_time + reopen) 300 sn ile sınırlar.
-func checkExtension(t *txn, sqID uuid.UUID, sec int) error {
-	used, err := t.r.SumExtensionSeconds(t.s.ID, sqID)
+// setWindow cevap penceresinin açılıp kapandığını geçerli soruya, versus'ta geçerli eşleşmeye yazar.
+// Versus sorusu son eşleşmeye kadar answering kalır (PC §4.3).
+func setWindow(t *txn, sq *models.SessionQuestion, open bool) error {
+	now := t.now
+	if open && sq.FirstOpenedAt == nil {
+		sq.FirstOpenedAt = &now
+	}
+	switch {
+	case t.s.CurrentMatchID != nil:
+		sq.Status = models.SQAnswering
+		status := models.MatchClosed
+		fields := map[string]any{"closed_at": now}
+		if open {
+			status = models.MatchOpen
+			fields = map[string]any{"opened_at": now, "closed_at": nil}
+		}
+		fields["status"] = status
+		if err := t.r.UpdateMatch(*t.s.CurrentMatchID, fields); err != nil {
+			return err
+		}
+	case open:
+		sq.Status, sq.ClosedAt = models.SQAnswering, nil
+	default:
+		sq.Status, sq.ClosedAt = models.SQLocked, &now
+	}
+	return t.r.SaveSQ(sq)
+}
+
+// windowID ek süre sınırının anahtarıdır: versus'ta geçerli eşleşme, diğerlerinde oturum sorusu.
+func windowID(s *models.GameSession, sq *models.SessionQuestion) uuid.UUID {
+	if s.CurrentMatchID != nil {
+		return *s.CurrentMatchID
+	}
+	return sq.ID
+}
+
+func extensionParams(t *txn, sq *models.SessionQuestion) map[string]any {
+	p := map[string]any{"seconds": t.req.Seconds, "sq_id": sq.ID}
+	if t.s.CurrentMatchID != nil {
+		p["match_id"] = *t.s.CurrentMatchID
+	}
+	return p
+}
+
+// checkExtension pencerenin toplam ek süresini (add_time + reopen) 300 sn ile sınırlar.
+func checkExtension(t *txn, sq *models.SessionQuestion, sec int) error {
+	used, err := t.r.SumExtensionSeconds(t.s.ID, windowID(t.s, sq))
 	if err != nil {
 		return err
 	}
@@ -519,7 +576,7 @@ func runAddTime(t *txn) error {
 	if err != nil {
 		return err
 	}
-	if err := checkExtension(t, sq.ID, sec); err != nil {
+	if err := checkExtension(t, sq, sec); err != nil {
 		return err
 	}
 	if t.s.Status == models.StatusAnswering {
@@ -529,7 +586,7 @@ func runAddTime(t *txn) error {
 		ms := *t.s.PausedRemainingMS + sec*1000
 		t.s.PausedRemainingMS = &ms
 	}
-	return t.record(ActionAddTime, t.s.Status, map[string]any{"seconds": sec, "sq_id": sq.ID}, true)
+	return t.record(ActionAddTime, t.s.Status, extensionParams(t, sq), true)
 }
 
 // closeWindow close eyleminin yan etkileri (reveal içinde de kullanılır).
@@ -543,9 +600,7 @@ func closeWindow(t *txn, withRequest bool) error {
 		t.s.DeadlineAt = &now
 	}
 	t.s.PausedRemainingMS = nil
-	sq.ClosedAt = &now
-	sq.Status = models.SQLocked
-	if err := t.r.SaveSQ(sq); err != nil {
+	if err := setWindow(t, sq, false); err != nil {
 		return err
 	}
 	return t.record(ActionClose, models.StatusLocked, nil, withRequest)
@@ -565,18 +620,16 @@ func runReopen(t *txn) error {
 	if sq.RevealedAt != nil {
 		return ErrAlreadyRevealed
 	}
-	if err := checkExtension(t, sq.ID, sec); err != nil {
+	if err := checkExtension(t, sq, sec); err != nil {
 		return err
 	}
 	now := t.now
 	deadline := now.Add(time.Duration(sec) * time.Second)
 	t.s.AnswersOpenAt, t.s.DeadlineAt = &now, &deadline
-	sq.Status = models.SQAnswering
-	sq.ClosedAt = nil
-	if err := t.r.SaveSQ(sq); err != nil {
+	if err := setWindow(t, sq, true); err != nil {
 		return err
 	}
-	return t.record(ActionReopen, models.StatusAnswering, map[string]any{"seconds": sec, "sq_id": sq.ID}, true)
+	return t.record(ActionReopen, models.StatusAnswering, extensionParams(t, sq), true)
 }
 
 func runReveal(t *txn) error {
@@ -588,6 +641,12 @@ func runReveal(t *txn) error {
 	sq, err := t.currentSQ()
 	if err != nil {
 		return err
+	}
+	if t.s.CurrentMatchID != nil {
+		if err := countMatch(t, sq); err != nil {
+			return err
+		}
+		return t.record(ActionReveal, models.StatusRevealed, nil, true)
 	}
 	if err := scoreQuestion(t, sq); err != nil {
 		return err
@@ -686,7 +745,7 @@ func reversalOf(e *models.ScoreEvent, reason string, actor Actor, now time.Time)
 }
 
 func runShowScoreboard(t *txn) error {
-	if err := blockInTiebreak(t); err != nil {
+	if err := blockMidRound(t); err != nil {
 		return err
 	}
 	return t.record(ActionShowScoreboard, models.StatusScoreboard, nil, true)
@@ -695,6 +754,12 @@ func runShowScoreboard(t *txn) error {
 func runSkip(t *txn) error {
 	sq, err := t.currentSQ()
 	if err != nil {
+		return err
+	}
+	if t.s.Status == models.StatusRevealed && !midVersus(t.s, sq) {
+		return ErrInvalidTransition // açılmış soru atlanmaz; yalnız yarıdaki oylama bırakılabilir
+	}
+	if err := leaveBracket(t); err != nil {
 		return err
 	}
 	if _, err := t.r.VoidValidAnswers(sq.ID, t.now, t.hostID(), "question_skipped"); err != nil {
@@ -735,6 +800,13 @@ func revealedSQ(t *txn) (*models.SessionQuestion, error) {
 		return nil, ErrNotFound
 	}
 	if sq.Status != models.SQRevealed {
+		return nil, ErrValidation
+	}
+	q, err := t.r.FindGameQuestion(sq.GameQuestionID)
+	if err != nil {
+		return nil, err
+	}
+	if q.Type == questiontypes.Versus { // puansız: geri alınacak ya da yeniden puanlanacak bir şey yok
 		return nil, ErrValidation
 	}
 	return sq, nil
@@ -819,6 +891,9 @@ func runSetPlayersEnabled(t *txn) error {
 }
 
 func runEndStage(t *txn) error {
+	if err := blockMidVersus(t); err != nil {
+		return err
+	}
 	sqs, err := t.r.ListSQs(t.s.ID)
 	if err != nil {
 		return err
@@ -979,6 +1054,9 @@ func runSetZoom(t *txn) error {
 	if z != models.ZoomNone && z != models.ZoomText && z != models.ZoomMedia {
 		return ErrValidation
 	}
+	if t.s.Status != models.StatusSlideShown && t.s.CurrentMatchID != nil {
+		return ErrValidation // oylamada büyütülecek metin ya da medya yok
+	}
 	if t.s.Status == models.StatusSlideShown {
 		// Ara slaytta yalnız medya büyütülür.
 		if z == models.ZoomText {
@@ -1013,7 +1091,7 @@ func runSetZoom(t *txn) error {
 // runShowSlide ara slaytı açar: verilen slayt (etaptaki herhangi biri, yeniden gösterim dahil) ya da
 // sıradaki gösterilmemiş slayt (NextSlide). Soru içeriği bu durumda play/display'e gitmez.
 func runShowSlide(t *txn) error {
-	if err := blockInTiebreak(t); err != nil {
+	if err := blockMidRound(t); err != nil {
 		return err
 	}
 	var sl *models.GameSlide

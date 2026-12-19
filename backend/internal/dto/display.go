@@ -62,8 +62,9 @@ type DisplayQuestion struct {
 	// CorrectOptionIDs tüm doğru şıklar (birden çok olabilir); yalnızca revealed.
 	CorrectOptionIDs []uuid.UUID `json:"correct_option_ids,omitempty"`
 	// CorrectValue değer tahmininin doğru değeri; yalnızca revealed.
-	CorrectValue *float64 `json:"correct_value,omitempty"`
-	Explanation  *Text    `json:"explanation,omitempty"`
+	CorrectValue *float64       `json:"correct_value,omitempty"`
+	Explanation  *Text          `json:"explanation,omitempty"`
+	Versus       *DisplayVersus `json:"versus,omitempty"`
 }
 
 // DisplayVideo YouTube videosu: kimlik, isteğe bağlı aralık ve host'un oynat/durdur durumu.
@@ -115,7 +116,65 @@ type DisplayState struct {
 	Teams        []DisplayTeam    `json:"teams"`
 	OptionCounts map[string]int   `json:"option_counts,omitempty"`
 	Tie          *Tie             `json:"tie,omitempty"`
-	Theme        *Theme           `json:"theme,omitempty"`
+	// FinalView ve Summary yalnız oyun bitince: seçili görünüm ve (podyum dışında) ekrandaki bulgu.
+	FinalView string           `json:"final_view,omitempty"`
+	Summary   *DisplayFinding  `json:"summary,omitempty"`
+	Champion  *DisplayChampion `json:"champion,omitempty"`
+	Theme     *Theme           `json:"theme,omitempty"`
+}
+
+// DisplayFinding ekrandaki özet bulgusu: hardest'ta question, fastest/streak'te teams.
+type DisplayFinding struct {
+	Question *DisplayFindingQuestion `json:"question,omitempty"`
+	Teams    []DisplayFindingTeam    `json:"teams,omitempty"`
+	AvgMS    *int                    `json:"avg_ms,omitempty"`
+	Length   int                     `json:"length,omitempty"`
+}
+
+// DisplayFindingQuestion en zor soru; oyun bittiği ve soru açıldığı için doğru cevabı taşır.
+type DisplayFindingQuestion struct {
+	Text         Text                   `json:"text"`
+	Options      []DisplayFindingOption `json:"options"`
+	CorrectValue *float64               `json:"correct_value,omitempty"`
+	Correct      int                    `json:"correct"`
+	Teams        int                    `json:"teams"`
+	TopWrong     *WrongPick             `json:"top_wrong"`
+}
+
+// DisplayFindingOption şık ve onu seçen grup sayısı.
+type DisplayFindingOption struct {
+	Label   string `json:"label"`
+	Text    Text   `json:"text"`
+	Count   int    `json:"count"`
+	Correct bool   `json:"correct"`
+}
+
+// DisplayFindingTeam bulgunun grubu; etap listesinde olmayabilir (önceki etapta elenmiş).
+type DisplayFindingTeam struct {
+	ID    uuid.UUID `json:"id"`
+	Name  Text      `json:"name"`
+	Color string    `json:"color"`
+	Shape string    `json:"shape"`
+	Fill  string    `json:"fill"`
+}
+
+func newDisplayFinding(f *services.PublicFinding, locale, def string) *DisplayFinding {
+	if f == nil {
+		return nil
+	}
+	out := &DisplayFinding{AvgMS: f.AvgMS, Length: f.Length}
+	for _, t := range f.Teams {
+		out.Teams = append(out.Teams, DisplayFindingTeam{ID: t.ID, Name: ResolveText(t.Name, locale, def), Color: t.Color, Shape: t.Shape, Fill: t.Fill})
+	}
+	if q := f.Question; q != nil {
+		dq := &DisplayFindingQuestion{Text: fromResolved(q.Text), Options: []DisplayFindingOption{}, CorrectValue: q.CorrectValue,
+			Correct: q.Correct, Teams: q.Teams, TopWrong: (*WrongPick)(q.TopWrong)}
+		for _, o := range q.Options {
+			dq.Options = append(dq.Options, DisplayFindingOption{Label: optionLabel(o.Position), Text: fromResolved(o.Text), Count: o.Count, Correct: o.Correct})
+		}
+		out.Question = dq
+	}
+	return out
 }
 
 // DisplayJoin açık girişte lobi QR kartı ve köşe kartı içindir (PC §8.11).
@@ -154,6 +213,11 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 			AdvanceCount: sg.AdvanceCount, CarryIn: sg.CarryIn, IsLast: sg.IsLast, TiePending: sg.TiePending}
 	}
 	st.Tie = newTie(v.Tie)
+	st.FinalView, st.Summary = v.FinalView, newDisplayFinding(v.Finding, v.ContentLocale, in.Dir.DefaultLocale)
+	if c := v.Champion; c != nil {
+		st.Champion = &DisplayChampion{Question: ResolveText(c.Question, v.ContentLocale, in.Dir.DefaultLocale),
+			Text: ResolveText(c.Text, v.ContentLocale, in.Dir.DefaultLocale), ImageURL: mediaURL(in.Media, c.ImageAssetID)}
+	}
 
 	revealed := v.Status == models.StatusRevealed
 	answeredStates := revealed || v.Status == models.StatusAnswering || v.Status == models.StatusPaused || v.Status == models.StatusLocked
@@ -198,7 +262,8 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 		st.Teams = append(st.Teams, dt)
 	}
 
-	if revealed && len(v.OptionCounts) > 0 {
+	// Oylamada servis canlı sayımı yalnız live_tally açıkken doldurur (S47).
+	if (revealed || (v.Question != nil && v.Question.Versus != nil)) && len(v.OptionCounts) > 0 {
 		st.OptionCounts = map[string]int{}
 		for id, n := range v.OptionCounts {
 			st.OptionCounts[id.String()] = n
@@ -238,6 +303,7 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 		dq.CorrectOptionIDs = q.Reveal.CorrectOptionIDs
 		dq.Explanation = fromResolvedPtr(q.Reveal.Explanation)
 	}
+	dq.Versus = newDisplayVersus(q.Versus, in.Media, v.ContentLocale, in.Dir.DefaultLocale)
 	st.Question = dq
 	return st
 }

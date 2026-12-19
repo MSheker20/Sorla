@@ -7,12 +7,16 @@ import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { LiveAnnouncer } from '@/components/LiveAnnouncer'
 import { TeamBadge } from '@/components/team/TeamBadge'
 import { TeamMark } from '@/components/team/TeamMark'
+import { playCard } from '@/features/share/cardSpec'
+import { ShareCardButton } from '@/features/share/ShareCardButton'
+import { currentLanguage } from '@/i18n'
 import { themeLogoUrl } from '@/lib/theme'
 
 import { QUESTION_STATUSES, usePlayAnnouncement } from './announce'
 import { QuestionPanel } from './QuestionPanel'
-import { findOwnRow } from './own'
+import { findOwnRow, isVoteOnly } from './own'
 import { RankCard, StandingsList } from './Standings'
+import { TeamSummary } from './TeamSummary'
 
 interface PlayScreenProps {
   state: PlayState
@@ -76,7 +80,8 @@ function PlayAnnouncer({ state, receivedAt }: { state: PlayState; receivedAt: nu
 
 /** Oturum durumuna göre play ekranı (DESIGN §5.3). Saf görünüm: veri `usePlayState` ile üst bileşenden gelir. */
 export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX.Element {
-  const { t } = useTranslation('play')
+  const { t, i18n } = useTranslation('play')
+  const { t: tc } = useTranslation('common')
   const session = state.session
   const status = session?.status ?? null
   const total = findOwnRow(state)?.total
@@ -86,6 +91,9 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
   // Eşitlik turunda eşit kümede olmayan grup izler (PC §4.7); sunucu zaten cevabı reddeder.
   const tie = state.tie
   const watching = tie !== undefined && !tie.team_ids.includes(state.team.id)
+
+  const voteOnly = isVoteOnly(state)
+  const card = status === 'finished' && !voteOnly ? playCard(tc, currentLanguage(i18n), state) : null
 
   let body: JSX.Element
   if (session === null || status === null) {
@@ -106,7 +114,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
         <WaitingMark state={state} />
       </Message>
     )
-  } else if (status === 'slide_shown') {
+  } else if (status === 'slide_shown' || (status === 'stage_results' && voteOnly)) {
     body = (
       <Message title={t('waiting.slide')}>
         <WaitingMark state={state} />
@@ -130,12 +138,20 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
         <StandingsList state={state} />
       </>
     )
+  } else if (status === 'finished' && voteOnly) {
+    body = (
+      <Message title={t('stage.competition_finished')}>
+        <LeaveButton />
+      </Message>
+    )
   } else if (status === 'finished') {
     body = (
       <>
         <Message title={isFinalStage ? t('stage.competition_finished') : t('stage.finished_title')} />
         <RankCard state={state} />
         <StandingsList state={state} />
+        {state.summary !== undefined && <TeamSummary state={state} summary={state.summary} />}
+        {card !== null && <ShareCardButton spec={card} theme={state.theme} />}
         {isFinalStage && <LeaveButton />}
       </>
     )
@@ -155,7 +171,8 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
   } else if (QUESTION_STATUSES.has(status) && state.question !== undefined) {
     body = (
       <QuestionPanel
-        key={state.question.sq_id}
+        // Oylamada sonuç gösterilince panel yenilenir: yeniden oylamada bu cihazın eski oyu kalmaz.
+        key={state.question.versus === undefined ? state.question.sq_id : `${state.question.versus.match_id}:${String(status === 'revealed')}`}
         state={state}
         question={state.question}
         status={status}

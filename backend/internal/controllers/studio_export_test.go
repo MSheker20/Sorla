@@ -211,6 +211,41 @@ func trimRows(rows [][]string) [][]string {
 	return rows
 }
 
+func TestGameSummaryHTTP(t *testing.T) {
+	f := newExportFixture(t)
+	path := "/games/" + f.game + "/summary"
+	assert.Nil(t, data(t, f.do(http.MethodGet, path, nil), http.StatusOK)["summary"], "son etap bitmeden özet yok")
+
+	// Fikstür geçmiş tarihlidir; gruplar sorulardan önce katılmış olmalı.
+	require.NoError(t, testDB.Model(&models.StageTeam{}).Where("stage_id = ?", f.stage).
+		Update("created_at", time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)).Error)
+	require.NoError(t, testDB.Model(&models.StageTeam{}).Where("stage_id = ? AND status = 'withdrawn'", f.stage).
+		Update("withdrawn_at", time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)).Error)
+	require.NoError(t, testDB.Model(&models.GameStage{}).Where("id = ?", f.stage).Update("status", models.StageCompleted).Error)
+	sum := data(t, f.do(http.MethodGet, path, nil), http.StatusOK)["summary"].(obj)
+	assert.Equal(t, 3.0, sum["team_count"])
+	assert.Equal(t, 2.0, sum["correct"])
+	assert.Equal(t, 6.0, sum["possible"])
+	hard := sum["hardest"].(obj)
+	assert.Equal(t, 2.0, hard["ordinal"])
+	assert.Equal(t, "A", hard["correct_letters"])
+	assert.Nil(t, hard["top_wrong"], "iptal edilen cevap sayılmaz")
+	assert.Equal(t, obj{"option": "B", "count": 1.0}, sum["easiest"].(obj)["top_wrong"])
+	assert.Equal(t, obj{"team_id": f.teamIDs[0].String(), "avg_ms": 1500.0}, sum["fastest"])
+	assert.Equal(t, obj{"team_ids": []any{f.teamIDs[0].String()}, "length": 2.0}, sum["streak"])
+	teams := sum["teams"].([]any)
+	require.Len(t, teams, 4)
+	assert.Equal(t, true, teams[0].(obj)["knew_hardest"])
+	assert.Equal(t, 2.0, teams[0].(obj)["questions"])
+	assert.Nil(t, teams[3].(obj)["rank"])
+	assert.NotEmpty(t, teams[0].(obj)["color"])
+	assert.NotEmpty(t, teams[0].(obj)["shape"])
+	full := data(t, f.do(http.MethodGet, path, nil), http.StatusOK)
+	assert.NotEmpty(t, full["title"])
+	assert.Contains(t, full, "theme")
+	errCode(t, f.do(http.MethodGet, "/games/"+uuid.NewString()+"/summary", nil), http.StatusNotFound, "not_found")
+}
+
 func TestExportEmptyGameAndUnknownIDs(t *testing.T) {
 	s := newStudioEnv(t)
 	quiz := s.newQuiz(nil)

@@ -38,11 +38,13 @@ function Stage({ quiz, values, lang, ordinal, total, revealed }: Props & { revea
   const themes = useQuery({ queryKey: studioKeys.themes(), queryFn: listThemes, retry: false })
   // shortcut: yalnız yüklenmiş medya sayfalarındaki görsel çözülür (MediaPicker ile aynı); eski sayfadaki görsel önizlemede görünmez.
   const media = useMediaPages('image')
-  const asset = values.imageAssetId === null ? undefined : media.data?.pages.flatMap((p) => p.items).find((a) => a.id === values.imageAssetId)
-  const imageUrl = asset === undefined ? null : safeAssetUrl(asset.url)
+  const mediaUrl = (id: string | null): string | null => {
+    const asset = id === null ? undefined : media.data?.pages.flatMap((p) => p.items).find((a) => a.id === id)
+    return asset === undefined ? null : safeAssetUrl(asset.url)
+  }
   const studioTheme = themes.data?.find((th) => th.id === quiz.theme_id)
   const theme = useMemo(() => (studioTheme === undefined ? undefined : previewTheme(themeValues(studioTheme))), [studioTheme])
-  const state = previewState({ values, lang, defaultLocale: quiz.default_locale, ordinal, total, imageUrl, revealed, theme })
+  const state = previewState({ values, lang, defaultLocale: quiz.default_locale, ordinal, total, imageUrl: mediaUrl(values.imageAssetId), mediaUrl, revealed, theme })
 
   useEffect(() => {
     const el = box.current
@@ -103,7 +105,7 @@ export function QuestionLivePreview(props: Props): JSX.Element {
             setRevealed((v) => !v)
           }}
         >
-          {t('question.preview_reveal')}
+          {t(props.values.type === 'versus' ? 'versus.preview_match' : 'question.preview_reveal')}
         </button>
       </div>
     </section>

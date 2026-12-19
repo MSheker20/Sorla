@@ -39,7 +39,7 @@ func TestPlayDTOCarriesNoQuestionContent(t *testing.T) {
 			}
 		}
 	}
-	for _, tp := range []reflect.Type{reflect.TypeOf(PlayQuestion{}), reflect.TypeOf(PlayOption{})} {
+	for _, tp := range []reflect.Type{reflect.TypeOf(PlayQuestion{}), reflect.TypeOf(PlayOption{}), reflect.TypeOf(PlaySummary{})} {
 		walk(tp.Name(), tp)
 	}
 	// PlayState'te question alanı yalnız PlayQuestion tipinde olmalı.

@@ -52,9 +52,10 @@ func registerPlay(api *gin.RouterGroup, reg *registrar, d Deps, st *stateBuilder
 	auth := g.Group("", middleware.NoStore(), middleware.RequirePlayer(d.Access))
 	reg.add(auth, http.MethodGet, "/state", AuthPlayer,
 		middleware.RateLimit(d.Limiter, middleware.ByPrincipal("state"), 20, 20), p.state)
-	reg.add(auth, http.MethodPost, "/answers", AuthPlayer,
-		middleware.RateLimit(d.Limiter, middleware.ByPrincipal("ans-s"), 5, 5),
-		middleware.RateLimit(d.Limiter, middleware.ByPrincipal("ans-m"), 1, 60), p.answer)
+	perSecond := middleware.RateLimit(d.Limiter, middleware.ByPrincipal("ans-s"), 5, 5)
+	perMinute := middleware.RateLimit(d.Limiter, middleware.ByPrincipal("ans-m"), 1, 60)
+	reg.add(auth, http.MethodPost, "/answers", AuthPlayer, perSecond, perMinute, p.answer)
+	reg.add(auth, http.MethodPost, "/vote", AuthPlayer, perSecond, perMinute, p.vote)
 	reg.add(auth, http.MethodDelete, "/session", AuthPlayer, p.leave)
 }
 
@@ -270,6 +271,45 @@ func (p *playController) answer(c *gin.Context) {
 		status = http.StatusOK
 	}
 	Respond(c, status, dto.PlayAnswerResponse{OptionID: res.Answer.OptionID, Value: res.Answer.NumericValue, AcceptedAt: res.Answer.AcceptedAt})
+}
+
+type voteBody struct {
+	MatchID   uuid.UUID `json:"match_id"`
+	EntryID   uuid.UUID `json:"entry_id"`
+	RequestID string    `json:"request_id"`
+}
+
+// vote POST /play/vote: "O mu bu mu" oyu; grup kimlikten türetilir.
+func (p *playController) vote(c *gin.Context) {
+	var body voteBody
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	if body.MatchID == uuid.Nil || body.EntryID == uuid.Nil {
+		invalid(c)
+		return
+	}
+	rid, ok := parseRequestID(c, body.RequestID)
+	if !ok {
+		return
+	}
+	pr := middleware.PlayerFrom(c)
+	s, err := p.d.Game.OpenSession(c.Request.Context(), pr.GameID)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	if s == nil {
+		RespondError(c, http.StatusConflict, "match_not_current")
+		return
+	}
+	res, err := p.d.Game.SubmitVote(c.Request.Context(), services.VoteRequest{SessionID: s.ID, TeamID: pr.TeamID,
+		MatchID: body.MatchID, EntryID: body.EntryID, RequestID: rid, Source: models.SourcePlayer})
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, answerStatus(res.Replayed), dto.PlayVoteResponse{EntryID: res.Vote.EntryID, AcceptedAt: res.Vote.AcceptedAt})
 }
 
 // leave DELETE /play/session: cihazı iptal eder.

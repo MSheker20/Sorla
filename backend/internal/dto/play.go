@@ -61,6 +61,7 @@ type PlayQuestion struct {
 	// CorrectOptionIDs tüm doğru şıklar; yalnızca revealed.
 	CorrectOptionIDs []uuid.UUID `json:"correct_option_ids,omitempty"`
 	CorrectValue     *float64    `json:"correct_value,omitempty"`
+	Versus           *PlayVersus `json:"versus,omitempty"`
 }
 
 // PlayAnswer grubun kendi cevabı; Correct yalnızca revealed iken dolar.
@@ -101,8 +102,30 @@ type PlayState struct {
 	MyDelta          *int          `json:"my_delta,omitempty"`
 	Scoreboard       []ScoreRow    `json:"scoreboard"`
 	Tie              *Tie          `json:"tie,omitempty"`
+	Summary          *PlaySummary  `json:"summary,omitempty"`
 	AvailableLocales []string      `json:"available_locales"`
 	Theme            *Theme        `json:"theme,omitempty"`
+}
+
+// PlaySummary oyun bitince isteyen grubun kendi bulguları (PC §5.1). Soru yalnız sıra numarasıyla
+// anılır; en hızlı grup ve en uzun seri display'deki sürprizi bozmasın diye verilmez.
+type PlaySummary struct {
+	Rank          *int       `json:"rank"` // oyunun genel sırası; çekilmiş grupta null
+	TeamCount     int        `json:"team_count"`
+	Total         int        `json:"total"` // elenen grup sıralamada yoktur; puanı buradan gelir
+	Correct       int        `json:"correct"`
+	Questions     int        `json:"questions"`
+	AvgMS         *int       `json:"avg_ms"`
+	LongestStreak int        `json:"longest_streak"`
+	FinishedAt    *time.Time `json:"finished_at"`
+	// Hardest yalnız grup en zor soruyu bildiyse dolar.
+	Hardest *PlayHardest `json:"hardest"`
+}
+
+// PlayHardest en zor sorunun sırası ve onu bilen grup sayısı.
+type PlayHardest struct {
+	Ordinal int `json:"ordinal"`
+	Correct int `json:"correct"`
 }
 
 // PlayInput PlayState üretimi için servis çıktılarıdır.
@@ -147,6 +170,13 @@ func NewPlayState(in PlayInput) *PlayState {
 	}
 	st.Tie = newTie(v.Tie)
 
+	if o := v.OwnSummary; o != nil {
+		st.Summary = &PlaySummary{Rank: o.Rank, TeamCount: o.TeamCount, Total: o.Total, FinishedAt: o.FinishedAt, Correct: o.Correct, Questions: o.Questions, AvgMS: o.AvgMS, LongestStreak: o.LongestStreak}
+		if o.KnewHardest {
+			st.Summary.Hardest = &PlayHardest{Ordinal: o.HardestOrdinal, Correct: o.HardestCorrect}
+		}
+	}
+
 	teams := map[uuid.UUID]services.TeamInfo{}
 	for _, t := range in.Dir.Teams {
 		teams[t.ID] = t
@@ -188,6 +218,7 @@ func NewPlayState(in PlayInput) *PlayState {
 		pq.CorrectValue = q.Reveal.CorrectValue
 		pq.CorrectOptionIDs = q.Reveal.CorrectOptionIDs
 	}
+	pq.Versus = newPlayVersus(q.Versus, v.Status == models.StatusRevealed)
 	st.Question = pq
 	return st
 }

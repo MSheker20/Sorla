@@ -6,6 +6,101 @@
 
 ---
 
+## 2026-12-19 — "O mu bu mu": etap sonucunda şampiyon
+
+**Yapılanlar:** yalnız oylamadan oluşan oyunda `stage_results` ekranı 0 puanlı tablo yerine şampiyonu gösterir; display `champion` alanını son etabın `stage_results`'ında da alır. Telefonda sıra yerine "Ekrana bakın" yazar, 0 puanlı sıra ekran okuyucuya da okunmaz.
+**Kararlar:** play şampiyonu almaz (K5); telefon, son etapta bütün puanlar 0 ise sırayı gizler.
+
+## 2026-12-19 — "O mu bu mu", 10. parça: sonuçlar ve tam akış testi
+
+**Yapılanlar:** Excel'de "Oylamalar" sayfası (yalnız oynandıysa), oyun özetinde "O mu bu mu kazananı" (`versus_winners`), oylamaların soru istatistiğinden ve ilk üç sayfadan çıkarılması, sürüm notu (oyun özetiyle birlikte 2026.12.8), `e2e/versus.spec.ts`.
+**Kararlar:** "Cevaplar" sayfasında sütun adı sorunun gerçek sırasıdır (araya oylama girerse S1, S3). Yalnız oylamadan oluşan oyunda telefonda sıra/özet, stüdyoda grup tablosu ve sonuç kartları gösterilmez.
+**Doğrulama:** `go test ./...`, Vitest, bütün e2e paketi (axe dahil).
+
+## 2026-12-19 — "O mu bu mu", 9. parça: telefon
+
+**Yapılanlar:** `QuestionPanel` oylamada iki büyük düğme, kilitli oy, taraf sonucu ve beraberlik gösterir; `useAnswerSubmit` oyu da aynı tekrar kurallarıyla (tek istek, aynı `request_id`) gönderir; ekran okuyucu duyuruları.
+**Kararlar:** yeniden oylamada eşleşme kimliği aynı kalır; cihazdaki eski oy, sonuç ekranında ya da sunucu saatine göre oydan sonra "oyun yok" yanıtı gelince bırakılır (arada uyuyan telefon kilitli kalmaz).
+**Doğrulama:** Vitest; gerçek oyunda 390×844 ve 360×640, axe.
+
+## 2026-12-19 — "O mu bu mu", 8. parça: host
+
+**Yapılanlar:** tek birincil düğme akışı, beraberlik paneli, canlı sayım (`VersusPane`), `useAnswerWriter` üzerinden A/B oy girişi, ekran okuyucuya kazanan/beraberlik duyurusu, bitişte şampiyon. Etap özetindeki soru başına doğru oranı oylamayı saymaz.
+**Kararlar:** "Kazananı göster" süre akarken de birincildir, ayrı kilitleme adımı yoktur. Yerel seçimler eşleşme + oylama turuna bağlıdır; yeniden oylamada eskisi taşınmaz. Verilen oyu düzeltme ucu yok; tek yol yeniden oylatmaktır.
+**Doğrulama:** Vitest; gerçek oyunda 1366×768 ve 390 px, axe.
+
+## 2026-12-19 — "O mu bu mu", 7. parça: projeksiyon
+
+**Yapılanlar:** `VersusStage` (tablo, eşleşme, sonuç, şampiyon), oylama oyununda finalde podyum yerine şampiyon, sesler ve ekran okuyucu duyuruları. Stüdyo önizlemesi aynı bileşenle tabloyu ve ilk eşleşmeyi gösterir. Ad satırı ve yanıt şeridi `TeamRows.tsx`'e taşındı.
+**Kararlar:** bir turda 4'ten çok eşleşme varsa yalnız o tur + küçük tablo çizilir (9–16 girişin ilk turu), sonraki turlarda tam tablo. Şampiyon, final sonuçlandığı anda açılır. Beraberlikte ses çalmaz; karar gelince çalar.
+**Doğrulama:** Vitest; gerçek oyunda 5 ve 16 giriş, 1366×768: kırpılma ve axe ihlali yok; mevcut e2e paketi.
+
+## 2026-12-19 — "O mu bu mu", 6. parça: stüdyo
+
+**Yapılanlar:** soru tipi seçicide "O mu bu mu"; `VersusFields` giriş listesi (sürükle ya da ↑/↓, görsel, 16'da kapanır), karıştırma ve canlı sayım ayarları, "8 giriş · 7 eşleşme · 3 tur · yaklaşık 2,5 dk" satırı. Puan, medya, pasaj ve açıklama bu tipte gizlidir.
+**Kararlar:** liste 8 boş satırla açılır; tamamen boş satırlar kaydedilmez ve sayılmaz.
+**Doğrulama:** typecheck, lint, Vitest 654 yeşil; gerçek tarayıcıda 1440 ve 390 px görünüm, sürükle-bırak, axe ihlalsiz.
+
+## 2026-12-19 — "O mu bu mu", 5. parça: ekran yanıtları ve sızıntı testleri
+
+**Yapılanlar:** display, host ve play durum yanıtlarına oylama eklendi. Geçerli eşleşmenin iki girişi `question.options`'ta, oylar mevcut `option_id` / `option_counts` / `my_answer` alanlarında taşınır; `question.versus` yalnız tabloyu (telefonda yalnız eşleşme kimliği ve kazanan taraf) taşır. Yalnız oylamadan oluşan oyun bitince `champion`.
+**Kararlar:** canlı sayım kapısı servistedir (`live_tally` ve durum). Yeniden oylamada süre halkası 10 sn üzerinden hesaplanır.
+**Doğrulama:** `TestLeakVersus` (L10) oylamanın her anını izin listesiyle birebir karşılaştırır; canlı sayım açık ve kapalı ayrı koşulur.
+
+## 2026-12-19 — "O mu bu mu", 4. parça: oyun akışı ve oy uçları
+
+**Yapılanlar:** `show_question`, `start_timer`, `close`, `reopen`, `reveal`, `skip` ve süre dolması versus'ta geçerli eşleşmeye yazar (`setWindow` tek yerde); yeni eylemler `next_match` ve `resolve_tie`; `POST /play/vote` ve `POST /host/game/:sid/votes`. Yalnız oylamadan oluşan etap bitirilebilir; puan olayı yazılmaz.
+**Kararlar:** oy kabulü cevapla aynı kilidi kullanır (oturum FOR SHARE, `received_at` transaction'dan önce). Kura ve karıştırma `crypto/rand` iledir. Çekilen grubun oyu sayılmaz.
+**Doğrulama:** iki kumandanın aynı anda "Sonraki eşleşme" ve iki ayrı beraberlik kararı, aynı grubun eşzamanlı üç oyu, kazananı gösterme ve süre dolması ile yarışan oylar `-race` ile tekrarlı çalıştırıldı.
+
+## 2026-12-19 — "O mu bu mu", 3. parça: eleme tablosu
+
+**Yapılanlar:** `services/versus.go` içinde veritabanına dokunmayan üç fonksiyon: tabloyu kurma, kazananı sonraki tura taşıma, sıradaki eşleşmeyi bulma. 2–16 arası 11 farklı giriş sayısı baştan sona oynatılarak sınanır.
+
+## 2026-12-19 — "O mu bu mu", 2. parça: veri modeli ve stüdyo API'si
+
+**Yapılanlar:** migration 0016, `versus` tipi ve giriş doğrulaması, soru uçlarında `entries`/`shuffle_entries`/`live_tally`, oyun açılışında yeni kimlikli kopya ve karıştırma (`crypto/rand`), eşitlik havuzundan dışlama, quiz yedeğinde girişler ve görselleri, medya kullanım sayımı, Excel içe aktarmada `versus_not_importable`.
+**Düzeltme:** değer tahmini sorusu çoğaltılamıyordu (`correct_value` kopyalanmadığı için DB kısıtına takılıyordu); kopya artık satırın tamamını alır.
+**Karar:** yedek sürümü 3 kaldı; yeni alanlar isteğe bağlıdır, eski yedekler açılır.
+
+## 2026-12-19 — "O mu bu mu", 1. parça: şartname
+
+**Kararlar (kullanıcı, plan dokümanı):** S43–S49: puansız mola turu, oyu gruplar verir, 2–16 giriş ve tek eleme tablosu, beraberlikte kura/yeniden oylat/ben seçerim, canlı sayım projeksiyonda varsayılan kapalı, telefona giriş adı gitmez, ayrı oyun türü yok.
+**Planda yazmayan seçimler:** oylama yarıdayken `revealed`'dan başka soruya ya da skora geçilemez, yol `skip`'tir (aksi hâlde yarım tablo sahipsiz kalırdı); atlanan oylama yeniden gösterilirse kaldığı yerden sürer; beraberlik ayrı alan değil, kapalı ve kazanansız eşleşmeden türetilir; canlı sayım ayarı için `live_tally` alanı eklendi; oylama sorusunda görsel, ses, video, pasaj ve açıklama yoktur; host'un yazdığı oyu düzelten uç yoktur.
+
+## 2026-12-19 — Oyun özeti, 5. parça: yayın öncesi doğrulama (2026.12.8)
+
+**Yapılanlar:** üretim derlemesi `nginx.conf.template`'teki CSP ile sunulup oyun sonu akışı WebKit (iPhone 15 profili) ve Chromium'da (Pixel 7 profili) denendi: kart çiziliyor, paylaşma çağrısı doğru PNG ile ve dokunma izni geçerliyken yapılıyor, konsolda hata yok. 100 gruplu ve milyonluk puanlı kartlar taşmıyor.
+**Düzeltme:** `@fontsource/fredoka` dosyalarında ğ, ş, İ, Ş, Ğ yok (ölçülerek doğrulandı); 2026.12.7'deki CSP düzeltmesi bunu çözmemişti. `index.css`'te bu harfler artık `Fredoka Ek` ailesiyle Nunito'dan, gözle aynı duracak kalınlıkta (590/950) gelir.
+**Denenmedi:** gerçek paylaşma menüsü (Web Share HTTPS ister, yerel ağ adresinde çalışmaz; yayından sonra iPhone ve Android'de bakılacak), projeksiyon, Firefox (test tarayıcısı bu ortamda açılmadı).
+
+## 2026-12-19 — Oyun özeti, 4. parça: sonuç kartı (2026.12.8)
+
+**Yapılanlar:** `features/share`: kart içeriği (`cardSpec`), metin sığdırma (`fitText`), tuval çizimi (`renderCard`), paylaş ya da indir (`shareCard`). Telefonda "Kartı paylaş", stüdyoda oyun ve grup kartı indirme. `/games/:id/summary` yanıtına ad, tema ve grup pulu; play özetine toplam puan ve bitiş zamanı eklendi.
+**Planda yazmayan seçimler:** telefonda kart düğmeye basılmadan çizilir (Safari paylaşma menüsünü yalnız dokunuşun hemen ardından açar); ilk üçe eşitlikle üçten çok grup girerse kart üçünü gösterir, kalanını sayıyla yazar. Grup logosu kartta yoktur, pul vardır.
+**Doğrulama:** Go testleri `-race` ile, Vitest, Playwright; gerçek oyundan açık ve koyu temada, Türkçe ve çok uzun adlarla kart görüntüleri.
+**Açık konular:** gerçek iPhone ve Android'de paylaşma menüsü (5. parça).
+
+## 2026-12-19 — Oyun özeti, 3. parça: canlı ekranlar (2026.12.8)
+
+**Kararlar (kullanıcı):** merak payı (önce ödülün adı, sonra sonuç), "Şimşek" ve "Durdurulamayanlar" adları, en çok seçilen yanlış şık ayrı bir an. Utandıran bulgu yok; podyumdan önce özet yok.
+**Yapılanlar:** migration 0015 (`game_sessions.final_view`), host eylemi `set_final_view`, özetin Host/Display/Play durumundaki payı (PC §5.1), display bulgu ekranları (`FinalFinding`), host özeti (`FinalPanel`, mevcut kumanda çubuğuyla), telefonda `TeamSummary`.
+**Planda yazmayan seçimler:** yanlış şık anı ayrı görünüm değil, en zor soru ekranının son adımıdır; telefona ödül sahipleri gönderilmez (sürpriz bozulmasın); oyun bitince host durumu `session: null` yerine biten son oturumu döner. Özet oturumun `rev`'iyle bellekte tutulur: her görünüm değişiminde bir kez hesaplanır.
+**Doğrulama:** Go testleri `-race` ile, Vitest, Playwright; 1080p'de altı uzun şıkta kırpılma yok. Yük testi 100 grupla (yerel): cevap p95 89 ms; oyun sonunda herkesin durumu çekmesi en çok 152 ms. `test/load` artık oyunu bitirip özeti de açar.
+**Açık konular:** 5. parça (yayın denemesi).
+
+## 2026-12-19 — Oyun özeti, 2. parça: stüdyo (2026.12.8)
+
+**Yapılanlar:** oyun geçmişinde bitmiş oyunun sonuç tablosunun üstünde "Özet" (`GameSummaryPanel`): oyun bulguları ve grup grup tablo. Herkesin bildiği soru "en zor" diye, 1 uzunluğundaki seri de "en uzun seri" diye gösterilmez. Etap başlıkları 0'dan değil 1'den numaralanır (eski hata).
+**Doğrulama:** Playwright ile iki etaplı gerçek oyun; masaüstü, 390 px ve İngilizce ekran görüntüleri.
+
+## 2026-12-19 — Oyun özeti, 1. parça: hesap ve uç
+
+**Kararlar (plan, varsayılanlarla):** özet bütün etapları kapsar; telefona yalnız soru numarası gidecek; sonuç kartı yalnız PNG; display özeti host düğmesiyle açılacak.
+**Yapılanlar:** `services/summary.go` ve `GET /games/:id/summary` (PC §8.12). Soru istatistiği `writeAnalysis`'ten buraya taşındı, Excel de bunu kullanır; Excel'in saydığı cevaplar ve çıktısı değişmedi.
+**Planda yazmayan seçimler:** geç katılan grup önceki soruların paydasına girmez; yarışmada genel sıra kalınan etaba göredir; en uzun seride eşit grupların hepsi döner; çekilen grup en hızlı/en uzun seri olmaz.
+**Açık konular:** 3–5. parçalar (canlı ekranlar, sonuç kartı, yayın). Sürüm 2026.12.8 olur (2026.12.7 kullanıldı).
+
 ## 2026-12-19 — Küçük kontroller: büyük yedek, Excel, Firefox (2026.12.7)
 
 **Yapılanlar:** iki hata düzeltildi. (1) nginx gövde sınırını aşan yükleme HTML 413 döndürüyordu ve arayüz "beklenmeyen hata" yazıyordu; `fallbackCode` artık `body_too_large` verir. (2) Vite 4 KB'tan küçük Fredoka `latin-ext` dosyalarını CSS'e gömüyor, CSP `font-src 'self'` de bunları engelliyordu: ğ, ş, ı, İ yedek yazı tipiyle çiziliyordu. `assetsInlineLimit` woff2'yi dosya olarak bırakır; CSP gevşetilmedi.

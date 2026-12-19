@@ -28,6 +28,7 @@ import {
   QUESTION_TYPES,
   questionValues,
   validateQuestion,
+  VOTE_TIME_MAX,
   withType,
   type Errors,
   type QuestionFormValues,
@@ -43,6 +44,7 @@ import { createQuestion, invalidateContent, listThemes, studioKeys, updateQuesti
 import { ANSWER_MODES, runeCount } from './studioLogic'
 import { btnSecondary, errorCls, helpCls, inputCls, labelCls } from './ui'
 import { previewTheme, themeValues } from './themeLogic'
+import { VersusFields } from './VersusFields'
 import { VideoFields } from './VideoFields'
 
 const AUTOSAVE_MS = 800
@@ -228,13 +230,16 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
 
   const has = (prefix: string): boolean => Object.keys(shown).some((k) => k.startsWith(prefix))
   const hasMedia = values.imageAssetId !== null || values.audioAssetId !== null || hasVideo
-  const chipList: [Panel, string, boolean][] = [
+  const versus = values.type === 'versus'
+  const allChips: [Panel, string, boolean][] = [
     ['type', t(`question.types.${values.type}`), false],
     ['time', t('question.chip_time', { n: values.timeLimit }), shown.time !== undefined],
     ['points', t('question.chip_points', { n: values.points }), shown.points !== undefined],
     ['media', `${t('question.chip_media')}${hasMedia ? ' ●' : ''}`, has('video')],
     ['more', t('question.chip_more'), has('explanation') || has('passage')],
   ]
+  // Oylama puansızdır ve soru medyası almaz.
+  const chipList = versus ? allChips.filter(([id]) => id !== 'points' && id !== 'media') : allChips
 
   return (
     <div
@@ -248,7 +253,7 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
           void run()
         } else if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && letterCode(e) >= 0) {
           const opt = values.options[letterCode(e)]
-          if (opt !== undefined) {
+          if (opt !== undefined && values.type !== 'versus') {
             e.preventDefault()
             patch({ correctKeys: toggleKey(values.correctKeys, opt.key) })
           }
@@ -371,7 +376,7 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
               {panel === 'time' && (
                 <div className="flex flex-col gap-2">
                   <label htmlFor={`${uid}-time`} className={labelCls}>
-                    {t('question.time_limit')}
+                    {t(versus ? 'versus.time_limit' : 'question.time_limit')}
                   </label>
                   <input
                     id={`${uid}-time`}
@@ -385,7 +390,7 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
                       patch({ timeLimit: e.target.value })
                     }}
                   />
-                  {numberMsg('time', TIME_MIN, TIME_MAX)}
+                  {numberMsg('time', TIME_MIN, versus ? VOTE_TIME_MAX : TIME_MAX)}
                 </div>
               )}
               {panel === 'points' && (
@@ -489,6 +494,8 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
                       ))}
                     </select>
                   </div>
+                  {!versus && (
+                  <>
                   <LocalizedFields
                     labelKey="question.explanation_in"
                     locales={locales}
@@ -524,6 +531,8 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
                       rows={4}
                     />
                   </details>
+                  </>
+                  )}
                 </>
               )}
             </div>
@@ -608,7 +617,9 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
           </div>
         </div>
 
-        {values.type === 'numeric' ? (
+        {versus ? (
+          <VersusFields values={values} lang={lang} defaultLocale={def} errors={shown} onChange={patch} />
+        ) : values.type === 'numeric' ? (
           <div className="flex flex-col gap-2">
             <label htmlFor={`${uid}-value`} className={labelCls}>
               {t('question.correct_value')}

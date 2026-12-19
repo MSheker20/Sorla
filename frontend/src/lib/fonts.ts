@@ -3,7 +3,7 @@ export const PRESET_FONTS = {
   nunito: "'Nunito Variable', system-ui, sans-serif",
   lexend: "'Lexend Variable', system-ui, sans-serif",
   lora: "'Lora Variable', Georgia, serif",
-  fredoka: "'Fredoka', system-ui, sans-serif",
+  fredoka: "'Fredoka', 'Fredoka Ek', system-ui, sans-serif",
 } as const
 
 export type PresetFont = keyof typeof PRESET_FONTS

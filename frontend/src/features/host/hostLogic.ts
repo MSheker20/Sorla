@@ -1,5 +1,6 @@
 import { hostContentLocales } from '@/lib/contentLocale'
-import type { HostOption, HostQuestion, HostState, HostTeam, LocalizedText, QuestionKind, StageTeam, Text } from '@/api/types'
+import { currentMatch, isFinalMatch } from '@/lib/versus'
+import type { FinalView, HostOption, HostQuestion, HostState, HostTeam, LocalizedText, QuestionKind, StageTeam, Text, VersusMatch } from '@/api/types'
 
 /** Host'un tetikleyebildiği durum geçişleri (PC §4.3). Parametreli yardımcı eylemler (add_time vb.) ayrıdır. */
 export type ControlId =
@@ -18,11 +19,29 @@ export type ControlId =
   | 'reopen'
   | 'abort'
   | 'start_tiebreak'
+  | 'set_final_view'
+  | 'resolve_tie'
+  | 'next_match'
 
 export interface ControlSpec {
   id: ControlId
   /** Durum makinesinin önerdiği sonraki geçiş (DESIGN §5.2: her an tek birincil). */
   primary: boolean
+}
+
+/** "O mu bu mu": oylanan eşleşme, beraberlik ve final bilgisi; başka soruda null. */
+export function versusOf(state: HostState): { match: VersusMatch; final: boolean; tie: boolean } | null {
+  const versus = state.session?.status === 'lobby' ? undefined : state.question?.versus
+  const match = versus === undefined ? undefined : currentMatch(versus)
+  if (versus === undefined || match === undefined) return null
+  return { match, final: isFinalMatch(match, versus.matches), tie: state.session?.status === 'revealed' && match.winner_entry_id === null }
+}
+
+/** Cevapların ait olduğu birim: oylamada eşleşmenin o oylaması, diğerlerinde soru. Değişince yereldeki seçimler geçersizdir. */
+export function answerScope(question: HostQuestion | undefined): string | undefined {
+  const versus = question?.versus
+  if (versus === undefined) return question?.sq_id
+  return `${versus.match_id}:${currentMatch(versus)?.revote_used === true ? '2' : '1'}`
 }
 
 /** `HostState` izinli eylem listesi vermez; liste PC §4.3 geçiş tablosundan türetilir. */
@@ -34,6 +53,18 @@ export function availableControls(state: HostState): ControlSpec[] {
   // Sıradaki ara slayt varsa "İleri" önce onu açar; "Soruyu göster" slaytı atlar.
   const hasSlide = state.next_slide !== undefined
   const slide = hasSlide ? [c('show_slide', true)] : []
+  const versus = versusOf(state)
+  if (versus !== null) {
+    // Kilitleme ara adımı önerilmez: birincil düğme oylamadan doğrudan kazanana geçer.
+    if (session.status === 'answering') return [c('reveal', true), c('close'), c('pause'), c('skip'), c('abort')]
+    if (session.status === 'revealed') {
+      if (versus.tie) return [c('resolve_tie', true), c('skip'), c('abort')]
+      if (!versus.final) return [c('next_match', true), c('skip'), c('abort')]
+      // Oylama puansızdır: puan tablosu birincil adım değildir.
+      const rest = [c('show_scoreboard'), c('end_stage', !hasSlide && !hasNext), c('abort')]
+      return [...slide, ...(hasNext ? [c('show_question', !hasSlide)] : []), ...rest]
+    }
+  }
   switch (session.status) {
     case 'lobby':
       return hasSlide ? [...slide, c('show_question'), c('abort')] : [c('show_question', true), c('abort')]
@@ -70,9 +101,17 @@ export function availableControls(state: HostState): ControlSpec[] {
         ? [c('start_tiebreak', true), c('finalize'), ...reopen, c('abort')]
         : [c('finalize', true), ...reopen, c('abort')]
     }
+    case 'finished':
+      return (state.summary?.views.length ?? 0) > 0 ? [c('set_final_view', true)] : []
     default:
       return []
   }
+}
+
+/** Oyun bitince sıradaki display görünümü: podyum → bulgular → yine podyum. */
+export function nextFinalView(state: HostState): FinalView {
+  const order: FinalView[] = ['podium', ...(state.summary?.views ?? [])]
+  return order[order.indexOf(state.session?.final_view ?? 'podium') + 1] ?? 'podium'
 }
 
 /** Geçerli soru eşitlik turu sorusu mu (PC §3.12). */
@@ -151,7 +190,7 @@ export function canSetLocale(status: string): boolean {
 export function canCorrectQuestion(state: HostState): boolean {
   const s = state.session
   const q = state.question
-  if (s === null || q === undefined) return false
+  if (s === null || q === undefined || q.type === 'versus') return false
   return ['revealed', 'scoreboard', 'stage_results'].includes(s.status) && q.status === 'revealed'
 }
 
@@ -302,7 +341,7 @@ export function nextStageTeamIds(rows: StageTeam[], gameTeamIds: readonly string
   return [...keep, ...gameTeamIds.filter((id) => checked.has(id) && !known.has(id))]
 }
 
-const STATE_KEYS = ['lobby', 'question_shown', 'slide_shown', 'answering', 'paused', 'locked', 'revealed', 'scoreboard', 'stage_results'] as const
+const STATE_KEYS = ['lobby', 'question_shown', 'slide_shown', 'answering', 'paused', 'locked', 'revealed', 'scoreboard', 'stage_results', 'finished'] as const
 export type StateKey = (typeof STATE_KEYS)[number]
 
 /** Durum → `state.*` çeviri anahtarı. */

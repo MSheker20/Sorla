@@ -53,6 +53,7 @@ const (
 	CodeDuplicateNumber = "duplicate_number"
 	CodeUnmatchedNumber = "unmatched_number"
 	CodeUnknownType     = "unknown_question_type"
+	CodeVersusImport    = "versus_not_importable"
 	CodeOptionsNotUsed  = "options_not_used"
 	CodeTrueFalseAnswer = "true_false_answer"
 	CodeNumericAnswer   = "numeric_answer"
@@ -451,6 +452,8 @@ func (ic *importCtx) row(r *repository.Repo, row int, cell func(string) string) 
 	switch in.Type = questionType(cell("type")); in.Type {
 	case "":
 		ic.add(row, "type", CodeUnknownType)
+	case questiontypes.Versus:
+		ic.add(row, "type", CodeVersusImport)
 	case questiontypes.MultipleChoice:
 		in.Options = ic.choices(row, cell)
 	default:
@@ -517,6 +520,11 @@ func questionType(v string) string {
 		if n := squash(v); n == typ || n == squash(labels[0]) || n == squash(labels[1]) {
 			return typ
 		}
+	}
+	// Girişler şablona sığmaz; tür tanınır ki satır "bilinmeyen tür" yerine anlaşılır hata alsın.
+	switch squash(v) {
+	case questiontypes.Versus, "omubumu", "thisorthat":
+		return questiontypes.Versus
 	}
 	return ""
 }

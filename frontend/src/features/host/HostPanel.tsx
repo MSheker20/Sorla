@@ -14,10 +14,12 @@ import { useHostState } from '@/hooks/useLiveState'
 import { errorText } from '@/lib/errorText'
 
 import { useHostAnnouncement } from './announce'
+import { ControlBar } from './ControlBar'
 import { ControllerList } from './Controllers'
 import { DisplayDialog } from './DisplayDialog'
+import { FinalPanel } from './FinalPanel'
 import { getHostGame, hostKeys } from './hostApi'
-import { hasLiveSession, isTerminalStatus, ownsLetterKeys, resolveTitle } from './hostLogic'
+import { hasLiveSession, isTerminalStatus, ownsLetterKeys, resolveTitle, pickText } from './hostLogic'
 import { PairDialog } from './PairDialog'
 import { SessionView } from './SessionView'
 import { StageStart } from './StageStart'
@@ -202,6 +204,20 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
         links={links}
       />
     )
+  } else if (state?.summary !== undefined && session !== null) {
+    const contentLocales = [session.content_locale, ...(session.default_locale === undefined ? [] : [session.default_locale]), ...locales]
+    body = (
+      <>
+        <main id="host-main" tabIndex={-1} className="relative min-h-0 flex-1 overflow-y-auto focus:outline-none">
+          <div className="flex flex-col gap-6 p-5">
+            <FinalPanel state={state} summary={state.summary} locales={contentLocales} />
+            {links}
+          </div>
+          {toast}
+        </main>
+        <ControlBar state={state} receivedAt={live.receivedAt} runner={runner} connected={live.connected} tieSelection={null} tieSlots={null} unsaved={0} />
+      </>
+    )
   } else {
     const last = session !== null && isTerminalStatus(session.status) ? session.status : null
     body = (
@@ -226,7 +242,8 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
   }
 
   let place = ''
-  if (live_ && status === 'lobby') place = t('state.lobby')
+  if (state?.summary !== undefined) place = t('state.finished')
+  else if (live_ && status === 'lobby') place = t('state.lobby')
   else if (live_ && status === 'stage_results') place = t('state.stage_results')
   else if (live_ && state?.question !== undefined) {
     place =
@@ -312,13 +329,17 @@ const STATE_KEYS = ['question_shown', 'answering', 'paused', 'locked', 'revealed
  * tamamını değil (DisplayAnnouncer ile aynı desen).
  */
 function HostAnnouncer({ state, receivedAt }: { state: HostState | undefined; receivedAt: number }): JSX.Element {
-  const { t } = useTranslation('host')
+  const { t, i18n } = useTranslation('host')
   const announced = useHostAnnouncement(state, receivedAt)
   const a = announced.announcement
   let text = ''
   if (a?.kind === 'state') text = t('announce.state', { state: t(`state.${announcedStateKey(a.status)}`) })
   else if (a?.kind === 'remaining') text = t('announce.remaining', { count: a.seconds })
   else if (a?.kind === 'time_up') text = t('announce.time_up')
+  else if (a?.kind === 'versus') {
+    const winner = state?.question?.options.find((o) => o.id === a.outcome)
+    text = winner === undefined ? t('versus.tie_title') : t('versus.announce_winner', { name: pickText(winner.text, [state?.session?.content_locale ?? '', i18n.language]) })
+  }
   return <LiveAnnouncer message={text} nonce={announced.nonce} />
 }
 

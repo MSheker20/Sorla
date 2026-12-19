@@ -93,12 +93,14 @@
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* Fredoka'da ğ, ş, İ, Ş, Ğ yok; bu harfler Nunito'dan gelir. Nunito daha ince durduğundan kalınlıklar kaydırılır:
+   500 isteyen yazı 590'ı, 600 ve üstünü isteyen 950'yi seçer (CSS ağırlık eşleme kuralı). */
 @font-face {
-  font-family: 'Fredoka';
+  font-family: 'Fredoka Ek';
   font-style: normal;
   font-display: block;
-  font-weight: 500;
-  src: url('@fontsource/fredoka/files/fredoka-latin-ext-500-normal.woff2') format('woff2');
+  font-weight: 590;
+  src: url('@fontsource-variable/nunito/files/nunito-latin-ext-wght-normal.woff2') format('woff2');
   unicode-range:
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
     U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
@@ -117,11 +119,11 @@
 }
 
 @font-face {
-  font-family: 'Fredoka';
+  font-family: 'Fredoka Ek';
   font-style: normal;
   font-display: block;
-  font-weight: 700;
-  src: url('@fontsource/fredoka/files/fredoka-latin-ext-700-normal.woff2') format('woff2');
+  font-weight: 950;
+  src: url('@fontsource-variable/nunito/files/nunito-latin-ext-wght-normal.woff2') format('woff2');
   unicode-range:
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
     U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,

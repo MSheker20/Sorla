@@ -1,5 +1,5 @@
 import { parseDecimal } from '@/lib/decimal'
-import type { AnswerMode, ImageLayout, Locale, TextSize, Question, QuestionInput, QuizSlide, QuizTeam, SlideInput, TeamInput, TeamPatchInput } from '@/api/types'
+import type { AnswerMode, ImageLayout, Locale, TextSize, Question, QuestionInput, QuestionKind, QuizSlide, QuizTeam, SlideInput, TeamInput, TeamPatchInput } from '@/api/types'
 import type { QuestionFont } from '@/lib/fonts'
 import { TEAM_SHAPES } from '@/components/team/shapes'
 
@@ -23,6 +23,15 @@ export const TEAM_COLORS: readonly string[] = Array.from({ length: 20 }, (_, i) 
 export const TEAM_FILLS = ['solid', 'ring'] as const
 export const DEFAULT_TIME = 20
 export const DEFAULT_POINTS = 10
+// "O mu bu mu" (PC §3.8b).
+export const MIN_ENTRIES = 2
+export const MAX_ENTRIES = 16
+export const MAX_ENTRY = 80
+export const VOTE_TIME_MAX = 60
+export const DEFAULT_VOTE_TIME = 10
+const DEFAULT_ENTRIES = 8
+/** Bir eşleşmenin yaklaşık süresi: tablo, oylama ve sonuç birlikte. */
+const MATCH_SECONDS = 20
 
 export type FieldCode =
   | 'required'
@@ -30,6 +39,7 @@ export type FieldCode =
   | 'not_integer'
   | 'out_of_range'
   | 'option_count'
+  | 'entry_count'
   | 'correct_required'
   | 'value_required'
   | 'invalid_video_url'
@@ -152,8 +162,15 @@ export interface OptionValues {
   audioAssetId: string | null
 }
 
-export type QuestionType = 'multiple_choice' | 'true_false' | 'numeric'
-export const QUESTION_TYPES: readonly QuestionType[] = ['multiple_choice', 'true_false', 'numeric']
+/** "O mu bu mu" girişi; sunucu listeyi bütün olarak değiştirir, kimlik geri gönderilmez. */
+export interface EntryValues {
+  key: string
+  text: Record<string, string>
+  imageAssetId: string | null
+}
+
+export type QuestionType = QuestionKind
+export const QUESTION_TYPES: readonly QuestionType[] = ['multiple_choice', 'true_false', 'numeric', 'versus']
 
 /** Doğru/yanlış şıklarının sabit metinleri (sunucu da aynısını yazar; questiontypes.TrueFalseLabels). */
 export const TRUE_FALSE_LABELS: readonly Record<string, string>[] = [
@@ -174,6 +191,9 @@ export interface QuestionFormValues {
   correctKeys: string[]
   /** Değer tahmininin doğru sayısı (ham metin; virgül ya da nokta). */
   correctValue: string
+  entries: EntryValues[]
+  shuffleEntries: boolean
+  liveTally: boolean
   audioAssetId: string | null
   imageAssetId: string | null
   imageLayout: ImageLayout
@@ -240,6 +260,21 @@ export function newOption(): OptionValues {
   return { key: `new-${String(optionSeq)}`, text: {}, audioAssetId: null }
 }
 
+export function newEntry(): EntryValues {
+  optionSeq += 1
+  return { key: `new-${String(optionSeq)}`, text: {}, imageAssetId: null }
+}
+
+/** Tamamen boş satırlar yok sayılır: 8 satırla açılan liste doldurulmadan da kaydedilebilir. */
+export function filledEntries(v: Pick<QuestionFormValues, 'entries'>): EntryValues[] {
+  return v.entries.filter((e) => e.imageAssetId !== null || Object.values(e.text).some((x) => x.trim() !== ''))
+}
+
+/** Tek eleme tablosunun boyu ve yaklaşık süresi (stüdyo bilgi satırı). */
+export function bracketInfo(entries: number): { matches: number; rounds: number; seconds: number } {
+  return { matches: entries - 1, rounds: Math.ceil(Math.log2(entries)), seconds: (entries - 1) * MATCH_SECONDS }
+}
+
 export function questionValues(q: Question | undefined): QuestionFormValues {
   if (q === undefined) {
     const options = [newOption(), newOption()]
@@ -254,6 +289,9 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
       options,
       correctKeys: options[0] !== undefined ? [options[0].key] : [],
       correctValue: '',
+      entries: [],
+      shuffleEntries: false,
+      liveTally: false,
       audioAssetId: null,
       imageAssetId: null,
       imageLayout: 'side',
@@ -267,7 +305,7 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
   }
   const options = [...q.options].sort((a, b) => a.position - b.position)
   return {
-    type: q.type === 'true_false' || q.type === 'numeric' ? q.type : 'multiple_choice',
+    type: QUESTION_TYPES.find((x) => x === q.type) ?? 'multiple_choice',
     text: { ...q.text },
     passage: { ...q.passage },
     explanation: { ...q.explanation },
@@ -277,6 +315,9 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
     options: options.map((o) => ({ key: o.id, id: o.id, text: { ...o.text }, audioAssetId: o.audio_asset_id })),
     correctKeys: options.filter((o) => o.is_correct).map((o) => o.id),
     correctValue: q.correct_value !== undefined ? String(q.correct_value) : '',
+    entries: (q.entries ?? []).map((e) => ({ key: e.id, text: { ...e.text }, imageAssetId: e.image_asset_id })),
+    shuffleEntries: q.shuffle_entries ?? false,
+    liveTally: q.live_tally ?? false,
     audioAssetId: q.audio_asset_id,
     imageAssetId: q.image_asset_id,
     imageLayout: q.image_layout,
@@ -289,6 +330,13 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
 export function validateQuestion(v: QuestionFormValues, locales: readonly Locale[], def: Locale): Errors {
   const errors: Errors = {}
   textErrors(errors, 'text', v.text, locales, def, MAX_QUESTION, true)
+  if (v.type === 'versus') {
+    const entries = filledEntries(v)
+    if (entries.length < MIN_ENTRIES || entries.length > MAX_ENTRIES) errors.entries = 'entry_count'
+    for (const e of entries) textErrors(errors, `entry.${e.key}`, e.text, locales, def, MAX_ENTRY, true)
+    timeErrors(errors, v.timeLimit, VOTE_TIME_MAX)
+    return errors
+  }
   textErrors(errors, 'passage', v.passage, locales, def, MAX_PASSAGE, false)
   textErrors(errors, 'explanation', v.explanation, locales, def, MAX_EXPLANATION, false)
   if (v.type === 'numeric') {
@@ -302,14 +350,18 @@ export function validateQuestion(v: QuestionFormValues, locales: readonly Locale
     } else for (const o of v.options) textErrors(errors, `option.${o.key}`, o.text, locales, def, MAX_OPTION, true)
     if (!v.options.some((o) => v.correctKeys.includes(o.key))) errors.correct = 'correct_required'
   }
-  const time = toInt(v.timeLimit)
-  if (time === null) errors.time = 'not_integer'
-  else if (time < TIME_MIN || time > TIME_MAX) errors.time = 'out_of_range'
+  timeErrors(errors, v.timeLimit, TIME_MAX)
   const pts = toInt(v.points)
   if (pts === null) errors.points = 'not_integer'
   else if (pts < POINTS_MIN || pts > POINTS_MAX) errors.points = 'out_of_range'
   videoErrors(errors, v)
   return errors
+}
+
+function timeErrors(errors: Errors, raw: string, max: number): void {
+  const time = toInt(raw)
+  if (time === null) errors.time = 'not_integer'
+  else if (time < TIME_MIN || time > max) errors.time = 'out_of_range'
 }
 
 /** Video alanları (soru ve ara slaytta ortak). */
@@ -363,6 +415,21 @@ export function slidePayload(v: SlideFormValues, locales: readonly Locale[], aft
  * her zaman geri gönderilir; aksi halde kayıt sessizce medyasını ve şık geçmişini kaybederdi.
  */
 export function questionPayload(v: QuestionFormValues, locales: readonly Locale[]): QuestionInput {
+  if (v.type === 'versus') {
+    // Sunucu bu tipte şık, pasaj, açıklama, medya ve doğru değer kabul etmez; puan yok sayılır.
+    return {
+      type: v.type,
+      text: pick(v.text, locales),
+      time_limit_sec: toInt(v.timeLimit) ?? DEFAULT_VOTE_TIME,
+      answer_mode: v.answerMode === '' ? null : v.answerMode,
+      text_size: v.textSize,
+      font: v.font,
+      options: [],
+      entries: filledEntries(v).map((e) => ({ text: pick(e.text, locales), image_asset_id: e.imageAssetId })),
+      shuffle_entries: v.shuffleEntries,
+      live_tally: v.liveTally,
+    }
+  }
   return {
     type: v.type,
     ...(v.type === 'numeric' ? { correct_value: parseDecimal(v.correctValue) ?? 0 } : {}),
@@ -406,7 +473,7 @@ function videoPayload(v: VideoValues): Pick<SlideInput, 'video_url' | 'video_sta
   }
 }
 
-export type MissingPart = 'text' | 'passage' | 'explanation' | 'options'
+export type MissingPart = 'text' | 'passage' | 'explanation' | 'options' | 'entries'
 
 /** Varsayılan dilde dolu olup başka bir dilde eksik kalan parçalar (yalnız uyarı; kaydı engellemez). */
 export function missingTranslations(
@@ -420,6 +487,11 @@ export function missingTranslations(
     if (loc === def) continue
     const parts: MissingPart[] = []
     if (filled(v.text, def) && !filled(v.text, loc)) parts.push('text')
+    if (v.type === 'versus') {
+      if (v.entries.some((e) => filled(e.text, def) && !filled(e.text, loc))) parts.push('entries')
+      if (parts.length > 0) out.push({ locale: loc, parts })
+      continue
+    }
     if (filled(v.passage, def) && !filled(v.passage, loc)) parts.push('passage')
     if (v.type === 'multiple_choice' && v.options.some((o) => filled(o.text, def) && !filled(o.text, loc))) parts.push('options')
     if (filled(v.explanation, def) && !filled(v.explanation, loc)) parts.push('explanation')
@@ -470,6 +542,18 @@ export function slideMove(
  */
 export function withType(v: QuestionFormValues, type: QuestionType): QuestionFormValues {
   if (type === v.type) return v
+  if (type === 'versus') {
+    const entries = v.entries.length > 0 ? v.entries : Array.from({ length: DEFAULT_ENTRIES }, newEntry)
+    const time = toInt(v.timeLimit)
+    const keep = time !== null && time !== DEFAULT_TIME && time <= VOTE_TIME_MAX
+    return { ...v, type, entries, timeLimit: keep ? v.timeLimit : String(DEFAULT_VOTE_TIME) }
+  }
+  if (v.type === 'versus' && v.timeLimit === String(DEFAULT_VOTE_TIME)) v = { ...v, timeLimit: String(DEFAULT_TIME) }
+  // Şıksız kaydedilmiş tipten (oylama, değer tahmini) dönüşte yazılacak iki boş şık açılır.
+  if (type === 'multiple_choice' && v.options.length < MIN_OPTIONS) {
+    const options = [newOption(), newOption()]
+    return { ...v, type, options, correctKeys: options.slice(0, 1).map((o) => o.key) }
+  }
   if (type !== 'true_false') return { ...v, type }
   const options = [0, 1].map((i) => ({ ...(v.options[i] ?? newOption()), text: { ...TRUE_FALSE_LABELS[i] }, audioAssetId: v.options[i]?.audioAssetId ?? null }))
   const first = options.find((o) => v.correctKeys.includes(o.key)) ?? options[0]
