@@ -1,0 +1,9 @@
+{
+  "voice": "Soruları Excel'le ekleyin, sonuçları tek dosyada indirin, quiz'inizi tek tıkla yedekleyin.",
+  "seconds": 5,
+  "eyebrow": "Excel ve yedek",
+  "title": "Excel'le gir, *Excel'le* al.",
+  "cols": ["Soru", "A", "B", "Doğru"],
+  "rows": [["Başkent?", "Ankara", "İzmir", "A"], ["7 × 8 ?", "54", "56", "B"], ["En uzun nehir?", "Nil", "Fırat", "A"], ["Pi ≈ ?", "3,14", "2,71", "A"]],
+  "files": ["sorular.xlsx", "sonuclar.xlsx", "quiz-yedek.zip"]
+}

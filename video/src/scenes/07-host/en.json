@@ -1,0 +1,10 @@
+{
+  "voice": "Host from a computer, or from a phone paired with a QR code. The server keeps time, and the right answer stays hidden until you reveal it.",
+  "seconds": 7,
+  "eyebrow": "Host",
+  "title": "Your phone is the *remote.*",
+  "sub": "Server-side timing; answers stay hidden until revealed.",
+  "reveal": "Reveal answer",
+  "paired": "Phone paired",
+  "answers": "18 / 20 teams answered"
+}

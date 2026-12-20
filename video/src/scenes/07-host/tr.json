@@ -1,0 +1,10 @@
+{
+  "voice": "Sunucu bilgisayardan ya da QR ile eşleşen telefondan yönetir. Süreyi sunucu saati tutar; doğru cevap, siz açana kadar kimseye gitmez.",
+  "seconds": 7,
+  "eyebrow": "Sunucu",
+  "title": "Telefon *kumanda* olur.",
+  "sub": "Süre sunucu saatinde, cevap açılana kadar gizli.",
+  "reveal": "Cevabı aç",
+  "paired": "Telefon eşlendi",
+  "answers": "18 / 20 grup cevapladı"
+}

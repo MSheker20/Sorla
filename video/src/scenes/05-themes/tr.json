@@ -1,0 +1,10 @@
+{
+  "voice": "Temalar, yazı tipleri ve ses paketleriyle her yarışma kendi havasına bürünür. Logonuzu ekleyin, salon sizin olsun.",
+  "seconds": 6,
+  "eyebrow": "Temalar ve ses",
+  "title": "Her yarışmanın *kendi* havası.",
+  "sub": "Tema, yazı tipi, logo ve ses paketi.",
+  "sample": "Etap 2 başlıyor",
+  "themes": ["Krem", "Mürekkep", "Nane"],
+  "soundLabel": "Ses paketi"
+}

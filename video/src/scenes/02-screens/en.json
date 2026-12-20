@@ -1,0 +1,12 @@
+{
+  "voice": "Four screens work together: build it in the studio, show it on the projector, run it as host, and teams answer from their phones.",
+  "seconds": 6,
+  "eyebrow": "Four screens",
+  "title": "One game, *four* screens.",
+  "screens": [
+    {"name": "Studio", "desc": "Build your quiz"},
+    {"name": "Display", "desc": "Show it to the room"},
+    {"name": "Host", "desc": "Run the game"},
+    {"name": "Team", "desc": "Answer by phone"}
+  ]
+}

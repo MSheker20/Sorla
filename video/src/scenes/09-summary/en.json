@@ -1,0 +1,12 @@
+{
+  "voice": "When the game ends, the summary takes the stage: the toughest question, the fastest team, the longest streak. Every team can share its own result card.",
+  "seconds": 7,
+  "eyebrow": "After the game",
+  "title": "Game over? Here's the *recap.*",
+  "stats": [
+    {"label": "Toughest question", "value": "18% got it"},
+    {"label": "Lightning", "value": "Eagles · 3.1 s"},
+    {"label": "Unstoppable", "value": "7 correct in a row"}
+  ],
+  "card": {"rank": "2nd", "team": "Eagles", "score": "1,450 pts", "share": "Share"}
+}

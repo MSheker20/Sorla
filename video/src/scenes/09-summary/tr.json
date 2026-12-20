@@ -1,0 +1,12 @@
+{
+  "voice": "Oyun bitince özet ekrana gelir: en zor soru, en hızlı grup, en uzun seri. Her grup kendi sonuç kartını paylaşır.",
+  "seconds": 7,
+  "eyebrow": "Oyun sonrası",
+  "title": "Bitti mi? *Özet* geliyor.",
+  "stats": [
+    {"label": "En zor soru", "value": "%18 bildi"},
+    {"label": "Şimşek", "value": "Kartallar · 3,1 sn"},
+    {"label": "Durdurulamayanlar", "value": "7 doğru üst üste"}
+  ],
+  "card": {"rank": "2.", "team": "Kartallar", "score": "1.450 puan", "share": "Paylaş"}
+}
