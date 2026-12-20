@@ -1,6 +1,6 @@
 # Sorla tanıtım videosu
 
-Remotion ile kodla üretilen tanıtım videosu. TR ve EN iki ayrı kompozisyondur (`Sorla-TR`, `Sorla-EN`).
+Remotion ile kodla üretilen tanıtım videosu. İki kesim × iki dil: ana (~55 sn: `Sorla-TR`, `Sorla-EN`) ve ayrıntı (bütün sahneler, ~80 sn: `Sorla-TR-Ayrinti`, `Sorla-EN-Ayrinti`). Ana kesimin sahneleri `src/scenes/index.ts` içindeki `MAIN` listesindedir.
 
 ## Yapı
 
@@ -20,6 +20,8 @@ npm run voice          # yalnız metni değişen sahneleri seslendirir
 npm run render         # out/sorla-tr.mp4 ve out/sorla-en.mp4
 ```
 
-Seslendirme için `video/.env` dosyasına `ELEVENLABS_API_KEY=...` yazılır (git'e girmez). Ses kimlikleri ve ayarları `voice.config.json`'dadır; aday sesler: `node scripts/voice.mjs voices tr`.
+Ses: ElevenLabs "Derya – Youthful Female Narrator", `eleven_multilingual_v2`, iki dilde aynı ses. Sesler ElevenLabs MCP'siyle de üretilebilir: mp3'ü `public/voice/<dil>/<sahne>.mp3` olarak koyup `npm run voice -- sync` çalıştırın (süreleri manifest'e yazar).
+
+Betikle üretim için `video/.env` dosyasına `ELEVENLABS_API_KEY=...` yazılır (git'e girmez). Ses kimlikleri ve ayarları `voice.config.json`'dadır; aday sesler: `node scripts/voice.mjs voices tr`.
 
 Remotion lisansı: 3 kişiye kadar ekipler için ücretsiz.

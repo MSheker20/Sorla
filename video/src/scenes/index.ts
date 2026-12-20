@@ -50,3 +50,9 @@ export const SCENES: SceneDef[] = [
   defineScene('10-data', Data, {tr: dataTr, en: dataEn}),
   defineScene('11-outro', Outro, {tr: outroTr, en: outroEn}),
 ];
+
+/** Ana (kısa) kesim: ~55 sn. Ayrıntı kesimi SCENES'in tamamıdır. */
+const MAIN = ['01-intro', '02-screens', '03-join', '04-questions', '08-this-or-that', '09-summary', '11-outro'];
+
+export type Cut = 'main' | 'full';
+export const scenesFor = (cut: Cut) => (cut === 'full' ? SCENES : SCENES.filter((s) => MAIN.includes(s.id)));

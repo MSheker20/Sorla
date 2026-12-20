@@ -5,7 +5,9 @@
 //   node scripts/voice.mjs --lang tr             # yalnız değişen TR sahneleri
 //   node scripts/voice.mjs --only 08-this-or-that --force
 //   node scripts/voice.mjs voices tr             # kütüphaneden aday sesler (önizleme bağlantılarıyla, kredi harcamaz)
+//   node scripts/voice.mjs sync                  # elle/MCP ile konan mp3'lerin süresini (ffprobe) manifest'e yazar
 // Anahtar: video/.env içinde ELEVENLABS_API_KEY (git'e girmez).
+import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {existsSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -38,6 +40,7 @@ if (args[0] === 'voices') {
 }
 
 const config = JSON.parse(readFileSync(join(ROOT, 'voice.config.json'), 'utf8'));
+const hashOf = (text, voiceId) => createHash('sha256').update(JSON.stringify([text, voiceId, config.model, config.settings])).digest('hex').slice(0, 16);
 const manifestPath = join(ROOT, 'public/voice/manifest.json');
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 const scenesDir = join(ROOT, 'src/scenes');
@@ -45,13 +48,29 @@ const scenes = readdirSync(scenesDir, {withFileTypes: true}).filter((d) => d.isD
 const langs = opt('lang') ? [opt('lang')] : ['tr', 'en'];
 const only = opt('only');
 
+if (args[0] === 'sync') {
+  for (const lang of langs) {
+    for (const id of scenes) {
+      const file = `voice/${lang}/${id}.mp3`;
+      if (!existsSync(join(ROOT, 'public', file))) continue;
+      const text = JSON.parse(readFileSync(join(scenesDir, id, `${lang}.json`), 'utf8')).voice;
+      const out = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', join(ROOT, 'public', file)], {encoding: 'utf8'});
+      manifest[lang] ??= {};
+      manifest[lang][id] = {file, seconds: Math.round(Number(out) * 100) / 100, hash: hashOf(text, config.voices[lang])};
+    }
+  }
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+  console.log('manifest güncellendi');
+  process.exit(0);
+}
+
 let total = 0;
 for (const lang of langs) {
   const voiceId = config.voices[lang];
   const texts = scenes.map((id) => [id, JSON.parse(readFileSync(join(scenesDir, id, `${lang}.json`), 'utf8')).voice]);
   for (const [i, [id, text]] of texts.entries()) {
     if (only && only !== id) continue;
-    const hash = createHash('sha256').update(JSON.stringify([text, voiceId, config.model, config.settings])).digest('hex').slice(0, 16);
+    const hash = hashOf(text, voiceId);
     const prev = manifest[lang]?.[id];
     if (!flag('force') && prev?.hash === hash && existsSync(join(ROOT, 'public', prev.file))) continue;
     total += text.length;
@@ -65,7 +84,7 @@ for (const lang of langs) {
       body: JSON.stringify({
         text,
         model_id: config.model,
-        voice_settings: config.settings,
+        ...(config.settings ? {voice_settings: config.settings} : {}),
         // Komşu sahneler tonlamayı sürekli tutar.
         previous_text: texts[i - 1]?.[1],
         next_text: texts[i + 1]?.[1],

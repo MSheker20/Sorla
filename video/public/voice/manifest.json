@@ -1,1 +1,106 @@
-{"tr":{},"en":{}}
+{
+  "tr": {
+    "01-intro": {
+      "file": "voice/tr/01-intro.mp3",
+      "seconds": 4.74,
+      "hash": "008bd6650a693f57"
+    },
+    "02-screens": {
+      "file": "voice/tr/02-screens.mp3",
+      "seconds": 7.99,
+      "hash": "e5d40aaed02d6666"
+    },
+    "03-join": {
+      "file": "voice/tr/03-join.mp3",
+      "seconds": 7.15,
+      "hash": "facbd8202d256752"
+    },
+    "05-themes": {
+      "file": "voice/tr/05-themes.mp3",
+      "seconds": 8.31,
+      "hash": "93344ade8da15fa1"
+    },
+    "06-competition": {
+      "file": "voice/tr/06-competition.mp3",
+      "seconds": 7.38,
+      "hash": "9e890016635355a5"
+    },
+    "07-host": {
+      "file": "voice/tr/07-host.mp3",
+      "seconds": 9.15,
+      "hash": "f675888d04849c50"
+    },
+    "08-this-or-that": {
+      "file": "voice/tr/08-this-or-that.mp3",
+      "seconds": 7.71,
+      "hash": "ca30eeeab0a46616"
+    },
+    "09-summary": {
+      "file": "voice/tr/09-summary.mp3",
+      "seconds": 7.89,
+      "hash": "499db2164d2a7fcf"
+    },
+    "10-data": {
+      "file": "voice/tr/10-data.mp3",
+      "seconds": 5.99,
+      "hash": "fd8a1af1f07a1493"
+    },
+    "11-outro": {
+      "file": "voice/tr/11-outro.mp3",
+      "seconds": 6.73,
+      "hash": "c055798c9c412993"
+    }
+  },
+  "en": {
+    "01-intro": {
+      "file": "voice/en/01-intro.mp3",
+      "seconds": 3.81,
+      "hash": "4270620b3ed5956f"
+    },
+    "02-screens": {
+      "file": "voice/en/02-screens.mp3",
+      "seconds": 8.27,
+      "hash": "a25996d5ae9eb911"
+    },
+    "03-join": {
+      "file": "voice/en/03-join.mp3",
+      "seconds": 6.83,
+      "hash": "925c98a196b2bcf4"
+    },
+    "04-questions": {
+      "file": "voice/en/04-questions.mp3",
+      "seconds": 7.52,
+      "hash": "fb17661a0c638e18"
+    },
+    "06-competition": {
+      "file": "voice/en/06-competition.mp3",
+      "seconds": 6.78,
+      "hash": "efe073d7cfe3453e"
+    },
+    "07-host": {
+      "file": "voice/en/07-host.mp3",
+      "seconds": 7.99,
+      "hash": "c09b3680fd3abded"
+    },
+    "08-this-or-that": {
+      "file": "voice/en/08-this-or-that.mp3",
+      "seconds": 6.27,
+      "hash": "ad45128248655f9f"
+    },
+    "09-summary": {
+      "file": "voice/en/09-summary.mp3",
+      "seconds": 9.66,
+      "hash": "f74ebb0f1b8030aa"
+    },
+    "10-data": {
+      "file": "voice/en/10-data.mp3",
+      "seconds": 5.8,
+      "hash": "8e9eea5aeba40650"
+    },
+    "11-outro": {
+      "file": "voice/en/11-outro.mp3",
+      "seconds": 5.67,
+      "hash": "79413e43cb8f31df"
+    }
+  }
+}
