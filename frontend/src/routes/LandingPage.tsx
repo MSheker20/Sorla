@@ -11,6 +11,9 @@ import { Signature, Wordmark } from '@/components/Wordmark'
 const LINK_BTN =
   'inline-flex min-h-12 items-center justify-center rounded-1 border-(length:--bw-3) border-ink px-6 text-lg font-bold transition-[box-shadow,translate] duration-(--dur-fast) ease-(--ease-out) hover:shadow-(--shadow-lift) active:translate-x-0.5 active:translate-y-0.5 active:shadow-(--shadow-press)'
 
+/** Hesap açma (kayıt yok, hesapları platform sahibi açar) ve iletişim adresi. */
+const CONTACT_EMAIL = 'sorla@msheker.dev'
+
 /** Tanıtım videosu (video/ Remotion projesinden üretilir): dikey ekranda Reels kesimi, yatayda geniş kesim. */
 function promoSrc(language: string): { src: string; portrait: boolean } {
   const lang = language.startsWith('tr') ? 'tr' : 'en'
@@ -62,6 +65,12 @@ export default function LandingPage(): JSX.Element {
       </main>
       <footer className="flex flex-col items-center px-5 pb-3">
         <LanguageSwitch />
+        <p className="font-mono text-sm text-ink-muted">
+          {t('landing.contact')}{' '}
+          <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-2 hover:text-ink">
+            {CONTACT_EMAIL}
+          </a>
+        </p>
         <Signature className="text-sm" withSource />
         <VersionLine className="text-sm" />
       </footer>

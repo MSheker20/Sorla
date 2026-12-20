@@ -21,8 +21,8 @@ export const RELEASES: readonly Release[] = [
     codename: 'Cetvel',
     date: '2026-12-21',
     items: {
-      tr: ['Ana sayfada “Tanıtımı izle”: Sorla’yı bir dakikada anlatan seslendirmeli video. Telefonda dikey, bilgisayarda yatay sürüm açılır; dil sitenin diline uyar.'],
-      en: ['“Watch the intro” on the home page: a narrated video that shows Sorla in about a minute. Phones get the vertical version, computers the wide one, in the site’s language.'],
+      tr: ['Ana sayfada “Tanıtımı izle”: Sorla’yı bir dakikada anlatan seslendirmeli video. Telefonda dikey, bilgisayarda yatay sürüm açılır; dil sitenin diline uyar.', 'Ana sayfanın altında üyelik ve iletişim adresi: sorla@msheker.dev.'],
+      en: ['“Watch the intro” on the home page: a narrated video that shows Sorla in about a minute. Phones get the vertical version, computers the wide one, in the site’s language.', 'The bottom of the home page now shows an address for accounts and contact: sorla@msheker.dev.'],
     },
   },
   {
