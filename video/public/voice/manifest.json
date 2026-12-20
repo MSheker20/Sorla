@@ -49,6 +49,11 @@
       "file": "voice/tr/11-outro.mp3",
       "seconds": 6.73,
       "hash": "c055798c9c412993"
+    },
+    "04-questions": {
+      "file": "voice/tr/04-questions.mp3",
+      "seconds": 7.76,
+      "hash": "bd3e978ce313ac49"
     }
   },
   "en": {
@@ -101,6 +106,11 @@
       "file": "voice/en/11-outro.mp3",
       "seconds": 5.67,
       "hash": "79413e43cb8f31df"
+    },
+    "05-themes": {
+      "file": "voice/en/05-themes.mp3",
+      "seconds": 6.22,
+      "hash": "d24af2493a4f0f6f"
     }
   }
 }
