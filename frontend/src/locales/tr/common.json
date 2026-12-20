@@ -6,7 +6,13 @@
     "tagline": "Sınıfta, salonda, sahnede: canlı bilgi yarışması.",
     "description": "Gruplar telefonlarından cevaplar, sorular salon ekranında görünür, sunucu akışı tek masadan yönetir.",
     "play": "Oyuna katıl",
-    "studio": "Stüdyo"
+    "studio": "Stüdyo",
+    "promo": {
+      "watch": "Tanıtımı izle",
+      "video_title": "Sorla tanıtımı",
+      "close": "Kapat"
+    },
+    "contact": "Üyelik ve iletişim:"
   },
   "source_code": "Kaynak kodu",
   "language": {

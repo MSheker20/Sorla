@@ -6,7 +6,13 @@
     "tagline": "In the classroom, in the hall, on stage: a live quiz.",
     "description": "Teams answer from their phones, questions appear on the big screen, and the host runs the show from one desk.",
     "play": "Join a game",
-    "studio": "Studio"
+    "studio": "Studio",
+    "promo": {
+      "watch": "Watch the intro",
+      "video_title": "Sorla intro",
+      "close": "Close"
+    },
+    "contact": "Accounts and contact:"
   },
   "source_code": "Source code",
   "language": {
