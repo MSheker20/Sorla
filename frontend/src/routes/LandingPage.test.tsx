@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { I18nextProvider } from 'react-i18next'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createI18n, LANGUAGE_STORAGE_KEY } from '@/i18n'
 import { CURRENT } from '@/lib/changelog'
@@ -47,6 +47,34 @@ describe('açılış sayfası', () => {
     expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
     expect(document.documentElement.lang).toBe('en')
     expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en')
+  })
+})
+
+describe('tanıtım videosu', () => {
+  it('düğme yatay ekranda dile uygun videoyu açar, Kapat odağı geri verir', async () => {
+    const user = userEvent.setup()
+    renderAt('/', 'tr')
+    const open = await screen.findByRole('button', { name: 'Tanıtımı izle' })
+
+    await user.click(open)
+
+    const dialog = screen.getByRole('dialog', { name: 'Sorla tanıtımı' })
+    expect(dialog.querySelector('video')).toHaveAttribute('src', '/tanitim/sorla-tr.mp4')
+
+    await user.click(screen.getByRole('button', { name: 'Kapat' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(open).toHaveFocus()
+  })
+
+  it('dikey ekranda Reels kesimini seçer', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(orientation: portrait)' }))
+    const user = userEvent.setup()
+    renderAt('/', 'en')
+
+    await user.click(await screen.findByRole('button', { name: 'Watch the intro' }))
+
+    expect(screen.getByRole('dialog').querySelector('video')).toHaveAttribute('src', '/tanitim/sorla-en-dikey.mp4')
+    vi.unstubAllGlobals()
   })
 })
 
