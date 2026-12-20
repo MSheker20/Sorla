@@ -1,9 +1,9 @@
 {
-  "model": "eleven_multilingual_v2",
+  "model": "eleven_v4",
   "voices": {
-    "tr": "NNn9dv8zq2kUo7d3JSGG",
-    "en": "NNn9dv8zq2kUo7d3JSGG"
+    "tr": "8LQS4H6IYf1unP46qbKD",
+    "en": "8LQS4H6IYf1unP46qbKD"
   },
   "settings": null,
-  "voiceName": "Derya - Youthful Female Narrator"
+  "voiceName": "Sevval Kilinc - Professional VA, Narrator"
 }

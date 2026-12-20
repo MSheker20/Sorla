@@ -1,7 +1,10 @@
 {
-  "voice": "Sorla. Runs in the browser, speaks Turkish and English. Your next quiz night starts here.",
+  "voice": "[excited] One PIN, one screen, one packed room. The next quiz is yours!",
   "seconds": 5,
-  "tagline": "Your next quiz night starts *here.*",
+  "tagline": "The next quiz is *yours.*",
   "url": "sorla.msheker.dev",
-  "langs": ["Türkçe", "English"]
+  "langs": [
+    "Türkçe",
+    "English"
+  ]
 }

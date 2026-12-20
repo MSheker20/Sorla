@@ -1,10 +1,14 @@
 {
-  "voice": "Themes, fonts and sound packs give every contest its own vibe. Add your logo and make the room yours.",
+  "voice": "[excited] Pick a theme, switch the font, turn on a sound pack. Add your logo — the room is yours!",
   "seconds": 6,
   "eyebrow": "Themes & sound",
   "title": "Every contest, its *own* vibe.",
   "sub": "Theme, font, logo and sound pack.",
   "sample": "Stage 2 begins",
-  "themes": ["Cream", "Ink", "Mint"],
+  "themes": [
+    "Cream",
+    "Ink",
+    "Mint"
+  ],
   "soundLabel": "Sound pack"
 }

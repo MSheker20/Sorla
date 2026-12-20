@@ -1,36 +1,20 @@
 import {C, F, stamp} from '../../theme';
-import {Chip, Pop, Split, useEnter} from '../../ui';
+import {Pop, Split} from '../../ui';
 import type {BaseText} from '../types';
 
-export type DataText = BaseText & {eyebrow: string; title: string; cols: string[]; rows: string[][]; files: string[]};
-
-const Row = ({cells, delay, head = false}: {cells: string[]; delay: number; head?: boolean}) => {
-  const p = useEnter(delay);
-  return (
-    <div style={{display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', opacity: p, transform: `translateX(${(1 - p) * 30}px)`, background: head ? C.paper2 : C.paper, borderBottom: `2px solid ${C.line}`}}>
-      {cells.map((c, i) => (
-        <div key={i} style={{padding: '18px 22px', fontFamily: head ? F.mono : F.sans, fontWeight: head ? 500 : 600, fontSize: head ? 24 : 32, color: head ? C.muted : C.ink, borderLeft: i ? `2px solid ${C.line}` : undefined}}>{c}</div>
-      ))}
-    </div>
-  );
-};
+export type DataText = BaseText & {eyebrow: string; title: string; file: string};
 
 export const Data = ({t}: {t: DataText}) => (
   <Split eyebrow={t.eyebrow} title={t.title}>
-    <div style={{display: 'flex', flexDirection: 'column', gap: 44, alignItems: 'center'}}>
-      <Pop delay={4}>
-        <div style={{...stamp(), width: 820, overflow: 'hidden', padding: 0}}>
-          <Row cells={t.cols} delay={6} head />
-          {t.rows.map((r, i) => <Row key={i} cells={r} delay={14 + i * 8} />)}
-        </div>
-      </Pop>
-      <div style={{display: 'flex', gap: 18}}>
-        {t.files.map((f, i) => (
-          <Pop key={f} delay={52 + i * 8}>
-            <Chip accent={i === 2} style={{fontFamily: F.mono, fontWeight: 500}}>{f}</Chip>
-          </Pop>
-        ))}
+    <Pop delay={4}>
+      <div style={{...stamp(), display: 'flex', alignItems: 'center', gap: 36, padding: '48px 64px'}}>
+        <svg width="120" height="140" viewBox="0 0 24 28" fill="none" stroke={C.ink} strokeWidth="1.6" strokeLinejoin="round">
+          <path d="M3 2h12l6 6v18H3z" fill={C.paper2} />
+          <path d="M15 2v6h6" />
+          <path d="M8 17l3 3 5-6" stroke={C.accent} strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+        <div style={{fontFamily: F.mono, fontWeight: 500, fontSize: 48, color: C.ink}}>{t.file}</div>
       </div>
-    </div>
+    </Pop>
   </Split>
 );

@@ -1,5 +1,5 @@
 {
-  "voice": "Sunucu bilgisayardan ya da QR ile eşleşen telefondan yönetir. Süreyi sunucu saati tutar; doğru cevap, siz açana kadar kimseye gitmez.",
+  "voice": "[excited] Telefonun kumanda olur. Süre sunucu saatinde, doğru cevap sen açana kadar gizli.",
   "seconds": 7,
   "eyebrow": "Sunucu",
   "title": "Telefon *kumanda* olur.",

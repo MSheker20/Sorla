@@ -1,9 +1,7 @@
 {
-  "voice": "Import questions from Excel, download results in one file, and back up your quiz in a single click.",
-  "seconds": 5,
-  "eyebrow": "Excel & backup",
-  "title": "Excel in, *Excel* out.",
-  "cols": ["Question", "A", "B", "Answer"],
-  "rows": [["Capital?", "Ankara", "Izmir", "A"], ["7 × 8 ?", "54", "56", "B"], ["Longest river?", "Nile", "Thames", "A"], ["Pi ≈ ?", "3.14", "2.71", "A"]],
-  "files": ["questions.xlsx", "results.xlsx", "quiz-backup.zip"]
+  "voice": "[excited] Back up your whole quiz in one click — nothing gets lost!",
+  "seconds": 3,
+  "eyebrow": "Backup",
+  "title": "One-click *backup.*",
+  "file": "quiz-backup.zip"
 }

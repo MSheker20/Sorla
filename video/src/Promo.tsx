@@ -1,9 +1,9 @@
 import {Audio} from '@remotion/media';
 import {TransitionSeries, linearTiming} from '@remotion/transitions';
 import {fade} from '@remotion/transitions/fade';
-import {Sequence, staticFile} from 'remotion';
+import {AbsoluteFill, Sequence, staticFile} from 'remotion';
 import manifest from '../public/voice/manifest.json';
-import {scenesFor, type Cut} from './scenes';
+import {SCENES} from './scenes';
 import type {Lang, SceneDef} from './scenes/types';
 import './theme';
 
@@ -21,14 +21,13 @@ export const sceneFrames = (s: SceneDef, lang: Lang) => {
   return v ? Math.ceil(v.seconds * FPS) + VOICE_DELAY + TAIL + TRANSITION : Math.ceil(s.text[lang].seconds * FPS);
 };
 
-export const totalFrames = (lang: Lang, cut: Cut) => {
-  const scenes = scenesFor(cut);
-  return scenes.reduce((sum, s) => sum + sceneFrames(s, lang), 0) - TRANSITION * (scenes.length - 1);
-};
+export const totalFrames = (lang: Lang) => SCENES.reduce((sum, s) => sum + sceneFrames(s, lang), 0) - TRANSITION * (SCENES.length - 1);
 
-export const Promo = ({lang, cut}: {lang: Lang; cut: Cut}) => (
+export const Promo = ({lang}: {lang: Lang}) => (
+  // lang: büyük harf dönüşümü Türkçe kurala uysun (şampiyon → ŞAMPİYON, şimşek → ŞİMŞEK).
+  <AbsoluteFill lang={lang}>
   <TransitionSeries>
-    {scenesFor(cut).map((s, i) => {
+    {SCENES.map((s, i) => {
       const v = voiceOf(lang, s.id);
       return [
         i > 0 ? <TransitionSeries.Transition key={`${s.id}-t`} presentation={fade()} timing={linearTiming({durationInFrames: TRANSITION})} /> : null,
@@ -43,4 +42,5 @@ export const Promo = ({lang, cut}: {lang: Lang; cut: Cut}) => (
       ];
     })}
   </TransitionSeries>
+  </AbsoluteFill>
 );

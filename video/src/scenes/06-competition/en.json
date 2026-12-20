@@ -1,9 +1,13 @@
 {
-  "voice": "In multi-stage competitions, you choose how many teams advance from each stage. If there's a tie, a quick round settles it.",
+  "voice": "[excited] Stage by stage to the final! You decide how many teams advance. A tie? A quick round settles it.",
   "seconds": 6,
   "eyebrow": "Competitions",
   "title": "Stage by stage to the *final.*",
   "sub": "Prepared teams, printed team cards, tiebreak rounds.",
-  "stages": ["Stage 1", "Stage 2", "Final"],
+  "stages": [
+    "Stage 1",
+    "Stage 2",
+    "Final"
+  ],
   "tiebreak": "Tiebreak"
 }

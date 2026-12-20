@@ -1,7 +1,10 @@
 {
-  "voice": "Sorla. Tarayıcıda çalışır, Türkçe ve İngilizce konuşur. Bir sonraki yarışmanız burada başlıyor.",
+  "voice": "[excited] Bir PIN, bir ekran, koca bir salon. Sıradaki yarışma senin!",
   "seconds": 5,
-  "tagline": "Bir sonraki yarışman *burada* başlıyor.",
+  "tagline": "Sıradaki yarışma *senin.*",
   "url": "sorla.msheker.dev",
-  "langs": ["Türkçe", "English"]
+  "langs": [
+    "Türkçe",
+    "English"
+  ]
 }

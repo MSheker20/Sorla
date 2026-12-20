@@ -1,10 +1,19 @@
 {
-  "voice": "Multiple choice, true or false, or estimate questions, with images, video and sound. Phones only show colored letters.",
+  "voice": "[excited] Multiple choice, true or false, estimates… Images, video, sound — it's all there. Phones just show colored letters!",
   "seconds": 6,
   "eyebrow": "Questions",
   "title": "Question on screen, *answer* in hand.",
   "question": "Which planet has the most visible rings?",
-  "options": ["Mars", "Saturn", "Venus", "Mercury"],
-  "types": ["Multiple choice", "True / false", "Estimate"],
+  "options": [
+    "Mars",
+    "Saturn",
+    "Venus",
+    "Mercury"
+  ],
+  "types": [
+    "Multiple choice",
+    "True / false",
+    "Estimate"
+  ],
   "media": "Image · Video · Sound"
 }

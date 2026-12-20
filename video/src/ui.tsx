@@ -90,23 +90,33 @@ const Paper = ({children}: {children: ReactNode}) => {
   );
 };
 
-/** Standart özellik sahnesi: solda başlık, sağda canlı örnek. */
-export const Split = ({eyebrow, title, sub, children}: {eyebrow: string; title: string; sub?: string; children: ReactNode}) => (
+/** Dikey (Reels) tuval mi? */
+export const useVertical = () => {
+  const {width, height} = useVideoConfig();
+  return height > width;
+};
+
+/** Standart özellik sahnesi: yatayda solda başlık, sağda canlı örnek; dikeyde başlık üstte. */
+export const Split = ({eyebrow, title, sub, children}: {eyebrow: string; title: string; sub?: string; children: ReactNode}) => {
+  const v = useVertical();
+  return (
   <Paper>
-    <AbsoluteFill style={{padding: '120px 120px', flexDirection: 'row', alignItems: 'center', gap: 80}}>
-      <div style={{flex: '0 0 740px', display: 'flex', flexDirection: 'column', gap: 36}}>
+    {/* Dikeyde üst ve alt boşluk Reels arayüzünün kapladığı alanı korur. */}
+    <AbsoluteFill style={v ? {padding: '240px 80px 300px', flexDirection: 'column', gap: 64} : {padding: '120px 120px', flexDirection: 'row', alignItems: 'center', gap: 80}}>
+      <div style={{flex: v ? '0 0 auto' : '0 0 740px', display: 'flex', flexDirection: 'column', gap: 36}}>
         <Eyebrow>{eyebrow}</Eyebrow>
-        <Headline text={title} delay={4} />
+        <Headline text={title} delay={4} size={v ? 124 : 104} />
         {sub ? <Sub delay={16}>{sub}</Sub> : null}
       </div>
       <div style={{flex: 1, alignSelf: 'stretch', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center'}}>{children}</div>
     </AbsoluteFill>
   </Paper>
-);
+  );
+};
 
 export const Centered = ({children}: {children: ReactNode}) => (
   <Paper>
-    <AbsoluteFill style={{alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 40, padding: 120}}>{children}</AbsoluteFill>
+    <AbsoluteFill style={{alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 40, padding: useVertical() ? 80 : 120}}>{children}</AbsoluteFill>
   </Paper>
 );
 
@@ -161,11 +171,14 @@ export const Chip = ({children, accent = false, style}: {children: ReactNode; ac
   </div>
 );
 
-/** Sorla logosu (frontend/public/favicon.svg). */
-export const LogoMark = ({size = 160}: {size?: number}) => (
-  <svg viewBox="0 0 64 64" width={size} height={size}>
-    <rect x="2" y="9" width="60" height="51" rx="25.5" fill={C.ink} />
-    <rect x="2" y="4" width="60" height="50" rx="25" fill={C.accent} />
-    <path d="M20 29 L28 37 L44 20" fill="none" stroke={C.paper} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
+/** Sorla wordmark'ı: frontend/src/components/Wordmark.tsx ile aynı ("o" tikli düğme). Boyut fontSize ile. */
+export const Wordmark = ({size = 200}: {size?: number}) => (
+  <div style={{display: 'inline-flex', alignItems: 'baseline', whiteSpace: 'nowrap', borderRadius: 999, background: C.accent, padding: '0.14em 0.43em 0.24em', fontFamily: F.logo, fontWeight: 700, fontSize: size, lineHeight: 1, letterSpacing: '-0.01em', color: C.paper, boxShadow: `0 0.1em 0 ${C.ink}`}}>
+    s
+    <svg viewBox="0 0 64 64" style={{margin: '0 0.03em', width: '0.53em', height: '0.53em'}}>
+      <circle cx="32" cy="32" r="30" fill="currentColor" />
+      <path d="M19 33 L28 42 L46 22" fill="none" stroke={C.accent} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+    rla
+  </div>
 );

@@ -1,9 +1,13 @@
 {
-  "voice": "Çok etaplı yarışmalarda her etaptan kaç grubun geçeceğini siz seçersiniz. Eşitlik olursa kısa bir tur karar verir.",
+  "voice": "[excited] Etap etap finale! Kaç grubun geçeceğine sen karar ver. Eşitlik mi? Kısa bir tur halleder.",
   "seconds": 6,
   "eyebrow": "Yarışmalar",
   "title": "Etap etap *finale.*",
   "sub": "Hazır gruplar, basılı grup kartları, eşitlik turu.",
-  "stages": ["Etap 1", "Etap 2", "Final"],
+  "stages": [
+    "Etap 1",
+    "Etap 2",
+    "Final"
+  ],
   "tiebreak": "Eşitlik turu"
 }

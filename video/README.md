@@ -1,6 +1,6 @@
 # Sorla tanıtım videosu
 
-Remotion ile kodla üretilen tanıtım videosu. İki kesim × iki dil: ana (~55 sn: `Sorla-TR`, `Sorla-EN`) ve ayrıntı (bütün sahneler, ~80 sn: `Sorla-TR-Ayrinti`, `Sorla-EN-Ayrinti`). Ana kesimin sahneleri `src/scenes/index.ts` içindeki `MAIN` listesindedir.
+Remotion ile kodla üretilen tanıtım videosu. Bütün sahneler, ~70 sn, iki biçim × iki dil: yatay 1920×1080 (`Sorla-TR`, `Sorla-EN`) ve dikey 1080×1920 Reels (`Sorla-TR-Dikey`, `Sorla-EN-Dikey`). Sahneler biçimi `useVertical()` ile okur; `Split` dikeyde başlığı üste alır.
 
 ## Yapı
 
@@ -17,7 +17,7 @@ npm install
 npm run dev            # Remotion Studio
 npm run voice -- --dry # ElevenLabs'e gitmeden karakter (kredi) sayısı
 npm run voice          # yalnız metni değişen sahneleri seslendirir
-npm run render         # out/sorla-tr.mp4 ve out/sorla-en.mp4
+npm run render         # out/sorla-{tr,en}.mp4 ve out/sorla-{tr,en}-dikey.mp4
 ```
 
 Ses: ElevenLabs "Derya – Youthful Female Narrator", `eleven_multilingual_v2`, iki dilde aynı ses. Sesler ElevenLabs MCP'siyle de üretilebilir: mp3'ü `public/voice/<dil>/<sahne>.mp3` olarak koyup `npm run voice -- sync` çalıştırın (süreleri manifest'e yazar).

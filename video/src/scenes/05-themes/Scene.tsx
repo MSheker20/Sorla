@@ -1,6 +1,6 @@
 import {interpolate, useCurrentFrame} from 'remotion';
 import {C, F} from '../../theme';
-import {Chip, LogoMark, Pop, Split} from '../../ui';
+import {Chip, Pop, Split, Wordmark} from '../../ui';
 import type {BaseText} from '../types';
 
 export type ThemesText = BaseText & {eyebrow: string; title: string; sub: string; sample: string; themes: string[]; soundLabel: string};
@@ -22,7 +22,7 @@ export const Themes = ({t}: {t: ThemesText}) => {
       <div style={{display: 'flex', flexDirection: 'column', gap: 40, alignItems: 'center'}}>
         <Pop delay={4}>
           <div style={{width: 860, height: 484, borderRadius: 16, border: `3px solid ${C.ink}`, boxShadow: `10px 10px 0 0 ${C.ink}`, background: p.bg, color: p.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 28, transform: `scale(${swap})`}}>
-            <LogoMark size={110} />
+            <Wordmark size={72} />
             <div style={{fontFamily: p.font, fontWeight: 700, fontSize: 76, letterSpacing: '-0.02em'}}>{t.sample}</div>
             <div style={{width: 260, height: 14, borderRadius: 7, background: p.accent}} />
           </div>

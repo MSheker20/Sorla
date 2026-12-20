@@ -2,115 +2,115 @@
   "tr": {
     "01-intro": {
       "file": "voice/tr/01-intro.mp3",
-      "seconds": 4.74,
-      "hash": "008bd6650a693f57"
+      "seconds": 4.06,
+      "hash": "34a0b7c6f7b47bdd"
     },
     "02-screens": {
       "file": "voice/tr/02-screens.mp3",
-      "seconds": 7.99,
-      "hash": "e5d40aaed02d6666"
+      "seconds": 7.13,
+      "hash": "617691904c676d30"
     },
     "03-join": {
       "file": "voice/tr/03-join.mp3",
-      "seconds": 7.15,
-      "hash": "facbd8202d256752"
+      "seconds": 5.43,
+      "hash": "a31d3185dfffdd29"
     },
     "05-themes": {
       "file": "voice/tr/05-themes.mp3",
-      "seconds": 8.31,
-      "hash": "93344ade8da15fa1"
+      "seconds": 6.12,
+      "hash": "38fd9d6c0c23c622"
     },
     "06-competition": {
       "file": "voice/tr/06-competition.mp3",
-      "seconds": 7.38,
-      "hash": "9e890016635355a5"
+      "seconds": 6.33,
+      "hash": "e201cfe40a4b3a32"
     },
     "07-host": {
       "file": "voice/tr/07-host.mp3",
-      "seconds": 9.15,
-      "hash": "f675888d04849c50"
+      "seconds": 5.22,
+      "hash": "058cb0646baffc7e"
     },
     "08-this-or-that": {
       "file": "voice/tr/08-this-or-that.mp3",
-      "seconds": 7.71,
-      "hash": "ca30eeeab0a46616"
+      "seconds": 5.49,
+      "hash": "695a424cb1065104"
     },
     "09-summary": {
       "file": "voice/tr/09-summary.mp3",
-      "seconds": 7.89,
-      "hash": "499db2164d2a7fcf"
+      "seconds": 7.93,
+      "hash": "b3b8cc0e0be03eb2"
     },
     "10-data": {
       "file": "voice/tr/10-data.mp3",
-      "seconds": 5.99,
-      "hash": "fd8a1af1f07a1493"
+      "seconds": 3.65,
+      "hash": "b56ff98b3e6fe599"
     },
     "11-outro": {
       "file": "voice/tr/11-outro.mp3",
-      "seconds": 6.73,
-      "hash": "c055798c9c412993"
+      "seconds": 4.41,
+      "hash": "9ffb9fdc7f5e16c7"
     },
     "04-questions": {
       "file": "voice/tr/04-questions.mp3",
-      "seconds": 7.76,
-      "hash": "bd3e978ce313ac49"
+      "seconds": 7.93,
+      "hash": "5f615ddd6708c0ad"
     }
   },
   "en": {
     "01-intro": {
       "file": "voice/en/01-intro.mp3",
-      "seconds": 3.81,
-      "hash": "4270620b3ed5956f"
+      "seconds": 3.67,
+      "hash": "3fe1e68c1918a6e6"
     },
     "02-screens": {
       "file": "voice/en/02-screens.mp3",
-      "seconds": 8.27,
-      "hash": "a25996d5ae9eb911"
+      "seconds": 7.6,
+      "hash": "52f77454a715cbd6"
     },
     "03-join": {
       "file": "voice/en/03-join.mp3",
-      "seconds": 6.83,
-      "hash": "925c98a196b2bcf4"
+      "seconds": 5.28,
+      "hash": "710895b9436b3500"
     },
     "04-questions": {
       "file": "voice/en/04-questions.mp3",
-      "seconds": 7.52,
-      "hash": "fb17661a0c638e18"
+      "seconds": 8.49,
+      "hash": "169c1d0e4e23d5cb"
     },
     "06-competition": {
       "file": "voice/en/06-competition.mp3",
-      "seconds": 6.78,
-      "hash": "efe073d7cfe3453e"
+      "seconds": 6.73,
+      "hash": "eacde7591de6c382"
     },
     "07-host": {
       "file": "voice/en/07-host.mp3",
-      "seconds": 7.99,
-      "hash": "c09b3680fd3abded"
+      "seconds": 5.99,
+      "hash": "f9f546a1d836b837"
     },
     "08-this-or-that": {
       "file": "voice/en/08-this-or-that.mp3",
-      "seconds": 6.27,
-      "hash": "ad45128248655f9f"
+      "seconds": 5.34,
+      "hash": "5e9a1ea270f338bc"
     },
     "09-summary": {
       "file": "voice/en/09-summary.mp3",
-      "seconds": 9.66,
-      "hash": "f74ebb0f1b8030aa"
+      "seconds": 8.61,
+      "hash": "6ca4abec42330b00"
     },
     "10-data": {
       "file": "voice/en/10-data.mp3",
-      "seconds": 5.8,
-      "hash": "8e9eea5aeba40650"
+      "seconds": 3.76,
+      "hash": "1462a4c21082d09f"
     },
     "11-outro": {
       "file": "voice/en/11-outro.mp3",
-      "seconds": 5.67,
-      "hash": "79413e43cb8f31df"
+      "seconds": 5,
+      "hash": "a4d5fef23da4df85"
     },
     "05-themes": {
       "file": "voice/en/05-themes.mp3",
-      "seconds": 6.22,
-      "hash": "d24af2493a4f0f6f"
+      "seconds": 5.54,
+      "hash": "f9ca54c96ada7880"
     }
   }
 }

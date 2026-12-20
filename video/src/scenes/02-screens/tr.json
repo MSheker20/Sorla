@@ -1,12 +1,24 @@
 {
-  "voice": "Dört ekran birlikte çalışır: stüdyoda hazırlarsınız, projeksiyon gösterir, sunucu yönetir, gruplar telefondan cevaplar.",
+  "voice": "[excited] Dört ekran, tek oyun: stüdyoda hazırla, ekrana yansıt, sunucudan yönet. Gruplar telefondan cevaplar!",
   "seconds": 6,
   "eyebrow": "Dört ekran",
   "title": "Tek oyun, *dört* ekran.",
   "screens": [
-    {"name": "Stüdyo", "desc": "Soruları hazırla"},
-    {"name": "Ekran", "desc": "Salona yansıt"},
-    {"name": "Sunucu", "desc": "Oyunu yönet"},
-    {"name": "Grup", "desc": "Telefondan cevapla"}
+    {
+      "name": "Stüdyo",
+      "desc": "Soruları hazırla"
+    },
+    {
+      "name": "Ekran",
+      "desc": "Salona yansıt"
+    },
+    {
+      "name": "Sunucu",
+      "desc": "Oyunu yönet"
+    },
+    {
+      "name": "Grup",
+      "desc": "Telefondan cevapla"
+    }
   ]
 }
