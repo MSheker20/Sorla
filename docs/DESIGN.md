@@ -486,6 +486,8 @@ Stil (`theme.style`, PC §3.4) renkten bağımsız görünüm katmanıdır: kö�
 | `chalk` | soru ahşap çerçeveli tahta; şık elle çekilmiş çift tebeşir çizgisi, harf tebeşir lekesi (`d-letter`) | başlık ve soru numarası Caveat | soru soldan sağa yazılır, geçişte silgi, doğru şık tebeşirle çevrilir (`d-mark`) | silinmiş tebeşir izi (tek SVG, durağan) |
 | `cyberpunk` | köşesi kesik kart; soru macenta, şık camgöbeği çizgi; harf eğik levha | başlık ve soru numarası Chakra Petch | şık soldan çizgi gibi gelir; numara bir kez iki kısa kayma yapar (parlaklık değişmez) | tarama çizgisi, iki köşede ışık (durağan) |
 | `arcade` | köşesinden bir piksel eksik kutu; soru çift çerçeve; harf kabarık düğme | başlık, rakam, etiket Jersey 15 | bütün eğriler `steps()`; şık 8 karede düşer; final başlığı `podium.title_arcade` | seyrek piksel yıldız (durağan) |
+| `studio` | parlak kart, kalın beyaz çerçeve; soru bordo ekran; harf ışıklı düğme | başlık ve soru numarası Archivo Black | soru perdeyle açılır; şıklar sırayla ışıklanır; spot doğru şıkka kayar (yalnız cevap açılınca) | iki spot, sahne zemini (durağan) |
+| `space` | kapsül şık, ince yörünge çizgisi; harf halkalı gezegen | başlık, rakam, etiket Space Grotesk | şık yörüngeden döner; geçişte kartın içinden geçilir; son 3 sn roket (`d-timer[data-last]`); finalde yıldız haritası | yıldızlar 240 sn'de bir tur kayar (tek katman, `transform`; hafif modda ve azaltılmış harekette durur), gezegen ufku |
 
 Her stil için seed bir hazır tema açar (`cmd/seed/sounds.go`); renkleri `themeStyles.ts` ile aynıdır.
 

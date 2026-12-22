@@ -84,7 +84,12 @@ export function TimerRing({ status, sqId, remainingMs, timeLimitMs = null, recei
   }, [flowing, remainingMs, receivedAt, total, beat])
 
   return (
-    <div role="img" aria-label={label} className={`relative size-[20rem] shrink-0 ${tone}`}>
+    <div
+      role="img"
+      aria-label={label}
+      data-last={closing && seconds !== null && seconds > 0 && seconds <= 3 ? seconds : undefined}
+      className={`d-timer relative size-[20rem] shrink-0 ${tone}`}
+    >
       {beat !== null && beat !== 'locked' && (
         <span key={`w${beat}`} aria-hidden="true" className="d-pulse-wave absolute inset-0 rounded-full border-[length:var(--bw-3)] border-current" />
       )}

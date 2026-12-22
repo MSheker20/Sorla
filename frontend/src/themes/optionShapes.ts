@@ -46,6 +46,22 @@ export const OPTION_SHAPES: Partial<Record<ThemeStyle, Shapes>> & { stamp: Shape
     'M6 0h12v2h-12ZM2 2h20v2h-20ZM2 4h20v2h-20ZM0 6h24v2h-24ZM0 8h4v2h-4ZM8 8h8v2h-8ZM20 8h4v2h-4ZM0 10h4v2h-4ZM8 10h8v2h-8ZM20 10h4v2h-4ZM0 12h24v2h-24ZM0 14h24v2h-24ZM0 16h24v2h-24ZM0 18h24v2h-24ZM0 20h4v2h-4ZM6 20h6v2h-6ZM14 20h6v2h-6ZM22 20h2v2h-2ZM0 22h2v2h-2ZM8 22h2v2h-2ZM16 22h2v2h-2ZM22 22h2v2h-2Z', // hayalet
     'M8 0h8v2h-8ZM8 2h8v2h-8ZM8 4h2v2h-2ZM14 4h2v2h-2ZM8 6h8v2h-8ZM0 8h24v2h-24ZM0 10h4v2h-4ZM6 10h4v2h-4ZM14 10h4v2h-4ZM20 10h4v2h-4ZM0 12h4v2h-4ZM6 12h4v2h-4ZM14 12h4v2h-4ZM20 12h4v2h-4ZM0 14h24v2h-24ZM8 16h8v2h-8ZM8 18h2v2h-2ZM14 18h2v2h-2ZM8 20h8v2h-8ZM8 22h8v2h-8Z', // yön tuşu
   ],
+  studio: [
+    'M12 1a4.5 4.5 0 0 1 4.5 4.5v6a4.5 4.5 0 0 1-9 0v-6A4.5 4.5 0 0 1 12 1ZM3.5 11H6a6 6 0 0 0 12 0h2.5a8.5 8.5 0 0 1-7.2 8.4V21H17v2H7v-2h3.7v-1.6A8.5 8.5 0 0 1 3.5 11Z', // mikrofon
+    'M1 6h14v4.5L23 6v12l-8-4.5V18H1Z', // kamera
+    'M1 5h22v4.5a2.5 2.5 0 0 0 0 5V19H1v-4.5a2.5 2.5 0 0 0 0-5Z', // bilet
+    'M8 2l13-1v15.5a4 3.5 0 1 1-3-3.4V6L11 6.6v12.9a4 3.5 0 1 1-3-3.4Z', // nota
+    'M2 10h20v12H2ZM1.5 5.5 20.6 1l1 4L2.5 9.5Z', // klaket
+    'M8 1h8l1.5 8h-11ZM5.5 10.5h13L23 23H1Z', // spot
+  ],
+  space: [
+    'M12 5a7 7 0 0 1 6.6 4.7c3.3.4 5.4 1.3 5.4 2.6 0 1.800-4.200 3.200-6.500 3.700A7 7 0 0 1 6.500 16C4.200 15.500 0 14.100 0 12.300 0 11 2.100 10.100 5.400 9.700A7 7 0 0 1 12 5Z', // halkalı gezegen
+    'M12 0c4 3 5.500 7 5.500 11v5l4 4v3l-6-2h-7l-6 2v-3l4-4v-5C6.500 7 8 3 12 0Z', // roket
+    'M15.500 1.500A11 11 0 1 0 22.500 16 9 9 0 0 1 15.500 1.500Z', // hilal
+    'M12 0c1 7.500 4.500 11 12 12-7.500 1-11 4.500-12 12-1-7.500-4.500-11-12-12 7.500-1 11-4.500 12-12Z', // dört uçlu yıldız
+    'M16.500 10a6.500 6.500 0 1 1-6.300 5L1 1l13 9.500a6.500 6.500 0 0 1 2.500-.5Z', // kuyruklu yıldız
+    'M12 4a6 6 0 0 1 6 5.500c3.500.6 6 1.900 6 3.500 0 2.200-5.400 4-12 4S0 15.200 0 13c0-1.600 2.500-2.900 6-3.500A6 6 0 0 1 12 4ZM5 18.500h3L6 22H3ZM16 18.500h3l2 3.500h-3Z', // uçan daire
+  ],
 }
 
 /** Şıkların çizildiği stil. Ekran kökleri oyunun temasından verir; verilmeyen yerde (soru editörü) Sorla şekilleri. */

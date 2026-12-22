@@ -1,0 +1,203 @@
+/* Uzay: yavaş kayan yıldızlar, gezegen harfler. Kahraman öğe yörüngeden gelip yerine oturan şıklar. */
+@font-face {
+  font-family: 'Space Grotesk Variable';
+  font-style: normal;
+  font-display: block;
+  font-weight: 300 700;
+  src: url('@fontsource-variable/space-grotesk/files/space-grotesk-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Space Grotesk Variable';
+  font-style: normal;
+  font-display: block;
+  font-weight: 300 700;
+  src: url('@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+[data-style='space'] {
+  --f-title: 'Space Grotesk Variable', var(--f-sans);
+  --f-mono: 'Space Grotesk Variable', var(--f-sans);
+  --r-1: 1rem;
+  --r-2: 2rem;
+  --bw-2: 0.125rem;
+  --bw-3: 0.1875rem;
+  --shadow-stamp: 0 0 #0000;
+  --shadow-press: 0 0 #0000;
+  --shadow-lift: 0 0 #0000;
+  --shadow-stamp-accent: 0 0 #0000;
+  --orbit: color-mix(in oklab, var(--c-accent) 70%, var(--c-paper));
+}
+[data-style='space'] .font-title {
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+/* Soru: yörünge çizgisi, üstünde küçük bir gezegen. */
+[data-style='space'] .d-question {
+  position: relative;
+  border-color: var(--orbit);
+  border-radius: 2.5rem;
+  background: color-mix(in oklab, var(--c-paper-2) 85%, transparent);
+}
+[data-style='space'] .d-question::before {
+  content: '';
+  position: absolute;
+  bottom: -0.875rem;
+  right: 5rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--c-accent-2);
+  box-shadow: 0 0 0 0.375rem var(--c-paper);
+}
+/* Şık: kapsül; harf halkalı gezegen. */
+[data-style='space'] [data-option-id] {
+  border-radius: 3.5rem;
+}
+[data-style='space'] [data-option-id]:not([data-verdict]) {
+  border-color: var(--orbit);
+  background: color-mix(in oklab, var(--c-paper-2) 85%, transparent);
+}
+[data-style='space'] .d-letter {
+  margin-left: 0.375rem;
+  border-radius: 999px;
+  padding-inline: 1.375rem;
+}
+[data-style='space'] .d-letter[data-opt] {
+  border-color: transparent;
+  outline: 0.1875rem solid var(--orbit);
+  outline-offset: 0.25rem;
+}
+[data-style='space'] :is(.d-letter[data-opt], .opt-tile) {
+  background-image: radial-gradient(circle at 28% 20%, color-mix(in oklab, white 35%, transparent), transparent 55%);
+}
+[data-style='space'] .d-slot-filled {
+  border-color: var(--orbit);
+}
+[data-style='space'] .d-rise {
+  box-shadow: 0 0 3.5rem -0.5rem var(--c-ok);
+}
+[data-style='space'] :is(.d-pulse-wave, .d-intro-band),
+[data-style='space'] .d-lead-badge::after {
+  display: none;
+}
+[data-style='space'] .d-fall {
+  transform: none;
+}
+/* Süre halkası: ince yörünge çizgisi; son 5 sn'nin kalın hali (11) aynen kalır. */
+[data-style='space'] .d-timer circle[stroke-width='7.5'] {
+  stroke-width: 4;
+}
+[data-style='space'] .d-timer circle:first-of-type {
+  stroke-width: 1.5;
+}
+/* Son 3 saniye: roket rakamın yanında kademe kademe yükselir. */
+[data-style='space'] .d-timer[data-last]::after {
+  content: '';
+  position: absolute;
+  right: 4rem;
+  bottom: 5rem;
+  width: 2.5rem;
+  height: 3.75rem;
+  background: var(--c-accent-2);
+  mask: url('./rocket.svg') center / contain no-repeat;
+}
+[data-style='space'] .d-timer[data-last] [data-tick] {
+  opacity: 0;
+}
+[data-style='space'] .d-timer[data-last='2']::after {
+  transform: translateY(-3rem);
+}
+[data-style='space'] .d-timer[data-last='1']::after {
+  transform: translateY(-6rem);
+}
+/* Final: yıldız haritası. */
+[data-style='space'] main[data-screen='final']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -10;
+  background: var(--orbit);
+  opacity: 0.4;
+  mask: url('./constellation.svg') center / 100% 100% no-repeat;
+}
+
+@keyframes space-orbit {
+  from {
+    opacity: 0;
+    transform: rotate(-24deg);
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes space-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes space-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes space-near {
+  from {
+    transform: scale(0.75);
+  }
+}
+@keyframes space-through {
+  to {
+    transform: scale(1.7);
+  }
+}
+@keyframes space-dim {
+  from {
+    opacity: 1;
+  }
+}
+@keyframes space-drift {
+  to {
+    transform: translateY(-60rem);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-style='space'] {
+    --ease-spring: cubic-bezier(0.22, 1, 0.36, 1); /* yerçekimsiz: zıplamadan yavaşlar */
+  }
+  [data-style='space'] .d-deal {
+    transform-origin: 50% 70rem;
+    animation-name: space-orbit;
+    animation-duration: 760ms;
+  }
+  /* Soru geçişi: karta yaklaşılır, sonra içinden geçilir. */
+  [data-style='space'] .d-wipe-in {
+    animation: space-in 420ms linear both;
+  }
+  [data-style='space'] .d-wipe-in-inner {
+    animation: space-near 650ms var(--ease-out) both;
+  }
+  [data-style='space'] .d-wipe-out {
+    animation: space-out 420ms linear 2100ms both;
+  }
+  [data-style='space'] .d-wipe-out-inner {
+    animation: space-through 650ms var(--ease-in-out) 2000ms both;
+  }
+  [data-style='space'] .d-fall {
+    animation-name: space-dim;
+  }
+  [data-style='space'] .d-shake {
+    animation: none;
+  }
+  [data-style='space'] .d-timer[data-last]::after {
+    transition: transform 700ms var(--ease-out);
+  }
+  [data-style='space'] .space-drift {
+    animation: space-drift 240s linear infinite;
+  }
+}

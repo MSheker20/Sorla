@@ -10,6 +10,8 @@ const STYLES = [
   { style: 'chalk', theme: 'Sorla Kara Tahta' },
   { style: 'cyberpunk', theme: 'Sorla Cyberpunk' },
   { style: 'arcade', theme: 'Sorla Arcade' },
+  { style: 'studio', theme: 'Sorla TV Stüdyosu' },
+  { style: 'space', theme: 'Sorla Uzay' },
 ] as const
 
 async function settle(page: Page): Promise<void> {

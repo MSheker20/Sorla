@@ -58,6 +58,10 @@ var soundPacks = []soundPack{
 		Surface: "#1e162e", Text: "#f4efff", Primary: "#22e6ff", OnPrimary: "#100c18", Accent: "#ff5cc8"}},
 	{dir: "sade", name: "Sorla Arcade", style: "arcade", font: "lexend", colors: services.ThemeColors{Background: "#000000",
 		Surface: "#14142b", Text: "#ffffff", Primary: "#ffd400", OnPrimary: "#000000", Accent: "#ff5470"}},
+	{dir: "gerilim", name: "Sorla TV Stüdyosu", style: "studio", font: "system", colors: services.ThemeColors{Background: "#170d12",
+		Surface: "#2a1820", Text: "#fff6ee", Primary: "#ff9d6b", OnPrimary: "#170d12", Accent: "#ffc9a3"}},
+	{dir: "egzotik", name: "Sorla Uzay", style: "space", font: "system", colors: services.ThemeColors{Background: "#070b1a",
+		Surface: "#141b36", Text: "#eef2fa", Primary: "#8db3ff", OnPrimary: "#070b1a", Accent: "#ffb86b"}},
 }
 
 // runSoundPacks `seed sound-packs`: yalnız eksik ses paketlerini açar; yönetici bilgisi ve demo yoktur,

@@ -6,6 +6,11 @@
 
 ---
 
+## 2026-12-22 — Görünüm sürümü, 6. PR: TV stüdyosu ve Uzay
+
+**Yapılanlar:** son iki stil paketi, iki hazır tema, şık şekli ve renkleri. Süre halkasına `d-timer` ve son 3 saniyede `data-last` eklendi (Uzay'ın roketi).
+**Karar:** yıldız alanı plandaki tuval yerine tek katmanlı SVG döşeme; yalnız `transform` ile kayar, her karede çizim yapmaz.
+
 ## 2026-12-22 — Görünüm sürümü, 5. PR: Cyberpunk ve Retro arcade
 
 **Yapılanlar:** iki stil paketi, iki hazır tema, şık şekli ve renkleri, telefon düğmesinde stil çerçevesi (`.opt-tile`), arcade final başlığı (TR "En yüksek skor", EN "High score").

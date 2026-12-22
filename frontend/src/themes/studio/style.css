@@ -1,0 +1,226 @@
+/* TV stüdyosu: parlak kartlar, kalın beyaz çerçeve. Kahraman öğe soruyu açan kadife perde. */
+@font-face {
+  font-family: 'Archivo Black';
+  font-style: normal;
+  font-display: block;
+  font-weight: 400 900; /* tek kalınlık; tarayıcı ayrıca kalınlaştırmasın */
+  src: url('@fontsource/archivo-black/files/archivo-black-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Archivo Black';
+  font-style: normal;
+  font-display: block;
+  font-weight: 400 900; /* tek kalınlık; tarayıcı ayrıca kalınlaştırmasın */
+  src: url('@fontsource/archivo-black/files/archivo-black-latin-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+[data-style='studio'] {
+  --f-title: 'Archivo Black', var(--f-sans);
+  --f-mono: var(--f-sans);
+  --r-1: 0.75rem;
+  --r-2: 1.5rem;
+  --shadow-stamp: 0 0.5rem 1.5rem color-mix(in oklab, black 45%, transparent);
+  --shadow-press: 0 0 #0000;
+  --shadow-lift: 0 0.5rem 1.5rem color-mix(in oklab, black 45%, transparent);
+  --shadow-stamp-accent: 0 0.5rem 1.5rem color-mix(in oklab, black 45%, transparent);
+  --velvet: color-mix(in oklab, var(--c-accent) 40%, var(--c-paper));
+  /* Üst yarıda camsı parlama. */
+  --gloss: linear-gradient(180deg, color-mix(in oklab, white 16%, transparent), color-mix(in oklab, white 4%, transparent) 48%, transparent 52%);
+}
+@supports (color: oklch(from red l c h)) {
+  [data-style='studio'] {
+    --velvet: oklch(from var(--c-accent) 0.38 0.13 calc(h - 32)); /* vurgunun kırmızıya kayan koyu tonu */
+  }
+}
+[data-style='studio'] .font-title {
+  letter-spacing: 0;
+}
+/* Soru: kalın beyaz çerçeveli ekran, altında vurgu şeridi. */
+[data-style='studio'] .d-question {
+  border: 0.5rem solid var(--c-ink);
+  background: var(--gloss), color-mix(in oklab, var(--velvet) 45%, var(--c-paper));
+  box-shadow:
+    inset 0 -0.5rem var(--c-accent),
+    var(--shadow-stamp);
+}
+/* Şık: parlak hap; harf solda yuvarlak ışıklı düğme. */
+[data-style='studio'] [data-option-id]:not([data-verdict]) {
+  border: 0.375rem solid var(--c-ink);
+  border-radius: 3rem;
+  background: var(--gloss), var(--c-paper-2);
+}
+[data-style='studio'] .d-settle {
+  border-color: color-mix(in oklab, var(--c-ink) 45%, var(--c-paper)) !important; /* kilit tonu, yukarıdaki beyazı geçer */
+}
+[data-style='studio'] [data-verdict][data-option-id] {
+  border-radius: 3rem;
+}
+[data-style='studio'] .d-letter {
+  border-radius: 999px;
+  padding-inline: 1.5rem;
+}
+[data-style='studio'] .d-letter[data-opt] {
+  border: 0.25rem solid var(--c-ink);
+}
+[data-style='studio'] :is(.d-letter[data-opt], .opt-tile) {
+  background-image: linear-gradient(180deg, color-mix(in oklab, white 30%, transparent), transparent 50%);
+}
+[data-style='studio'] .d-rise {
+  border-width: 0.5rem;
+  background-image: var(--gloss);
+  box-shadow: 0 0 4rem var(--c-accent);
+}
+[data-style='studio'] .d-slot-filled {
+  border-color: color-mix(in oklab, var(--c-ink) 60%, var(--c-paper));
+  background-image: var(--gloss);
+}
+[data-style='studio'] .d-lead {
+  border-color: var(--c-accent);
+}
+[data-style='studio'] .d-pulse-wave,
+[data-style='studio'] :is(.d-rise, .d-intro-num, .d-lead-badge)::after {
+  display: none;
+}
+[data-style='studio'] .d-fall {
+  transform: none;
+}
+/* Perde: iki kanat ortada buluşur, soru yazısı perdenin önünde durur. */
+[data-style='studio'] .d-intro-band {
+  left: 0;
+  width: 51vw;
+  background:
+    linear-gradient(180deg, transparent 80%, color-mix(in oklab, black 45%, transparent)),
+    repeating-linear-gradient(
+      90deg,
+      var(--velvet) 0,
+      color-mix(in oklab, var(--velvet) 55%, black) 2.5rem,
+      color-mix(in oklab, var(--velvet) 88%, white) 5rem,
+      var(--velvet) 6rem
+    );
+}
+[data-style='studio'] .d-intro-band-out {
+  left: 49vw;
+}
+[data-style='studio'] .d-wipe-in {
+  z-index: 1;
+}
+[data-style='studio'] .d-wipe-out-inner {
+  background: transparent;
+}
+[data-style='studio'] .d-wipe-out-inner p {
+  color: var(--c-ink);
+}
+[data-style='studio'] .d-intro-num {
+  font-family: var(--f-title);
+}
+
+@keyframes studio-light {
+  from {
+    opacity: 0.12;
+    transform: scale(0.96);
+  }
+}
+@keyframes studio-close-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes studio-close-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes studio-open-left {
+  to {
+    transform: translateX(-102%);
+  }
+}
+@keyframes studio-open-right {
+  to {
+    transform: translateX(102%);
+  }
+}
+@keyframes studio-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes studio-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes studio-dim {
+  from {
+    opacity: 1;
+  }
+}
+/* Spot ışığı ekranın solundan kayıp doğru şıkta söner; yalnız cevap açılınca var olan kartta. */
+@keyframes studio-spot {
+  0% {
+    opacity: 0;
+    transform: translateX(-60rem);
+  }
+  30%,
+  70% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-style='studio'] .d-deal {
+    animation-name: studio-light;
+    animation-duration: 420ms;
+    animation-timing-function: var(--ease-out);
+  }
+  [data-style='studio'] .d-intro-band {
+    animation:
+      studio-close-left 620ms var(--ease-in-out) both,
+      studio-open-left 650ms var(--ease-in-out) 2000ms forwards;
+  }
+  [data-style='studio'] .d-intro-band-out {
+    animation-name: studio-close-right, studio-open-right;
+  }
+  [data-style='studio'] :is(.d-wipe-in-inner, .d-wipe-out-inner) {
+    animation: none;
+  }
+  [data-style='studio'] .d-wipe-in {
+    animation: studio-in 200ms linear 560ms both;
+  }
+  [data-style='studio'] .d-wipe-out {
+    animation: studio-out 180ms linear 1880ms both;
+  }
+  [data-style='studio'] .d-fall {
+    animation-name: studio-dim;
+  }
+  [data-style='studio'] .d-shake {
+    animation: none;
+  }
+  [data-style='studio'] .d-rise::before {
+    content: '';
+    position: absolute;
+    inset: -2rem;
+    background: radial-gradient(closest-side, color-mix(in oklab, white 75%, transparent), transparent);
+    opacity: 0;
+    pointer-events: none;
+    animation: studio-spot 900ms var(--ease-in-out) 200ms both;
+  }
+  [data-style='studio'][data-motion='lite'] .d-rise::before {
+    animation: none;
+  }
+}
