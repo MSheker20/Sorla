@@ -23,6 +23,7 @@ export const RELEASES: readonly Release[] = [
     items: {
       tr: [
         'Temalara stil geldi: Minimal, Kara tahta, Cyberpunk, Retro arcade, TV stüdyosu ve Uzay. Stil; kartların biçimini, başlık yazısını, hareketleri, arka planı ve şıkların şekil ile renklerini değiştirir. Tema düzenleyicide seçin ya da hazır temaları doğrudan kullanın.',
+        'Altı yeni temanın görünümü bütündür: rengi, yazısı ve sesi değişmez, siz logonuzu ve kapak görselinizi eklersiniz. Renk, yazı ve sesi kendiniz seçmek için Sorla stilini kullanın.',
         'Altı yeni temanın her birinin kendi sesleri var: Minimal’de piyano ve ahşap, Kara tahta’da tebeşir, Cyberpunk’ta synth ve elektronik davul, Retro arcade’de 8-bit, TV stüdyosu’nda sahne çalgıları, Uzay’da havadar sinyaller. Bu sesleri kendi temanızda da “Ses paketi” bölümünden seçebilirsiniz.',
         'Sayfalar arasında yumuşak geçişler: ana sayfadan stüdyoya, telefonda bir adımdan ötekine. Stüdyoda menü yerinde kalır, quiz kartının başlığı açılan sayfaya taşınır.',
         'Ekrandaki süre halkası kesintisiz akar; şıklar ve puan tablosu daha doğal bir yaylanmayla yerine oturur.',
@@ -34,6 +35,7 @@ export const RELEASES: readonly Release[] = [
       ],
       en: [
         'Themes now have styles: Minimal, Chalkboard, Cyberpunk, Retro arcade, TV studio and Space. A style changes the card shapes, title lettering, motion, backdrop and the shapes and colors of the answer options. Pick one in the theme editor or use the ready-made themes.',
+        'Each of the six new themes is a complete look: its colors, font and sounds stay as they are, and you add your logo and cover image. To choose your own colors, font and sounds, use the Sorla style.',
         'Each of the six new themes has its own sounds: piano and wood in Minimal, chalk in Chalkboard, synths and electronic drums in Cyberpunk, 8-bit in Retro arcade, stage instruments in TV studio and airy signals in Space. You can also pick them for your own theme under “Sound pack”.',
         'Smooth transitions between pages: from the home page to the studio and from step to step on phones. In the studio the menu stays put and a quiz card’s title moves into the page it opens.',
         'The timer ring on the screen now flows without steps; options and the scoreboard settle with a more natural spring.',

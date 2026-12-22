@@ -1,9 +1,12 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -223,6 +226,55 @@ func themeValidation(r *repository.Repo, owner uuid.UUID, font string, assets ma
 	return assetKindsMatch(kinds, checks)
 }
 
+// strongLook güçlü stilin (Sorla dışı) değişmez görünümüdür: sistem temasının rengi, yazı tipi ve sesleri.
+type strongLook struct {
+	raw    models.JSON
+	colors ThemeColors
+	font   string
+	sounds map[string]uuid.UUID
+}
+
+func loadStrongLook(r *repository.Repo, style string) (*strongLook, error) {
+	t, err := r.SystemThemeByStyle(style)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, ErrThemeStyleInvalid // sistem teması kurulmamış: stil kullanılamaz
+	}
+	if err != nil {
+		return nil, err
+	}
+	l := &strongLook{raw: t.Colors, font: t.FontFamily, sounds: map[string]uuid.UUID{}}
+	if err := json.Unmarshal(t.Colors, &l.colors); err != nil {
+		return nil, fmt.Errorf("unmarshal theme colors: %w", err)
+	}
+	rows, err := r.ListThemeAssets(t.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range rows {
+		l.sounds[a.Kind] = a.MediaAssetID
+	}
+	return l, nil
+}
+
+// apply istekteki görünümü denetler (nil/boş = gönderilmedi) ve tam varlık kümesini döner: hesabın logosu
+// ve kapak görseli + stilin sesleri. Farklı renk, yazı tipi ya da ses ErrThemeLocked. Bilinmeyen tür
+// kümede kalır; themeValidation reddeder.
+func (l *strongLook) apply(colors *ThemeColors, font string, assets map[string]uuid.UUID) (map[string]uuid.UUID, error) {
+	if (colors != nil && *colors != l.colors) || (font != "" && font != l.font) {
+		return nil, ErrThemeLocked
+	}
+	out := maps.Clone(l.sounds)
+	for kind, id := range assets {
+		if _, known := themeAssetKinds[kind]; known && !themeImageKind(kind) && l.sounds[kind] != id {
+			return nil, ErrThemeLocked
+		}
+		out[kind] = id
+	}
+	return out, nil
+}
+
+func themeImageKind(kind string) bool { return themeAssetKinds[kind] == "image" }
+
 func marshalColors(c ThemeColors) (models.JSON, error) {
 	b, err := json.Marshal(c)
 	if err != nil {
@@ -312,26 +364,23 @@ func (s *Studio) GetTheme(ctx context.Context, id uuid.UUID) (*ThemeView, error)
 	return &vs[0], nil
 }
 
-// CreateTheme temayı doğrulayıp oluşturur.
+// CreateTheme temayı doğrulayıp oluşturur. Güçlü stilde renk, yazı tipi ve ses sistem temasından gelir (PC §3.4).
 func (s *Studio) CreateTheme(ctx context.Context, owner uuid.UUID, in ThemeInput) (*ThemeView, error) {
 	name, err := normalizeThemeName(in.Name)
 	if err != nil {
 		return nil, err
 	}
-	colors, err := in.Colors.normalize()
-	if err != nil {
-		return nil, err
+	style := cmp.Or(in.Style, models.ThemeStyleStamp)
+	strong := style != models.ThemeStyleStamp
+	colors, sentColors := in.Colors, in.Colors != ThemeColors{}
+	if sentColors || !strong {
+		if colors, err = colors.normalize(); err != nil {
+			return nil, err
+		}
 	}
-	font := in.FontFamily
-	if font == "" {
-		font = fontSystem
-	}
+	font := cmp.Or(in.FontFamily, fontSystem)
 	if !validThemeFont(font) {
 		return nil, ErrValidation
-	}
-	style := in.Style
-	if style == "" {
-		style = models.ThemeStyleStamp
 	}
 	if !slices.Contains(models.ThemeStyles, style) {
 		return nil, ErrThemeStyleInvalid
@@ -346,13 +395,28 @@ func (s *Studio) CreateTheme(ctx context.Context, owner uuid.UUID, in ThemeInput
 		if assets == nil {
 			assets = map[string]uuid.UUID{}
 		}
+		if strong {
+			look, err := loadStrongLook(r, style)
+			if err != nil {
+				return err
+			}
+			var sent *ThemeColors
+			if sentColors {
+				sent = &colors
+			}
+			if assets, err = look.apply(sent, in.FontFamily, assets); err != nil {
+				return err
+			}
+			colors, font = look.colors, look.font
+			t.Colors, t.FontFamily = look.raw, look.font
+		}
 		if err := themeValidation(r, owner, font, assets, &colors); err != nil {
 			return err
 		}
 		if err := r.CreateTheme(t); err != nil {
 			return mapThemeWriteErr(err)
 		}
-		return mapThemeWriteErr(r.ReplaceThemeAssets(t.ID, themeAssetRows(t.ID, in.Assets)))
+		return mapThemeWriteErr(r.ReplaceThemeAssets(t.ID, themeAssetRows(t.ID, assets)))
 	})
 	if err != nil {
 		return nil, err
@@ -373,7 +437,7 @@ func mapThemeWriteErr(err error) error {
 	return err
 }
 
-// PatchTheme temayı kısmen günceller. Tema `live` yarışmaya bağlıysa değiştirilebilir (PC §3.4);
+// PatchTheme temayı kısmen günceller; stil değişmez. Tema `live` yarışmaya bağlıysa değiştirilebilir (PC §3.4);
 // commit sonrası bağlı canlı yarışmalara `changed` gider.
 func (s *Studio) PatchTheme(ctx context.Context, id uuid.UUID, in ThemePatch) (*ThemeView, error) {
 	var live []uuid.UUID
@@ -414,7 +478,9 @@ func (s *Studio) PatchTheme(ctx context.Context, id uuid.UUID, in ThemePatch) (*
 			if !slices.Contains(models.ThemeStyles, *in.Style) {
 				return ErrThemeStyleInvalid
 			}
-			fields["style"] = *in.Style
+			if *in.Style != cur.Style {
+				return ErrThemeLocked
+			}
 		}
 		assets := in.Assets
 		if assets == nil {
@@ -427,6 +493,25 @@ func (s *Studio) PatchTheme(ctx context.Context, id uuid.UUID, in ThemePatch) (*
 			for _, a := range rows {
 				assets[a.Kind] = a.MediaAssetID
 			}
+		}
+		if cur.Style != models.ThemeStyleStamp {
+			look, err := loadStrongLook(r, cur.Style)
+			if err != nil {
+				return err
+			}
+			if in.Assets == nil {
+				maps.DeleteFunc(assets, func(kind string, _ uuid.UUID) bool { return !themeImageKind(kind) })
+			}
+			var sentFont string
+			if in.FontFamily != nil {
+				sentFont = *in.FontFamily
+			}
+			if assets, err = look.apply(contrast, sentFont, assets); err != nil {
+				return err
+			}
+			// Kuraldan önce kaydedilmiş farklı görünüm de burada sistem temasına döner.
+			in.Assets, font = assets, look.font
+			fields["colors"], fields["font_family"] = look.raw, look.font
 		}
 		if font == fontCustom {
 			if _, ok := assets[assetFontRegular]; !ok {

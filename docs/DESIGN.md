@@ -477,6 +477,7 @@ Stil (`theme.style`, PC §3.4) renkten bağımsız görünüm katmanıdır: kö�
 - **Şık şekli ve rengi (karar 2026-12-22):** her stilin kendi altı şekli (`themes/optionShapes.ts`) ve altı rengi (`themes/options.css`, `data-opts`) vardır; harf değişmez. İkisi stil paketinin dışındadır: paketi inmeyen telefon da ekranla aynı kimliği gösterir. Host panelindeki şık renkleri de oyunun stilini izler. Eşik: harf ≥ 4.5:1; A–D renkleri normal, protan, döteran ve tritan görüşte ayrışır (`options.test.ts`).
 - **Ezilemeyenler:** şık harfi, grup pulu (basılı kartlarla aynı kalır), doğru/yanlış/uyarı ve odak renkleri, yerleşim, güvenli alan.
 - **Sınırlar:** yalnız `transform`, `opacity`, `stroke-dashoffset` animasyonlanır; hareket `prefers-reduced-motion: no-preference` içinde yazılır; cevap açılmadan doğru şıkkı ele veren sınıf ya da sıra yoktur. `themes.test.tsx` ilk ikisini ve kapsamı her pakette denetler.
+- **Güçlü stiller bütündür (karar 2026-12-22):** `stamp` dışındaki stilin rengi, yazısı ve sesi hazır temanınkidir ve değişmez; hesap yalnız ad, logo ve kapak görseli ekler. Stil kayıttan sonra değişmez. Kural sunucudadır (PC §3.4, `theme_locked`).
 - **Kapsam:** play stilin köşe, kontur, yazı ve sayfa geçişini alır, arka planını almaz. Host ve stüdyo Sorla görünümünde kalır.
 - **Stüdyo:** tema düzenleyicide **Stil** kartları (örnek soru, gerçek display bileşeniyle). "Önerilen görünümü uygula" stilin paletini, yazı tipini ve ses paketini forma yazar (`themeStyles.ts`).
 

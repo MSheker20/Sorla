@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -60,9 +61,10 @@ func TestThemeCRUD(t *testing.T) {
 	up = s.ok(http.MethodPatch, "/themes/"+id, obj{"font_family": "system_ui", "assets": obj{}}, http.StatusOK)
 	assert.Equal(t, "system_ui", up["font_family"])
 	assert.Empty(t, up["assets"])
-	assert.Equal(t, "chalk", s.ok(http.MethodPatch, "/themes/"+id, obj{"style": "chalk"}, http.StatusOK)["style"])
+	s.ok(http.MethodPatch, "/themes/"+id, obj{"style": "stamp"}, http.StatusOK)
+	s.fail(http.MethodPatch, "/themes/"+id, obj{"style": "chalk"}, http.StatusBadRequest, "theme_locked")
 	s.fail(http.MethodPatch, "/themes/"+id, obj{"style": "neon"}, http.StatusBadRequest, "theme_style_invalid")
-	assert.Equal(t, "chalk", s.ok(http.MethodGet, "/themes/"+id, nil, http.StatusOK)["style"])
+	assert.Equal(t, "stamp", s.ok(http.MethodGet, "/themes/"+id, nil, http.StatusOK)["style"])
 
 	// Kullanımdaki tema silinemez.
 	comp := s.newQuiz(obj{"theme_id": id})
@@ -211,10 +213,12 @@ func TestThemeEditReflectedInStateWithoutLeakingSounds(t *testing.T) {
 	joinID, joinSndURL := rw.newMedia("audio", "katil2.mp3")
 	logoID, logoURL := rw.newMedia("image", "yeni-logo.png")
 	up := data(t, rw.call(http.MethodPatch, "/themes/"+themeID, adm, obj{
-		"colors": themeColors(), "font_family": "system_ui", "style": "space",
+		"colors": themeColors(), "font_family": "system_ui",
 		"assets": obj{"logo": logoID.String(), "sound_join": joinID.String()},
 	}), http.StatusOK)
 	assert.Equal(t, "system_ui", up["font_family"])
+	// Stil API'den değişmez; yanıtlara taşındığı doğrudan kayıtla sınanır.
+	require.NoError(t, testDB.Model(&models.Theme{}).Where("id = ?", themeID).Update("style", "space").Error)
 
 	host := rw.hostLogin()
 	disp := rw.call(http.MethodGet, "/display/state", rw.displayKey(host), nil)

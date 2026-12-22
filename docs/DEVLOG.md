@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-22 — Temalar ekranı, 1. PR: güçlü temaların görünümü kilitli
+
+**Yapılanlar:** Sorla dışındaki stillerde sunucu yalnız ad, logo ve kapak görselini değiştirtir; renk, yazı tipi ve ses o stilin sistem temasından kopyalanır, farklısı `theme_locked` ile reddedilir. Stil kayıttan sonra değişmez. Plan `docs/THEMES_REWORK.md`; tıklanabilir prototip onaylandı.
+**Karar:** şema ve migration yok. Kural öncesi farklı görünümle kaydedilmiş tema çalışmaya devam eder, ilk düzenlemede sistem temasının görünümüne döner (üretimde böyle bir tema yok).
+**Açık konular:** düzenleyici henüz eski hâliyle: güçlü stil seçilince "önerilen görünüm" düğmesine basılmazsa kayıt `theme_locked` verir. 3. PR'daki yeni düzenleyici bu alanları hiç göstermez.
+
 ## 2026-12-22 — Görünüm sürümü, 7. PR: altı temanın kendi sesleri
 
 **Yapılanlar:** Minimal, Kara tahta, Cyberpunk, Retro arcade, TV stüdyosu ve Uzay için 13'er yuvalı ses paketi (`cmd/seed/sounds/`); temalar artık eski dört paketten ses ödünç almaz. Stüdyodaki "Ses paketi" listesi stil temalarını da gösterir. Sesler ElevenLabs (sound effects v3), istemlerde Codex görüşü alındı.

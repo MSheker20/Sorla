@@ -535,7 +535,7 @@
     },
     "color_picker": "Color picker for {{name}}",
     "style": "Style",
-    "style_help": "Card shape, title lettering, motion and backdrop. Colors and sounds are chosen separately.",
+    "style_help": "Card shape, title lettering, motion and backdrop. Styles other than Sorla keep their own colors, font and sounds; a style can’t be changed after saving.",
     "style_apply": "Apply the suggested look",
     "style_apply_help": "Fills in this style’s colors, font and sound pack; the name, logo and images stay.",
     "style_name": {

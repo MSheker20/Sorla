@@ -273,6 +273,7 @@ var statusByCode = map[string]int{
 	"theme_contrast_too_low":       http.StatusBadRequest,
 	"theme_name_taken":             http.StatusConflict,
 	"theme_style_invalid":          http.StatusBadRequest,
+	"theme_locked":                 http.StatusBadRequest,
 	"theme_in_use":                 http.StatusConflict,
 	"theme_read_only":              http.StatusConflict,
 	"stage_limit":                  http.StatusBadRequest,

@@ -23,6 +23,15 @@ func (r *Repo) ListThemes(owner uuid.UUID, limit int) ([]models.Theme, error) {
 	return out, nil
 }
 
+// SystemThemeByStyle stilin sistem temasını döner (seed sound-packs; stil başına bir tanedir).
+func (r *Repo) SystemThemeByStyle(style string) (*models.Theme, error) {
+	var t models.Theme
+	if err := r.db.Where("owner_id IS NULL AND style = ?", style).Order("created_at, id").Take(&t).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &t, nil
+}
+
 // ThemeAssetsFor verilen temaların tüm varlıklarını döner.
 func (r *Repo) ThemeAssetsFor(themeIDs []uuid.UUID) ([]models.ThemeAsset, error) {
 	if len(themeIDs) == 0 {
