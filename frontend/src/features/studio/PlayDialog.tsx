@@ -121,7 +121,7 @@ export function PlayDialog({ quizId, onClose }: { quizId: string; onClose: () =>
         tabIndex={-1}
         aria-modal="true"
         aria-labelledby={`${uid}-h`}
-        className="flex max-h-full w-full max-w-lg flex-col gap-5 overflow-y-auto rounded-2 border-(length:--bw-2) border-ink bg-paper p-6 text-ink shadow-(--shadow-stamp)"
+        className="flex max-h-full w-full max-w-lg flex-col gap-5 overflow-y-auto rounded-2 border-(length:--bw-2) border-edge bg-paper p-6 text-ink shadow-(--shadow-stamp)"
         onKeyDown={onKeyDown}
       >
         <h2 id={`${uid}-h`} className="text-xl font-extrabold">

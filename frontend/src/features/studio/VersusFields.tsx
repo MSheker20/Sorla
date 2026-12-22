@@ -9,7 +9,7 @@ import { MediaPicker } from './MediaParts'
 import { btnSecondary, errorCls, helpCls, inputCls } from './ui'
 
 const ICON_BTN =
-  'inline-flex size-11 shrink-0 items-center justify-center rounded-1 border-(length:--bw-2) border-ink text-md font-bold hover:bg-paper-2 disabled:cursor-not-allowed disabled:opacity-40'
+  'inline-flex size-11 shrink-0 items-center justify-center rounded-1 border-(length:--bw-2) border-edge text-md font-bold hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40'
 
 interface Props {
   values: QuestionFormValues
@@ -60,7 +60,7 @@ export function VersusFields({ values, lang, defaultLocale, errors, onChange }: 
           return (
             <li
               key={e.key}
-              className={`flex flex-col gap-2 rounded-2 border-(length:--bw-2) p-2 ${over === e.key && drag !== e.key ? 'border-accent' : 'border-ink'} ${drag === e.key ? 'opacity-50' : ''}`}
+              className={`flex flex-col gap-2 rounded-2 border-(length:--bw-2) p-2 ${over === e.key && drag !== e.key ? 'border-accent' : 'border-edge'} ${drag === e.key ? 'opacity-50' : ''}`}
               onDragOver={(ev) => {
                 if (drag === null) return
                 ev.preventDefault()

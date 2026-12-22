@@ -56,14 +56,14 @@ export function Dialog({ title, onClose, children, className = 'max-w-lg' }: Dia
   }
 
   return (
-    <div className="fixed inset-0 z-(--z-overlay) grid place-items-center overflow-y-auto bg-ink/40 p-4">
+    <div className="fixed inset-0 z-(--z-overlay) grid place-items-center overflow-y-auto bg-veil p-4">
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${uid}-h`}
         tabIndex={-1}
-        className={`flex max-h-full w-full flex-col gap-4 overflow-y-auto rounded-2 border-(length:--bw-2) border-ink bg-paper p-6 text-ink shadow-(--shadow-stamp) focus:outline-none ${className}`}
+        className={`flex max-h-full w-full flex-col gap-4 overflow-y-auto rounded-2 border-(length:--bw-2) border-edge bg-paper p-6 text-ink shadow-(--shadow-stamp) focus:outline-none ${className}`}
         onKeyDown={onKeyDown}
       >
         <h2 id={`${uid}-h`} className="text-xl font-extrabold">

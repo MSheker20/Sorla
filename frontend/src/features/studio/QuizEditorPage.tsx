@@ -57,7 +57,7 @@ function ThemeTag({ theme }: { theme: StudioTheme | undefined }): JSX.Element | 
     <span className="flex max-w-full items-center gap-1.5 text-xs font-semibold">
       <span
         aria-hidden="true"
-        className="size-3.5 shrink-0 rounded-full border-(length:--bw-1) border-ink"
+        className="size-3.5 shrink-0 rounded-full border-(length:--bw-1) border-edge"
         style={{ background: `linear-gradient(135deg, ${background} 50%, ${primary} 50%)` }}
       />
       <span className="sr-only">{t('form.theme')}: </span>
@@ -191,7 +191,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
         return (
           <button
             type="button"
-            className="min-h-7 min-w-8 rounded-1 text-sm hover:bg-paper-2 disabled:opacity-40"
+            className="min-h-7 min-w-8 rounded-1 text-sm hover:bg-hover disabled:opacity-40"
             disabled={to === null || busy}
             aria-label={t(dir === -1 ? 'slide.move_up' : 'slide.move_down', { title: truncate(slideText(s), 40) })}
             onClick={() => {
@@ -215,14 +215,18 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
             }
             openMenu(e, slideText(s), [
               {
+                icon: 'edit',
                 label: t('theme.edit_short'),
                 onSelect: () => {
                   selectSlide(s)
                 },
               },
-              { label: t('menu.move_up'), disabled: busy || to(-1) === null, onSelect: step(-1) },
-              { label: t('menu.move_down'), disabled: busy || to(1) === null, onSelect: step(1) },
+              { icon: 'arrow-up', group: true, label: t('menu.move_up'), disabled: busy || to(-1) === null, onSelect: step(-1) },
+              { icon: 'arrow-down', label: t('menu.move_down'), disabled: busy || to(1) === null, onSelect: step(1) },
               {
+                icon: 'trash',
+                tone: 'danger',
+                group: true,
                 label: t('editor.delete'),
                 disabled: busy,
                 confirm: { message: t('slide.delete_confirm'), yes: t('slide.delete_yes') },
@@ -235,7 +239,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
         >
           <button
             type="button"
-            className="flex min-h-11 min-w-0 flex-1 flex-col items-start gap-0.5 rounded-1 p-2 text-left hover:bg-paper-2"
+            className="flex min-h-11 min-w-0 flex-1 flex-col items-start gap-0.5 rounded-1 p-2 text-left hover:bg-hover"
             aria-current={current?.id === s.id ? 'true' : undefined}
             onClick={() => {
               selectSlide(s)
@@ -351,12 +355,14 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
                 onContextMenu={(e) => {
                   openMenu(e, textOf(q), [
                     {
+                      icon: 'edit',
                       label: t('theme.edit_short'),
                       onSelect: () => {
                         select(q)
                       },
                     },
                     {
+                      icon: 'copy',
                       label: t('question.duplicate'),
                       disabled: busy,
                       onSelect: () => {
@@ -366,6 +372,8 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
                       },
                     },
                     {
+                      icon: 'arrow-up',
+                      group: true,
                       label: t('menu.move_up'),
                       disabled: busy || i === 0,
                       onSelect: () => {
@@ -373,6 +381,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
                       },
                     },
                     {
+                      icon: 'arrow-down',
                       label: t('menu.move_down'),
                       disabled: busy || i === shown.length - 1,
                       onSelect: () => {
@@ -380,6 +389,9 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
                       },
                     },
                     {
+                      icon: 'trash',
+                      tone: 'danger',
+                      group: true,
                       label: t('editor.delete'),
                       disabled: busy,
                       confirm: { message: t('question.delete_confirm', { n: i + 1 }), yes: t('question.delete_yes') },
@@ -412,7 +424,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
               >
                 <button
                   type="button"
-                  className="flex min-h-14 min-w-0 flex-1 flex-col items-start gap-1 rounded-1 p-2 text-left hover:bg-paper-2"
+                  className="flex min-h-14 min-w-0 flex-1 flex-col items-start gap-1 rounded-1 p-2 text-left hover:bg-hover"
                   aria-current={current?.id === q.id ? 'true' : undefined}
                   onClick={() => {
                     select(q)
@@ -435,7 +447,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
                 >
                   <button
                     type="button"
-                    className="min-h-7 min-w-8 rounded-1 text-sm hover:bg-paper-2 disabled:opacity-40"
+                    className="min-h-7 min-w-8 rounded-1 text-sm hover:bg-hover disabled:opacity-40"
                     disabled={i === 0 || busy}
                     aria-label={t('question.move_up', { n: i + 1 })}
                     onClick={() => {
@@ -446,7 +458,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
                   </button>
                   <button
                     type="button"
-                    className="min-h-7 min-w-8 rounded-1 text-sm hover:bg-paper-2 disabled:opacity-40"
+                    className="min-h-7 min-w-8 rounded-1 text-sm hover:bg-hover disabled:opacity-40"
                     disabled={i === shown.length - 1 || busy}
                     aria-label={t('question.move_down', { n: i + 1 })}
                     onClick={() => {

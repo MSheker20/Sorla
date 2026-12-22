@@ -10,6 +10,7 @@ import { competitionKeys, listCompetitions, type CompetitionListItem } from './c
 import { openTab, useContextMenu } from './menuContext'
 import { errorText } from './errorText'
 import { formatRelative } from './formatDate'
+import { PageTitle } from './PageTitle'
 import { resolveText } from './studioLogic'
 import { btnPrimary, btnSecondary, inputCls, labelCls } from './ui'
 
@@ -25,11 +26,12 @@ function CompetitionCard({ item }: { item: CompetitionListItem }): JSX.Element {
     <li
       onContextMenu={(e) => {
         openMenu(e, title, [
-          { label: t('quizzes.edit'), onSelect: () => void navigate(base) },
+          { icon: 'edit', label: t('quizzes.edit'), onSelect: () => void navigate(base) },
           // Diyalog yarışmanın tam verisini ister: düzenleyicide açılır.
-          { label: item.open_game_id === null ? t('play.open') : t('play.resume'), onSelect: () => void navigate(base, { state: { play: true } }) },
-          { label: t('quizzes.history'), onSelect: () => void navigate(`${base}/games`) },
+          { icon: item.open_game_id === null ? 'player-play' : 'player-track-next', tone: 'main', label: item.open_game_id === null ? t('play.open') : t('play.resume'), onSelect: () => void navigate(base, { state: { play: true } }) },
+          { icon: 'history', group: true, label: t('quizzes.history'), onSelect: () => void navigate(`${base}/games`) },
           {
+            icon: 'external-link',
             label: t('menu.new_tab'),
             onSelect: () => {
               openTab(base)
@@ -37,7 +39,7 @@ function CompetitionCard({ item }: { item: CompetitionListItem }): JSX.Element {
           },
         ])
       }}
-      className="flex flex-col rounded-2 border-(length:--bw-2) border-ink bg-paper shadow-(--shadow-stamp)"
+      className="flex flex-col rounded-2 border-(length:--bw-2) border-edge bg-paper shadow-(--shadow-stamp)"
     >
       <div className="grid aspect-[16/10] place-items-center overflow-hidden rounded-t-[inherit] bg-paper-2 text-4xl font-extrabold text-ink-muted">
         {cover !== null ? <img src={cover} alt="" className="size-full object-cover" loading="lazy" /> : <span aria-hidden="true">{Array.from(title)[0] ?? '?'}</span>}
@@ -90,7 +92,7 @@ export default function CompetitionsPage(): JSX.Element {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">{t('competitions.title')}</h1>
+        <PageTitle>{t('competitions.title')}</PageTitle>
         <Link to="/studio/competitions/new" className={btnPrimary}>
           {t('competitions.create')}
         </Link>

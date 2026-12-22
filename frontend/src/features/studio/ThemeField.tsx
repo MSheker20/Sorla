@@ -56,7 +56,7 @@ export function ThemeField({ value, onChange, label, help, needsRecord = false, 
       <p id={`${uid}-h`} className={labelCls}>
         {label ?? t('form.theme')}
       </p>
-      <div className="flex max-w-3xl flex-col gap-4 rounded-2 border-(length:--bw-2) border-ink bg-paper-2 p-4 sm:flex-row sm:items-center">
+      <div className="flex max-w-3xl flex-col gap-4 rounded-2 border-(length:--bw-2) border-edge bg-paper-2 p-4 sm:flex-row sm:items-center">
         {item !== null && (
           <div className="w-full shrink-0 sm:w-72">
             <ThemeThumb theme={itemTheme(item)} />
@@ -101,7 +101,7 @@ export function ThemeField({ value, onChange, label, help, needsRecord = false, 
               if (!pick.isPending) pick.mutate(it)
             }}
           />
-          <div className="sticky -bottom-6 z-(--z-sticky) -mx-6 -mb-6 flex flex-wrap items-center justify-end gap-3 border-t-2 border-ink bg-paper p-3">
+          <div className="sticky -bottom-6 z-(--z-sticky) -mx-6 -mb-6 flex flex-wrap items-center justify-end gap-3 border-t-2 border-edge bg-paper p-3">
             <div aria-live="assertive" className="min-w-0 flex-1">
               {pick.isError && <p className={errorCls}>{mediaErrorText(i18n, pick.error)}</p>}
             </div>

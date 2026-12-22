@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
 
 import { getToken, subscribeSession } from '@/api/session'
+import { useLook } from '@/features/studio/look'
 import { StudioLogin } from '@/features/studio/StudioLogin'
 import { StudioShell } from '@/features/studio/StudioShell'
 import { adminLogout } from '@/features/studio/studioApi'
@@ -11,7 +12,8 @@ import { useScreenChrome } from '@/hooks/useScreenChrome'
  * varsa kabuk + alt rota. 401'de `apiRequest` oturumu siler; bu bileşen girişe döner.
  */
 export default function StudioPage(): JSX.Element {
-  useScreenChrome('studio', 'paper')
+  const look = useLook()
+  useScreenChrome('studio', look === 'system' ? 'system' : look === 'dark' ? 'ink' : 'paper')
   const signedIn = useSyncExternalStore(subscribeSession, () => getToken('admin') !== null)
   const [expired, setExpired] = useState(false)
   const explicitLogout = useRef(false)

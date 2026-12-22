@@ -63,7 +63,7 @@ export function ShortcutHelp({ context, current, triggerClassName }: ShortcutHel
         <div key={r.text} className="contents">
           <dt className="flex flex-wrap gap-1">
             {r.keys.map((k) => (
-              <kbd key={k} className="rounded-1 border-(length:--bw-1) border-ink px-1 font-mono text-sm">
+              <kbd key={k} className="rounded-1 border-(length:--bw-1) border-edge px-1 font-mono text-sm">
                 {keyLabel(k)}
               </kbd>
             ))}
@@ -99,7 +99,7 @@ export function ShortcutHelp({ context, current, triggerClassName }: ShortcutHel
       ))}
       <button
         type="button"
-        className="inline-flex min-h-11 items-center justify-center self-end rounded-1 border-(length:--bw-1) border-ink px-4 text-sm font-semibold hover:bg-paper-2"
+        className="inline-flex min-h-11 items-center justify-center self-end rounded-1 border-(length:--bw-1) border-edge px-4 text-sm font-semibold hover:bg-hover"
         onClick={() => {
           setOpen(false)
         }}

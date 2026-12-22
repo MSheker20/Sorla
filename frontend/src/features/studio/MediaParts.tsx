@@ -258,7 +258,7 @@ export function MediaPicker({ kind, value, onChange, label, removeLabel, fallbac
     <div
       role="group"
       aria-label={label}
-      className={`flex flex-col gap-2 rounded-2 border-(length:--bw-2) p-3 ${value === null ? 'border-dashed' : ''} ${dragging ? 'border-accent bg-paper-2' : 'border-ink bg-paper'}`}
+      className={`flex flex-col gap-2 rounded-2 border-(length:--bw-2) p-3 ${value === null ? 'border-dashed' : ''} ${dragging ? 'border-accent bg-paper-2' : 'border-edge bg-paper'}`}
       onDragOver={(e) => {
         e.preventDefault()
         setDragging(true)

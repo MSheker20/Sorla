@@ -1,16 +1,15 @@
 /** Stüdyo ortak sınıfları (DESIGN §5.4); yalnız token tabanlı Tailwind eşlemeleri (sabit renk yok). Hedef 44 px (DESIGN §8.3). */
-// Kontrol 8px (--r-1), kart/panel 12px (--r-2): THEME_AUDIT K-A2.
-const RADIUS = 'rounded-1'
-const BTN = `inline-flex min-h-11 min-w-11 items-center justify-center gap-2 ${RADIUS} border-(length:--bw-2) border-ink px-4 text-sm font-bold transition-[background-color,box-shadow,translate] duration-(--dur-fast) ease-(--ease-out) disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none`
-const STAMP = 'shadow-(--shadow-stamp) hover:enabled:shadow-(--shadow-lift) active:enabled:translate-x-0.5 active:enabled:translate-y-0.5 active:enabled:shadow-(--shadow-press)'
+const BTN = 'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-pill border-(length:--bw-2) px-4 text-sm font-bold transition-[background-color,filter,scale] duration-(--dur-fast) ease-(--ease-out) active:enabled:scale-97 disabled:cursor-not-allowed disabled:opacity-50'
 
-export const btnPrimary = `${BTN} ${STAMP} bg-accent text-on-accent`
-export const btnSecondary = `${BTN} bg-paper text-ink hover:bg-paper-2`
-export const btnDanger = `${BTN} border-bad bg-paper text-bad hover:bg-paper-2`
-export const inputCls = `min-h-11 w-full ${RADIUS} border-(length:--bw-2) border-ink bg-paper px-3 text-md text-ink placeholder:text-ink-muted aria-[invalid=true]:border-bad disabled:cursor-not-allowed disabled:opacity-60`
+export const btnPrimary = `${BTN} border-transparent bg-accent text-on-accent hover:brightness-110`
+export const btnSecondary = `${BTN} border-edge text-ink hover:bg-hover`
+export const btnDanger = `${BTN} border-bad text-bad hover:bg-hover`
+/** Yalnız simge taşıyan yuvarlak düğme; `aria-label` zorunludur. */
+export const btnIcon = `${btnSecondary} size-11 px-0`
+export const inputCls = 'min-h-11 w-full rounded-1 border-(length:--bw-2) border-field-edge bg-field px-3 text-md text-ink placeholder:text-ink-muted aria-[invalid=true]:border-bad disabled:cursor-not-allowed disabled:opacity-60'
 export const labelCls = 'text-sm font-bold'
 export const helpCls = 'text-sm text-ink-muted'
 export const errorCls = 'text-sm font-semibold text-bad'
-export const panelCls = `rounded-2 border-(length:--bw-2) border-ink bg-paper-2 p-5 shadow-(--shadow-stamp)`
+export const panelCls = 'rounded-2 border-(length:--bw-2) border-edge card-fade p-5'
 export const headingCls = 'text-sm font-bold uppercase tracking-wide text-ink-muted'
 export const linkCls = 'font-semibold text-accent underline underline-offset-4 rounded-1'

@@ -75,7 +75,7 @@ export function ThemeStage({ theme, compact = false }: { theme: Theme; compact?:
 
   return (
     <div className="flex flex-col gap-3">
-      <div ref={box} className="relative aspect-video w-full overflow-hidden rounded-1 border-(length:--bw-2) border-ink bg-paper-2">
+      <div ref={box} className="relative aspect-video w-full overflow-hidden rounded-1 border-(length:--bw-2) border-edge bg-paper-2">
         <iframe
           ref={frame}
           src="/theme-scene"

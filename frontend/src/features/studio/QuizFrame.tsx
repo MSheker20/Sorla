@@ -13,7 +13,7 @@ import { resolveText } from './studioLogic'
 import { btnSecondary, linkCls } from './ui'
 
 const TAB =
-  'inline-flex min-h-11 items-center rounded-2 border-(length:--bw-2) border-transparent px-3 text-sm font-bold hover:bg-paper-2 aria-[current=page]:border-ink'
+  'inline-flex min-h-11 items-center rounded-2 border-(length:--bw-2) border-transparent px-3 text-sm font-bold hover:bg-hover aria-[current=page]:border-ink'
 
 /** Quiz sayfalarının ortak çerçevesi: quiz'i yükler; başlık, "Oyna/Devam", sekmeler ve açık oyun bandı verir. */
 export function QuizFrame({ children, wide = false }: { children: (quiz: Quiz) => ReactNode; wide?: boolean }): JSX.Element {
@@ -31,7 +31,7 @@ export function QuizFrame({ children, wide = false }: { children: (quiz: Quiz) =
   const header = (text: LocalizedText, locale: string, actions: ReactNode): JSX.Element => {
     const title = resolveText(text, [i18n.language, locale]) || t('quizzes.untitled')
     return (
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b-(length:--bw-2) border-ink pb-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b-(length:--bw-2) border-edge pb-3">
         <Link to="/studio/quizzes" className={`${linkCls} shrink-0 no-underline`}>
           {t('quizzes.back')}
         </Link>

@@ -12,6 +12,7 @@ import { errorText, studioText } from './errorText'
 import { MAX_LABEL, MEDIA_KINDS, formatBytes } from './mediaLogic'
 import { assetName, mediaErrorText, useMediaPages } from './mediaHooks'
 import { MediaPreview, MediaUploader } from './MediaParts'
+import { PageTitle } from './PageTitle'
 import { deleteMedia, patchMediaLabel, studioKeys } from './studioApi'
 import { useToast } from './toastContext'
 import { btnPrimary, btnSecondary, errorCls, headingCls, helpCls, inputCls, labelCls, panelCls } from './ui'
@@ -26,7 +27,7 @@ export default function MediaPage(): JSX.Element {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-extrabold">{t('media.title')}</h1>
+      <PageTitle>{t('media.title')}</PageTitle>
       <p className={helpCls}>{t('media.intro')}</p>
 
       <section aria-labelledby={`${uid}-up`} className={`${panelCls} flex max-w-2xl flex-col gap-3`}>
@@ -152,8 +153,9 @@ function MediaRow({ asset }: { asset: MediaAsset }): JSX.Element {
       className={`${panelCls} flex flex-col gap-3`}
       onContextMenu={(e) => {
         openMenu(e, name, [
-          { label: t('media.edit_label'), disabled: editing, onSelect: editLabel },
+          { icon: 'edit', label: t('media.edit_label'), disabled: editing, onSelect: editLabel },
           {
+            icon: 'external-link',
             label: t('menu.open_file'),
             disabled: url === null,
             onSelect: () => {
@@ -161,6 +163,9 @@ function MediaRow({ asset }: { asset: MediaAsset }): JSX.Element {
             },
           },
           {
+            icon: 'trash',
+            tone: 'danger',
+            group: true,
             label: t('media.delete'),
             disabled: remove.isPending,
             confirm: { message: t('media.delete_confirm', { name }), yes: t('media.delete_yes') },

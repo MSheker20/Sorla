@@ -24,10 +24,18 @@
     "label": "Stüdyo gezinmesi",
     "account": "Hesap",
     "themes": "Temalar",
-    "shortcuts_hint": "kısayollar",
     "media": "Medya",
     "quizzes": "Quizler",
-    "competitions": "Yarışmalar"
+    "competitions": "Yarışmalar",
+    "account_settings": "Hesap ayarları",
+    "collapse": "Menüyü küçült",
+    "expand": "Menüyü büyüt"
+  },
+  "look": {
+    "label": "Görünüm",
+    "light": "Açık",
+    "dark": "Koyu",
+    "system": "Cihaza göre"
   },
   "login": {
     "title": "Stüdyo girişi",

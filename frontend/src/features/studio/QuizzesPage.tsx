@@ -12,6 +12,7 @@ import { isTypingTarget } from '@/lib/keyboard'
 import { openTab, useContextMenu } from './menuContext'
 import { errorText } from './errorText'
 import { formatRelative } from './formatDate'
+import { PageTitle } from './PageTitle'
 import { PlayActions } from './PlayActions'
 import { RestoreButton } from './RestoreButton'
 import { listQuizzes, QUIZ_PAGE_SIZE, studioKeys } from './studioApi'
@@ -35,24 +36,27 @@ function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
       onContextMenu={(e) => {
         const card = e.currentTarget
         openMenu(e, title, [
-          { label: t('quizzes.edit'), onSelect: go(base) },
           {
+            icon: item.open_game_id === null ? 'player-play' : 'player-track-next',
+            tone: 'main',
             label: item.open_game_id === null ? t('play.open') : t('play.resume'),
             onSelect: () => {
               card.querySelector<HTMLButtonElement>('button[data-play]')?.click()
             },
           },
-          { label: t('quizzes.history'), onSelect: go(`${base}/games`) },
-          { label: t('quizzes.settings_delete'), onSelect: go(`${base}/settings`) },
+          { icon: 'edit', label: t('quizzes.edit'), onSelect: go(base) },
           {
+            icon: 'external-link',
             label: t('menu.new_tab'),
             onSelect: () => {
               openTab(base)
             },
           },
+          { icon: 'history', group: true, label: t('quizzes.history'), onSelect: go(`${base}/games`) },
+          { icon: 'settings', label: t('quizzes.settings_delete'), onSelect: go(`${base}/settings`) },
         ])
       }}
-      className="flex flex-col rounded-2 border-(length:--bw-2) border-ink bg-paper shadow-(--shadow-stamp)"
+      className="flex flex-col rounded-2 border-(length:--bw-2) border-edge bg-paper shadow-(--shadow-stamp)"
     >
       <div className="grid aspect-[16/10] place-items-center overflow-hidden rounded-t-[inherit] bg-paper-2 text-4xl font-extrabold text-ink-muted">
         {cover !== null ? <img src={cover} alt="" className="size-full object-cover" loading="lazy" /> : <span aria-hidden="true">{Array.from(title)[0] ?? '?'}</span>}
@@ -78,7 +82,7 @@ function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
             <summary className={`${btnSecondary} cursor-pointer list-none`} aria-label={t('quizzes.more', { title })}>
               <span aria-hidden="true">⋯</span>
             </summary>
-            <ul className="absolute right-0 z-(--z-sticky) mt-1 flex w-44 flex-col rounded-2 border-(length:--bw-2) border-ink bg-paper p-1 text-sm shadow-(--shadow-stamp)">
+            <ul className="absolute right-0 z-(--z-sticky) mt-1 flex w-44 flex-col rounded-2 border-(length:--bw-2) border-edge bg-paper p-1 text-sm shadow-(--shadow-stamp)">
               <li>
                 <Link to={base} className={`${linkCls} block px-2 py-2 no-underline`}>
                   {t('quizzes.edit')}
@@ -156,7 +160,7 @@ export default function QuizzesPage(): JSX.Element {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">{t('quizzes.title')}</h1>
+        <PageTitle>{t('quizzes.title')}</PageTitle>
         <div className="flex flex-wrap items-start gap-3">
           <RestoreButton />
           <Link to="/studio/quizzes/new" className={btnPrimary} aria-keyshortcuts="N">

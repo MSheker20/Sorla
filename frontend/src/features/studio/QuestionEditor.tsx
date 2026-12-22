@@ -55,10 +55,10 @@ type Panel = 'type' | 'time' | 'points' | 'media' | 'theme' | 'more'
 function toggleKey(keys: readonly string[], key: string): string[] {
   return keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]
 }
-const PILL = 'inline-flex min-h-11 items-center rounded-pill border-(length:--bw-2) border-ink px-4 text-sm font-semibold'
+const PILL = 'inline-flex min-h-11 items-center rounded-pill border-(length:--bw-2) border-edge px-4 text-sm font-semibold'
 const ICON_BTN =
-  'inline-flex size-10 shrink-0 items-center justify-center rounded-1 border-(length:--bw-2) border-ink text-md font-bold hover:bg-paper-2 disabled:cursor-not-allowed disabled:opacity-40'
-const MARK_BTN = 'inline-flex min-h-10 shrink-0 items-center rounded-1 border-(length:--bw-2) border-ink px-3 text-sm font-bold'
+  'inline-flex size-10 shrink-0 items-center justify-center rounded-1 border-(length:--bw-2) border-edge text-md font-bold hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40'
+const MARK_BTN = 'inline-flex min-h-10 shrink-0 items-center rounded-1 border-(length:--bw-2) border-edge px-3 text-sm font-bold'
 
 interface QuestionEditorProps {
   quiz: Quiz
@@ -274,7 +274,7 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
                   key={loc}
                   type="button"
                   aria-pressed={loc === lang}
-                  className={`${PILL} ${loc === lang ? 'bg-ink text-paper' : 'bg-transparent text-ink hover:bg-paper-2'}`}
+                  className={`${PILL} ${loc === lang ? 'bg-ink text-paper' : 'bg-transparent text-ink hover:bg-hover'}`}
                   onClick={() => {
                     setLang(loc)
                   }}
@@ -354,7 +354,7 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
             </button>
           </div>
           {panel !== null && (
-            <div id={`${uid}-panel`} className="@container flex flex-col gap-4 rounded-2 border-(length:--bw-2) border-ink bg-paper-2 p-4">
+            <div id={`${uid}-panel`} className="@container flex flex-col gap-4 rounded-2 border-(length:--bw-2) border-edge bg-paper-2 p-4">
               {panel === 'type' && (
                 <div className="flex flex-col gap-2">
                   <label htmlFor={`${uid}-type`} className={labelCls}>
@@ -657,7 +657,7 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
                     key={o.key}
                     type="button"
                     aria-pressed={correct}
-                    className={`${MARK_BTN} min-h-12 px-6 text-md ${correct ? 'bg-ok text-on-status' : 'bg-transparent text-ink hover:bg-paper-2'}`}
+                    className={`${MARK_BTN} min-h-12 px-6 text-md ${correct ? 'bg-ok text-on-status' : 'bg-transparent text-ink hover:bg-hover'}`}
                     onClick={() => {
                       patch({ correctKeys: [o.key] })
                     }}
@@ -694,7 +694,7 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
               return (
                 <div key={o.key} role="group" aria-label={t('question.option_n', { letter })} className="flex flex-col gap-2">
                   <div
-                    className={`flex flex-wrap items-center gap-2 rounded-2 border-(length:--bw-2) border-ink p-2 ${correct ? 'bg-ok/15' : 'bg-paper'}`}
+                    className={`flex flex-wrap items-center gap-2 rounded-2 border-(length:--bw-2) border-edge p-2 ${correct ? 'bg-ok/15' : 'bg-paper'}`}
                   >
                     <span
                       aria-hidden="true"
@@ -741,7 +741,7 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
                       aria-pressed={correct}
                       aria-label={t('question.correct_n', { letter })}
                       aria-keyshortcuts={`Alt+${String(i + 1)}`}
-                      className={`${MARK_BTN} ${correct ? 'bg-ok text-on-status' : 'bg-transparent text-ink hover:bg-paper-2'}`}
+                      className={`${MARK_BTN} ${correct ? 'bg-ok text-on-status' : 'bg-transparent text-ink hover:bg-hover'}`}
                       onClick={() => {
                         patch({ correctKeys: toggleKey(values.correctKeys, o.key) })
                       }}
