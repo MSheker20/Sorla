@@ -1,9 +1,10 @@
-import { useState, type JSX } from 'react'
+import { useLayoutEffect, useRef, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { useCountdown } from '@/hooks/useLiveState'
+import { computeRemaining, useCountdown } from '@/hooks/useLiveState'
 
 import { ceilSeconds, formatClock, isClosing } from './derive'
+import { canAnimate } from './useFlip'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 
 interface TimerRingProps {
@@ -48,10 +49,10 @@ export function TimerRing({ status, sqId, remainingMs, timeLimitMs = null, recei
   const paused = status === 'paused'
   const ready = status === 'question_shown'
 
+  const total = timeLimitMs ?? currentPeak
   let fraction = 0
   if (ready) fraction = 1
   else if (seconds !== null) {
-    const total = timeLimitMs ?? currentPeak
     const ms = reduced ? seconds * 1000 : (shownMs ?? 0)
     if (total > 0) fraction = Math.min(1, ms / total)
   }
@@ -65,8 +66,30 @@ export function TimerRing({ status, sqId, remainingMs, timeLimitMs = null, recei
   const timeUp = status === 'locked' && (remainingMs === null || remainingMs <= 0)
   const beat = reduced ? null : closing && seconds !== null && seconds > 0 ? `s${String(seconds)}` : timeUp ? 'locked' : null
 
+  // Halka React'ten bağımsız, tek animasyonla akar. `beat` svg'yi yeniden kurduğu için bağımlılıktır; kalan süre her
+  // kuruluşta sunucu çapasından hesaplanır, sekme arka plandan dönünce ya da yeni durum gelince kayma olmaz.
+  const arc = useRef<SVGCircleElement>(null)
+  const flowing = status === 'answering' && !reduced
+  useLayoutEffect(() => {
+    if (!flowing || remainingMs === null || total <= 0 || arc.current === null || !canAnimate()) return
+    const left = computeRemaining(receivedAt, remainingMs, Date.now())
+    if (left <= 0) return
+    const animation = arc.current.animate(
+      [{ strokeDashoffset: CIRCUMFERENCE * (1 - Math.min(1, left / total)) }, { strokeDashoffset: CIRCUMFERENCE }],
+      { duration: Math.min(left, total), delay: Math.max(0, left - total), fill: 'both' },
+    )
+    return () => {
+      animation.cancel()
+    }
+  }, [flowing, remainingMs, receivedAt, total, beat])
+
   return (
-    <div role="img" aria-label={label} className={`relative size-[20rem] shrink-0 ${tone}`}>
+    <div
+      role="img"
+      aria-label={label}
+      data-last={closing && seconds !== null && seconds > 0 && seconds <= 3 ? seconds : undefined}
+      className={`d-timer relative size-[20rem] shrink-0 ${tone}`}
+    >
       {beat !== null && beat !== 'locked' && (
         <span key={`w${beat}`} aria-hidden="true" className="d-pulse-wave absolute inset-0 rounded-full border-[length:var(--bw-3)] border-current" />
       )}
@@ -79,6 +102,7 @@ export function TimerRing({ status, sqId, remainingMs, timeLimitMs = null, recei
       >
         <circle cx="50" cy="50" r={RADIUS} fill="none" strokeWidth={strokeWidth} className="stroke-line" />
         <circle
+          ref={arc}
           cx="50"
           cy="50"
           r={RADIUS}
@@ -109,7 +133,7 @@ export function TimerRing({ status, sqId, remainingMs, timeLimitMs = null, recei
       </svg>
       <div aria-hidden="true" className="absolute inset-0 flex flex-col items-center justify-center">
         {paused && (
-          <svg viewBox="0 0 24 24" className="mb-1 size-[3rem]" focusable="false">
+          <svg viewBox="0 0 24 24" className="absolute top-[2.25rem] size-[3rem]" focusable="false">
             <rect x="6" y="4" width="4" height="16" fill="currentColor" />
             <rect x="14" y="4" width="4" height="16" fill="currentColor" />
           </svg>

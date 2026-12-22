@@ -65,6 +65,7 @@
    "theme.colors",
    "theme.colors.bg",
    "theme.font_family",
+   "theme.style",
    "tie",
    "tie.round",
    "tie.team_ids"
@@ -131,6 +132,7 @@
    "theme.colors",
    "theme.colors.bg",
    "theme.font_family",
+   "theme.style",
    "tie",
    "tie.round",
    "tie.team_ids"
@@ -197,6 +199,7 @@
    "theme.colors",
    "theme.colors.bg",
    "theme.font_family",
+   "theme.style",
    "tie",
    "tie.round",
    "tie.team_ids"
@@ -265,6 +268,7 @@
    "theme.colors",
    "theme.colors.bg",
    "theme.font_family",
+   "theme.style",
    "tie",
    "tie.round",
    "tie.team_ids"
@@ -294,7 +298,8 @@
    "theme.assets.logo",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "lobby": [
    "available_locales",
@@ -348,7 +353,8 @@
    "theme.assets.logo",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "question_shown": [
    "available_locales",
@@ -411,7 +417,8 @@
    "theme.assets.logo",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "answering": [
    "available_locales",
@@ -476,7 +483,8 @@
    "theme.assets.logo",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "paused": [
    "available_locales",
@@ -541,7 +549,8 @@
    "theme.assets.logo",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "locked": [
    "available_locales",
@@ -606,7 +615,8 @@
    "theme.assets.logo",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "revealed": [
    "available_locales",
@@ -675,7 +685,8 @@
    "theme.assets.logo",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "scoreboard": [
    "available_locales",
@@ -729,7 +740,8 @@
    "theme.assets.logo",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "stage_results": [
    "available_locales",
@@ -783,7 +795,8 @@
    "theme.assets.logo",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "finished": [
    "available_locales",
@@ -849,7 +862,8 @@
    "theme.assets.logo",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "aborted": [
    "available_locales",
@@ -903,7 +917,8 @@
    "theme.assets.logo",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ]
  },
  "play_players_disabled": {
@@ -960,7 +975,8 @@
    "theme.assets.logo",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "answering": [
    "available_locales",
@@ -1017,7 +1033,8 @@
    "theme.assets.logo",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "paused": [
    "available_locales",
@@ -1074,7 +1091,8 @@
    "theme.assets.logo",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "locked": [
    "available_locales",
@@ -1131,7 +1149,8 @@
    "theme.assets.logo",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "revealed": [
    "available_locales",
@@ -1190,7 +1209,8 @@
    "theme.assets.logo",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "aborted": [
    "available_locales",
@@ -1245,7 +1265,8 @@
    "theme.assets.logo",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "lobby": [
    "available_locales",
@@ -1300,7 +1321,8 @@
    "theme.assets.logo",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ]
  },
  "display": {
@@ -1347,6 +1369,7 @@
    "theme.colors",
    "theme.colors.bg",
    "theme.font_family",
+   "theme.style",
    "tie",
    "tie.round",
    "tie.team_ids"
@@ -1417,6 +1440,7 @@
    "theme.colors",
    "theme.colors.bg",
    "theme.font_family",
+   "theme.style",
    "tie",
    "tie.round",
    "tie.team_ids"
@@ -1488,6 +1512,7 @@
    "theme.colors",
    "theme.colors.bg",
    "theme.font_family",
+   "theme.style",
    "tie",
    "tie.round",
    "tie.team_ids"
@@ -1569,6 +1594,7 @@
    "theme.colors",
    "theme.colors.bg",
    "theme.font_family",
+   "theme.style",
    "tie",
    "tie.round",
    "tie.team_ids"
@@ -1583,7 +1609,8 @@
    "theme.assets.sound_question",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "lobby": [
    "server_now",
@@ -1627,7 +1654,8 @@
    "theme.assets.sound_question",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "question_shown": [
    "question",
@@ -1694,7 +1722,8 @@
    "theme.assets.sound_question",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "answering": [
    "question",
@@ -1762,7 +1791,8 @@
    "theme.assets.sound_question",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "paused": [
    "question",
@@ -1830,7 +1860,8 @@
    "theme.assets.sound_question",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "locked": [
    "question",
@@ -1898,7 +1929,8 @@
    "theme.assets.sound_question",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "revealed": [
    "option_counts",
@@ -1976,7 +2008,8 @@
    "theme.assets.sound_question",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "scoreboard": [
    "server_now",
@@ -2020,7 +2053,8 @@
    "theme.assets.sound_question",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "stage_results": [
    "server_now",
@@ -2064,7 +2098,8 @@
    "theme.assets.sound_question",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "finished": [
    "final_view",
@@ -2109,7 +2144,8 @@
    "theme.assets.sound_question",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "aborted": [
    "server_now",
@@ -2152,7 +2188,8 @@
    "theme.assets.sound_question",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "finished_hardest": [
    "final_view",
@@ -2214,7 +2251,8 @@
    "theme.assets.sound_question",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ],
   "finished_fastest": [
    "final_view",
@@ -2269,7 +2307,8 @@
    "theme.assets.sound_question",
    "theme.colors",
    "theme.colors.bg",
-   "theme.font_family"
+   "theme.font_family",
+   "theme.style"
   ]
  },
  "open_mode": {
@@ -2399,7 +2438,8 @@
     "theme.assets.logo",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ],
    "answering": [
     "available_locales",
@@ -2466,7 +2506,8 @@
     "theme.assets.logo",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ],
    "paused": [
     "available_locales",
@@ -2533,7 +2574,8 @@
     "theme.assets.logo",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ],
    "locked": [
     "available_locales",
@@ -2600,7 +2642,8 @@
     "theme.assets.logo",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ],
    "tied": [
     "available_locales",
@@ -2667,7 +2710,8 @@
     "theme.assets.logo",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ],
    "revealed": [
     "available_locales",
@@ -2735,7 +2779,8 @@
     "theme.assets.logo",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ],
    "stage_results": [
     "available_locales",
@@ -2789,7 +2834,8 @@
     "theme.assets.logo",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ],
    "finished": [
     "available_locales",
@@ -2853,7 +2899,8 @@
     "theme.assets.logo",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ]
   },
   "display": {
@@ -2932,7 +2979,8 @@
     "theme.assets.sound_question",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ],
    "answering": [
     "question",
@@ -3010,7 +3058,8 @@
     "theme.assets.sound_question",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ],
    "paused": [
     "question",
@@ -3088,7 +3137,8 @@
     "theme.assets.sound_question",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ],
    "locked": [
     "question",
@@ -3166,7 +3216,8 @@
     "theme.assets.sound_question",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ],
    "tied": [
     "option_counts",
@@ -3248,7 +3299,8 @@
     "theme.assets.sound_question",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ],
    "revealed": [
     "option_counts",
@@ -3330,7 +3382,8 @@
     "theme.assets.sound_question",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ],
    "stage_results": [
     "champion",
@@ -3381,7 +3434,8 @@
     "theme.assets.sound_question",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ],
    "finished": [
     "champion",
@@ -3433,7 +3487,8 @@
     "theme.assets.sound_question",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ],
    "answering_live": [
     "option_counts",
@@ -3513,7 +3568,8 @@
     "theme.assets.sound_question",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ],
    "paused_live": [
     "option_counts",
@@ -3593,7 +3649,8 @@
     "theme.assets.sound_question",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ],
    "locked_live": [
     "option_counts",
@@ -3673,7 +3730,8 @@
     "theme.assets.sound_question",
     "theme.colors",
     "theme.colors.bg",
-    "theme.font_family"
+    "theme.font_family",
+    "theme.style"
    ]
   }
  }

@@ -8,7 +8,10 @@ import { isLanguage } from '@/i18n'
 import './display.css'
 import { Board } from './Board'
 import { DisplayAnnouncer } from './DisplayAnnouncer'
+import { useDelayedFlag } from '@/hooks/useDelayedFlag'
 import { themeBackgroundUrl, themeLogoUrl, useThemeOverride } from '@/lib/theme'
+import { OptionStyleContext } from '@/themes/optionShapes'
+import { StyleBackdrop } from '@/themes/StyleBackdrop'
 
 import {
   deriveView,
@@ -27,7 +30,6 @@ import { QuestionIntro } from './QuestionIntro'
 import { QuestionStage } from './QuestionStage'
 import { SlideStage } from './SlideStage'
 import { TopBar } from './TopBar'
-import { useDelayedFlag } from './useDelayedFlag'
 import { useThemeSounds } from './useThemeSounds'
 import { Champion } from './VersusStage'
 import { collectTracks, useQuestionAudio } from './useQuestionAudio'
@@ -52,7 +54,7 @@ export function DisplayView(props: DisplayViewProps): JSX.Element {
   // Soru geçişi töreni (DESIGN §6): kart ekranı örtene dek sahne önceki durumu çizer; duyurular gecikmez.
   const { shown, intro } = useQuestionIntro(props.state)
   return (
-    <>
+    <OptionStyleContext value={shown.theme?.style}>
       <DisplayAnnouncer state={props.state} receivedAt={props.receivedAt} />
       <DisplayScene
         {...props}
@@ -61,7 +63,7 @@ export function DisplayView(props: DisplayViewProps): JSX.Element {
         holdMedia={intro !== null}
       />
       {intro !== null && <QuestionIntro key={intro.sq} state={props.state} />}
-    </>
+    </OptionStyleContext>
   )
 }
 
@@ -107,7 +109,7 @@ function DisplayScene({
   const themeKey = JSON.stringify(state.theme ?? null)
   const [stableTheme, setStableTheme] = useState({ key: themeKey, theme: state.theme })
   if (stableTheme.key !== themeKey) setStableTheme({ key: themeKey, theme: state.theme })
-  useThemeOverride(stableTheme.theme)
+  const style = useThemeOverride(stableTheme.theme)
 
   const sounds = useThemeSounds(state, offline, receivedAt)
   const stage = stageOf(state)
@@ -150,6 +152,7 @@ function DisplayScene({
       data-screen={screenKind}
       className="relative isolate flex h-dvh w-screen flex-col gap-6 overflow-hidden bg-paper px-(--safe-x) py-(--safe-y) text-ink"
     >
+      <StyleBackdrop style={style} />
       {backdrop !== null && (
         <div
           aria-hidden="true"

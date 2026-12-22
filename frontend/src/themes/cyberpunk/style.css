@@ -1,0 +1,174 @@
+/* Cyberpunk: kesik köşeli kartlar, camgöbeği ve macenta neon çizgi. Kahraman öğe soru numarasındaki tek kısa kayma. */
+@font-face {
+  font-family: 'Chakra Petch';
+  font-style: normal;
+  font-display: block;
+  font-weight: 700;
+  src: url('@fontsource/chakra-petch/files/chakra-petch-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Chakra Petch';
+  font-style: normal;
+  font-display: block;
+  font-weight: 700;
+  src: url('@fontsource/chakra-petch/files/chakra-petch-latin-700-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+[data-style='cyberpunk'] {
+  --f-title: 'Chakra Petch', var(--f-sans);
+  --r-1: 0;
+  --r-2: 0;
+  --shadow-stamp: 0 0 #0000;
+  --shadow-press: 0 0 #0000;
+  --shadow-lift: 0 0 #0000;
+  --shadow-stamp-accent: 0 0 #0000;
+  --cut: 1.75rem;
+  --line: var(--c-accent);
+  --cut-shape: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+}
+/* Kesik köşenin eğik çizgisi: kenarlık orada kırpılır, yerine bu şerit görünür. Değişken `--line` öğede değiştiği için öğede yazılır. */
+[data-style='cyberpunk'] :is(.d-question, [data-option-id]),
+[data-style='cyberpunk'] [data-option-id]::before {
+  --cut-top: linear-gradient(225deg, var(--line) calc(var(--cut) * 0.7071 + 0.1875rem), transparent 0) border-box;
+  --cut-line: var(--cut-top), linear-gradient(45deg, var(--line) calc(var(--cut) * 0.7071 + 0.1875rem), transparent 0) border-box;
+}
+[data-style='cyberpunk'] .font-title {
+  letter-spacing: 0.04em;
+}
+[data-style='cyberpunk'] .d-intro-num {
+  font-family: var(--f-title);
+  text-shadow:
+    0.375rem 0 var(--c-accent-2),
+    -0.375rem 0 color-mix(in oklab, var(--c-accent) 70%, transparent);
+}
+/* Soru: macenta çerçeve, solda kalın şerit. */
+[data-style='cyberpunk'] .d-question {
+  --line: var(--c-accent-2);
+  border-color: var(--line);
+  border-left-width: 1rem;
+  background: var(--cut-top), var(--c-paper);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+}
+/* Şık: camgöbeği çerçeve, iki köşe kesik, harf eğik levha. */
+[data-style='cyberpunk'] [data-option-id]:not([data-verdict]) {
+  border-color: var(--line);
+  background: var(--cut-line), var(--c-paper);
+  clip-path: var(--cut-shape);
+}
+[data-style='cyberpunk'] .d-settle {
+  --line: color-mix(in oklab, var(--c-accent) 45%, var(--c-paper));
+}
+[data-style='cyberpunk'] [data-verdict='wrong'][data-option-id] {
+  clip-path: var(--cut-shape);
+}
+[data-style='cyberpunk'] .d-letter[data-opt] {
+  padding-inline: 1rem 1.5rem;
+  border-color: transparent;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 1rem) 100%, 0 100%);
+}
+[data-style='cyberpunk'] .opt-tile {
+  clip-path: var(--cut-shape);
+}
+/* Doğru şık taşabilmeli (puan çipi, isimler): kırpma karta değil alttaki dolguya uygulanır, dışına neon ışık. */
+[data-style='cyberpunk'] [data-verdict='correct'][data-option-id] {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: 0 0 3rem -0.5rem var(--c-ok);
+  isolation: isolate;
+}
+[data-style='cyberpunk'] [data-verdict='correct'][data-option-id]::before {
+  --line: var(--c-ink);
+  content: '';
+  position: absolute;
+  inset: calc(var(--bw-3) * -1);
+  z-index: -1;
+  border: var(--bw-3) solid var(--line);
+  background: var(--cut-line), var(--c-ok);
+  clip-path: var(--cut-shape);
+}
+[data-style='cyberpunk'] .d-slot-filled {
+  border-color: color-mix(in oklab, var(--c-accent) 60%, var(--c-paper));
+  border-left-width: 0.5rem;
+}
+[data-style='cyberpunk'] .d-chip {
+  border-color: var(--c-accent-2);
+}
+[data-style='cyberpunk'] .d-pulse-wave,
+[data-style='cyberpunk'] :is(.d-rise, .d-intro-num, .d-lead-badge)::after {
+  display: none;
+}
+[data-style='cyberpunk'] .d-fall {
+  transform: none;
+}
+/* Geçiş şeridi: ortası opak (silme kenarı görünmez), iki ucunda neon çizgi. */
+[data-style='cyberpunk'] .d-intro-band {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--c-accent-2) 20% 21%,
+    var(--c-paper-2) 21% 79%,
+    var(--c-accent) 79% 80%,
+    transparent
+  );
+}
+
+@keyframes cyber-draw {
+  from {
+    opacity: 0;
+    transform: translateX(-104%);
+  }
+  20% {
+    opacity: 1;
+  }
+}
+/* Tek seferlik iki kayma; parlaklık değişmez (saniyede en çok 2, WCAG 2.3.1). */
+@keyframes cyber-glitch {
+  0% {
+    opacity: 0;
+    transform: translateX(-1.5rem);
+  }
+  1%,
+  45% {
+    opacity: 1;
+    transform: translateX(-1.5rem);
+  }
+  46%,
+  80% {
+    opacity: 1;
+    transform: translateX(0.75rem);
+  }
+  81%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes cyber-dim {
+  from {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-style='cyberpunk'] {
+    --ease-spring: cubic-bezier(0.16, 1, 0.3, 1); /* çizgi gibi hızlı gelir, zıplamaz */
+  }
+  [data-style='cyberpunk'] .d-deal {
+    animation-name: cyber-draw;
+    animation-duration: 420ms;
+  }
+  [data-style='cyberpunk'] .d-intro-num {
+    animation: cyber-glitch 420ms steps(1) 650ms both;
+  }
+  [data-style='cyberpunk'] .d-fall {
+    animation-name: cyber-dim;
+  }
+  [data-style='cyberpunk'] .d-shake {
+    animation: none;
+  }
+}

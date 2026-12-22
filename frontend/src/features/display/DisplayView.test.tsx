@@ -97,9 +97,9 @@ describe('soru durumları', () => {
     expect(container.querySelectorAll('line[data-tick="on"]')).toHaveLength(5)
   })
 
-  it('paused: DURAKLATILDI çipi ve sabit kalan süre', () => {
+  it('paused: DURDU çipi ve sabit kalan süre', () => {
     renderView(state({ status: 'paused', remaining_ms: 12_000, question: question() }))
-    expect(screen.getByText('Duraklatıldı')).toBeInTheDocument()
+    expect(screen.getByText('Durdu')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Duraklatıldı, kalan süre 12 saniye' })).toBeInTheDocument()
   })
 

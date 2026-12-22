@@ -6,7 +6,7 @@ import { ApiError } from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
 import type { MediaAsset, StudioTheme } from '@/api/types'
 
-import { ME, QUIZ_ID, makeMedia, makeQuiz, makeTheme, mockApi, renderStudio, type Call } from './studioTestUtils'
+import { ME, QUIZ_ID, makeListItem, makeMedia, makeQuiz, makeTheme, mockApi, renderStudio, type Call } from './studioTestUtils'
 
 vi.mock('@/api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/client')>()
@@ -39,6 +39,10 @@ afterEach(() => {
 
 const hex = (name: string): HTMLInputElement => screen.getByLabelText<HTMLInputElement>(name, { selector: 'input[type="text"]' })
 
+const tab = async (user: ReturnType<typeof userEvent.setup>, name: string): Promise<void> => {
+  await user.click(await screen.findByRole('tab', { name }))
+}
+
 async function setHex(user: ReturnType<typeof userEvent.setup>, name: string, value: string): Promise<void> {
   const field = hex(name)
   await user.clear(field)
@@ -46,33 +50,88 @@ async function setHex(user: ReturnType<typeof userEvent.setup>, name: string, va
 }
 
 describe('tema ekranı', () => {
-  it('temaları listeler; gezinmede Temalar bağlantısı vardır', async () => {
+  it('galeri: Temalarım, Sorla ve kurulu güçlü temalar; ses paketi temaları görünmez', async () => {
+    themes = [
+      makeTheme('t1', 'Okul teması', { usage_count: 2 }),
+      makeTheme('s1', 'Sorla Egzotik', { system: true, assets: PACK_ASSETS }),
+      makeTheme('s2', 'Sorla Uzay', { system: true, style: 'space' }),
+      makeTheme('s3', 'Sorla Minimal', { system: true, style: 'minimal' }),
+    ]
     setup()
     renderStudio('/studio/themes')
-    const list = await screen.findByRole('list', { name: 'Tema listesi' })
-    expect(within(list).getByText('Okul teması')).toBeInTheDocument()
-    expect(within(list).getByText(/2 quiz’de kullanılıyor/)).toBeInTheDocument()
+    const mine = await screen.findByRole('list', { name: 'Temalarım' })
+    expect(within(mine).getByText(/Sorla, Kâğıt · 2 yerde kullanılıyor/)).toBeInTheDocument()
+    const ready = screen.getByRole('list', { name: 'Hazır temalar' })
+    expect(within(ready).getAllByRole('button', { name: /: tanıtımı aç$/ }).map((x) => x.getAttribute('aria-label'))).toEqual([
+      'Sorla: tanıtımı aç',
+      'Minimal: tanıtımı aç',
+      'Uzay: tanıtımı aç',
+    ])
+    expect(screen.queryByText('Sorla Egzotik')).toBeNull()
     expect(screen.getByRole('link', { name: 'Temalar' })).toBeInTheDocument()
   })
 
-  it('hazır tema rozetle gösterilir; düzenleme ve silme yoktur', async () => {
-    themes = [makeTheme('s1', 'Klasik', { system: true }), makeTheme('t1', 'Okul teması')]
+  it('kendi teması olmayana ne yapacağı söylenir', async () => {
+    themes = []
     setup()
     renderStudio('/studio/themes')
-    const list = await screen.findByRole('list', { name: 'Tema listesi' })
-    const sys = within(list).getByText('Klasik').closest('li') as HTMLElement
-    expect(within(sys).getByText('Hazır')).toBeInTheDocument()
-    expect(within(sys).getByText(/Herkes kullanabilir; düzenlenemez/)).toBeInTheDocument()
-    expect(within(sys).queryByRole('button')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Düzenle: Okul teması' })).toBeInTheDocument()
+    expect(await screen.findByText(/Henüz kendi temanız yok/)).toBeInTheDocument()
+  })
+
+  it('Sorla kartında seçilen renk tanıtıma, oradan düzenleyiciye geçer ve kaydedilir', async () => {
+    const calls = setup({ 'POST /themes': () => makeTheme('t9', 'Koyu') })
+    const user = userEvent.setup()
+    renderStudio('/studio/themes')
+    await user.click(await screen.findByRole('button', { name: 'Defter' }))
+    await user.click(screen.getByRole('button', { name: 'Sorla: tanıtımı aç' }))
+    const dialog = screen.getByRole('dialog', { name: 'Sorla' })
+    expect(within(dialog).getByText('Renk: Defter')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Mürekkep' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Özelleştir' }))
+    await user.type(await screen.findByLabelText(/Tema adı/), 'Koyu')
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
+    await waitFor(() => {
+      expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+        name: 'Koyu',
+        colors: { background: '#14110d', surface: '#221d17', text: '#f3ecdc', primary: '#e0894f', on_primary: '#14110d', accent: '#e0894f' },
+        font_family: 'system', style: 'stamp',
+        assets: {},
+      })
+    })
+  })
+
+  it('güçlü temaya logo eklenince yalnız ad, stil ve görseller gönderilir', async () => {
+    themes = [makeTheme('s2', 'Sorla Uzay', { system: true, style: 'space', assets: PACK_ASSETS })]
+    const calls = setup({ 'POST /themes': () => makeTheme('t9', 'Bilim', { style: 'space' }) })
+    const user = userEvent.setup()
+    renderStudio('/studio/themes')
+    await user.click(await screen.findByRole('button', { name: 'Uzay: tanıtımı aç' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Uzay' })).getByRole('button', { name: 'Logo ekle' }))
+    await user.type(await screen.findByLabelText(/Tema adı/), 'Bilim')
+    await user.click(screen.getByRole('button', { name: 'Seç: Logo' }))
+    await user.click(await screen.findByRole('button', { name: 'Dosyayı seç: Logo' }))
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
+    await waitFor(() => {
+      expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ name: 'Bilim', style: 'space', assets: { logo: 'img-1' } })
+    })
+  })
+
+  it('Çoğalt kopyayı hemen oluşturur; ad doluysa numara alır', async () => {
+    themes = [makeTheme('t1', 'Okul'), makeTheme('t2', 'Okul (kopya)')]
+    const calls = setup({ 'POST /themes': () => makeTheme('t9', 'Okul (kopya) 2') })
+    const user = userEvent.setup()
+    renderStudio('/studio/themes')
+    await user.click(await screen.findByRole('button', { name: 'Çoğalt: Okul' }))
+    expect(await screen.findByText('“Okul (kopya) 2” oluşturuldu.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ name: 'Okul (kopya) 2', style: 'stamp' })
   })
 
   it('hex doğrulaması: geçersiz değer kaydı engeller, POST atılmaz', async () => {
     const calls = setup()
     const user = userEvent.setup()
     renderStudio('/studio/themes')
-    await user.click(await screen.findByRole('button', { name: 'Yeni tema' }))
-    await user.type(screen.getByLabelText(/Tema adı/), 'Deneme')
+    await user.click(await screen.findByRole('link', { name: 'Yeni tema' }))
+    await user.type(await screen.findByLabelText(/Tema adı/), 'Deneme')
     await setHex(user, 'Zemin', '#12')
     await user.click(screen.getByRole('button', { name: 'Kaydet' }))
     expect(await screen.findByText('#RRGGBB biçiminde yazın (örn. #1f2a44).')).toBeInTheDocument()
@@ -80,37 +139,15 @@ describe('tema ekranı', () => {
     expect(screen.getByText('Rapor için altı rengi de geçerli #RRGGBB olarak girin.')).toBeInTheDocument()
   })
 
-  it('galeri: sekiz şablon kartı; şablon seçilince adı ve renkleri yeni temaya kopyalanır, POST ile kaydedilir', async () => {
-    const calls = setup({ 'POST /themes': () => makeTheme('t9', 'Mürekkep') })
-    const user = userEvent.setup()
-    renderStudio('/studio/themes')
-    expect(await screen.findAllByRole('img', { name: /^Önizleme: / })).toHaveLength(8)
-    await user.click(screen.getByRole('button', { name: 'Yeni tema, şablon: Mürekkep' }))
-    expect(screen.getByLabelText(/Tema adı/)).toHaveValue('Mürekkep')
-    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
-    await waitFor(() => {
-      expect(calls.some((c) => c.method === 'POST')).toBe(true)
-    })
-    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
-      name: 'Mürekkep',
-      colors: { background: '#14110d', surface: '#221d17', text: '#f3ecdc', primary: '#e0894f', on_primary: '#14110d', accent: '#e0894f' },
-      font_family: 'system',
-      assets: {},
-    })
-  })
-
   it('geçerli tema küçük harfli renklerle POST edilir; canlı önizleme izole kalır', async () => {
     const calls = setup({ 'POST /themes': () => makeTheme('t9', 'Deneme') })
     const user = userEvent.setup()
     renderStudio('/studio/themes')
-    await user.click(await screen.findByRole('button', { name: 'Yeni tema' }))
-    await user.type(screen.getByLabelText(/Tema adı/), 'Deneme')
+    await user.click(await screen.findByRole('link', { name: 'Yeni tema' }))
+    await user.type(await screen.findByLabelText(/Tema adı/), 'Deneme')
     await setHex(user, 'Vurgu', '#AABBCC')
-    // Önizleme kutusuna kapsamlı stil; global tema stili yok.
+    // Önizleme kendi çerçevesindedir; stüdyonun görünümü değişmez.
     expect(document.getElementById('theme-overrides')).toBeNull()
-    const style = Array.from(document.querySelectorAll('style')).find((s) => s.textContent.includes('--c-accent-2:#aabbcc'))
-    expect(style?.textContent).toMatch(/^\.tp-[A-Za-z0-9]+\{/)
-    expect(style?.textContent).not.toContain(':root')
     await user.dblClick(screen.getByRole('button', { name: 'Kaydet' }))
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'POST')).toBe(true)
@@ -119,16 +156,82 @@ describe('tema ekranı', () => {
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
       name: 'Deneme',
       colors: { background: '#fbf7ee', surface: '#f1ebdc', text: '#1f1a14', primary: '#b8431a', on_primary: '#fbf7ee', accent: '#aabbcc' },
-      font_family: 'system',
+      font_family: 'system', style: 'stamp',
       assets: {},
     })
+  })
+
+  it('bilinmeyen stil Sorla olarak açılır; değiştirmeden kaydetmek veriyi aynen gönderir', async () => {
+    const strongPack = makeTheme('s9', 'Sorla Uzay', { system: true, style: 'space', assets: PACK_ASSETS })
+    themes = [strongPack, makeTheme('t1', 'Okul teması', { style: 'gelecek', font_family: 'lora', assets: PACK_ASSETS })]
+    const calls = setup({ 'PATCH /themes/t1': () => themes[1] })
+    const user = userEvent.setup()
+    renderStudio('/studio/themes/t1')
+    await tab(user, 'Ses')
+    // Güçlü temanın sesleri paket olarak sunulmaz ama eskiden seçilmişse korunur.
+    expect(screen.getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual(['Damga', 'Özel'])
+    expect(screen.getByRole('radio', { name: 'Özel' })).toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
+    await waitFor(() => {
+      expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({
+        name: 'Okul teması',
+        colors: themes[1]?.colors,
+        font_family: 'lora',
+        style: 'stamp',
+        assets: Object.fromEntries(PACK_SLOTS.map((x) => [`sound_${x}`, `sys-${x}`])),
+      })
+    })
+    expect(await screen.findByRole('heading', { name: 'Temalar' })).toBeInTheDocument()
+  })
+
+  it('güçlü temada sekme yoktur; yalnız logo ve kapak görseli', async () => {
+    themes = [makeTheme('t1', 'Bilim', { style: 'space' })]
+    setup()
+    renderStudio('/studio/themes/t1')
+    expect(await screen.findByRole('group', { name: 'Kapak görseli' })).toBeInTheDocument()
+    expect(screen.queryByRole('tab')).toBeNull()
+    expect(screen.queryByLabelText('Ana renk')).toBeNull()
+  })
+
+  it('hatalı alan başka sekmedeyse o sekme işaretlenir, açılır ve alan odaklanır', async () => {
+    const calls = setup()
+    const user = userEvent.setup()
+    renderStudio('/studio/themes/t1')
+    await user.click(await screen.findByRole('button', { name: 'Mürekkep' }))
+    expect(hex('Zemin').value).toBe('#14110d')
+    await setHex(user, 'Zemin', '#12')
+    await tab(user, 'Yazı')
+    await user.click(screen.getByRole('radio', { name: 'Özel yazı tipi (WOFF2)' }))
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
+    expect(screen.getByRole('tab', { name: /Renk.*düzeltilecek alan var/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: /Yazı.*düzeltilecek alan var/ })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(hex('Zemin')).toHaveFocus()
+    })
+    expect(hex('Zemin').closest('details')).toHaveAttribute('open')
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(false)
+  })
+
+  it('kaydedilmemiş değişiklikle geri dönmek sorar; olmayan ya da sistem teması açılmaz', async () => {
+    themes = [makeTheme('s1', 'Sorla Sade', { system: true }), makeTheme('t1', 'Okul teması')]
+    setup()
+    const user = userEvent.setup()
+    const { router } = renderStudio('/studio/themes/t1')
+    await user.type(await screen.findByLabelText(/Tema adı/), '!')
+    await user.click(screen.getByRole('link', { name: 'Temalara dön' }))
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    await user.click(within(screen.getByRole('alertdialog')).getAllByRole('button')[0] as HTMLElement)
+    expect(await screen.findByRole('heading', { name: 'Temalar' })).toBeInTheDocument()
+    await router.navigate('/studio/themes/s1')
+    expect(await screen.findByText('Aradığınız sayfa ya da kayıt bulunamadı.')).toBeInTheDocument()
   })
 
   it('düşük kontrast uyarı gösterir; öneri düzelt önce/sonra değeriyle uygulanır ve kullanıcı onaylar', async () => {
     const calls = setup()
     const user = userEvent.setup()
     renderStudio('/studio/themes')
-    await user.click(await screen.findByRole('button', { name: 'Yeni tema' }))
+    await user.click(await screen.findByRole('link', { name: 'Yeni tema' }))
+    await screen.findByLabelText(/Tema adı/)
     await setHex(user, 'Metin', '#b0a898')
     expect(await screen.findByText(/Zorunlu kontrast eşiği sağlanmıyor/)).toBeInTheDocument()
     const apply = screen.getByRole('button', { name: /^Metin rengini #[0-9a-f]{6} yap$/ })
@@ -151,8 +254,8 @@ describe('tema ekranı', () => {
     })
     const user = userEvent.setup()
     renderStudio('/studio/themes')
-    await user.click(await screen.findByRole('button', { name: 'Yeni tema' }))
-    await user.type(screen.getByLabelText(/Tema adı/), 'X')
+    await user.click(await screen.findByRole('link', { name: 'Yeni tema' }))
+    await user.type(await screen.findByLabelText(/Tema adı/), 'X')
     await user.click(screen.getByRole('button', { name: 'Kaydet' }))
     expect(await screen.findByText('Tema renkleri yeterli kontrastı sağlamıyor.')).toBeInTheDocument()
     const list = screen.getByRole('list', { name: 'Sunucunun reddettiği kontrast eşikleri' })
@@ -167,8 +270,8 @@ describe('tema ekranı', () => {
     })
     const user = userEvent.setup()
     renderStudio('/studio/themes')
-    await user.click(await screen.findByRole('button', { name: 'Yeni tema' }))
-    await user.type(screen.getByLabelText(/Tema adı/), 'X')
+    await user.click(await screen.findByRole('link', { name: 'Yeni tema' }))
+    await user.type(await screen.findByLabelText(/Tema adı/), 'X')
     await user.click(screen.getByRole('button', { name: 'Kaydet' }))
     expect(await screen.findByText('Bu tema adı zaten kullanılıyor.')).toBeInTheDocument()
   })
@@ -179,6 +282,7 @@ describe('tema ekranı', () => {
     const user = userEvent.setup()
     renderStudio('/studio/themes')
     await user.click(await screen.findByRole('button', { name: 'Düzenle: Okul teması' }))
+    await tab(user, 'Görseller')
     await user.click(screen.getByRole('button', { name: 'Seç: Logo' }))
     await user.click(await screen.findByRole('button', { name: 'Dosyayı seç: Logo' }))
     await user.click(screen.getByRole('button', { name: 'Kaydet' }))
@@ -202,14 +306,15 @@ describe('tema ekranı', () => {
     const user = userEvent.setup()
     renderStudio('/studio/themes')
     await user.click(await screen.findByRole('button', { name: 'Düzenle: Okul teması' }))
+    await tab(user, 'Ses')
     const group = screen.getByRole('group', { name: 'Ses paketi' })
-    const sade = await within(group).findByRole('radio', { name: 'Sorla Sade' })
+    const sade = await within(group).findByRole('radio', { name: 'Sade' })
     expect(within(group).getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual([
-      'Damga (yerleşik)',
-      'Sorla Sade',
-      'Özel (Gelişmiş → Sesler)',
+      'Damga',
+      'Sade',
+      'Özel',
     ])
-    expect(within(group).getByRole('radio', { name: 'Özel (Gelişmiş → Sesler)' })).toBeChecked()
+    expect(within(group).getByRole('radio', { name: 'Özel' })).toBeChecked()
     await user.click(sade)
     expect(sade).toBeChecked()
     expect(within(group).queryByRole('radio', { name: /Özel/ })).toBeNull()
@@ -231,9 +336,10 @@ describe('tema ekranı', () => {
     const user = userEvent.setup()
     renderStudio('/studio/themes')
     await user.click(await screen.findByRole('button', { name: 'Düzenle: Okul teması' }))
+    await tab(user, 'Ses')
     const group = screen.getByRole('group', { name: 'Ses paketi' })
-    expect(await within(group).findByRole('radio', { name: 'Sorla Egzotik' })).toBeChecked()
-    await user.click(within(group).getByRole('radio', { name: 'Damga (yerleşik)' }))
+    expect(await within(group).findByRole('radio', { name: 'Egzotik' })).toBeChecked()
+    await user.click(within(group).getByRole('radio', { name: 'Damga' }))
     await user.click(screen.getByRole('button', { name: 'Kaydet' }))
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'PATCH')).toBe(true)
@@ -241,7 +347,7 @@ describe('tema ekranı', () => {
     expect((calls.find((c) => c.method === 'PATCH')?.body as { assets: Record<string, string> }).assets).toEqual({})
   })
 
-  it('Sesler penceresi paketin 13 sesini seçimi değiştirmeden tek tek çalar; ikinci basış durdurur', async () => {
+  it('paket dinlenince üç örnek ses çalar, seçim değişmez; ikinci basış durdurur', async () => {
     themes = [makeTheme('s1', 'Sorla Egzotik', { system: true, assets: PACK_ASSETS }), makeTheme('t1', 'Okul teması')]
     setup()
     const played: string[] = []
@@ -251,23 +357,16 @@ describe('tema ekranı', () => {
     })
     const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
     const user = userEvent.setup()
-    renderStudio('/studio/themes')
-    await user.click(await screen.findByRole('button', { name: 'Düzenle: Okul teması' }))
-    const group = screen.getByRole('group', { name: 'Ses paketi' })
-    await user.click(await within(group).findByRole('button', { name: 'Sorla Egzotik: tüm sesleri dene' }))
-    const dialog = screen.getByRole('dialog', { name: 'Sorla Egzotik' })
-    expect(within(dialog).getAllByRole('listitem')).toHaveLength(13)
-    await user.click(within(dialog).getByRole('button', { name: 'Ses: final dinle' }))
-    const stop = within(dialog).getByRole('button', { name: 'Ses: final önizlemesini durdur' })
-    expect(stop).toHaveAttribute('aria-pressed', 'true')
+    renderStudio('/studio/themes/t1')
+    await tab(user, 'Ses')
+    await user.click(await screen.findByRole('button', { name: 'Egzotik dinle' }))
     await waitFor(() => {
-      expect(played.at(-1)).toMatch(/sys-final\.mp3$/)
+      expect(played.at(-1)).toMatch(/sys-question\.mp3$/)
     })
-    await user.click(stop)
+    await user.click(screen.getByRole('button', { name: 'Egzotik önizlemesini durdur' }))
     expect(pause).toHaveBeenCalled()
-    await user.click(within(dialog).getByRole('button', { name: 'Kapat' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(within(group).getByRole('radio', { name: 'Damga (yerleşik)' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Damga' })).toBeChecked()
+    expect(screen.getAllByRole('button', { name: /^Ses: .* dinle$/ })).toHaveLength(13)
     play.mockRestore()
     pause.mockRestore()
   })
@@ -277,6 +376,7 @@ describe('tema ekranı', () => {
     const user = userEvent.setup()
     renderStudio('/studio/themes')
     await user.click(await screen.findByRole('button', { name: 'Düzenle: Okul teması' }))
+    await tab(user, 'Görseller')
     await user.click(screen.getByRole('button', { name: 'Seç: Logo' }))
     await user.click(await screen.findByRole('button', { name: 'Dosyayı seç: Logo' }))
     await user.click(screen.getByRole('button', { name: 'Kırp ve şekil: Logo' }))
@@ -289,18 +389,26 @@ describe('tema ekranı', () => {
     expect(screen.queryByRole('dialog', { name: 'Kırp ve şekil seç' })).toBeNull()
   })
 
-  it('kullanımdaki tema silinemez: 409 theme_in_use ve kullanım sayısı gösterilir', async () => {
+  it('kullanımdaki tema silinmez: sebebi söylenir, sunucuya istek gitmez', async () => {
+    const calls = setup()
+    const user = userEvent.setup()
+    renderStudio('/studio/themes')
+    await user.click(await screen.findByRole('button', { name: 'Sil: Okul teması' }))
+    expect(await screen.findByText(/Bu tema 2 yerde kullanılıyor/)).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+  })
+
+  it('silerken sunucu "kullanımda" derse (409) sayı gösterilir', async () => {
     setup({
-      'DELETE /themes/t1': () => {
-        throw new ApiError('theme_in_use', 409, null, { usage_count: 2 })
+      'DELETE /themes/t2': () => {
+        throw new ApiError('theme_in_use', 409, null, { usage_count: 1 })
       },
     })
     const user = userEvent.setup()
     renderStudio('/studio/themes')
-    const item = (await screen.findByText('Okul teması')).closest('li') as HTMLElement
-    await user.click(within(item).getByRole('button', { name: 'Sil' }))
-    await user.click(within(item).getByRole('button', { name: 'Evet, sil' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Bu tema 2 quiz’de kullanılıyor')
+    await user.click(await screen.findByRole('button', { name: 'Sil: Boş tema' }))
+    await user.click(screen.getByRole('button', { name: 'Evet, sil' }))
+    expect(await screen.findByText(/Bu tema 1 yerde kullanılıyor/)).toBeInTheDocument()
   })
 })
 
@@ -310,36 +418,109 @@ describe('quiz ayarlarında tema seçimi', () => {
     [`GET /quizzes/${QUIZ_ID}`]: () => makeQuiz({ theme_id: 't1' }),
   })
 
-  it('seçili tema gösterilir; varsayılana dönüş theme_id: null yollar', async () => {
+  const field = (): Promise<HTMLElement> => screen.findByRole('group', { name: 'Tema' })
+  const save = async (user: ReturnType<typeof userEvent.setup>, calls: Call[], path = `/quizzes/${QUIZ_ID}`): Promise<unknown> => {
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === 'PATCH')).toBe(true)
+    })
+    return calls.find((c) => c.method === 'PATCH' && c.path === path)?.body
+  }
+  const openPicker = async (user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> => {
+    const button = within(await field()).getByRole('button', { name: 'Temayı değiştir' })
+    await waitFor(() => {
+      expect(button).toBeEnabled()
+    })
+    await user.click(button)
+    return screen.getByRole('dialog', { name: 'Tema seç' })
+  }
+
+  it('seçili tema görünür; Sorla (Kâğıt) seçilince theme_id: null yollar', async () => {
     const calls = setup({ ...quizApi(), [`PATCH /quizzes/${QUIZ_ID}`]: () => makeQuiz() })
     const user = userEvent.setup()
     renderStudio(URL)
-    const select = await screen.findByLabelText<HTMLSelectElement>('Tema')
+    expect(await within(await field()).findByText('Okul teması')).toBeInTheDocument()
+    const dialog = await openPicker(user)
+    expect(within(dialog).getByRole('button', { name: 'Okul teması: seç' })).toHaveAttribute('aria-current', 'true')
+    await user.click(within(dialog).getByRole('button', { name: 'Sorla: seç' }))
     await waitFor(() => {
-      expect(within(select).getByRole('option', { name: 'Okul teması' })).toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).toBeNull()
     })
-    expect(select.value).toBe('t1')
-    await user.selectOptions(select, '')
-    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
-    await waitFor(() => {
-      expect(calls.some((c) => c.method === 'PATCH')).toBe(true)
-    })
-    expect(calls.find((c) => c.method === 'PATCH')?.body).toHaveProperty('theme_id', null)
+    expect(within(await field()).getByText('Sorla')).toBeInTheDocument()
+    expect(await save(user, calls)).toHaveProperty('theme_id', null)
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
   })
 
-  it('başka temaya geçiş theme_id ile gönderilir (aynı tema birden çok quiz’de seçilebilir)', async () => {
-    const calls = setup({ ...quizApi(), [`PATCH /quizzes/${QUIZ_ID}`]: () => makeQuiz({ theme_id: 't2' }) })
+  it('hesabın teması ve güçlü tema kimliğiyle seçilir; Vazgeç seçimi değiştirmez', async () => {
+    themes.push(makeTheme('s2', 'Sorla Uzay', { system: true, style: 'space' }))
+    const calls = setup({ ...quizApi(), [`PATCH /quizzes/${QUIZ_ID}`]: () => makeQuiz({ theme_id: 's2' }) })
     const user = userEvent.setup()
     renderStudio(URL)
-    const select = await screen.findByLabelText('Tema')
-    await waitFor(() => {
-      expect(within(select).getByRole('option', { name: 'Boş tema' })).toBeInTheDocument()
+    let dialog = await openPicker(user)
+    await user.click(within(dialog).getByRole('button', { name: 'Vazgeç' }))
+    expect(within(await field()).getByText('Okul teması')).toBeInTheDocument()
+    dialog = await openPicker(user)
+    await user.click(within(dialog).getByRole('button', { name: 'Uzay: seç' }))
+    expect(await within(await field()).findByText('Uzay')).toBeInTheDocument()
+    expect(await save(user, calls)).toHaveProperty('theme_id', 's2')
+  })
+
+  it('Sorla’nın başka rengi "Temalarım"a kaydolur; aynısı varsa yenisi açılmaz', async () => {
+    const ink = { background: '#14110d', surface: '#221d17', text: '#f3ecdc', primary: '#e0894f', on_primary: '#14110d', accent: '#e0894f' }
+    // Adı dolu ama görünümü başka: numaralı ad alır.
+    themes.push(makeTheme('t3', 'Sorla Mürekkep'))
+    const calls = setup({
+      ...quizApi(),
+      'POST /themes': (c) => {
+        const saved = makeTheme('t9', (c.body as { name: string }).name, { colors: ink })
+        themes.push(saved)
+        return saved
+      },
     })
-    await user.selectOptions(select, 't2')
-    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
-    await waitFor(() => {
-      expect(calls.some((c) => c.method === 'PATCH')).toBe(true)
+    const user = userEvent.setup()
+    renderStudio(URL)
+    for (let i = 0; i < 2; i += 1) {
+      const dialog = await openPicker(user)
+      await user.click(within(dialog).getByRole('button', { name: 'Mürekkep' }))
+      await user.click(within(dialog).getByRole('button', { name: 'Sorla: seç' }))
+      expect(await within(await field()).findByText('Sorla Mürekkep 2')).toBeInTheDocument()
+    }
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([
+      { name: 'Sorla Mürekkep 2', colors: ink, font_family: 'system', style: 'stamp', assets: {} },
+    ])
+  })
+
+  it('eski hazır tema adıyla ve notuyla görünür, galeride yoktur', async () => {
+    themes.push(makeTheme('s1', 'Sorla Sade', { system: true, assets: PACK_ASSETS }))
+    setup({ [`GET /quizzes/${QUIZ_ID}`]: () => makeQuiz({ theme_id: 's1' }) })
+    const user = userEvent.setup()
+    renderStudio(URL)
+    expect(await within(await field()).findByText('Sorla Sade')).toBeInTheDocument()
+    expect(within(await field()).getByText(/Eski hazır tema/)).toBeInTheDocument()
+    expect(within(await openPicker(user)).queryByText('Sorla Sade')).toBeNull()
+  })
+
+  it('tanıtımdan "Quiz’de kullan": bütün sayfalar listelenir, yarışmaya da uygulanır', async () => {
+    const calls = setup({
+      'GET /quizzes': (c) =>
+        c.query?.cursor === 'x' ? { items: [makeListItem('q2', 'İkinci sayfa')], next_cursor: null } : { items: [makeListItem('q1', 'Fen')], next_cursor: 'x' },
+      'GET /competitions': () => ({
+        items: [{ id: 'c1', title: { tr: 'Bahar Kupası' }, cover_url: null, stage_count: 2, last_played_at: null, open_game_id: null, updated_at: '2026-11-30T10:00:00Z' }],
+        next_cursor: null,
+      }),
+      'PATCH /competitions/c1': () => ({}),
     })
-    expect(calls.find((c) => c.method === 'PATCH')?.body).toHaveProperty('theme_id', 't2')
+    const user = userEvent.setup()
+    renderStudio('/studio/themes')
+    await user.click(await screen.findByRole('button', { name: 'Okul teması: tanıtımı aç' }))
+    await user.click(screen.getByRole('button', { name: 'Quiz’de kullan' }))
+    expect(await screen.findByRole('radio', { name: /İkinci sayfa/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Temayı uygula' })).toBeDisabled()
+    expect(screen.getByText(/Açılmış oyunlar değişmez/)).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /Bahar Kupası/ }))
+    await user.click(screen.getByRole('button', { name: 'Temayı uygula' }))
+    expect(await screen.findByText('“Bahar Kupası” artık Okul teması temasını kullanıyor.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ path: '/competitions/c1', body: { theme_id: 't1' } })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

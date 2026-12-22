@@ -4,8 +4,11 @@ import { useLayoutEffect, useRef, type RefObject } from 'react'
 export const FLIP_ENTRY_DELAY_MS = 450
 /** Sıra hareketi süresi; puan sayacı da aynı pencerede akar. */
 export const FLIP_MS = 820
-const EASE_SPRING = 'cubic-bezier(0.34, 1.45, 0.64, 1)' // index.css --ease-spring
-const EASE_IN_OUT = 'cubic-bezier(0.6, 0, 0.2, 1)' // index.css --ease-in-out
+
+/** Eğri tek kaynaktan, index.css tokenından okunur (linear() desteği orada ayrılır). */
+function easeToken(name: '--ease-spring' | '--ease-in-out'): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'ease-out'
+}
 
 /** Web Animations yoksa (jsdom, eski tarayıcı) hareket hiç kurulmaz; öğeler doğrudan son halinde çizilir. */
 export function canAnimate(): boolean {
@@ -60,6 +63,8 @@ export function useFlip(
     initial.current = null
 
     if (enabled && canAnimate()) {
+      const spring = easeToken('--ease-spring')
+      const inOut = easeToken('--ease-in-out')
       for (const el of items) {
         const key = el.dataset.flip ?? ''
         const was = from.get(key)
@@ -75,7 +80,7 @@ export function useFlip(
           rising
             ? [{ transform: start }, { transform: 'translate(0, -0.3rem) scale(1.03)', offset: 0.7 }, { transform: 'none' }]
             : [{ transform: start }, { transform: 'none' }],
-          { duration: FLIP_MS, delay, easing: rising ? EASE_SPRING : EASE_IN_OUT, fill: 'backwards' },
+          { duration: FLIP_MS, delay, easing: rising ? spring : inOut, fill: 'backwards' },
         )
         if (rising)
           animation.onfinish = () => {

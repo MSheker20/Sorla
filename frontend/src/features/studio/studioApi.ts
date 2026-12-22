@@ -36,6 +36,7 @@ import type {
 export const studioKeys = {
   me: () => ['studio', 'me'] as const,
   quizzes: () => ['studio', 'quizzes'] as const,
+  quizLists: () => ['studio', 'quizzes', 'list'] as const,
   quizList: (q: string) => ['studio', 'quizzes', 'list', q] as const,
   quiz: (id: string) => ['studio', 'quizzes', 'detail', id] as const,
   readiness: (id: string) => ['studio', 'quizzes', 'readiness', id] as const,

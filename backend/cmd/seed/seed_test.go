@@ -2,11 +2,13 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"io/fs"
 	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -367,6 +369,10 @@ func requireSoundPacks(t *testing.T, db *gorm.DB, uploads string) {
 		var assets []models.ThemeAsset
 		require.NoError(t, db.Where("theme_id = ?", th.ID).Find(&assets).Error)
 		require.Len(t, assets, soundPackSlots, th.Name)
+		i := slices.IndexFunc(soundPacks, func(p soundPack) bool { return p.name == th.Name })
+		require.NotEqual(t, -1, i, th.Name)
+		require.Equal(t, cmp.Or(soundPacks[i].style, "stamp"), th.Style, th.Name)
+		require.Equal(t, cmp.Or(soundPacks[i].font, "system"), th.FontFamily, th.Name)
 		for _, a := range assets {
 			used[a.MediaAssetID.String()] = true
 		}
@@ -388,6 +394,9 @@ func TestSoundPacksValid(t *testing.T) {
 		"sound_offline", "sound_question", "sound_stage", "sound_start", "sound_tick", "sound_tick_end", "sound_wrong"}
 	for _, p := range soundPacks {
 		require.NoError(t, p.colors.CheckContrast(), p.name)
+		if p.style != "" {
+			require.Contains(t, models.ThemeStyles, p.style, p.name)
+		}
 		entries, err := fs.ReadDir(soundFS, "sounds/"+p.dir)
 		require.NoError(t, err)
 		var got []string

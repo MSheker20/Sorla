@@ -61,7 +61,7 @@ describe('çoğul biçimleri', () => {
       ['host:question.points', '1 point', '2 points'],
       ['host:reasons.tie_incomplete', 'Pick exactly 1 team from the tie.', 'Pick exactly 2 teams from the tie.'],
       ['studio:import.commit', 'Import (1 question)', 'Import (2 questions)'],
-      ['studio:theme.usage', 'Used by 1 quiz', 'Used by 2 quizzes'],
+      ['studio:theme.usage', 'Used in 1 place', 'Used in 2 places'],
       ['studio:readiness.problems_title', '1 problem blocks the game from opening', '2 problems block the game from opening'],
     ]
     for (const [key, one, other] of cases) {

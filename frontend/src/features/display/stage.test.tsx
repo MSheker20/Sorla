@@ -211,7 +211,7 @@ describe('tema', () => {
   })
   const theme = {
     colors: { background: '#101820', surface: '#1b2733', text: '#f2f2f2', primary: '#ffb000', on_primary: '#101820', accent: '#7fd1b9' },
-    font_family: 'system',
+    font_family: 'system', style: 'stamp',
     assets: { logo: '/uploads/logo.png' },
   }
 
@@ -334,7 +334,7 @@ describe('tema sesleri çalma', () => {
   const withTheme = (o: Parameters<typeof state>[0], version: number) => {
     const s = state({
       ...o,
-      theme: { colors: null, font_family: 'system', assets: { sound_lock: '/uploads/lock.mp3', sound_offline: '/uploads/off.mp3' } },
+      theme: { colors: null, font_family: 'system', style: 'stamp', assets: { sound_lock: '/uploads/lock.mp3', sound_offline: '/uploads/off.mp3' } },
     })
     if (s.session !== null) s.session.version = version
     return s

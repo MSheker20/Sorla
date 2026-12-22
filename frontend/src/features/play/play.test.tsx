@@ -41,7 +41,7 @@ function wrap(ui: JSX.Element): JSX.Element {
 const THEME_STYLE_ID = 'theme-overrides'
 const THEME = {
   colors: { background: '#101820', surface: '#1b2733', text: '#f2f2f2', primary: '#ffb000', on_primary: '#101820', accent: '#00a6a6' },
-  font_family: 'system',
+  font_family: 'system', style: 'stamp',
   assets: {},
 }
 

@@ -1,0 +1,45 @@
+/*
+ * Stil başına şık renkleri (DESIGN §3.1.5, §4.1a). Şekiller: optionShapes.ts. Stil paketinde değil burada: paket inmeyen
+ * telefon da ekranla aynı rengi göstersin. Yazı rengi (`--opt-on`) ortaktır; eşikleri options.test.ts denetler.
+ */
+[data-opts='minimal'] [data-opt='0'] { --opt-color: light-dark(oklch(0.36 0.13 258), oklch(0.72 0.13 243)); }
+[data-opts='minimal'] [data-opt='1'] { --opt-color: light-dark(oklch(0.55 0.13 59), oklch(0.83 0.13 67)); }
+[data-opts='minimal'] [data-opt='2'] { --opt-color: light-dark(oklch(0.52 0.12 196), oklch(0.92 0.13 182)); }
+[data-opts='minimal'] [data-opt='3'] { --opt-color: light-dark(oklch(0.38 0.13 2), oklch(0.64 0.13 0)); }
+[data-opts='minimal'] [data-opt='4'] { --opt-color: light-dark(oklch(0.47 0.11 286), oklch(0.86 0.12 283)); }
+[data-opts='minimal'] [data-opt='5'] { --opt-color: light-dark(oklch(0.36 0.1 111), oklch(0.72 0.11 119)); }
+
+[data-opts='chalk'] [data-opt='0'] { --opt-color: light-dark(oklch(0.52 0.14 242), oklch(0.89 0.08 223)); }
+[data-opts='chalk'] [data-opt='1'] { --opt-color: light-dark(oklch(0.41 0.14 36), oklch(0.65 0.14 23)); }
+[data-opts='chalk'] [data-opt='2'] { --opt-color: light-dark(oklch(0.54 0.12 112), oklch(0.87 0.14 88)); }
+[data-opts='chalk'] [data-opt='3'] { --opt-color: light-dark(oklch(0.36 0.14 303), oklch(0.8 0.14 304)); }
+[data-opts='chalk'] [data-opt='4'] { --opt-color: light-dark(oklch(0.43 0.14 176), oklch(0.8 0.12 172)); }
+[data-opts='chalk'] [data-opt='5'] { --opt-color: light-dark(oklch(0.42 0.14 266), oklch(0.67 0.11 277)); }
+
+[data-opts='cyberpunk'] [data-opt='0'] { --opt-color: light-dark(oklch(0.42 0.22 212), oklch(0.64 0.14 201)); }
+[data-opts='cyberpunk'] [data-opt='1'] { --opt-color: light-dark(oklch(0.36 0.17 329), oklch(0.92 0.14 318)); }
+[data-opts='cyberpunk'] [data-opt='2'] { --opt-color: light-dark(oklch(0.36 0.15 110), oklch(0.77 0.22 98)); }
+[data-opts='cyberpunk'] [data-opt='3'] { --opt-color: light-dark(oklch(0.56 0.22 298), oklch(0.64 0.22 297)); }
+[data-opts='cyberpunk'] [data-opt='4'] { --opt-color: light-dark(oklch(0.55 0.2 48), oklch(0.8 0.18 33)); }
+[data-opts='cyberpunk'] [data-opt='5'] { --opt-color: light-dark(oklch(0.52 0.17 152), oklch(0.81 0.16 165)); }
+
+[data-opts='arcade'] [data-opt='0'] { --opt-color: light-dark(oklch(0.53 0.21 251), oklch(0.85 0.22 243)); }
+[data-opts='arcade'] [data-opt='1'] { --opt-color: light-dark(oklch(0.56 0.19 18), oklch(0.65 0.23 34)); }
+[data-opts='arcade'] [data-opt='2'] { --opt-color: light-dark(oklch(0.36 0.16 105), oklch(0.92 0.23 104)); }
+[data-opts='arcade'] [data-opt='3'] { --opt-color: light-dark(oklch(0.43 0.22 320), oklch(0.66 0.23 308)); }
+[data-opts='arcade'] [data-opt='4'] { --opt-color: light-dark(oklch(0.44 0.23 181), oklch(0.64 0.16 201)); }
+[data-opts='arcade'] [data-opt='5'] { --opt-color: light-dark(oklch(0.49 0.17 65), oklch(0.79 0.18 62)); }
+
+[data-opts='studio'] [data-opt='0'] { --opt-color: light-dark(oklch(0.5 0.17 224), oklch(0.64 0.15 232)); }
+[data-opts='studio'] [data-opt='1'] { --opt-color: light-dark(oklch(0.55 0.13 48), oklch(0.64 0.16 51)); }
+[data-opts='studio'] [data-opt='2'] { --opt-color: light-dark(oklch(0.36 0.15 334), oklch(0.92 0.16 338)); }
+[data-opts='studio'] [data-opt='3'] { --opt-color: light-dark(oklch(0.36 0.12 130), oklch(0.83 0.17 139)); }
+[data-opts='studio'] [data-opt='4'] { --opt-color: light-dark(oklch(0.41 0.15 287), oklch(0.76 0.14 283)); }
+[data-opts='studio'] [data-opt='5'] { --opt-color: light-dark(oklch(0.45 0.17 98), oklch(0.74 0.17 98)); }
+
+[data-opts='space'] [data-opt='0'] { --opt-color: light-dark(oklch(0.52 0.15 263), oklch(0.71 0.16 248)); }
+[data-opts='space'] [data-opt='1'] { --opt-color: light-dark(oklch(0.36 0.16 63), oklch(0.81 0.16 72)); }
+[data-opts='space'] [data-opt='2'] { --opt-color: light-dark(oklch(0.37 0.13 190), oklch(0.9 0.16 174)); }
+[data-opts='space'] [data-opt='3'] { --opt-color: light-dark(oklch(0.56 0.14 352), oklch(0.64 0.16 352)); }
+[data-opts='space'] [data-opt='4'] { --opt-color: light-dark(oklch(0.43 0.12 302), oklch(0.88 0.15 291)); }
+[data-opts='space'] [data-opt='5'] { --opt-color: light-dark(oklch(0.47 0.15 122), oklch(0.69 0.14 123)); }

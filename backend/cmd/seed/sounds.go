@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"embed"
@@ -32,10 +33,12 @@ const soundPackSlots = 13
 type soundPack struct {
 	dir    string
 	name   string
+	style  string // boşsa stamp
+	font   string // boşsa system
 	colors services.ThemeColors
 }
 
-// soundPacks renkleri stüdyo şablonlarıyla aynıdır: Sade = Kâğıt, Egzotik = Mürekkep,
+// soundPacks ses paketleri ve stil temaları. İlk dördünün renkleri stüdyo şablonlarıyla aynıdır: Sade = Kâğıt, Egzotik = Mürekkep,
 // Gerilim = Gece, Kalem = Defter (themeTemplates.ts).
 var soundPacks = []soundPack{
 	{dir: "sade", name: "Sorla Sade", colors: services.ThemeColors{Background: "#fbf7ee", Surface: "#f1ebdc",
@@ -46,6 +49,19 @@ var soundPacks = []soundPack{
 		Text: "#eef2fa", Primary: "#8db3ff", OnPrimary: "#0f1420", Accent: "#ffb86b"}},
 	{dir: "kalem", name: "Sorla Kalem", colors: services.ThemeColors{Background: "#f4f8fc", Surface: "#e4edf7",
 		Text: "#14202e", Primary: "#1f5fae", OnPrimary: "#f4f8fc", Accent: "#b4400a"}},
+	// Stil temaları (DESIGN §4.1a): stilin kendi ses paketi + stilin görünümü; tek kaynak burasıdır.
+	{dir: "minimal", name: "Sorla Minimal", style: "minimal", font: "system_ui", colors: services.ThemeColors{Background: "#ffffff",
+		Surface: "#f3f4f6", Text: "#16181d", Primary: "#2f4fb5", OnPrimary: "#ffffff", Accent: "#2f4fb5"}},
+	{dir: "chalk", name: "Sorla Kara Tahta", style: "chalk", font: "nunito", colors: services.ThemeColors{Background: "#131c18",
+		Surface: "#1f2c26", Text: "#f1f3ee", Primary: "#e9c46a", OnPrimary: "#131c18", Accent: "#9ccfb0"}},
+	{dir: "cyberpunk", name: "Sorla Cyberpunk", style: "cyberpunk", font: "system", colors: services.ThemeColors{Background: "#100c18",
+		Surface: "#1e162e", Text: "#f4efff", Primary: "#22e6ff", OnPrimary: "#100c18", Accent: "#ff5cc8"}},
+	{dir: "arcade", name: "Sorla Arcade", style: "arcade", font: "lexend", colors: services.ThemeColors{Background: "#000000",
+		Surface: "#14142b", Text: "#ffffff", Primary: "#ffd400", OnPrimary: "#000000", Accent: "#ff5470"}},
+	{dir: "studio", name: "Sorla TV Stüdyosu", style: "studio", font: "system", colors: services.ThemeColors{Background: "#170d12",
+		Surface: "#2a1820", Text: "#fff6ee", Primary: "#ff9d6b", OnPrimary: "#170d12", Accent: "#ffc9a3"}},
+	{dir: "space", name: "Sorla Uzay", style: "space", font: "system", colors: services.ThemeColors{Background: "#070b1a",
+		Surface: "#141b36", Text: "#eef2fa", Primary: "#8db3ff", OnPrimary: "#070b1a", Accent: "#ffb86b"}},
 }
 
 // runSoundPacks `seed sound-packs`: yalnız eksik ses paketlerini açar; yönetici bilgisi ve demo yoktur,
@@ -165,7 +181,7 @@ func createSystemTheme(ctx context.Context, db *gorm.DB, p soundPack, assets map
 		return fmt.Errorf("marshal colors: %w", err)
 	}
 	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		t := models.Theme{Name: p.name, Colors: models.JSON(raw), FontFamily: "system"}
+		t := models.Theme{Name: p.name, Colors: models.JSON(raw), FontFamily: cmp.Or(p.font, "system"), Style: cmp.Or(p.style, models.ThemeStyleStamp)}
 		if err := tx.Create(&t).Error; err != nil {
 			return fmt.Errorf("create theme %s: %w", p.name, err)
 		}

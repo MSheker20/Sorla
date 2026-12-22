@@ -17,6 +17,27 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.10',
+    codename: 'Cetvel',
+    date: '2026-12-22',
+    items: {
+      tr: [
+        'Altı yeni tema: Minimal, Kara tahta, Cyberpunk, Retro arcade, TV stüdyosu ve Uzay. Her birinin kendi görünümü, hareketleri ve sesleri var; logonuzu ekleyebilirsiniz.',
+        'Temalar ekranı artık bir galeri: bir karta basıp temayı hareketli ve sesli izleyin, “Quiz’de kullan” ile hemen seçin.',
+        'Tema düzenleyici sadeleşti: önizleme hep görünür, hazır renklerden birini ya da okulunuzun rengini seçersiniz.',
+        'Sayfa geçişleri ve ekrandaki hareketler daha akıcı.',
+        'Süre başlarken ve biterken soru ve şıklar artık büyüyüp küçülmez; okuma parçalı sorularda son şık ekranın altında kalmaz.',
+      ],
+      en: [
+        'Six new themes: Minimal, Chalkboard, Cyberpunk, Retro arcade, TV studio and Space. Each has its own look, motion and sounds, and you can add your logo.',
+        'The Themes screen is now a gallery: open a card to watch the theme with motion and sound, then pick it with “Use in a quiz”.',
+        'The theme editor is simpler: the preview stays in view, and you pick a ready-made color or your school’s own.',
+        'Page transitions and on-screen motion are smoother.',
+        'Questions and options no longer grow and shrink when the timer starts or ends, and the last option of reading-passage questions no longer falls below the screen.',
+      ],
+    },
+  },
+  {
     version: '2026.12.9',
     codename: 'Cetvel',
     date: '2026-12-21',

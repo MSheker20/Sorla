@@ -22,6 +22,8 @@ export interface Theme {
   /** Sunucuda json.RawMessage; şekli tema şemasına bağlıdır, tüketici daraltır. */
   colors: Record<string, unknown> | null
   font_family: string
+  /** Görünüm katmanı (`themes/`); bilinmeyen değer `stamp` sayılır. */
+  style: string
   assets: Record<string, string>
 }
 
@@ -1114,6 +1116,7 @@ export interface StudioTheme {
   name: string
   colors: Record<string, string>
   font_family: string
+  style: string
   assets: Record<string, { media_id: Uuid; url: string }>
   usage_count: number
   /** Hazır (sistem) tema: her hesap seçer, kimse düzenleyemez/silemez (S42). */
@@ -1131,11 +1134,12 @@ export interface ThemeColorsInput {
   accent: string
 }
 
-/** POST ve PATCH aynı tam gövdeyi kullanır (`colors` altı anahtar, `assets` tam küme). */
+/** POST ve PATCH aynı gövdeyi kullanır (`colors` altı anahtar, `assets` tam küme). Güçlü stilde renk ve yazı tipi gönderilmez. */
 export interface ThemeInput {
   name: string
-  colors: ThemeColorsInput
-  font_family: string
+  colors?: ThemeColorsInput
+  font_family?: string
+  style: string
   assets: Record<string, Uuid>
 }
 

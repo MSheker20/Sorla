@@ -157,7 +157,7 @@ export function makeTheme(id: string, name: string, over: Partial<StudioTheme> =
     id,
     name,
     colors: { background: '#fbf7ee', surface: '#f1ebdc', text: '#1f1a14', primary: '#b8431a', on_primary: '#fbf7ee', accent: '#b8431a' },
-    font_family: 'system',
+    font_family: 'system', style: 'stamp',
     assets: {},
     usage_count: 0,
     system: false,

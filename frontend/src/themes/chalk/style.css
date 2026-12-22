@@ -1,0 +1,180 @@
+/* Kara tahta: tebeşir çizgisi, el yazısı başlık. Kahraman öğe doğru şıkkın etrafına çizilen tebeşir halkası. */
+@font-face {
+  font-family: 'Caveat Variable';
+  font-style: normal;
+  font-display: block;
+  font-weight: 400 700;
+  size-adjust: 128%; /* Caveat'ın küçük harfi alçak: gövde yazısıyla aynı boyda görünsün */
+  src: url('@fontsource-variable/caveat/files/caveat-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Caveat Variable';
+  font-style: normal;
+  font-display: block;
+  font-weight: 400 700;
+  size-adjust: 128%;
+  src: url('@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+[data-style='chalk'] {
+  --f-title: 'Caveat Variable', var(--f-sans);
+  --f-mono: var(--f-sans);
+  --shadow-stamp: 0 0 #0000;
+  --shadow-press: 0 0 #0000;
+  --shadow-lift: 0 0 #0000;
+  --shadow-stamp-accent: 0 0 #0000;
+  --chalk: color-mix(in oklab, var(--c-ink) 82%, var(--c-paper));
+}
+[data-style='chalk'] .font-title {
+  letter-spacing: 0;
+  text-transform: none;
+}
+[data-style='chalk'] .d-intro-num {
+  font-family: var(--f-title);
+}
+/* Elle çekilmiş köşe: her kenar farklı kavis. */
+[data-style='chalk'] :is(.rounded-2, .d-slot, .d-slot-filled) {
+  border-radius: 1.6rem 0.5rem 1.4rem 0.7rem / 0.6rem 1.5rem 0.7rem 1.4rem;
+}
+[data-style='chalk'] .rounded-2:nth-child(even) {
+  border-radius: 0.6rem 1.5rem 0.5rem 1.6rem / 1.5rem 0.6rem 1.3rem 0.7rem;
+}
+[data-style='chalk'] :is(.border-ink, .d-chip, .d-slot-filled) {
+  border-color: var(--chalk);
+}
+[data-style='chalk'] .d-slot-filled {
+  background-color: transparent;
+}
+/* Soru: ahşap çerçeveli küçük tahta. */
+[data-style='chalk'] .d-question {
+  border: 0.75rem solid color-mix(in oklab, var(--c-accent) 55%, var(--c-paper));
+  border-radius: 0.5rem;
+  box-shadow: inset 0 0 0 0.125rem color-mix(in oklab, var(--c-ink) 30%, var(--c-paper));
+}
+/* Şık: elle çekilmiş çerçeve; çizgi ikinci kez, biraz kaymış geçer. Harf tebeşirle boyanmış bir leke. */
+[data-style='chalk'] [data-option-id]:not([data-verdict='correct']) {
+  border-radius: 14rem 1rem 12rem 1.25rem / 1.25rem 11rem 1rem 13rem;
+}
+[data-style='chalk'] [data-option-id]:nth-child(even):not([data-verdict='correct']) {
+  border-radius: 1.25rem 13rem 1rem 14rem / 12rem 1rem 13rem 1.25rem;
+}
+[data-style='chalk'] [data-option-id]:not([data-verdict='correct'])::before {
+  content: '';
+  position: absolute;
+  inset: 0.3125rem 0.25rem 0.1875rem 0.4375rem;
+  border: 0.125rem solid var(--c-ink);
+  border-radius: inherit;
+  opacity: 0.4;
+  pointer-events: none;
+}
+[data-style='chalk'] .d-letter[data-opt] {
+  margin-left: 0.5rem;
+  padding-inline: 1.25rem;
+  border-color: transparent;
+  border-radius: 47% 53% 44% 56% / 58% 46% 54% 42%;
+}
+[data-style='chalk'] .d-pulse-wave,
+[data-style='chalk'] :is(.d-rise, .d-intro-num, .d-lead-badge)::after {
+  display: none;
+}
+[data-style='chalk'] .d-fall {
+  transform: none;
+}
+[data-style='chalk'] .d-rise {
+  border-color: transparent;
+}
+[data-style='chalk'] .d-mark {
+  display: block;
+  inset: -0.875rem -0.25rem;
+  color: var(--c-ink);
+}
+/* Silgi: ortası opak (kartın silinen kenarı görünmez), iki yanı tebeşir tozu. */
+[data-style='chalk'] .d-intro-band {
+  background: linear-gradient(90deg, transparent, var(--c-paper-2) 30% 70%, transparent);
+}
+[data-style='chalk'] .d-intro-band::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 13rem);
+  left: calc(50% - 5rem);
+  width: 10rem;
+  height: 26rem;
+  border-right: 3rem solid var(--c-accent);
+  border-radius: 0.75rem;
+  background: var(--chalk);
+}
+[data-style='chalk'] .d-question {
+  overflow: hidden;
+}
+
+@keyframes chalk-write {
+  to {
+    transform: translateX(101%);
+  }
+}
+@keyframes chalk-in {
+  from {
+    opacity: 0;
+    transform: translateX(-1rem);
+  }
+}
+@keyframes chalk-num {
+  from {
+    opacity: 0;
+    transform: rotate(-6deg) scale(0.9);
+  }
+}
+@keyframes chalk-dim {
+  from {
+    opacity: 1;
+  }
+}
+@keyframes chalk-circle {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes chalk-rub {
+  25%,
+  75% {
+    transform: translateY(-5rem) rotate(-5deg);
+  }
+  50% {
+    transform: translateY(5rem) rotate(4deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Soru soldan sağa yazılır: zemin renginde örtü çekilir (maske yerine yalnız transform). */
+  /* Durgun önizlemede animasyon yoktur; örtü orada soruyu kapatırdı. */
+  [data-style='chalk']:not([data-still]) .d-question::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--c-paper);
+    animation: chalk-write 900ms linear var(--d-question-delay, 0ms) both;
+  }
+  [data-style='chalk'] .d-deal {
+    animation: chalk-in 360ms var(--ease-out) both;
+  }
+  [data-style='chalk'] .d-intro-num {
+    animation: chalk-num 260ms var(--ease-out) 650ms both;
+  }
+  [data-style='chalk'] .d-intro-band::after {
+    animation: chalk-rub 650ms linear;
+  }
+  [data-style='chalk'] .d-intro-band-out::after {
+    animation-delay: 2000ms;
+  }
+  [data-style='chalk'] .d-fall {
+    animation-name: chalk-dim;
+  }
+  [data-style='chalk'] .d-mark path {
+    animation: chalk-circle 620ms var(--ease-in-out) 480ms both;
+  }
+}

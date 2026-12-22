@@ -1,6 +1,7 @@
 import type { ContrastFailure, MediaKind, StudioTheme, Theme, ThemeInput } from '@/api/types'
 import { PRESET_FONT_KEYS } from '@/lib/fonts'
 import { isHexColor, parseThemeColors } from '@/lib/theme'
+import { isThemeStyle, type ThemeStyle } from '@/themes'
 
 import { COLOR_KEYS, type RawColors } from './contrastLogic'
 import { runeCount } from './studioLogic'
@@ -44,6 +45,7 @@ export interface ThemeFormValues {
   name: string
   colors: RawColors
   fontFamily: FontFamily
+  style: ThemeStyle
   assets: Record<string, AssetSelection>
 }
 
@@ -58,7 +60,7 @@ export const DEFAULT_COLORS: RawColors = {
 }
 
 export function emptyThemeValues(): ThemeFormValues {
-  return { name: '', colors: { ...DEFAULT_COLORS }, fontFamily: 'system', assets: {} }
+  return { name: '', colors: { ...DEFAULT_COLORS }, fontFamily: 'system', style: 'stamp', assets: {} }
 }
 
 export function themeValues(t: StudioTheme): ThemeFormValues {
@@ -70,7 +72,7 @@ export function themeValues(t: StudioTheme): ThemeFormValues {
   const assets: Record<string, AssetSelection> = {}
   for (const [kind, ref] of Object.entries(t.assets)) assets[kind] = { id: ref.media_id, url: ref.url }
   const font = FONT_FAMILIES.find((f) => f === t.font_family) ?? 'system'
-  return { name: t.name, colors, fontFamily: font, assets }
+  return { name: t.name, colors, fontFamily: font, style: isThemeStyle(t.style) ? t.style : 'stamp', assets }
 }
 
 export type ThemeErrorCode = 'required' | 'too_long' | 'invalid_hex' | 'font_required'
@@ -87,8 +89,21 @@ export function validateTheme(v: ThemeFormValues): ThemeErrors {
   return errors
 }
 
-/** Gövde: renkler küçük harfe çevrilir; özel yazı tipi dışında font varlıkları atılır (sunucu `custom` ister). */
+/** Boş ad bulur: "Ad (kopya)", doluysa "Ad (kopya) 2"… (`suffix` boşsa "Ad", "Ad 2"…); sunucu sınırında kalır. */
+export function copyName(name: string, suffix: string, taken: readonly string[]): string {
+  for (let n = 1; ; n += 1) {
+    const tail = [suffix, n === 1 ? '' : String(n)].filter((x) => x !== '').join(' ')
+    const next = `${Array.from(name).slice(0, MAX_THEME_NAME - runeCount(tail) - 1).join('')} ${tail}`.trimEnd()
+    if (!taken.includes(next)) return next
+  }
+}
+
+/** Gövde: güçlü stilde yalnız ad, logo ve kapak görseli gider (görünümü sunucu yazar, PC §3.4). Sorla'da renkler küçük harfe çevrilir; özel yazı tipi dışında font varlıkları atılır (sunucu `custom` ister). */
 export function themePayload(v: ThemeFormValues): ThemeInput {
+  if (v.style !== 'stamp') {
+    const images = Object.entries(v.assets).filter(([kind]) => (IMAGE_SLOTS as readonly string[]).includes(kind))
+    return { name: v.name.trim(), style: v.style, assets: Object.fromEntries(images.map(([kind, sel]) => [kind, sel.id])) }
+  }
   const colors = parseThemeColors(v.colors)
   if (colors === null) throw new Error('theme colors invalid') // validateTheme geçmeden çağrılmaz
   const assets: Record<string, string> = {}
@@ -96,14 +111,14 @@ export function themePayload(v: ThemeFormValues): ThemeInput {
     if (v.fontFamily !== 'custom' && (FONT_SLOTS as readonly string[]).includes(kind)) continue
     assets[kind] = sel.id
   }
-  return { name: v.name.trim(), colors, font_family: v.fontFamily, assets }
+  return { name: v.name.trim(), colors, font_family: v.fontFamily, style: v.style, assets }
 }
 
 /** Canlı önizleme için `lib/theme` tipine çevirir; geçersiz renkte `colors` null (önizleme yerleşik görünümde kalır). */
 export function previewTheme(v: ThemeFormValues): Theme {
   const assets: Record<string, string> = {}
   for (const [kind, sel] of Object.entries(v.assets)) if (sel.url !== '') assets[kind] = sel.url
-  return { colors: parseThemeColors(v.colors), font_family: v.fontFamily, assets }
+  return { colors: parseThemeColors(v.colors), font_family: v.fontFamily, style: v.style, assets }
 }
 
 /** `ApiError.details.details` biçimini doğrular; bozuk gövde boş liste döner. */
@@ -130,9 +145,9 @@ export function parseContrastFailures(details: Readonly<Record<string, unknown>>
   return out
 }
 
-/** Ses paketi olarak sunulan sistem temaları: tüm ses yuvaları dolu olanlar (seed: Sorla Sade, Egzotik, Gerilim, Kalem). */
+/** Seçilebilen ses paketleri: 13 yuvası dolu Sorla stilli sistem temaları (seed: sounds.go). Güçlü temaların sesi kendilerine özeldir. */
 export function soundPacks(themes: StudioTheme[]): StudioTheme[] {
-  return themes.filter((t) => t.system && SOUND_SLOTS.every((slot) => t.assets[slot] !== undefined))
+  return themes.filter((t) => t.system && t.style === 'stamp' && SOUND_SLOTS.every((slot) => t.assets[slot] !== undefined))
 }
 
 export const SOUND_PACK_DAMGA = 'damga'

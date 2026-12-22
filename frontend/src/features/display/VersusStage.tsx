@@ -237,16 +237,19 @@ function MatchView({ state, question, versus, match, status, receivedAt }: Match
             )
           ) : (
             <>
-              <div className="size-[14rem] shrink-0">
+              <div className="relative size-[14rem] shrink-0">
                 <div className="origin-top-left scale-[0.7]">
                   <TimerRing status={status} sqId={match.id} remainingMs={remaining} timeLimitMs={timeLimitOf(state)} receivedAt={receivedAt} />
                 </div>
+                {/* Yer kaplamaz: yazı çıkınca halka yerinden oynamaz. */}
+                {chip !== null && (
+                  <div className="absolute top-full left-1/2 mt-5 w-[17rem] -translate-x-1/2">
+                    <span className="d-chip" data-tone={status === 'locked' ? undefined : 'warn'}>
+                      {chip}
+                    </span>
+                  </div>
+                )}
               </div>
-              {chip !== null && (
-                <span className="d-chip" data-tone={status === 'locked' ? undefined : 'warn'}>
-                  {chip}
-                </span>
-              )}
             </>
           )}
           {!revealed && <span className="text-[5rem] leading-none font-extrabold">{t('versus.or')}</span>}
@@ -329,7 +332,7 @@ export function Champion({ question, text, imageUrl, counts }: { question: Text;
   return (
     <FitToHeight>
       <section data-testid="champion" aria-labelledby="champion-name" className="flex min-h-(--fit-h) flex-col items-center justify-center gap-8 text-center">
-        <p className="text-d-title leading-none font-extrabold tracking-[0.2em] text-accent uppercase [font-stretch:118%]">{t('versus.champion')}</p>
+        <p className="text-d-title leading-none font-title font-extrabold tracking-[0.2em] text-accent uppercase [font-stretch:118%]">{t('versus.champion')}</p>
         {url !== null && <img src={url} alt="" className="d-stamp h-[32rem] max-w-full rounded-2 border-[length:var(--bw-3)] border-ink object-contain shadow-(--shadow-stamp)" />}
         <h1 id="champion-name" lang={text.locale} className={`d-stamp max-w-full leading-[1.05] font-extrabold wrap-anywhere ${CHAMPION_TIER[Math.min(3, textTier(text.text.length, [14, 28, 50]) + (url === null ? 0 : 1))] ?? CHAMPION_TIER[3]}`}>
           {text.text}

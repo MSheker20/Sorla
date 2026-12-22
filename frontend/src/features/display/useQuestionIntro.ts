@@ -48,6 +48,14 @@ export function useQuestionIntro(state: DisplayState): QuestionIntroState {
   if (intro !== null && status !== 'question_shown') setIntro(null)
 
   const introSq = intro?.sq ?? null
+  const imageUrl = introSq === null ? undefined : state.question?.image_url
+  // Görsel perde arkasında çözülür; soru açılırken boş kutu görünmez. Yalnız gösterilen sorunun görselidir.
+  useEffect(() => {
+    if (imageUrl === undefined || imageUrl === '') return
+    const img = new Image()
+    img.src = imageUrl
+    void img.decode().catch(() => undefined) // yüklenemezse hatayı sahnedeki <img> gösterir
+  }, [imageUrl])
   useEffect(() => {
     if (introSq === null) return
     const cover = setTimeout(() => {

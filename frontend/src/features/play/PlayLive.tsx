@@ -7,6 +7,7 @@ import type { PlayState } from '@/api/types'
 import { usePlayState } from '@/hooks/useLiveState'
 import { currentLanguage } from '@/i18n'
 import { useThemeOverride } from '@/lib/theme'
+import { OptionStyleContext } from '@/themes/optionShapes'
 
 import { PlayScreen } from './PlayScreen'
 
@@ -74,5 +75,9 @@ export function PlayLive({ onRevoked }: PlayLiveProps): JSX.Element {
       </main>
     )
   }
-  return <PlayScreen state={data} offline={offline} receivedAt={receivedAt} />
+  return (
+    <OptionStyleContext value={live.data?.theme?.style}>
+      <PlayScreen state={data} offline={offline} receivedAt={receivedAt} />
+    </OptionStyleContext>
+  )
 }

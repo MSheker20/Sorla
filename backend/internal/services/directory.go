@@ -34,6 +34,7 @@ type TeamInfo struct {
 type ThemeInfo struct {
 	Colors     models.JSON
 	FontFamily string
+	Style      string
 	Assets     map[string]uuid.UUID
 }
 
@@ -125,7 +126,7 @@ func (g *Game) Directory(ctx context.Context, gameID, stageID uuid.UUID, devices
 			if err != nil {
 				return nil, err
 			}
-			ti := &ThemeInfo{Colors: th.Colors, FontFamily: th.FontFamily, Assets: map[string]uuid.UUID{}}
+			ti := &ThemeInfo{Colors: th.Colors, FontFamily: th.FontFamily, Style: th.Style, Assets: map[string]uuid.UUID{}}
 			for _, a := range assets {
 				ti.Assets[a.Kind] = a.MediaAssetID
 			}

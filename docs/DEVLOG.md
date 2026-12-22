@@ -6,6 +6,74 @@
 
 ---
 
+## 2026-12-22 — Temalar ekranı, 4. PR: quiz'e tema seçme
+
+**Yapılanlar:** quiz ve yarışma ayarındaki tema listesi yerine seçili temanın küçük hâli, adı ve "Temayı değiştir" var; düğme aynı galeriyi pencerede açar. Tanıtım penceresinin birincil düğmesi "Quiz'de kullan": quiz ya da yarışma seçilir, tema hemen değişir. Açılmış oyunlar değişmez.
+**Kararlar:** Sorla'nın Kâğıt dışındaki rengi seçilince "Sorla Mürekkep" gibi bir tema Temalarım'a eklenir; birebir aynısı varsa o kullanılır. Eski hazır temalar (Sade, Egzotik, Gerilim, Kalem) galeride yok, kullanan quiz'de eski adı ve notuyla görünür.
+
+## 2026-12-22 — Temalar ekranı, 3. PR: tema düzenleyici
+
+**Yapılanlar:** düzenleyici kendi adresine taşındı (`/studio/themes/new`, `/studio/themes/:id`): ad ve Kaydet sabit, canlı sahne sabit, ayarlar dört sekmede (Renk, Yazı, Görseller, Ses). Güçlü temada yalnız logo ve kapak görseli var. Hata hangi sekmedeyse o açılır ve alan odaklanır. Stil kartları, "önerilen görünüm" ve `themeStyles.ts` kalktı.
+**Kararlar:** güçlü temaların sesleri artık paket olarak seçilemez; eskiden seçilmişse "Özel" görünür ve kaydedince aynen kalır. Sekmeler quiz ayarlarındaki `SectionTabs` ile aynı bileşen.
+
+## 2026-12-22 — Temalar ekranı, 2. PR: galeri ve tanıtım penceresi
+
+**Yapılanlar:** Temalar ekranı görsel galeri oldu: "Temalarım", Sorla (yedi renk) ve altı güçlü tema. Karta basınca tanıtım penceresi dört sahneyi gerçek display bileşeniyle, istenirse temanın sesleriyle oynatır. Sekiz şablon ve şablondan düzenleyiciye büyüme geçişi kalktı. Çoğalt kopyayı hemen oluşturur. Üç ses yuvasının adı düzeldi (süre doldu, cevaplar kapandı, kimse bilemedi). Kara tahta'nın durgun önizlemesinde soruyu kapatan örtü kalktı.
+**Kararlar:** sahne ayrı bir belgedir (`/theme-scene` çerçevesi), çünkü tema `<html>`'e yazılır ve ölçüler ekran genişliğine bağlıdır; sesleri de display'in kendi kodu çalar, ayrı liste tutulmaz. Bunun için CSP `frame-src`'ye `'self'` eklendi ve yalnız bu yol kendi kökenimizden çerçevelenebilir (PC §9.8).
+**Açık konular:** düzenleyici henüz eski (3. PR); "Quiz'de kullan" 4. PR'da.
+
+## 2026-12-22 — Temalar ekranı, 1. PR: güçlü temaların görünümü kilitli
+
+**Yapılanlar:** Sorla dışındaki stillerde sunucu yalnız ad, logo ve kapak görselini değiştirtir; renk, yazı tipi ve ses o stilin sistem temasından kopyalanır, farklısı `theme_locked` ile reddedilir. Stil kayıttan sonra değişmez. Plan `docs/THEMES_REWORK.md`; tıklanabilir prototip onaylandı.
+**Karar:** şema ve migration yok. Kural öncesi farklı görünümle kaydedilmiş tema çalışmaya devam eder, ilk düzenlemede sistem temasının görünümüne döner (üretimde böyle bir tema yok).
+**Açık konular:** düzenleyici henüz eski hâliyle: güçlü stil seçilince "önerilen görünüm" düğmesine basılmazsa kayıt `theme_locked` verir. 3. PR'daki yeni düzenleyici bu alanları hiç göstermez.
+
+## 2026-12-22 — Görünüm sürümü, 7. PR: altı temanın kendi sesleri
+
+**Yapılanlar:** Minimal, Kara tahta, Cyberpunk, Retro arcade, TV stüdyosu ve Uzay için 13'er yuvalı ses paketi (`cmd/seed/sounds/`); temalar artık eski dört paketten ses ödünç almaz. Stüdyodaki "Ses paketi" listesi stil temalarını da gösterir. Sesler ElevenLabs (sound effects v3), istemlerde Codex görüşü alındı.
+**Kararlar (kullanıcı):** sesler dinleme sayfalarında yuva yuva seçildi. Cyberpunk iki kimliğin (synth ve davul) karışımıdır.
+**Açık konular:** `seed sound-packs` var olan temaya dokunmaz: bu PR'dan önce stil temalarını açmış bir veritabanında eski sesler kalır (üretimde bu temalar henüz yok). Gerçek hoparlörde denenmedi.
+
+## 2026-12-22 — Ekranda soru ve şıkların yeniden boyutlanması
+
+**Neden oluyordu:** "HAZIR / SON 5 / SÜRE DOLDU" yazıları halkanın altında yer kaplıyor, geniş damga soru kutusunu daraltıyordu; `FitToHeight` da sahneyi her durumda baştan ölçekliyordu (0,90–1 arası). Kilit simgesi, grup adları, cevap şeridi ve "Sunucu bağlantısı bekleniyor" çipi aynı etkiyi yapıyordu.
+**Yapılanlar:** yazılar halkaya biner; değişen öğelerin yeri baştan ayrılır; bağlantı çipi alt kenar payında durur. Pasajlı soruda dördüncü şık 1080p'de taşıyordu: soru bir basamak küçüldü, cevap şeridi halkanın yanına alındı. Ekran metni "Duraklatıldı" → "Durdu" (halkaya sığsın diye).
+
+## 2026-12-22 — Görünüm sürümü, 6. PR: TV stüdyosu ve Uzay
+
+**Yapılanlar:** son iki stil paketi, iki hazır tema, şık şekli ve renkleri. Süre halkasına `d-timer` ve son 3 saniyede `data-last` eklendi (Uzay'ın roketi).
+**Karar:** yıldız alanı plandaki tuval yerine tek katmanlı SVG döşeme; yalnız `transform` ile kayar, her karede çizim yapmaz.
+
+## 2026-12-22 — Görünüm sürümü, 5. PR: Cyberpunk ve Retro arcade
+
+**Yapılanlar:** iki stil paketi, iki hazır tema, şık şekli ve renkleri, telefon düğmesinde stil çerçevesi (`.opt-tile`), arcade final başlığı (TR "En yüksek skor", EN "High score").
+**Karar:** arcade yazısı plandaki Pixelify Sans yerine Jersey 15. Pixelify'da 2/8, 5/S ve B/6, denenen Tiny5'te 9/3 karışıyordu; katılım kodu ve puan okunmuyordu.
+
+## 2026-12-22 — Görünüm sürümü, 4. PR: Minimal ve Kara tahta
+
+**Yapılanlar:** iki stil paketi, iki hazır tema (seed), stil başına şık şekli ve rengi, `e2e/theme-styles.spec.ts` (sızıntı, axe, 1080p/4K/telefon görüntüsü).
+**Kararlar (kullanıcı):** şık şekli, rengi, şık ve soru çerçevesi ile hareketler temaya göre değişir, harf ve grup şekilleri sabit kalır; kara tahta siyaha yakın yeşil, Minimal'in vurgusu mavi. Şık renkleri dört görüş türünde ayrışacak biçimde aramayla seçildi.
+**Düzeltilen:** Vitest CSS dosyalarını boş okuyordu, stil paketi denetimi boşa geçiyordu (`css.include`). Telefonda sonuç ekranındaki küçük şık kutusunda şekil harfe biniyordu.
+
+## 2026-12-22 — Görünüm sürümü, 3. PR: tema motoru
+
+**Yapılanlar:** `src/themes` (stil paketi yükleyici, `StyleBackdrop`, her paketi denetleyen test), `data-style`, `--f-title` başlık rolü; stüdyoda Stil kartları ve "Önerilen görünümü uygula"; soru ve tema önizlemesi ortak `DisplayFrame` kullanır.
+**Kararlar:** planda ayrı yazılan `motion.ts` yok: roller zaten `d-*` sınıfları, stil onları `style.css` içinde ezer. Stil adları ve öneriler `themeStyles.ts`'te toplanır.
+**Düzeltilen:** özel koyu temada `--c-ok`, `--c-warn` ve şık renkleri açık set kalıyordu: Lightning CSS `light-dark()`'ı `--lightningcss-*` değişkenlerine çeviriyor, tema yalnız `color-scheme` yazıyordu.
+
+## 2026-12-22 — Görünüm sürümü, 2. PR: tema stili (sunucu)
+
+**Yapılanlar:** `themes.style` (migration 0017, varsayılan `stamp`), oluşturma/düzenlemede allowlist, `theme_style_invalid`; admin, display, play ve host yanıtlarındaki `theme` nesnesinde `style`. Sızıntı allowlist'i güncellendi.
+**Kararlar:** eski temalar `stamp` kalır, görünüm değişmez. Stil listesi `models.ThemeStyles`'ta; yeni stil eklemek migration ister (CHECK).
+**Doğrulama:** `go vet`, `go test ./...`.
+
+## 2026-12-22 — Görünüm sürümü, 1. PR: akıcı hareket ve sayfa geçişleri
+
+**Yapılanlar:** bütün sitede sayfa geçişleri (`RootLayout`, `StudioShell`, `lib/pageTransition`), quiz başlığı ve tema şablonu paylaşılan geçişi, telefonda adım girişleri; yay eğrisi derlemede `spring-easing` ile `linear()` olur; süre halkası tek WAAPI animasyonu, puan sayacı ayrı bileşen, soru görseli perde arkasında çözülür; hafif mod (`lib/liteMotion`). `/studio` yönlendirmesi loader'a taşındı.
+**Kararlar:** yeni tema stilleri görsel yasaklardan muaf, erişilebilirlik kuralları değil (DESIGN §4.1). Tarayıcının geri tuşu animasyonsuzdur (React popstate'te geçişi atlar). Hafif modun ayarı yoktur, bellek ≤ 2 GB ise açılır; kare ölçümü denendi ve kaldırıldı (yavaş cihazı değil, ekranın yenileme hızını ölçüyordu).
+**Doğrulama:** Vitest, e2e. Kare hızı, headless Chromium, 4× yavaş işlemci: display 3840×2160 ve 20 grupta her aşama 59–60 fps (main de aynı, yani ölçülebilir fark yok); telefon boyutunda geçişler 57–60 fps. chrome-devtools MCP penceresi arka planda 15 fps'e kısıldığı için sonuçları kullanılmadı.
+**Açık konular:** gerçek projeksiyon ve gerçek eski telefonda denenmedi.
+
 ## 2026-12-19 — "O mu bu mu": etap sonucunda şampiyon
 
 **Yapılanlar:** yalnız oylamadan oluşan oyunda `stage_results` ekranı 0 puanlı tablo yerine şampiyonu gösterir; display `champion` alanını son etabın `stage_results`'ında da alır. Telefonda sıra yerine "Ekrana bakın" yazar, 0 puanlı sıra ekran okuyucuya da okunmaz.

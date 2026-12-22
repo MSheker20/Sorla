@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import { useContext, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { DisplayTeam } from '@/api/types'
@@ -7,6 +7,7 @@ import { TeamMark } from '@/components/team/TeamMark'
 import { sortByRank } from './derive'
 import { formatNumber } from './format'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
+import { OptionStyleContext } from '@/themes/optionShapes'
 
 interface PodiumProps {
   teams: readonly DisplayTeam[]
@@ -33,6 +34,7 @@ const WINNER_NAMES_MAX = 5
 export function Podium({ teams }: PodiumProps): JSX.Element {
   const { t, i18n } = useTranslation('display')
   const reduced = useReducedMotion()
+  const style = useContext(OptionStyleContext)
   const sorted = sortByRank(teams)
   const winners = sorted.filter((team) => team.rank === 1)
   const rest = sorted.filter((team) => team.rank > 3)
@@ -44,9 +46,9 @@ export function Podium({ teams }: PodiumProps): JSX.Element {
     <section className="flex min-h-0 flex-1 flex-col gap-6" aria-labelledby="podium-title">
       <h1
         id="podium-title"
-        className="shrink-0 text-center text-d-title leading-none font-extrabold uppercase tracking-[0.4em] [font-stretch:118%]"
+        className="shrink-0 text-center text-d-title leading-none font-title font-extrabold uppercase tracking-[0.4em] [font-stretch:118%]"
       >
-        {t('podium.title')}
+        {t(style === 'arcade' ? 'podium.title_arcade' : 'podium.title')}
       </h1>
       <p data-testid="final-banner" className="shrink-0 text-center font-mono text-d-meta font-semibold text-ink-muted">
         {t('podium.over')}

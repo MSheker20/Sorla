@@ -72,6 +72,17 @@ export function useThemeSounds(state: DisplayState, offline: boolean, receivedAt
     })
   }, [])
 
+  // Ekran kapanınca (ya da tanıtım durdurulunca) çalan dosyalar susar.
+  useEffect(
+    () => () => {
+      voices.current.forEach((a) => {
+        a.pause()
+      })
+      voices.current = []
+    },
+    [],
+  )
+
   // Durum geçişleri.
   const prevRef = useRef<SoundSnapshot | null>(null)
   useEffect(() => {

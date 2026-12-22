@@ -269,3 +269,94 @@ func TestDeleteThemeRacesQuizAssignment(t *testing.T) {
 		assert.True(t, ok(errs[2]), "patch: %v", errs[2])
 	}
 }
+
+// Güçlü stilde yalnız ad, logo ve kapak görseli değişir; renk, yazı tipi ve ses sistem temasından gelir (PC §3.4).
+func TestStrongThemeLook(t *testing.T) {
+	ctx := context.Background()
+	db := testStore.DB()
+	s := NewStudio(StudioOptions{Store: testStore})
+	look := ThemeColors{Background: "#131c18", Surface: "#1f2c26", Text: "#f1f3ee", Primary: "#e9c46a", OnPrimary: "#131c18", Accent: "#9ccfb0"}
+	raw, err := marshalColors(look)
+	require.NoError(t, err)
+	sys := models.Theme{Name: newThemeName(), Colors: raw, FontFamily: "nunito", Style: "chalk"}
+	require.NoError(t, db.Create(&sys).Error)
+	t.Cleanup(func() { require.NoError(t, db.Delete(&models.Theme{}, "id = ?", sys.ID).Error) })
+	snd, other := themeMedia(t, "audio"), themeMedia(t, "audio")
+	img, img2, fnt := themeMedia(t, "image"), themeMedia(t, "image"), themeMedia(t, "font")
+	require.NoError(t, db.Create(&[]models.ThemeAsset{{ThemeID: sys.ID, Kind: "sound_join", MediaAssetID: snd}, {ThemeID: sys.ID, Kind: "sound_tick", MediaAssetID: snd}}).Error)
+
+	type ids = map[string]uuid.UUID
+	check := func(v *ThemeView, assets ids) {
+		t.Helper()
+		assert.Equal(t, "chalk", v.Theme.Style)
+		assert.Equal(t, "nunito", v.Theme.FontFamily)
+		assert.JSONEq(t, string(raw), string(v.Theme.Colors))
+		got := ids{}
+		for k, a := range v.Assets {
+			got[k] = a.MediaID
+		}
+		assert.Equal(t, assets, got)
+	}
+
+	// Görünüm gönderilmezse kopyalanır; aynısı gönderilirse kabul edilir (büyük harf dahil).
+	th, err := s.CreateTheme(ctx, testOwner, ThemeInput{Name: newThemeName(), Style: "chalk", Assets: ids{"logo": img}})
+	require.NoError(t, err)
+	check(th, ids{"logo": img, "sound_join": snd, "sound_tick": snd})
+	same := look
+	same.Primary = "#E9C46A"
+	full, err := s.CreateTheme(ctx, testOwner, ThemeInput{Name: newThemeName(), Style: "chalk", Colors: same, FontFamily: "nunito", Assets: ids{"sound_join": snd}})
+	require.NoError(t, err)
+	check(full, ids{"sound_join": snd, "sound_tick": snd})
+
+	font, stamp, chalk := "lora", "stamp", "chalk"
+	id := th.Theme.ID
+	for name, in := range map[string]struct {
+		create ThemeInput
+		patch  ThemePatch
+	}{
+		"renk":      {ThemeInput{Colors: okColors}, ThemePatch{Colors: &okColors}},
+		"yazı tipi": {ThemeInput{FontFamily: font}, ThemePatch{FontFamily: &font}},
+		"ses":       {ThemeInput{Assets: ids{"sound_join": other}}, ThemePatch{Assets: ids{"sound_join": other}}},
+		"ek ses":    {ThemeInput{Assets: ids{"sound_final": other}}, ThemePatch{Assets: ids{"sound_final": other}}},
+		"font":      {ThemeInput{Assets: ids{"font_regular": fnt}}, ThemePatch{Assets: ids{"font_regular": fnt}}},
+	} {
+		in.create.Name, in.create.Style = newThemeName(), "chalk"
+		_, err := s.CreateTheme(ctx, testOwner, in.create)
+		assert.ErrorIs(t, err, ErrThemeLocked, "oluştur: %s", name)
+		_, err = s.PatchTheme(ctx, id, in.patch)
+		assert.ErrorIs(t, err, ErrThemeLocked, "düzenle: %s", name)
+	}
+	_, err = s.PatchTheme(ctx, id, ThemePatch{Style: &stamp})
+	assert.ErrorIs(t, err, ErrThemeLocked, "stil sonradan değişmez")
+	_, err = s.PatchTheme(ctx, id, ThemePatch{Assets: ids{"video": img}})
+	assert.ErrorIs(t, err, ErrValidation, "bilinmeyen yuva")
+	_, err = s.PatchTheme(ctx, id, ThemePatch{Assets: ids{"logo": snd}})
+	assert.ErrorIs(t, err, ErrAssetKindMismatch)
+	_, err = s.CreateTheme(ctx, testOwner, ThemeInput{Name: newThemeName(), Style: "arcade"})
+	assert.ErrorIs(t, err, ErrThemeStyleInvalid, "sistem teması kurulu değil")
+	cur, err := s.GetTheme(ctx, id)
+	require.NoError(t, err)
+	check(cur, ids{"logo": img, "sound_join": snd, "sound_tick": snd})
+
+	// Serbest olanlar: ad, logo, kapak görseli.
+	n := newThemeName()
+	got, err := s.PatchTheme(ctx, id, ThemePatch{Name: &n, Style: &chalk})
+	require.NoError(t, err)
+	assert.Equal(t, n, got.Theme.Name)
+	check(got, ids{"logo": img, "sound_join": snd, "sound_tick": snd})
+	got, err = s.PatchTheme(ctx, id, ThemePatch{Assets: ids{"background_image": img2}})
+	require.NoError(t, err)
+	check(got, ids{"background_image": img2, "sound_join": snd, "sound_tick": snd})
+
+	// Kuraldan önce farklı renk ve sesle kaydedilmiş tema düzenlenince sistem temasının görünümüne döner.
+	oldRaw, err := marshalColors(okColors)
+	require.NoError(t, err)
+	old := models.Theme{OwnerID: &testOwner, Name: newThemeName(), Colors: oldRaw, FontFamily: "custom", Style: "chalk"}
+	require.NoError(t, db.Create(&old).Error)
+	require.NoError(t, db.Create(&[]models.ThemeAsset{{ThemeID: old.ID, Kind: "font_regular", MediaAssetID: fnt}, {ThemeID: old.ID, Kind: "logo", MediaAssetID: img},
+		{ThemeID: old.ID, Kind: "sound_final", MediaAssetID: other}}).Error)
+	n = newThemeName()
+	got, err = s.PatchTheme(ctx, old.ID, ThemePatch{Name: &n})
+	require.NoError(t, err)
+	check(got, ids{"logo": img, "sound_join": snd, "sound_tick": snd})
+}

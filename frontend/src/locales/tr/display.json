@@ -28,7 +28,7 @@
   },
   "state": {
     "ready": "Hazır",
-    "paused": "Duraklatıldı",
+    "paused": "Durdu",
     "closing": "Son 5",
     "time_up": "Süre doldu",
     "locked": "Kilitlendi",
@@ -108,6 +108,7 @@
   },
   "podium": {
     "title": "Final",
+    "title_arcade": "En yüksek skor",
     "rest": "Diğer sıralar",
     "over": "Yarışma tamamlandı",
     "winner_one": "Birinci: {{names}}",

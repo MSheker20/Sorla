@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, type JSX } from 'react'
+import { useEffect, ViewTransition, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NavLink, Outlet, useNavigate } from 'react-router'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 
 import { Signature, Wordmark } from '@/components/Wordmark'
 import { BetaBadge, VersionLine } from '@/components/ReleaseInfo'
@@ -43,6 +43,7 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
   const { t } = useTranslation('studio')
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const openMenu = useContextMenu()
   // Alt+Q / Alt+T / Alt+H: Quizler / Temalar / Hesap (DESIGN §5.5); alan odaktayken de çalışır.
   useEffect(() => {
@@ -125,7 +126,10 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
         </aside>
         <main id="studio-main" tabIndex={-1} className="min-w-0 flex-1 p-5 focus:outline-none lg:p-8">
           <div className="mx-auto w-full max-w-7xl">
-            <Outlet />
+            {/* Menü yerinde kalır, yalnız içerik geçiş yapar. */}
+            <ViewTransition key={pathname} default="none" enter="page" exit="page">
+              <Outlet />
+            </ViewTransition>
             <footer className="mt-10 lg:hidden">
               <Signature className="text-xs" withSource />
               <VersionLine className="block text-xs" />

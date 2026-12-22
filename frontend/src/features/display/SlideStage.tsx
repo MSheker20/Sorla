@@ -12,7 +12,7 @@ export function SlideStage({ slide }: { slide: DisplaySlide }): JSX.Element {
   return (
     <section data-testid="slide-stage" className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6">
       {slide.title !== undefined && (
-        <h1 lang={slide.title.locale} className={`text-center font-bold text-balance ${media ? 'text-d-title' : 'text-d-hero'}${zoomed ? ' d-zoom-out' : ''}`}>
+        <h1 lang={slide.title.locale} className={`text-center font-title font-bold text-balance ${media ? 'text-d-title' : 'text-d-hero'}${zoomed ? ' d-zoom-out' : ''}`}>
           {slide.title.text}
         </h1>
       )}

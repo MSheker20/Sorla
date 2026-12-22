@@ -254,7 +254,7 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
   const displayOn = state?.display_connected === true
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-paper text-ink" data-game-id={gameId} onClick={releasePointerFocus}>
+    <div className="flex h-dvh flex-col overflow-hidden bg-paper text-ink" data-game-id={gameId} data-opts={state?.theme?.style} onClick={releasePointerFocus}>
       <HostAnnouncer state={state} receivedAt={live.receivedAt} />
       <a
         href="#host-main"

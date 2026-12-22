@@ -14,7 +14,7 @@ const COLORS = {
 }
 
 function theme(over: Partial<Theme> = {}): Theme {
-  return { colors: COLORS, font_family: 'system', assets: {}, ...over }
+  return { colors: COLORS, font_family: 'system', style: 'stamp', assets: {}, ...over }
 }
 
 afterEach(() => {

@@ -2,9 +2,11 @@ package controllers_test
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -32,6 +34,7 @@ func TestThemeCRUD(t *testing.T) {
 	th := s.ok(http.MethodPost, "/themes", themeBody(obj{"assets": obj{"logo": img.String(), "sound_correct": snd.String()}}), http.StatusCreated)
 	id := th["id"].(string)
 	assert.Equal(t, "system", th["font_family"])
+	assert.Equal(t, "stamp", th["style"])
 	assert.EqualValues(t, 0, th["usage_count"])
 	colors := th["colors"].(obj)
 	assert.Equal(t, "#f5f0e1", colors["background"], "kayıtta küçük harf")
@@ -58,6 +61,10 @@ func TestThemeCRUD(t *testing.T) {
 	up = s.ok(http.MethodPatch, "/themes/"+id, obj{"font_family": "system_ui", "assets": obj{}}, http.StatusOK)
 	assert.Equal(t, "system_ui", up["font_family"])
 	assert.Empty(t, up["assets"])
+	s.ok(http.MethodPatch, "/themes/"+id, obj{"style": "stamp"}, http.StatusOK)
+	s.fail(http.MethodPatch, "/themes/"+id, obj{"style": "chalk"}, http.StatusBadRequest, "theme_locked")
+	s.fail(http.MethodPatch, "/themes/"+id, obj{"style": "neon"}, http.StatusBadRequest, "theme_style_invalid")
+	assert.Equal(t, "stamp", s.ok(http.MethodGet, "/themes/"+id, nil, http.StatusOK)["style"])
 
 	// Kullanımdaki tema silinemez.
 	comp := s.newQuiz(obj{"theme_id": id})
@@ -122,6 +129,7 @@ func TestThemeValidation(t *testing.T) {
 	delete(c, "on_primary")
 	bad(func(b obj) { b["colors"] = c }, vf, "validation_failed") // eksik anahtar
 	bad(func(b obj) { b["font_family"] = "comic_sans" }, vf, "validation_failed")
+	bad(func(b obj) { b["style"] = "neon" }, vf, "theme_style_invalid")
 	bad(func(b obj) { b["font_family"] = "custom" }, vf, "validation_failed") // font_regular yok
 	bad(func(b obj) { b["assets"] = obj{"logo": uuid.NewString()} }, vf, "validation_failed")
 	bad(func(b obj) { b["assets"] = obj{"nope": img.String()} }, vf, "validation_failed")
@@ -209,6 +217,8 @@ func TestThemeEditReflectedInStateWithoutLeakingSounds(t *testing.T) {
 		"assets": obj{"logo": logoID.String(), "sound_join": joinID.String()},
 	}), http.StatusOK)
 	assert.Equal(t, "system_ui", up["font_family"])
+	// Stil API'den değişmez; yanıtlara taşındığı doğrudan kayıtla sınanır.
+	require.NoError(t, testDB.Model(&models.Theme{}).Where("id = ?", themeID).Update("style", "space").Error)
 
 	host := rw.hostLogin()
 	disp := rw.call(http.MethodGet, "/display/state", rw.displayKey(host), nil)
@@ -222,6 +232,10 @@ func TestThemeEditReflectedInStateWithoutLeakingSounds(t *testing.T) {
 	assert.Equal(t, logoURL, da["logo"])
 	assert.Equal(t, joinSndURL, da["sound_join"], "display ses yuvasını alır")
 	assert.NotContains(t, da, "sound_question", "değiştirilen küme tamamen yerine geçer")
+
+	for name, rec := range map[string]*httptest.ResponseRecorder{"display": disp, "play": play, "host": hostSt} {
+		assert.Equal(t, "space", data(t, rec, http.StatusOK)["theme"].(obj)["style"], name)
+	}
 
 	for name, rec := range map[string]interface{ String() string }{"play": play.Body, "host": hostSt.Body} {
 		body := rec.String()

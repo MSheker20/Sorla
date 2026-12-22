@@ -178,6 +178,7 @@ func schemaExtras() []string {
 		// Tema adı hesap içinde benzersizdir; sistem temaları (owner_id NULL) kendi aralarında.
 		`CREATE UNIQUE INDEX IF NOT EXISTS themes_name_key ON themes (owner_id, name) NULLS NOT DISTINCT`,
 		fk("themes", "owner_id", "users", "RESTRICT"),
+		check("themes", "style", inList("style", ThemeStyles...)),
 		check("theme_assets", "kind", inList("kind", "logo", "background_image", "font_regular", "font_bold",
 			"sound_join", "sound_question", "sound_start", "sound_tick", "sound_tick_end", "sound_lock",
 			"sound_answer", "sound_correct", "sound_wrong", "sound_board", "sound_stage", "sound_final", "sound_offline")),

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 
 import type { Theme } from '@/api/types'
+import { isThemeStyle, useThemeStyle, type ThemeStyle } from '@/themes'
 
 import { isPresetFont, PRESET_FONT_KEYS, PRESET_FONTS } from './fonts'
 
@@ -123,7 +124,10 @@ export function buildThemeCss(theme: Theme | null | undefined, selector = ':root
     for (const key of COLOR_KEYS) decls.push(`${THEME_COLOR_TOKENS[key]}:${colors[key]}`)
     decls.push('--c-ink-muted:color-mix(in oklab, var(--c-ink) 70%, var(--c-paper))')
     decls.push('--c-line:color-mix(in oklab, var(--c-ink) 25%, var(--c-paper))')
-    decls.push(`color-scheme:${themeMode(colors.background) === 'paper' ? 'light' : 'dark'}`)
+    const light = themeMode(colors.background) === 'paper'
+    decls.push(`color-scheme:${light ? 'light' : 'dark'}`)
+    // Derleme (Lightning CSS) light-dark()'ı bu iki değişkenle çoklar; yazılmazsa koyu temada doğru/uyarı/şık renkleri açık set kalır.
+    decls.push(`--lightningcss-light:${light ? 'initial' : ' '}`, `--lightningcss-dark:${light ? ' ' : 'initial'}`)
   }
   const font = fontCss(theme)
   if (font.sans !== null) decls.push(`--f-sans:${font.sans}`)
@@ -155,10 +159,28 @@ export function clearTheme(): void {
   document.getElementById(STYLE_ID)?.remove()
 }
 
-/** Bileşen yaşadığı sürece temayı uygular; tema değişince yeniler, sökülünce temizler. */
-export function useThemeOverride(theme: Theme | null | undefined): void {
+/** Bileşen yaşadığı sürece temayı ve stilini uygular; tema değişince yeniler, sökülünce temizler. Etkin stili döner. */
+export function useThemeOverride(theme: Theme | null | undefined): ThemeStyle {
   useEffect(() => {
     applyTheme(theme)
     return clearTheme
   }, [theme])
+  // Şık şekli ve rengi pakete bağlı değildir: paketi inmeyen telefon da ekranla aynı şıkkı gösterir.
+  const opts = isThemeStyle(theme?.style) ? theme.style : 'stamp'
+  useEffect(() => {
+    if (opts === 'stamp') return
+    document.documentElement.dataset.opts = opts
+    return () => {
+      delete document.documentElement.dataset.opts
+    }
+  }, [opts])
+  const style = useThemeStyle(theme?.style)
+  useEffect(() => {
+    if (style === 'stamp') return
+    document.documentElement.dataset.style = style
+    return () => {
+      delete document.documentElement.dataset.style
+    }
+  }, [style])
+  return style
 }

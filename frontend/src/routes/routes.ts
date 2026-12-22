@@ -3,6 +3,7 @@ import type { RouteObject } from 'react-router'
 
 import { PageLoading } from '@/components/PageLoading'
 import { RouteError } from '@/components/RouteError'
+import { RootLayout } from '@/routes/RootLayout'
 import { studioRoute } from '@/features/studio/studioRoutes'
 import { loadNamespaces, type LazyNamespace } from '@/i18n'
 
@@ -24,6 +25,7 @@ function withNamespaces(
 export const routes: RouteObject[] = [
   {
     path: '/',
+    Component: RootLayout,
     HydrateFallback: PageLoading,
     ErrorBoundary: RouteError,
     children: [
@@ -50,6 +52,11 @@ export const routes: RouteObject[] = [
       {
         path: 'play',
         lazy: async () => ({ Component: (await import('./PlayPage')).default }),
+      },
+      {
+        // Tema tanıtımının çerçevesi: yalnız örnek veri çizer, stüdyo kendi içinde açar.
+        path: 'theme-scene',
+        lazy: withNamespaces(() => import('@/features/studio/ThemeScene'), ['display', 'studio']),
       },
       studioRoute,
     ],

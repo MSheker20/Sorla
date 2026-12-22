@@ -61,7 +61,7 @@ describe('display duyuruları (aria-live)', () => {
     expect(a.say()).toBe('Süre başladı, 30 saniye')
 
     a.update(state({ status: 'paused', question: q, remaining_ms: 20_000 }))
-    expect(a.say()).toBe('Duraklatıldı')
+    expect(a.say()).toBe('Durdu')
 
     a.update(state({ status: 'answering', question: q, remaining_ms: 20_000, time_limit_ms: 30_000 }))
     expect(a.say()).toBe('Süre devam ediyor, 20 saniye')

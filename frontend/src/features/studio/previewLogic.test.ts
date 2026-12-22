@@ -177,7 +177,7 @@ describe('previewState', () => {
   })
 
   it('includes the supplied theme only when present', () => {
-    const theme: Theme = { colors: null, font_family: 'system', assets: {} }
+    const theme: Theme = { colors: null, font_family: 'system', style: 'stamp', assets: {} }
 
     expect(previewState(input({}, { theme })).theme).toBe(theme)
     expect(previewState(input())).not.toHaveProperty('theme')

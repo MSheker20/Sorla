@@ -1,0 +1,105 @@
+/* Minimal: ince çizgi, gölge yok, yalnız solma ve 8 px kayma. Kahraman öğe metnin kendisi: soru kartsız durur. */
+[data-style='minimal'] {
+  --r-1: 0.375rem;
+  --r-2: 0.5rem;
+  --bw-1: 0.0625rem;
+  --bw-2: 0.0625rem;
+  --bw-3: 0.125rem;
+  --shadow-stamp: 0 0 #0000;
+  --shadow-press: 0 0 #0000;
+  --shadow-lift: 0 0 #0000;
+  --shadow-stamp-accent: 0 0 #0000;
+  --f-mono: var(--f-sans);
+}
+[data-style='minimal'] :is(.border-ink, .d-chip, .d-slot-filled) {
+  border-color: color-mix(in oklab, var(--c-ink) 50%, var(--c-paper)); /* zemine karşı ≥ 3:1 */
+}
+/* Soru: kart yok, altında tek çizgi. */
+[data-style='minimal'] .d-question {
+  padding-inline: 0;
+  border-color: transparent transparent var(--c-ink);
+  border-bottom-width: 0.25rem;
+  border-radius: 0;
+}
+/* Şık: çerçevesiz gri satır, harf solda boydan boya renk şeridi. */
+[data-style='minimal'] :is(.d-deal, .d-settle) {
+  border-color: transparent;
+  background-color: var(--c-paper-2);
+}
+[data-style='minimal'] [data-option-id] .d-letter[data-opt] {
+  align-self: stretch;
+  width: 9rem;
+  height: auto;
+  margin: -0.875rem 0.25rem -0.875rem -1.375rem;
+  border: 0;
+  border-radius: 0;
+}
+[data-style='minimal'] .d-slot-filled {
+  border-color: transparent;
+}
+[data-style='minimal'] :is(.font-title, .d-chip) {
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* Kartlar yerinden oynamaz: doğru şık dolgusuyla, yanlışlar solarak ayrılır. */
+[data-style='minimal'] :is(.d-rise, .d-fall, .d-settle, .d-stamp-tilt, .d-lead-badge) {
+  transform: none;
+}
+[data-style='minimal'] :is(.d-intro-band, .d-pulse-wave) {
+  display: none;
+}
+[data-style='minimal'] :is(.d-rise, .d-intro-num, .d-lead-badge)::after {
+  display: none;
+}
+
+@keyframes minimal-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+@keyframes minimal-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes minimal-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes minimal-dim {
+  from {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-style='minimal'] {
+    --dur-base: 180ms;
+    --dur-stamp: 180ms;
+    --dur-slow: 180ms;
+    --dur-stage: 180ms;
+    --ease-spring: cubic-bezier(0.2, 0.8, 0.2, 1); /* puan satırları zıplamadan kayar */
+  }
+  [data-style='minimal'] :is(.d-enter, .d-deal, .d-stamp, .d-stamp-tilt, .d-chip-in, .d-stage-turn) {
+    animation-name: minimal-in;
+    animation-duration: 180ms;
+    animation-timing-function: var(--ease-out);
+  }
+  [data-style='minimal'] :is(.d-wipe-in-inner, .d-wipe-out-inner, .d-intro-num, .d-rise, .d-settle, .d-shake, .d-pulse, .d-lock-thud, .d-thud, .d-lead) {
+    animation: none;
+  }
+  [data-style='minimal'] .d-wipe-in {
+    animation: minimal-fade 180ms var(--ease-out) both;
+  }
+  [data-style='minimal'] .d-wipe-out {
+    animation: minimal-out 180ms var(--ease-out) 2100ms both;
+  }
+  [data-style='minimal'] .d-fall {
+    animation-name: minimal-dim;
+    animation-duration: 180ms;
+  }
+  [data-style='minimal'] .d-lead-badge {
+    animation: minimal-fade 180ms var(--ease-out) 1300ms both;
+  }
+}

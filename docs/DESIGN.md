@@ -115,7 +115,7 @@ Doğru ve yanlış renkleri aynı parlaklık bandında olduğundan ayrımı **re
 
 Varsayılan vurgu bilerek lacivert/altın/mor değildir; "mühür turuncusu" kâğıt zeminle sıcak uyumlu ve projeksiyonda kırmızıya göre daha az yıkanır.
 
-#### 3.1.3 Zemin tonu (studio hazır şablonları; kayıtta yalnızca hex)
+#### 3.1.3 Zemin tonu (studio hazır renkleri; kayıtta yalnızca hex)
 
 Tema `background` ve `surface` değerlerini hex olarak saklar (PC §3.4); "ton" kavramı yalnızca studio kolaylığıdır. Hazır bir ton seçilince studio OKLCH'den hex üretip iki alanı doldurur (`background` L 0.955, `surface` L 0.92; Mürekkep karşılığı aynı hue ile L 0.19 / 0.25) ve ton adı saklanmaz. Hazır tonlar: Krem (85°, c 0.018, varsayılan), Beyaz-gri (95°, c 0.004), Nane (165°, c 0.02), Gök (230°, c 0.02), Pembe (15°, c 0.02), Gri-kâğıt (70°, c 0.008). Özel hex serbesttir; kontrast kuralları bölüm 4.3'tedir.
 
@@ -214,7 +214,7 @@ Yazılım üretim kuralını kullanır (tablo çıktı örneğidir, kaynak deği
 
 #### 3.1.5 Şık kimlikleri: harf + renk + şekil (play düğmeleri ve display şık etiketleri)
 
-Play ekranında soru ve şık metni yoktur (PC §5, karar K5); oyuncu şıkkı display'de okur, telefonda aynı **kimliği** taşıyan düğmeye basar. Bu yüzden her şık konumunun sabit bir kimliği vardır ve display'deki şık etiketinin harf pulu ile play düğmesi birebir aynı harf + renk + şekli gösterir.
+Play ekranında soru ve şık metni yoktur (PC §5, karar K5); oyuncu şıkkı display'de okur, telefonda aynı **kimliği** taşıyan düğmeye basar. Bu yüzden her şık konumunun oyun boyunca sabit bir kimliği vardır (tablo Sorla görünümü içindir; öteki stiller §4.1a) ve display'deki şık etiketinin harf pulu ile play düğmesi birebir aynı harf + renk + şekli gösterir.
 
 | Konum | Harf | Renk anahtarı (grup paletinden, bölüm 3.1.4) | Şekil | CSS |
 |---|---|---|---|---|
@@ -350,7 +350,10 @@ Yumuşak gölge yok. Sert ofset ("baskı kayması"):
 | `--ease-out` | `cubic-bezier(0.2, 0.8, 0.2, 1)` | giriş, genel |
 | `--ease-in-out` | `cubic-bezier(0.6, 0, 0.2, 1)` | konum değişimi |
 | `--ease-thud` | `cubic-bezier(0.5, 0, 0.15, 1)` | damga (hızlı iner, oturur) |
+| `--ease-spring` | `spring(1, 100, 15)` → derlemede `linear()` (%2,7 aşma); bilmeyen tarayıcıda `cubic-bezier(0.34, 1.45, 0.64, 1)` | hafif aşan yay: doğru şık, şık dağıtma, puan tablosu |
 | `--ease-linear` | `linear` | yalnız süre halkası |
+
+Yay eğrisini `vite.config.ts` içindeki eklenti `spring-easing` paketiyle derlemede üretir; tarayıcıya kütüphane inmez. JS animasyonları (WAAPI) eğriyi aynı tokendan okur.
 
 Hız sınırı: aynı anda en çok 3 öğe hareket eder; bölüm 6.
 
@@ -432,11 +435,13 @@ Tema, quiz'lerden bağımsız ve yeniden kullanılabilir bir `Theme` kaydıdır 
 
 **Galeri + birkaç ayar (stüdyo "Temalar" ekranı, bölüm 5.4):** yönetici çoğu zaman renk alanlarıyla uğraşmaz. Ekran iki katmanlıdır:
 
-1. **Galeri:** 8 hazır şablon kartı (her kart gerçek display lobi + soru bileşeninin küçük önizlemesi). Şablonlar istemcide tanımlıdır; her şablon S1–S3 ve K4–K6 eşiklerini geçmek zorundadır (birim testi şablon listesini doğrular): Kâğıt (varsayılan), Mürekkep, Kara tahta (koyu yeşil-gri zemin), Defter (açık mavi çizgili hissi veren düz açık zemin), Kum, Gece (koyu), Nane, Tuğla. Bir şablon seçilince yeni bir `Theme` kaydı olarak kopyalanır; şablonun kendisi değişmez.
-2. **Birkaç ayar** (seçilen temanın düzenleyicisinde, her biri canlı önizlemeyle):
-   - **Ana renk** (`primary`; `on_primary` istemci tarafından `paper`/`ink` arasından en yüksek kontrastla önerilir) · **Zemin** (şablonun açık/koyu zemini; serbest renk "Gelişmiş" altında) · **Zemin görseli** (`background_image`, sürükle-bırak) · **Logo** (`logo`, sürükle-bırak) · **Yazı tipi** (`font_family`: yerleşik anahtar ya da yüklenen `woff2`).
-   - **Gelişmiş** (katlanmış bölüm): altı renk anahtarının hex alanları, 13 ses yuvası (bölüm 7.4), kontrast raporu (bölüm 4.3).
-3. **Önizleme:** sağ panelde gerçek display bileşenleri (lobi, soru, cevap açıldı) 16:9 ölçekli; "Projeksiyonda önizle" yeni pencerede 1920×1080 tam ekran açar. Önizlemede örnek metin değil, seçili quiz'in ilk sorusu kullanılır (quiz'den gelindiyse).
+1. **Galeri:** üstte "Temalarım", altında yedi hazır tema: Sorla ve altı güçlü stil (4.1a). Kart, gerçek soru sahnesinin durgun küçük hâlidir; logo varsa üstünde durur. Sorla kartında yedi hazır renk seçilir: Kâğıt (varsayılan), Mürekkep, Defter, Kum, Gece, Nane, Tuğla. Renkler istemcidedir (`themeCatalog.ts`) ve S1–S3 ile K4–K6 eşiklerini geçer (birim testi). Güçlü kartlar sunucudaki sistem temasından gelir; eski ses paketi temaları (Sade, Egzotik, Gerilim, Kalem) galeride görünmez. Karta basmak **tanıtım penceresini** açar (5.4).
+2. **Düzenleyici** (`/studio/themes/new`, `/studio/themes/:id`): ad ve Kaydet üstte, gerçek sahne (5.4) yanda, telefonda üstte sabit durur. Sorla'da dört sekme:
+   - **Renk:** yedi hazır renk ve **ana renk** (`primary`; `on_primary` zemin/metin arasından en yüksek kontrastlıdır). Bir eşik tutmazsa kısa uyarı çıkar. "Gelişmiş": öteki beş renk ve kontrast raporu (4.3).
+   - **Yazı:** `font_family`: yerleşik anahtarlar ya da yüklenen `woff2`.
+   - **Görseller:** `logo` ve `background_image` (arayüzde "Kapak görseli").
+   - **Ses:** beş paket (7.5); "Gelişmiş": 13 yuva tek tek.
+3. **Güçlü temada** sekme yoktur, yalnız Görseller bölümü vardır (4.1a). Hata hangi sekmedeyse o sekme işaretlenir, açılır ve alan odaklanır.
 
 Kayıt verisi değişmez: galeri ve "birkaç ayar" yalnız arayüz katmanıdır, sunucuya yine PC §3.4'teki altı renk, `font_family` ve varlıklar gider. "Değiştirebilir" tablosu bu alanlarla sınırlıdır.
 
@@ -454,13 +459,40 @@ Kayıt verisi değişmez: galeri ve "birkaç ayar" yalnız arayüz katmanıdır,
 | Sabit (değiştirilemez) | Neden |
 |---|---|
 | Yazı rolleri, ağırlık ölçeği ve mono yazı tipi (IBM Plex Mono) | ölçü garantisi (ana aile `font_family` ile seçilir) |
-| Şekil seti ve numaralandırma | renk körlüğü güvencesi |
+| Grup şekilleri ve numaralandırma; şık harfleri (şık şekli ve rengi stile bağlıdır, §4.1a) | renk körlüğü güvencesi, basılı kartlar |
 | Doğru/yanlış/uyarı renkleri ve simgeleri | anlam tutarlılığı |
 | Yarıçap, gölge, kontur kalınlığı | görsel dil |
 | Hareket süreleri/eğrileri | okunurluk |
 | Boşluk, ızgara, güvenli alan | taşma güvencesi |
 | Odak halkası rengi ve kalınlığı | erişilebilirlik |
 | Yerleşim ve bileşen yapısı | frontend sözleşmesi |
+
+**Tema stili muafiyeti (karar 2026-12-22, "Görünüm sürümü"):** yeni tema stilleri bölüm 6 ve 11'deki **görsel yasaklardan** (gradyan, parıltı, doku, yumuşak gölge, konfeti vb.) ve yukarıdaki "yarıçap, gölge, kontur" ile "hareket" sabitlerinden muaftır. Muafiyet yalnız o temanın stilinde geçerlidir; Sorla'nın kendi görünümü (yerleşik tema, stüdyo, host, giriş sayfası) aynı kalır. **Erişilebilirlik ve sistem kuralları hiçbir temada gevşemez:** kontrast (4.3), odak, renk dışı işaret, projeksiyonda en küçük punto, azaltılmış hareket, saniyede en çok 3 parlaklık değişimi, cevap sızıntısı yasağı.
+
+### 4.1a Tema stilleri
+
+Stil (`theme.style`, PC §3.4) renkten bağımsız görünüm katmanıdır: köşe, kontur, gölge, başlık ve rakam yazısı, hareket ve display arka planı. `stamp` Sorla'nın kendi görünümüdür. Stil paketi tek klasördür: `frontend/src/themes/<stil>/style.css` ve isteğe bağlı `Backdrop.tsx`; paket yalnız o stil seçilince iner. Paket inene dek, inemezse ya da stil tanınmıyorsa `stamp` kalır.
+
+- **Uygulama:** etkin stil `<html data-style="<stil>">` olarak yazılır (`lib/theme.useThemeOverride`); stüdyo önizlemelerinde aynı öznitelik önizleme kutusundadır (`DisplayFrame`). Bütün kurallar `[data-style='<stil>']` altındadır.
+- **Hareket rolleri:** bileşenler keyframe'i değil rolü bilir: `d-wipe-*`/`d-intro-*` (soru geçişi), `d-deal` (şık dağıtma), `d-settle` (kilit), `d-rise`/`d-fall`/`d-shake` (cevap açılışı), `d-enter`, `d-stamp`, `d-lead` (giriş, damga, yeni lider), `d-pulse`/`d-lock-thud` (geri sayım), `d-stage-turn`, `page-step`. Stil bu sınıfların animasyonunu ezer; süreler `useQuestionIntro` ile eş kalır (kart 700 ms'de ekranı örtmüş, 2000–2650 ms arasında kalkıyor olmalı).
+- **Yazı:** gövde (soru, şık) her zaman temanın `font_family`'sidir. Stil yalnız başlığa (`--f-title`, `font-title`) ve rakam/etikete (`--f-mono`) dekoratif yazı verebilir; yazı tipi `latin-ext` içerir (ğ, ş, ı, İ).
+- **Şık şekli ve rengi (karar 2026-12-22):** her stilin kendi altı şekli (`themes/optionShapes.ts`) ve altı rengi (`themes/options.css`, `data-opts`) vardır; harf değişmez. İkisi stil paketinin dışındadır: paketi inmeyen telefon da ekranla aynı kimliği gösterir. Host panelindeki şık renkleri de oyunun stilini izler. Eşik: harf ≥ 4.5:1; A–D renkleri normal, protan, döteran ve tritan görüşte ayrışır (`options.test.ts`).
+- **Ezilemeyenler:** şık harfi, grup pulu (basılı kartlarla aynı kalır), doğru/yanlış/uyarı ve odak renkleri, yerleşim, güvenli alan.
+- **Sınırlar:** yalnız `transform`, `opacity`, `stroke-dashoffset` animasyonlanır; hareket `prefers-reduced-motion: no-preference` içinde yazılır; cevap açılmadan doğru şıkkı ele veren sınıf ya da sıra yoktur. `themes.test.tsx` ilk ikisini ve kapsamı her pakette denetler.
+- **Güçlü stiller bütündür (karar 2026-12-22):** `stamp` dışındaki stilin rengi, yazısı ve sesi hazır temanınkidir ve değişmez; hesap yalnız ad, logo ve kapak görseli ekler. Stil kayıttan sonra değişmez. Kural sunucudadır (PC §3.4, `theme_locked`).
+- **Kapsam:** play stilin köşe, kontur, yazı ve sayfa geçişini alır, arka planını almaz. Host ve stüdyo Sorla görünümünde kalır.
+- **Stüdyo:** stil düzenleyicide seçilmez; galerideki karttan gelir (5.4).
+
+| Stil | Kart ve çizgi | Yazı | Hareket | Zemin |
+|---|---|---|---|---|
+| `minimal` | gölgesiz; soru kartsız, altında tek çizgi; şık çerçevesiz gri satır, harf solda boydan boya renk şeridi | temanın yazısı | yalnız solma ve 8 px kayma, 180 ms | düz |
+| `chalk` | soru ahşap çerçeveli tahta; şık elle çekilmiş çift tebeşir çizgisi, harf tebeşir lekesi (`d-letter`) | başlık ve soru numarası Caveat | soru soldan sağa yazılır, geçişte silgi, doğru şık tebeşirle çevrilir (`d-mark`) | silinmiş tebeşir izi (tek SVG, durağan) |
+| `cyberpunk` | köşesi kesik kart; soru macenta, şık camgöbeği çizgi; harf eğik levha | başlık ve soru numarası Chakra Petch | şık soldan çizgi gibi gelir; numara bir kez iki kısa kayma yapar (parlaklık değişmez) | tarama çizgisi, iki köşede ışık (durağan) |
+| `arcade` | köşesinden bir piksel eksik kutu; soru çift çerçeve; harf kabarık düğme | başlık, rakam, etiket Jersey 15 | bütün eğriler `steps()`; şık 8 karede düşer; final başlığı `podium.title_arcade` | seyrek piksel yıldız (durağan) |
+| `studio` | parlak kart, kalın beyaz çerçeve; soru bordo ekran; harf ışıklı düğme | başlık ve soru numarası Archivo Black | soru perdeyle açılır; şıklar sırayla ışıklanır; spot doğru şıkka kayar (yalnız cevap açılınca) | iki spot, sahne zemini (durağan) |
+| `space` | kapsül şık, ince yörünge çizgisi; harf halkalı gezegen | başlık, rakam, etiket Space Grotesk | şık yörüngeden döner; geçişte kartın içinden geçilir; son 3 sn roket (`d-timer[data-last]`); finalde yıldız haritası | yıldızlar 240 sn'de bir tur kayar (tek katman, `transform`; hafif modda ve azaltılmış harekette durur), gezegen ufku |
+
+Her stil için seed bir hazır tema açar (`cmd/seed/sounds.go`); renkleri orada durur, S1–S3 eşikleri seed testiyle denetlenir.
 
 ### 4.2 Veri modeli ve token eşlemesi
 
@@ -476,7 +508,7 @@ Tema belgesi PC §3.4'teki `Theme` ve `ThemeAsset` kayıtlarıdır: `colors` (al
 | `accent` | `--c-accent-2` | etap numarası, logo levhası kenarı, "yeni belirdi" konturu |
 
 - **Türetmeler (istemci, CSS):** özel temada `--c-ink-muted: color-mix(in oklab, var(--c-ink) 70%, var(--c-paper))` ve `--c-line: color-mix(in oklab, var(--c-ink) 25%, var(--c-paper))`. Yerleşik temalar bölüm 3.1.1 değerlerini aynen kullanır.
-- **Sabit anlamsal renkler:** `--c-ok/--c-bad/--c-warn/--c-focus` temadan gelmez. `data-theme` (`paper`/`ink`) tema `background` göreli parlaklığı ≥ 0.4 ise `paper`, değilse `ink` olur; bu seçim sabit anlamsal renklerin ve grup paletinin hangi setini kullanacağını belirler.
+- **Sabit anlamsal renkler:** `--c-ok/--c-bad/--c-warn/--c-focus` temadan gelmez. `data-theme` (`paper`/`ink`) tema `background` göreli parlaklığı ≥ 0.4 ise `paper`, değilse `ink` olur; bu seçim sabit anlamsal renklerin ve grup paletinin hangi setini kullanacağını belirler. Özel temada bunu `color-scheme` ile `--lightningcss-light/dark` yazar: derleme `light-dark()`'ı bu iki değişkene çevirir.
 - **Kapsam:** özel tema yalnız **display ve play**'e uygulanır. Host ve studio kromu yerleşik temada kalır (host Mürekkep, studio sistem tercihi); `HostState.theme` yalnızca host önizleme bölgesi içindir.
 - Yazı tipi, logo, arka plan görseli ve ses varlıkları `theme.assets` URL'leriyle gelir (bölüm 3.2, 7, 9.4).
 
@@ -517,7 +549,7 @@ Sunucu durumları `PROJECT_CONTEXT.md` §4.1'dedir ve tek kaynaktır. Tablo her 
 | `lobby` | etap girişi + lobi (QR kartı, açık girişte PIN; katılan pullar) | grup bağlantı durumları (açık girişte "Çıkar"), "İlk soruyu göster" | "Soru bekleniyor" | 5.1.1 |
 | `question_shown` | soru + şıklar, halka dolu, "HAZIR" | önizleme (perdeli doğru şık), "Süreyi başlat" | "Ekrana bakın" + şık düğmeleri (yalnız harf/renk/şekil) devre dışı, "Süre başlamadı" | 5.1.2 |
 | `answering` | halka azalır; `remaining_ms ≤ 5000` = **görünüm `closing`** | sayaç, canlı cevap listesi | şık düğmeleri etkin | 5.1.2, 5.1.3 |
-| `paused` | halka donar, "DURAKLATILDI" | "Sürdür" | şık düğmeleri devre dışı, "Duraklatıldı" | 5.1.3 |
+| `paused` | halka donar, "DURDU" | "Sürdür" | şık düğmeleri devre dışı, "Duraklatıldı" | 5.1.3 |
 | `locked` | "SÜRE DOLDU / KİLİTLENDİ" | "Cevabı aç (basılı tut)" | kilitli, kendi cevabın işaretli | 5.1.4 |
 | `revealed` | doğru/yanlış damgaları, seçen gruplar | puan olayları, düzeltme | sonuç şeridi (+puan) | 5.1.5 |
 | `scoreboard` | puan tablosu | "Sonraki soru" / "Etabı bitir" | sıran ve puanın | 5.1.6 |
@@ -610,7 +642,8 @@ Alanlar (1920×1080):
 - **Şıklar:** 2×2 ızgara, her biri 840×200; etiket = `--r-2` köşeli, `--bw-3` konturlu ve pul gölgeli şerit (doğru şık da gölgeli; yanlış/kilitli şık gölgesiz); sol 200 px harf pulu: şık kimliğinin rengi ve şekli + harf (A–D, en çok F; `--d-option`, mono 600; bölüm 3.1.5; play düğmeleriyle birebir aynı kimlik), sağ metin alanı. Şık sayısı 2 → tek sütun iki satır; 3 → 2+1 (üçüncüsü tam genişlik), 4 → 2×2; 5–6 → 2×3.
 - **Cevap ilerlemesi şeridi:** alt, 20 yuvaya kadar; grup başına tek yuva (pul küçültülmüş 3 rem), cevap veren grubun pulu yuvaya oturur. **Hangi şıkkı seçtiği gösterilmez.** Yuva sayısı > 12 ise iki satır. Sağ üstte aynı bilgi sayı olarak ("14 / 20 yanıt").
 - Soru metni/şık yazı tipi sığmazsa kademeli küçülme (bölüm 8.6) ve studio uyarısı vardır; gösterim sırasında yatay veya dikey taşma olmaz.
-- `question_shown`: halka dolu, `ink` rengi; üstte "HAZIR" damga çipi (mono 2.5 rem); cevap ilerlemesi şeridi boş (cevap kabul edilmiyor). `answering`: halka `--c-accent` ile azalır (sunucu `deadline_at` / `remaining_ms` değerinden hesaplanan kalan oran, `linear`); `add_time` süreyi uzatınca halka yeni orana animasyonsuz sıçrar (ilke 9). Sorunun sesi (varsa) display'de `question_shown`'a girişte bir kez çalar (bölüm 7).
+- **Sahne sabit kalır:** `question_shown`'dan `revealed`'a kadar soru, şık ve halka boyu değişmez. Durum yazıları halkaya biner, kilit simgesi/sayı, grup adları ve cevap şeridi için yer baştan ayrılır; yer kaplayan yeni öğe eklenirse sahne yeniden ölçeklenir (`e2e/display-layout.spec.ts` korur). Pasajlı soruda cevap şeridi halkanın yanındadır.
+- `question_shown`: halka dolu, `ink` rengi; halkanın alt kenarına binen "HAZIR" damga çipi (mono 2.5 rem); cevap ilerlemesi şeridi boş (cevap kabul edilmiyor). `answering`: halka `--c-accent` ile azalır (sunucu `deadline_at` / `remaining_ms` değerinden hesaplanan kalan oran, `linear`); `add_time` süreyi uzatınca halka yeni orana animasyonsuz sıçrar (ilke 9). Sorunun sesi (varsa) display'de `question_shown`'a girişte bir kez çalar (bölüm 7).
 
 Soru girişi (P-M2 prototipi, `docs/prototypes/motion-question-flow.html`): yeni soru `question_shown` ile gelince **soru geçişi töreni** oynar. Turuncu şerit önceki ekranı süpürür, arkasından numara kartı gelir: okul logosu (yoksa Sorla), "SORU", dev soru numarası damgalanır, halka yayılır. Kart kısa bir süre durur, ikinci şerit kartı götürüp soruyu açar (toplam 2.7 s). Ardından şıklar alttan kart gibi dağıtılır. Tören yalnız soru değişiminde oynar; sayfa yenileme/yeniden bağlanmada ve `prefers-reduced-motion`'da yoktur (soru anında çizilir). Süre `question_shown`'da başlamadığı için tören host akışını bekletmez. Ekran okuyucu duyurusu gecikmez; soru sesi kart ekranı örttüğünde (0.7 s) başlar.
 
@@ -626,7 +659,7 @@ Soru girişi (P-M2 prototipi, `docs/prototypes/motion-question-flow.html`): yeni
 **Duraklatıldı (`paused`):**
 
 - Soru ve şık bloğu değişmez; halka **donar** (azalmaz), rengi `--c-ink-muted` olur ve ortasında sayacın yerine sabit kalan süre ile iki dikey çubuk (duraklat simgesi) görünür. Tik işareti ve tik sesi yoktur; `closing` içinde duraklatılırsa `warn` rengi korunur ama ses çalmaz.
-- Üstte "DURAKLATILDI" çipi (mono 2.5 rem, `--c-warn` kenarlık). Çip **eğik değildir**: eğim yalnız damga öğelerindedir. Halka + simge + metin: renkten bağımsız.
+- Halkanın alt kenarına binen "DURDU" çipi (mono 2.5 rem, `--c-warn` kenarlık). Çip **eğik değildir**: eğim yalnız damga öğelerindedir. Halka + simge + metin: renkten bağımsız.
 - Şıklar normal görünür, "kilitli" izlenimi verilmez (kilit simgesi yok); cevap ilerlemesi şeridi olduğu gibi kalır (yalnız `host` cevap yazabilir, PC §4.1).
 - `resume` ile halka dondurulduğu orandan sıçramasız sürer.
 
@@ -640,7 +673,7 @@ Soru girişi (P-M2 prototipi, `docs/prototypes/motion-question-flow.html`): yeni
 │  ──── ▣▣▣▣▣▣▣▣▣▣▣▣▣▣▣▣▣▣▣▢ ───  19 / 20 yanıt                            │
 ```
 
-- "SÜRE DOLDU" damgası (host `close` ile erken kilitlediyse, yani kilitlenirken `remaining_ms > 0` ise "KİLİTLENDİ") 112 px'lik yazı, 4° eğik, 280 ms oturur. **Eğim yalnız damga öğelerinde kullanılır (−4°)**, başka hiçbir yerde.
+- "SÜRE DOLDU" damgası (host `close` ile erken kilitlediyse, yani kilitlenirken `remaining_ms > 0` ise "KİLİTLENDİ") 2.5 rem mono yazı, halkanın üstüne basılır, 4° eğik, 280 ms oturur. **Eğim yalnız damga öğelerinde kullanılır (−4°)**, başka hiçbir yerde.
 - Şıklar tıklanamaz görünür: kilit simgesi harf pulunun yanında; hover/odak yok (display etkileşimsiz).
 - Boş (cevapsız) gruplar için yuva kesikli kalır; adı yazılmaz (grup adı listesi gerekmez, çünkü host panelinde var).
 
@@ -747,7 +780,7 @@ Sıralama hesaplanmış, etap henüz kesinleşmemiştir.
 #### 5.1.9 Hata, bağlantı ve iptal (`aborted`)
 
 - **Bağlantı koptu (display'in kendi akışı):** son durum **solarak** (opaklık 0.55) kalır, tepede tam genişlik bant: `--c-warn` zemin, mono 3 rem, "BAĞLANTI KOPTU · YENİDEN DENENİYOR" + sayaç ("deneme 3"). Bant yükseklikten 7 rem yer kaplar, içerik altına itilmez (katman); `offline` sesi bir kez çalar. Doğru cevap hiçbir koşulda bu katmanda gösterilmez. Bağlantı gelince sunucudan tam durum çekilir (olaylar yalnız `changed` taşır), bant 220 ms'de kapanır.
-- **Host bağlantısı yok (`host_connected: false`):** PC'ye göre host akışı 0'a düştükten 15 sn sonra alan `false` olur. Display küçük, içeriği örtmeyen bir gösterge çizer: alt orta, sayfa akışında (içerik onun için kısalır, üstüne binmez), `surface` zeminli çip, `--c-warn` kenarlık, mono 2.5 rem, "Sunucu bağlantısı bekleniyor" + duraklat benzeri bekleme simgesi (dönen animasyon yok). Ses yok. Süre ve durum **değişmez** (süre sunucuda işler); alan `true` olunca gösterge anında kalkar. Bu, display'in kendi bağlantı kopmasından ayrı bir göstergedir.
+- **Host bağlantısı yok (`host_connected: false`):** PC'ye göre host akışı 0'a düştükten 15 sn sonra alan `false` olur. Display küçük, içeriği örtmeyen bir gösterge çizer: alt orta, sayfanın alt kenar payında (içeriğe binmez, içerik onun için küçülmez), `surface` zeminli çip, `--c-warn` kenarlık, mono 2.5 rem, "Sunucu bağlantısı bekleniyor" + duraklat benzeri bekleme simgesi (dönen animasyon yok). Ses yok. Süre ve durum **değişmez** (süre sunucuda işler); alan `true` olunca gösterge anında kalkar. Bu, display'in kendi bağlantı kopmasından ayrı bir göstergedir.
 - **Oturum iptal edildi (`aborted`, son durum):** tam ekran `paper`; ortada 8 rem daire içinde "✕" iptal damgası (−4° eğik) ve altında "OTURUM SONLANDIRILDI" (`--d-title`), `--d-meta` satırında "Oyunun devamı için host bekleniyor". Puan/sıralama gösterilmez (iptal edilen oturumun puanı hiçbir sıralamaya katılmaz, PC §4.3). Ses yok. Host yeni oturum açınca display lobiye döner.
 - **Sunucu hatası (sunum duruyor):** tam ekran `paper`, ortada 8 rem "!" pulu + iki satır açıklama: ne oldu, host'a ne yapılacak ("Yönetici ekranını kontrol edin"). Teknik ayrıntı gösterilmez (iç hata istemciye gitmez; kural `CLAUDE.md`).
 - **Yükleniyor:** pul iskeleti: aynı yerleşim, yazı yerine `paper-2` blokları; kayan/parlayan iskelet yok (durağan). 3 s'den uzun sürerse bandı göster.
@@ -939,7 +972,7 @@ Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + sl
 - **"O mu bu mu" (`versus`):** Puan ve Medya düğmeleri, pasaj ve açıklama gizlidir; süre "eşleşme başına" 5–60 sn. Şıkların yerinde giriş listesi: numara (sürükleme tutamacı), metin (80), Görsel, ↑/↓, ✕; 8 boş satırla açılır, boş satır sayılmaz, 16'da "Giriş ekle" kapanır. Altında "8 giriş · 7 eşleşme · 3 tur · yaklaşık 2,5 dk" ve iki ayar: Girişleri karıştır, Canlı sayımı göster.
 - **Satır içi medya** (Medya bölmesi): görsel alanına dosya **sürükle-bırak** ya da tıkla-seç; yükleme anında `POST /media`'ya gider ve dönen kimlik soruya bağlanır (ayrı medya sayfasına gidilmez). Görsel varken video eklenemez (ve tersi). Doğrulama hataları (biçim, boyut, `unsupported_media_type`, `file_too_large`) bırakılan yerde satır içi gösterilir. Önceden yüklenmiş medya kütüphaneden seçilir (`GET /media`).
 - **Kayıt modeli:** otomatik kayıt; değişiklik 800 ms durunca ya da soru şeridi değişince `PUT` gönderilir; üst çubukta durum. Ağ hatasında "Kaydedilemedi · Yeniden dene" ve değişiklik yerelde tutulur; sayfadan çıkarken kaydedilmemiş değişiklik varsa uyarı. Açık oyunu olan quiz'de üstte bilgi bandı: "Bu quiz'in açık bir oyunu var; değişiklikler o oyunu etkilemez."
-- **Quiz ayarları** (üst çubukta quiz adının yanındaki ⚙): açıklama, içerik dilleri ve varsayılan dil, varsayılan cevap modu, oyuncu girişi, tema seçimi (galeri küçük kartları), kapak görseli (sürükle-bırak). Quiz bir yarışmada kullanılıyorsa bu yarışmalar salt okunur bir listede gösterilir.
+- **Quiz ayarları** (üst çubukta quiz adının yanındaki ⚙): açıklama, içerik dilleri ve varsayılan dil, varsayılan cevap modu, oyuncu girişi, tema (seçili temanın küçük hâli, adı ve "Temayı değiştir"; galeri pencerede açılır, seçim Kaydet ile yazılır; eski hazır tema adı ve notuyla görünür), kapak görseli (sürükle-bırak). Quiz bir yarışmada kullanılıyorsa bu yarışmalar salt okunur bir listede gösterilir.
 
 **Yarışmalar (sol menü):** liste ekranı quiz kütüphanesinin desenindedir (kart: kapak, ad, etap sayısı, grup sayısı, son oynanma; "Oyna"/"Devam"). Yarışma düzenleyicisi üç sekmedir:
 - **Genel:** ad, açıklama, içerik dilleri ve varsayılan dil, varsayılan cevap modu, oyuncu girişi, tema, kapak, eşitlik quiz'i (TIEBREAK.md). Tema ve diller tüm etaplar için geçerlidir; etap quiz'lerinin teması kullanılmaz.
@@ -954,7 +987,9 @@ Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + sl
 
 **Geçmiş oyunlar (quiz ya da yarışma `⋯` → Geçmiş oyunlar):** tablo: tarih, mod, grup sayısı, kazanan, durum (açık/bitti); satırda "Sonuçlar" (bitmiş oyunda üstte "Özet": en zor/en kolay soru, genel başarı, en hızlı grup, en uzun seri, grup tablosu ve satırda "Kart"; altında sıralama + tek Excel dosyası ve "Oyun kartını indir"), açık oyunda "Host paneline git" ve "Bitir", bitmiş oyunda "Sil" (`confirm: "DELETE"`).
 
-**Temalar:** galeri + birkaç ayar + gelişmiş (bölüm 4.1); kontrast raporu (S1–S3 zorunlu, K1–K12 öneriler, "öneri düzelt"; bölüm 4.3); "Projeksiyonda önizle". Bir tema açık oyunda kullanılırken de düzenlenebilir (PC §3.4).
+**Temalar:** galeri (bölüm 4.1). "Temalarım" kartında stil ve renk, kaç yerde kullanıldığı, Düzenle, Çoğalt (kopyayı hemen açar) ve Sil düğmeleri vardır; kullanılan tema silinmez, sebebi söylenir. **Tanıtım penceresi:** gerçek display görünümü 1920×1080 bir çerçevede (`/theme-scene`, örnek veri), soru sahnesinde durgun açılır. Lobi, Soru, Cevap ve Final düğmeleri o sahneyi sessiz oynatır; "Sesli oynat" dördünü temanın kendi sesleriyle art arda gösterir, pencere kapanınca susar. "Hareketi azalt" gerçek ekrandaki gibi geçerlidir. Yanında kısa açıklama, Sorla'da renkler, birincil **"Quiz'de kullan"** ve Özelleştir / Logo ekle / Düzenle. "Quiz'de kullan" yan sütunda quiz ve yarışma listesini açar; "Temayı uygula" hemen yazar, açılmış oyunlar değişmez. Sorla'nın Kâğıt dışındaki rengi quiz'e verilince aynı görünümde bir tema Temalarım'a eklenir (varsa o kullanılır).
+
+**Tema düzenleyici:** bölüm 4.1. Kaydedilmemiş değişiklik uyarısı sabit üst alanda çıkar. Bir tema açık oyunda kullanılırken de düzenlenebilir (PC §3.4).
 
 **Hesap:** ad, e-posta (salt okunur), arayüz dili, şifre değiştir (mevcut + yeni ×2; PC §8.2 kuralları satır içi), "Tüm oturumları kapat" (onay diyalogu; açık oyunların host cihazları da çıkar).
 
@@ -1013,7 +1048,7 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 | Soru geçişi töreni | şerit (60vw, `translateX`) 0–650 ms süpürür; kart yerinde durur, görünen kenarı şeridin ortasına kilitli silinerek açılır (maske kabı şeritle kayar, içi ters kayar; yalnız transform, içerik kaymaz). Numara damgası 650 ms (+ `--c-accent` halka 920 ms). İkinci şerit 2000–2650 ms aynı yolla kartı siler, soru açılır. Kart ekranı örtene dek sahne önceki ekranı çizer | 2700 ms, `--ease-in-out` |
 | Soru bloğu | yukarıdan iner (`translateY(-16px → 0)` + opaklık), tören varsa sonunda | 420 ms, `--ease-out` |
 | Şık dağıtma | alttan `translateY(160%) rotate(±4.5°)` → yerine, opaklık ilk %25'te; 320 ms + şık başına 90 ms kademe | 620 ms, `--ease-spring` |
-| Süre halkası | `stroke-dashoffset`, sunucu deadline'ından hesaplanan değer, `requestAnimationFrame` ile | `linear`, sürekli |
+| Süre halkası | `stroke-dashoffset`, tek WAAPI animasyonu; başlangıcı sunucunun kalan süresinden hesaplanır ve her yeni durumda yeniden kurulur | `linear`, sürekli |
 | Son 5 sn nabız | sayı `scale 1.12 → 1`; halka içe doğru atar `scale 0.92 → 1` ve içe sönen dalga bırakır `scale 1 → 0.6` (halka kabın kenarında; dışa büyüme kırpılır) | 160 / 260 / 560 ms, saniyede 1 |
 | Süre doldu (kilit) | halka tok vurur `scale 0.85 → 1 → 0.97 → 1`; şıklar 40 ms arayla `translateY(0.375rem)` oturur ve öyle kalır | 380 / 360 ms, `--ease-thud` |
 | Puan tablosu sıra değişimi | FLIP, yalnız `transform`; scoreboard girişinde önceki sıradan başlar (giriş + 450 ms). Yükselen satır yolda `translateY(-0.3rem) scale(1.03)` ile kalkar, hafif aşar | 820 ms, `--ease-spring` |
@@ -1027,7 +1062,7 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 | Odak | halka belirir (animasyonsuz görünür, geçiş yok) | 0 |
 | Toast | yukarı 8 px + opaklık | 220 ms |
 
-**Animasyonlanmayanlar:** sayfa arka planı, logo, metin içeriği, soru metni, şık metni (yalnız kapsayıcı), liste kaydırması, form alanları, hata iletileri (anında belirir), display'de bekleme. Gradyan/parıltı/blur/parallax hiçbir yerde yok.
+**Animasyonlanmayanlar:** sayfa arka planı, logo, metin içeriği, soru metni, şık metni (yalnız kapsayıcı), liste kaydırması, form alanları, hata iletileri (anında belirir), display'de bekleme. Gradyan/parıltı/blur/parallax hiçbir yerde yok (tema stilleri hariç, bölüm 4.1).
 
 **Kurallar:** yalnız `transform`, `opacity` (ve halka için `stroke-dashoffset`) animasyonlanır (düzen kaydırmaz). Aynı anda en çok 3 hareketli öğe grubu; istisna: soru geçişi töreni, cevap açılışı ve puan tablosu (yukarıdaki tablo; P-M1 `docs/prototypes/motion-options.html`, P-M2 `docs/prototypes/motion-question-flow.html`). Halka dalgası ve sarsıntı yalnız bu tabloda adı geçen anlarda kullanılır; başka yere eklenmez. Hiçbir şey saniyede 3'ten fazla parlaklık değiştirmez (WCAG 2.3.1). Ağır ekran (display) 60 fps hedefler; 20 pul kayması 16 ms bütçesinde (yalnız transform).
 
@@ -1039,6 +1074,24 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 - Puan tablosu sıralaması anında yeniden dizilir, fark çipi gösterilir; sayaç akmaz, lider damgası ve halka yoktur.
 - Cevap açılışı: yanlış şıklar ve doğru şık doğrudan son hallerinde (düşmüş/kalkık) çizilir; halka ve sarsıntı yoktur.
 - Soru geçişi töreni oynamaz; şıklar dağıtılmaz, anında yerindedir. Son 5 sn nabzı ve kilit vuruşu yoktur; kilitte şıklar doğrudan oturmuş halde çizilir.
+- Sayfa geçişleri ve telefondaki adım girişleri oynamaz.
+
+**Hafif mod (`<html data-motion="lite">`):** bellek ≤ 2 GB ise kendiliğinden açılır (`lib/liteMotion.ts`; Safari ve Firefox belleği bildirmez, orada açılmaz); ayarı yoktur. Kare süresine bakılmaz: 30 Hz projeksiyonu yavaş cihaz sanır. Display'de halka dalgalarını ve sarsıntıyı kapatır, kademeli düşüş/oturuşu tek harekete indirir. Azaltılmış hareketin yerine geçmez.
+
+### 6.1 Sayfa geçişleri
+
+Bütün sitede React `<ViewTransition>` ile çalışır; tarayıcı desteklemiyorsa sayfa anında değişir.
+
+| Olay | Hareket | Süre / eğri |
+|---|---|---|
+| İleri gidiş | eski sayfa solar, yenisi sağdan 24 px kayarak gelir | 220 ms, `--ease-out` |
+| Uygulama içi geri bağlantısı (üst adrese) | aynısı, soldan | 220 ms, `--ease-out` |
+| Tarayıcının geri/ileri tuşu | animasyonsuz; React kaydırma konumu ve form değerleri korunsun diye geçişi atlar | 0 |
+| Stüdyo içi | menü yerinde kalır, yalnız içerik geçiş yapar | 220 ms |
+| Quiz kartı → quiz | kart başlığı sayfa başlığına büyür | 220 ms, `--ease-out` |
+| Telefonda adımlar (ad girişi, bekleme, soru, sonuç) | yeni adım sağdan 24 px kayar; aynı soru içinde oynamaz | 220 ms, `--ease-out` |
+
+Kurallar: gidilen sayfanın paketi 300 ms'de gelmezse yükleme ekranı çıkar ve sayfa hareketsiz açılır; yönlendirme ikinci geçiş üretmez; geçiş sürerken sayfa tıklanabilir.
 
 ---
 
@@ -1056,8 +1109,8 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 | Soru açıldı | `question` | `question_shown`'a giriş | iki tık: 880 Hz sinüs 30 ms, 40 ms ara, 1175 Hz (D6) sinüs 30 ms | 140 ms |
 | Süre başladı | `start` | `answering`'e giriş (`start_timer`, `resume`) | tek, alçak damga: 110 Hz sinüs 90 ms, hızlı düşüş (−12 dB/40 ms) + 15 ms gürültü | 120 ms |
 | Geri sayım tiki (son 5 sn) | `tick` | `closing` görünümünde her saniye | mekanik saat tıkı: 1800 Hz 18 ms üçgen, hızlı sönüm | 25 ms |
-| Son tik (0) | `tick-end` | süre sıfıra ulaştı | tikten daha uzun, 1200 Hz 120 ms | 140 ms |
-| Kilit (süre doldu) | `lock` | `locked`'a giriş | iki alçak vuruş 140 Hz, 80 ms ara | 260 ms |
+| Süre doldu (0) | `tick-end` | süre sıfıra ulaştı | tikten daha uzun, 1200 Hz 120 ms | 140 ms |
+| Cevaplar kapandı | `lock` | `locked`'a giriş | iki alçak vuruş 140 Hz, 80 ms ara | 260 ms |
 | Cevap damgası (grup cevap verdi) | `answer` | cevap ilerlemesi şeridine pul oturdu (250 ms içindeki artışlar tek sese birleşir) | sessiz tok 160 Hz 50 ms | 60 ms |
 | Doğru | `correct` | `revealed`'a giriş ve en az bir grup doğru bildi | yükselen beşli: 523 Hz (C5) 90 ms → 784 Hz (G5) 160 ms, kısa yankısız | 280 ms |
 | Yanlış | `wrong` | `revealed`'a giriş ve hiçbir grup doğru bilmedi | tek alçak "thud" 110 Hz 180 ms + hafif 100 Hz'e kayma; **kötü/alaycı ton yok**, buzzer yok | 220 ms |
@@ -1094,14 +1147,21 @@ Damga'nın kuru karakterine ek olarak, daha "yarışma ortamı" hissi veren haz�
 
 | Paket | Tema adı | Karakter | Renkler |
 |---|---|---|---|
-| `sade` | Sorla Sade | sıcak, kısa, sade UI sesleri; marimba/tahta tınılı | Kâğıt şablonu |
-| `egzotik` | Sorla Egzotik | sinematik: whoosh, riser, katmanlı vuruş | Mürekkep şablonu |
-| `gerilim` | Sorla Gerilim | gergin stüdyo: koyu synth, bas vuruş, riser (özgün; belirli bir TV programını taklit etmez) | Gece şablonu |
-| `kalem` | Sorla Kalem | kalem-kâğıt: kalem tıkı, sayfa çevirme, zımba, silgi | Defter şablonu |
+| `sade` | Sorla Sade | sıcak, kısa, sade UI sesleri; marimba/tahta tınılı | Kâğıt |
+| `egzotik` | Sorla Egzotik | sinematik: whoosh, riser, katmanlı vuruş | Mürekkep |
+| `gerilim` | Sorla Gerilim | gergin stüdyo: koyu synth, bas vuruş, riser (özgün; belirli bir TV programını taklit etmez) | Gece |
+| `kalem` | Sorla Kalem | kalem-kâğıt: kalem tıkı, sayfa çevirme, zımba, silgi | Defter |
+| `minimal` | Sorla Minimal | az ve sakin: yumuşak piyano, cam, ahşap | Minimal stili (§4.1a) |
+| `chalk` | Sorla Kara Tahta | sınıf: tebeşir, tahta, kâğıt, küçük vurmalılar | Kara tahta stili |
+| `cyberpunk` | Sorla Cyberpunk | yuvarlak synth notaları + elektronik davul | Cyberpunk stili |
+| `arcade` | Sorla Arcade | 8-bit kare/üçgen dalga; `tick-end` paketin kendi `tick` sesinden türetildi | Retro arcade stili |
+| `studio` | Sorla TV Stüdyosu | sahne: vurmalı, yaylı, üflemeli | TV stüdyosu stili |
+| `space` | Sorla Uzay | havadar synth, yumuşak telemetri sinyalleri | Uzay stili |
 
-- Stüdyo tema düzenleyicisinde (Gelişmiş'in dışında) **"Ses paketi"** seçimi: *Damga (yerleşik)* ses yuvalarını boşaltır; bir Sorla paketi 13 ses yuvasının tamamını paketin sistem medyasına bağlar. Logo, yazı tipi ve renkler değişmez; kayıt ayrıca yapılır. Yuvalar tek tek değiştirildiyse seçim *Özel* görünür. Paket listesi = 13 yuvası dolu sistem temaları. Seçenekler radyo listesi değil **kart ızgarasıdır** (gizli radyo, klavyeyle oklarla gezilir; seçili kartın kenarı ve damga gölgesi vurgu renginde (`--shadow-stamp-accent`); köşe etiketi; renk gösterilmez, paket yalnız sesleri değiştirir). Kartın tamamı tıklanır; sağ üst köşedeki etiket seçili değilken "Seç", seçiliyken "✓ Seçili" (vurgu renginde) yazar. Kartta tek düğme **Sesler**dir; Sesler açılır pencerede paketin 13 sesini (iki sütun) seçimi değiştirmeden tek tek dinletir, yeniden basmak durdurur, aynı anda tek ses çalar. Damga önizlemesi display sentezini kullanır.
+- Düzenleyicinin **Ses** sekmesinde beş paket vardır: *Damga* (yuvaları boşaltır), Sade, Egzotik, Gerilim, Kalem (13 yuvayı paketin sistem medyasına bağlar). Güçlü temaların sesleri kendilerine özeldir, listede yoktur. Yuvalar hiçbir pakete uymuyorsa *Özel* seçili görünür ve veri korunur. Her satırdaki dinle düğmesi üç örnek ses çalar (soru açıldı, süre başladı, doğru), yeniden basmak durdurur; seçim değişmez. "Gelişmiş"te 13 yuva tek tek dinlenir ve değiştirilir.
 - Sistem medyası hesabın kütüphanesinde görünmez; yuvada "Sorla ses paketi" etiketiyle dinlenir.
 - Kaynak: ElevenLabs (eleven_text_to_sound_v3) + Sade'de `offline` için Damga sentezi ve tick'ten türetilmiş `tick-end`. Kırpma ve seviye: tepe ≤ −3 dBFS (MP3 kodlama sonrası ≤ −2.4), −18 LUFS (final/stage −16); Sade `lock` kısa vuruş olduğu için ~−23 LUFS kalır.
+- Stil paketleri (2026-12-22): yuva başına hedef gürlük eski dört paketin ortalaması, tepe ≤ −3.5 dBFS, limiter yok; ani vuruşlu kısa sesler hedefin altında kalabilir. Kısık kayıtta yükseltince duyulan zemin gürültüsü (> −70 dB) spektral olarak temizlenir. Stereo, 192 kbit/s.
 - MP3 seçildi (Safari/iOS OGG'yi her sürümde çalmaz). Bölüm 7.3'teki azaltılmış hareket kısaltması dosyalara uygulanmaz.
 - İki pakette `tick`, `wrong`, `board` aynı dosyadır (aynı sha256 tek medya kaydı).
 
@@ -1249,6 +1309,8 @@ Frontend'in `src/components` altında kuracağı bileşenler. Hepsi yalnızca to
 ---
 
 ## 11. Kaçınılacaklar
+
+> Tema stilleri buradaki görsel yasaklardan muaftır; "Erişilebilirlik ve içerik" ile "Sistem" hataları her temada geçerlidir (bölüm 4.1).
 
 **TV yarışması klişeleri:** lacivert-altın palet; altın/parlak sarı vurgu; altıgen şıklar; spot ışığı ve ışın huzmeleri; bokeh/parıltı/lens flare; dramatik "gerilim" müziği ve "tan-tan" jingle'ları; yaklaşan kamera/üç boyutlu dönen sahne; yıldız patlaması; konfeti ve havai fişek.
 
