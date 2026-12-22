@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-22 — Temalar ekranı, 2. PR: galeri ve tanıtım penceresi
+
+**Yapılanlar:** Temalar ekranı görsel galeri oldu: "Temalarım", Sorla (yedi renk) ve altı güçlü tema. Karta basınca tanıtım penceresi dört sahneyi gerçek display bileşeniyle, istenirse temanın sesleriyle oynatır. Sekiz şablon ve şablondan düzenleyiciye büyüme geçişi kalktı. Çoğalt kopyayı hemen oluşturur. Üç ses yuvasının adı düzeldi (süre doldu, cevaplar kapandı, kimse bilemedi). Kara tahta'nın durgun önizlemesinde soruyu kapatan örtü kalktı.
+**Kararlar:** sahne ayrı bir belgedir (`/theme-scene` çerçevesi), çünkü tema `<html>`'e yazılır ve ölçüler ekran genişliğine bağlıdır; sesleri de display'in kendi kodu çalar, ayrı liste tutulmaz. Bunun için CSP `frame-src`'ye `'self'` eklendi ve yalnız bu yol kendi kökenimizden çerçevelenebilir (PC §9.8).
+**Açık konular:** düzenleyici henüz eski (3. PR); "Quiz'de kullan" 4. PR'da.
+
 ## 2026-12-22 — Temalar ekranı, 1. PR: güçlü temaların görünümü kilitli
 
 **Yapılanlar:** Sorla dışındaki stillerde sunucu yalnız ad, logo ve kapak görselini değiştirtir; renk, yazı tipi ve ses o stilin sistem temasından kopyalanır, farklısı `theme_locked` ile reddedilir. Stil kayıttan sonra değişmez. Plan `docs/THEMES_REWORK.md`; tıklanabilir prototip onaylandı.

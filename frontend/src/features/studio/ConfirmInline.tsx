@@ -6,6 +6,8 @@ import { btnDanger, btnPrimary, btnSecondary, helpCls } from './ui'
 interface ConfirmInlineProps {
   /** Tetikleyici düğme metni. */
   label: string
+  /** Aynı metinli düğmeler ayrışsın diye erişilebilir ad. */
+  ariaLabel?: string
   /** Onay sorusu (ne olacağı, geri alınıp alınamadığı). */
   message: ReactNode
   confirmLabel: string
@@ -21,6 +23,7 @@ interface ConfirmInlineProps {
  */
 export function ConfirmInline({
   label,
+  ariaLabel,
   message,
   confirmLabel,
   onConfirm,
@@ -57,6 +60,7 @@ export function ConfirmInline({
         ref={triggerRef}
         type="button"
         className={triggerCls}
+        aria-label={ariaLabel}
         disabled={disabled || pending}
         onClick={() => {
           setOpen(true)
@@ -70,7 +74,7 @@ export function ConfirmInline({
   return (
     <div
       role="group"
-      aria-label={label}
+      aria-label={ariaLabel ?? label}
       className="flex flex-col gap-3 rounded-1 border-(length:--bw-1) border-bad p-4"
       onKeyDown={(e) => {
         if (e.key === 'Escape') {

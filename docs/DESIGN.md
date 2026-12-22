@@ -115,7 +115,7 @@ Doğru ve yanlış renkleri aynı parlaklık bandında olduğundan ayrımı **re
 
 Varsayılan vurgu bilerek lacivert/altın/mor değildir; "mühür turuncusu" kâğıt zeminle sıcak uyumlu ve projeksiyonda kırmızıya göre daha az yıkanır.
 
-#### 3.1.3 Zemin tonu (studio hazır şablonları; kayıtta yalnızca hex)
+#### 3.1.3 Zemin tonu (studio hazır renkleri; kayıtta yalnızca hex)
 
 Tema `background` ve `surface` değerlerini hex olarak saklar (PC §3.4); "ton" kavramı yalnızca studio kolaylığıdır. Hazır bir ton seçilince studio OKLCH'den hex üretip iki alanı doldurur (`background` L 0.955, `surface` L 0.92; Mürekkep karşılığı aynı hue ile L 0.19 / 0.25) ve ton adı saklanmaz. Hazır tonlar: Krem (85°, c 0.018, varsayılan), Beyaz-gri (95°, c 0.004), Nane (165°, c 0.02), Gök (230°, c 0.02), Pembe (15°, c 0.02), Gri-kâğıt (70°, c 0.008). Özel hex serbesttir; kontrast kuralları bölüm 4.3'tedir.
 
@@ -435,9 +435,9 @@ Tema, quiz'lerden bağımsız ve yeniden kullanılabilir bir `Theme` kaydıdır 
 
 **Galeri + birkaç ayar (stüdyo "Temalar" ekranı, bölüm 5.4):** yönetici çoğu zaman renk alanlarıyla uğraşmaz. Ekran iki katmanlıdır:
 
-1. **Galeri:** 8 hazır şablon kartı (her kart gerçek display lobi + soru bileşeninin küçük önizlemesi). Şablonlar istemcide tanımlıdır; her şablon S1–S3 ve K4–K6 eşiklerini geçmek zorundadır (birim testi şablon listesini doğrular): Kâğıt (varsayılan), Mürekkep, Kara tahta (koyu yeşil-gri zemin), Defter (açık mavi çizgili hissi veren düz açık zemin), Kum, Gece (koyu), Nane, Tuğla. Bir şablon seçilince yeni bir `Theme` kaydı olarak kopyalanır; şablonun kendisi değişmez.
+1. **Galeri:** üstte "Temalarım", altında yedi hazır tema: Sorla ve altı güçlü stil (4.1a). Kart, gerçek soru sahnesinin durgun küçük hâlidir; logo varsa üstünde durur. Sorla kartında yedi hazır renk seçilir: Kâğıt (varsayılan), Mürekkep, Defter, Kum, Gece, Nane, Tuğla. Renkler istemcidedir (`themeCatalog.ts`) ve S1–S3 ile K4–K6 eşiklerini geçer (birim testi). Güçlü kartlar sunucudaki sistem temasından gelir; eski ses paketi temaları (Sade, Egzotik, Gerilim, Kalem) galeride görünmez. Karta basmak **tanıtım penceresini** açar (5.4).
 2. **Birkaç ayar** (seçilen temanın düzenleyicisinde, her biri canlı önizlemeyle):
-   - **Ana renk** (`primary`; `on_primary` istemci tarafından `paper`/`ink` arasından en yüksek kontrastla önerilir) · **Zemin** (şablonun açık/koyu zemini; serbest renk "Gelişmiş" altında) · **Zemin görseli** (`background_image`, sürükle-bırak) · **Logo** (`logo`, sürükle-bırak) · **Yazı tipi** (`font_family`: yerleşik anahtar ya da yüklenen `woff2`).
+   - **Ana renk** (`primary`; `on_primary` istemci tarafından `paper`/`ink` arasından en yüksek kontrastla önerilir) · **Zemin** (hazır rengin zemini; serbest renk "Gelişmiş" altında) · **Zemin görseli** (`background_image`, sürükle-bırak) · **Logo** (`logo`, sürükle-bırak) · **Yazı tipi** (`font_family`: yerleşik anahtar ya da yüklenen `woff2`).
    - **Gelişmiş** (katlanmış bölüm): altı renk anahtarının hex alanları, 13 ses yuvası (bölüm 7.4), kontrast raporu (bölüm 4.3).
 3. **Önizleme:** sağ panelde gerçek display bileşenleri (lobi, soru, cevap açıldı) 16:9 ölçekli; "Projeksiyonda önizle" yeni pencerede 1920×1080 tam ekran açar. Önizlemede örnek metin değil, seçili quiz'in ilk sorusu kullanılır (quiz'den gelindiyse).
 
@@ -985,7 +985,9 @@ Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + sl
 
 **Geçmiş oyunlar (quiz ya da yarışma `⋯` → Geçmiş oyunlar):** tablo: tarih, mod, grup sayısı, kazanan, durum (açık/bitti); satırda "Sonuçlar" (bitmiş oyunda üstte "Özet": en zor/en kolay soru, genel başarı, en hızlı grup, en uzun seri, grup tablosu ve satırda "Kart"; altında sıralama + tek Excel dosyası ve "Oyun kartını indir"), açık oyunda "Host paneline git" ve "Bitir", bitmiş oyunda "Sil" (`confirm: "DELETE"`).
 
-**Temalar:** galeri + birkaç ayar + gelişmiş (bölüm 4.1); kontrast raporu (S1–S3 zorunlu, K1–K12 öneriler, "öneri düzelt"; bölüm 4.3); "Projeksiyonda önizle". Bir tema açık oyunda kullanılırken de düzenlenebilir (PC §3.4).
+**Temalar:** galeri (bölüm 4.1). "Temalarım" kartında stil ve renk, kaç yerde kullanıldığı, Düzenle, Çoğalt (kopyayı hemen açar) ve Sil düğmeleri vardır; kullanılan tema silinmez, sebebi söylenir. **Tanıtım penceresi:** gerçek display görünümü 1920×1080 bir çerçevede (`/theme-scene`, örnek veri), soru sahnesinde durgun açılır. Lobi, Soru, Cevap ve Final düğmeleri o sahneyi sessiz oynatır; "Sesli oynat" dördünü temanın kendi sesleriyle art arda gösterir, pencere kapanınca susar. "Hareketi azalt" gerçek ekrandaki gibi geçerlidir. Yanında kısa açıklama, Sorla'da renkler, Özelleştir / Logo ekle / Düzenle.
+
+**Tema düzenleyici:** birkaç ayar + gelişmiş (bölüm 4.1); kontrast raporu (S1–S3 zorunlu, K1–K12 öneriler, "öneri düzelt"; bölüm 4.3); "Projeksiyonda önizle". Bir tema açık oyunda kullanılırken de düzenlenebilir (PC §3.4).
 
 **Hesap:** ad, e-posta (salt okunur), arayüz dili, şifre değiştir (mevcut + yeni ×2; PC §8.2 kuralları satır içi), "Tüm oturumları kapat" (onay diyalogu; açık oyunların host cihazları da çıkar).
 
@@ -1084,7 +1086,7 @@ Bütün sitede React `<ViewTransition>` ile çalışır; tarayıcı desteklemiyo
 | Uygulama içi geri bağlantısı (üst adrese) | aynısı, soldan | 220 ms, `--ease-out` |
 | Tarayıcının geri/ileri tuşu | animasyonsuz; React kaydırma konumu ve form değerleri korunsun diye geçişi atlar | 0 |
 | Stüdyo içi | menü yerinde kalır, yalnız içerik geçiş yapar | 220 ms |
-| Quiz kartı → quiz, tema şablonu → düzenleyici | kart başlığı sayfa başlığına, şablon kartı önizlemeye büyür | 220 ms, `--ease-out` |
+| Quiz kartı → quiz | kart başlığı sayfa başlığına büyür | 220 ms, `--ease-out` |
 | Telefonda adımlar (ad girişi, bekleme, soru, sonuç) | yeni adım sağdan 24 px kayar; aynı soru içinde oynamaz | 220 ms, `--ease-out` |
 
 Kurallar: gidilen sayfanın paketi 300 ms'de gelmezse yükleme ekranı çıkar ve sayfa hareketsiz açılır; yönlendirme ikinci geçiş üretmez; geçiş sürerken sayfa tıklanabilir.
@@ -1105,8 +1107,8 @@ Kurallar: gidilen sayfanın paketi 300 ms'de gelmezse yükleme ekranı çıkar v
 | Soru açıldı | `question` | `question_shown`'a giriş | iki tık: 880 Hz sinüs 30 ms, 40 ms ara, 1175 Hz (D6) sinüs 30 ms | 140 ms |
 | Süre başladı | `start` | `answering`'e giriş (`start_timer`, `resume`) | tek, alçak damga: 110 Hz sinüs 90 ms, hızlı düşüş (−12 dB/40 ms) + 15 ms gürültü | 120 ms |
 | Geri sayım tiki (son 5 sn) | `tick` | `closing` görünümünde her saniye | mekanik saat tıkı: 1800 Hz 18 ms üçgen, hızlı sönüm | 25 ms |
-| Son tik (0) | `tick-end` | süre sıfıra ulaştı | tikten daha uzun, 1200 Hz 120 ms | 140 ms |
-| Kilit (süre doldu) | `lock` | `locked`'a giriş | iki alçak vuruş 140 Hz, 80 ms ara | 260 ms |
+| Süre doldu (0) | `tick-end` | süre sıfıra ulaştı | tikten daha uzun, 1200 Hz 120 ms | 140 ms |
+| Cevaplar kapandı | `lock` | `locked`'a giriş | iki alçak vuruş 140 Hz, 80 ms ara | 260 ms |
 | Cevap damgası (grup cevap verdi) | `answer` | cevap ilerlemesi şeridine pul oturdu (250 ms içindeki artışlar tek sese birleşir) | sessiz tok 160 Hz 50 ms | 60 ms |
 | Doğru | `correct` | `revealed`'a giriş ve en az bir grup doğru bildi | yükselen beşli: 523 Hz (C5) 90 ms → 784 Hz (G5) 160 ms, kısa yankısız | 280 ms |
 | Yanlış | `wrong` | `revealed`'a giriş ve hiçbir grup doğru bilmedi | tek alçak "thud" 110 Hz 180 ms + hafif 100 Hz'e kayma; **kötü/alaycı ton yok**, buzzer yok | 220 ms |

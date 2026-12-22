@@ -44,7 +44,8 @@
     "en": "English"
   },
   "common": {
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "close": "Close"
   },
   "status": {
     "loading": "Loading…",
@@ -497,18 +498,16 @@
   },
   "theme": {
     "title": "Themes",
-    "intro": "A theme sets colors, font, logo and sounds. It is chosen in a quiz’s settings; without one, the built-in Sorla theme is used.",
     "add": "New theme",
-    "list": "Theme list",
-    "empty": "No themes yet.",
-    "usage_one": "Used by {{count}} quiz",
-    "usage_other": "Used by {{count}} quizzes",
+    "usage_zero": "Not used yet",
+    "usage_one": "Used in {{count}} place",
+    "usage_other": "Used in {{count}} places",
     "new": "New theme",
     "edit": "Edit theme",
     "edit_short": "Edit",
     "edit_named": "Edit: {{name}}",
     "delete": "Delete",
-    "delete_confirm": "Theme “{{name}}” will be deleted. It cannot be deleted while a quiz uses it.",
+    "delete_confirm": "The theme “{{name}}” will be deleted. This cannot be undone.",
     "delete_yes": "Yes, delete",
     "deleted": "Theme deleted.",
     "saved": "Theme saved.",
@@ -539,7 +538,7 @@
     "style_apply": "Apply the suggested look",
     "style_apply_help": "Fills in this style’s colors, font and sound pack; the name, logo and images stay.",
     "style_name": {
-      "stamp": "Stamp",
+      "stamp": "Sorla",
       "minimal": "Minimal",
       "chalk": "Chalkboard",
       "cyberpunk": "Cyberpunk",
@@ -548,13 +547,13 @@
       "space": "Space"
     },
     "style_desc": {
-      "stamp": "Sorla’s own look: dark outlines and a stamped shadow.",
-      "minimal": "White background, thin lines, short and quiet transitions.",
-      "chalk": "Chalk lines, handwritten titles, an eraser between questions.",
-      "cyberpunk": "Neon edges, cut corners, scan lines.",
-      "arcade": "Pixel lettering, thick squares, frame-by-frame motion.",
-      "studio": "The curtain opens, lights come on, a spotlight finds the answer.",
-      "space": "Drifting stars, options settling in from orbit."
+      "stamp": "Dark outlines, stamp shadow. You choose its color, font and sounds.",
+      "minimal": "White background, thin lines, short and quiet transitions. Soft piano and wood sounds.",
+      "chalk": "Chalk lines, handwritten headings, an eraser between questions. Classroom sounds.",
+      "cyberpunk": "Neon edges, cut corners, scan lines. Synths and electronic drums.",
+      "arcade": "Pixel lettering, chunky squares, frame-by-frame motion. 8-bit arcade sounds.",
+      "studio": "The curtain opens, lights come on, the spotlight moves to the correct answer. Stage music.",
+      "space": "Drifting stars, options settling out of orbit. Airy synth sounds."
     },
     "sample_option": {
       "a": "Ankara",
@@ -618,11 +617,11 @@
       "sound_question": "Sound: question shown",
       "sound_start": "Sound: timer started",
       "sound_tick": "Sound: countdown tick",
-      "sound_tick_end": "Sound: final tick",
-      "sound_lock": "Sound: time's up",
+      "sound_tick_end": "Sound: time's up",
+      "sound_lock": "Sound: answers closed",
       "sound_answer": "Sound: answer given",
       "sound_correct": "Sound: correct",
-      "sound_wrong": "Sound: wrong",
+      "sound_wrong": "Sound: nobody got it",
       "sound_board": "Sound: scoreboard",
       "sound_stage": "Sound: stage change",
       "sound_final": "Sound: final",
@@ -638,6 +637,14 @@
     "preview_invalid": "Enter all six colors as valid #RRGGBB to see the preview.",
     "preview_label": "Theme preview",
     "preview_question": "Which city is the capital of Türkiye?",
+    "sample_team": {
+      "1": "Comets",
+      "2": "Wise Owls",
+      "3": "Explorers",
+      "4": "Atoms",
+      "5": "Lightning",
+      "6": "Oaks"
+    },
     "contrast": {
       "title": "Contrast report",
       "need_valid": "Enter all six colors as valid #RRGGBB to see the report.",
@@ -657,25 +664,43 @@
         "k6": "K6 · Projection: background chroma ≤ 0.04, primary chroma ≤ 0.20"
       }
     },
-    "templates": "Ready-made templates",
-    "templates_help": "Pick a template; its colors are copied into a new theme and the template itself never changes.",
-    "template_use": "New theme from template: {{name}}",
-    "template_card": "Preview: {{name}}",
     "advanced": "Advanced",
     "advanced_help": "Other colors, the contrast report and sound slots.",
-    "basic": "Basic settings",
-    "template": {
+    "color_name": {
       "paper": "Paper",
       "ink": "Ink",
-      "chalkboard": "Chalkboard",
       "notebook": "Notebook",
       "sand": "Sand",
       "night": "Night",
       "mint": "Mint",
       "brick": "Brick"
     },
-    "system_badge": "Built-in",
-    "system_help": "Available to everyone; read-only"
+    "duplicate_named": "Duplicate: {{name}}",
+    "delete_named": "Delete: {{name}}",
+    "duplicated": "“{{name}}” created.",
+    "gallery": {
+      "mine": "My themes",
+      "mine_empty": "You have no themes of your own yet. Add your logo to a theme below, or turn the Sorla theme to your own color.",
+      "ready": "Ready-made themes",
+      "colors": "Sorla color",
+      "own_color": "your own color",
+      "open": "open preview"
+    },
+    "promo": {
+      "customize": "Customize",
+      "add_logo": "Add your logo",
+      "color": "Color: {{name}}",
+      "locked": "Its colors, font, motion and sounds stay as they are. You can add your own logo and cover image."
+    },
+    "stage": {
+      "group": "Play a scene",
+      "lobby": "Lobby",
+      "question": "Question",
+      "reveal": "Answer",
+      "final": "Final",
+      "play_loud": "Play with sound",
+      "stop": "Stop sound"
+    }
   },
   "quizzes": {
     "title": "Quizzes",

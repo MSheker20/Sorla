@@ -53,6 +53,11 @@ export const routes: RouteObject[] = [
         path: 'play',
         lazy: async () => ({ Component: (await import('./PlayPage')).default }),
       },
+      {
+        // Tema tanıtımının çerçevesi: yalnız örnek veri çizer, stüdyo kendi içinde açar.
+        path: 'theme-scene',
+        lazy: withNamespaces(() => import('@/features/studio/ThemeScene'), ['display', 'studio']),
+      },
       studioRoute,
     ],
   },

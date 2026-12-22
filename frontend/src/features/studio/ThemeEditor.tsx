@@ -44,16 +44,14 @@ import { btnPrimary, btnSecondary, errorCls, helpCls, inputCls, labelCls, panelC
 interface ThemeEditorProps {
   /** Yoksa yeni tema. */
   theme?: StudioTheme
-  /** Yeni tema için başlangıç değerleri (şablon kopyası); yoksa Kâğıt varsayılanı. */
+  /** Yeni tema için başlangıç değerleri (hazır tema); yoksa Kâğıt varsayılanı. */
   initial?: ThemeFormValues
-  /** Şablon kartıyla paylaşılan geçiş adı: kart önizlemeye büyür. */
-  morphName?: string
   onDone: (saved: StudioTheme) => void
   onCancel: () => void
 }
 
 /** Tema düzenleyici (DESIGN §4): ad, altı renk, yazı tipi, logo ve ses yuvaları, canlı önizleme, kontrast raporu. */
-export function ThemeEditor({ theme, initial, morphName, onDone, onCancel }: ThemeEditorProps): JSX.Element {
+export function ThemeEditor({ theme, initial, onDone, onCancel }: ThemeEditorProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const uid = useId()
   const qc = useQueryClient()
@@ -170,7 +168,7 @@ export function ThemeEditor({ theme, initial, morphName, onDone, onCancel }: The
           error={fieldErr('color.primary')}
           onChange={setPrimary}
         />
-        <ThemePreview theme={preview} morphName={morphName} />
+        <ThemePreview theme={preview} />
       </div>
 
       <StylePicker values={values} onChange={setValues} />

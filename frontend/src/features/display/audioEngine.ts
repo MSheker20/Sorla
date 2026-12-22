@@ -106,7 +106,7 @@ class AudioEngine {
     voice.gain.gain.linearRampToValueAtTime(0, now + CUT_MS)
   }
 
-  /** Yalnız testler için. */
+  /** Motoru kapatır ve susturur (tanıtım sahnesi, testler). */
   reset(): void {
     void this.ctx?.close().catch(() => undefined)
     this.ctx = null

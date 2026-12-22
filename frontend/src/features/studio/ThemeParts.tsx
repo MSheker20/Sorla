@@ -1,4 +1,4 @@
-import { useId, useMemo, ViewTransition, type JSX } from 'react'
+import { useId, useMemo, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { ContrastFailure, Theme } from '@/api/types'
@@ -9,7 +9,7 @@ import { ThemeSample } from './StylePicker'
 import { btnSecondary, errorCls, helpCls, headingCls } from './ui'
 
 /** Canlı önizleme: formdaki renk, yazı tipi ve stille örnek soru. Yalnız bu kutuya uygulanır, stüdyo teması değişmez. */
-export function ThemePreview({ theme, morphName }: { theme: Theme; morphName?: string | undefined }): JSX.Element {
+export function ThemePreview({ theme }: { theme: Theme }): JSX.Element {
   const { t } = useTranslation('studio')
   const id = useId()
   return (
@@ -18,11 +18,9 @@ export function ThemePreview({ theme, morphName }: { theme: Theme; morphName?: s
         {t('theme.preview')}
       </h3>
       {theme.colors === null && <p className={helpCls}>{t('theme.preview_invalid')}</p>}
-      <ViewTransition {...(morphName === undefined ? {} : { name: morphName })} share="morph" default="none">
-        <div role="img" aria-label={t('theme.preview_label')}>
-          <ThemeSample theme={theme} />
-        </div>
-      </ViewTransition>
+      <div role="img" aria-label={t('theme.preview_label')}>
+        <ThemeSample theme={theme} />
+      </div>
     </section>
   )
 }

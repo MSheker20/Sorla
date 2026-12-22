@@ -44,7 +44,8 @@
     "en": "İngilizce"
   },
   "common": {
-    "cancel": "Vazgeç"
+    "cancel": "Vazgeç",
+    "close": "Kapat"
   },
   "status": {
     "loading": "Yükleniyor…",
@@ -497,18 +498,16 @@
   },
   "theme": {
     "title": "Temalar",
-    "intro": "Tema; renkleri, yazı tipini, logoyu ve sesleri belirler. Quiz ayarlarından seçilir; seçilmezse yerleşik Sorla teması kullanılır.",
     "add": "Yeni tema",
-    "list": "Tema listesi",
-    "empty": "Henüz tema yok.",
-    "usage_one": "{{count}} quiz’de kullanılıyor",
-    "usage_other": "{{count}} quiz’de kullanılıyor",
+    "usage_zero": "Henüz kullanılmıyor",
+    "usage_one": "{{count}} yerde kullanılıyor",
+    "usage_other": "{{count}} yerde kullanılıyor",
     "new": "Yeni tema",
     "edit": "Temayı düzenle",
     "edit_short": "Düzenle",
     "edit_named": "Düzenle: {{name}}",
     "delete": "Sil",
-    "delete_confirm": "“{{name}}” teması silinecek. Bir quiz kullanıyorsa silinmez.",
+    "delete_confirm": "“{{name}}” teması silinecek. Bu işlem geri alınamaz.",
     "delete_yes": "Evet, sil",
     "deleted": "Tema silindi.",
     "saved": "Tema kaydedildi.",
@@ -539,7 +538,7 @@
     "style_apply": "Önerilen görünümü uygula",
     "style_apply_help": "Bu stilin renklerini, yazı tipini ve ses paketini forma yazar; ad, logo ve görsel değişmez.",
     "style_name": {
-      "stamp": "Damga",
+      "stamp": "Sorla",
       "minimal": "Minimal",
       "chalk": "Kara tahta",
       "cyberpunk": "Cyberpunk",
@@ -548,13 +547,13 @@
       "space": "Uzay"
     },
     "style_desc": {
-      "stamp": "Sorla’nın kendi görünümü: koyu kontur, damga gölgesi.",
-      "minimal": "Beyaz zemin, ince çizgi, kısa ve sessiz geçişler.",
-      "chalk": "Tebeşir çizgileri, el yazısı başlıklar, silgiyle geçiş.",
-      "cyberpunk": "Neon kenarlar, kesik köşeler, tarama çizgileri.",
-      "arcade": "Piksel yazı, kalın kareler, kare kare hareket.",
-      "studio": "Perde açılır, ışıklar yanar, spot doğru cevaba kayar.",
-      "space": "Kayan yıldızlar, yörüngeden oturan şıklar."
+      "stamp": "Koyu kontur, damga gölgesi. Rengini, yazısını ve sesini siz seçersiniz.",
+      "minimal": "Beyaz zemin, ince çizgi, kısa ve sessiz geçişler. Yumuşak piyano ve ahşap sesleri.",
+      "chalk": "Tebeşir çizgileri, el yazısı başlıklar, silgiyle geçiş. Sınıf sesleri.",
+      "cyberpunk": "Neon kenarlar, kesik köşeler, tarama çizgileri. Synth ve elektronik davul.",
+      "arcade": "Piksel yazı, kalın kareler, kare kare hareket. 8-bit oyun salonu sesleri.",
+      "studio": "Perde açılır, ışıklar yanar, spot doğru cevaba kayar. Sahne müziği.",
+      "space": "Kayan yıldızlar, yörüngeden oturan şıklar. Ferah synth sesleri."
     },
     "sample_option": {
       "a": "Ankara",
@@ -618,11 +617,11 @@
       "sound_question": "Ses: soru açıldı",
       "sound_start": "Ses: süre başladı",
       "sound_tick": "Ses: geri sayım tiki",
-      "sound_tick_end": "Ses: son tik",
-      "sound_lock": "Ses: süre doldu",
+      "sound_tick_end": "Ses: süre doldu",
+      "sound_lock": "Ses: cevaplar kapandı",
       "sound_answer": "Ses: cevap verildi",
       "sound_correct": "Ses: doğru",
-      "sound_wrong": "Ses: yanlış",
+      "sound_wrong": "Ses: kimse bilemedi",
       "sound_board": "Ses: puan tablosu",
       "sound_stage": "Ses: etap geçişi",
       "sound_final": "Ses: final",
@@ -638,6 +637,14 @@
     "preview_invalid": "Önizleme için altı rengi de geçerli #RRGGBB olarak girin.",
     "preview_label": "Tema önizlemesi",
     "preview_question": "Hangi şehir Türkiye'nin başkentidir?",
+    "sample_team": {
+      "1": "Kuyruklu Yıldızlar",
+      "2": "Bilge Baykuşlar",
+      "3": "Kâşifler",
+      "4": "Atomlar",
+      "5": "Şimşekler",
+      "6": "Çınarlar"
+    },
     "contrast": {
       "title": "Kontrast raporu",
       "need_valid": "Rapor için altı rengi de geçerli #RRGGBB olarak girin.",
@@ -657,25 +664,43 @@
         "k6": "K6 · Projeksiyon: zemin kroması ≤ 0,04, birincil kroması ≤ 0,20"
       }
     },
-    "templates": "Hazır şablonlar",
-    "templates_help": "Bir şablon seçin; renkleri yeni bir temaya kopyalanır, şablonun kendisi değişmez.",
-    "template_use": "Yeni tema, şablon: {{name}}",
-    "template_card": "Önizleme: {{name}}",
     "advanced": "Gelişmiş",
     "advanced_help": "Diğer renkler, kontrast raporu ve ses yuvaları.",
-    "basic": "Temel ayarlar",
-    "template": {
+    "color_name": {
       "paper": "Kâğıt",
       "ink": "Mürekkep",
-      "chalkboard": "Kara tahta",
       "notebook": "Defter",
       "sand": "Kum",
       "night": "Gece",
       "mint": "Nane",
       "brick": "Tuğla"
     },
-    "system_badge": "Hazır",
-    "system_help": "Herkes kullanabilir; düzenlenemez"
+    "duplicate_named": "Çoğalt: {{name}}",
+    "delete_named": "Sil: {{name}}",
+    "duplicated": "“{{name}}” oluşturuldu.",
+    "gallery": {
+      "mine": "Temalarım",
+      "mine_empty": "Henüz kendi temanız yok. Aşağıdaki bir temaya logonuzu ekleyin ya da Sorla temasını kendi renginize çevirin.",
+      "ready": "Hazır temalar",
+      "colors": "Sorla rengi",
+      "own_color": "kendi renginiz",
+      "open": "tanıtımı aç"
+    },
+    "promo": {
+      "customize": "Özelleştir",
+      "add_logo": "Logo ekle",
+      "color": "Renk: {{name}}",
+      "locked": "Rengi, yazısı, hareketi ve sesi değişmez. Kendi logonuzu ve kapak görselinizi ekleyebilirsiniz."
+    },
+    "stage": {
+      "group": "Sahneyi oynat",
+      "lobby": "Lobi",
+      "question": "Soru",
+      "reveal": "Cevap",
+      "final": "Final",
+      "play_loud": "Sesli oynat",
+      "stop": "Sesi durdur"
+    }
   },
   "quizzes": {
     "title": "Quizler",

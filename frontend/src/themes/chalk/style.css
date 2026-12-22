@@ -151,7 +151,8 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   /* Soru soldan sağa yazılır: zemin renginde örtü çekilir (maske yerine yalnız transform). */
-  [data-style='chalk'] .d-question::after {
+  /* Durgun önizlemede animasyon yoktur; örtü orada soruyu kapatırdı. */
+  [data-style='chalk']:not([data-still]) .d-question::after {
     content: '';
     position: absolute;
     inset: 0;

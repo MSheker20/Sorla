@@ -46,7 +46,7 @@ server {
     client_max_body_size 64k;
 
     # --- Güvenlik başlıkları (PC §9.8) ---
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; form-action 'self'" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-src 'self' https://www.youtube-nocookie.com; frame-ancestors 'none'; form-action 'self'" always;
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy no-referrer always;
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
@@ -138,7 +138,7 @@ server {
         # add_header bu blokta tanımlandığı için sunucu başlıkları yeniden yazılır.
         add_header X-Accel-Buffering no always;
         add_header Cache-Control "no-cache" always;
-        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; form-action 'self'" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-src 'self' https://www.youtube-nocookie.com; frame-ancestors 'none'; form-action 'self'" always;
         add_header X-Content-Type-Options nosniff always;
         add_header Referrer-Policy no-referrer always;
         add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
@@ -203,6 +203,18 @@ server {
 
     location /assets/ {
         try_files $uri =404;
+    }
+
+    # Tema tanıtımının sahnesi: stüdyo bu sayfayı kendi içinde çerçeveler. Yalnız BU yol çerçevelenebilir ve yalnız
+    # kendi kökenimizden; örnek veri çizer, oturum ya da form yoktur. Son öğe =404: iç yönlendirme olursa başlıklar `/` bloğundan gelir.
+    location = /theme-scene {
+        try_files /index.html =404;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-src 'self' https://www.youtube-nocookie.com; frame-ancestors 'self'; form-action 'self'" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
+        add_header Cross-Origin-Opener-Policy same-origin always;
+        add_header Cache-Control "no-cache" always;
     }
 
     # SPA: bilinmeyen yollar index.html'e düşer (no-cache).

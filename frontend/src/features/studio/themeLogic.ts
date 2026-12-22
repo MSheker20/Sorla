@@ -89,8 +89,21 @@ export function validateTheme(v: ThemeFormValues): ThemeErrors {
   return errors
 }
 
-/** Gövde: renkler küçük harfe çevrilir; özel yazı tipi dışında font varlıkları atılır (sunucu `custom` ister). */
+/** Kopyanın adı: "Ad (kopya)", doluysa "Ad (kopya) 2"…; sunucu sınırında kalır. */
+export function copyName(name: string, suffix: string, taken: readonly string[]): string {
+  for (let n = 1; ; n += 1) {
+    const tail = n === 1 ? suffix : `${suffix} ${String(n)}`
+    const next = `${Array.from(name).slice(0, MAX_THEME_NAME - runeCount(tail) - 1).join('')} ${tail}`
+    if (!taken.includes(next)) return next
+  }
+}
+
+/** Gövde: güçlü stilde yalnız ad, logo ve kapak görseli gider (görünümü sunucu yazar, PC §3.4). Sorla'da renkler küçük harfe çevrilir; özel yazı tipi dışında font varlıkları atılır (sunucu `custom` ister). */
 export function themePayload(v: ThemeFormValues): ThemeInput {
+  if (v.style !== 'stamp') {
+    const images = Object.entries(v.assets).filter(([kind]) => (IMAGE_SLOTS as readonly string[]).includes(kind))
+    return { name: v.name.trim(), style: v.style, assets: Object.fromEntries(images.map(([kind, sel]) => [kind, sel.id])) }
+  }
   const colors = parseThemeColors(v.colors)
   if (colors === null) throw new Error('theme colors invalid') // validateTheme geçmeden çağrılmaz
   const assets: Record<string, string> = {}

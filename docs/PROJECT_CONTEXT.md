@@ -1506,7 +1506,7 @@ Bellek sınırı: kova ve başarısızlık haritalarının her biri en çok 100.
 ```
 Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
   img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self';
-  object-src 'none'; base-uri 'self'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none';
+  object-src 'none'; base-uri 'self'; frame-src 'self' https://www.youtube-nocookie.com; frame-ancestors 'none';
   form-action 'self'
 Strict-Transport-Security: max-age=31536000; includeSubDomains
 X-Content-Type-Options: nosniff
@@ -1514,6 +1514,8 @@ Referrer-Policy: no-referrer
 Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
 Cross-Origin-Opener-Policy: same-origin
 ```
+
+Tek istisna: `/theme-scene` (stüdyodaki tema tanıtımının sahnesi) `frame-ancestors 'self'` taşır, yalnız kendi kökenimiz çerçeveleyebilir. Sayfa örnek veri çizer; oturum, form ve API isteği içermez. Mesajı yalnız kendi kökenindeki üst pencereden alır.
 `style-src 'unsafe-inline'` motion kütüphanesinin satır içi stil yazması ve tema renklerinin CSS değişkeni olarak satır içi atanması içindir. Harici yazı tipi/CDN yoktur; yazı tipleri self-host edilir. Tek dış çerçeve soru videosudur: yalnız display'de, `www.youtube-nocookie.com` gömmesi (betik yüklenmez, oynat/durdur `postMessage` ile); çerçeve `referrerpolicy="strict-origin-when-cross-origin"` taşır (sayfanın `no-referrer` ilkesi YouTube oynatıcısını bozar) ve `sandbox="allow-scripts allow-same-origin allow-presentation"` ile açılır. Video internet bağlantısı gerektirir.
 
 ### 9.9 Gizli bilgiler

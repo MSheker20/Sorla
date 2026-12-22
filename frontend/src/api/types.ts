@@ -1134,11 +1134,11 @@ export interface ThemeColorsInput {
   accent: string
 }
 
-/** POST ve PATCH aynı tam gövdeyi kullanır (`colors` altı anahtar, `assets` tam küme). */
+/** POST ve PATCH aynı gövdeyi kullanır (`colors` altı anahtar, `assets` tam küme). Güçlü stilde renk ve yazı tipi gönderilmez. */
 export interface ThemeInput {
   name: string
-  colors: ThemeColorsInput
-  font_family: string
+  colors?: ThemeColorsInput
+  font_family?: string
   style: string
   assets: Record<string, Uuid>
 }

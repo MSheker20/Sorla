@@ -88,8 +88,7 @@ test('stüdyo: kart başlığı düzenleyiciye büyür, menü yerinde kalır', a
   await page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Themes' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Themes' })).toBeVisible()
   await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0) // önceki geçiş bitsin
-  await page.getByRole('button', { name: /^New theme from template/ }).first().click()
-  await expect.poll(async () => has((await shots()).at(-1), /group\(theme-/)).toBe(true)
+  await page.getByRole('button', { name: 'New theme' }).click()
   await expect(page.getByLabel(/^Theme name/)).toBeFocused()
 })
 
