@@ -49,7 +49,7 @@ var soundPacks = []soundPack{
 		Text: "#eef2fa", Primary: "#8db3ff", OnPrimary: "#0f1420", Accent: "#ffb86b"}},
 	{dir: "kalem", name: "Sorla Kalem", colors: services.ThemeColors{Background: "#f4f8fc", Surface: "#e4edf7",
 		Text: "#14202e", Primary: "#1f5fae", OnPrimary: "#f4f8fc", Accent: "#b4400a"}},
-	// Stil temaları (DESIGN §4.1a): stilin kendi ses paketi + stilin önerilen görünümü (frontend themeStyles.ts ile aynı).
+	// Stil temaları (DESIGN §4.1a): stilin kendi ses paketi + stilin görünümü; tek kaynak burasıdır.
 	{dir: "minimal", name: "Sorla Minimal", style: "minimal", font: "system_ui", colors: services.ThemeColors{Background: "#ffffff",
 		Surface: "#f3f4f6", Text: "#16181d", Primary: "#2f4fb5", OnPrimary: "#ffffff", Accent: "#2f4fb5"}},
 	{dir: "chalk", name: "Sorla Kara Tahta", style: "chalk", font: "nunito", colors: services.ThemeColors{Background: "#131c18",
