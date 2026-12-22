@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -10,15 +11,34 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// StageNames etap adlarıdır (sırayla); adı boş etapta quiz başlığı durur.
+type StageNames []models.LocalizedText
+
+// Scan jsonb_agg sonucunu okur.
+func (n *StageNames) Scan(src any) error {
+	var b []byte
+	switch v := src.(type) {
+	case []byte:
+		b = v
+	case string:
+		b = []byte(v)
+	default:
+		return fmt.Errorf("stage names scan: unsupported type %T", src)
+	}
+	return json.Unmarshal(b, n)
+}
+
 type CompetitionRow struct {
 	models.Competition `gorm:"embedded"`
 	StageCount         int
+	StageNames         StageNames `gorm:"type:jsonb"`
 	OpenGameID         *uuid.UUID
 	LastPlayedAt       *time.Time
 }
 
 const competitionSelect = `competitions.*,
  (SELECT count(*) FROM competition_stages WHERE competition_id = competitions.id) AS stage_count,
+ (SELECT coalesce(jsonb_agg(coalesce(s.title, q.title) ORDER BY s.position), '[]') FROM competition_stages s JOIN quizzes q ON q.id = s.quiz_id WHERE s.competition_id = competitions.id) AS stage_names,
  (SELECT id FROM games WHERE competition_id = competitions.id AND status = 'open') AS open_game_id,
  (SELECT max(started_at) FROM games WHERE competition_id = competitions.id) AS last_played_at`
 

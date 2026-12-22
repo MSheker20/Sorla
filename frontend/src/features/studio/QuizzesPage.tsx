@@ -1,5 +1,5 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { useEffect, useState, ViewTransition, type CSSProperties, type JSX, type MouseEvent } from 'react'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { useEffect, useState, type CSSProperties, type JSX, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 
@@ -14,37 +14,31 @@ import { isTypingTarget } from '@/lib/keyboard'
 import { openTab, useContextMenu } from './menuContext'
 import { errorText } from './errorText'
 import { formatRelative } from './formatDate'
+import { LibraryCard, OpenDot, SearchField } from './LibraryCard'
 import { PageTitle } from './PageTitle'
 import { PlayActions } from './PlayActions'
 import { QuestionScene, ThemeDot } from './QuestionScene'
 import { RestoreButton } from './RestoreButton'
-import { listQuizzes, listThemes, QUIZ_PAGE_SIZE, studioKeys } from './studioApi'
+import { listQuizzes, QUIZ_PAGE_SIZE, studioKeys } from './studioApi'
 import { resolveText } from './studioLogic'
-import { themeLook } from './themeCatalog'
-import { btnIcon, btnPrimary, btnSecondary } from './ui'
+import { useThemeLook } from './useThemeLook'
+import { btnPrimary, btnSecondary, libraryGrid } from './ui'
 
 /** Kapak: yüklenen görsel; yoksa ilk soru kendi temasıyla çizilir. */
 function QuizCover({ item }: { item: QuizListItem }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
-  const themes = useQuery({ queryKey: studioKeys.themes(), queryFn: listThemes, retry: false })
+  const first = item.first_question
+  const look = useThemeLook(first?.theme_id ?? item.theme_id)
   const cover = safeAssetUrl(item.cover_url)
   if (cover !== null) return <img src={cover} alt="" className="aspect-video w-full rounded-[inherit] object-cover" loading="lazy" />
-  const first = item.first_question
-  const look = themeLook(i18n, themes.data?.find((th) => th.id === (first?.theme_id ?? item.theme_id)))
   const text = (v: LocalizedText): string => plainText(resolveText(v, [i18n.language, 'tr', 'en']))
   return <QuestionScene colors={look.colors} style={look.style} text={first === null ? t('question.empty_title') : text(first.text)} options={first?.options.map(text) ?? []} />
-}
-
-function useQuizLook(item: QuizListItem): ReturnType<typeof themeLook> {
-  const { i18n } = useTranslation('studio')
-  const themes = useQuery({ queryKey: studioKeys.themes(), queryFn: listThemes, retry: false })
-  return themeLook(i18n, themes.data?.find((th) => th.id === item.theme_id))
 }
 
 function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const title = resolveText(item.title, [i18n.language, 'tr', 'en']) || t('quizzes.untitled')
-  const look = useQuizLook(item)
+  const look = useThemeLook(item.theme_id)
   const when = item.last_played_at === null ? null : formatRelative(i18n.language, item.last_played_at)
   const played = when !== null ? t('quizzes.played', { when }) : t('quizzes.never_played')
   const count = t('quizzes.questions', { count: item.question_count })
@@ -55,7 +49,7 @@ function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
     void navigate(to)
   }
   const menu = (e: MouseEvent): void => {
-    const card = e.currentTarget.closest('[data-quiz-card]')
+    const card = e.currentTarget.closest('[data-library-card]')
     openMenu(
       e,
       title,
@@ -83,39 +77,17 @@ function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
     )
   }
   return (
-    <li
-      data-quiz-card
-      onContextMenu={menu}
-      // Yükselme `top` ile: `translate` içindeki sabit konumlu pencereyi karta hapseder.
-      className="group relative flex flex-col rounded-2 border-(length:--bw-2) border-edge card-fade p-2 top-0 transition-[top] duration-(--dur-fast) hover:-top-0.5"
-      style={{ '--tint': look.tint } as CSSProperties}
-    >
-      <div className="rounded-1">
-        <QuizCover item={item} />
-      </div>
-      <div className="relative h-0">
-        <PlayActions quizId={item.id} openGameId={item.open_game_id} name={title} look="round" />
-      </div>
-      <div className="flex items-start gap-1 pt-6.5 pl-2">
-        <div className="min-w-0 flex-1">
-          <ViewTransition name={`quiz-${item.id}`} share="morph-title" default="none">
-            <h2 className="line-clamp-2 leading-snug font-bold">
-              {/* Bağlantı bütün kartı kaplar; Oyna ve ⋯ üstünde kalır. */}
-              <Link to={base} className="after:absolute after:inset-0 after:rounded-[inherit]">
-                {title}
-              </Link>
-            </h2>
-          </ViewTransition>
-          <p className="text-sm text-ink-muted">
-            {count} · {played}
-          </p>
-        </div>
-        <button type="button" className={`${btnIcon} relative -mt-2 shrink-0 border-transparent`} aria-label={t('quizzes.more', { title })} aria-haspopup="menu" onClick={menu}>
-          <Icon name="dots" />
-        </button>
-      </div>
-      <p className="mt-auto flex items-center gap-1.5 px-2 pt-3 pb-1 text-sm text-ink-muted">
-        {item.open_game_id !== null ? (
+    <LibraryCard
+      title={title}
+      to={base}
+      tint={look.tint}
+      cover={<QuizCover item={item} />}
+      play={<PlayActions quizId={item.id} openGameId={item.open_game_id} name={title} look="round" />}
+      detail={`${count} · ${played}`}
+      morph={`quiz-${item.id}`}
+      onMenu={menu}
+      footer={
+        item.open_game_id !== null ? (
           <>
             <OpenDot />
             {t('quizzes.open_game')}
@@ -127,20 +99,18 @@ function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
             <ThemeDot colors={look.colors} />
             {item.theme_count > 1 ? t('quizzes.more_themes', { name: look.name, count: item.theme_count - 1 }) : look.name}
           </>
-        )}
-      </p>
-    </li>
+        )
+      }
+    />
   )
 }
-
-const OpenDot = (): JSX.Element => <span aria-hidden="true" className="size-2.25 shrink-0 rounded-full bg-ok" />
 
 /** Üstteki "Açık oyun" şeridi: en son başlatılan oyuna tek dokunuşla dönülür. */
 function ResumeStrip({ resume }: { resume: NonNullable<QuizPage['resume']> }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const { quiz } = resume
   const title = resolveText(quiz.title, [i18n.language, 'tr', 'en']) || t('quizzes.untitled')
-  const look = useQuizLook(quiz)
+  const look = useThemeLook(quiz.theme_id)
   return (
     <section
       aria-label={t('resume.label')}
@@ -189,7 +159,7 @@ export default function QuizzesPage(): JSX.Element {
         e.preventDefault()
         void navigate('/studio/quizzes/new')
       } else if (e.code === 'KeyP' && !e.shiftKey && e.target instanceof HTMLElement) {
-        e.target.closest('[data-quiz-card]')?.querySelector<HTMLButtonElement>('button[data-play]')?.click()
+        e.target.closest('[data-library-card]')?.querySelector<HTMLButtonElement>('button[data-play]')?.click()
       }
     }
     document.addEventListener('keydown', onKey)
@@ -228,24 +198,7 @@ export default function QuizzesPage(): JSX.Element {
         <div className="flex-1 basis-28">
           <PageTitle>{t('quizzes.title')}</PageTitle>
         </div>
-        <div className="relative w-full max-w-85 flex-1 basis-60 max-sm:order-last max-sm:max-w-none max-sm:basis-full">
-          <label htmlFor="quiz-search" className="sr-only">
-            {t('quizzes.search')}
-          </label>
-          <Icon name="search" className="pointer-events-none absolute top-3 left-4 size-5 text-ink-muted" />
-          <input
-            id="quiz-search"
-            type="search"
-            aria-keyshortcuts="/"
-            placeholder={t('quizzes.search')}
-            className="min-h-11 w-full rounded-pill bg-paper-2 pr-4 pl-11 text-md placeholder:text-ink-muted"
-            value={input}
-            autoComplete="off"
-            onChange={(e) => {
-              setInput(e.target.value)
-            }}
-          />
-        </div>
+        <SearchField id="quiz-search" label={t('quizzes.search')} value={input} shortcut="/" onChange={setInput} />
         <RestoreButton />
         <Link to="/studio/quizzes/new" className={`${btnPrimary} max-sm:px-3`} aria-keyshortcuts="N">
           <Icon name="plus" className="size-4.5" />
@@ -284,7 +237,7 @@ export default function QuizzesPage(): JSX.Element {
         </div>
       )}
       {items.length > 0 && (
-        <ul aria-label={t('quizzes.title')} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15.625rem),1fr))] gap-4.5">
+        <ul aria-label={t('quizzes.title')} className={libraryGrid}>
           {items.map((item) => (
             <QuizCard key={item.id} item={item} />
           ))}

@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router'
 
 import { ApiError, isApiError } from '@/api/client'
 import type { StudioTheme } from '@/api/types'
+import { Icon } from '@/components/Icon'
 
 import { ConfirmInline } from './ConfirmInline'
 import { errorText } from './errorText'
@@ -71,6 +72,7 @@ export default function ThemesPage(): JSX.Element {
       <div className="flex flex-wrap items-center gap-3">
         <PageTitle>{t('theme.title')}</PageTitle>
         <Link to="/studio/themes/new" className={`${btnPrimary} ml-auto`}>
+          <Icon name="plus" className="size-4.5" />
           {t('theme.add')}
         </Link>
       </div>

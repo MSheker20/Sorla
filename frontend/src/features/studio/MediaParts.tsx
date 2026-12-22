@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
 import type { MediaAsset, MediaKind } from '@/api/types'
+import { Icon } from '@/components/Icon'
 import { safeAssetUrl } from '@/lib/theme'
 
 import { CropDialog } from './CropDialog'
@@ -31,11 +32,11 @@ export function MediaPreview({ asset }: { asset: MediaAsset }): JSX.Element {
 }
 
 /** Denetimli ses oynatıcı. Yalnız stüdyo önizlemesidir; host/play ses çalmaz. */
-export function AudioPlayer({ url, label }: { url: string; label: string }): JSX.Element {
+export function AudioPlayer({ url, label, className = 'min-w-48 max-w-72' }: { url: string; label: string; className?: string }): JSX.Element {
   const safe = safeAssetUrl(url)
   const { t } = useTranslation('studio')
   if (safe === null) return <span className={helpCls}>{t('media.no_preview')}</span>
-  return <audio controls preload="none" src={safe} aria-label={t('media.listen', { name: label })} className="h-10 w-full min-w-48 max-w-72" />
+  return <audio controls preload="none" src={safe} aria-label={t('media.listen', { name: label })} className={`h-10 w-full ${className}`} />
 }
 
 interface UploaderProps {
@@ -117,9 +118,7 @@ export function MediaUploader({ only, onUploaded }: UploaderProps): JSX.Element 
           choose(e.dataTransfer.files[0])
         }}
       >
-        <label htmlFor={`${uid}-file`} className={labelCls}>
-          {t('media.file')}
-        </label>
+        {/* Tarayıcının kendi düğmesi cihazın dilindedir; görünen düğme etikettir. */}
         <input
           ref={inputRef}
           id={`${uid}-file`}
@@ -127,11 +126,18 @@ export function MediaUploader({ only, onUploaded }: UploaderProps): JSX.Element 
           accept={ACCEPT[only ?? '']}
           disabled={upload.isPending}
           aria-describedby={`${uid}-limits`}
-          className="text-sm"
+          className="peer sr-only"
           onChange={(e) => {
             choose(e.target.files?.[0])
           }}
         />
+        <label
+          htmlFor={`${uid}-file`}
+          className={`${btnSecondary} w-fit cursor-pointer peer-focus-visible:[outline:var(--bw-2)_solid_var(--c-focus)] peer-focus-visible:outline-offset-3 peer-disabled:opacity-50`}
+        >
+          <Icon name="file-import" className="size-4.5" />
+          {t('media.choose_file')}
+        </label>
         <p id={`${uid}-limits`} className={helpCls}>
           {t('media.drop_hint')} {limits}
         </p>

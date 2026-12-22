@@ -1,12 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 
 import { competitionKeys, createCompetition, toCompetitionPayload } from './competitionApi'
+import { PageHeader } from './PageHeader'
 import { QuizForm } from './QuizForm'
 import { emptyFormValues } from './studioLogic'
-import { linkCls } from './ui'
 
 /** Rota: /studio/competitions/new */
 export default function CompetitionCreatePage(): JSX.Element {
@@ -15,12 +15,7 @@ export default function CompetitionCreatePage(): JSX.Element {
   const queryClient = useQueryClient()
   return (
     <div className="flex max-w-2xl flex-col gap-5">
-      <p>
-        <Link to="/studio/competitions" className={linkCls}>
-          {t('competitions.back')}
-        </Link>
-      </p>
-      <h1 className="text-2xl font-extrabold">{t('competitions.create')}</h1>
+      <PageHeader title={t('competitions.create')} back="/studio/competitions" backLabel={t('competitions.back')} />
       <QuizForm
         initial={emptyFormValues(i18n.language)}
         collapseExtras

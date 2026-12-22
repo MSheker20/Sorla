@@ -1,6 +1,7 @@
 import { useId, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Icon } from '@/components/Icon'
 import type { Locale } from '@/api/types'
 
 import { MAX_ENTRIES, MAX_ENTRY, MIN_ENTRIES, bracketInfo, filledEntries, moveId, moveTo, newEntry, type EntryValues, type Errors, type QuestionFormValues } from './contentLogic'
@@ -126,7 +127,7 @@ export function VersusFields({ values, lang, defaultLocale, errors, onChange }: 
                     reorder(moveId(keys, e.key, -1))
                   }}
                 >
-                  <span aria-hidden="true">↑</span>
+                  <Icon name="arrow-up" />
                 </button>
                 <button
                   type="button"
@@ -137,7 +138,7 @@ export function VersusFields({ values, lang, defaultLocale, errors, onChange }: 
                     reorder(moveId(keys, e.key, 1))
                   }}
                 >
-                  <span aria-hidden="true">↓</span>
+                  <Icon name="arrow-down" />
                 </button>
                 <button
                   type="button"
@@ -148,7 +149,7 @@ export function VersusFields({ values, lang, defaultLocale, errors, onChange }: 
                     onChange({ entries: entries.filter((x) => x.key !== e.key) })
                   }}
                 >
-                  <span aria-hidden="true">✕</span>
+                  <Icon name="x" />
                 </button>
               </div>
               {code !== undefined && (

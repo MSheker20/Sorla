@@ -6,12 +6,10 @@ import { isApiError } from '@/api/client'
 import { Icon } from '@/components/Icon'
 
 import { errorText } from './errorText'
+import { RoundPlay } from './LibraryCard'
 import { PlayDialog } from './PlayDialog'
 import { handOffToHost } from './studioApi'
 import { btnPrimary, errorCls } from './ui'
-
-const ROUND =
-  'absolute right-3 z-10 inline-flex h-13 -translate-y-1/2 items-center overflow-hidden rounded-pill font-bold shadow-[0_0_0_4px_var(--c-paper),0_8px_20px_#00000040] transition-[scale] duration-(--dur-fast) hover:scale-105 active:scale-95'
 
 interface PlayActionsProps {
   quizId: string
@@ -21,7 +19,7 @@ interface PlayActionsProps {
   shortcut?: boolean
   /** Erişilebilir ad için quiz adı (kart listesinde birden çok düğme vardır). */
   name?: string
-  /** `round`: kart kapağının köşesindeki yuvarlak düğme; yazısı üzerine gelince (dokunmatikte hep) açılır. */
+  /** `round`: kart kapağının köşesindeki yuvarlak düğme (`RoundPlay`). */
   look?: 'button' | 'round'
   resumeLabel?: string
 }
@@ -65,37 +63,28 @@ export function PlayActions({ quizId, openGameId, shortcut = false, name, look =
   }
 
   const label = openGameId === null ? t('play.open') : (resumeLabel ?? t('play.resume'))
-  const icon = openGameId === null ? 'player-play' : 'player-track-next'
+  const act = (): void => {
+    if (openGameId !== null) void resume(openGameId)
+    else setOpen(true)
+  }
   return (
     <>
-      <button
-        type="button"
-        data-play
-        className={look === 'button' ? btnPrimary : `${ROUND} ${openGameId === null ? 'bg-accent text-on-accent' : 'bg-ink text-paper'}`}
-        disabled={pending}
-        {...(shortcut ? { 'aria-keyshortcuts': 'Alt+P' } : {})}
-        {...(name !== undefined ? { 'aria-label': `${label}: ${name}` } : {})}
-        onClick={() => {
-          if (openGameId !== null) void resume(openGameId)
-          else setOpen(true)
-        }}
-      >
-        {look === 'button' ? (
-          <>
-            <Icon name={icon} className="size-4.5" />
-            {label}
-          </>
-        ) : (
-          <>
-            <span className="grid w-13 place-items-center">
-              <Icon name={icon} className="size-6" />
-            </span>
-            <span className="max-w-0 whitespace-nowrap opacity-0 transition-[max-width,opacity,padding] duration-(--dur-base) group-hover:max-w-24 group-hover:pr-5 group-hover:opacity-100 in-focus-visible:max-w-24 in-focus-visible:pr-5 in-focus-visible:opacity-100 [@media(hover:none)]:max-w-24 [@media(hover:none)]:pr-5 [@media(hover:none)]:opacity-100">
-              {label}
-            </span>
-          </>
-        )}
-      </button>
+      {look === 'round' ? (
+        <RoundPlay openGameId={openGameId} label={label} name={name ?? ''} disabled={pending} onClick={act} />
+      ) : (
+        <button
+          type="button"
+          data-play
+          className={btnPrimary}
+          disabled={pending}
+          {...(shortcut ? { 'aria-keyshortcuts': 'Alt+P' } : {})}
+          {...(name !== undefined ? { 'aria-label': `${label}: ${name}` } : {})}
+          onClick={act}
+        >
+          <Icon name={openGameId === null ? 'player-play' : 'player-track-next'} className="size-4.5" />
+          {label}
+        </button>
+      )}
       {error !== null && (
         <p role="alert" className={errorCls}>
           {errorText(i18n, error)}

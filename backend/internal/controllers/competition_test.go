@@ -55,7 +55,7 @@ func TestCompetitionStages(t *testing.T) {
 	id := s.ok("POST", "/competitions", quizBody(nil), 201)["id"].(string)
 	path := "/competitions/" + id + "/stages"
 	put := func(stages []obj) []any { return listData(t, s.do("PUT", path, obj{"stages": stages})) }
-	rows := put([]obj{{"quiz_id": a, "question_count": 1, "advance_count": 2, "carry_points": true}, {"quiz_id": b}, {"quiz_id": a, "carry_points": true}})
+	rows := put([]obj{{"quiz_id": a, "title": obj{"tr": "Ön eleme"}, "question_count": 1, "advance_count": 2, "carry_points": true}, {"quiz_id": b}, {"quiz_id": a, "carry_points": true}})
 	require.Len(t, rows, 3)
 	assert.Equal(t, []string{a, b, a}, ids(rows, "quiz_id"))
 	assert.Equal(t, true, rows[0].(obj)["carry_points"])
@@ -63,6 +63,13 @@ func TestCompetitionStages(t *testing.T) {
 	assert.EqualValues(t, 2, rows[2].(obj)["position"])
 	assert.Equal(t, "fixed", rows[2].(obj)["scoring_rule"])
 	assert.Nil(t, rows[2].(obj)["question_count"])
+	// Kart kapağı: etap adları sırayla, adı boş olanda quiz başlığı.
+	card := s.ok("GET", "/competitions?limit=1", nil, 200)["items"].([]any)[0].(obj)
+	require.Equal(t, id, card["id"])
+	names := card["stage_names"].([]any)
+	require.Len(t, names, 3)
+	assert.Equal(t, obj{"tr": "Ön eleme"}, names[0])
+	assert.Equal(t, s.ok("GET", "/quizzes/"+b, nil, 200)["title"], names[1])
 	for _, tc := range []struct {
 		name   string
 		stages []obj

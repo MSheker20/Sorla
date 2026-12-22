@@ -1162,7 +1162,7 @@ Yarışma uçları quiz uçlarının desenini izler (sahiplik, imleçli liste, `
 
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
-| GET | `/competitions` | admin | `?q=&limit=&cursor=` → `{items, next_cursor}` | — |
+| GET | `/competitions` | admin | `?q=&limit=&cursor=` → `{items, next_cursor}`; öğe: `{id, title, cover_url, theme_id, stage_names, stage_count, last_played_at, open_game_id, updated_at}` (`stage_names` sırayla; adı boş etapta quiz başlığı) | — |
 | POST | `/competitions` | admin | `{title, description?, content_locales, default_locale, answer_mode?, players_enabled?, theme_id?, cover_asset_id?, tiebreak_quiz_id?}` → competition, 201 | 400 `validation_failed`, `missing_default_locale`, `unsupported_locale`, `asset_kind_mismatch` |
 | GET / PATCH | `/competitions/:id` | admin | → competition / kısmi güncelleme | 404, 400 |
 | DELETE | `/competitions/:id` | admin | `{confirm_title}` → `{}` | 409 `game_open`, 400 `confirmation_mismatch` |

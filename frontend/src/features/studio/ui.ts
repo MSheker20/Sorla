@@ -11,5 +11,7 @@ export const labelCls = 'text-sm font-bold'
 export const helpCls = 'text-sm text-ink-muted'
 export const errorCls = 'text-sm font-semibold text-bad'
 export const panelCls = 'rounded-2 border-(length:--bw-2) border-edge card-fade p-5'
-export const headingCls = 'text-sm font-bold uppercase tracking-wide text-ink-muted'
+export const headingCls = 'text-md font-bold'
+/** Quiz ve yarışma kartlarının ızgarası. */
+export const libraryGrid = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,15.625rem),1fr))] gap-4.5'
 export const linkCls = 'font-semibold text-accent underline underline-offset-4 rounded-1'

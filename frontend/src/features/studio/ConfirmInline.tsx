@@ -64,7 +64,7 @@ export function ConfirmInline({
       <button
         ref={triggerRef}
         type="button"
-        className={icon === undefined ? triggerCls : `${btnIcon} text-bad!`}
+        className={icon === undefined ? triggerCls : `${btnIcon} ${variant === 'danger' ? 'text-bad!' : ''}`}
         aria-label={ariaLabel ?? (icon === undefined ? undefined : label)}
         title={icon === undefined ? undefined : label}
         disabled={disabled || pending}

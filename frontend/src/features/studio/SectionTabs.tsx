@@ -1,7 +1,7 @@
 import { useId, type JSX, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 
-import { btnPrimary, btnSecondary } from './ui'
+import { btnSecondary } from './ui'
 
 export interface SectionTab {
   id: string
@@ -44,7 +44,7 @@ export function SectionTabs({ tabs, label }: { tabs: readonly SectionTab[]; labe
             aria-selected={tab.id === current}
             aria-controls={`${uid}-panel`}
             tabIndex={tab.id === current ? 0 : -1}
-            className={`${tab.id === current ? btnPrimary : btnSecondary} max-sm:px-3`}
+            className={`${btnSecondary} ${tab.id === current ? 'border-transparent! bg-ink! text-paper!' : ''} max-sm:px-3`}
             onClick={() => {
               select(tab.id)
             }}

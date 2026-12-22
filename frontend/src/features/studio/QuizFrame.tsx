@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
-import { useState, ViewTransition, type JSX, type ReactNode } from 'react'
+import { useState, type JSX, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, useLocation, useParams } from 'react-router'
 
@@ -8,6 +8,7 @@ import type { LocalizedText, Quiz, QuizPage } from '@/api/types'
 import { Icon } from '@/components/Icon'
 
 import { errorText } from './errorText'
+import { PageHeader } from './PageHeader'
 import { PlayActions } from './PlayActions'
 import { getQuiz, listQuestions, studioKeys } from './studioApi'
 import { quizMinutes, resolveText } from './studioLogic'
@@ -40,25 +41,24 @@ export function QuizFrame({ children, editor = false }: { children: (quiz: Quiz,
     const back = t(atEditor ? 'quizzes.back' : 'quiz.back')
     const list = questions.data
     return (
-      <div className="flex flex-wrap items-center gap-3 max-sm:gap-2">
-        <Link to={atEditor ? '/studio/quizzes' : base} className={btnIcon} aria-label={back} title={back}>
-          <Icon name="arrow-left" />
-        </Link>
-        <div className="min-w-0 flex-1 basis-48">
-          <ViewTransition name={`quiz-${quizId}`} share="morph-title" default="none">
-            <h1 className="truncate text-xl font-extrabold" title={title}>
-              {title}
-            </h1>
-          </ViewTransition>
-          {editor && (
-            <p className={helpCls}>
-              {list !== undefined && t(list.length === 0 ? 'quiz.summary_empty' : 'quiz.summary', { count: list.length, minutes: quizMinutes(list) })}
-              <span ref={setStatus} />
-            </p>
-          )}
-        </div>
+      <PageHeader
+        title={title}
+        back={atEditor ? '/studio/quizzes' : base}
+        backLabel={back}
+        morph={`quiz-${quizId}`}
+        {...(editor
+          ? {
+              sub: (
+                <>
+                  {list !== undefined && t(list.length === 0 ? 'quiz.summary_empty' : 'quiz.summary', { count: list.length, minutes: quizMinutes(list) })}
+                  <span ref={setStatus} />
+                </>
+              ),
+            }
+          : {})}
+      >
         {actions}
-      </div>
+      </PageHeader>
     )
   }
 
