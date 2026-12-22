@@ -350,7 +350,10 @@ Yumuşak gölge yok. Sert ofset ("baskı kayması"):
 | `--ease-out` | `cubic-bezier(0.2, 0.8, 0.2, 1)` | giriş, genel |
 | `--ease-in-out` | `cubic-bezier(0.6, 0, 0.2, 1)` | konum değişimi |
 | `--ease-thud` | `cubic-bezier(0.5, 0, 0.15, 1)` | damga (hızlı iner, oturur) |
+| `--ease-spring` | `spring(1, 100, 15)` → derlemede `linear()` (%2,7 aşma); bilmeyen tarayıcıda `cubic-bezier(0.34, 1.45, 0.64, 1)` | hafif aşan yay: doğru şık, şık dağıtma, puan tablosu |
 | `--ease-linear` | `linear` | yalnız süre halkası |
+
+Yay eğrisini `vite.config.ts` içindeki eklenti `spring-easing` paketiyle derlemede üretir; tarayıcıya kütüphane inmez. JS animasyonları (WAAPI) eğriyi aynı tokendan okur.
 
 Hız sınırı: aynı anda en çok 3 öğe hareket eder; bölüm 6.
 
@@ -461,6 +464,8 @@ Kayıt verisi değişmez: galeri ve "birkaç ayar" yalnız arayüz katmanıdır,
 | Boşluk, ızgara, güvenli alan | taşma güvencesi |
 | Odak halkası rengi ve kalınlığı | erişilebilirlik |
 | Yerleşim ve bileşen yapısı | frontend sözleşmesi |
+
+**Tema stili muafiyeti (karar 2026-12-22, "Görünüm sürümü"):** yeni tema stilleri bölüm 6 ve 11'deki **görsel yasaklardan** (gradyan, parıltı, doku, yumuşak gölge, konfeti vb.) ve yukarıdaki "yarıçap, gölge, kontur" ile "hareket" sabitlerinden muaftır. Muafiyet yalnız o temanın stilinde geçerlidir; Sorla'nın kendi görünümü (yerleşik tema, stüdyo, host, giriş sayfası) aynı kalır. **Erişilebilirlik ve sistem kuralları hiçbir temada gevşemez:** kontrast (4.3), odak, renk dışı işaret, projeksiyonda en küçük punto, azaltılmış hareket, saniyede en çok 3 parlaklık değişimi, cevap sızıntısı yasağı.
 
 ### 4.2 Veri modeli ve token eşlemesi
 
@@ -1013,7 +1018,7 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 | Soru geçişi töreni | şerit (60vw, `translateX`) 0–650 ms süpürür; kart yerinde durur, görünen kenarı şeridin ortasına kilitli silinerek açılır (maske kabı şeritle kayar, içi ters kayar; yalnız transform, içerik kaymaz). Numara damgası 650 ms (+ `--c-accent` halka 920 ms). İkinci şerit 2000–2650 ms aynı yolla kartı siler, soru açılır. Kart ekranı örtene dek sahne önceki ekranı çizer | 2700 ms, `--ease-in-out` |
 | Soru bloğu | yukarıdan iner (`translateY(-16px → 0)` + opaklık), tören varsa sonunda | 420 ms, `--ease-out` |
 | Şık dağıtma | alttan `translateY(160%) rotate(±4.5°)` → yerine, opaklık ilk %25'te; 320 ms + şık başına 90 ms kademe | 620 ms, `--ease-spring` |
-| Süre halkası | `stroke-dashoffset`, sunucu deadline'ından hesaplanan değer, `requestAnimationFrame` ile | `linear`, sürekli |
+| Süre halkası | `stroke-dashoffset`, tek WAAPI animasyonu; başlangıcı sunucunun kalan süresinden hesaplanır ve her yeni durumda yeniden kurulur | `linear`, sürekli |
 | Son 5 sn nabız | sayı `scale 1.12 → 1`; halka içe doğru atar `scale 0.92 → 1` ve içe sönen dalga bırakır `scale 1 → 0.6` (halka kabın kenarında; dışa büyüme kırpılır) | 160 / 260 / 560 ms, saniyede 1 |
 | Süre doldu (kilit) | halka tok vurur `scale 0.85 → 1 → 0.97 → 1`; şıklar 40 ms arayla `translateY(0.375rem)` oturur ve öyle kalır | 380 / 360 ms, `--ease-thud` |
 | Puan tablosu sıra değişimi | FLIP, yalnız `transform`; scoreboard girişinde önceki sıradan başlar (giriş + 450 ms). Yükselen satır yolda `translateY(-0.3rem) scale(1.03)` ile kalkar, hafif aşar | 820 ms, `--ease-spring` |
@@ -1027,7 +1032,7 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 | Odak | halka belirir (animasyonsuz görünür, geçiş yok) | 0 |
 | Toast | yukarı 8 px + opaklık | 220 ms |
 
-**Animasyonlanmayanlar:** sayfa arka planı, logo, metin içeriği, soru metni, şık metni (yalnız kapsayıcı), liste kaydırması, form alanları, hata iletileri (anında belirir), display'de bekleme. Gradyan/parıltı/blur/parallax hiçbir yerde yok.
+**Animasyonlanmayanlar:** sayfa arka planı, logo, metin içeriği, soru metni, şık metni (yalnız kapsayıcı), liste kaydırması, form alanları, hata iletileri (anında belirir), display'de bekleme. Gradyan/parıltı/blur/parallax hiçbir yerde yok (tema stilleri hariç, bölüm 4.1).
 
 **Kurallar:** yalnız `transform`, `opacity` (ve halka için `stroke-dashoffset`) animasyonlanır (düzen kaydırmaz). Aynı anda en çok 3 hareketli öğe grubu; istisna: soru geçişi töreni, cevap açılışı ve puan tablosu (yukarıdaki tablo; P-M1 `docs/prototypes/motion-options.html`, P-M2 `docs/prototypes/motion-question-flow.html`). Halka dalgası ve sarsıntı yalnız bu tabloda adı geçen anlarda kullanılır; başka yere eklenmez. Hiçbir şey saniyede 3'ten fazla parlaklık değiştirmez (WCAG 2.3.1). Ağır ekran (display) 60 fps hedefler; 20 pul kayması 16 ms bütçesinde (yalnız transform).
 
@@ -1039,6 +1044,24 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 - Puan tablosu sıralaması anında yeniden dizilir, fark çipi gösterilir; sayaç akmaz, lider damgası ve halka yoktur.
 - Cevap açılışı: yanlış şıklar ve doğru şık doğrudan son hallerinde (düşmüş/kalkık) çizilir; halka ve sarsıntı yoktur.
 - Soru geçişi töreni oynamaz; şıklar dağıtılmaz, anında yerindedir. Son 5 sn nabzı ve kilit vuruşu yoktur; kilitte şıklar doğrudan oturmuş halde çizilir.
+- Sayfa geçişleri ve telefondaki adım girişleri oynamaz.
+
+**Hafif mod (`<html data-motion="lite">`):** bellek ≤ 2 GB ise ya da sayfa yüklendikten sonraki 90 karenin ortancası 22 ms'yi aşarsa kendiliğinden açılır (`lib/liteMotion.ts`); ayarı yoktur. Display'de halka dalgalarını ve sarsıntıyı kapatır, kademeli düşüş/oturuşu tek harekete indirir. Azaltılmış hareketin yerine geçmez.
+
+### 6.1 Sayfa geçişleri
+
+Bütün sitede React `<ViewTransition>` ile çalışır; tarayıcı desteklemiyorsa sayfa anında değişir.
+
+| Olay | Hareket | Süre / eğri |
+|---|---|---|
+| İleri gidiş | eski sayfa solar, yenisi sağdan 24 px kayarak gelir | 220 ms, `--ease-out` |
+| Uygulama içi geri bağlantısı (üst adrese) | aynısı, soldan | 220 ms, `--ease-out` |
+| Tarayıcının geri/ileri tuşu | animasyonsuz; React kaydırma konumu ve form değerleri korunsun diye geçişi atlar | 0 |
+| Stüdyo içi | menü yerinde kalır, yalnız içerik geçiş yapar | 220 ms |
+| Quiz kartı → quiz, tema şablonu → düzenleyici | kart başlığı sayfa başlığına, şablon kartı önizlemeye büyür | 220 ms, `--ease-out` |
+| Telefonda adımlar (ad girişi, bekleme, soru, sonuç) | yeni adım sağdan 24 px kayar; aynı soru içinde oynamaz | 220 ms, `--ease-out` |
+
+Kurallar: gidilen sayfanın paketi 300 ms'de gelmezse yükleme ekranı çıkar ve sayfa hareketsiz açılır; yönlendirme ikinci geçiş üretmez; geçiş sürerken sayfa tıklanabilir.
 
 ---
 
@@ -1249,6 +1272,8 @@ Frontend'in `src/components` altında kuracağı bileşenler. Hepsi yalnızca to
 ---
 
 ## 11. Kaçınılacaklar
+
+> Tema stilleri buradaki görsel yasaklardan muaftır; "Erişilebilirlik ve içerik" ile "Sistem" hataları her temada geçerlidir (bölüm 4.1).
 
 **TV yarışması klişeleri:** lacivert-altın palet; altın/parlak sarı vurgu; altıgen şıklar; spot ışığı ve ışın huzmeleri; bokeh/parıltı/lens flare; dramatik "gerilim" müziği ve "tan-tan" jingle'ları; yaklaşan kamera/üç boyutlu dönen sahne; yıldız patlaması; konfeti ve havai fişek.
 

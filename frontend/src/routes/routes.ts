@@ -3,6 +3,7 @@ import type { RouteObject } from 'react-router'
 
 import { PageLoading } from '@/components/PageLoading'
 import { RouteError } from '@/components/RouteError'
+import { RootLayout } from '@/routes/RootLayout'
 import { studioRoute } from '@/features/studio/studioRoutes'
 import { loadNamespaces, type LazyNamespace } from '@/i18n'
 
@@ -24,6 +25,7 @@ function withNamespaces(
 export const routes: RouteObject[] = [
   {
     path: '/',
+    Component: RootLayout,
     HydrateFallback: PageLoading,
     ErrorBoundary: RouteError,
     children: [

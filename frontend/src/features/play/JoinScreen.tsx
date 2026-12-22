@@ -164,7 +164,7 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
 
   const monoInput = step === 'entry'
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[37.5rem] flex-col justify-center gap-5 bg-paper px-4 py-6 text-ink">
+    <main className="mx-auto flex min-h-dvh w-full max-w-[37.5rem] flex-col justify-center overflow-x-clip gap-5 bg-paper px-4 py-6 text-ink">
       <h1 className="text-2xl font-extrabold">{t('play:title')}</h1>
       {revoked && (
         <div role="status" className="border-warn bg-paper-2 p-3" style={{ borderWidth: 'var(--bw-2)' }}>
@@ -172,7 +172,7 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
           <p>{t('play:revoked.body')}</p>
         </div>
       )}
-      <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate>
+      <form onSubmit={onSubmit} className={`flex flex-col gap-3 ${step === 'name' ? 'page-step' : ''}`} noValidate>
         <label htmlFor="play-input" className="text-lg font-bold">
           {heading}
         </label>

@@ -398,6 +398,18 @@
   }
 }
 
+/* Hafif mod (lib/liteMotion): süs dalgaları ve sarsıntı kapanır, kademeli oturuş/düşüş tek harekete iner. */
+[data-motion='lite'] .d-pulse-wave,
+[data-motion='lite'] :is(.d-rise, .d-intro-num, .d-lead-badge)::after {
+  display: none;
+}
+[data-motion='lite'] .d-shake {
+  animation: none;
+}
+[data-motion='lite'] :is(.d-fall, .d-settle) {
+  animation-delay: 0ms !important; /* kademe satır içinde yazılır */
+}
+
 /* Yanlış şık: 45° çapraz çizgi deseni; desen + simge tek başına yeter */
 .d-hatch {
   background-image: repeating-linear-gradient(

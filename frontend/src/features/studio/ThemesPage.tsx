@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState, type JSX } from 'react'
+import { startTransition, useRef, useState, ViewTransition, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
@@ -86,6 +86,7 @@ export default function ThemesPage(): JSX.Element {
                   name: studioText(i18n, `theme.template.${editing.template.id}`),
                   colors: { ...editing.template.colors },
                 },
+                morphName: `theme-${editing.template.id}`,
               })}
           onDone={closeEditor}
           onCancel={closeEditor}
@@ -106,14 +107,19 @@ export default function ThemesPage(): JSX.Element {
               const name = studioText(i18n, `theme.template.${tpl.id}`)
               return (
                 <li key={tpl.id} className={`${panelCls} flex flex-col gap-3`}>
-                  <TemplatePreview colors={tpl.colors} label={t('theme.template_card', { name })} />
+                  <ViewTransition name={`theme-${tpl.id}`} share="morph" default="none">
+                    <TemplatePreview colors={tpl.colors} label={t('theme.template_card', { name })} />
+                  </ViewTransition>
                   <p className="font-semibold">{name}</p>
                   <button
                     type="button"
                     className={btnSecondary}
                     aria-label={t('theme.template_use', { name })}
                     onClick={() => {
-                      setEditing({ kind: 'new', template: tpl })
+                      // Geçiş olarak açılır: şablon kartı düzenleyicinin önizlemesine büyür.
+                      startTransition(() => {
+                        setEditing({ kind: 'new', template: tpl })
+                      })
                     }}
                   >
                     {t('theme.add')}

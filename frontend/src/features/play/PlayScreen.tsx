@@ -95,6 +95,8 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
   const voteOnly = isVoteOnly(state)
   const card = status === 'finished' && !voteOnly ? playCard(tc, currentLanguage(i18n), state) : null
 
+  const stepKey = status !== null && QUESTION_STATUSES.has(status) ? `q:${state.question?.sq_id ?? ''}` : status
+
   let body: JSX.Element
   if (session === null || status === null) {
     body = (
@@ -226,7 +228,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
         </header>
       </div>
       <main
-        className="flex flex-1 flex-col gap-4 px-4"
+        className="flex flex-1 flex-col gap-4 overflow-x-clip px-4"
         style={{ paddingBottom: '1.5rem' }}
       >
         <h1 className="sr-only">{t('title')}</h1>
@@ -235,7 +237,10 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
             {t('stage.name', { name: state.stage.name.text })}
           </p>
         )}
-        {body}
+        {/* Anahtar aynı soruda sabittir: durum değişince QuestionPanel (gönderilen cevap) sökülmez. */}
+        <div key={stepKey} className="page-step flex flex-1 flex-col gap-4">
+          {body}
+        </div>
       </main>
       {/* Dil seçici şıklardan sonra gelir: odak ve okuma sırasında şıklar önce (play'de ana iş cevaptır). */}
       <footer className="flex justify-center px-4" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>

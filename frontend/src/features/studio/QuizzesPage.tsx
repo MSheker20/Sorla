@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { useEffect, useState, type JSX } from 'react'
+import { useEffect, useState, ViewTransition, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 
@@ -58,11 +58,13 @@ function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
         {cover !== null ? <img src={cover} alt="" className="size-full object-cover" loading="lazy" /> : <span aria-hidden="true">{Array.from(title)[0] ?? '?'}</span>}
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <h2 className="line-clamp-2 text-lg font-bold">
-          <Link to={base} className="hover:underline">
-            {title}
-          </Link>
-        </h2>
+        <ViewTransition name={`quiz-${item.id}`} share="morph-title" default="none">
+          <h2 className="line-clamp-2 text-lg font-bold">
+            <Link to={base} className="hover:underline">
+              {title}
+            </Link>
+          </h2>
+        </ViewTransition>
         <p className="text-sm text-ink-muted">
           {t('quizzes.questions', { count: item.question_count })}
         </p>

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useId, useMemo, useRef, useState, type JSX, type SyntheticEvent } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState, type JSX, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
@@ -45,12 +45,14 @@ interface ThemeEditorProps {
   theme?: StudioTheme
   /** Yeni tema için başlangıç değerleri (şablon kopyası); yoksa Kâğıt varsayılanı. */
   initial?: ThemeFormValues
+  /** Şablon kartıyla paylaşılan geçiş adı: kart önizlemeye büyür. */
+  morphName?: string
   onDone: (saved: StudioTheme) => void
   onCancel: () => void
 }
 
 /** Tema düzenleyici (DESIGN §4): ad, altı renk, yazı tipi, logo ve ses yuvaları, canlı önizleme, kontrast raporu. */
-export function ThemeEditor({ theme, initial, onDone, onCancel }: ThemeEditorProps): JSX.Element {
+export function ThemeEditor({ theme, initial, morphName, onDone, onCancel }: ThemeEditorProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const uid = useId()
   const qc = useQueryClient()
@@ -62,7 +64,8 @@ export function ThemeEditor({ theme, initial, onDone, onCancel }: ThemeEditorPro
   const submitting = useRef(false)
   // Düzenleyici sayfanın üstünde açılır: alttaki bir karttan açılınca odakla birlikte görünür alana gelir.
   const nameRef = useRef<HTMLInputElement>(null)
-  useEffect(() => {
+  // Layout effect: kaydırma, geçişin yeni konumu ölçülmeden önce olur.
+  useLayoutEffect(() => {
     nameRef.current?.focus()
   }, [])
   const { dirty } = useDirty(values)
@@ -166,7 +169,7 @@ export function ThemeEditor({ theme, initial, onDone, onCancel }: ThemeEditorPro
           error={fieldErr('color.primary')}
           onChange={setPrimary}
         />
-        <ThemePreview theme={preview} />
+        <ThemePreview theme={preview} morphName={morphName} />
       </div>
 
       <fieldset className="flex flex-col gap-3">

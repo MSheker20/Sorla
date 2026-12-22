@@ -160,7 +160,6 @@ interface RowProps {
 function Row({ team, podium, tied, moved, lang, cutAbove, outcome, reduced, inTie, countFrom, lead, compact }: RowProps): JSX.Element {
   const { t } = useTranslation('display')
   const delta = team.question_delta
-  const total = useCountUp(team.total, countFrom)
   return (
     <div
       data-flip={team.id}
@@ -206,7 +205,7 @@ function Row({ team, podium, tied, moved, lang, cutAbove, outcome, reduced, inTi
         </span>
       )}
       <span className={`min-w-[8rem] shrink-0 text-right font-mono ${compact ? 'text-[2.5rem]' : 'text-d-score'} leading-none font-semibold tabular-nums`}>
-        {formatNumber(total, lang)}
+        <CountUp to={team.total} from={countFrom} lang={lang} />
       </span>
     </div>
   )
@@ -216,9 +215,9 @@ const COUNT_MS = 700
 
 /**
  * Puan sayacı: ilk çizimde `from` verildiyse toplam ondan akar (ease-out kübik), sıra hareketiyle aynı anda.
- * Yalnız girişte oynar; sonra gelen değişiklikler (ör. düzeltme) doğrudan yazılır.
+ * Ayrı bileşendir: her karede satır değil yalnız sayı yeniden çizilir. Yalnız girişte oynar; sonra gelen değişiklikler (ör. düzeltme) doğrudan yazılır.
  */
-function useCountUp(to: number, from: number | null): number {
+function CountUp({ to, from, lang }: { to: number; from: number | null; lang: string }): string {
   const [entry] = useState(() => (from !== null && from !== to ? { from, to } : null))
   const [value, setValue] = useState<number | null>(entry?.from ?? null)
   useEffect(() => {
@@ -235,5 +234,5 @@ function useCountUp(to: number, from: number | null): number {
       cancelAnimationFrame(frame)
     }
   }, [entry])
-  return value ?? to
+  return formatNumber(value ?? to, lang)
 }

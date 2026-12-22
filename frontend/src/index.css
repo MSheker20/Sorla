@@ -319,7 +319,7 @@
     --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
     --ease-in-out: cubic-bezier(0.6, 0, 0.2, 1);
     --ease-thud: cubic-bezier(0.5, 0, 0.15, 1);
-    --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1); /* hafif aşan yay: cevap açılışı, puan tablosu (DESIGN §6) */
+    --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1); /* linear() bilmeyen tarayıcı için; asıl yay aşağıda */
     --ease-linear: linear;
 
     /* Katman ve kırılım (DESIGN §3.7) */
@@ -331,6 +331,13 @@
     --bp-play: 480px;
     --bp-host: 1024px;
     --bp-studio: 1280px;
+  }
+
+  /* Hafif aşan yay: şık dağıtma, puan tablosu (DESIGN §6). Derlemede linear() eğrisi olur (vite.config.ts). */
+  @supports (animation-timing-function: linear(0, 1)) {
+    :root {
+      --ease-spring: spring(1, 100, 15);
+    }
   }
 
   /* Grup i: <el data-g data-g-parity="even|odd" style="--g-h: …"> */
@@ -507,5 +514,66 @@
     outline: var(--bw-2) solid var(--c-focus);
     outline-offset: 3px;
     box-shadow: 0 0 0 calc(var(--bw-2) + 3px + 2px) var(--c-paper);
+  }
+}
+
+/*
+ * Sayfa geçişi (DESIGN §6.1). Sınıfları React <ViewTransition> verir; yönü lib/pageTransition `data-nav` ile yazar.
+ * `data-nav` yokken (ilk açılış) ya da "none" iken (geç gelen paket) yeni sayfa hareketsiz görünür.
+ */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--page-shift, 24px));
+  }
+}
+@keyframes page-out {
+  from {
+    opacity: 1;
+  }
+}
+:root[data-nav='back'] {
+  --page-shift: -24px;
+}
+::view-transition {
+  pointer-events: none; /* geçiş sürerken de tıklanabilir */
+}
+::view-transition-old(root),
+::view-transition-old(.page) {
+  animation: none;
+  opacity: 0;
+}
+::view-transition-new(root),
+::view-transition-new(.page) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root:is([data-nav='forward'], [data-nav='back'])::view-transition-old(.page) {
+  animation: page-out var(--dur-base) var(--ease-out);
+}
+:root:is([data-nav='forward'], [data-nav='back'])::view-transition-new(.page) {
+  animation: page-in var(--dur-base) var(--ease-out);
+}
+::view-transition-group(.morph),
+::view-transition-group(.morph-title) {
+  animation-duration: var(--dur-base);
+  animation-timing-function: var(--ease-out);
+}
+/* Başlık kutuları farklı genişliktedir; yazı genişliğe gerilmez, yüksekliğe göre ölçeklenir. */
+::view-transition-old(.morph-title),
+::view-transition-new(.morph-title) {
+  width: auto;
+  height: 100%;
+}
+/* Telefonda adımlar aynı sayfada durum olarak değişir; tek öğelik CSS girişi yeter. */
+.page-step {
+  animation: page-in var(--dur-base) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  .page-step {
+    animation: none !important;
   }
 }

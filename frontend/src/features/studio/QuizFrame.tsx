@@ -1,10 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
-import type { JSX, ReactNode } from 'react'
+import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
+import { ViewTransition, type JSX, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, useParams } from 'react-router'
 
 import { isApiError } from '@/api/client'
-import type { Quiz } from '@/api/types'
+import type { LocalizedText, Quiz, QuizPage } from '@/api/types'
 
 import { errorText } from './errorText'
 import { PlayActions } from './PlayActions'
@@ -21,11 +21,38 @@ export function QuizFrame({ children, wide = false }: { children: (quiz: Quiz) =
   const { quizId = '' } = useParams()
   const query = useQuery({ queryKey: studioKeys.quiz(quizId), queryFn: () => getQuiz(quizId), retry: false })
 
+  const listed = useQueryClient()
+    .getQueriesData<InfiniteData<QuizPage>>({ queryKey: studioKeys.quizLists() })
+    .flatMap(([, data]) => data?.pages ?? [])
+    .flatMap((page) => page.items)
+    .find((item) => item.id === quizId)
+
+  // Listeden gelindiyse başlık önbellekte vardır: quiz yüklenirken de çizilir, karttaki başlık buraya büyür.
+  const header = (text: LocalizedText, locale: string, actions: ReactNode): JSX.Element => {
+    const title = resolveText(text, [i18n.language, locale]) || t('quizzes.untitled')
+    return (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b-(length:--bw-2) border-ink pb-3">
+        <Link to="/studio/quizzes" className={`${linkCls} shrink-0 no-underline`}>
+          {t('quizzes.back')}
+        </Link>
+        <ViewTransition name={`quiz-${quizId}`} share="morph-title" default="none">
+          <h1 className="min-w-0 flex-1 basis-48 truncate text-2xl font-extrabold" title={title}>
+            {title}
+          </h1>
+        </ViewTransition>
+        {actions}
+      </div>
+    )
+  }
+
   if (query.isPending) {
     return (
-      <p role="status" className="text-ink-muted">
-        {t('status.loading')}
-      </p>
+      <div className={`flex flex-col gap-4 ${wide ? '' : 'max-w-4xl'}`}>
+        {listed !== undefined && header(listed.title, 'tr', null)}
+        <p role="status" className="text-ink-muted">
+          {t('status.loading')}
+        </p>
+      </div>
     )
   }
   if (query.isError) {
@@ -51,19 +78,10 @@ export function QuizFrame({ children, wide = false }: { children: (quiz: Quiz) =
   }
 
   const q = query.data
-  const title = resolveText(q.title, [i18n.language, q.default_locale]) || t('quizzes.untitled')
   const base = `/studio/quizzes/${q.id}`
   return (
     <div className={`flex flex-col gap-4 ${wide ? '' : 'max-w-4xl'}`}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b-(length:--bw-2) border-ink pb-3">
-        <Link to="/studio/quizzes" className={`${linkCls} shrink-0 no-underline`}>
-          {t('quizzes.back')}
-        </Link>
-        <h1 className="min-w-0 flex-1 basis-48 truncate text-2xl font-extrabold" title={title}>
-          {title}
-        </h1>
-        <PlayActions quizId={q.id} openGameId={q.open_game_id} shortcut />
-      </div>
+      {header(q.title, q.default_locale, <PlayActions quizId={q.id} openGameId={q.open_game_id} shortcut />)}
       <nav aria-label={t('quiz.nav')} className="flex flex-wrap gap-1">
         <NavLink to={base} end className={TAB}>
           {t('quiz.tab.editor')}

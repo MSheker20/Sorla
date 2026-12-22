@@ -6,6 +6,13 @@
 
 ---
 
+## 2026-12-22 — Görünüm sürümü, 1. PR: akıcı hareket ve sayfa geçişleri
+
+**Yapılanlar:** bütün sitede sayfa geçişleri (`RootLayout`, `StudioShell`, `lib/pageTransition`), quiz başlığı ve tema şablonu paylaşılan geçişi, telefonda adım girişleri; yay eğrisi derlemede `spring-easing` ile `linear()` olur; süre halkası tek WAAPI animasyonu, puan sayacı ayrı bileşen, soru görseli perde arkasında çözülür; hafif mod (`lib/liteMotion`). `/studio` yönlendirmesi loader'a taşındı.
+**Kararlar:** yeni tema stilleri görsel yasaklardan muaf, erişilebilirlik kuralları değil (DESIGN §4.1). Tarayıcının geri tuşu animasyonsuzdur (React popstate'te geçişi atlar). Hafif modun ayarı yoktur, kendiliğinden açılır.
+**Doğrulama:** Vitest, e2e. Kare hızı, headless Chromium, 4× yavaş işlemci: display 3840×2160 ve 20 grupta her aşama 59–60 fps (main de aynı, yani ölçülebilir fark yok); telefon boyutunda geçişler 57–60 fps. chrome-devtools MCP penceresi arka planda 15 fps'e kısıldığı için sonuçları kullanılmadı.
+**Açık konular:** gerçek projeksiyon ve gerçek eski telefonda denenmedi.
+
 ## 2026-12-19 — "O mu bu mu": etap sonucunda şampiyon
 
 **Yapılanlar:** yalnız oylamadan oluşan oyunda `stage_results` ekranı 0 puanlı tablo yerine şampiyonu gösterir; display `champion` alanını son etabın `stage_results`'ında da alır. Telefonda sıra yerine "Ekrana bakın" yazar, 0 puanlı sıra ekran okuyucuya da okunmaz.
