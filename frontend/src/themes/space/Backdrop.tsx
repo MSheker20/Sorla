@@ -15,7 +15,7 @@ export default function SpaceBackdrop({ still }: BackdropProps): JSX.Element {
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(90% 60% at 80% 127%, color-mix(in oklab, var(--c-accent) 38%, var(--c-paper)) 58%, var(--c-accent) 59.5%, color-mix(in oklab, var(--c-accent) 26%, transparent) 60.5%, transparent 85%)',
+            'radial-gradient(90% 60% at 80% 133%, color-mix(in oklab, var(--c-accent) 38%, var(--c-paper)) 58%, var(--c-accent) 59.5%, color-mix(in oklab, var(--c-accent) 26%, transparent) 60.5%, transparent 85%)',
         }}
       />
     </>
