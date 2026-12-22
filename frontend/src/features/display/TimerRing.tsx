@@ -133,7 +133,7 @@ export function TimerRing({ status, sqId, remainingMs, timeLimitMs = null, recei
       </svg>
       <div aria-hidden="true" className="absolute inset-0 flex flex-col items-center justify-center">
         {paused && (
-          <svg viewBox="0 0 24 24" className="mb-1 size-[3rem]" focusable="false">
+          <svg viewBox="0 0 24 24" className="absolute top-[2.25rem] size-[3rem]" focusable="false">
             <rect x="6" y="4" width="4" height="16" fill="currentColor" />
             <rect x="14" y="4" width="4" height="16" fill="currentColor" />
           </svg>

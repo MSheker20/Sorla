@@ -28,7 +28,7 @@
   },
   "state": {
     "ready": "Hazır",
-    "paused": "Duraklatıldı",
+    "paused": "Durdu",
     "closing": "Son 5",
     "time_up": "Süre doldu",
     "locked": "Kilitlendi",

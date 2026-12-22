@@ -6,6 +6,11 @@
 
 ---
 
+## 2026-12-22 — Ekranda soru ve şıkların yeniden boyutlanması
+
+**Neden oluyordu:** "HAZIR / SON 5 / SÜRE DOLDU" yazıları halkanın altında yer kaplıyor, geniş damga soru kutusunu daraltıyordu; `FitToHeight` da sahneyi her durumda baştan ölçekliyordu (0,90–1 arası). Kilit simgesi, grup adları, cevap şeridi ve "Sunucu bağlantısı bekleniyor" çipi aynı etkiyi yapıyordu.
+**Yapılanlar:** yazılar halkaya biner; değişen öğelerin yeri baştan ayrılır; bağlantı çipi alt kenar payında durur. Pasajlı soruda dördüncü şık 1080p'de taşıyordu: soru bir basamak küçüldü, cevap şeridi halkanın yanına alındı. Ekran metni "Duraklatıldı" → "Durdu" (halkaya sığsın diye).
+
 ## 2026-12-22 — Görünüm sürümü, 6. PR: TV stüdyosu ve Uzay
 
 **Yapılanlar:** son iki stil paketi, iki hazır tema, şık şekli ve renkleri. Süre halkasına `d-timer` ve son 3 saniyede `data-last` eklendi (Uzay'ın roketi).

@@ -237,16 +237,19 @@ function MatchView({ state, question, versus, match, status, receivedAt }: Match
             )
           ) : (
             <>
-              <div className="size-[14rem] shrink-0">
+              <div className="relative size-[14rem] shrink-0">
                 <div className="origin-top-left scale-[0.7]">
                   <TimerRing status={status} sqId={match.id} remainingMs={remaining} timeLimitMs={timeLimitOf(state)} receivedAt={receivedAt} />
                 </div>
+                {/* Yer kaplamaz: yazı çıkınca halka yerinden oynamaz. */}
+                {chip !== null && (
+                  <div className="absolute top-full left-1/2 mt-5 w-[17rem] -translate-x-1/2">
+                    <span className="d-chip" data-tone={status === 'locked' ? undefined : 'warn'}>
+                      {chip}
+                    </span>
+                  </div>
+                )}
               </div>
-              {chip !== null && (
-                <span className="d-chip" data-tone={status === 'locked' ? undefined : 'warn'}>
-                  {chip}
-                </span>
-              )}
             </>
           )}
           {!revealed && <span className="text-[5rem] leading-none font-extrabold">{t('versus.or')}</span>}

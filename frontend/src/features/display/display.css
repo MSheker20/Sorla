@@ -448,7 +448,7 @@
   stroke-dasharray: 1;
 }
 
-/* Mono çip (HAZIR, DURAKLATILDI, SON 5 …) */
+/* Mono çip (HAZIR, DURDU, SON 5 …) */
 .d-chip {
   display: inline-flex;
   align-items: center;

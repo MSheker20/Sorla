@@ -111,20 +111,21 @@ export function OfflineBanner(): JSX.Element {
   )
 }
 
-/** `host_connected: false`: içeriği örtmeyen küçük gösterge; süre ve durum değişmez. */
+/** `host_connected: false`: içeriği örtmeyen küçük gösterge; süre ve durum değişmez. Alt kenar payında durur, yer kaplamaz: çıkınca sahne küçülmez. */
 export function HostWaitingChip(): JSX.Element {
   const { t } = useTranslation('display')
   return (
     <div
       role="status"
-      className="d-chip self-center"
-      data-tone="warn"
+      className="absolute inset-x-0 bottom-0 flex h-(--safe-y) items-center justify-center"
     >
-      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[2rem]" focusable="false">
-        <rect x="6" y="4" width="4" height="16" fill="currentColor" />
-        <rect x="14" y="4" width="4" height="16" fill="currentColor" />
-      </svg>
-      {t('host_waiting')}
+      <span className="d-chip h-[3.125rem] py-0!" data-tone="warn">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[2rem]" focusable="false">
+          <rect x="6" y="4" width="4" height="16" fill="currentColor" />
+          <rect x="14" y="4" width="4" height="16" fill="currentColor" />
+        </svg>
+        {t('host_waiting')}
+      </span>
     </div>
   )
 }

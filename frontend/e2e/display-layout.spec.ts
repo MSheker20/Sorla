@@ -142,3 +142,50 @@ test('display lobisi: hazır gruplar + çok etap ekrana sığar (BACKLOG P2 2026
     await ctx.close()
   }
 })
+
+test('display sorusu: süre başlarken, biterken ve cevap açılırken soru ve şıklar yeniden boyutlanmaz', async ({ browser, request }) => {
+  const headers = bearer(await adminToken(request))
+  const image = await uploadImage(request, `${uniq()}.png`, png(800, 450))
+  const long = 'Which of these planets is known for its rings and its many moons, is less dense than water and is the sixth planet from the Sun? Think carefully before you answer this one.'
+  const layouts = [
+    { name: 'kısa', data: {} },
+    { name: 'uzun', data: { text: { en: long } } },
+    { name: 'görsel yanda', data: { image_asset_id: image, image_layout: 'side' } },
+    { name: 'görsel altta', data: { image_asset_id: image, image_layout: 'below' } },
+    { name: 'pasaj', data: { passage: { en: long } } },
+  ]
+  const quizId = await createQuiz(request, `Stable ${uniq()}`)
+  for (const { data } of layouts) {
+    const options = ['Mars', 'Venus', 'Earth', 'Saturn'].map((en, i) => ({ text: { en }, is_correct: i === 3 }))
+    const res = await request.post(`${API}/quizzes/${quizId}/questions`, { headers, data: { text: { en: 'Which planet is the largest one?' }, options, ...data } })
+    expect((await readEnvelope(res)).body.success).toBe(true)
+  }
+  const competitionId = await createCompetition(request, quizId, { title: `Stable ${uniq()}` })
+  const teams = await createTeams(request, competitionId, ['Stable A', 'Stable B'])
+  const game = await openGame(request, { competitionId, teamIds: teams.map((team) => team.id) })
+  const ticket = await readEnvelope<{ display_url: string }>(await request.post(`${API}/host/display-tickets`, { headers: bearer(game.hostToken), data: {} }))
+  const ctx = await newScreen(browser, { viewport: { width: 1920, height: 1080 } })
+  const display = await ctx.newPage()
+  try {
+    await display.goto(ticket.body.data?.display_url ?? '')
+    await expect(display.getByTestId('qr-card')).toBeVisible()
+    for (const { name } of layouts) {
+      let first = ''
+      for (const [action, status] of [['show_question', 'question_shown'], ['start_timer', 'answering'], ['pause', 'paused'], ['resume', 'answering'], ['close', 'locked'], ['reveal', 'revealed']] as const) {
+        await hostAct(request, game.hostToken, action)
+        await expect(display.locator(`.d-enter[data-status="${status}"]`)).toBeVisible()
+        // Ekrandaki boy = yerleşim boyu × sahne ölçeği; hareketlerin (düşme, kalkma) dönüşümü sayılmaz.
+        const size = await display.evaluate(() => {
+          const stage = document.querySelector<HTMLElement>('.d-enter[data-status]')?.parentElement
+          const boxes = [...document.querySelectorAll<HTMLElement>('.d-question, [data-option-id]')].map((el) => [el.offsetWidth, el.offsetHeight].join('x'))
+          return [stage?.style.transform ?? '', ...boxes].join(' ')
+        })
+        if (first === '') first = size
+        expect(size, `${name}: ${status}`).toBe(first)
+        await expect(display.locator('[data-clipped="true"]'), `${name}: ${status} kırpılmaz`).toHaveCount(0)
+      }
+    }
+  } finally {
+    await ctx.close()
+  }
+})

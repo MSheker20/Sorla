@@ -546,7 +546,7 @@ Sunucu durumları `PROJECT_CONTEXT.md` §4.1'dedir ve tek kaynaktır. Tablo her 
 | `lobby` | etap girişi + lobi (QR kartı, açık girişte PIN; katılan pullar) | grup bağlantı durumları (açık girişte "Çıkar"), "İlk soruyu göster" | "Soru bekleniyor" | 5.1.1 |
 | `question_shown` | soru + şıklar, halka dolu, "HAZIR" | önizleme (perdeli doğru şık), "Süreyi başlat" | "Ekrana bakın" + şık düğmeleri (yalnız harf/renk/şekil) devre dışı, "Süre başlamadı" | 5.1.2 |
 | `answering` | halka azalır; `remaining_ms ≤ 5000` = **görünüm `closing`** | sayaç, canlı cevap listesi | şık düğmeleri etkin | 5.1.2, 5.1.3 |
-| `paused` | halka donar, "DURAKLATILDI" | "Sürdür" | şık düğmeleri devre dışı, "Duraklatıldı" | 5.1.3 |
+| `paused` | halka donar, "DURDU" | "Sürdür" | şık düğmeleri devre dışı, "Duraklatıldı" | 5.1.3 |
 | `locked` | "SÜRE DOLDU / KİLİTLENDİ" | "Cevabı aç (basılı tut)" | kilitli, kendi cevabın işaretli | 5.1.4 |
 | `revealed` | doğru/yanlış damgaları, seçen gruplar | puan olayları, düzeltme | sonuç şeridi (+puan) | 5.1.5 |
 | `scoreboard` | puan tablosu | "Sonraki soru" / "Etabı bitir" | sıran ve puanın | 5.1.6 |
@@ -639,7 +639,8 @@ Alanlar (1920×1080):
 - **Şıklar:** 2×2 ızgara, her biri 840×200; etiket = `--r-2` köşeli, `--bw-3` konturlu ve pul gölgeli şerit (doğru şık da gölgeli; yanlış/kilitli şık gölgesiz); sol 200 px harf pulu: şık kimliğinin rengi ve şekli + harf (A–D, en çok F; `--d-option`, mono 600; bölüm 3.1.5; play düğmeleriyle birebir aynı kimlik), sağ metin alanı. Şık sayısı 2 → tek sütun iki satır; 3 → 2+1 (üçüncüsü tam genişlik), 4 → 2×2; 5–6 → 2×3.
 - **Cevap ilerlemesi şeridi:** alt, 20 yuvaya kadar; grup başına tek yuva (pul küçültülmüş 3 rem), cevap veren grubun pulu yuvaya oturur. **Hangi şıkkı seçtiği gösterilmez.** Yuva sayısı > 12 ise iki satır. Sağ üstte aynı bilgi sayı olarak ("14 / 20 yanıt").
 - Soru metni/şık yazı tipi sığmazsa kademeli küçülme (bölüm 8.6) ve studio uyarısı vardır; gösterim sırasında yatay veya dikey taşma olmaz.
-- `question_shown`: halka dolu, `ink` rengi; üstte "HAZIR" damga çipi (mono 2.5 rem); cevap ilerlemesi şeridi boş (cevap kabul edilmiyor). `answering`: halka `--c-accent` ile azalır (sunucu `deadline_at` / `remaining_ms` değerinden hesaplanan kalan oran, `linear`); `add_time` süreyi uzatınca halka yeni orana animasyonsuz sıçrar (ilke 9). Sorunun sesi (varsa) display'de `question_shown`'a girişte bir kez çalar (bölüm 7).
+- **Sahne sabit kalır:** `question_shown`'dan `revealed`'a kadar soru, şık ve halka boyu değişmez. Durum yazıları halkaya biner, kilit simgesi/sayı, grup adları ve cevap şeridi için yer baştan ayrılır; yer kaplayan yeni öğe eklenirse sahne yeniden ölçeklenir (`e2e/display-layout.spec.ts` korur). Pasajlı soruda cevap şeridi halkanın yanındadır.
+- `question_shown`: halka dolu, `ink` rengi; halkanın alt kenarına binen "HAZIR" damga çipi (mono 2.5 rem); cevap ilerlemesi şeridi boş (cevap kabul edilmiyor). `answering`: halka `--c-accent` ile azalır (sunucu `deadline_at` / `remaining_ms` değerinden hesaplanan kalan oran, `linear`); `add_time` süreyi uzatınca halka yeni orana animasyonsuz sıçrar (ilke 9). Sorunun sesi (varsa) display'de `question_shown`'a girişte bir kez çalar (bölüm 7).
 
 Soru girişi (P-M2 prototipi, `docs/prototypes/motion-question-flow.html`): yeni soru `question_shown` ile gelince **soru geçişi töreni** oynar. Turuncu şerit önceki ekranı süpürür, arkasından numara kartı gelir: okul logosu (yoksa Sorla), "SORU", dev soru numarası damgalanır, halka yayılır. Kart kısa bir süre durur, ikinci şerit kartı götürüp soruyu açar (toplam 2.7 s). Ardından şıklar alttan kart gibi dağıtılır. Tören yalnız soru değişiminde oynar; sayfa yenileme/yeniden bağlanmada ve `prefers-reduced-motion`'da yoktur (soru anında çizilir). Süre `question_shown`'da başlamadığı için tören host akışını bekletmez. Ekran okuyucu duyurusu gecikmez; soru sesi kart ekranı örttüğünde (0.7 s) başlar.
 
@@ -655,7 +656,7 @@ Soru girişi (P-M2 prototipi, `docs/prototypes/motion-question-flow.html`): yeni
 **Duraklatıldı (`paused`):**
 
 - Soru ve şık bloğu değişmez; halka **donar** (azalmaz), rengi `--c-ink-muted` olur ve ortasında sayacın yerine sabit kalan süre ile iki dikey çubuk (duraklat simgesi) görünür. Tik işareti ve tik sesi yoktur; `closing` içinde duraklatılırsa `warn` rengi korunur ama ses çalmaz.
-- Üstte "DURAKLATILDI" çipi (mono 2.5 rem, `--c-warn` kenarlık). Çip **eğik değildir**: eğim yalnız damga öğelerindedir. Halka + simge + metin: renkten bağımsız.
+- Halkanın alt kenarına binen "DURDU" çipi (mono 2.5 rem, `--c-warn` kenarlık). Çip **eğik değildir**: eğim yalnız damga öğelerindedir. Halka + simge + metin: renkten bağımsız.
 - Şıklar normal görünür, "kilitli" izlenimi verilmez (kilit simgesi yok); cevap ilerlemesi şeridi olduğu gibi kalır (yalnız `host` cevap yazabilir, PC §4.1).
 - `resume` ile halka dondurulduğu orandan sıçramasız sürer.
 
@@ -669,7 +670,7 @@ Soru girişi (P-M2 prototipi, `docs/prototypes/motion-question-flow.html`): yeni
 │  ──── ▣▣▣▣▣▣▣▣▣▣▣▣▣▣▣▣▣▣▣▢ ───  19 / 20 yanıt                            │
 ```
 
-- "SÜRE DOLDU" damgası (host `close` ile erken kilitlediyse, yani kilitlenirken `remaining_ms > 0` ise "KİLİTLENDİ") 112 px'lik yazı, 4° eğik, 280 ms oturur. **Eğim yalnız damga öğelerinde kullanılır (−4°)**, başka hiçbir yerde.
+- "SÜRE DOLDU" damgası (host `close` ile erken kilitlediyse, yani kilitlenirken `remaining_ms > 0` ise "KİLİTLENDİ") 2.5 rem mono yazı, halkanın üstüne basılır, 4° eğik, 280 ms oturur. **Eğim yalnız damga öğelerinde kullanılır (−4°)**, başka hiçbir yerde.
 - Şıklar tıklanamaz görünür: kilit simgesi harf pulunun yanında; hover/odak yok (display etkileşimsiz).
 - Boş (cevapsız) gruplar için yuva kesikli kalır; adı yazılmaz (grup adı listesi gerekmez, çünkü host panelinde var).
 
@@ -776,7 +777,7 @@ Sıralama hesaplanmış, etap henüz kesinleşmemiştir.
 #### 5.1.9 Hata, bağlantı ve iptal (`aborted`)
 
 - **Bağlantı koptu (display'in kendi akışı):** son durum **solarak** (opaklık 0.55) kalır, tepede tam genişlik bant: `--c-warn` zemin, mono 3 rem, "BAĞLANTI KOPTU · YENİDEN DENENİYOR" + sayaç ("deneme 3"). Bant yükseklikten 7 rem yer kaplar, içerik altına itilmez (katman); `offline` sesi bir kez çalar. Doğru cevap hiçbir koşulda bu katmanda gösterilmez. Bağlantı gelince sunucudan tam durum çekilir (olaylar yalnız `changed` taşır), bant 220 ms'de kapanır.
-- **Host bağlantısı yok (`host_connected: false`):** PC'ye göre host akışı 0'a düştükten 15 sn sonra alan `false` olur. Display küçük, içeriği örtmeyen bir gösterge çizer: alt orta, sayfa akışında (içerik onun için kısalır, üstüne binmez), `surface` zeminli çip, `--c-warn` kenarlık, mono 2.5 rem, "Sunucu bağlantısı bekleniyor" + duraklat benzeri bekleme simgesi (dönen animasyon yok). Ses yok. Süre ve durum **değişmez** (süre sunucuda işler); alan `true` olunca gösterge anında kalkar. Bu, display'in kendi bağlantı kopmasından ayrı bir göstergedir.
+- **Host bağlantısı yok (`host_connected: false`):** PC'ye göre host akışı 0'a düştükten 15 sn sonra alan `false` olur. Display küçük, içeriği örtmeyen bir gösterge çizer: alt orta, sayfanın alt kenar payında (içeriğe binmez, içerik onun için küçülmez), `surface` zeminli çip, `--c-warn` kenarlık, mono 2.5 rem, "Sunucu bağlantısı bekleniyor" + duraklat benzeri bekleme simgesi (dönen animasyon yok). Ses yok. Süre ve durum **değişmez** (süre sunucuda işler); alan `true` olunca gösterge anında kalkar. Bu, display'in kendi bağlantı kopmasından ayrı bir göstergedir.
 - **Oturum iptal edildi (`aborted`, son durum):** tam ekran `paper`; ortada 8 rem daire içinde "✕" iptal damgası (−4° eğik) ve altında "OTURUM SONLANDIRILDI" (`--d-title`), `--d-meta` satırında "Oyunun devamı için host bekleniyor". Puan/sıralama gösterilmez (iptal edilen oturumun puanı hiçbir sıralamaya katılmaz, PC §4.3). Ses yok. Host yeni oturum açınca display lobiye döner.
 - **Sunucu hatası (sunum duruyor):** tam ekran `paper`, ortada 8 rem "!" pulu + iki satır açıklama: ne oldu, host'a ne yapılacak ("Yönetici ekranını kontrol edin"). Teknik ayrıntı gösterilmez (iç hata istemciye gitmez; kural `CLAUDE.md`).
 - **Yükleniyor:** pul iskeleti: aynı yerleşim, yazı yerine `paper-2` blokları; kayan/parlayan iskelet yok (durağan). 3 s'den uzun sürerse bandı göster.

@@ -96,8 +96,8 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
   // Canlı büyütme (host): öğeler DOM'da kalır, yalnız gizlenir; video yeniden başlamaz (DESIGN §8.6).
   const zoom = question.zoom === 'media' && !hasImage ? 'none' : (question.zoom ?? 'none')
   const hideIn = (...modes: string[]): string => (modes.includes(zoom) ? ' d-zoom-out' : '')
-  // Kademe: uzunluk (281+ bir basamak daha), kalabalık şık, medya önde küçültür; soru boyutu büyütür.
-  const shrink = tier + (crowded ? 1 : 0) + (questionLen > 380 ? 1 : 0) + (mediaFirst ? 1 : 0)
+  // Kademe: uzunluk (281+ bir basamak daha), kalabalık şık, medya önde ve pasaj küçültür; soru boyutu büyütür.
+  const shrink = tier + (crowded ? 1 : 0) + (questionLen > 380 ? 1 : 0) + (mediaFirst || hasPassage ? 1 : 0)
   const boost = question.text_size === 'huge' ? 2 : question.text_size === 'large' ? 1 : 0
   const questionSize =
     zoom === 'text'
@@ -121,6 +121,23 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
   // Uzun soruda ya da yanda görsel varken halka küçülür; yazıya genişlik kalır.
   const compactRing = questionLen > 160 || (hasImage && !imageBelow)
   const stamp = lockStamp(status, session.remaining_ms)
+
+  const numeric = question.type === 'numeric'
+  // Açılışta şeridin yeri korunur (açıklama oraya yazılır), yoksa sahne yeniden ölçeklenir. Eksi boşluk şık ızgarasının alt payını karşılar.
+  const footer = (
+    <div className={`grid shrink-0 *:[grid-area:1/1]${hasPassage ? ' min-w-0 flex-1 items-center' : numeric ? '' : ' -mt-[2.25rem]'}`}>
+      {!(revealed && numeric) && (
+        <div className={revealed ? 'invisible' : undefined}>
+          <AnswerStrip teams={stripTeams} answered={answeredCount} enabled={status !== 'question_shown'} />
+        </div>
+      )}
+      {revealed && explanation !== undefined && explanation !== '' && (
+        <p className={`line-clamp-2 self-start text-d-meta leading-[1.2] text-ink-muted${hideIn('media')}`} lang={question.explanation?.locale}>
+          <RichText text={explanation} />
+        </p>
+      )}
+    </div>
+  )
 
   return (
     <>
@@ -161,7 +178,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
               {hasImage && !imageBelow && media(false)}
               {beside && <SmallRing status={status} closing={closing} stamp={stamp} sqId={question.sq_id} remainingMs={session.remaining_ms} timeLimitMs={timeLimitOf(state)} receivedAt={receivedAt} />}
               {!hasPassage && !beside && (
-                <div className="flex flex-col items-center gap-3">
+                <div className="relative shrink-0">
                   {compactRing ? (
                     <div className="shrink-0" style={{ width: '14rem', height: '14rem' }}>
                       <div className="origin-top-left scale-[0.7]">
@@ -183,7 +200,10 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
                       receivedAt={receivedAt}
                     />
                   )}
-                  <StatusChips status={status} closing={closing} stamp={stamp} />
+                  {/* Durum yazısı halkaya biner, yer kaplamaz: süre başlarken/biterken soru ve şıklar yeniden boyutlanmaz. */}
+                  <div className={`absolute inset-0 z-1 flex ${compactRing ? 'justify-end' : 'justify-center'} ${stamp === 'time_up' ? 'items-center' : 'items-end'}`}>
+                    <StatusChips status={status} closing={closing} stamp={stamp} />
+                  </div>
                 </div>
               )}
             </div>
@@ -191,10 +211,14 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
             {imageBelow && !beside && media(true)}
 
             {hasPassage && (
-              <SmallRing status={status} closing={closing} stamp={stamp} sqId={question.sq_id} remainingMs={session.remaining_ms} timeLimitMs={timeLimitOf(state)} receivedAt={receivedAt} />
+              <div className="flex items-center gap-6">
+                <SmallRing status={status} closing={closing} stamp={stamp} sqId={question.sq_id} remainingMs={session.remaining_ms} timeLimitMs={timeLimitOf(state)} receivedAt={receivedAt} />
+                {/* Dar sütunda dikey yer şıklara kalsın diye şerit halkanın yanındadır. */}
+                {footer}
+              </div>
             )}
 
-            {question.type === 'numeric' ? (
+            {numeric ? (
               <>
                 {beside && media(true)}
                 {revealed && <NumericReveal correct={question.correct_value} teams={state.teams} lang={i18n.language} />}
@@ -213,7 +237,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
                 totalPicks={totalPicks}
                 singleColumn={hasPassage || (beside && question.options.length <= 4)}
                 hasImage={hasImage}
-                rowMin={beside ? '6.5rem' : undefined}
+                rowMin={beside || hasPassage ? '6.5rem' : undefined}
                 lang={i18n.language}
                 enterDelay={enterDelay}
               />
@@ -221,18 +245,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
               </div>
             )}
 
-            {revealed && explanation !== undefined && explanation !== '' && (
-              <p
-                className={`line-clamp-2 shrink-0 text-d-meta leading-[1.2] text-ink-muted${hideIn('media')}`}
-                lang={question.explanation?.locale}
-              >
-                <RichText text={explanation} />
-              </p>
-            )}
-
-            {!revealed && (
-              <AnswerStrip teams={stripTeams} answered={answeredCount} enabled={status !== 'question_shown'} />
-            )}
+            {!hasPassage && footer}
           </div>
         </div>
       </FitToHeight>
@@ -282,7 +295,7 @@ function StatusChips({
     )
   if (stamp !== null)
     return (
-      <span className="d-stamp-tilt rounded-1 border-[length:var(--bw-3)] border-accent px-4 py-1 font-mono text-[3.5rem] leading-none font-semibold text-accent uppercase">
+      <span className="d-stamp-tilt shrink-0 rounded-1 border-[length:var(--bw-3)] border-accent bg-paper px-2 py-1 font-mono text-[2.5rem] leading-none whitespace-nowrap font-semibold text-accent uppercase">
         {stamp === 'locked' ? t('state.locked') : t('state.time_up')}
       </span>
     )
@@ -335,7 +348,7 @@ interface OptionGridProps {
   singleColumn: boolean
   /** Görselli soruda şık satırı 9.5 rem (152 px): DESIGN §5.1.2. */
   hasImage: boolean
-  /** Satır tabanını ezer (alt yerleşimde şıklar medyanın yanında sütun olduğunda daha alçak). */
+  /** Satır tabanını ezer (şıklar medyanın ya da pasajın yanında tek sütunken daha alçak). */
   rowMin?: string | undefined
   lang: string
   /** Şık dağıtma başlangıcı (ms); soru geçişi töreni sürerken onun sonuna kayar. */
@@ -351,8 +364,8 @@ function OptionGrid(props: OptionGridProps): JSX.Element {
     <ul
       // Açılışta tahta bir kez sarsılır (DESIGN §6, cevap açılışı); azaltılmış harekette CSS kapatır.
       // Yanlış şık `d-fall` ile 1.25rem düşüp eğilir (transform yerleşime girmez): alt boşluk FitToHeight ölçümüne
-      // girsin diye burada ayrılır, yoksa alt sıradaki kart ve cevap veren grup alanı kabın alt kenarında kırpılır.
-      className={`d-options grid list-none gap-5 p-0 ${props.revealed ? 'd-shake pb-[2.25rem]' : ''}`}
+      // girsin diye burada (açılışta boy değişmesin diye her durumda) ayrılır, yoksa alt sıradaki kart ve cevap veren grup alanı kabın alt kenarında kırpılır.
+      className={`d-options grid list-none gap-5 p-0 pb-[2.25rem] ${props.revealed ? 'd-shake' : ''}`}
       style={{
         ...(props.rowMin !== undefined ? ({ '--d-opt-row': props.rowMin } as CSSProperties) : hasImage ? ({ '--d-opt-row': '9.5rem' } as CSSProperties) : {}),
         gridTemplateColumns: `repeat(${String(columns)}, minmax(0, 1fr))`,
@@ -413,9 +426,9 @@ function OptionCard({
     verdict === 'correct'
       ? 'bg-ok text-on-status border-[length:var(--bw-3)] border-ink shadow-(--shadow-stamp)'
       : verdict === 'wrong'
-        ? 'd-hatch text-ink-muted border-[length:var(--bw-2)] border-line'
+        ? 'd-hatch text-ink-muted border-[length:var(--bw-3)] border-line'
         : locked
-          ? 'bg-paper-2 text-ink-muted border-[length:var(--bw-2)] border-line'
+          ? 'bg-paper-2 text-ink-muted border-[length:var(--bw-3)] border-line'
           : 'bg-paper text-ink border-[length:var(--bw-3)] border-ink shadow-(--shadow-stamp)'
 
   return (
@@ -431,7 +444,8 @@ function OptionCard({
       }}
       className={`${motion} rounded-2 ${base} ${surface}`}
     >
-      <div className="flex flex-1 items-center gap-5">
+      {/* Açılışta alta gelen grup adlarının yeri (3.75rem) baştan ayrılır: uzun şıkta kart açılınca büyümez. */}
+      <div className={`flex flex-1 items-center gap-5 ${revealed ? '' : 'py-[1.875rem]'}`}>
         <span
           aria-hidden="true"
           data-opt={verdict === undefined ? String(optionPos(index)) : undefined}
@@ -443,20 +457,20 @@ function OptionCard({
           {verdict === 'correct' ? '✓' : verdict === 'wrong' ? '✕' : option.label}
         </span>
         <span className="sr-only">{option.label}</span>
-        {locked && <LockIcon />}
         <span className={`${size} min-w-0 flex-1 leading-[1.1] ${baseWeight(options.map((o) => o.text.text).join('\n'), 'font-bold')}`} lang={option.text.locale}>
           <RichText text={text} />
         </span>
         {/* Yazılı "DOĞRU" damgası yok (DESIGN §5.1.5); ✓ + dolgu + kalkma görsel, bu metin ekran okuyucu için. */}
         {verdict === 'correct' && <span className="sr-only">{t('state.correct')}</span>}
-        {revealed && (
-          <span
-            className="shrink-0 font-mono text-d-meta font-semibold tabular-nums"
-            aria-label={t('reveal.count', { count })}
-          >
-            {formatNumber(count, lang)}
-          </span>
-        )}
+        {/* Kilit simgesi ve sayı aynı ayrılmış yere gelir; açılışta harfin yanından kalkan şeklin 3rem'i de buraya eklenir: metnin genişliği (satır sayısı) durumdan duruma değişmez. */}
+        <span className={`flex shrink-0 justify-end ${revealed ? 'min-w-[6rem]' : 'min-w-[3rem]'}`}>
+          {locked && <LockIcon />}
+          {revealed && (
+            <span className="font-mono text-d-meta font-semibold tabular-nums" aria-label={t('reveal.count', { count })}>
+              {formatNumber(count, lang)}
+            </span>
+          )}
+        </span>
       </div>
       {verdict === 'correct' && (
         <svg aria-hidden="true" viewBox="0 0 860 180" preserveAspectRatio="none" className="d-mark" focusable="false">
@@ -469,7 +483,7 @@ function OptionCard({
         </span>
       )}
       {revealed && (
-        <div className="flex min-h-[3.5rem] shrink-0 flex-wrap items-center gap-2">
+        <div className="flex min-h-[3.75rem] shrink-0 flex-wrap items-center gap-2">
           <span
             aria-hidden="true"
             className="absolute bottom-0 left-0 h-[0.5rem] rounded-bl-2 bg-current opacity-40"
@@ -554,7 +568,10 @@ function SmallRing({ status, closing, stamp, sqId, remainingMs, timeLimitMs, rec
       <div className="origin-top-left scale-[0.5]" style={{ width: '10rem', height: '10rem' }}>
         <TimerRing status={status} sqId={sqId} remainingMs={remainingMs} timeLimitMs={timeLimitMs} receivedAt={receivedAt} />
       </div>
-      <StatusChips status={status} closing={closing} stamp={stamp} />
+      {/* Sabit genişlik: yazı değişince yanındaki soru kutusu daralmaz. */}
+      <div className="w-[17rem]">
+        <StatusChips status={status} closing={closing} stamp={stamp} />
+      </div>
     </div>
   )
 }
