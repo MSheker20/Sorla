@@ -108,6 +108,7 @@
   },
   "podium": {
     "title": "Final",
+    "title_arcade": "High score",
     "rest": "Other places",
     "over": "Competition complete",
     "winner_one": "Winner: {{names}}",

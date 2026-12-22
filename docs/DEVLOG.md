@@ -6,6 +6,11 @@
 
 ---
 
+## 2026-12-22 — Görünüm sürümü, 5. PR: Cyberpunk ve Retro arcade
+
+**Yapılanlar:** iki stil paketi, iki hazır tema, şık şekli ve renkleri, telefon düğmesinde stil çerçevesi (`.opt-tile`), arcade final başlığı (TR "En yüksek skor", EN "High score").
+**Karar:** arcade yazısı plandaki Pixelify Sans yerine Jersey 15. Pixelify'da 2/8, 5/S ve B/6, denenen Tiny5'te 9/3 karışıyordu; katılım kodu ve puan okunmuyordu.
+
 ## 2026-12-22 — Görünüm sürümü, 4. PR: Minimal ve Kara tahta
 
 **Yapılanlar:** iki stil paketi, iki hazır tema (seed), stil başına şık şekli ve rengi, `e2e/theme-styles.spec.ts` (sızıntı, axe, 1080p/4K/telefon görüntüsü).

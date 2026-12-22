@@ -30,6 +30,22 @@ export const OPTION_SHAPES: Partial<Record<ThemeStyle, Shapes>> & { stamp: Shape
     'M12 1a8 8 0 0 1 5 14.2c-.8.7-1 1.3-1 2.3H8c0-1-.2-1.6-1-2.3A8 8 0 0 1 12 1ZM8 19h8v1.5H8ZM9.5 21.5h5a2.5 2 0 0 1-5 0Z', // ampul
     'M12 1.5c.8 0 2 5.5 2.7 6.3.8.7 7.3.7 7.8 1.7.4 1-5 4-5.3 5-.3 1.1 2 6.6 1.2 7.2-.9.6-5.4-3-6.4-3s-5.5 3.6-6.4 3c-.8-.6 1.5-6.1 1.2-7.2-.3-1-5.7-4-5.3-5 .5-1 7-1 7.8-1.7C10 7 11.2 1.5 12 1.5Z', // yıldız
   ],
+  cyberpunk: [
+    'M14.5 1 3 13.5h7L8 23 21 9.5h-7.5Z', // şimşek
+    'M12 1 2.5 6.5v11L12 23l9.5-5.5v-11ZM12 6.5l4.7 2.7v5.6L12 17.5l-4.7-2.7V9.2Z', // altıgen halka
+    'M12 4.5a7.5 7.5 0 1 0 .01 0ZM12 8a4 4 0 1 1-.01 0ZM10.5 0v5.5h3V0ZM10.5 18.5V24h3v-5.5ZM0 10.5v3h5.5v-3ZM18.5 10.5v3H24v-3Z', // nişangâh
+    'M2 2h14l6 6v14H8l-6-6Z', // köşesi kesik kare
+    'M2 12 12 2l10 10h-5.5L12 7.5 7.5 12ZM2 21l10-10 10 10h-5.5L12 16.5 7.5 21Z', // çift ok
+    'M3 2h18L14 12l7 10H3l7-10Z', // kum saati
+  ],
+  arcade: [
+    'M2 2h6v2h-6ZM16 2h6v2h-6ZM0 4h10v2h-10ZM14 4h10v2h-10ZM0 6h24v2h-24ZM0 8h24v2h-24ZM0 10h24v2h-24ZM2 12h20v2h-20ZM4 14h16v2h-16ZM6 16h12v2h-12ZM8 18h8v2h-8ZM10 20h4v2h-4Z', // kalp
+    'M6 2h12v2h-12ZM4 4h16v2h-16ZM2 6h20v2h-20ZM0 8h24v2h-24ZM10 10h4v2h-4ZM2 12h8v2h-8ZM14 12h8v2h-8ZM4 14h6v2h-6ZM14 14h6v2h-6ZM6 16h4v2h-4ZM14 16h4v2h-4ZM8 18h2v2h-2ZM14 18h2v2h-2ZM10 20h4v2h-4Z', // elmas taşı
+    'M6 0h12v2h-12ZM4 2h16v2h-16ZM2 4h8v2h-8ZM14 4h8v2h-8ZM0 6h8v2h-8ZM16 6h8v2h-8ZM0 8h6v2h-6ZM10 8h4v2h-4ZM18 8h6v2h-6ZM0 10h6v2h-6ZM10 10h12v2h-12ZM0 12h6v2h-6ZM10 12h12v2h-12ZM0 14h6v2h-6ZM10 14h4v2h-4ZM18 14h6v2h-6ZM0 16h8v2h-8ZM16 16h8v2h-8ZM2 18h8v2h-8ZM14 18h8v2h-8ZM4 20h16v2h-16ZM6 22h12v2h-12Z', // jeton
+    'M0 2h2v2h-2ZM10 2h4v2h-4ZM22 2h2v2h-2ZM0 4h2v2h-2ZM10 4h4v2h-4ZM22 4h2v2h-2ZM0 6h4v2h-4ZM8 6h8v2h-8ZM20 6h4v2h-4ZM0 8h4v2h-4ZM8 8h8v2h-8ZM20 8h4v2h-4ZM0 10h24v2h-24ZM0 12h24v2h-24ZM0 14h24v2h-24ZM0 16h24v2h-24ZM0 20h24v2h-24ZM0 22h24v2h-24Z', // taç
+    'M6 0h12v2h-12ZM2 2h20v2h-20ZM2 4h20v2h-20ZM0 6h24v2h-24ZM0 8h4v2h-4ZM8 8h8v2h-8ZM20 8h4v2h-4ZM0 10h4v2h-4ZM8 10h8v2h-8ZM20 10h4v2h-4ZM0 12h24v2h-24ZM0 14h24v2h-24ZM0 16h24v2h-24ZM0 18h24v2h-24ZM0 20h4v2h-4ZM6 20h6v2h-6ZM14 20h6v2h-6ZM22 20h2v2h-2ZM0 22h2v2h-2ZM8 22h2v2h-2ZM16 22h2v2h-2ZM22 22h2v2h-2Z', // hayalet
+    'M8 0h8v2h-8ZM8 2h8v2h-8ZM8 4h2v2h-2ZM14 4h2v2h-2ZM8 6h8v2h-8ZM0 8h24v2h-24ZM0 10h4v2h-4ZM6 10h4v2h-4ZM14 10h4v2h-4ZM20 10h4v2h-4ZM0 12h4v2h-4ZM6 12h4v2h-4ZM14 12h4v2h-4ZM20 12h4v2h-4ZM0 14h24v2h-24ZM8 16h8v2h-8ZM8 18h2v2h-2ZM14 18h2v2h-2ZM8 20h8v2h-8ZM8 22h8v2h-8Z', // yön tuşu
+  ],
 }
 
 /** Şıkların çizildiği stil. Ekran kökleri oyunun temasından verir; verilmeyen yerde (soru editörü) Sorla şekilleri. */

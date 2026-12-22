@@ -484,6 +484,8 @@ Stil (`theme.style`, PC §3.4) renkten bağımsız görünüm katmanıdır: kö�
 |---|---|---|---|---|
 | `minimal` | gölgesiz; soru kartsız, altında tek çizgi; şık çerçevesiz gri satır, harf solda boydan boya renk şeridi | temanın yazısı | yalnız solma ve 8 px kayma, 180 ms | düz |
 | `chalk` | soru ahşap çerçeveli tahta; şık elle çekilmiş çift tebeşir çizgisi, harf tebeşir lekesi (`d-letter`) | başlık ve soru numarası Caveat | soru soldan sağa yazılır, geçişte silgi, doğru şık tebeşirle çevrilir (`d-mark`) | silinmiş tebeşir izi (tek SVG, durağan) |
+| `cyberpunk` | köşesi kesik kart; soru macenta, şık camgöbeği çizgi; harf eğik levha | başlık ve soru numarası Chakra Petch | şık soldan çizgi gibi gelir; numara bir kez iki kısa kayma yapar (parlaklık değişmez) | tarama çizgisi, iki köşede ışık (durağan) |
+| `arcade` | köşesinden bir piksel eksik kutu; soru çift çerçeve; harf kabarık düğme | başlık, rakam, etiket Jersey 15 | bütün eğriler `steps()`; şık 8 karede düşer; final başlığı `podium.title_arcade` | seyrek piksel yıldız (durağan) |
 
 Her stil için seed bir hazır tema açar (`cmd/seed/sounds.go`); renkleri `themeStyles.ts` ile aynıdır.
 

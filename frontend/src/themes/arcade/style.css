@@ -1,0 +1,140 @@
+/* Retro arcade: düz canlı renk, 4 px piksel çizgi, kare köşe. Kahraman öğe kare kare (steps) hareket. */
+@font-face {
+  font-family: 'Jersey 15';
+  font-style: normal;
+  font-display: block;
+  font-weight: 400 900; /* tek kalınlık; tarayıcı kalınlaştırıp pikselleri bozmasın */
+  size-adjust: 128%;
+  src: url('@fontsource/jersey-15/files/jersey-15-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Jersey 15';
+  font-style: normal;
+  font-display: block;
+  font-weight: 400 900; /* tek kalınlık; tarayıcı kalınlaştırıp pikselleri bozmasın */
+  size-adjust: 128%;
+  src: url('@fontsource/jersey-15/files/jersey-15-latin-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+[data-style='arcade'] {
+  --f-title: 'Jersey 15', var(--f-sans);
+  --f-mono: 'Jersey 15', var(--f-sans);
+  --r-1: 0;
+  --r-2: 0;
+  --bw-2: 0.25rem;
+  --bw-3: 0.375rem;
+  --shadow-stamp: 0 0 #0000;
+  --shadow-press: 0 0 #0000;
+  --shadow-lift: 0 0 #0000;
+  --shadow-stamp-accent: 0 0 #0000;
+  /* Köşesinden bir piksel eksik kutu. */
+  --pixel: polygon(
+    0 var(--bw-3), var(--bw-3) var(--bw-3), var(--bw-3) 0,
+    calc(100% - var(--bw-3)) 0, calc(100% - var(--bw-3)) var(--bw-3), 100% var(--bw-3),
+    100% calc(100% - var(--bw-3)), calc(100% - var(--bw-3)) calc(100% - var(--bw-3)), calc(100% - var(--bw-3)) 100%,
+    var(--bw-3) 100%, var(--bw-3) calc(100% - var(--bw-3)), 0 calc(100% - var(--bw-3))
+  );
+}
+[data-style='arcade'] .font-title {
+  letter-spacing: 0.06em;
+}
+[data-style='arcade'] #podium-title {
+  color: var(--c-accent);
+}
+[data-style='arcade'] .d-intro-num {
+  font-family: var(--f-title);
+}
+/* Soru: oyun içi konuşma kutusu, çift piksel çerçeve. */
+[data-style='arcade'] .d-question {
+  border-color: var(--c-ink);
+  background: var(--c-paper-2);
+  box-shadow:
+    inset 0 0 0 0.375rem var(--c-paper-2),
+    inset 0 0 0 0.625rem var(--c-accent);
+  padding: 1.75rem 2rem;
+  clip-path: var(--pixel);
+}
+/* Şık: piksel köşeli kutu; harf basılacak düğme gibi kabarık kare. */
+[data-style='arcade'] [data-option-id]:not([data-verdict='correct']) {
+  clip-path: var(--pixel);
+}
+[data-style='arcade'] .d-letter[data-opt] {
+  border: 0;
+  padding-inline: 1.25rem;
+}
+[data-style='arcade'] :is(.d-letter[data-opt], .opt-tile) {
+  box-shadow:
+    inset -0.375rem -0.375rem color-mix(in oklab, black 35%, transparent),
+    inset 0.375rem 0.375rem color-mix(in oklab, white 45%, transparent);
+}
+[data-style='arcade'] .d-rise {
+  outline: 0.375rem solid var(--c-ok);
+  outline-offset: 0.375rem;
+}
+[data-style='arcade'] :is(.d-fall, .d-lead-badge, .d-stamp-tilt) {
+  transform: none;
+}
+[data-style='arcade'] .d-slot {
+  border-style: dotted;
+}
+[data-style='arcade'] .d-slot-filled {
+  border-color: color-mix(in oklab, var(--c-ink) 55%, var(--c-paper));
+}
+[data-style='arcade'] .d-pulse-wave,
+[data-style='arcade'] :is(.d-rise, .d-intro-num, .d-lead-badge)::after {
+  display: none;
+}
+/* Geçiş: ortası dolu, iki ucu bloklara dağılan duvar. */
+[data-style='arcade'] .d-intro-band {
+  background:
+    conic-gradient(var(--c-accent) 25%, transparent 0 50%, var(--c-accent) 0 75%, transparent 0) 0 0 / 6rem 6rem,
+    linear-gradient(90deg, transparent 18%, var(--c-accent) 0 82%, transparent 0);
+}
+
+@keyframes arcade-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-140%);
+  }
+  12% {
+    opacity: 1;
+  }
+}
+@keyframes arcade-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+  25% {
+    opacity: 1;
+  }
+}
+@keyframes arcade-dim {
+  from {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Bütün hareket kare kare: silme maskeleri ile şerit aynı eğriyi okur, birlikte adımlar. */
+  [data-style='arcade'] {
+    --ease-spring: steps(8);
+    --ease-in-out: steps(13);
+    --ease-out: steps(5);
+    --ease-thud: steps(4);
+  }
+  [data-style='arcade'] .d-deal {
+    animation: arcade-drop 480ms steps(8) both;
+  }
+  [data-style='arcade'] :is(.d-stamp, .d-stamp-tilt, .d-lead-badge) {
+    animation-name: arcade-in;
+  }
+  [data-style='arcade'] .d-fall {
+    animation-name: arcade-dim;
+  }
+}

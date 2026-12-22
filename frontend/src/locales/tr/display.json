@@ -108,6 +108,7 @@
   },
   "podium": {
     "title": "Final",
+    "title_arcade": "En yüksek skor",
     "rest": "Diğer sıralar",
     "over": "Yarışma tamamlandı",
     "winner_one": "Birinci: {{names}}",

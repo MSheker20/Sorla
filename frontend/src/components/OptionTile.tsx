@@ -28,7 +28,7 @@ export function OptionTile({ index, letter, compact = false, className = '' }: O
     <span
       aria-hidden="true"
       data-opt={String(optionPos(index))}
-      className={`relative flex size-full items-center justify-center bg-opt text-opt-on ${className}`}
+      className={`opt-tile relative flex size-full items-center justify-center bg-opt text-opt-on ${className}`}
     >
       <span className={`absolute ${compact ? 'left-2 top-2' : 'left-3 top-3'}`}>
         <OptionShape index={index} size={compact ? '1.75rem' : '2.5rem'} />

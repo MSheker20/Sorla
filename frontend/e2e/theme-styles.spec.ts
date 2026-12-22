@@ -8,6 +8,8 @@ import { API, adminToken, bearer, createQuiz, hostAct, importQuestions, joinWith
 const STYLES = [
   { style: 'minimal', theme: 'Sorla Minimal' },
   { style: 'chalk', theme: 'Sorla Kara Tahta' },
+  { style: 'cyberpunk', theme: 'Sorla Cyberpunk' },
+  { style: 'arcade', theme: 'Sorla Arcade' },
 ] as const
 
 async function settle(page: Page): Promise<void> {
