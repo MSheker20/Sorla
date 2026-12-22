@@ -15,6 +15,7 @@ import (
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
@@ -426,4 +427,42 @@ func TestRunSoundPacksProductionWithoutAdmin(t *testing.T) {
 	requireSoundPacks(t, db, uploads)
 	require.Zero(t, countRows(t, db, &models.User{}), "yönetici açılmamalı")
 	require.Equal(t, exitUsage, run([]string{"sound-packs", "x"}, env(prod), &out, &errb))
+
+	// Dosyası değişmiş paket: sistem teması ve aynı stildeki hesap teması yeni sese geçer, özel sesler korunur.
+	var system models.Theme
+	require.NoError(t, db.Where("owner_id IS NULL AND style = 'cyberpunk'").Take(&system).Error)
+	var slot models.ThemeAsset
+	require.NoError(t, db.Where("theme_id = ? AND kind = 'sound_correct'", system.ID).Take(&slot).Error)
+	current := slot.MediaAssetID
+	old := models.MediaAsset{Kind: "audio", Mime: "audio/mpeg", StorageKey: "eski.mp3", OriginalName: "eski.mp3", SizeBytes: 1, SHA256: strings.Repeat("0", 64)}
+	require.NoError(t, db.Create(&old).Error)
+	require.NoError(t, db.Model(&slot).Update("media_asset_id", old.ID).Error)
+	owner := models.User{Email: "paket@example.test", PasswordHash: "x", Name: "Paket"}
+	require.NoError(t, db.Create(&owner).Error)
+	mine := func(style, name string, mediaID uuid.UUID) models.ThemeAsset {
+		th := models.Theme{OwnerID: &owner.ID, Name: name, Colors: system.Colors, FontFamily: "system", Style: style}
+		require.NoError(t, db.Create(&th).Error)
+		a := models.ThemeAsset{ThemeID: th.ID, Kind: "sound_correct", MediaAssetID: mediaID}
+		require.NoError(t, db.Create(&a).Error)
+		return a
+	}
+	same := mine("cyberpunk", "Eski", old.ID)
+	other := mine("stamp", "Farklı stil", old.ID)
+	var customAudio models.MediaAsset
+	require.NoError(t, db.Where("id NOT IN ?", []uuid.UUID{current, old.ID}).Take(&customAudio).Error)
+	custom := mine("cyberpunk", "Özel", customAudio.ID)
+	before := countRows(t, db, &models.MediaAsset{})
+	out.Reset()
+	require.Equal(t, exitOK, run([]string{"sound-packs"}, env(prod), &out, &errb), errb.String())
+	require.Contains(t, out.String(), "yenilendi Sorla Cyberpunk\n")
+	for _, tc := range []struct{ id, want uuid.UUID }{{slot.ID, current}, {same.ID, current}, {other.ID, old.ID}, {custom.ID, customAudio.ID}} {
+		var got models.ThemeAsset
+		require.NoError(t, db.Take(&got, "id = ?", tc.id).Error)
+		require.Equal(t, tc.want, got.MediaAssetID)
+	}
+
+	out.Reset()
+	require.Equal(t, exitOK, run([]string{"sound-packs"}, env(prod), &out, &errb), errb.String())
+	require.Contains(t, out.String(), "değişiklik yok")
+	require.Equal(t, before, countRows(t, db, &models.MediaAsset{}))
 }
