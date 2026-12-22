@@ -329,7 +329,7 @@ export function Champion({ question, text, imageUrl, counts }: { question: Text;
   return (
     <FitToHeight>
       <section data-testid="champion" aria-labelledby="champion-name" className="flex min-h-(--fit-h) flex-col items-center justify-center gap-8 text-center">
-        <p className="text-d-title leading-none font-extrabold tracking-[0.2em] text-accent uppercase [font-stretch:118%]">{t('versus.champion')}</p>
+        <p className="text-d-title leading-none font-title font-extrabold tracking-[0.2em] text-accent uppercase [font-stretch:118%]">{t('versus.champion')}</p>
         {url !== null && <img src={url} alt="" className="d-stamp h-[32rem] max-w-full rounded-2 border-[length:var(--bw-3)] border-ink object-contain shadow-(--shadow-stamp)" />}
         <h1 id="champion-name" lang={text.locale} className={`d-stamp max-w-full leading-[1.05] font-extrabold wrap-anywhere ${CHAMPION_TIER[Math.min(3, textTier(text.text.length, [14, 28, 50]) + (url === null ? 0 : 1))] ?? CHAMPION_TIER[3]}`}>
           {text.text}

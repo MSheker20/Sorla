@@ -10,6 +10,7 @@ import { Board } from './Board'
 import { DisplayAnnouncer } from './DisplayAnnouncer'
 import { useDelayedFlag } from '@/hooks/useDelayedFlag'
 import { themeBackgroundUrl, themeLogoUrl, useThemeOverride } from '@/lib/theme'
+import { StyleBackdrop } from '@/themes/StyleBackdrop'
 
 import {
   deriveView,
@@ -107,7 +108,7 @@ function DisplayScene({
   const themeKey = JSON.stringify(state.theme ?? null)
   const [stableTheme, setStableTheme] = useState({ key: themeKey, theme: state.theme })
   if (stableTheme.key !== themeKey) setStableTheme({ key: themeKey, theme: state.theme })
-  useThemeOverride(stableTheme.theme)
+  const style = useThemeOverride(stableTheme.theme)
 
   const sounds = useThemeSounds(state, offline, receivedAt)
   const stage = stageOf(state)
@@ -150,6 +151,7 @@ function DisplayScene({
       data-screen={screenKind}
       className="relative isolate flex h-dvh w-screen flex-col gap-6 overflow-hidden bg-paper px-(--safe-x) py-(--safe-y) text-ink"
     >
+      <StyleBackdrop style={style} />
       {backdrop !== null && (
         <div
           aria-hidden="true"

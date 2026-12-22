@@ -467,6 +467,18 @@ Kayıt verisi değişmez: galeri ve "birkaç ayar" yalnız arayüz katmanıdır,
 
 **Tema stili muafiyeti (karar 2026-12-22, "Görünüm sürümü"):** yeni tema stilleri bölüm 6 ve 11'deki **görsel yasaklardan** (gradyan, parıltı, doku, yumuşak gölge, konfeti vb.) ve yukarıdaki "yarıçap, gölge, kontur" ile "hareket" sabitlerinden muaftır. Muafiyet yalnız o temanın stilinde geçerlidir; Sorla'nın kendi görünümü (yerleşik tema, stüdyo, host, giriş sayfası) aynı kalır. **Erişilebilirlik ve sistem kuralları hiçbir temada gevşemez:** kontrast (4.3), odak, renk dışı işaret, projeksiyonda en küçük punto, azaltılmış hareket, saniyede en çok 3 parlaklık değişimi, cevap sızıntısı yasağı.
 
+### 4.1a Tema stilleri
+
+Stil (`theme.style`, PC §3.4) renkten bağımsız görünüm katmanıdır: köşe, kontur, gölge, başlık ve rakam yazısı, hareket ve display arka planı. `stamp` Sorla'nın kendi görünümüdür. Stil paketi tek klasördür: `frontend/src/themes/<stil>/style.css` ve isteğe bağlı `Backdrop.tsx`; paket yalnız o stil seçilince iner. Paket inene dek, inemezse ya da stil tanınmıyorsa `stamp` kalır.
+
+- **Uygulama:** etkin stil `<html data-style="<stil>">` olarak yazılır (`lib/theme.useThemeOverride`); stüdyo önizlemelerinde aynı öznitelik önizleme kutusundadır (`DisplayFrame`). Bütün kurallar `[data-style='<stil>']` altındadır.
+- **Hareket rolleri:** bileşenler keyframe'i değil rolü bilir: `d-wipe-*`/`d-intro-*` (soru geçişi), `d-deal` (şık dağıtma), `d-settle` (kilit), `d-rise`/`d-fall`/`d-shake` (cevap açılışı), `d-enter`, `d-stamp`, `d-lead` (giriş, damga, yeni lider), `d-pulse`/`d-lock-thud` (geri sayım), `d-stage-turn`, `page-step`. Stil bu sınıfların animasyonunu ezer; süreler `useQuestionIntro` ile eş kalır (kart 700 ms'de ekranı örtmüş, 2000–2650 ms arasında kalkıyor olmalı).
+- **Yazı:** gövde (soru, şık) her zaman temanın `font_family`'sidir. Stil yalnız başlığa (`--f-title`, `font-title`) ve rakam/etikete (`--f-mono`) dekoratif yazı verebilir; yazı tipi `latin-ext` içerir (ğ, ş, ı, İ).
+- **Ezilemeyenler:** şık kimliği (harf, renk, şekil), grup pulu, doğru/yanlış/uyarı ve odak renkleri, yerleşim, güvenli alan.
+- **Sınırlar:** yalnız `transform`, `opacity`, `stroke-dashoffset` animasyonlanır; hareket `prefers-reduced-motion: no-preference` içinde yazılır; cevap açılmadan doğru şıkkı ele veren sınıf ya da sıra yoktur. `themes.test.tsx` ilk ikisini ve kapsamı her pakette denetler.
+- **Kapsam:** play stilin köşe, kontur, yazı ve sayfa geçişini alır, arka planını almaz. Host ve stüdyo Sorla görünümünde kalır.
+- **Stüdyo:** tema düzenleyicide **Stil** kartları (örnek soru, gerçek display bileşeniyle). "Önerilen görünümü uygula" stilin paletini, yazı tipini ve ses paketini forma yazar (`themeStyles.ts`).
+
 ### 4.2 Veri modeli ve token eşlemesi
 
 Tema belgesi PC §3.4'teki `Theme` ve `ThemeAsset` kayıtlarıdır: `colors` (altı hex), `font_family`, varlıklar. **Sunucu yalnızca doğrular** (bölüm 4.3); türetme ve token yazımı istemcidedir ve aynı CSS kuralıyla her ekranda aynı sonucu verir. İstemci durum yanıtındaki `theme` nesnesini (`{colors, font_family, assets: {<kind>: url}}`) alır ve aşağıdaki değişkenleri `<style id="theme-overrides">` içinde `:root` altında yazar.
@@ -481,7 +493,7 @@ Tema belgesi PC §3.4'teki `Theme` ve `ThemeAsset` kayıtlarıdır: `colors` (al
 | `accent` | `--c-accent-2` | etap numarası, logo levhası kenarı, "yeni belirdi" konturu |
 
 - **Türetmeler (istemci, CSS):** özel temada `--c-ink-muted: color-mix(in oklab, var(--c-ink) 70%, var(--c-paper))` ve `--c-line: color-mix(in oklab, var(--c-ink) 25%, var(--c-paper))`. Yerleşik temalar bölüm 3.1.1 değerlerini aynen kullanır.
-- **Sabit anlamsal renkler:** `--c-ok/--c-bad/--c-warn/--c-focus` temadan gelmez. `data-theme` (`paper`/`ink`) tema `background` göreli parlaklığı ≥ 0.4 ise `paper`, değilse `ink` olur; bu seçim sabit anlamsal renklerin ve grup paletinin hangi setini kullanacağını belirler.
+- **Sabit anlamsal renkler:** `--c-ok/--c-bad/--c-warn/--c-focus` temadan gelmez. `data-theme` (`paper`/`ink`) tema `background` göreli parlaklığı ≥ 0.4 ise `paper`, değilse `ink` olur; bu seçim sabit anlamsal renklerin ve grup paletinin hangi setini kullanacağını belirler. Özel temada bunu `color-scheme` ile `--lightningcss-light/dark` yazar: derleme `light-dark()`'ı bu iki değişkene çevirir.
 - **Kapsam:** özel tema yalnız **display ve play**'e uygulanır. Host ve studio kromu yerleşik temada kalır (host Mürekkep, studio sistem tercihi); `HostState.theme` yalnızca host önizleme bölgesi içindir.
 - Yazı tipi, logo, arka plan görseli ve ses varlıkları `theme.assets` URL'leriyle gelir (bölüm 3.2, 7, 9.4).
 

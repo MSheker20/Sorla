@@ -534,6 +534,34 @@
       "accent": "Etap numarası ve vurgu konturu"
     },
     "color_picker": "{{name}} için renk seçici",
+    "style": "Stil",
+    "style_help": "Kartların biçimi, başlık yazısı, hareketler ve arka plan. Renkler ve ses ayrı seçilir.",
+    "style_apply": "Önerilen görünümü uygula",
+    "style_apply_help": "Bu stilin renklerini, yazı tipini ve ses paketini forma yazar; ad, logo ve görsel değişmez.",
+    "style_name": {
+      "stamp": "Damga",
+      "minimal": "Minimal",
+      "chalk": "Kara tahta",
+      "cyberpunk": "Cyberpunk",
+      "arcade": "Retro arcade",
+      "studio": "TV stüdyosu",
+      "space": "Uzay"
+    },
+    "style_desc": {
+      "stamp": "Sorla’nın kendi görünümü: koyu kontur, damga gölgesi.",
+      "minimal": "Beyaz zemin, ince çizgi, kısa ve sessiz geçişler.",
+      "chalk": "Tebeşir çizgileri, el yazısı başlıklar, silgiyle geçiş.",
+      "cyberpunk": "Neon kenarlar, kesik köşeler, tarama çizgileri.",
+      "arcade": "Piksel yazı, kalın kareler, kare kare hareket.",
+      "studio": "Perde açılır, ışıklar yanar, spot doğru cevaba kayar.",
+      "space": "Kayan yıldızlar, yörüngeden oturan şıklar."
+    },
+    "sample_option": {
+      "a": "Ankara",
+      "b": "İstanbul",
+      "c": "İzmir",
+      "d": "Konya"
+    },
     "font": "Yazı tipi",
     "font_system": "Sorla varsayılanı",
     "font_system_ui": "Sistem yazı tipi",
@@ -603,12 +631,7 @@
     "preview": "Canlı önizleme",
     "preview_invalid": "Önizleme için altı rengi de geçerli #RRGGBB olarak girin.",
     "preview_label": "Tema önizlemesi",
-    "preview_stage": "Etap 2",
     "preview_question": "Hangi şehir Türkiye'nin başkentidir?",
-    "preview_option": "A · Ankara",
-    "preview_muted": "Soluk metin örneği",
-    "preview_button": "Cevapla",
-    "preview_chip": "Vurgu",
     "contrast": {
       "title": "Kontrast raporu",
       "need_valid": "Rapor için altı rengi de geçerli #RRGGBB olarak girin.",

@@ -33,7 +33,7 @@ function FullNotice({ symbol, title, hint, tilt, children }: FullNoticeProps): J
   return (
     <main className="flex h-dvh w-screen flex-col items-center justify-center gap-6 bg-paper px-(--safe-x) py-(--safe-y) text-center text-ink">
       <Stamp symbol={symbol} tilt={tilt ?? true} />
-      <h1 className="max-w-[90rem] text-d-title leading-[1.05] font-extrabold [font-stretch:118%]">{title}</h1>
+      <h1 className="max-w-[90rem] text-d-title leading-[1.05] font-title font-extrabold [font-stretch:118%]">{title}</h1>
       {hint !== undefined && <p className="max-w-[80rem] text-d-meta text-ink-muted">{hint}</p>}
       {children}
     </main>
@@ -134,7 +134,7 @@ export function VoidedQuestion(): JSX.Element {
   const { t } = useTranslation('display')
   return (
     <div className="flex flex-1 items-center justify-center">
-      <h1 className="d-stamp-tilt rounded-2 border-[length:var(--bw-3)] border-accent px-8 py-5 text-d-title leading-none font-extrabold text-accent uppercase [font-stretch:118%]">
+      <h1 className="d-stamp-tilt rounded-2 border-[length:var(--bw-3)] border-accent px-8 py-5 text-d-title leading-none font-title font-extrabold text-accent uppercase [font-stretch:118%]">
         {t('state.void')}
       </h1>
     </div>

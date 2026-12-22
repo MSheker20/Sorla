@@ -534,6 +534,34 @@
       "accent": "Stage number and highlight outline"
     },
     "color_picker": "Color picker for {{name}}",
+    "style": "Style",
+    "style_help": "Card shape, title lettering, motion and backdrop. Colors and sounds are chosen separately.",
+    "style_apply": "Apply the suggested look",
+    "style_apply_help": "Fills in this style’s colors, font and sound pack; the name, logo and images stay.",
+    "style_name": {
+      "stamp": "Stamp",
+      "minimal": "Minimal",
+      "chalk": "Chalkboard",
+      "cyberpunk": "Cyberpunk",
+      "arcade": "Retro arcade",
+      "studio": "TV studio",
+      "space": "Space"
+    },
+    "style_desc": {
+      "stamp": "Sorla’s own look: dark outlines and a stamped shadow.",
+      "minimal": "White background, thin lines, short and quiet transitions.",
+      "chalk": "Chalk lines, handwritten titles, an eraser between questions.",
+      "cyberpunk": "Neon edges, cut corners, scan lines.",
+      "arcade": "Pixel lettering, thick squares, frame-by-frame motion.",
+      "studio": "The curtain opens, lights come on, a spotlight finds the answer.",
+      "space": "Drifting stars, options settling in from orbit."
+    },
+    "sample_option": {
+      "a": "Ankara",
+      "b": "Istanbul",
+      "c": "Izmir",
+      "d": "Konya"
+    },
     "font": "Font",
     "font_system": "Sorla default",
     "font_system_ui": "System font",
@@ -603,12 +631,7 @@
     "preview": "Live preview",
     "preview_invalid": "Enter all six colors as valid #RRGGBB to see the preview.",
     "preview_label": "Theme preview",
-    "preview_stage": "Stage 2",
     "preview_question": "Which city is the capital of Türkiye?",
-    "preview_option": "A · Ankara",
-    "preview_muted": "Muted text sample",
-    "preview_button": "Answer",
-    "preview_chip": "Accent",
     "contrast": {
       "title": "Contrast report",
       "need_valid": "Enter all six colors as valid #RRGGBB to see the report.",

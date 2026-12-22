@@ -440,6 +440,8 @@
   --font-sans: var(--f-sans);
   --font-mono: var(--f-mono);
   --font-logo: var(--f-logo);
+  /* Başlık rolü: tema stili `--f-title` verirse o, yoksa ana aile. */
+  --font-title: var(--f-title, var(--f-sans));
 
   --text-*: initial;
   --text-xs: var(--t-xs);

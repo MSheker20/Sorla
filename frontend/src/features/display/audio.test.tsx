@@ -181,7 +181,7 @@ describe('tema yuvası boşsa varsayılan sentez', () => {
         pause() {}
       },
     )
-    const theme = { colors: null, font_family: 'system', assets: { sound_board: '/uploads/b.mp3' } }
+    const theme = { colors: null, font_family: 'system', style: 'stamp', assets: { sound_board: '/uploads/b.mp3' } }
     const before = oscStarts
     r.rerender(make('scoreboard', 7, theme))
     expect(played).toEqual(['/uploads/b.mp3'])

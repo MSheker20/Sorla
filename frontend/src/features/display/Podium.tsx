@@ -44,7 +44,7 @@ export function Podium({ teams }: PodiumProps): JSX.Element {
     <section className="flex min-h-0 flex-1 flex-col gap-6" aria-labelledby="podium-title">
       <h1
         id="podium-title"
-        className="shrink-0 text-center text-d-title leading-none font-extrabold uppercase tracking-[0.4em] [font-stretch:118%]"
+        className="shrink-0 text-center text-d-title leading-none font-title font-extrabold uppercase tracking-[0.4em] [font-stretch:118%]"
       >
         {t('podium.title')}
       </h1>

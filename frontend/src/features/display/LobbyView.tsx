@@ -49,7 +49,7 @@ export function LobbyView({ state, empty, stage = null }: LobbyViewProps): JSX.E
     <section className="flex min-h-0 flex-1 gap-[4rem]" aria-labelledby="lobby-title">
       <div className="flex min-w-0 flex-1 flex-col justify-center-safe gap-8">
         {multiStage && !empty && <StageIntro stage={stage} teamCount={teams.length} />}
-        <h1 id="lobby-title" className="text-d-title leading-none font-extrabold [font-stretch:118%]">
+        <h1 id="lobby-title" className="text-d-title leading-none font-title font-extrabold [font-stretch:118%]">
           {empty ? t('lobby.empty_title') : t('lobby.title')}
         </h1>
         {empty && <p className="text-d-meta text-ink-muted">{t('lobby.empty_hint')}</p>}

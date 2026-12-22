@@ -495,3 +495,11 @@ html[data-screen='display'] {
 .d-zoom-out {
   display: none !important;
 }
+
+/* Stüdyodaki küçük kartlar son hali gösterir. */
+[data-still],
+[data-still] *,
+[data-still] *::after,
+[data-still] *::before {
+  animation: none !important;
+}

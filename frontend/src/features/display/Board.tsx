@@ -59,7 +59,7 @@ export function Board({ status, teams, rankBefore, stage = null, nextUp = null }
     <section className="flex min-h-0 flex-1 flex-col gap-6" aria-labelledby="board-title">
       <div className="flex shrink-0 items-center justify-between gap-8">
         <div>
-          <h1 id="board-title" className="text-d-title leading-none font-extrabold uppercase [font-stretch:118%]">
+          <h1 id="board-title" className="text-d-title leading-none font-title font-extrabold uppercase [font-stretch:118%]">
             {t(`board.${status}`)}
           </h1>
           {cut !== null && stage !== null && stage.advanceCount !== null && (

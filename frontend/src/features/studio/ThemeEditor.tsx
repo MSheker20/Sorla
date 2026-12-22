@@ -32,6 +32,7 @@ import {
   type ThemeErrors,
   type ThemeFormValues,
 } from './themeLogic'
+import { StylePicker } from './StylePicker'
 import { SoundPackDialog } from './SoundPackPreview'
 import { packSounds, useSoundPackPreview, type PackSounds } from './soundPackLogic'
 import { ContrastReport, ServerContrastFailures, ThemePreview } from './ThemeParts'
@@ -171,6 +172,8 @@ export function ThemeEditor({ theme, initial, morphName, onDone, onCancel }: The
         />
         <ThemePreview theme={preview} morphName={morphName} />
       </div>
+
+      <StylePicker values={values} onChange={setValues} />
 
       <fieldset className="flex flex-col gap-3">
         <legend className={labelCls}>{t('theme.font')}</legend>

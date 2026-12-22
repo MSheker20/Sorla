@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { isApiError } from '@/api/client'
 import type { StudioTheme } from '@/api/types'
 import { isHexColor } from '@/lib/theme'
+import { isThemeStyle } from '@/themes'
 
 import { COLOR_KEYS, type RawColors } from './contrastLogic'
 import { ConfirmInline } from './ConfirmInline'
@@ -215,7 +216,7 @@ export default function ThemesPage(): JSX.Element {
                   )}
                 </p>
                 <p className={helpCls}>
-                  {studioText(i18n, `theme.font_${th.font_family}`)} ·{' '}
+                  {studioText(i18n, `theme.style_name.${isThemeStyle(th.style) ? th.style : 'stamp'}`)} · {studioText(i18n, `theme.font_${th.font_family}`)} ·{' '}
                   {th.system ? t('theme.system_help') : t('theme.usage', { count: th.usage_count })}
                 </p>
               </div>

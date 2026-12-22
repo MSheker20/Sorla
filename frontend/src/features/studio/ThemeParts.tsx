@@ -2,47 +2,25 @@ import { useId, useMemo, ViewTransition, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { ContrastFailure, Theme } from '@/api/types'
-import { buildThemeCss, themeLogoUrl } from '@/lib/theme'
 
 import { checkContrast, suggestFix, validColors, type Check, type ColorKey, type ColorValues, type RawColors } from './contrastLogic'
 import { studioText } from './errorText'
+import { ThemeSample } from './StylePicker'
 import { btnSecondary, errorCls, helpCls, headingCls } from './ui'
 
-/**
- * Canlı önizleme: tema CSS'i `lib/theme.buildThemeCss` ile üretilir (aynı allowlist) ve YALNIZ bu kutuya
- * kapsamlanır; global `applyTheme` kullanılmaz, stüdyo teması değişmez.
- */
+/** Canlı önizleme: formdaki renk, yazı tipi ve stille örnek soru. Yalnız bu kutuya uygulanır, stüdyo teması değişmez. */
 export function ThemePreview({ theme, morphName }: { theme: Theme; morphName?: string | undefined }): JSX.Element {
   const { t } = useTranslation('studio')
-  const rawId = useId()
-  const cls = `tp-${rawId.replace(/[^a-zA-Z0-9]/g, '')}`
-  const css = useMemo(() => buildThemeCss(theme).replace(':root{', `.${cls}{`), [theme, cls])
-  const logo = themeLogoUrl(theme)
+  const id = useId()
   return (
-    <section aria-labelledby={`${cls}-h`} className="flex flex-col gap-2">
-      <h3 id={`${cls}-h`} className={headingCls}>
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h3 id={id} className={headingCls}>
         {t('theme.preview')}
       </h3>
-      {css === '' && <p className={helpCls}>{t('theme.preview_invalid')}</p>}
-      <style>{css}</style>
+      {theme.colors === null && <p className={helpCls}>{t('theme.preview_invalid')}</p>}
       <ViewTransition {...(morphName === undefined ? {} : { name: morphName })} share="morph" default="none">
-        <div
-          className={`${cls} flex flex-col gap-3 rounded-2 border-(length:--bw-1) border-line bg-paper p-4 text-ink`}
-          style={{ fontFamily: 'var(--f-sans)' }}
-          role="img"
-          aria-label={t('theme.preview_label')}
-        >
-          {logo !== null && <img src={logo} alt="" className="h-10 w-auto max-w-40 self-start object-contain" />}
-          <p className="text-sm font-bold text-accent-2">{t('theme.preview_stage')}</p>
-          <p className="text-lg font-bold">{t('theme.preview_question')}</p>
-          <div className="rounded-1 border-(length:--bw-1) border-line bg-paper-2 p-3">
-            <p className="font-semibold">{t('theme.preview_option')}</p>
-            <p className="text-sm text-ink-muted">{t('theme.preview_muted')}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="rounded-1 bg-accent px-4 py-2 text-sm font-semibold text-on-accent">{t('theme.preview_button')}</span>
-            <span className="rounded-1 border-(length:--bw-2) border-accent-2 px-3 py-1 text-sm font-semibold">{t('theme.preview_chip')}</span>
-          </div>
+        <div role="img" aria-label={t('theme.preview_label')}>
+          <ThemeSample theme={theme} />
         </div>
       </ViewTransition>
     </section>

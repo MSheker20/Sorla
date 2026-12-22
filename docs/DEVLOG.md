@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-22 — Görünüm sürümü, 3. PR: tema motoru
+
+**Yapılanlar:** `src/themes` (stil paketi yükleyici, `StyleBackdrop`, her paketi denetleyen test), `data-style`, `--f-title` başlık rolü; stüdyoda Stil kartları ve "Önerilen görünümü uygula"; soru ve tema önizlemesi ortak `DisplayFrame` kullanır.
+**Kararlar:** planda ayrı yazılan `motion.ts` yok: roller zaten `d-*` sınıfları, stil onları `style.css` içinde ezer. Stil adları ve öneriler `themeStyles.ts`'te toplanır.
+**Düzeltilen:** özel koyu temada `--c-ok`, `--c-warn` ve şık renkleri açık set kalıyordu: Lightning CSS `light-dark()`'ı `--lightningcss-*` değişkenlerine çeviriyor, tema yalnız `color-scheme` yazıyordu.
+
 ## 2026-12-22 — Görünüm sürümü, 2. PR: tema stili (sunucu)
 
 **Yapılanlar:** `themes.style` (migration 0017, varsayılan `stamp`), oluşturma/düzenlemede allowlist, `theme_style_invalid`; admin, display, play ve host yanıtlarındaki `theme` nesnesinde `style`. Sızıntı allowlist'i güncellendi.

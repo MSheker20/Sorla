@@ -39,7 +39,7 @@ export function FinalFinding({ view, finding }: FinalFindingProps): JSX.Element 
   return (
     <section data-testid="final-finding" data-finding={view} className="flex min-h-0 flex-1 flex-col gap-6" aria-labelledby="finding-title">
       <div className="shrink-0 text-center">
-        <h1 id="finding-title" className="text-d-title leading-none font-extrabold [font-stretch:118%]">
+        <h1 id="finding-title" className="text-d-title leading-none font-title font-extrabold [font-stretch:118%]">
           {t(`final.${view}.title`)}
         </h1>
         <p className="mt-4 text-d-meta font-semibold text-ink-muted">{t(`final.${view}.lead`)}</p>

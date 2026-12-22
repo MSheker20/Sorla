@@ -94,7 +94,7 @@ describe('tema ekranı', () => {
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
       name: 'Mürekkep',
       colors: { background: '#14110d', surface: '#221d17', text: '#f3ecdc', primary: '#e0894f', on_primary: '#14110d', accent: '#e0894f' },
-      font_family: 'system',
+      font_family: 'system', style: 'stamp',
       assets: {},
     })
   })
@@ -109,7 +109,7 @@ describe('tema ekranı', () => {
     // Önizleme kutusuna kapsamlı stil; global tema stili yok.
     expect(document.getElementById('theme-overrides')).toBeNull()
     const style = Array.from(document.querySelectorAll('style')).find((s) => s.textContent.includes('--c-accent-2:#aabbcc'))
-    expect(style?.textContent).toMatch(/^\.tp-[A-Za-z0-9]+\{/)
+    expect(style?.textContent).toMatch(/^\[data-frame="[A-Za-z0-9]+"\]\{/)
     expect(style?.textContent).not.toContain(':root')
     await user.dblClick(screen.getByRole('button', { name: 'Kaydet' }))
     await waitFor(() => {
@@ -119,8 +119,21 @@ describe('tema ekranı', () => {
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
       name: 'Deneme',
       colors: { background: '#fbf7ee', surface: '#f1ebdc', text: '#1f1a14', primary: '#b8431a', on_primary: '#fbf7ee', accent: '#aabbcc' },
-      font_family: 'system',
+      font_family: 'system', style: 'stamp',
       assets: {},
+    })
+  })
+
+  it('stil seçimi kaydedilir; bilinmeyen stil Damga görünür', async () => {
+    themes = [makeTheme('t1', 'Okul teması', { style: 'gelecek' })]
+    const calls = setup({ 'PATCH /themes/t1': () => themes[0] })
+    const user = userEvent.setup()
+    renderStudio('/studio/themes')
+    await user.click(await screen.findByRole('button', { name: 'Düzenle: Okul teması' }))
+    expect(screen.getByRole('radio', { name: /Damga/, description: /Sorla’nın kendi görünümü/ })).toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
+    await waitFor(() => {
+      expect(calls.find((c) => c.method === 'PATCH')?.body).toMatchObject({ style: 'stamp' })
     })
   })
 
