@@ -1,6 +1,6 @@
 # Soru bazında tema, stüdyo görünümü ve Cyberpunk sesleri
 
-Durum: 1. ve 2. iş bitti, 3. iş sırada (2026-12-22). Üç iş sırayla yapılır, tek PR ile gönderilir.
+Durum: 1. ve 2. iş bitti ve tek PR ile gönderildi. 3. iş ertelendi (kullanıcı kararı 2026-12-22), BACKLOG 28.
 
 ## 1. Soru bazında tema
 
@@ -56,3 +56,4 @@ Ertelenenler BACKLOG'dadır; istatistik panosu istenmedi.
 - Yön: Cyberpunk 2077'nin **havasından esin**: bozuk (distorted) bas, endüstriyel vuruş, kısa dijital kesiklik, neon synth. Oyundan ses, melodi ya da örnek alınmaz; istemlerde oyunun adı geçmez.
 - Bugünkü paket "yuvarlak synth notaları + elektronik davul"; fark karakterde olmalı, gürlük hedefi (DESIGN §7.5) aynı kalır.
 - `seed sound-packs` var olan temaya dokunmaz. Cyberpunk teması olan veritabanında dosyaların yenilenmesi için ayrı adım gerekir; üretime çıkıp çıkmadığı işe başlarken denetlenir.
+- Kalınan yer (2026-12-22): hiç ses üretilmedi, ElevenLabs üretimi o gün hata veriyordu. Yuva başına iki yön yazıldı, 26 istem ElevenLabs akışı `Q56WFMbMxEpTYrc71jL6` içinde hazır: **A Sokak** (kirli bas, metal, endüstriyel) ve **B Ağ** (glitch, bozuk veri, elektrik). Var olan temayı yenileyen `seed sound-packs` adımı testiyle birlikte yerel `feat/cyberpunk-sesleri` dalında, gönderilmedi.
