@@ -1,0 +1,17 @@
+/*
+ * Stil başına şık renkleri (DESIGN §3.1.5, §4.1a). Şekiller: optionShapes.ts. Stil paketinde değil burada: paket inmeyen
+ * telefon da ekranla aynı rengi göstersin. Yazı rengi (`--opt-on`) ortaktır; eşikleri options.test.ts denetler.
+ */
+[data-opts='minimal'] [data-opt='0'] { --opt-color: light-dark(oklch(0.36 0.13 258), oklch(0.72 0.13 243)); }
+[data-opts='minimal'] [data-opt='1'] { --opt-color: light-dark(oklch(0.55 0.13 59), oklch(0.83 0.13 67)); }
+[data-opts='minimal'] [data-opt='2'] { --opt-color: light-dark(oklch(0.52 0.12 196), oklch(0.92 0.13 182)); }
+[data-opts='minimal'] [data-opt='3'] { --opt-color: light-dark(oklch(0.38 0.13 2), oklch(0.64 0.13 0)); }
+[data-opts='minimal'] [data-opt='4'] { --opt-color: light-dark(oklch(0.47 0.11 286), oklch(0.86 0.12 283)); }
+[data-opts='minimal'] [data-opt='5'] { --opt-color: light-dark(oklch(0.36 0.1 111), oklch(0.72 0.11 119)); }
+
+[data-opts='chalk'] [data-opt='0'] { --opt-color: light-dark(oklch(0.52 0.14 242), oklch(0.89 0.08 223)); }
+[data-opts='chalk'] [data-opt='1'] { --opt-color: light-dark(oklch(0.41 0.14 36), oklch(0.65 0.14 23)); }
+[data-opts='chalk'] [data-opt='2'] { --opt-color: light-dark(oklch(0.54 0.12 112), oklch(0.87 0.14 88)); }
+[data-opts='chalk'] [data-opt='3'] { --opt-color: light-dark(oklch(0.36 0.14 303), oklch(0.8 0.14 304)); }
+[data-opts='chalk'] [data-opt='4'] { --opt-color: light-dark(oklch(0.43 0.14 176), oklch(0.8 0.12 172)); }
+[data-opts='chalk'] [data-opt='5'] { --opt-color: light-dark(oklch(0.42 0.14 266), oklch(0.67 0.11 277)); }

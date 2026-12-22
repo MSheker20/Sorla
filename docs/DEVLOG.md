@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-22 — Görünüm sürümü, 4. PR: Minimal ve Kara tahta
+
+**Yapılanlar:** iki stil paketi, iki hazır tema (seed), stil başına şık şekli ve rengi, `e2e/theme-styles.spec.ts` (sızıntı, axe, 1080p/4K/telefon görüntüsü).
+**Kararlar (kullanıcı):** şık şekli, rengi, şık ve soru çerçevesi ile hareketler temaya göre değişir, harf ve grup şekilleri sabit kalır; kara tahta siyaha yakın yeşil, Minimal'in vurgusu mavi. Şık renkleri dört görüş türünde ayrışacak biçimde aramayla seçildi.
+**Düzeltilen:** Vitest CSS dosyalarını boş okuyordu, stil paketi denetimi boşa geçiyordu (`css.include`). Telefonda sonuç ekranındaki küçük şık kutusunda şekil harfe biniyordu.
+
 ## 2026-12-22 — Görünüm sürümü, 3. PR: tema motoru
 
 **Yapılanlar:** `src/themes` (stil paketi yükleyici, `StyleBackdrop`, her paketi denetleyen test), `data-style`, `--f-title` başlık rolü; stüdyoda Stil kartları ve "Önerilen görünümü uygula"; soru ve tema önizlemesi ortak `DisplayFrame` kullanır.

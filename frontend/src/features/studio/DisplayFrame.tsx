@@ -4,6 +4,7 @@ import type { Theme } from '@/api/types'
 import '@/features/display/display.css'
 import { buildThemeCss, parseThemeColors, themeMode } from '@/lib/theme'
 import { useThemeStyle } from '@/themes'
+import { OptionStyleContext } from '@/themes/optionShapes'
 import { StyleBackdrop } from '@/themes/StyleBackdrop'
 
 const W = 1920
@@ -62,6 +63,7 @@ export function DisplayFrame({ theme, still = false, className = '', onClipped, 
         data-display-preview=""
         data-frame={id}
         data-style={style}
+        data-opts={theme?.style}
         data-still={still ? '' : undefined}
         // Sabit anlamsal renkler (doğru, uyarı, şık) temanın açık/koyu haline göre bu kutuda yeniden hesaplanır.
         data-theme={colors === null ? 'paper' : themeMode(colors.background)}
@@ -71,7 +73,7 @@ export function DisplayFrame({ theme, still = false, className = '', onClipped, 
         style={{ width: W, height: H, transform: `scale(${String(scale)})`, transformOrigin: '0 0', visibility: scale === 0 ? 'hidden' : undefined }}
       >
         <StyleBackdrop style={style} still={still} />
-        {children}
+        <OptionStyleContext value={theme?.style}>{children}</OptionStyleContext>
       </div>
     </div>
   )

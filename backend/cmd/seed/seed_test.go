@@ -2,11 +2,14 @@ package main
 
 import (
 	"bytes"
+	"cmp"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -367,6 +370,10 @@ func requireSoundPacks(t *testing.T, db *gorm.DB, uploads string) {
 		var assets []models.ThemeAsset
 		require.NoError(t, db.Where("theme_id = ?", th.ID).Find(&assets).Error)
 		require.Len(t, assets, soundPackSlots, th.Name)
+		i := slices.IndexFunc(soundPacks, func(p soundPack) bool { return p.name == th.Name })
+		require.NotEqual(t, -1, i, th.Name)
+		require.Equal(t, cmp.Or(soundPacks[i].style, "stamp"), th.Style, th.Name)
+		require.Equal(t, cmp.Or(soundPacks[i].font, "system"), th.FontFamily, th.Name)
 		for _, a := range assets {
 			used[a.MediaAssetID.String()] = true
 		}
@@ -395,6 +402,27 @@ func TestSoundPacksValid(t *testing.T) {
 			got = append(got, strings.TrimSuffix(e.Name(), ".mp3"))
 		}
 		require.Equal(t, want, got, p.dir)
+	}
+}
+
+// Stil temaları stüdyonun önerdiği görünümle aynı kalır (themeStyles.ts); biri değişince öteki unutulmasın.
+func TestStyleThemesMatchStudio(t *testing.T) {
+	src, err := os.ReadFile("../../../frontend/src/features/studio/themeStyles.ts")
+	require.NoError(t, err)
+	names := map[string]string{"sade": "Sorla Sade", "egzotik": "Sorla Egzotik", "gerilim": "Sorla Gerilim", "kalem": "Sorla Kalem"}
+	for _, p := range soundPacks {
+		if p.style == "" {
+			continue
+		}
+		require.Contains(t, models.ThemeStyles, p.style)
+		_, block, ok := strings.Cut(string(src), "\n  "+p.style+": {")
+		require.True(t, ok, p.style)
+		block, _, _ = strings.Cut(block, "\n  },")
+		c := p.colors
+		require.Contains(t, block, fmt.Sprintf("background: '%s', surface: '%s', text: '%s', primary: '%s', on_primary: '%s', accent: '%s'",
+			c.Background, c.Surface, c.Text, c.Primary, c.OnPrimary, c.Accent), p.name)
+		require.Contains(t, block, "fontFamily: '"+p.font+"'", p.name)
+		require.Contains(t, block, "soundPack: '"+names[p.dir]+"'", p.name)
 	}
 }
 

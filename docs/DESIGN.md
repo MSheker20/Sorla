@@ -214,7 +214,7 @@ Yazılım üretim kuralını kullanır (tablo çıktı örneğidir, kaynak deği
 
 #### 3.1.5 Şık kimlikleri: harf + renk + şekil (play düğmeleri ve display şık etiketleri)
 
-Play ekranında soru ve şık metni yoktur (PC §5, karar K5); oyuncu şıkkı display'de okur, telefonda aynı **kimliği** taşıyan düğmeye basar. Bu yüzden her şık konumunun sabit bir kimliği vardır ve display'deki şık etiketinin harf pulu ile play düğmesi birebir aynı harf + renk + şekli gösterir.
+Play ekranında soru ve şık metni yoktur (PC §5, karar K5); oyuncu şıkkı display'de okur, telefonda aynı **kimliği** taşıyan düğmeye basar. Bu yüzden her şık konumunun oyun boyunca sabit bir kimliği vardır (tablo Sorla görünümü içindir; öteki stiller §4.1a) ve display'deki şık etiketinin harf pulu ile play düğmesi birebir aynı harf + renk + şekli gösterir.
 
 | Konum | Harf | Renk anahtarı (grup paletinden, bölüm 3.1.4) | Şekil | CSS |
 |---|---|---|---|---|
@@ -457,7 +457,7 @@ Kayıt verisi değişmez: galeri ve "birkaç ayar" yalnız arayüz katmanıdır,
 | Sabit (değiştirilemez) | Neden |
 |---|---|
 | Yazı rolleri, ağırlık ölçeği ve mono yazı tipi (IBM Plex Mono) | ölçü garantisi (ana aile `font_family` ile seçilir) |
-| Şekil seti ve numaralandırma | renk körlüğü güvencesi |
+| Grup şekilleri ve numaralandırma; şık harfleri (şık şekli ve rengi stile bağlıdır, §4.1a) | renk körlüğü güvencesi, basılı kartlar |
 | Doğru/yanlış/uyarı renkleri ve simgeleri | anlam tutarlılığı |
 | Yarıçap, gölge, kontur kalınlığı | görsel dil |
 | Hareket süreleri/eğrileri | okunurluk |
@@ -474,10 +474,18 @@ Stil (`theme.style`, PC §3.4) renkten bağımsız görünüm katmanıdır: kö�
 - **Uygulama:** etkin stil `<html data-style="<stil>">` olarak yazılır (`lib/theme.useThemeOverride`); stüdyo önizlemelerinde aynı öznitelik önizleme kutusundadır (`DisplayFrame`). Bütün kurallar `[data-style='<stil>']` altındadır.
 - **Hareket rolleri:** bileşenler keyframe'i değil rolü bilir: `d-wipe-*`/`d-intro-*` (soru geçişi), `d-deal` (şık dağıtma), `d-settle` (kilit), `d-rise`/`d-fall`/`d-shake` (cevap açılışı), `d-enter`, `d-stamp`, `d-lead` (giriş, damga, yeni lider), `d-pulse`/`d-lock-thud` (geri sayım), `d-stage-turn`, `page-step`. Stil bu sınıfların animasyonunu ezer; süreler `useQuestionIntro` ile eş kalır (kart 700 ms'de ekranı örtmüş, 2000–2650 ms arasında kalkıyor olmalı).
 - **Yazı:** gövde (soru, şık) her zaman temanın `font_family`'sidir. Stil yalnız başlığa (`--f-title`, `font-title`) ve rakam/etikete (`--f-mono`) dekoratif yazı verebilir; yazı tipi `latin-ext` içerir (ğ, ş, ı, İ).
-- **Ezilemeyenler:** şık kimliği (harf, renk, şekil), grup pulu, doğru/yanlış/uyarı ve odak renkleri, yerleşim, güvenli alan.
+- **Şık şekli ve rengi (karar 2026-12-22):** her stilin kendi altı şekli (`themes/optionShapes.ts`) ve altı rengi (`themes/options.css`, `data-opts`) vardır; harf değişmez. İkisi stil paketinin dışındadır: paketi inmeyen telefon da ekranla aynı kimliği gösterir. Host panelindeki şık renkleri de oyunun stilini izler. Eşik: harf ≥ 4.5:1; A–D renkleri normal, protan, döteran ve tritan görüşte ayrışır (`options.test.ts`).
+- **Ezilemeyenler:** şık harfi, grup pulu (basılı kartlarla aynı kalır), doğru/yanlış/uyarı ve odak renkleri, yerleşim, güvenli alan.
 - **Sınırlar:** yalnız `transform`, `opacity`, `stroke-dashoffset` animasyonlanır; hareket `prefers-reduced-motion: no-preference` içinde yazılır; cevap açılmadan doğru şıkkı ele veren sınıf ya da sıra yoktur. `themes.test.tsx` ilk ikisini ve kapsamı her pakette denetler.
 - **Kapsam:** play stilin köşe, kontur, yazı ve sayfa geçişini alır, arka planını almaz. Host ve stüdyo Sorla görünümünde kalır.
 - **Stüdyo:** tema düzenleyicide **Stil** kartları (örnek soru, gerçek display bileşeniyle). "Önerilen görünümü uygula" stilin paletini, yazı tipini ve ses paketini forma yazar (`themeStyles.ts`).
+
+| Stil | Kart ve çizgi | Yazı | Hareket | Zemin |
+|---|---|---|---|---|
+| `minimal` | gölgesiz; soru kartsız, altında tek çizgi; şık çerçevesiz gri satır, harf solda boydan boya renk şeridi | temanın yazısı | yalnız solma ve 8 px kayma, 180 ms | düz |
+| `chalk` | soru ahşap çerçeveli tahta; şık elle çekilmiş çift tebeşir çizgisi, harf tebeşir lekesi (`d-letter`) | başlık ve soru numarası Caveat | soru soldan sağa yazılır, geçişte silgi, doğru şık tebeşirle çevrilir (`d-mark`) | silinmiş tebeşir izi (tek SVG, durağan) |
+
+Her stil için seed bir hazır tema açar (`cmd/seed/sounds.go`); renkleri `themeStyles.ts` ile aynıdır.
 
 ### 4.2 Veri modeli ve token eşlemesi
 

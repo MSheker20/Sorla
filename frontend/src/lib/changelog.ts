@@ -22,6 +22,7 @@ export const RELEASES: readonly Release[] = [
     date: '2026-12-22',
     items: {
       tr: [
+        'Temalara stil geldi: Minimal ve Kara tahta. Stil; kartların biçimini, başlık yazısını, hareketleri, arka planı ve şıkların şekil ile renklerini değiştirir. Tema düzenleyicide seçin ya da hazır temaları doğrudan kullanın.',
         'Sayfalar arasında yumuşak geçişler: ana sayfadan stüdyoya, telefonda bir adımdan ötekine. Stüdyoda menü yerinde kalır, quiz kartının başlığı açılan sayfaya taşınır.',
         'Ekrandaki süre halkası kesintisiz akar; şıklar ve puan tablosu daha doğal bir yaylanmayla yerine oturur.',
         'Belleği az cihazlarda ekrandaki süs hareketleri kendiliğinden azalır. Cihazınızda “Hareketi azalt” açıksa geçişler oynamaz.',
@@ -29,6 +30,7 @@ export const RELEASES: readonly Release[] = [
         'Koyu temalarda doğru cevap, uyarı ve şık renkleri artık koyu zemine uygun, daha okunur tonlarda.',
       ],
       en: [
+        'Themes now have styles: Minimal and Chalkboard. A style changes the card shapes, title lettering, motion, backdrop and the shapes and colors of the answer options. Pick one in the theme editor or use the ready-made themes.',
         'Smooth transitions between pages: from the home page to the studio and from step to step on phones. In the studio the menu stays put and a quiz card’s title moves into the page it opens.',
         'The timer ring on the screen now flows without steps; options and the scoreboard settle with a more natural spring.',
         'Decorative motion on the screen is reduced automatically on devices with little memory. If “Reduce motion” is on for your device, transitions do not play.',

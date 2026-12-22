@@ -130,7 +130,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
           data-status={status}
           className={`d-enter relative grid gap-6${zoom === 'none' ? '' : ' min-h-(--fit-h) content-center'}`}
           data-zoom={zoom}
-          style={{ gridTemplateColumns: hasPassage && zoom !== 'media' ? '55fr 45fr' : '1fr', fontFamily: questionFontFamily(question.font), animationDelay: `${String(Math.max(0, enterDelay - INTRO_SWEEP_MS))}ms` }}
+          style={{ gridTemplateColumns: hasPassage && zoom !== 'media' ? '55fr 45fr' : '1fr', fontFamily: questionFontFamily(question.font), animationDelay: 'var(--d-question-delay)', ...({ '--d-question-delay': `${String(Math.max(0, enterDelay - INTRO_SWEEP_MS))}ms` } as CSSProperties) }}
         >
           {hasPassage && (
             <section
@@ -149,7 +149,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
           <div className="flex flex-col gap-6">
             {/* Medya büyütmesinde medya bu satırda değilse satır (süre halkası) medyanın sağ üst köşesine biner. */}
             <div className={`flex shrink-0 items-start gap-6${zoom === 'media' && imageBelow ? ' absolute top-0 right-0 z-1 rounded-2 bg-paper p-3 shadow-(--shadow-stamp)' : ''}`}>
-              <div className={`relative min-w-0 flex-1 rounded-2 border-[length:var(--bw-2)] border-ink bg-paper px-6 py-5 shadow-(--shadow-stamp)${hideIn('media')}`}>
+              <div className={`d-question relative min-w-0 flex-1 rounded-2 border-[length:var(--bw-2)] border-ink bg-paper px-6 py-5 shadow-(--shadow-stamp)${hideIn('media')}`}>
                 {/* Eksik çeviride metin varsayılan dile düşer; lang, büyük harf/yazı tipi kurallarını o dile göre uygular. */}
                 <h1
                   className={`${questionSize} leading-[1.1] ${baseWeight(question.text.text, 'font-extrabold')} [font-stretch:100%]`}
@@ -435,7 +435,7 @@ function OptionCard({
         <span
           aria-hidden="true"
           data-opt={verdict === undefined ? String(optionPos(index)) : undefined}
-          className={`flex h-[4.5rem] shrink-0 items-center justify-center gap-2 rounded-1 border-[length:var(--bw-2)] border-current px-3 font-mono text-d-option leading-none font-semibold ${
+          className={`d-letter flex h-[4.5rem] shrink-0 items-center justify-center gap-2 rounded-1 border-[length:var(--bw-2)] border-current px-3 font-mono text-d-option leading-none font-semibold ${
             verdict === undefined ? 'bg-opt text-opt-on' : ''
           }`}
         >
@@ -458,6 +458,11 @@ function OptionCard({
           </span>
         )}
       </div>
+      {verdict === 'correct' && (
+        <svg aria-hidden="true" viewBox="0 0 860 180" preserveAspectRatio="none" className="d-mark" focusable="false">
+          <path pathLength={1} d="M90 9C300 2 640 3 800 7c40 2 54 20 55 76 1 62-6 88-48 91-240 7-520 6-756 2C8 173 3 150 4 92 5 30 14 10 62 7 200 0 420 4 560 12" />
+        </svg>
+      )}
       {points !== 0 && (
         <span className="d-chip-in absolute -top-[2rem] right-5 rounded-1 border-[length:var(--bw-3)] border-ink bg-paper px-3 font-mono text-d-meta leading-[2.75rem] font-semibold text-ok">
           {t('reveal.points', { delta: formatDelta(points, lang) })}

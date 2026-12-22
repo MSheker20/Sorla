@@ -205,7 +205,7 @@ export function QuestionPanel({
             <>
               <p className="text-lg font-bold">{t('result.correct_is', { letter: correctOption.label })}</p>
               <div className="size-30">
-                <OptionTile index={correctIndex} letter={correctOption.label} />
+                <OptionTile compact index={correctIndex} letter={correctOption.label} />
               </div>
             </>
           )}
@@ -320,7 +320,7 @@ function VersusResult({ question, winnerId, mine }: { question: PlayQuestion; wi
         <p className="text-lg">{t('versus.tie_hint')}</p>
       ) : (
         <div className="size-30">
-          <OptionTile index={index} letter={winner.label} />
+          <OptionTile compact index={index} letter={winner.label} />
         </div>
       )}
     </section>

@@ -431,6 +431,23 @@
   box-shadow: var(--shadow-stamp);
 }
 
+/* Doğru şıkkın çizgi işareti: yalnız cevap açılınca DOM'a girer; göstermek stilin işidir (DESIGN §4.1a). */
+.d-mark {
+  display: none;
+  position: absolute;
+  overflow: visible;
+  width: auto;
+  height: auto;
+  pointer-events: none;
+}
+.d-mark path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+}
+
 /* Mono çip (HAZIR, DURAKLATILDI, SON 5 …) */
 .d-chip {
   display: inline-flex;

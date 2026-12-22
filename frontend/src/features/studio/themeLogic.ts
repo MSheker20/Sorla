@@ -134,7 +134,7 @@ export function parseContrastFailures(details: Readonly<Record<string, unknown>>
 
 /** Ses paketi olarak sunulan sistem temaları: tüm ses yuvaları dolu olanlar (seed: Sorla Sade, Egzotik, Gerilim, Kalem). */
 export function soundPacks(themes: StudioTheme[]): StudioTheme[] {
-  return themes.filter((t) => t.system && SOUND_SLOTS.every((slot) => t.assets[slot] !== undefined))
+  return themes.filter((t) => t.system && t.style === 'stamp' && SOUND_SLOTS.every((slot) => t.assets[slot] !== undefined))
 }
 
 export const SOUND_PACK_DAMGA = 'damga'

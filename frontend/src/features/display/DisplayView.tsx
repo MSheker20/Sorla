@@ -10,6 +10,7 @@ import { Board } from './Board'
 import { DisplayAnnouncer } from './DisplayAnnouncer'
 import { useDelayedFlag } from '@/hooks/useDelayedFlag'
 import { themeBackgroundUrl, themeLogoUrl, useThemeOverride } from '@/lib/theme'
+import { OptionStyleContext } from '@/themes/optionShapes'
 import { StyleBackdrop } from '@/themes/StyleBackdrop'
 
 import {
@@ -53,7 +54,7 @@ export function DisplayView(props: DisplayViewProps): JSX.Element {
   // Soru geçişi töreni (DESIGN §6): kart ekranı örtene dek sahne önceki durumu çizer; duyurular gecikmez.
   const { shown, intro } = useQuestionIntro(props.state)
   return (
-    <>
+    <OptionStyleContext value={shown.theme?.style}>
       <DisplayAnnouncer state={props.state} receivedAt={props.receivedAt} />
       <DisplayScene
         {...props}
@@ -62,7 +63,7 @@ export function DisplayView(props: DisplayViewProps): JSX.Element {
         holdMedia={intro !== null}
       />
       {intro !== null && <QuestionIntro key={intro.sq} state={props.state} />}
-    </>
+    </OptionStyleContext>
   )
 }
 

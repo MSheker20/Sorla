@@ -7,7 +7,7 @@ import { lazy, useEffect, useState, type ComponentType, type LazyExoticComponent
  */
 export type ThemeStyle = 'stamp' | 'minimal' | 'chalk' | 'cyberpunk' | 'arcade' | 'studio' | 'space'
 /** Paketi hazır, seçilebilen stiller; stüdyodaki sıra budur. */
-export const THEME_STYLES: readonly ThemeStyle[] = ['stamp']
+export const THEME_STYLES: readonly ThemeStyle[] = ['stamp', 'minimal', 'chalk']
 
 export interface BackdropProps {
   /** Kıpırdamaz: azaltılmış hareket, hafif mod ya da küçük önizleme. */
@@ -19,7 +19,10 @@ interface StylePack {
   backdrop?: () => Promise<{ default: ComponentType<BackdropProps> }>
 }
 
-const PACKS: Partial<Record<ThemeStyle, StylePack>> = {}
+const PACKS: Partial<Record<ThemeStyle, StylePack>> = {
+  minimal: { css: () => import('./minimal/style.css') },
+  chalk: { css: () => import('./chalk/style.css'), backdrop: () => import('./chalk/Backdrop') },
+}
 
 export function isThemeStyle(value: unknown): value is ThemeStyle {
   return (THEME_STYLES as readonly unknown[]).includes(value)

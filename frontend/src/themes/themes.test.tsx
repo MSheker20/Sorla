@@ -33,6 +33,10 @@ describe('tema stilleri', () => {
     expect([...packs].sort()).toEqual(THEME_STYLES.filter((s) => s !== 'stamp').sort())
   })
 
+  it('stil dosyaları gerçekten okunur (boş dosya aşağıdaki denetimleri boşa düşürür)', () => {
+    for (const style of packs) expect(cssOf(style).length, style).toBeGreaterThan(200)
+  })
+
   it('bilinmeyen stil yüklenmez, stamp kalır', async () => {
     const { result } = renderHook(() => useThemeStyle('neon"]{}'))
     await act(() => Promise.resolve())

@@ -45,7 +45,7 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
       include: ['src/**/*.test.{ts,tsx}'],
-      css: false,
+      css: { include: [/src\/themes\//] }, // stil paketleri testte metin olarak denetlenir
       coverage: {
         provider: 'v8',
         include: ['src/**/*.{ts,tsx}'],

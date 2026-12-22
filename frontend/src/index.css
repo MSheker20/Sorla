@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './themes/options.css';
 
 /*
  * Sorla tasarım tokenları: TEK yer burasıdır (docs/DESIGN.md §3, CODING_RULES 7.5).
