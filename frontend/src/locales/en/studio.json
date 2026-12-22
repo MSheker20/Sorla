@@ -92,12 +92,14 @@
       "entry_count": "Add between {{min}} and {{max}} entries."
     },
     "theme": "Theme",
-    "theme_default": "Built-in Sorla theme",
     "theme_unknown": "Selected theme (could not be loaded)",
-    "theme_help": "Colors, font, logo and sounds apply to the display and play screens. The same theme can be used by several quizzes.",
+    "theme_help": "Shown on the big screen and on players’ phones. Games that are already open do not change.",
     "more_settings": "More settings (answer mode, theme, cover)",
     "theme_load_failed": "The theme list could not be loaded; the current choice is kept.",
-    "cover": "Cover image"
+    "cover": "Cover image",
+    "theme_change": "Change theme",
+    "theme_pick": "Choose a theme",
+    "theme_legacy": "An older ready-made theme. It keeps working but is not listed in the new gallery."
   },
   "detail": {
     "settings": "Settings",
@@ -484,8 +486,8 @@
     "deleted": "File deleted.",
     "media_in_use_one": "This file is in use ({{count}} place); remove it from where it is used first.",
     "media_in_use_other": "This file is in use ({{count}} places); remove it from where it is used first.",
-    "theme_in_use_one": "This theme is used by {{count}} quiz; change its theme selection first.",
-    "theme_in_use_other": "This theme is used by {{count}} quizzes; change their theme selection first.",
+    "theme_in_use_one": "This theme is used in {{count}} place; change the theme there first.",
+    "theme_in_use_other": "This theme is used in {{count}} places; change the theme there first.",
     "none_selected": "Nothing selected.",
     "selected_unknown": "Selected file (no preview).",
     "system_asset": "Sorla sound pack",
@@ -663,7 +665,8 @@
       "ready": "Ready-made themes",
       "colors": "Sorla color",
       "own_color": "your own color",
-      "open": "open preview"
+      "open": "open preview",
+      "pick": "choose"
     },
     "promo": {
       "customize": "Customize",
@@ -692,7 +695,19 @@
     "back": "Back to themes",
     "ready_colors": "Ready-made colors",
     "weak_color": "This color is hard to see on the background. The Advanced section suggests a clearer shade.",
-    "sounds_advanced": "Advanced: change the 13 sounds one by one"
+    "sounds_advanced": "Advanced: change the 13 sounds one by one",
+    "use": {
+      "open": "Use in a quiz",
+      "where": "Where should it be used?",
+      "quiz": "Quiz",
+      "competition": "Competition",
+      "note": "Games that are already open do not change; the theme appears in games opened from now on.",
+      "apply": "Apply theme",
+      "back": "Back",
+      "empty": "You have no quizzes or competitions yet. Create a quiz first.",
+      "done": "“{{title}}” now uses the {{name}} theme.",
+      "created": "“{{name}}” was added to My themes."
+    }
   },
   "quizzes": {
     "title": "Quizzes",

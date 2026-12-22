@@ -89,11 +89,11 @@ export function validateTheme(v: ThemeFormValues): ThemeErrors {
   return errors
 }
 
-/** Kopyanın adı: "Ad (kopya)", doluysa "Ad (kopya) 2"…; sunucu sınırında kalır. */
+/** Boş ad bulur: "Ad (kopya)", doluysa "Ad (kopya) 2"… (`suffix` boşsa "Ad", "Ad 2"…); sunucu sınırında kalır. */
 export function copyName(name: string, suffix: string, taken: readonly string[]): string {
   for (let n = 1; ; n += 1) {
-    const tail = n === 1 ? suffix : `${suffix} ${String(n)}`
-    const next = `${Array.from(name).slice(0, MAX_THEME_NAME - runeCount(tail) - 1).join('')} ${tail}`
+    const tail = [suffix, n === 1 ? '' : String(n)].filter((x) => x !== '').join(' ')
+    const next = `${Array.from(name).slice(0, MAX_THEME_NAME - runeCount(tail) - 1).join('')} ${tail}`.trimEnd()
     if (!taken.includes(next)) return next
   }
 }

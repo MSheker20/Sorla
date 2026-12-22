@@ -6,6 +6,11 @@
 
 ---
 
+## 2026-12-22 — Temalar ekranı, 4. PR: quiz'e tema seçme
+
+**Yapılanlar:** quiz ve yarışma ayarındaki tema listesi yerine seçili temanın küçük hâli, adı ve "Temayı değiştir" var; düğme aynı galeriyi pencerede açar. Tanıtım penceresinin birincil düğmesi "Quiz'de kullan": quiz ya da yarışma seçilir, tema hemen değişir. Açılmış oyunlar değişmez.
+**Kararlar:** Sorla'nın Kâğıt dışındaki rengi seçilince "Sorla Mürekkep" gibi bir tema Temalarım'a eklenir; birebir aynısı varsa o kullanılır. Eski hazır temalar (Sade, Egzotik, Gerilim, Kalem) galeride yok, kullanan quiz'de eski adı ve notuyla görünür.
+
 ## 2026-12-22 — Temalar ekranı, 3. PR: tema düzenleyici
 
 **Yapılanlar:** düzenleyici kendi adresine taşındı (`/studio/themes/new`, `/studio/themes/:id`): ad ve Kaydet sabit, canlı sahne sabit, ayarlar dört sekmede (Renk, Yazı, Görseller, Ses). Güçlü temada yalnız logo ve kapak görseli var. Hata hangi sekmedeyse o açılır ve alan odaklanır. Stil kartları, "önerilen görünüm" ve `themeStyles.ts` kalktı.

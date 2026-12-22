@@ -6,7 +6,7 @@ import { ApiError } from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
 import type { MediaAsset, StudioTheme } from '@/api/types'
 
-import { ME, QUIZ_ID, makeMedia, makeQuiz, makeTheme, mockApi, renderStudio, type Call } from './studioTestUtils'
+import { ME, QUIZ_ID, makeListItem, makeMedia, makeQuiz, makeTheme, mockApi, renderStudio, type Call } from './studioTestUtils'
 
 vi.mock('@/api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/client')>()
@@ -394,7 +394,7 @@ describe('tema ekranı', () => {
     const user = userEvent.setup()
     renderStudio('/studio/themes')
     await user.click(await screen.findByRole('button', { name: 'Sil: Okul teması' }))
-    expect(await screen.findByText(/Bu tema 2 quiz’de kullanılıyor/)).toBeInTheDocument()
+    expect(await screen.findByText(/Bu tema 2 yerde kullanılıyor/)).toBeInTheDocument()
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
   })
 
@@ -408,7 +408,7 @@ describe('tema ekranı', () => {
     renderStudio('/studio/themes')
     await user.click(await screen.findByRole('button', { name: 'Sil: Boş tema' }))
     await user.click(screen.getByRole('button', { name: 'Evet, sil' }))
-    expect(await screen.findByText(/Bu tema 1 quiz’de kullanılıyor/)).toBeInTheDocument()
+    expect(await screen.findByText(/Bu tema 1 yerde kullanılıyor/)).toBeInTheDocument()
   })
 })
 
@@ -418,36 +418,109 @@ describe('quiz ayarlarında tema seçimi', () => {
     [`GET /quizzes/${QUIZ_ID}`]: () => makeQuiz({ theme_id: 't1' }),
   })
 
-  it('seçili tema gösterilir; varsayılana dönüş theme_id: null yollar', async () => {
+  const field = (): Promise<HTMLElement> => screen.findByRole('group', { name: 'Tema' })
+  const save = async (user: ReturnType<typeof userEvent.setup>, calls: Call[], path = `/quizzes/${QUIZ_ID}`): Promise<unknown> => {
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === 'PATCH')).toBe(true)
+    })
+    return calls.find((c) => c.method === 'PATCH' && c.path === path)?.body
+  }
+  const openPicker = async (user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> => {
+    const button = within(await field()).getByRole('button', { name: 'Temayı değiştir' })
+    await waitFor(() => {
+      expect(button).toBeEnabled()
+    })
+    await user.click(button)
+    return screen.getByRole('dialog', { name: 'Tema seç' })
+  }
+
+  it('seçili tema görünür; Sorla (Kâğıt) seçilince theme_id: null yollar', async () => {
     const calls = setup({ ...quizApi(), [`PATCH /quizzes/${QUIZ_ID}`]: () => makeQuiz() })
     const user = userEvent.setup()
     renderStudio(URL)
-    const select = await screen.findByLabelText<HTMLSelectElement>('Tema')
+    expect(await within(await field()).findByText('Okul teması')).toBeInTheDocument()
+    const dialog = await openPicker(user)
+    expect(within(dialog).getByRole('button', { name: 'Okul teması: seç' })).toHaveAttribute('aria-current', 'true')
+    await user.click(within(dialog).getByRole('button', { name: 'Sorla: seç' }))
     await waitFor(() => {
-      expect(within(select).getByRole('option', { name: 'Okul teması' })).toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).toBeNull()
     })
-    expect(select.value).toBe('t1')
-    await user.selectOptions(select, '')
-    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
-    await waitFor(() => {
-      expect(calls.some((c) => c.method === 'PATCH')).toBe(true)
-    })
-    expect(calls.find((c) => c.method === 'PATCH')?.body).toHaveProperty('theme_id', null)
+    expect(within(await field()).getByText('Sorla')).toBeInTheDocument()
+    expect(await save(user, calls)).toHaveProperty('theme_id', null)
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
   })
 
-  it('başka temaya geçiş theme_id ile gönderilir (aynı tema birden çok quiz’de seçilebilir)', async () => {
-    const calls = setup({ ...quizApi(), [`PATCH /quizzes/${QUIZ_ID}`]: () => makeQuiz({ theme_id: 't2' }) })
+  it('hesabın teması ve güçlü tema kimliğiyle seçilir; Vazgeç seçimi değiştirmez', async () => {
+    themes.push(makeTheme('s2', 'Sorla Uzay', { system: true, style: 'space' }))
+    const calls = setup({ ...quizApi(), [`PATCH /quizzes/${QUIZ_ID}`]: () => makeQuiz({ theme_id: 's2' }) })
     const user = userEvent.setup()
     renderStudio(URL)
-    const select = await screen.findByLabelText('Tema')
-    await waitFor(() => {
-      expect(within(select).getByRole('option', { name: 'Boş tema' })).toBeInTheDocument()
+    let dialog = await openPicker(user)
+    await user.click(within(dialog).getByRole('button', { name: 'Vazgeç' }))
+    expect(within(await field()).getByText('Okul teması')).toBeInTheDocument()
+    dialog = await openPicker(user)
+    await user.click(within(dialog).getByRole('button', { name: 'Uzay: seç' }))
+    expect(await within(await field()).findByText('Uzay')).toBeInTheDocument()
+    expect(await save(user, calls)).toHaveProperty('theme_id', 's2')
+  })
+
+  it('Sorla’nın başka rengi "Temalarım"a kaydolur; aynısı varsa yenisi açılmaz', async () => {
+    const ink = { background: '#14110d', surface: '#221d17', text: '#f3ecdc', primary: '#e0894f', on_primary: '#14110d', accent: '#e0894f' }
+    // Adı dolu ama görünümü başka: numaralı ad alır.
+    themes.push(makeTheme('t3', 'Sorla Mürekkep'))
+    const calls = setup({
+      ...quizApi(),
+      'POST /themes': (c) => {
+        const saved = makeTheme('t9', (c.body as { name: string }).name, { colors: ink })
+        themes.push(saved)
+        return saved
+      },
     })
-    await user.selectOptions(select, 't2')
-    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
-    await waitFor(() => {
-      expect(calls.some((c) => c.method === 'PATCH')).toBe(true)
+    const user = userEvent.setup()
+    renderStudio(URL)
+    for (let i = 0; i < 2; i += 1) {
+      const dialog = await openPicker(user)
+      await user.click(within(dialog).getByRole('button', { name: 'Mürekkep' }))
+      await user.click(within(dialog).getByRole('button', { name: 'Sorla: seç' }))
+      expect(await within(await field()).findByText('Sorla Mürekkep 2')).toBeInTheDocument()
+    }
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([
+      { name: 'Sorla Mürekkep 2', colors: ink, font_family: 'system', style: 'stamp', assets: {} },
+    ])
+  })
+
+  it('eski hazır tema adıyla ve notuyla görünür, galeride yoktur', async () => {
+    themes.push(makeTheme('s1', 'Sorla Sade', { system: true, assets: PACK_ASSETS }))
+    setup({ [`GET /quizzes/${QUIZ_ID}`]: () => makeQuiz({ theme_id: 's1' }) })
+    const user = userEvent.setup()
+    renderStudio(URL)
+    expect(await within(await field()).findByText('Sorla Sade')).toBeInTheDocument()
+    expect(within(await field()).getByText(/Eski hazır tema/)).toBeInTheDocument()
+    expect(within(await openPicker(user)).queryByText('Sorla Sade')).toBeNull()
+  })
+
+  it('tanıtımdan "Quiz’de kullan": bütün sayfalar listelenir, yarışmaya da uygulanır', async () => {
+    const calls = setup({
+      'GET /quizzes': (c) =>
+        c.query?.cursor === 'x' ? { items: [makeListItem('q2', 'İkinci sayfa')], next_cursor: null } : { items: [makeListItem('q1', 'Fen')], next_cursor: 'x' },
+      'GET /competitions': () => ({
+        items: [{ id: 'c1', title: { tr: 'Bahar Kupası' }, cover_url: null, stage_count: 2, last_played_at: null, open_game_id: null, updated_at: '2026-11-30T10:00:00Z' }],
+        next_cursor: null,
+      }),
+      'PATCH /competitions/c1': () => ({}),
     })
-    expect(calls.find((c) => c.method === 'PATCH')?.body).toHaveProperty('theme_id', 't2')
+    const user = userEvent.setup()
+    renderStudio('/studio/themes')
+    await user.click(await screen.findByRole('button', { name: 'Okul teması: tanıtımı aç' }))
+    await user.click(screen.getByRole('button', { name: 'Quiz’de kullan' }))
+    expect(await screen.findByRole('radio', { name: /İkinci sayfa/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Temayı uygula' })).toBeDisabled()
+    expect(screen.getByText(/Açılmış oyunlar değişmez/)).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /Bahar Kupası/ }))
+    await user.click(screen.getByRole('button', { name: 'Temayı uygula' }))
+    expect(await screen.findByText('“Bahar Kupası” artık Okul teması temasını kullanıyor.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ path: '/competitions/c1', body: { theme_id: 't1' } })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-import { adminToken, bearer, API, newScreen, uniq } from './helpers.ts'
+import { adminToken, API, bearer, createCompetition, createQuiz, importQuestions, newScreen, openGame, readEnvelope, uniq } from './helpers.ts'
 
 // Tema galerisi ve tanıtım penceresi (DESIGN §5.4): gerçek sahne çerçevesi, ses, taşma ve erişilebilirlik.
 
@@ -173,6 +173,64 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 
       const { data } = (await res.json()) as { data: { id: string; name: string }[] }
       for (const th of data.filter((x) => x.name === name)) await request.delete(`${API}/themes/${th.id}`, { headers: bearer(token) })
       await ctx.close()
+    }
+  })
+}
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+  test(`quiz'e tema seçilir, oyun açılınca ekranda o tema görünür (${String(viewport.width)} px)`, async ({ browser, request }, info) => {
+    const token = await adminToken(request)
+    const title = `Tema ${uniq()}`
+    const quizId = await createQuiz(request, title)
+    await importQuestions(request, quizId, 1)
+    await createCompetition(request, quizId, { title: `Kupa ${title}` })
+    // Bir quiz'in tek açık oyunu olur; tanıtım penceresi ikinci quiz'le denenir.
+    const second = await createQuiz(request, `${title} B`)
+    await importQuestions(request, second, 1)
+    const ctx = await newScreen(browser, { viewport })
+    const wide = await newScreen(browser, { viewport: { width: 1920, height: 1080 } })
+    const screenStyle = async (id: string): Promise<string | null> => {
+      const game = await openGame(request, { quizId: id })
+      const ticket = await readEnvelope<{ display_url: string }>(await request.post(`${API}/host/display-tickets`, { headers: bearer(game.hostToken), data: {} }))
+      const display = await wide.newPage()
+      await display.goto(ticket.body.data?.display_url ?? '')
+      await expect(display.getByTestId('game-pin')).toBeVisible()
+      const style = await display.locator('html').getAttribute('data-style')
+      await display.close()
+      return style
+    }
+    try {
+      const page = await ctx.newPage()
+      await openThemes(page, token)
+      // Quiz ayarından.
+      await page.goto(`/studio/quizzes/${quizId}/settings`)
+      const field = page.getByRole('group', { name: 'Theme', exact: true })
+      await field.getByRole('button', { name: 'Change theme' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Choose a theme' })
+      await expect(dialog.locator('[data-frame]').first()).toBeVisible()
+      await check(page, 'tema seç')
+      await info.attach('sec', { body: await page.screenshot(), contentType: 'image/png' })
+      await dialog.getByRole('button', { name: 'Space: choose' }).click()
+      await expect(field.getByText('Space', { exact: true })).toBeVisible()
+      await field.scrollIntoViewIfNeeded()
+      await check(page, 'ayar')
+      await info.attach('alan', { body: await page.screenshot(), contentType: 'image/png' })
+      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      await expect(page.getByText('Saved', { exact: false }).first()).toBeVisible()
+      expect(await screenStyle(quizId)).toBe('space')
+
+      // Tanıtım penceresinden.
+      await page.goto('/studio/themes')
+      await page.getByRole('button', { name: 'Chalkboard: open preview' }).click()
+      await page.getByRole('button', { name: 'Use in a quiz' }).click()
+      await page.getByRole('radio', { name: `${title} B Quiz` }).check()
+      await check(page, 'nerede')
+      await info.attach('nerede', { body: await page.screenshot(), contentType: 'image/png' })
+      await page.getByRole('button', { name: 'Apply theme' }).click()
+      await expect(page.getByText(`“${title} B” now uses the Chalkboard theme.`)).toBeVisible()
+      expect(await screenStyle(second)).toBe('chalk')
+    } finally {
+      await Promise.all([ctx.close(), wide.close()])
     }
   })
 }
