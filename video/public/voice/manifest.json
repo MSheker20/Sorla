@@ -17,8 +17,8 @@
     },
     "05-themes": {
       "file": "voice/tr/05-themes.mp3",
-      "seconds": 6.12,
-      "hash": "38fd9d6c0c23c622"
+      "seconds": 9.2,
+      "hash": "ee7bbeeb02c37e7f"
     },
     "06-competition": {
       "file": "voice/tr/06-competition.mp3",
@@ -109,8 +109,8 @@
     },
     "05-themes": {
       "file": "voice/en/05-themes.mp3",
-      "seconds": 5.54,
-      "hash": "f9ca54c96ada7880"
+      "seconds": 9.2,
+      "hash": "b320e5bb8ed516cd"
     }
   }
 }

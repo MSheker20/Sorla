@@ -42,7 +42,7 @@ export const SCENES: SceneDef[] = [
   defineScene('02-screens', Screens, {tr: screensTr, en: screensEn}),
   defineScene('03-join', Join, {tr: joinTr, en: joinEn}),
   defineScene('04-questions', Questions, {tr: questionsTr, en: questionsEn}),
-  defineScene('05-themes', Themes, {tr: themesTr, en: themesEn}),
+  defineScene('05-themes', Themes, {tr: {...themesTr, lang: 'tr'}, en: {...themesEn, lang: 'en'}}),
   defineScene('06-competition', Competition, {tr: competitionTr, en: competitionEn}),
   defineScene('07-host', Host, {tr: hostTr, en: hostEn}),
   defineScene('08-this-or-that', ThisOrThat, {tr: totTr, en: totEn}),

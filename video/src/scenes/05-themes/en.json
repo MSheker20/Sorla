@@ -1,14 +1,16 @@
 {
-  "voice": "[excited] Pick a theme, switch the font, turn on a sound pack. Add your logo — the room is yours!",
-  "seconds": 6,
+  "voice": "[excited] Six new themes, six different worlds! Each one has its own look, its own motion, its own sound. Add your logo — the room is yours!",
+  "seconds": 10,
   "eyebrow": "Themes & sound",
-  "title": "Every contest, its *own* vibe.",
-  "sub": "Theme, font, logo and sound pack.",
-  "sample": "Stage 2 begins",
+  "title": "Six themes, six *different* worlds.",
+  "sub": "Each with its own look, motion and sound.",
   "themes": [
-    "Cream",
-    "Ink",
-    "Mint"
+    "Minimal",
+    "Chalkboard",
+    "Cyberpunk",
+    "Retro arcade",
+    "TV studio",
+    "Space"
   ],
-  "soundLabel": "Sound pack"
+  "soundLabel": "Its own sounds"
 }

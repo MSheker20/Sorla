@@ -1,6 +1,6 @@
 # Sorla tanıtım videosu
 
-Remotion ile kodla üretilen tanıtım videosu. Bütün sahneler, ~70 sn, iki biçim × iki dil: yatay 1920×1080 (`Sorla-TR`, `Sorla-EN`) ve dikey 1080×1920 Reels (`Sorla-TR-Dikey`, `Sorla-EN-Dikey`). Sahneler biçimi `useVertical()` ile okur; `Split` dikeyde başlığı üste alır.
+Remotion ile kodla üretilen tanıtım videosu. Bütün sahneler, ~75 sn, iki biçim × iki dil: yatay 1920×1080 (`Sorla-TR`, `Sorla-EN`) ve dikey 1080×1920 Reels (`Sorla-TR-Dikey`, `Sorla-EN-Dikey`). Sahneler biçimi `useVertical()` ile okur; `Split` dikeyde başlığı üste alır.
 
 ## Yapı
 
@@ -16,6 +16,7 @@ Remotion ile kodla üretilen tanıtım videosu. Bütün sahneler, ~70 sn, iki bi
 npm install
 npm run dev            # Remotion Studio
 npm run voice -- --dry # ElevenLabs'e gitmeden karakter (kredi) sayısı
+node scripts/capture-themes.mjs ../frontend # tema kayıtları (05-themes); temaların olduğu dalda, vite 5174'te açıkken
 npm run voice          # yalnız metni değişen sahneleri seslendirir
 npm run render         # out/sorla-{tr,en}.mp4 ve out/sorla-{tr,en}-dikey.mp4
 ```

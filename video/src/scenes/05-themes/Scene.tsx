@@ -1,39 +1,46 @@
-import {interpolate, useCurrentFrame} from 'remotion';
+import {Audio, Video} from '@remotion/media';
+import {Sequence, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {C, F} from '../../theme';
-import {Chip, Pop, Split, Wordmark} from '../../ui';
-import type {BaseText} from '../types';
+import {Chip, Pop, Split} from '../../ui';
+import type {BaseText, Lang} from '../types';
 
-export type ThemesText = BaseText & {eyebrow: string; title: string; sub: string; sample: string; themes: string[]; soundLabel: string};
+/** `themes` sırası STYLES ile aynıdır; `lang` hangi dildeki ekran kaydının oynayacağını seçer. */
+export type ThemesText = BaseText & {lang: Lang; eyebrow: string; title: string; sub: string; themes: string[]; soundLabel: string};
 
-const PALETTES = [
-  {bg: C.paper, ink: C.ink, accent: C.accent, font: F.sans},
-  {bg: 'oklch(0.19 0.018 85)', ink: 'oklch(0.94 0.015 85)', accent: 'oklch(0.72 0.17 45)', font: F.logo},
-  {bg: 'oklch(0.93 0.045 165)', ink: 'oklch(0.22 0.03 170)', accent: 'oklch(0.5 0.15 167)', font: F.mono},
-];
-const STEP = 42;
+/** Kayıtlar gerçek display ekranındandır: scripts/capture-themes.mjs. */
+const STYLES = ['minimal', 'chalk', 'cyberpunk', 'arcade', 'studio', 'space'];
+/** İlk tema, sahne geçişinin ortasında başlar. */
+const START = 6;
 
 export const Themes = ({t}: {t: ThemesText}) => {
   const frame = useCurrentFrame();
-  const k = Math.min(PALETTES.length - 1, Math.max(0, Math.floor((frame - 10) / STEP)));
-  const p = PALETTES[k];
-  const swap = interpolate((frame - 10) % STEP, [0, 8], [0.92, 1], {extrapolateRight: 'clamp'});
+  const {durationInFrames} = useVideoConfig();
+  const from = (i: number) => START + Math.round((i * (durationInFrames - START)) / STYLES.length);
+  const k = Math.max(0, STYLES.filter((_, i) => frame >= from(i)).length - 1);
   return (
     <Split eyebrow={t.eyebrow} title={t.title} sub={t.sub}>
       <div style={{display: 'flex', flexDirection: 'column', gap: 40, alignItems: 'center'}}>
         <Pop delay={4}>
-          <div style={{width: 860, height: 484, borderRadius: 16, border: `3px solid ${C.ink}`, boxShadow: `10px 10px 0 0 ${C.ink}`, background: p.bg, color: p.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 28, transform: `scale(${swap})`}}>
-            <Wordmark size={72} />
-            <div style={{fontFamily: p.font, fontWeight: 700, fontSize: 76, letterSpacing: '-0.02em'}}>{t.sample}</div>
-            <div style={{width: 260, height: 14, borderRadius: 7, background: p.accent}} />
+          <div style={{position: 'relative', width: 860, height: 484, borderRadius: 16, overflow: 'hidden', border: `3px solid ${C.ink}`, boxShadow: `10px 10px 0 0 ${C.ink}`, background: C.ink}}>
+            {STYLES.map((style, i) => (
+              <Sequence key={style} from={i === 0 ? 0 : from(i)} durationInFrames={from(i + 1) - (i === 0 ? 0 : from(i))} name={style}>
+                <Video src={staticFile(`themes/${t.lang}/${style}.mp4`)} muted style={{width: '100%', height: '100%'}} />
+              </Sequence>
+            ))}
           </div>
         </Pop>
-        <div style={{display: 'flex', gap: 18, alignItems: 'center'}}>
+        {STYLES.map((style, i) => (
+          // Temanın kendi "soru açıldı" sesi, seslendirmenin altında; bir sonraki temada kesilmez.
+          <Sequence key={style} from={from(i)} layout="none" name={`${style} sesi`}>
+            <Audio src={staticFile(`themes/sound/${style}.mp3`)} volume={0.35} />
+          </Sequence>
+        ))}
+        <div style={{display: 'flex', flexWrap: 'wrap', gap: 18, justifyContent: 'center', width: 860}}>
           {t.themes.map((name, i) => (
             <Chip key={name} accent={i === k}>{name}</Chip>
           ))}
-          <div style={{width: 24}} />
-          <Equalizer label={t.soundLabel} />
         </div>
+        <Equalizer label={t.soundLabel} />
       </div>
     </Split>
   );

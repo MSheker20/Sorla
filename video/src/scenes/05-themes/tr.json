@@ -1,14 +1,16 @@
 {
-  "voice": "[excited] Tema seç, yazı tipini değiştir, ses paketini aç. Logonu ekle — salon artık senin!",
-  "seconds": 6,
+  "voice": "[excited] Altı yeni tema, altı ayrı dünya! Her birinin kendi görünümü, kendi hareketi, kendi sesi var. Logonu ekle — salon artık senin!",
+  "seconds": 10,
   "eyebrow": "Temalar ve ses",
-  "title": "Her yarışmanın *kendi* havası.",
-  "sub": "Tema, yazı tipi, logo ve ses paketi.",
-  "sample": "Etap 2 başlıyor",
+  "title": "Altı tema, altı *ayrı* dünya.",
+  "sub": "Her birinin kendi görünümü, hareketi ve sesi var.",
   "themes": [
-    "Krem",
-    "Mürekkep",
-    "Nane"
+    "Minimal",
+    "Kara tahta",
+    "Cyberpunk",
+    "Retro arcade",
+    "TV stüdyosu",
+    "Uzay"
   ],
-  "soundLabel": "Ses paketi"
+  "soundLabel": "Kendi sesleri"
 }
