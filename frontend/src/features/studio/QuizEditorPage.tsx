@@ -14,6 +14,7 @@ import { useContextMenu, type MenuItem } from './menuContext'
 import { ErrorAlert } from './ErrorAlert'
 import { errorText } from './errorText'
 import { ImportPanel } from './ImportPanel'
+import { PasteDialog } from './PasteDialog'
 import { QuestionEditor, type EditorHandle } from './QuestionEditor'
 import { ThemeDot } from './QuestionScene'
 import type { Panel } from './QuestionToolbar'
@@ -82,6 +83,7 @@ function EditorView({ quiz, status }: { quiz: Quiz; status: HTMLElement | null }
     setSel({ key: asked, id: asked })
   }
   const [importing, setImporting] = useState(false)
+  const [pasting, setPasting] = useState(false)
   const [announce, setAnnounce] = useState('')
   // Sürüklenen soru ve bırakılınca oluşacak sıranın önizlemesi; kayıt bitene kadar ekranda kalır.
   const [drag, setDrag] = useState<string | null>(null)
@@ -610,6 +612,13 @@ function EditorView({ quiz, status }: { quiz: Quiz; status: HTMLElement | null }
             onClick={(e) => {
               openMenu(e, t('editor.more_add'), [
                 {
+                  icon: 'clipboard-text',
+                  label: t('paste.title'),
+                  onSelect: () => {
+                    setPasting(true)
+                  },
+                },
+                {
                   icon: 'file-import',
                   label: t('import.open'),
                   onSelect: () => {
@@ -639,6 +648,20 @@ function EditorView({ quiz, status }: { quiz: Quiz; status: HTMLElement | null }
             routeBlocker.reset?.()
           }}
         />
+        {pasting && (
+          <PasteDialog
+            quiz={quiz}
+            onClose={() => {
+              setPasting(false)
+            }}
+            onAdded={async (ids) => {
+              notify(t('paste.done', { count: ids.length }))
+              await invalidateContent(qc, quiz.id, [studioKeys.questions(quiz.id)])
+              const first = ids[0]
+              if (first !== undefined && !unsafeRef.current) setSel({ key: first, id: first })
+            }}
+          />
+        )}
         {importing && (
           <ImportPanel
             template={(lang) => downloadImportTemplate(quiz.id, lang)}

@@ -254,7 +254,7 @@
       "entries": "girişler"
     },
     "empty_title": "Bu quiz’de henüz soru yok.",
-    "empty_help": "Oyun açmak için en az bir soru gerekir. Soru ekleyin ya da Excel'den içe aktarın.",
+    "empty_help": "Oyun açmak için en az bir soru gerekir. Soru ekleyin, metin yapıştırın ya da Excel'den içe aktarın.",
     "list": "Sorular",
     "untitled": "(adsız soru)",
     "move_up": "{{n}}. soruyu yukarı taşı",
@@ -767,7 +767,8 @@
     "open_game_note": "Bu quiz’in açık bir oyunu var; değişiklikler o oyunu etkilemez.",
     "back": "Sorulara dön",
     "summary_one": "{{count}} soru, ~{{minutes}} dk",
-    "summary_other": "{{count}} soru, ~{{minutes}} dk"
+    "summary_other": "{{count}} soru, ~{{minutes}} dk",
+    "summary_empty": "Henüz soru yok"
   },
   "settings": {
     "backup": "Yedek",
@@ -965,5 +966,32 @@
     "action": "Geri al",
     "done": "Geri alındı.",
     "failed": "Geri alınamadı. Sorular bu arada değişmiş olabilir."
+  },
+  "paste": {
+    "title": "Metin yapıştır",
+    "help": "Word, WhatsApp ya da PDF’ten kopyaladığınız sorular ayrılır, kontrol edip eklersiniz.",
+    "source": "Metin",
+    "sample": "Örnek metni dene",
+    "placeholder": "1. Soru metni\nA) Şık\nB) Şık\nCevap: B",
+    "sample_text": "1. Türkiye’nin başkenti neresidir?\nA) İstanbul\nB) Ankara\nC) İzmir\nD) Bursa\nCevap: B\n\n2. Hangisi bir memelidir?\nA) Yunus  B) Köpek balığı  C) Penguen  D) Timsah\n\n3. Suyun kaynama noktası kaç °C’dir?\nA) 50\nB) 75\n*C) 100\nD) 120",
+    "found": "Bulunan sorular",
+    "empty": "Sorular burada görünecek.",
+    "none": "Soru bulunamadı. Şıklar “A)” ya da “A.” ile başlamalı.",
+    "no_text": "(soru metni yok)",
+    "problem": {
+      "text": "Soru metni gerekli",
+      "options": "En az iki şık gerekli",
+      "too_long": "Soru en çok 500, şık en çok 140 karakter olabilir",
+      "correct": "Doğru şıkkı seçin"
+    },
+    "count_one": "{{count}} soru bulundu",
+    "count_other": "{{count}} soru bulundu",
+    "missing_one": "{{count}} tanesi eksik",
+    "missing_other": "{{count}} tanesi eksik",
+    "add": "Ekle",
+    "add_n_one": "{{count}} soruyu ekle",
+    "add_n_other": "{{count}} soruyu ekle",
+    "done_one": "{{count}} soru eklendi.",
+    "done_other": "{{count}} soru eklendi."
   }
 }

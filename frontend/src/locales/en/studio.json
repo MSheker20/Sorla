@@ -767,7 +767,8 @@
     "open_game_note": "This quiz has an open game; changes do not affect that game.",
     "back": "Back to questions",
     "summary_one": "{{count}} question, ~{{minutes}} min",
-    "summary_other": "{{count}} questions, ~{{minutes}} min"
+    "summary_other": "{{count}} questions, ~{{minutes}} min",
+    "summary_empty": "No questions yet"
   },
   "settings": {
     "backup": "Backup",
@@ -965,5 +966,32 @@
     "action": "Undo",
     "done": "Undone.",
     "failed": "Could not undo. The questions may have changed in the meantime."
+  },
+  "paste": {
+    "title": "Paste text",
+    "help": "Questions copied from Word, WhatsApp or a PDF are split up; check them, then add.",
+    "source": "Text",
+    "sample": "Try sample text",
+    "placeholder": "1. Question text\nA) Option\nB) Option\nAnswer: B",
+    "sample_text": "1. What is the capital of Türkiye?\nA) Istanbul\nB) Ankara\nC) Izmir\nD) Bursa\nAnswer: B\n\n2. Which one is a mammal?\nA) Dolphin  B) Shark  C) Penguin  D) Crocodile\n\n3. At what °C does water boil?\nA) 50\nB) 75\n*C) 100\nD) 120",
+    "found": "Questions found",
+    "empty": "Questions will appear here.",
+    "none": "No questions found. Options should start with “A)” or “A.”.",
+    "no_text": "(no question text)",
+    "problem": {
+      "text": "Question text is needed",
+      "options": "At least two options are needed",
+      "too_long": "Questions can have up to 500 characters, options up to 140",
+      "correct": "Pick the correct option"
+    },
+    "count_one": "{{count}} question found",
+    "count_other": "{{count}} questions found",
+    "missing_one": "{{count}} incomplete",
+    "missing_other": "{{count}} incomplete",
+    "add": "Add",
+    "add_n_one": "Add {{count}} question",
+    "add_n_other": "Add {{count}} questions",
+    "done_one": "{{count}} question added.",
+    "done_other": "{{count}} questions added."
   }
 }

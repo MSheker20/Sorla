@@ -52,7 +52,7 @@ export function QuizFrame({ children, editor = false }: { children: (quiz: Quiz,
           </ViewTransition>
           {editor && (
             <p className={helpCls}>
-              {list !== undefined && t('quiz.summary', { count: list.length, minutes: quizMinutes(list) })}
+              {list !== undefined && t(list.length === 0 ? 'quiz.summary_empty' : 'quiz.summary', { count: list.length, minutes: quizMinutes(list) })}
               <span ref={setStatus} />
             </p>
           )}

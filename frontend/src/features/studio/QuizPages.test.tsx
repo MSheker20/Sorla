@@ -346,6 +346,36 @@ describe('Excel içe aktarma', () => {
   })
 })
 
+describe('metin yapıştırma', () => {
+  it('tam sorular içe aktarma ucuna gider; eksik soru pencerede kalır, tamamlanınca eklenir', async () => {
+    mockApi({
+      'GET /me': () => ME,
+      [`GET ${Q}`]: () => makeQuiz(),
+      [`GET ${Q}/questions`]: () => [makeQuestion('q1', 'Soru'), makeQuestion('q2', 'Başkent?')],
+    })
+    vi.mocked(client.apiUpload).mockResolvedValue({ valid_count: 1, error_count: 0, errors: [], imported_count: 1, question_ids: ['q2'] })
+    const user = userEvent.setup()
+    renderStudio(`/studio/quizzes/${QUIZ_ID}`)
+    await user.click(await screen.findByRole('button', { name: 'Başka ekleme yolları' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Metin yapıştır' }))
+    const dialog = screen.getByRole('dialog', { name: 'Metin yapıştır' })
+    await user.click(within(dialog).getByLabelText('Metin'))
+    await user.paste('1. Başkent?\nA) İzmir\nB) Ankara\nCevap: B\n2. Renk?\nA) Mavi\nB) Sarı')
+    expect(within(dialog).getByText('2 soru bulundu, 1 tanesi eksik')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: '1 soruyu ekle' }))
+    expect(await within(dialog).findByText('1 soru bulundu, 1 tanesi eksik')).toBeInTheDocument()
+    const form = vi.mocked(client.apiUpload).mock.calls[0]?.[1] as FormData
+    expect(await (form.get('file') as File).text()).toMatch(/\n"Başkent\?","İzmir","Ankara",.*,B$/)
+    expect(within(dialog).getByRole('button', { name: 'Ekle' })).toBeDisabled()
+    await user.click(within(dialog).getByRole('button', { name: /Sarı/ }))
+    await user.click(within(dialog).getByRole('button', { name: '1 soruyu ekle' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')).toHaveValue('Başkent?')
+  })
+})
+
 describe('yedekten yükleme', () => {
   it('zip yüklenir, yeni quiz açılır ve eksikler bildirilir', async () => {
     mockApi({
