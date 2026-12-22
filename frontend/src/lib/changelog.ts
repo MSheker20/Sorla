@@ -17,6 +17,15 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.11',
+    codename: 'Cetvel',
+    date: '2026-12-22',
+    items: {
+      tr: ['Ana sayfadaki tanıtım videosu yenilendi: altı yeni temayı kendi görünümü ve sesiyle gösteriyor.'],
+      en: ['The intro video on the home page is updated: it now shows the six new themes with their own look and sounds.'],
+    },
+  },
+  {
     version: '2026.12.10',
     codename: 'Cetvel',
     date: '2026-12-22',
