@@ -10,7 +10,7 @@
 
 **Yapılanlar:** Minimal, Kara tahta, Cyberpunk, Retro arcade, TV stüdyosu ve Uzay için 13'er yuvalı ses paketi (`cmd/seed/sounds/`); temalar artık eski dört paketten ses ödünç almaz. Stüdyodaki "Ses paketi" listesi stil temalarını da gösterir. Sesler ElevenLabs (sound effects v3), istemlerde Codex görüşü alındı.
 **Kararlar (kullanıcı):** sesler dinleme sayfalarında yuva yuva seçildi. Cyberpunk iki kimliğin (synth ve davul) karışımıdır.
-**Açık konular:** Arcade'de `tick_end` ve `board` adayları beğenilmedi, şimdilik Sade'nin sesleri çalar. `seed sound-packs` var olan temaya dokunmaz: bu PR'dan önce stil temalarını açmış bir veritabanında eski sesler kalır (üretimde bu temalar henüz yok). Gerçek hoparlörde denenmedi.
+**Açık konular:** `seed sound-packs` var olan temaya dokunmaz: bu PR'dan önce stil temalarını açmış bir veritabanında eski sesler kalır (üretimde bu temalar henüz yok). Gerçek hoparlörde denenmedi.
 
 ## 2026-12-22 — Ekranda soru ve şıkların yeniden boyutlanması
 

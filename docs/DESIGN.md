@@ -1149,7 +1149,7 @@ Damga'nın kuru karakterine ek olarak, daha "yarışma ortamı" hissi veren haz�
 | `minimal` | Sorla Minimal | az ve sakin: yumuşak piyano, cam, ahşap | Minimal stili (§4.1a) |
 | `chalk` | Sorla Kara Tahta | sınıf: tebeşir, tahta, kâğıt, küçük vurmalılar | Kara tahta stili |
 | `cyberpunk` | Sorla Cyberpunk | yuvarlak synth notaları + elektronik davul | Cyberpunk stili |
-| `arcade` | Sorla Arcade | 8-bit kare/üçgen dalga; `tick-end` ve `board` şimdilik Sade'den | Retro arcade stili |
+| `arcade` | Sorla Arcade | 8-bit kare/üçgen dalga; `tick-end` paketin kendi `tick` sesinden türetildi | Retro arcade stili |
 | `studio` | Sorla TV Stüdyosu | sahne: vurmalı, yaylı, üflemeli | TV stüdyosu stili |
 | `space` | Sorla Uzay | havadar synth, yumuşak telemetri sinyalleri | Uzay stili |
 
