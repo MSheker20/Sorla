@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState, type JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link, useNavigate } from 'react-router'
 
 import { ApiError, isApiError } from '@/api/client'
 import type { StudioTheme } from '@/api/types'
@@ -10,26 +11,22 @@ import { errorText } from './errorText'
 import { mediaErrorText } from './mediaHooks'
 import { useContextMenu } from './menuContext'
 import { createTheme, deleteTheme, listThemes, studioKeys } from './studioApi'
-import { itemValues, type GalleryItem } from './themeCatalog'
-import { ThemeEditor } from './ThemeEditor'
+import type { GalleryItem } from './themeCatalog'
 import { ThemeGallery } from './ThemeGallery'
-import { copyName, themePayload, themeValues, type ThemeFormValues } from './themeLogic'
+import { copyName, themePayload, themeValues } from './themeLogic'
 import { ThemePromo } from './ThemePromo'
 import { useToast } from './toastContext'
 import { btnDanger, btnPrimary, btnSecondary, errorCls } from './ui'
 
-type Editing = { theme: StudioTheme } | { initial?: ThemeFormValues } | null
-
-/** Rota: /studio/themes — tema galerisi, tanıtım penceresi ve düzenleyici (DESIGN §5.4). */
+/** Rota: /studio/themes — tema galerisi, tanıtım penceresi (DESIGN §5.4). */
 export default function ThemesPage(): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const qc = useQueryClient()
   const notify = useToast()
+  const navigate = useNavigate()
   const openMenu = useContextMenu()
   const query = useQuery({ queryKey: studioKeys.themes(), queryFn: listThemes, retry: false })
-  const [editing, setEditing] = useState<Editing>(null)
   const [promo, setPromo] = useState<GalleryItem | null>(null)
-  const addRef = useRef<HTMLButtonElement>(null)
   const themes = query.data ?? []
 
   const onError = (err: unknown): void => {
@@ -60,33 +57,21 @@ export default function ThemesPage(): JSX.Element {
   })
 
   const edit = (item: GalleryItem): void => {
-    setPromo(null)
-    setEditing(item.kind === 'mine' ? { theme: item.theme } : { initial: item.kind === 'strong' ? { ...itemValues(item), name: '' } : itemValues(item) })
-  }
-  const closeEditor = (): void => {
-    setEditing(null)
-    // Düzenleyici sökülünce odak "yeni tema" düğmesine döner.
-    requestAnimationFrame(() => addRef.current?.focus())
+    void navigate(
+      item.kind === 'mine' ? `/studio/themes/${item.theme.id}` : item.kind === 'sorla' ? `/studio/themes/new?color=${item.color.id}` : `/studio/themes/new?style=${item.theme.style}`,
+    )
   }
   const inUse = (th: StudioTheme): void => {
     onError(new ApiError('theme_in_use', 409, null, { usage_count: th.usage_count }))
   }
 
-  if (editing !== null) return <ThemeEditor {...editing} onDone={closeEditor} onCancel={closeEditor} />
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-extrabold">{t('theme.title')}</h1>
-        <button
-          ref={addRef}
-          type="button"
-          className={`${btnPrimary} ml-auto`}
-          onClick={() => {
-            setEditing({})
-          }}
-        >
+        <Link to="/studio/themes/new" className={`${btnPrimary} ml-auto`}>
           {t('theme.add')}
-        </button>
+        </Link>
       </div>
 
       {query.isPending && (

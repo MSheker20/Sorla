@@ -34,6 +34,8 @@ export const studioRoute: RouteObject = {
     { path: 'competitions/:competitionId', lazy: async () => ({ Component: (await import('./CompetitionEditorPage')).default }) },
     { path: 'media', lazy: async () => ({ Component: (await import('./MediaPage')).default }) },
     { path: 'themes', lazy: async () => ({ Component: (await import('./ThemesPage')).default }) },
+    { path: 'themes/new', lazy: async () => ({ Component: (await import('./ThemeEditorPage')).default }) },
+    { path: 'themes/:themeId', lazy: async () => ({ Component: (await import('./ThemeEditorPage')).default }) },
     { path: 'account', lazy: async () => ({ Component: (await import('./AccountPage')).default }) },
   ],
 }

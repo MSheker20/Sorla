@@ -1,29 +1,11 @@
-import { useId, useMemo, type JSX } from 'react'
+import { useMemo, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { ContrastFailure, Theme } from '@/api/types'
+import type { ContrastFailure } from '@/api/types'
 
 import { checkContrast, suggestFix, validColors, type Check, type ColorKey, type ColorValues, type RawColors } from './contrastLogic'
 import { studioText } from './errorText'
-import { ThemeSample } from './StylePicker'
 import { btnSecondary, errorCls, helpCls, headingCls } from './ui'
-
-/** Canlı önizleme: formdaki renk, yazı tipi ve stille örnek soru. Yalnız bu kutuya uygulanır, stüdyo teması değişmez. */
-export function ThemePreview({ theme }: { theme: Theme }): JSX.Element {
-  const { t } = useTranslation('studio')
-  const id = useId()
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h3 id={id} className={headingCls}>
-        {t('theme.preview')}
-      </h3>
-      {theme.colors === null && <p className={helpCls}>{t('theme.preview_invalid')}</p>}
-      <div role="img" aria-label={t('theme.preview_label')}>
-        <ThemeSample theme={theme} />
-      </div>
-    </section>
-  )
-}
 
 interface ContrastReportProps {
   colors: RawColors

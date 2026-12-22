@@ -5,8 +5,8 @@ import type { StudioTheme, Theme } from '@/api/types'
 import { themeLogoUrl } from '@/lib/theme'
 
 import { studioText } from './errorText'
-import { ThemeSample } from './StylePicker'
 import { itemStyle, itemTheme, SORLA_COLORS, sorlaColorOf, strongThemes, type GalleryItem, type SorlaColor } from './themeCatalog'
+import { ThemeSample } from './ThemeSample'
 import { helpCls } from './ui'
 
 /** Sorla'nın yedi rengi: sol üst zemin, sağ alt ana renk. */

@@ -436,10 +436,12 @@ Tema, quiz'lerden bağımsız ve yeniden kullanılabilir bir `Theme` kaydıdır 
 **Galeri + birkaç ayar (stüdyo "Temalar" ekranı, bölüm 5.4):** yönetici çoğu zaman renk alanlarıyla uğraşmaz. Ekran iki katmanlıdır:
 
 1. **Galeri:** üstte "Temalarım", altında yedi hazır tema: Sorla ve altı güçlü stil (4.1a). Kart, gerçek soru sahnesinin durgun küçük hâlidir; logo varsa üstünde durur. Sorla kartında yedi hazır renk seçilir: Kâğıt (varsayılan), Mürekkep, Defter, Kum, Gece, Nane, Tuğla. Renkler istemcidedir (`themeCatalog.ts`) ve S1–S3 ile K4–K6 eşiklerini geçer (birim testi). Güçlü kartlar sunucudaki sistem temasından gelir; eski ses paketi temaları (Sade, Egzotik, Gerilim, Kalem) galeride görünmez. Karta basmak **tanıtım penceresini** açar (5.4).
-2. **Birkaç ayar** (seçilen temanın düzenleyicisinde, her biri canlı önizlemeyle):
-   - **Ana renk** (`primary`; `on_primary` istemci tarafından `paper`/`ink` arasından en yüksek kontrastla önerilir) · **Zemin** (hazır rengin zemini; serbest renk "Gelişmiş" altında) · **Zemin görseli** (`background_image`, sürükle-bırak) · **Logo** (`logo`, sürükle-bırak) · **Yazı tipi** (`font_family`: yerleşik anahtar ya da yüklenen `woff2`).
-   - **Gelişmiş** (katlanmış bölüm): altı renk anahtarının hex alanları, 13 ses yuvası (bölüm 7.4), kontrast raporu (bölüm 4.3).
-3. **Önizleme:** sağ panelde gerçek display bileşenleri (lobi, soru, cevap açıldı) 16:9 ölçekli; "Projeksiyonda önizle" yeni pencerede 1920×1080 tam ekran açar. Önizlemede örnek metin değil, seçili quiz'in ilk sorusu kullanılır (quiz'den gelindiyse).
+2. **Düzenleyici** (`/studio/themes/new`, `/studio/themes/:id`): ad ve Kaydet üstte, gerçek sahne (5.4) yanda, telefonda üstte sabit durur. Sorla'da dört sekme:
+   - **Renk:** yedi hazır renk ve **ana renk** (`primary`; `on_primary` zemin/metin arasından en yüksek kontrastlıdır). Bir eşik tutmazsa kısa uyarı çıkar. "Gelişmiş": öteki beş renk ve kontrast raporu (4.3).
+   - **Yazı:** `font_family`: yerleşik anahtarlar ya da yüklenen `woff2`.
+   - **Görseller:** `logo` ve `background_image` (arayüzde "Kapak görseli").
+   - **Ses:** beş paket (7.5); "Gelişmiş": 13 yuva tek tek.
+3. **Güçlü temada** sekme yoktur, yalnız Görseller bölümü vardır (4.1a). Hata hangi sekmedeyse o sekme işaretlenir, açılır ve alan odaklanır.
 
 Kayıt verisi değişmez: galeri ve "birkaç ayar" yalnız arayüz katmanıdır, sunucuya yine PC §3.4'teki altı renk, `font_family` ve varlıklar gider. "Değiştirebilir" tablosu bu alanlarla sınırlıdır.
 
@@ -479,7 +481,7 @@ Stil (`theme.style`, PC §3.4) renkten bağımsız görünüm katmanıdır: kö�
 - **Sınırlar:** yalnız `transform`, `opacity`, `stroke-dashoffset` animasyonlanır; hareket `prefers-reduced-motion: no-preference` içinde yazılır; cevap açılmadan doğru şıkkı ele veren sınıf ya da sıra yoktur. `themes.test.tsx` ilk ikisini ve kapsamı her pakette denetler.
 - **Güçlü stiller bütündür (karar 2026-12-22):** `stamp` dışındaki stilin rengi, yazısı ve sesi hazır temanınkidir ve değişmez; hesap yalnız ad, logo ve kapak görseli ekler. Stil kayıttan sonra değişmez. Kural sunucudadır (PC §3.4, `theme_locked`).
 - **Kapsam:** play stilin köşe, kontur, yazı ve sayfa geçişini alır, arka planını almaz. Host ve stüdyo Sorla görünümünde kalır.
-- **Stüdyo:** tema düzenleyicide **Stil** kartları (örnek soru, gerçek display bileşeniyle). "Önerilen görünümü uygula" stilin paletini, yazı tipini ve ses paketini forma yazar (`themeStyles.ts`).
+- **Stüdyo:** stil düzenleyicide seçilmez; galerideki karttan gelir (5.4).
 
 | Stil | Kart ve çizgi | Yazı | Hareket | Zemin |
 |---|---|---|---|---|
@@ -490,7 +492,7 @@ Stil (`theme.style`, PC §3.4) renkten bağımsız görünüm katmanıdır: kö�
 | `studio` | parlak kart, kalın beyaz çerçeve; soru bordo ekran; harf ışıklı düğme | başlık ve soru numarası Archivo Black | soru perdeyle açılır; şıklar sırayla ışıklanır; spot doğru şıkka kayar (yalnız cevap açılınca) | iki spot, sahne zemini (durağan) |
 | `space` | kapsül şık, ince yörünge çizgisi; harf halkalı gezegen | başlık, rakam, etiket Space Grotesk | şık yörüngeden döner; geçişte kartın içinden geçilir; son 3 sn roket (`d-timer[data-last]`); finalde yıldız haritası | yıldızlar 240 sn'de bir tur kayar (tek katman, `transform`; hafif modda ve azaltılmış harekette durur), gezegen ufku |
 
-Her stil için seed bir hazır tema açar (`cmd/seed/sounds.go`); renkleri `themeStyles.ts` ile aynıdır.
+Her stil için seed bir hazır tema açar (`cmd/seed/sounds.go`); renkleri orada durur, S1–S3 eşikleri seed testiyle denetlenir.
 
 ### 4.2 Veri modeli ve token eşlemesi
 
@@ -987,7 +989,7 @@ Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + sl
 
 **Temalar:** galeri (bölüm 4.1). "Temalarım" kartında stil ve renk, kaç yerde kullanıldığı, Düzenle, Çoğalt (kopyayı hemen açar) ve Sil düğmeleri vardır; kullanılan tema silinmez, sebebi söylenir. **Tanıtım penceresi:** gerçek display görünümü 1920×1080 bir çerçevede (`/theme-scene`, örnek veri), soru sahnesinde durgun açılır. Lobi, Soru, Cevap ve Final düğmeleri o sahneyi sessiz oynatır; "Sesli oynat" dördünü temanın kendi sesleriyle art arda gösterir, pencere kapanınca susar. "Hareketi azalt" gerçek ekrandaki gibi geçerlidir. Yanında kısa açıklama, Sorla'da renkler, Özelleştir / Logo ekle / Düzenle.
 
-**Tema düzenleyici:** birkaç ayar + gelişmiş (bölüm 4.1); kontrast raporu (S1–S3 zorunlu, K1–K12 öneriler, "öneri düzelt"; bölüm 4.3); "Projeksiyonda önizle". Bir tema açık oyunda kullanılırken de düzenlenebilir (PC §3.4).
+**Tema düzenleyici:** bölüm 4.1. Kaydedilmemiş değişiklik uyarısı sabit üst alanda çıkar. Bir tema açık oyunda kullanılırken de düzenlenebilir (PC §3.4).
 
 **Hesap:** ad, e-posta (salt okunur), arayüz dili, şifre değiştir (mevcut + yeni ×2; PC §8.2 kuralları satır içi), "Tüm oturumları kapat" (onay diyalogu; açık oyunların host cihazları da çıkar).
 
@@ -1145,10 +1147,10 @@ Damga'nın kuru karakterine ek olarak, daha "yarışma ortamı" hissi veren haz�
 
 | Paket | Tema adı | Karakter | Renkler |
 |---|---|---|---|
-| `sade` | Sorla Sade | sıcak, kısa, sade UI sesleri; marimba/tahta tınılı | Kâğıt şablonu |
-| `egzotik` | Sorla Egzotik | sinematik: whoosh, riser, katmanlı vuruş | Mürekkep şablonu |
-| `gerilim` | Sorla Gerilim | gergin stüdyo: koyu synth, bas vuruş, riser (özgün; belirli bir TV programını taklit etmez) | Gece şablonu |
-| `kalem` | Sorla Kalem | kalem-kâğıt: kalem tıkı, sayfa çevirme, zımba, silgi | Defter şablonu |
+| `sade` | Sorla Sade | sıcak, kısa, sade UI sesleri; marimba/tahta tınılı | Kâğıt |
+| `egzotik` | Sorla Egzotik | sinematik: whoosh, riser, katmanlı vuruş | Mürekkep |
+| `gerilim` | Sorla Gerilim | gergin stüdyo: koyu synth, bas vuruş, riser (özgün; belirli bir TV programını taklit etmez) | Gece |
+| `kalem` | Sorla Kalem | kalem-kâğıt: kalem tıkı, sayfa çevirme, zımba, silgi | Defter |
 | `minimal` | Sorla Minimal | az ve sakin: yumuşak piyano, cam, ahşap | Minimal stili (§4.1a) |
 | `chalk` | Sorla Kara Tahta | sınıf: tebeşir, tahta, kâğıt, küçük vurmalılar | Kara tahta stili |
 | `cyberpunk` | Sorla Cyberpunk | yuvarlak synth notaları + elektronik davul | Cyberpunk stili |
@@ -1156,7 +1158,7 @@ Damga'nın kuru karakterine ek olarak, daha "yarışma ortamı" hissi veren haz�
 | `studio` | Sorla TV Stüdyosu | sahne: vurmalı, yaylı, üflemeli | TV stüdyosu stili |
 | `space` | Sorla Uzay | havadar synth, yumuşak telemetri sinyalleri | Uzay stili |
 
-- Stüdyo tema düzenleyicisinde (Gelişmiş'in dışında) **"Ses paketi"** seçimi: *Damga (yerleşik)* ses yuvalarını boşaltır; bir Sorla paketi 13 ses yuvasının tamamını paketin sistem medyasına bağlar. Logo, yazı tipi ve renkler değişmez; kayıt ayrıca yapılır. Yuvalar tek tek değiştirildiyse seçim *Özel* görünür. Paket listesi = 13 yuvası dolu sistem temaları. Seçenekler radyo listesi değil **kart ızgarasıdır** (gizli radyo, klavyeyle oklarla gezilir; seçili kartın kenarı ve damga gölgesi vurgu renginde (`--shadow-stamp-accent`); köşe etiketi; renk gösterilmez, paket yalnız sesleri değiştirir). Kartın tamamı tıklanır; sağ üst köşedeki etiket seçili değilken "Seç", seçiliyken "✓ Seçili" (vurgu renginde) yazar. Kartta tek düğme **Sesler**dir; Sesler açılır pencerede paketin 13 sesini (iki sütun) seçimi değiştirmeden tek tek dinletir, yeniden basmak durdurur, aynı anda tek ses çalar. Damga önizlemesi display sentezini kullanır.
+- Düzenleyicinin **Ses** sekmesinde beş paket vardır: *Damga* (yuvaları boşaltır), Sade, Egzotik, Gerilim, Kalem (13 yuvayı paketin sistem medyasına bağlar). Güçlü temaların sesleri kendilerine özeldir, listede yoktur. Yuvalar hiçbir pakete uymuyorsa *Özel* seçili görünür ve veri korunur. Her satırdaki dinle düğmesi üç örnek ses çalar (soru açıldı, süre başladı, doğru), yeniden basmak durdurur; seçim değişmez. "Gelişmiş"te 13 yuva tek tek dinlenir ve değiştirilir.
 - Sistem medyası hesabın kütüphanesinde görünmez; yuvada "Sorla ses paketi" etiketiyle dinlenir.
 - Kaynak: ElevenLabs (eleven_text_to_sound_v3) + Sade'de `offline` için Damga sentezi ve tick'ten türetilmiş `tick-end`. Kırpma ve seviye: tepe ≤ −3 dBFS (MP3 kodlama sonrası ≤ −2.4), −18 LUFS (final/stage −16); Sade `lock` kısa vuruş olduğu için ~−23 LUFS kalır.
 - Stil paketleri (2026-12-22): yuva başına hedef gürlük eski dört paketin ortalaması, tepe ≤ −3.5 dBFS, limiter yok; ani vuruşlu kısa sesler hedefin altında kalabilir. Kısık kayıtta yükseltince duyulan zemin gürültüsü (> −70 dB) spektral olarak temizlenir. Stereo, 192 kbit/s.

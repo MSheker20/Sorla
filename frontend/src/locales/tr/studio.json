@@ -512,15 +512,13 @@
     "deleted": "Tema silindi.",
     "saved": "Tema kaydedildi.",
     "name": "Tema adı",
-    "name_help": "En çok {{max}} karakter; benzersiz olmalı.",
-    "colors": "Renkler",
     "colors_help": "Yalnızca #RRGGBB biçimi. Metin ile zemin arasındaki kontrast en az 4,5 : 1 olmalıdır; sunucu bunu zorunlu tutar ama rengi kendisi düzeltmez.",
     "color": {
       "background": "Zemin",
-      "surface": "Yüzey",
+      "surface": "Kart",
       "text": "Metin",
-      "primary": "Birincil",
-      "on_primary": "Birincil üstü yazı",
+      "primary": "Ana renk",
+      "on_primary": "Düğme yazısı",
       "accent": "Vurgu",
       "muted": "Soluk metin"
     },
@@ -528,15 +526,11 @@
       "background": "Sayfa zemini",
       "surface": "Kart ve etiket zemini",
       "text": "Ana metin ve kontur",
-      "primary": "Birincil düğme ve süre halkası",
-      "on_primary": "Birincil düğme yazısı",
+      "primary": "Okulunuzun rengini girin. Düğmeler ve süre halkası bu renge döner.",
+      "on_primary": "Ana renkli düğmenin üstündeki yazı",
       "accent": "Etap numarası ve vurgu konturu"
     },
     "color_picker": "{{name}} için renk seçici",
-    "style": "Stil",
-    "style_help": "Kartların biçimi, başlık yazısı, hareketler ve arka plan. Sorla dışındaki stillerin rengi, yazısı ve sesi değişmez; stil kayıttan sonra değiştirilemez.",
-    "style_apply": "Önerilen görünümü uygula",
-    "style_apply_help": "Bu stilin renklerini, yazı tipini ve ses paketini forma yazar; ad, logo ve görsel değişmez.",
     "style_name": {
       "stamp": "Sorla",
       "minimal": "Minimal",
@@ -579,38 +573,25 @@
     "font_help_system_ui": "Cihazın sistem yazı tipi kullanılır.",
     "font_help_custom": "Normal ağırlık zorunludur; kalın ağırlık seçilmezse normal ağırlık kullanılır.",
     "images": "Görseller",
-    "images_help": "Logo bütün ekranlarda, arka plan görseli yalnız display lobisinde ve final zemininde kullanılır. Logo için SVG kabul edilmez.",
-    "sounds": "Sesler",
     "sounds_help": "Her yuvaya en çok bir ses atanır. Boş yuva varsayılan sesi çalar; ses yalnız display ekranında çalar. Yüklemeden önce dinleyerek kontrol edin; süre ve ses düzeyi denetlenmez.",
     "sound_default": "Varsayılana dön",
     "sound_pack": "Ses paketi",
-    "sound_pack_help": "Display ekranında çalan sesler. Seçim kaydedince geçerli olur; tek tek yuvalar Gelişmiş → Sesler'de.",
-    "sound_pack_damga": "Damga (yerleşik)",
-    "sound_pack_custom": "Özel (Gelişmiş → Sesler)",
+    "sound_pack_help": "Sesler yalnız büyük ekranda çalar.",
+    "sound_pack_damga": "Damga",
+    "sound_pack_custom": "Özel",
     "sound_pack_listen": "{{name}} dinle",
     "sound_pack_stop": "{{name}} önizlemesini durdur",
-    "sound_pack_selected": "Seçili",
-    "sound_pack_damga_help": "Sentezle üretilen kısa, kuru sesler.",
-    "sound_pack_custom_help": "Yuvalar tek tek seçilmiş.",
-    "sound_pack_pick": "Seç",
-    "sound_pack_open": "Sesler",
-    "sound_pack_all": "{{name}}: tüm sesleri dene",
-    "sound_pack_close": "Kapat",
+    "sound_pack_damga_help": "Kısa ve kuru, Sorla’nın kendi sesleri.",
+    "sound_pack_custom_help": "Bu temanın sesleri tek tek seçilmiş ya da hazır bir temadan gelmiş. Başka bir paket seçmezseniz aynen kalır.",
     "sound_pack_desc": {
       "sade": "Sıcak, kısa, tahta tınılı sesler.",
       "egzotik": "Sinematik: whoosh, yükselen gerilim, katmanlı vuruş.",
       "gerilim": "Gergin stüdyo havası: koyu synth, bas vuruş.",
-      "kalem": "Kalem tıkı, sayfa çevirme, zımba, silgi.",
-      "minimal": "Sakin ve az: yumuşak piyano, cam ve ahşap dokunuşlar.",
-      "chalk": "Sınıf sesleri: tebeşir, tahta, kâğıt.",
-      "cyberpunk": "Sıcak synth notaları ve elektronik davullar.",
-      "arcade": "8-bit oyun salonu sesleri.",
-      "studio": "Sahne havası: vurmalı, yaylı ve üflemeli çalgılar.",
-      "space": "Ferah ve sakin: havadar synth, yumuşak sinyaller."
+      "kalem": "Kalem tıkı, sayfa çevirme, zımba, silgi."
     },
     "slot": {
       "logo": "Logo",
-      "background_image": "Arka plan görseli",
+      "background_image": "Kapak görseli",
       "font_regular": "Yazı tipi: normal",
       "font_bold": "Yazı tipi: kalın",
       "sound_join": "Ses: grup katıldı",
@@ -635,7 +616,6 @@
     },
     "preview": "Canlı önizleme",
     "preview_invalid": "Önizleme için altı rengi de geçerli #RRGGBB olarak girin.",
-    "preview_label": "Tema önizlemesi",
     "preview_question": "Hangi şehir Türkiye'nin başkentidir?",
     "sample_team": {
       "1": "Kuyruklu Yıldızlar",
@@ -661,11 +641,10 @@
       "server_title": "Sunucunun reddettiği kontrast eşikleri",
       "rule": {
         "k5": "K5 · Projeksiyon: zemin açıklığı (≥ 0,92 ya da ≤ 0,22)",
-        "k6": "K6 · Projeksiyon: zemin kroması ≤ 0,04, birincil kroması ≤ 0,20"
+        "k6": "K6 · Projeksiyon: zemin kroması ≤ 0,04, ana renk kroması ≤ 0,20"
       }
     },
     "advanced": "Gelişmiş",
-    "advanced_help": "Diğer renkler, kontrast raporu ve ses yuvaları.",
     "color_name": {
       "paper": "Kâğıt",
       "ink": "Mürekkep",
@@ -700,7 +679,20 @@
       "final": "Final",
       "play_loud": "Sesli oynat",
       "stop": "Sesi durdur"
-    }
+    },
+    "image_help": {
+      "logo": "Bütün ekranlarda sol üstte görünür. PNG, JPEG ya da WebP.",
+      "background_image": "Lobinin ve finalin arkasında soluk görünür."
+    },
+    "tabs": "Tema ayarları",
+    "tab_color": "Renk",
+    "tab_font": "Yazı",
+    "tab_sound": "Ses",
+    "tab_error": "düzeltilecek alan var",
+    "back": "Temalara dön",
+    "ready_colors": "Hazır renkler",
+    "weak_color": "Bu renk zeminde zor seçiliyor. Gelişmiş bölümünde önerilen tona bakabilirsiniz.",
+    "sounds_advanced": "Gelişmiş: 13 sesi tek tek değiştirin"
   },
   "quizzes": {
     "title": "Quizler",

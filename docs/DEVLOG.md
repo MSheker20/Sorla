@@ -6,6 +6,11 @@
 
 ---
 
+## 2026-12-22 — Temalar ekranı, 3. PR: tema düzenleyici
+
+**Yapılanlar:** düzenleyici kendi adresine taşındı (`/studio/themes/new`, `/studio/themes/:id`): ad ve Kaydet sabit, canlı sahne sabit, ayarlar dört sekmede (Renk, Yazı, Görseller, Ses). Güçlü temada yalnız logo ve kapak görseli var. Hata hangi sekmedeyse o açılır ve alan odaklanır. Stil kartları, "önerilen görünüm" ve `themeStyles.ts` kalktı.
+**Kararlar:** güçlü temaların sesleri artık paket olarak seçilemez; eskiden seçilmişse "Özel" görünür ve kaydedince aynen kalır. Sekmeler quiz ayarlarındaki `SectionTabs` ile aynı bileşen.
+
 ## 2026-12-22 — Temalar ekranı, 2. PR: galeri ve tanıtım penceresi
 
 **Yapılanlar:** Temalar ekranı görsel galeri oldu: "Temalarım", Sorla (yedi renk) ve altı güçlü tema. Karta basınca tanıtım penceresi dört sahneyi gerçek display bileşeniyle, istenirse temanın sesleriyle oynatır. Sekiz şablon ve şablondan düzenleyiciye büyüme geçişi kalktı. Çoğalt kopyayı hemen oluşturur. Üç ses yuvasının adı düzeldi (süre doldu, cevaplar kapandı, kimse bilemedi). Kara tahta'nın durgun önizlemesinde soruyu kapatan örtü kalktı.

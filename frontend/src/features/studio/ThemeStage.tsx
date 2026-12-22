@@ -13,8 +13,9 @@ const H = 1080
 /**
  * Büyük tema önizlemesi: gerçek display görünümü 1920×1080 çerçevede (ThemeScene). Durgun açılır; sahne düğmesi o
  * sahneyi sessiz oynatır, "Sesli oynat" dördünü sesiyle art arda gösterir. Pencere kapanınca çerçeveyle birlikte susar.
+ * `compact` (düzenleyici): telefonda bütün düğmeler tek satırdadır.
  */
-export function ThemeStage({ theme }: { theme: Theme }): JSX.Element {
+export function ThemeStage({ theme, compact = false }: { theme: Theme; compact?: boolean }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const box = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
@@ -86,8 +87,8 @@ export function ThemeStage({ theme }: { theme: Theme }): JSX.Element {
           style={{ width: W, height: H, transform: `scale(${String(scale)})`, transformOrigin: '0 0' }}
         />
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label={t('theme.stage.group')} className="flex w-full gap-1 sm:w-auto">
+      <div className={`flex items-center gap-2 ${compact ? 'max-sm:gap-1' : 'flex-wrap'}`}>
+        <div role="group" aria-label={t('theme.stage.group')} className={`flex gap-1 ${compact ? 'min-w-0 max-sm:flex-1' : 'w-full sm:w-auto'}`}>
           {SCENES.map((s) => (
             <button
               key={s}
@@ -104,14 +105,14 @@ export function ThemeStage({ theme }: { theme: Theme }): JSX.Element {
         </div>
         <button
           type="button"
-          className={`${btnSecondary} max-sm:w-full sm:ml-auto`}
+          className={`${btnSecondary} ${compact ? 'max-sm:px-3' : 'max-sm:w-full sm:ml-auto'}`}
           onClick={() => {
             if (loud) setPlay(null)
             else start('lobby', true)
           }}
         >
           <span aria-hidden="true">{loud ? '■' : '♪'}</span>
-          {loudLabel}
+          <span className={compact ? 'max-sm:sr-only' : undefined}>{loudLabel}</span>
         </button>
       </div>
     </div>

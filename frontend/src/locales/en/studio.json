@@ -512,15 +512,13 @@
     "deleted": "Theme deleted.",
     "saved": "Theme saved.",
     "name": "Theme name",
-    "name_help": "Up to {{max}} characters; must be unique.",
-    "colors": "Colors",
     "colors_help": "#RRGGBB only. Text against background must have a contrast of at least 4.5 : 1; the server enforces this but never fixes colors itself.",
     "color": {
       "background": "Background",
-      "surface": "Surface",
+      "surface": "Card",
       "text": "Text",
-      "primary": "Primary",
-      "on_primary": "Text on primary",
+      "primary": "Main color",
+      "on_primary": "Button text",
       "accent": "Accent",
       "muted": "Muted text"
     },
@@ -528,15 +526,11 @@
       "background": "Page background",
       "surface": "Card and label background",
       "text": "Main text and outlines",
-      "primary": "Primary button and timer ring",
-      "on_primary": "Primary button text",
+      "primary": "Enter your school’s color. Buttons and the timer ring take this color.",
+      "on_primary": "Text on buttons in the main color",
       "accent": "Stage number and highlight outline"
     },
     "color_picker": "Color picker for {{name}}",
-    "style": "Style",
-    "style_help": "Card shape, title lettering, motion and backdrop. Styles other than Sorla keep their own colors, font and sounds; a style can’t be changed after saving.",
-    "style_apply": "Apply the suggested look",
-    "style_apply_help": "Fills in this style’s colors, font and sound pack; the name, logo and images stay.",
     "style_name": {
       "stamp": "Sorla",
       "minimal": "Minimal",
@@ -579,38 +573,25 @@
     "font_help_system_ui": "The device's system font is used.",
     "font_help_custom": "A regular weight is required; if no bold weight is chosen the regular one is used.",
     "images": "Images",
-    "images_help": "The logo is used on all screens; the background image only on the display lobby and the final backdrop. SVG is not accepted for the logo.",
-    "sounds": "Sounds",
     "sounds_help": "Each slot takes at most one file. An empty slot plays the default sound; sounds play only on the display screen. Listen before saving; length and loudness are not checked.",
     "sound_default": "Reset to default",
     "sound_pack": "Sound pack",
-    "sound_pack_help": "Sounds played on the display screen. The choice takes effect when you save; single slots are under Advanced → Sounds.",
-    "sound_pack_damga": "Damga (built-in)",
-    "sound_pack_custom": "Custom (Advanced → Sounds)",
+    "sound_pack_help": "Sounds play only on the big screen.",
+    "sound_pack_damga": "Stamp",
+    "sound_pack_custom": "Custom",
     "sound_pack_listen": "Listen to {{name}}",
     "sound_pack_stop": "Stop {{name}} preview",
-    "sound_pack_selected": "Selected",
-    "sound_pack_damga_help": "Short, dry synthesized sounds.",
-    "sound_pack_custom_help": "Slots were picked one by one.",
-    "sound_pack_pick": "Choose",
-    "sound_pack_open": "Sounds",
-    "sound_pack_all": "{{name}}: try every sound",
-    "sound_pack_close": "Close",
+    "sound_pack_damga_help": "Short and dry, Sorla’s own sounds.",
+    "sound_pack_custom_help": "These sounds were chosen one by one or came from a ready-made theme. They stay as they are unless you pick another pack.",
     "sound_pack_desc": {
       "sade": "Warm, short, wooden sounds.",
       "egzotik": "Cinematic: whooshes, risers, layered hits.",
       "gerilim": "Tense studio feel: dark synth, bass hits.",
-      "kalem": "Pencil taps, page flips, stapler, eraser.",
-      "minimal": "Calm and sparse: soft piano, glass and wood touches.",
-      "chalk": "Classroom sounds: chalk, board, paper.",
-      "cyberpunk": "Warm synth notes and electronic drums.",
-      "arcade": "8-bit arcade sounds.",
-      "studio": "On-stage feel: percussion, strings and brass.",
-      "space": "Airy and calm: light synths, soft signals."
+      "kalem": "Pencil taps, page flips, stapler, eraser."
     },
     "slot": {
       "logo": "Logo",
-      "background_image": "Background image",
+      "background_image": "Cover image",
       "font_regular": "Font: regular",
       "font_bold": "Font: bold",
       "sound_join": "Sound: team joined",
@@ -635,7 +616,6 @@
     },
     "preview": "Live preview",
     "preview_invalid": "Enter all six colors as valid #RRGGBB to see the preview.",
-    "preview_label": "Theme preview",
     "preview_question": "Which city is the capital of Türkiye?",
     "sample_team": {
       "1": "Comets",
@@ -661,11 +641,10 @@
       "server_title": "Contrast thresholds rejected by the server",
       "rule": {
         "k5": "K5 · Projection: background lightness (≥ 0.92 or ≤ 0.22)",
-        "k6": "K6 · Projection: background chroma ≤ 0.04, primary chroma ≤ 0.20"
+        "k6": "K6 · Projection: background chroma ≤ 0.04, main color chroma ≤ 0.20"
       }
     },
     "advanced": "Advanced",
-    "advanced_help": "Other colors, the contrast report and sound slots.",
     "color_name": {
       "paper": "Paper",
       "ink": "Ink",
@@ -700,7 +679,20 @@
       "final": "Final",
       "play_loud": "Play with sound",
       "stop": "Stop sound"
-    }
+    },
+    "image_help": {
+      "logo": "Shown at the top left of every screen. PNG, JPEG or WebP.",
+      "background_image": "Shown faintly behind the lobby and the final."
+    },
+    "tabs": "Theme settings",
+    "tab_color": "Color",
+    "tab_font": "Font",
+    "tab_sound": "Sound",
+    "tab_error": "has a field to fix",
+    "back": "Back to themes",
+    "ready_colors": "Ready-made colors",
+    "weak_color": "This color is hard to see on the background. The Advanced section suggests a clearer shade.",
+    "sounds_advanced": "Advanced: change the 13 sounds one by one"
   },
   "quizzes": {
     "title": "Quizzes",

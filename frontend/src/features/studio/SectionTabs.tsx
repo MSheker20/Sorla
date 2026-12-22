@@ -6,6 +6,8 @@ import { btnPrimary, btnSecondary } from './ui'
 export interface SectionTab {
   id: string
   label: string
+  /** Sekmede düzeltilecek alan var: işaretin okunur karşılığı. */
+  error?: string | undefined
   content: ReactNode
 }
 
@@ -42,7 +44,7 @@ export function SectionTabs({ tabs, label }: { tabs: readonly SectionTab[]; labe
             aria-selected={tab.id === current}
             aria-controls={`${uid}-panel`}
             tabIndex={tab.id === current ? 0 : -1}
-            className={tab.id === current ? btnPrimary : btnSecondary}
+            className={`${tab.id === current ? btnPrimary : btnSecondary} max-sm:px-3`}
             onClick={() => {
               select(tab.id)
             }}
@@ -57,6 +59,12 @@ export function SectionTabs({ tabs, label }: { tabs: readonly SectionTab[]; labe
             }}
           >
             {tab.label}
+            {tab.error !== undefined && (
+              <>
+                <span aria-hidden="true">!</span>
+                <span className="sr-only">({tab.error})</span>
+              </>
+            )}
           </button>
         ))}
       </div>
