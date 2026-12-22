@@ -65,6 +65,8 @@ func registerStudio(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.HandlerF
 	add(http.MethodGet, "/quizzes/:id/questions", s.listQuestions)
 	add(http.MethodPost, "/quizzes/:id/questions", s.createQuestion)
 	add(http.MethodPut, "/quizzes/:id/questions/order", s.reorderQuestions)
+	add(http.MethodPatch, "/quizzes/:id/questions", s.setQuestionValues)
+	add(http.MethodPost, "/quizzes/:id/questions/:questionId/restore", s.restoreQuestion)
 	add(http.MethodGet, "/questions/:id", s.getQuestion)
 	add(http.MethodPut, "/questions/:id", s.updateQuestion)
 	add(http.MethodDelete, "/questions/:id", s.deleteQuestion)
@@ -105,9 +107,12 @@ func (s *studioController) listQuizzes(c *gin.Context) {
 	}
 	var covers []uuid.UUID
 	for _, r := range page.Items {
-		if r.CoverMediaID != nil {
-			covers = append(covers, *r.CoverMediaID)
+		if r.CoverAssetID != nil {
+			covers = append(covers, *r.CoverAssetID)
 		}
+	}
+	if page.Resume != nil && page.Resume.Card.CoverAssetID != nil {
+		covers = append(covers, *page.Resume.Card.CoverAssetID)
 	}
 	media := map[uuid.UUID]string{}
 	if s.d.Game != nil && len(covers) > 0 {
@@ -120,7 +125,15 @@ func (s *studioController) listQuizzes(c *gin.Context) {
 	if page.NextCursor != "" {
 		next = page.NextCursor
 	}
-	Respond(c, http.StatusOK, gin.H{"items": toQuizListDTO(page.Items, media), "next_cursor": next})
+	items := make([]quizListItemDTO, len(page.Items))
+	for i, card := range page.Items {
+		items[i] = toQuizListItemDTO(card, media)
+	}
+	var resume any
+	if r := page.Resume; r != nil {
+		resume = gin.H{"quiz": toQuizListItemDTO(r.Card, media), "question": r.Game.Question, "team_count": r.Game.TeamCount}
+	}
+	Respond(c, http.StatusOK, gin.H{"items": items, "next_cursor": next, "resume": resume})
 }
 
 func (s *studioController) createQuiz(c *gin.Context) {
@@ -645,6 +658,44 @@ func (s *studioController) reorderQuestions(c *gin.Context) {
 		return
 	}
 	vs, err := s.d.Studio.ReorderQuestions(c.Request.Context(), id, body.QuestionIDs)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, toQuestionDTOs(vs))
+}
+
+// setQuestionValues soruların süre/puan/temasını topluca değiştirir.
+func (s *studioController) setQuestionValues(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	var body struct {
+		Items []services.QuestionValues `json:"items"`
+	}
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	vs, err := s.d.Studio.SetQuestionValues(c.Request.Context(), id, body.Items)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, toQuestionDTOs(vs))
+}
+
+// restoreQuestion az önce silinen soruyu geri koyar ("Geri al").
+func (s *studioController) restoreQuestion(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	qid, ok := pathUUID(c, "questionId")
+	if !ok {
+		return
+	}
+	vs, err := s.d.Studio.RestoreQuestion(c.Request.Context(), id, qid)
 	if err != nil {
 		Fail(c, err)
 		return

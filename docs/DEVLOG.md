@@ -6,6 +6,17 @@
 
 ---
 
+## 2026-12-22 — Stüdyonun yeni görünümü
+
+**Yapılanlar:** stüdyo onaylı prototipe göre yenilendi: açık/koyu görünüm, küçülen simgeli menü, telefonda alt menü, temadan çizilen quiz ve yarışma kartları, açık oyuna dönüş şeridi. Soru editöründe ayarlar altta sabit çubukta; süre (1 saate kadar), puan ve tema soru aralığına uygulanır, silme ve toplu uygulama 10 sn geri alınır, metin yapıştırarak soru eklenir. Medya kart ızgarası oldu.
+**Kararlar:** silinen soru sunucuda 10 dakika içinde aynı kimlikle geri konur; istemci kopyasından yeniden oluşturmak temayı ve slayt yerini kaybettirirdi. Metin yapıştırma yeni uç açmaz, içe aktarmanın CSV yolunu kullanır. Yarışma listesi `theme_id` ve `stage_names` döner.
+**Açık konular:** Safari'de ve gerçek telefonda denenmedi. Ertelenenler BACKLOG'da.
+
+## 2026-12-22 — Soru bazında tema
+
+**Yapılanlar:** her sorunun isteğe bağlı kendi teması var (`questions.theme_id`, migration `0018`). Editörde "Tema" bölmesi seçimi hemen yazar ve bir soru aralığına uygular; şeritte tema adı ve rengi görünür. Ekran ve telefon soruyla birlikte temaya geçer; lobi ve sonuçlar quiz'in temasında kalır.
+**Kararlar:** tema soru gövdesinde değil ayrı uçta, çünkü açık formun otomatik kaydı toplu seçimi ezebilirdi. Yarışmada soru temaları yok sayılır. Bütün stil paketleri ekranda önceden iner ve inmiş paket beklemeden uygulanır; yoksa her geçişte bir an Sorla görünüyordu.
+
 ## 2026-12-22 — Temalar ekranı, 4. PR: quiz'e tema seçme
 
 **Yapılanlar:** quiz ve yarışma ayarındaki tema listesi yerine seçili temanın küçük hâli, adı ve "Temayı değiştir" var; düğme aynı galeriyi pencerede açar. Tanıtım penceresinin birincil düğmesi "Quiz'de kullan": quiz ya da yarışma seçilir, tema hemen değişir. Açılmış oyunlar değişmez.

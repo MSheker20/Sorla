@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 
 import { isApiError } from '@/api/client'
 import type { ContrastFailure, StudioTheme } from '@/api/types'
+import { Icon } from '@/components/Icon'
 import { SOUND_SLOTS as SOUNDS, slotAssetKey } from '@/features/display/soundSlots'
 import { isHexColor } from '@/lib/theme'
 
@@ -40,7 +41,7 @@ import { ThemeStage } from './ThemeStage'
 import { useToast } from './toastContext'
 import { UnsavedGuard } from './UnsavedChanges'
 import { useDirty } from './useUnsavedChanges'
-import { btnPrimary, btnSecondary, errorCls, helpCls, inputCls, labelCls } from './ui'
+import { btnIcon, btnPrimary, errorCls, helpCls, inputCls, labelCls } from './ui'
 
 type Tab = 'color' | 'font' | 'images' | 'sound'
 
@@ -271,10 +272,9 @@ export function ThemeEditor({ theme, initial }: ThemeEditorProps): JSX.Element {
     <form ref={formRef} noValidate aria-label={isNew ? t('theme.new') : t('theme.edit')} className="flex flex-col gap-5" onSubmit={submit}>
       <h1 className="sr-only">{isNew ? t('theme.new') : t('theme.edit')}</h1>
       {/* Sayfa kenar boşluğunu kaplar; içerik altından geçerken görünmesin. */}
-      <div className="sticky top-0 z-(--z-sticky) -mx-5 -mt-5 flex flex-wrap items-end gap-2 bg-paper px-5 pt-2 pb-2 lg:-mx-8 lg:-mt-8 lg:gap-3 lg:border-b-2 lg:border-ink lg:px-8 lg:pt-5 lg:pb-3">
-        <Link to={GALLERY} className={btnSecondary} aria-label={t('theme.back')}>
-          <span aria-hidden="true">←</span>
-          <span className="max-sm:hidden">{t('theme.title')}</span>
+      <div className="sticky top-0 z-(--z-sticky) -mx-5 -mt-5 flex flex-wrap items-end gap-2 bg-paper px-5 pt-2 pb-2 lg:-mx-8 lg:-mt-8 lg:gap-3 lg:border-b-2 lg:border-edge lg:px-8 lg:pt-5 lg:pb-3">
+        <Link to={GALLERY} className={btnIcon} aria-label={t('theme.back')} title={t('theme.back')}>
+          <Icon name="arrow-left" />
         </Link>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <label htmlFor={`${uid}-name`} className={`${labelCls} max-lg:sr-only`}>
@@ -312,7 +312,7 @@ export function ThemeEditor({ theme, initial }: ThemeEditorProps): JSX.Element {
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-        <div className="order-first max-lg:sticky max-lg:top-[3.75rem] max-lg:z-(--z-sticky) max-lg:-mx-5 max-lg:-mt-5 max-lg:border-b-2 max-lg:border-ink max-lg:bg-paper max-lg:px-5 max-lg:py-2 lg:order-last">
+        <div className="order-first max-lg:sticky max-lg:top-[3.75rem] max-lg:z-(--z-sticky) max-lg:-mx-5 max-lg:-mt-5 max-lg:border-b-2 max-lg:border-edge max-lg:bg-paper max-lg:px-5 max-lg:py-2 lg:order-last">
           <div className="lg:sticky lg:top-32">
             <ThemeStage theme={preview} compact />
             {preview.colors === null && <p className={helpCls}>{t('theme.preview_invalid')}</p>}

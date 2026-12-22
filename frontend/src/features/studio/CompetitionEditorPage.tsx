@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 
 import { isApiError } from '@/api/client'
 import type { QuizListItem } from '@/api/types'
+import { Icon } from '@/components/Icon'
 
 import {
   competitionKeys,
@@ -21,13 +22,14 @@ import {
 import { CompetitionPlay } from './CompetitionPlay'
 import { errorText } from './errorText'
 import { LocalizedFields } from './LocalizedFields'
+import { PageHeader } from './PageHeader'
 import { QuizForm } from './QuizForm'
 import { SectionTabs } from './SectionTabs'
 import { TeamsSection } from './TeamsPage'
 import { checkStagePlan, emptyRow, MAX_STAGES, moveRow, rowFromStage, toStageInputs, type StageRow } from './stageLogic'
 import { listQuizzes, studioKeys } from './studioApi'
 import { MAX_TITLE, resolveText } from './studioLogic'
-import { btnDanger, btnPrimary, btnSecondary, errorCls, headingCls, helpCls, inputCls, labelCls, linkCls, panelCls } from './ui'
+import { btnDanger, btnIcon, btnPrimary, btnSecondary, errorCls, headingCls, helpCls, inputCls, labelCls, panelCls } from './ui'
 
 /** Hesabın tüm quiz'leri (etap seçici için); sayfa sayfa toplanır. */
 async function listAllQuizzes(): Promise<QuizListItem[]> {
@@ -67,18 +69,12 @@ export default function CompetitionEditorPage(): JSX.Element {
   const title = resolveText(c.title, [i18n.language, c.default_locale]) || t('competitions.untitled')
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <p>
-        <Link to="/studio/competitions" className={linkCls}>
-          {t('competitions.back')}
+      <PageHeader title={title} sub={t('competitions.stages', { count: stages.data.length })} back="/studio/competitions" backLabel={t('competitions.back')} morph={`competition-${c.id}`}>
+        <Link to={`/studio/competitions/${c.id}/games`} className={btnIcon} aria-label={t('quizzes.history')} title={t('quizzes.history')}>
+          <Icon name="history" />
         </Link>
-      </p>
-      <h1 className="text-2xl font-extrabold">{title}</h1>
-      <div className="flex flex-wrap items-center gap-3">
         <CompetitionPlay competition={c} />
-        <Link to={`/studio/competitions/${c.id}/games`} className={linkCls}>
-          {t('quizzes.history')}
-        </Link>
-      </div>
+      </PageHeader>
       <SectionTabs
         label={t('competitions.sections')}
         tabs={[
@@ -99,7 +95,7 @@ export default function CompetitionEditorPage(): JSX.Element {
             label: t('competitions.teams_heading'),
             content: (
               <section aria-labelledby="competition-teams" className={`${panelCls} flex flex-col gap-4`}>
-                <h2 id="competition-teams" className={headingCls}>
+                <h2 id="competition-teams" className="sr-only">
                   {t('competitions.teams_heading')}
                 </h2>
                 <TeamsSection owner={c} />
@@ -255,14 +251,14 @@ function StagesSection({ competition: c, stages }: { competition: Competition; s
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-bold">{t('competitions.stage_n', { n: i + 1 })}</h3>
                   <div className="flex gap-2">
-                    <button type="button" className={btnSecondary} disabled={i === 0} aria-label={t('competitions.move_up', { n: i + 1 })} onClick={() => { setRows((p) => moveRow(p, i, i - 1)) }}>
-                      ↑
+                    <button type="button" className={btnIcon} disabled={i === 0} aria-label={t('competitions.move_up', { n: i + 1 })} onClick={() => { setRows((p) => moveRow(p, i, i - 1)) }}>
+                      <Icon name="arrow-up" />
                     </button>
-                    <button type="button" className={btnSecondary} disabled={last} aria-label={t('competitions.move_down', { n: i + 1 })} onClick={() => { setRows((p) => moveRow(p, i, i + 1)) }}>
-                      ↓
+                    <button type="button" className={btnIcon} disabled={last} aria-label={t('competitions.move_down', { n: i + 1 })} onClick={() => { setRows((p) => moveRow(p, i, i + 1)) }}>
+                      <Icon name="arrow-down" />
                     </button>
-                    <button type="button" className={btnDanger} aria-label={t('competitions.remove_stage', { n: i + 1 })} onClick={() => { setRows((p) => p.filter((_, j) => j !== i)) }}>
-                      ✕
+                    <button type="button" className={`${btnIcon} text-bad!`} aria-label={t('competitions.remove_stage', { n: i + 1 })} onClick={() => { setRows((p) => p.filter((_, j) => j !== i)) }}>
+                      <Icon name="x" />
                     </button>
                   </div>
                 </div>
@@ -326,6 +322,7 @@ function StagesSection({ competition: c, stages }: { competition: Competition; s
         {rows.length === 0 && <p className={helpCls}>{t('competitions.no_stages')}</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" className={btnSecondary} disabled={rows.length >= MAX_STAGES} onClick={() => { setSaved(false); setRows((p) => [...p, emptyRow()]) }}>
+            <Icon name="plus" className="size-4.5" />
             {t('competitions.add_stage')}
           </button>
           <button type="submit" className={btnPrimary} disabled={hasErrors || pending}>

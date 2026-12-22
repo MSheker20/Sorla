@@ -270,7 +270,7 @@ func templateHelp(q *models.Quiz, lang string) [][]string {
 			"Multiple choice only. Options, up to 140 characters each. At least two, with no gaps.")},
 		{label("correct"), pick(lang, "Çoktan seçmeli: doğru şıkkın harfi (B); birden çoksa virgülle (A, C). Doğru / Yanlış: Doğru ya da Yanlış. Değer tahmini: yalnız sayı, binlik ayırıcı ve birim yazmadan (1453 ya da 3,5).",
 			"Multiple choice: letter of the correct option (B); if several, separate with commas (A, C). True / False: True or False. Numeric estimate: just the number, without thousands separators or units (1453 or 3.5).")},
-		{label("time_limit_sec"), pick(lang, "5–300 saniye. Boş bırakılırsa 20.", "5–300 seconds. 20 if left empty.")},
+		{label("time_limit_sec"), pick(lang, "5–3600 saniye. Boş bırakılırsa 20.", "5–3600 seconds. 20 if left empty.")},
 		{label("points"), pick(lang, "1–10000. Boş bırakılırsa 10.", "1–10000. 10 if left empty.")},
 		{label("explanation"), pick(lang, "Cevap açılınca gösterilir (isteğe bağlı).", "Shown once the answer is revealed (optional).")},
 		{label("passage"), pick(lang, "Sorunun üstünde gösterilen metin, en çok 600 karakter (isteğe bağlı).", "Text shown above the question, up to 600 characters (optional).")},
@@ -329,7 +329,7 @@ func templateSheet(f *excelize.File, sheet, lang string, cols []string, head, te
 			err = dv.SetDropList([]string{"A", "B", "C", "D", "E", "F", pick(lang, "Doğru", "True"), pick(lang, "Yanlış", "False")})
 		case "time_limit_sec":
 			width, style = 11, num
-			err = dv.SetRange(5, 300, excelize.DataValidationTypeWhole, excelize.DataValidationOperatorBetween)
+			err = dv.SetRange(minTimeSec, maxTimeSec, excelize.DataValidationTypeWhole, excelize.DataValidationOperatorBetween)
 		case "points":
 			width, style = 9, num
 			err = dv.SetRange(1, 10000, excelize.DataValidationTypeWhole, excelize.DataValidationOperatorBetween)

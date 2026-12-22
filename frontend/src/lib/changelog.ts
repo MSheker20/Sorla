@@ -17,6 +17,33 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.11',
+    codename: 'Cetvel',
+    date: '2026-12-22',
+    items: {
+      tr: [
+        'Artık her sorunun kendi teması olabilir: soru editöründeki “Tema” düğmesinden seçin, isterseniz bir soru aralığına birden uygulayın. Ekran ve telefonlar soruyla birlikte değişir.',
+        'Stüdyo yenilendi: daha sade bir görünüm, koyu tema, simgeli ve küçülebilen menü. Telefonda menü altta durur.',
+        'Quiz kartlarında ilk soru, yarışma kartlarında etaplar kendi temasıyla görünür. Açık oyununuz varsa Quizler’in üstündeki “Oyuna dön” ile kaldığınız yerden sürdürürsünüz.',
+        'Soru editöründe bütün ayarlar altta tek çubukta. Süreyi (1 saate kadar) ve puanı elle yazabilir, bir soru aralığına birden uygulayabilirsiniz.',
+        'Word, WhatsApp ya da PDF’ten kopyaladığınız soruları “Metin yapıştır” ile ekleyin; doğru şıkkı işaretleyip kontrol edersiniz.',
+        'Yanlışlıkla sildiğiniz soruyu ya da toplu değişikliği “Geri al” ile geri getirirsiniz.',
+        '“Oyna” penceresi eksik soruları gösterir ve sizi doğrudan o soruya götürür.',
+        'Medya kütüphanesi resimli kartlara geçti; telefonda da düzgün görünür.',
+      ],
+      en: [
+        'Each question can now have its own theme: pick it with the “Theme” button in the question editor, or apply it to a range of questions at once. The big screen and phones change along with the question.',
+        'The studio has a new look: cleaner pages, a dark theme, and a menu with icons that you can collapse. On phones the menu sits at the bottom.',
+        'Quiz cards show the first question and competition cards show the stages, each in its own theme. If a game is open, pick up where you left off with “Back to the game” at the top of Quizzes.',
+        'All question settings are now in one bar at the bottom of the editor. Type the time (up to 1 hour) and points, or apply them to a range of questions at once.',
+        'Add questions copied from Word, WhatsApp or a PDF with “Paste text”; mark the right answers and check them before adding.',
+        'Bring back a question you deleted by mistake, or undo a bulk change, with “Undo”.',
+        'The “Play” window lists incomplete questions and takes you straight to them.',
+        'The media library now uses picture cards and displays properly on phones.',
+      ],
+    },
+  },
+  {
     version: '2026.12.10',
     codename: 'Cetvel',
     date: '2026-12-22',

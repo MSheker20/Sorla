@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router'
 
 import { isApiError } from '@/api/client'
 import { Dialog } from '@/components/Dialog'
+import { Icon } from '@/components/Icon'
 import { TeamMark } from '@/components/team/TeamMark'
 
 import { competitionKeys, getCompetitionReadiness, listCompetitionTeams, openCompetitionGame, type Competition } from './competitionApi'
@@ -53,21 +54,20 @@ export function CompetitionPlay({ competition: c }: { competition: Competition }
   })
 
   return (
-    <div className="flex flex-col gap-2">
-      <div>
-        <button
-          type="button"
-          className={btnPrimary}
-          disabled={pending}
-          onClick={() => {
-            start()
-          }}
-        >
-          {c.open_game_id === null ? t('play.open') : t('play.resume')}
-        </button>
-      </div>
+    <>
+      <button
+        type="button"
+        className={btnPrimary}
+        disabled={pending}
+        onClick={() => {
+          start()
+        }}
+      >
+        <Icon name={c.open_game_id === null ? 'player-play' : 'player-track-next'} className="size-4.5" />
+        {c.open_game_id === null ? t('play.open') : t('play.resume')}
+      </button>
       {error !== null && (
-        <p role="alert" className={errorCls}>
+        <p role="alert" className={`${errorCls} w-full`}>
           {errorText(i18n, error)}
         </p>
       )}
@@ -79,7 +79,7 @@ export function CompetitionPlay({ competition: c }: { competition: Competition }
           }}
         />
       )}
-    </div>
+    </>
   )
 }
 

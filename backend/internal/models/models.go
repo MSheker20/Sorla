@@ -344,6 +344,8 @@ type Question struct {
 	TextSize string `gorm:"type:varchar(8);not null;default:normal"`
 	// Font display'de sorunun yazı tipi: theme (temanınki) ya da hazır tiplerden biri (DESIGN §3.2).
 	Font string `gorm:"type:varchar(16);not null;default:theme"`
+	// ThemeID sorunun kendi teması; NULL = quiz'in teması. Yalnız SetQuestionValues yazar.
+	ThemeID *uuid.UUID `gorm:"type:uuid"`
 	// VideoID YouTube video kimliği (11 karakter); görselle birlikte olamaz.
 	VideoID       *string   `gorm:"type:varchar(11)"`
 	VideoStartSec *int      `gorm:"type:integer"`
@@ -442,6 +444,7 @@ type GameQuestion struct {
 	ImageLayout      string        `gorm:"type:varchar(8);not null;default:side"`
 	TextSize         string        `gorm:"type:varchar(8);not null;default:normal"`
 	Font             string        `gorm:"type:varchar(16);not null;default:theme"`
+	ThemeID          *uuid.UUID    `gorm:"type:uuid"` // NULL = oyunun teması; yarışmada hep NULL
 	VideoID          *string       `gorm:"type:varchar(11)"`
 	VideoStartSec    *int          `gorm:"type:integer"`
 	VideoEndSec      *int          `gorm:"type:integer"`

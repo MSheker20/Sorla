@@ -64,11 +64,13 @@ export function StudioLogin({ expired }: { expired: boolean }): JSX.Element {
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-2 bg-paper p-4 text-ink">
-      <div className="w-full max-w-md rounded-2 border-(length:--bw-2) border-ink bg-paper-2 p-6 shadow-(--shadow-stamp)">
+      <div className="w-full max-w-md rounded-2 border-(length:--bw-2) border-edge card-fade p-6 shadow-(--shadow-stamp)">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <p className="flex items-center gap-2">
-            <Wordmark className="text-xl" />
-            <span className="font-mono text-sm font-bold whitespace-nowrap">{t('section_name')}</span>
+            <span data-logo="" className="contents">
+              <Wordmark className="text-2xl" />
+            </span>
+            <span className="text-sm whitespace-nowrap text-ink-muted">{t('section_name')}</span>
           </p>
         </div>
         <h1 className="text-2xl font-extrabold">{t('login.title')}</h1>

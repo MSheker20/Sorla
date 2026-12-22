@@ -14,22 +14,18 @@ import (
 
 // ---- quiz
 
-// QuizListRow liste satırıdır: quiz + soru sayısı, açık oyun, son oynanma ve kapak medyası
-// (quiz kapağı, yoksa ilk görselli sorunun görseli).
+// QuizListRow liste satırıdır: quiz + soru sayısı, açık oyun ve son oynanma.
 type QuizListRow struct {
 	models.Quiz   `gorm:"embedded"`
 	QuestionCount int
 	OpenGameID    *uuid.UUID
 	LastPlayedAt  *time.Time
-	CoverMediaID  *uuid.UUID
 }
 
 const quizListSelect = `quizzes.*,
 (SELECT count(*) FROM questions q WHERE q.quiz_id = quizzes.id) AS question_count,
 (SELECT g.id FROM games g WHERE g.quiz_id = quizzes.id AND g.status = 'open') AS open_game_id,
-(SELECT max(g.started_at) FROM games g WHERE g.quiz_id = quizzes.id) AS last_played_at,
-COALESCE(quizzes.cover_asset_id, (SELECT q.image_asset_id FROM questions q WHERE q.quiz_id = quizzes.id
-  AND q.image_asset_id IS NOT NULL ORDER BY q.position LIMIT 1)) AS cover_media_id`
+(SELECT max(g.started_at) FROM games g WHERE g.quiz_id = quizzes.id) AS last_played_at`
 
 // ListQuizzes quiz'leri updated_at DESC, id DESC sırasıyla döner. search boş değilse başlığın
 // herhangi bir dildeki değerinde büyük/küçük harf duyarsız arar. afterTime/afterID verilirse o
@@ -58,6 +54,33 @@ func (r *Repo) FindQuizRow(id uuid.UUID) (*QuizListRow, error) {
 	}
 	if len(out) == 0 {
 		return nil, ErrNotFound
+	}
+	return &out[0], nil
+}
+
+// OpenGameRow hesabın en son başlatılan açık quiz oyunudur. Question ekrandaki son sorunun sırasıdır (lobide 0).
+type OpenGameRow struct {
+	QuizID    uuid.UUID
+	Question  int
+	TeamCount int
+}
+
+// LatestOpenQuizGame hesabın en son başlatılan açık quiz oyununu döner; yoksa nil.
+func (r *Repo) LatestOpenQuizGame(owner uuid.UUID) (*OpenGameRow, error) {
+	var out []OpenGameRow
+	err := r.db.Model(&models.Game{}).Select(`games.quiz_id,
+COALESCE((SELECT sq.ordinal FROM game_sessions gs JOIN session_questions sq ON sq.id = gs.current_sq_id
+  WHERE gs.game_id = games.id ORDER BY gs.started_at DESC LIMIT 1), 0) AS question,
+(SELECT count(*) FROM stage_teams st JOIN game_stages s ON s.id = st.stage_id
+  WHERE s.game_id = games.id AND st.status <> ?) AS team_count`, models.StageTeamWithdrawn).
+		Joins("JOIN quizzes ON quizzes.id = games.quiz_id").
+		Where("quizzes.owner_id = ? AND games.status = ?", owner, models.GameOpen).
+		Order("games.started_at DESC, games.id DESC").Limit(1).Scan(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("latest open game: %w", err)
+	}
+	if len(out) == 0 {
+		return nil, nil
 	}
 	return &out[0], nil
 }
@@ -146,6 +169,18 @@ func (r *Repo) ListQuizQuestions(quizID uuid.UUID) ([]models.Question, error) {
 	var out []models.Question
 	if err := r.db.Where("quiz_id = ?", quizID).Order("position").Limit(1000).Find(&out).Error; err != nil {
 		return nil, fmt.Errorf("list questions: %w", err)
+	}
+	return out, nil
+}
+
+// ListQuestionsOfQuizzes verilen quiz'lerin sorularını quiz'e göre gruplu, konum sırasıyla döner.
+func (r *Repo) ListQuestionsOfQuizzes(ids []uuid.UUID) ([]models.Question, error) {
+	var out []models.Question
+	if len(ids) == 0 {
+		return out, nil
+	}
+	if err := r.db.Where("quiz_id IN ?", ids).Order("quiz_id, position").Find(&out).Error; err != nil {
+		return nil, fmt.Errorf("list questions of quizzes: %w", err)
 	}
 	return out, nil
 }

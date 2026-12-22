@@ -16,7 +16,7 @@ export const MAX_EXPLANATION = 1000
 export const MIN_OPTIONS = 2
 export const MAX_OPTIONS = 6
 export const TIME_MIN = 5
-export const TIME_MAX = 300
+export const TIME_MAX = 3600
 export const POINTS_MIN = 1
 export const POINTS_MAX = 10000
 export const TEAM_COLORS: readonly string[] = Array.from({ length: 20 }, (_, i) => `team-${String(i + 1)}`)

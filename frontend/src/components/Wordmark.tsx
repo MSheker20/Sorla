@@ -36,6 +36,17 @@ export function Wordmark({ className = '' }: { className?: string }): JSX.Elemen
   )
 }
 
+/** Site simgesi (favicon.svg ile aynı çizim): dar yerde wordmark'ın yerini tutar. */
+export function LogoMark({ className = '' }: { className?: string }): JSX.Element {
+  return (
+    <svg data-logo="" viewBox="0 0 64 62" role="img" aria-label="Sorla" className={`shrink-0 ${className}`}>
+      <rect x="2" y="9" width="60" height="51" rx="25.5" fill="var(--c-ink)" />
+      <rect x="2" y="4" width="60" height="50" rx="25" fill="var(--c-accent)" />
+      <path d="M20 29 L28 37 L44 20" fill="none" stroke="var(--c-on-accent)" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 /** "by MSheker" imza satırı ve istenirse kaynak kodu bağlantısı: sessiz mono etiket. */
 export function Signature({ className = '', withSource = false }: { className?: string; withSource?: boolean }): JSX.Element {
   const { t } = useTranslation()

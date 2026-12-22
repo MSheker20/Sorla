@@ -250,6 +250,13 @@
     --c-on-accent: light-dark(oklch(0.955 0.018 85), oklch(0.19 0.012 70));
     --c-accent-2: var(--c-accent);
 
+    /* Kontur, alan ve üzerine gelme: stüdyo dışında mürekkep/kâğıt; stüdyo yumuşatır (aşağıda). */
+    --c-edge: var(--c-ink);
+    --c-field: var(--c-paper);
+    --c-field-edge: var(--c-ink);
+    --c-hover: var(--c-paper-2);
+    --c-veil: color-mix(in oklab, var(--c-ink) 40%, transparent);
+
     /* Sert ofset gölgeler ink'e bağlı olduğundan temayla birlikte çözülür (DESIGN §3.5) */
     --shadow-stamp: 4px 4px 0 0 var(--c-ink);
     --shadow-press: 1px 1px 0 0 var(--c-ink);
@@ -375,6 +382,67 @@
     --opt-on: light-dark(oklch(0.97 0.012 85), oklch(0.19 0.012 70));
   }
 
+  /*
+   * Stüdyo (DESIGN §5.4, onaylı prototip studio-redesign 2026-12-22): nötr zemin, ince kontur, yumuşak gölge.
+   * Yalnız <html> üzerinde durur: içerideki display önizlemeleri ([data-theme]) kendi renklerini yeniden hesaplar,
+   * ölçülerini [data-display-preview] geri alır.
+   */
+  html[data-screen='studio'] {
+    --c-paper: light-dark(#fff, #000);
+    --c-paper-2: light-dark(#f2f2f0, #141414);
+    --c-card: light-dark(#f2f2f0, #0f0f0f);
+    --c-ink: light-dark(#0f1113, #f2f2f2);
+    --c-ink-muted: light-dark(#5b6067, #9a9ea4);
+    --c-line: light-dark(#e2e2df, #232323);
+    --c-edge: var(--c-line);
+    --c-field: light-dark(#f7f7f5, #141414);
+    --c-field-edge: light-dark(#8b9096, #63676d); /* alan sınırı 3:1 (WCAG 1.4.11) */
+    --c-hover: light-dark(#0000000d, #ffffff14);
+    --c-veil: light-dark(#00000066, #000000b3);
+    --c-accent: light-dark(#c23c0b, #ff7f45);
+    --c-on-accent: light-dark(#fff, #160800);
+    --c-ok: light-dark(#0b6b3f, #5fd39a);
+    --c-bad: light-dark(#b3261e, #ff8a80);
+    --c-warn: light-dark(#8a5200, #ffc061);
+    --c-on-status: light-dark(#fff, #000);
+    --c-nav: light-dark(#e6e6e3, #2c2c2c);
+    --c-nav-edge: light-dark(#d3d3cf, #3a3a3a);
+    --c-nav-fade: light-dark(#5b6067, #a3a3a3);
+    /* Kart ışığı: temaların ana rengi sarı olunca çamurlaşır, bu yüzden stil başına ayrı ton. */
+    --tint-stamp: #ff6a2b;
+    --tint-space: #5b86ff;
+    --tint-chalk: #3fae74;
+    --tint-arcade: #ff4fa0;
+    --tint-cyberpunk: #17c3d2;
+    --tint-studio: #ff8a4c;
+    --tint-minimal: #8b9db3;
+    --tint-mix: 15%;
+    --bw-1: 1px;
+    --bw-2: 1px;
+    --bw-3: 2px;
+    --bw-focus: 2px;
+    --r-1: 12px;
+    --r-2: 18px;
+    --shadow-stamp: 0 12px 32px light-dark(#0000001f, #000);
+    --shadow-lift: var(--shadow-stamp);
+    --shadow-press: none;
+    --shadow-stamp-accent: 0 0 0 2px var(--c-accent);
+  }
+  html[data-screen='studio'][data-theme='ink'] {
+    --tint-mix: 26%;
+  }
+  @media (prefers-color-scheme: dark) {
+    html[data-screen='studio']:not([data-theme]) {
+      --tint-mix: 26%;
+    }
+  }
+  /* Marka logosu stüdyonun iki görünümünde de aynı turuncudur; gölgesi koyu zeminde kaybolmaz. */
+  html[data-screen='studio'] [data-logo] {
+    --c-accent: #c73700;
+    --c-on-accent: #f6f1e8;
+    --c-ink: #7c2300;
+  }
+
   /* Display (projeksiyon): ölçek viewport'la büyür */
   html[data-screen='display'] {
     font-size: calc(100vw / 120);
@@ -395,6 +463,8 @@
     --bw-1: 0.125rem;
     --bw-2: 0.1875rem;
     --bw-3: 0.28125rem;
+    --r-1: 8px;
+    --r-2: 12px;
     --shadow-stamp: 0.375rem 0.375rem 0 0 var(--c-ink);
     --safe-x: 5rem;
     --safe-y: 3.5rem;
@@ -430,6 +500,11 @@
   --color-bad: var(--c-bad);
   --color-warn: var(--c-warn);
   --color-focus: var(--c-focus);
+  --color-edge: var(--c-edge);
+  --color-field: var(--c-field);
+  --color-field-edge: var(--c-field-edge);
+  --color-hover: var(--c-hover);
+  --color-veil: var(--c-veil);
   --color-on-status: var(--c-on-status);
   --color-group: var(--g-color);
   --color-opt: var(--opt-color);
@@ -483,6 +558,37 @@
   --shadow-*: initial;
 }
 
+/* Stüdyo kartı: köşeden sönen hafif ışık. Renk `--tint` ile verilir (quizin teması); yoksa nötrdür. */
+@utility card-fade {
+  background: linear-gradient(135deg, color-mix(in oklab, var(--tint, var(--c-card)) var(--tint-mix), var(--c-card)) 8%, var(--c-paper) 72%);
+}
+/* Seçili menü satırı: zemin söner, yazı ve simge aynı yönde solar. */
+@utility nav-fade {
+  background: linear-gradient(120deg, var(--c-nav), var(--c-paper) 95%);
+  box-shadow: inset 0 0 0 1px var(--c-nav-edge);
+}
+/* Editör araç çubuğunun paneli çubuğun içinden yükselir. */
+@utility pop-up {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pop-up 160ms ease-out;
+  }
+}
+@keyframes pop-up {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@utility text-fade {
+  background: linear-gradient(100deg, var(--c-ink), var(--c-nav-fade));
+  background-clip: text;
+  color: transparent;
+  @media (forced-colors: active) {
+    background: none;
+    color: Highlight;
+  }
+}
+
 /* ---------- Temel ---------- */
 @layer base {
   html {
@@ -514,9 +620,9 @@
   }
   /* Çift halka (DESIGN §8.2): odak rengi zeminle yakın olsa da dıştaki zemin halkası onu ayırır. */
   :focus-visible {
-    outline: var(--bw-2) solid var(--c-focus);
+    outline: var(--bw-focus, var(--bw-2)) solid var(--c-focus);
     outline-offset: 3px;
-    box-shadow: 0 0 0 calc(var(--bw-2) + 3px + 2px) var(--c-paper);
+    box-shadow: 0 0 0 calc(var(--bw-focus, var(--bw-2)) + 3px + 2px) var(--c-paper);
   }
 }
 

@@ -145,7 +145,7 @@ export function TimerRing({ status, sqId, remainingMs, timeLimitMs = null, recei
         ) : (
           <span
             key={closing ? seconds : 'steady'}
-            className={`font-mono leading-none font-semibold text-ink tabular-nums ${closing ? 'd-thud' : ''} ${seconds >= 100 ? 'text-[6rem]' : 'text-[9rem]'}`}
+            className={`font-mono leading-none font-semibold text-ink tabular-nums ${closing ? 'd-thud' : ''} ${seconds >= 600 ? 'text-[4.5rem]' : seconds >= 100 ? 'text-[6rem]' : 'text-[9rem]'}`}
           >
             {formatClock(seconds)}
           </span>

@@ -5,11 +5,13 @@ import { Link, useNavigate } from 'react-router'
 
 import { ApiError, isApiError } from '@/api/client'
 import type { StudioTheme } from '@/api/types'
+import { Icon } from '@/components/Icon'
 
 import { ConfirmInline } from './ConfirmInline'
 import { errorText } from './errorText'
 import { mediaErrorText } from './mediaHooks'
 import { useContextMenu } from './menuContext'
+import { PageTitle } from './PageTitle'
 import { createTheme, deleteTheme, listThemes, studioKeys } from './studioApi'
 import type { GalleryItem } from './themeCatalog'
 import { ThemeGallery } from './ThemeGallery'
@@ -68,8 +70,9 @@ export default function ThemesPage(): JSX.Element {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-extrabold">{t('theme.title')}</h1>
+        <PageTitle>{t('theme.title')}</PageTitle>
         <Link to="/studio/themes/new" className={`${btnPrimary} ml-auto`}>
+          <Icon name="plus" className="size-4.5" />
           {t('theme.add')}
         </Link>
       </div>
@@ -101,12 +104,14 @@ export default function ThemesPage(): JSX.Element {
           onMineMenu={(e, th) => {
             openMenu(e, th.name, [
               {
+                icon: 'edit',
                 label: t('theme.edit_short'),
                 onSelect: () => {
                   edit({ kind: 'mine', theme: th })
                 },
               },
               {
+                icon: 'copy',
                 label: t('theme.duplicate'),
                 disabled: copy.isPending,
                 onSelect: () => {
@@ -114,6 +119,9 @@ export default function ThemesPage(): JSX.Element {
                 },
               },
               {
+                icon: 'trash',
+                tone: 'danger',
+                group: true,
                 label: t('theme.delete'),
                 disabled: remove.isPending,
                 ...(th.usage_count > 0 ? {} : { confirm: { message: t('theme.delete_confirm', { name: th.name }), yes: t('theme.delete_yes') } }),

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { btnDanger, btnPrimary, btnSecondary, helpCls } from './ui'
+import { Icon, type IconName } from '@/components/Icon'
+
+import { btnDanger, btnIcon, btnPrimary, btnSecondary, helpCls } from './ui'
 
 interface ConfirmInlineProps {
   /** Tetikleyici düğme metni. */
@@ -15,6 +17,8 @@ interface ConfirmInlineProps {
   pending?: boolean
   disabled?: boolean
   variant?: 'danger' | 'primary' | 'secondary'
+  /** Verilirse tetikleyici yalnız simgedir; `label` erişilebilir ad olur. */
+  icon?: IconName
 }
 
 /**
@@ -30,6 +34,7 @@ export function ConfirmInline({
   pending = false,
   disabled = false,
   variant = 'danger',
+  icon,
 }: ConfirmInlineProps): JSX.Element {
   const { t } = useTranslation('studio')
   const [open, setOpen] = useState(false)
@@ -59,14 +64,15 @@ export function ConfirmInline({
       <button
         ref={triggerRef}
         type="button"
-        className={triggerCls}
-        aria-label={ariaLabel}
+        className={icon === undefined ? triggerCls : `${btnIcon} ${variant === 'danger' ? 'text-bad!' : ''}`}
+        aria-label={ariaLabel ?? (icon === undefined ? undefined : label)}
+        title={icon === undefined ? undefined : label}
         disabled={disabled || pending}
         onClick={() => {
           setOpen(true)
         }}
       >
-        {label}
+        {icon === undefined ? label : <Icon name={icon} />}
       </button>
     )
   }
@@ -75,7 +81,7 @@ export function ConfirmInline({
     <div
       role="group"
       aria-label={ariaLabel ?? label}
-      className="flex flex-col gap-3 rounded-1 border-(length:--bw-1) border-bad p-4"
+      className={`flex flex-col gap-3 rounded-1 border-(length:--bw-1) border-bad p-4 ${icon === undefined ? '' : 'basis-full'}`}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation()

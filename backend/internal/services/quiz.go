@@ -39,6 +39,7 @@ type Studio struct {
 	game    *Game
 	rules   scoring.Registry
 	revoker Revoker
+	trash   questionTrash
 }
 
 // NewStudio Studio üretir.
@@ -124,8 +125,101 @@ type QuizResult struct {
 
 // QuizPage liste sayfasıdır; NextCursor boşsa son sayfadır.
 type QuizPage struct {
-	Items      []repository.QuizListRow
+	Items      []QuizCard
 	NextCursor string
+	// Resume en son başlatılan açık oyun ve quizidir; yalnız aramasız ilk sayfada dolar.
+	Resume *ResumeCard
+}
+
+// QuizCard liste kartıdır. Yalnız yöneticiye gider; yine de doğru cevap taşımaz.
+type QuizCard struct {
+	repository.QuizListRow
+	First *CardQuestion
+	// ThemeCount sorularda geçen farklı tema sayısıdır (soru teması yoksa quiz teması).
+	ThemeCount int
+	// IncompleteCount oynanmaya engel eksiği olan soru sayısıdır (readiness sorunları).
+	IncompleteCount int
+}
+
+// CardQuestion kapak çizimi için ilk sorunun metinleridir.
+type CardQuestion struct {
+	ThemeID *uuid.UUID
+	Text    models.LocalizedText
+	Options []models.LocalizedText
+}
+
+// ResumeCard sayfa üstündeki "Açık oyun" şerididir.
+type ResumeCard struct {
+	Card QuizCard
+	Game repository.OpenGameRow
+}
+
+// quizCards satırlara içerik özetini ekler (sayfa başına üç sorgu).
+func quizCards(r *repository.Repo, rows []repository.QuizListRow) ([]QuizCard, error) {
+	ids := make([]uuid.UUID, len(rows))
+	for i, q := range rows {
+		ids[i] = q.ID
+	}
+	all, err := r.ListQuestionsOfQuizzes(ids)
+	if err != nil {
+		return nil, err
+	}
+	if err := r.LoadEntries(all); err != nil {
+		return nil, err
+	}
+	qids := make([]uuid.UUID, len(all))
+	byQuiz := map[uuid.UUID][]models.Question{}
+	for i, q := range all {
+		qids[i] = q.ID
+		byQuiz[q.QuizID] = append(byQuiz[q.QuizID], q)
+	}
+	opts, err := r.ListOptionsByQuestions(qids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]QuizCard, len(rows))
+	for i := range rows {
+		out[i] = quizCard(rows[i], &quizContent{questions: byQuiz[rows[i].ID], options: opts})
+	}
+	return out, nil
+}
+
+func quizCard(row repository.QuizListRow, c *quizContent) QuizCard {
+	card := QuizCard{QuizListRow: row}
+	owner := map[uuid.UUID]uuid.UUID{} // sorun kaydı (soru ya da şık) → soru
+	themes := map[uuid.UUID]bool{}
+	for i, q := range c.questions {
+		theme := q.ThemeID
+		if theme == nil {
+			theme = row.ThemeID
+		}
+		key := uuid.Nil // yerleşik tema
+		if theme != nil {
+			key = *theme
+		}
+		themes[key] = true
+		owner[q.ID] = q.ID
+		texts := []models.LocalizedText{}
+		for _, o := range c.options[q.ID] {
+			owner[o.ID] = q.ID
+			texts = append(texts, o.Text)
+		}
+		for _, e := range q.Entries {
+			texts = append(texts, e.Text)
+		}
+		if i == 0 {
+			card.First = &CardQuestion{ThemeID: theme, Text: q.Text, Options: texts[:min(4, len(texts))]}
+		}
+	}
+	card.ThemeCount = len(themes)
+	bad := map[uuid.UUID]bool{}
+	for _, p := range readiness(&row.Quiz, c).Problems {
+		if id, ok := owner[p.RefID]; ok {
+			bad[id] = true
+		}
+	}
+	card.IncompleteCount = len(bad)
+	return card
 }
 
 func loadQuizResult(r *repository.Repo, id uuid.UUID) (*QuizResult, error) {
@@ -156,17 +250,42 @@ func (s *Studio) ListQuizzes(ctx context.Context, owner uuid.UUID, q string, lim
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.store.Repo(ctx).ListQuizzes(owner, q, at, id, limit+1)
+	r := s.store.Repo(ctx)
+	rows, err := r.ListQuizzes(owner, q, at, id, limit+1)
 	if err != nil {
 		return nil, err
 	}
-	page := &QuizPage{Items: rows}
+	page := &QuizPage{}
 	if len(rows) > limit {
-		page.Items = rows[:limit]
-		last := page.Items[limit-1]
+		rows = rows[:limit]
+		last := rows[limit-1]
 		page.NextCursor = encodeCursor(last.UpdatedAt, last.ID)
 	}
+	if page.Items, err = quizCards(r, rows); err != nil {
+		return nil, err
+	}
+	if q == "" && cursor == "" {
+		if page.Resume, err = resumeCard(r, owner); err != nil {
+			return nil, err
+		}
+	}
 	return page, nil
+}
+
+func resumeCard(r *repository.Repo, owner uuid.UUID) (*ResumeCard, error) {
+	g, err := r.LatestOpenQuizGame(owner)
+	if err != nil || g == nil {
+		return nil, err
+	}
+	row, err := r.FindQuizRow(g.QuizID)
+	if err != nil {
+		return nil, mapRepoErr(err)
+	}
+	cards, err := quizCards(r, []repository.QuizListRow{*row})
+	if err != nil {
+		return nil, err
+	}
+	return &ResumeCard{Card: cards[0], Game: *g}, nil
 }
 
 // GetQuiz quiz'i sayılarıyla döner.
@@ -711,6 +830,9 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 				ImageAssetID: q.ImageAssetID, ImageLayout: q.ImageLayout, TextSize: q.TextSize, Font: q.Font, VideoID: q.VideoID, VideoStartSec: q.VideoStartSec,
 				VideoEndSec: q.VideoEndSec, VideoAutoplay: q.VideoAutoplay, CorrectValue: q.CorrectValue,
 				ShuffleEntries: q.ShuffleEntries, LiveTally: q.LiveTally, CreatedAt: now}
+			if g.QuizID != nil { // yarışmada tek görünüm: soru temaları yok sayılır (PC §3.3)
+				gq.ThemeID = q.ThemeID
+			}
 			gqs = append(gqs, gq)
 			for _, o := range options[q.ID] {
 				gos = append(gos, models.GameOption{ID: uuid.New(), GameQuestionID: gq.ID, Position: o.Position, Text: o.Text,

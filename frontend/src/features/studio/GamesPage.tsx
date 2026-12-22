@@ -134,7 +134,7 @@ function GameRow({ game: g, quiz, expanded, onToggle }: { game: GameListItem; qu
           {t('quizzes.teams', { count: g.team_count })} · {t('games.stages', { count: g.stage_count })}
         </p>
         <p className="text-sm">{winner !== null && winner !== '' ? t('games.winner', { name: winner }) : ''}</p>
-        <span className="rounded-1 border-(length:--bw-1) border-ink px-2 text-xs font-bold uppercase">{studioText(i18n, `games.status.${g.status}`)}</span>
+        <span className="rounded-1 border-(length:--bw-1) border-edge px-2 text-xs font-bold uppercase">{studioText(i18n, `games.status.${g.status}`)}</span>
       </div>
       <ErrorAlert error={finish.error ?? remove.error ?? resume.error} />
       <div className="flex flex-wrap gap-2">

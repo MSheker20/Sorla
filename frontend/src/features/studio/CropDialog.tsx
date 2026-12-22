@@ -83,7 +83,7 @@ export function CropDialog({ src, name, busy, error, onCancel, onDone }: CropDia
           role="img"
           aria-label={t('crop.canvas', { name })}
           aria-describedby={`${uid}-help`}
-          className="w-full bg-paper-2 max-w-120 cursor-move touch-none self-center rounded-1 border-(length:--bw-2) border-ink"
+          className="w-full bg-paper-2 max-w-120 cursor-move touch-none self-center rounded-1 border-(length:--bw-2) border-edge"
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId)
             drag.current = { x: e.clientX, y: e.clientY }

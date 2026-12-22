@@ -1,14 +1,22 @@
 import { createContext, useContext, type MouseEvent } from 'react'
 
+import type { IconName } from '@/components/Icon'
+
 export interface MenuItem {
   label: string
+  icon: IconName
+  /** Öne çıkan (vurgu renginde simge) ya da yıkıcı (kırmızı) işlem. */
+  tone?: 'main' | 'danger'
+  /** Üstüne ayraç çizer. */
+  group?: boolean
   onSelect: () => void
   disabled?: boolean
   /** Doluysa işlem önce menü içinde onay ister (yıkıcı işlemler). */
   confirm?: { message: string; yes: string }
 }
 
-export type OpenMenu = (e: MouseEvent, label: string, items: MenuItem[]) => void
+/** `detail` doluysa menü `label` ve `detail` satırlarından oluşan bir başlıkla açılır; `tint` köşe ışığının rengidir. */
+export type OpenMenu = (e: MouseEvent, label: string, items: MenuItem[], head?: { detail: string; tint?: string | undefined }) => void
 
 /** Sağlayıcı yoksa tarayıcının kendi menüsü açılır. */
 export const ContextMenuContext = createContext<OpenMenu>(() => undefined)

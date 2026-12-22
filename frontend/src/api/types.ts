@@ -716,7 +716,14 @@ export interface QuizListItem {
   id: Uuid
   title: LocalizedText
   cover_url: string | null
+  theme_id: Uuid | null
+  /** Sorularda geçen farklı tema sayısı. */
+  theme_count: number
   question_count: number
+  /** Oynanmaya engel eksiği olan soru sayısı. */
+  incomplete_count: number
+  /** Kapak çizimi için ilk soru; doğru şık bilgisi yoktur. */
+  first_question: { theme_id: Uuid | null; text: LocalizedText; options: LocalizedText[] } | null
   last_played_at: Timestamp | null
   open_game_id: Uuid | null
   updated_at: Timestamp
@@ -725,6 +732,8 @@ export interface QuizListItem {
 export interface QuizPage {
   items: QuizListItem[]
   next_cursor: string | null
+  /** En son başlatılan açık oyun; yalnız aramasız ilk sayfada. `question` 0 ise oyun lobidedir. */
+  resume: { quiz: QuizListItem; question: number; team_count: number } | null
 }
 
 export interface Quiz {
@@ -833,6 +842,8 @@ export interface Question {
   image_layout: ImageLayout
   text_size: TextSize
   font: QuestionFont
+  /** Sorunun kendi teması; null ise quiz'in teması. */
+  theme_id: Uuid | null
   video_id: string | null
   video_start_sec: number | null
   video_end_sec: number | null
@@ -891,6 +902,14 @@ export interface SlideInput {
 }
 
 /** PUT tam değiştirmedir: medya kimlikleri gönderilmezse temizlenir. */
+/** PATCH /quizzes/:id/questions satırı: yalnız gönderilen değer değişir. */
+export interface QuestionValues {
+  id: string
+  time_limit_sec?: number
+  points?: number
+  theme_id?: string | null
+}
+
 export interface QuestionInput {
   type?: string
   text: LocalizedText

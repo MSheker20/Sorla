@@ -6,6 +6,7 @@ import { LanguageSwitch } from '@/components/LanguageSwitch'
 
 import { ConfirmInline } from './ConfirmInline'
 import { errorText } from './errorText'
+import { PageTitle } from './PageTitle'
 import { changePassword, revokeAllSessions } from './studioApi'
 import { btnPrimary, errorCls, headingCls, helpCls, inputCls, labelCls, panelCls } from './ui'
 
@@ -78,7 +79,7 @@ export default function AccountPage(): JSX.Element {
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <h1 className="text-2xl font-extrabold">{t('account.title')}</h1>
+      <PageTitle>{t('account.title')}</PageTitle>
 
       <section aria-labelledby="pw-heading" className={`${panelCls} flex flex-col gap-3`}>
         <h2 id="pw-heading" className={headingCls}>

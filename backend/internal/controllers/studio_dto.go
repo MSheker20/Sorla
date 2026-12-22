@@ -44,24 +44,36 @@ func toQuizDTO(r services.QuizResult) quizDTO {
 }
 
 type quizListItemDTO struct {
-	ID            uuid.UUID            `json:"id"`
-	Title         models.LocalizedText `json:"title"`
-	CoverURL      *string              `json:"cover_url"`
-	QuestionCount int                  `json:"question_count"`
-	LastPlayedAt  *time.Time           `json:"last_played_at"`
-	OpenGameID    *uuid.UUID           `json:"open_game_id"`
-	UpdatedAt     time.Time            `json:"updated_at"`
+	ID              uuid.UUID            `json:"id"`
+	Title           models.LocalizedText `json:"title"`
+	CoverURL        *string              `json:"cover_url"`
+	ThemeID         *uuid.UUID           `json:"theme_id"`
+	ThemeCount      int                  `json:"theme_count"`
+	QuestionCount   int                  `json:"question_count"`
+	IncompleteCount int                  `json:"incomplete_count"`
+	FirstQuestion   *cardQuestionDTO     `json:"first_question"`
+	LastPlayedAt    *time.Time           `json:"last_played_at"`
+	OpenGameID      *uuid.UUID           `json:"open_game_id"`
+	UpdatedAt       time.Time            `json:"updated_at"`
 }
 
-func toQuizListDTO(rows []repository.QuizListRow, media map[uuid.UUID]string) []quizListItemDTO {
-	out := make([]quizListItemDTO, len(rows))
-	for i, r := range rows {
-		out[i] = quizListItemDTO{ID: r.ID, Title: r.Title, QuestionCount: r.QuestionCount,
-			LastPlayedAt: utcPtr(r.LastPlayedAt), OpenGameID: r.OpenGameID, UpdatedAt: r.UpdatedAt.UTC()}
-		if r.CoverMediaID != nil {
-			if u, ok := media[*r.CoverMediaID]; ok {
-				out[i].CoverURL = &u
-			}
+// cardQuestionDTO kapak çizimi içindir; doğru şık bilgisi bilerek yoktur.
+type cardQuestionDTO struct {
+	ThemeID *uuid.UUID             `json:"theme_id"`
+	Text    models.LocalizedText   `json:"text"`
+	Options []models.LocalizedText `json:"options"`
+}
+
+func toQuizListItemDTO(r services.QuizCard, media map[uuid.UUID]string) quizListItemDTO {
+	out := quizListItemDTO{ID: r.ID, Title: r.Title, ThemeID: r.ThemeID, ThemeCount: r.ThemeCount,
+		QuestionCount: r.QuestionCount, IncompleteCount: r.IncompleteCount,
+		LastPlayedAt: utcPtr(r.LastPlayedAt), OpenGameID: r.OpenGameID, UpdatedAt: r.UpdatedAt.UTC()}
+	if r.First != nil {
+		out.FirstQuestion = &cardQuestionDTO{ThemeID: r.First.ThemeID, Text: r.First.Text, Options: r.First.Options}
+	}
+	if r.CoverAssetID != nil {
+		if u, ok := media[*r.CoverAssetID]; ok {
+			out.CoverURL = &u
 		}
 	}
 	return out
@@ -191,6 +203,7 @@ type questionDTO struct {
 	ImageLayout   string               `json:"image_layout"`
 	TextSize      string               `json:"text_size"`
 	Font          string               `json:"font"`
+	ThemeID       *uuid.UUID           `json:"theme_id"`
 	VideoID       *string              `json:"video_id"`
 	VideoStartSec *int                 `json:"video_start_sec"`
 	VideoEndSec   *int                 `json:"video_end_sec"`
@@ -217,7 +230,7 @@ func toQuestionDTO(v services.QuestionView) questionDTO {
 	}
 	return questionDTO{ID: q.ID, QuizID: q.QuizID, Position: q.Position, Type: q.Type, Text: q.Text, Passage: q.Passage,
 		Explanation: q.Explanation, TimeLimitSec: q.TimeLimitSec, Points: q.Points, AnswerMode: q.AnswerMode,
-		AudioAssetID: q.AudioAssetID, ImageAssetID: q.ImageAssetID, ImageLayout: q.ImageLayout, TextSize: q.TextSize, Font: q.Font,
+		AudioAssetID: q.AudioAssetID, ImageAssetID: q.ImageAssetID, ImageLayout: q.ImageLayout, TextSize: q.TextSize, Font: q.Font, ThemeID: q.ThemeID,
 		VideoID: q.VideoID, VideoStartSec: q.VideoStartSec, VideoEndSec: q.VideoEndSec, VideoAutoplay: q.VideoAutoplay, CorrectValue: q.CorrectValue, Options: opts,
 		Entries: entries, ShuffleEntries: q.ShuffleEntries, LiveTally: q.LiveTally,
 		CreatedAt: q.CreatedAt.UTC(), UpdatedAt: q.UpdatedAt.UTC()}

@@ -1,6 +1,12 @@
 import { createContext, useContext } from 'react'
 
-export type Notify = (message: string) => void
+/** Bildirimdeki tek düğme ("Geri al"); bildirim o zaman 10 sn kalır. */
+export interface ToastAction {
+  label: string
+  run: () => void
+}
+
+export type Notify = (message: string, action?: ToastAction) => void
 
 // Sağlayıcı yoksa (yalıtılmış bileşen testi) bildirim sessizce düşer.
 export const ToastContext = createContext<Notify>(() => undefined)

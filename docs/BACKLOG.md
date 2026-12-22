@@ -47,9 +47,17 @@ Not: Bu liste henüz yapılmamış işleri ve fikirleri toplar. Karar durumları
 
 ### Öncelikli yeni özellikler (2026-12-10)
 
+### Stüdyo görünümünden ertelenenler (2026-12-22)
+29. **(P3) ⌘K arama:** quiz, soru ve sayfaya tek kutudan gitme.
+30. **(P3) Kartta son oyun özeti:** son oynamanın katılım ve başarı bilgisi.
+31. **(P3) Karşılama ekranı:** ilk girişte boş kütüphane yerine örnek quiz ve kısa yönlendirme.
+32. **(P3) Quiz çoğaltma, sıralama ve klasörler.**
+
 ### Tema (Faz 3b'den ertelenenler, 2026-12-01)
 26. **(P3) Tema silmede toplu ayırma:** Kullanımdaki tema 409 `theme_in_use` verir (karar: sessiz `SET NULL` yok); stüdyoda "kullanan yarışmalar" listesi ve toplu ayırma için `GET /themes/:id/competitions` gibi bir uç gerekebilir (şimdilik yalnız `usage_count`).
 27. **(P3) Tema varlık dosyasının gerçek içerik kontrolü:** `font_regular`/`font_bold` için medya türü `font` olması yeterli sayılır; glif kapsamı (Türkçe kesit) yalnızca stüdyo istemcisinde uyarıdır (DESIGN §3.2).
+
+28. **(P2, ertelendi) Cyberpunk sesleri yeniden (2026-12-22):** 13 yuva baştan üretilecek; Cyberpunk 2077'nin havasından esin, oyundan ses alınmaz. Ayrıntı [QUESTION_THEMES_AND_STUDIO.md](./QUESTION_THEMES_AND_STUDIO.md) §3.
 
 - **P3 (Faz 3 sonrası):** beraberlikte display podyumu: eşit puanlı gruplar tek geniş basamakta gösterilmeli (şu an üç grup dar, ad satırı sıkışık); `HostState` içine `is_last` (host final ekranını ayırt etsin); medya yükleme ilerleme çubuğu (XHR); `GET /media/:id` (editörde seçili medya önizlemesi); DESIGN K7/K8/K10–K12 kontrast önerileri.
 - **P3:** display "host bağlı değil" çipi soru arası ekranındaki "Sıradaki: Soru N / M" satırıyla çakışıyor (yalnız host bağlı değilken); çipi sağ alta almak ya da satırı yukarı taşımak yeterli.

@@ -30,6 +30,9 @@ export interface Competition {
 export interface CompetitionListItem {
   id: Uuid
   title: LocalizedText
+  theme_id: Uuid | null
+  /** Sırayla etap adları; adı boş etapta quiz başlığı. */
+  stage_names: LocalizedText[]
   cover_url: string | null
   stage_count: number
   last_played_at: string | null

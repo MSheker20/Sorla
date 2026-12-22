@@ -10,7 +10,7 @@ export function BetaBadge({ className = '' }: { className?: string }): JSX.Eleme
   if (!BETA) return null
   return (
     <span
-      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border-(length:--bw-2) border-ink bg-paper px-2 font-mono text-xs leading-5 font-bold tracking-wide text-ink uppercase ${className}`}
+      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border-(length:--bw-2) border-edge bg-paper px-2 font-mono text-xs leading-5 font-bold tracking-wide text-ink uppercase ${className}`}
     >
       {t('release.beta')}
     </span>

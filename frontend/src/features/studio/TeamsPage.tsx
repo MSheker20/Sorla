@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { isApiError } from '@/api/client'
+import { Icon } from '@/components/Icon'
 import { TeamMark } from '@/components/team/TeamMark'
 
 import { ConfirmInline } from './ConfirmInline'
@@ -28,7 +29,7 @@ import {
 import { resolveText } from './studioLogic'
 import { TeamForm } from './TeamForm'
 import { useToast } from './toastContext'
-import { btnPrimary, btnSecondary, helpCls, panelCls } from './ui'
+import { btnIcon, btnPrimary, btnSecondary, helpCls, panelCls } from './ui'
 
 /** Yarışma düzenleyicisindeki hazır gruplar bölümü (DESIGN §5.4); kodlar yalnız burada ve kart sayfasında görünür. */
 export function TeamsSection({ owner }: { owner: TeamOwner }): JSX.Element {
@@ -158,56 +159,55 @@ function TeamsView({ quiz }: { quiz: TeamOwner }): JSX.Element {
           <p className={helpCls}>{t('team.empty_help')}</p>
         </div>
       ) : (
-        <ul className="flex max-w-3xl flex-col gap-3" aria-label={t('team.list')}>
+        <ul className="flex flex-col gap-3" aria-label={t('team.list')}>
           {teams.map((team, i) => (
-            <li key={team.id} className={`${panelCls} flex flex-col gap-3`}>
-              <div className="flex flex-wrap items-center gap-3">
+            <li key={team.id} className={`${panelCls} p-3!`}>
+              <div className="flex flex-wrap items-center gap-2">
                 <TeamMark team={team} size="2rem" label={nameOf(team)} />
-                <h3 className="min-w-0 flex-1 truncate text-lg font-bold" title={nameOf(team)}>
-                  {nameOf(team)}
-                </h3>
+                <div className="min-w-0 flex-1 basis-40 pl-1 max-sm:basis-[70%]">
+                  <h3 className="truncate font-bold" title={nameOf(team)}>
+                    {nameOf(team)}
+                  </h3>
+                  <p className={helpCls}>
+                    {t('team.join_code')} <span className="font-mono font-semibold tracking-wider text-ink">{formatJoinCode(team.join_code)}</span>
+                  </p>
+                </div>
                 <button
                   type="button"
-                  className={btnSecondary}
+                  className={btnIcon}
                   disabled={i === 0 || reorder.isPending}
                   aria-label={t('team.move_up', { name: nameOf(team) })}
                   onClick={() => {
                     move(team, -1)
                   }}
                 >
-                  <span aria-hidden="true">↑</span>
+                  <Icon name="arrow-up" />
                 </button>
                 <button
                   type="button"
-                  className={btnSecondary}
+                  className={btnIcon}
                   disabled={i === teams.length - 1 || reorder.isPending}
                   aria-label={t('team.move_down', { name: nameOf(team) })}
                   onClick={() => {
                     move(team, 1)
                   }}
                 >
-                  <span aria-hidden="true">↓</span>
+                  <Icon name="arrow-down" />
                 </button>
-              </div>
-              <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-                <div className="flex gap-2">
-                  <dt className="text-ink-muted">{t('team.join_code')}</dt>
-                  <dd className="font-mono font-semibold tracking-wider">{formatJoinCode(team.join_code)}</dd>
-                </div>
-              </dl>
-              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  className={btnSecondary}
+                  className={btnIcon}
                   aria-label={t('team.edit_named', { name: nameOf(team) })}
+                  title={t('team.edit_action')}
                   onClick={() => {
                     setEditing({ kind: 'edit', id: team.id })
                   }}
                 >
-                  {t('team.edit_action')}
+                  <Icon name="edit" />
                 </button>
                 <ConfirmInline
                   label={t('team.rotate')}
+                  icon="refresh"
                   variant="secondary"
                   message={t('team.rotate_confirm', { name: nameOf(team) })}
                   confirmLabel={t('team.rotate_yes')}
@@ -218,6 +218,7 @@ function TeamsView({ quiz }: { quiz: TeamOwner }): JSX.Element {
                 />
                 <ConfirmInline
                   label={t('team.delete')}
+                  icon="trash"
                   message={t('team.delete_confirm', { name: nameOf(team) })}
                   confirmLabel={t('team.delete_yes')}
                   pending={remove.isPending}
@@ -253,6 +254,7 @@ function TeamsView({ quiz }: { quiz: TeamOwner }): JSX.Element {
               setEditing({ kind: 'new' })
             }}
           >
+            <Icon name="plus" className="size-4.5" />
             {t('team.add')}
           </button>
         </div>

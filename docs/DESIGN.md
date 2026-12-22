@@ -56,7 +56,7 @@ Matbaa/dizgi dili de pula eşlik eder: yazı karakterleri dizgi baskısı gibi d
 1. **Uzaktan okunur önce.** Display'de en küçük yazı 40 px (1920 genişlik tabanında, bölüm 8.5). Küçük bilgi büyük bilgiyi hiçbir zaman gölgelemez.
 2. **Her durum tek bakışta bellidir.** Aynı anda ekranda tek ana mesaj: soru, süre, sonuç. İkincil bilgi şeritte.
 3. **Renk asla tek başına anlam taşımaz.** Grup = renk + şekil + numara; doğru/yanlış = renk + simge + desen + metin; süre = halka + sayı + (son 5 sn) tik işaretleri.
-4. **Düz, sert, baskı.** Bulanık gölge, parıltı, gradyan, cam efekti yok. Gölge = sert ofset. Yüzeyler düz.
+4. **Düz, sert, baskı.** Bulanık gölge, parıltı, gradyan, cam efekti yok. Gölge = sert ofset. Yüzeyler düz. Stüdyo bundan ayrılır: nötr zemin, ince kontur ve kartın sol üst köşesinden sönen hafif ışık (bölüm 5.4).
 5. **Tek hareket cümlesi: damga.** Bir şey ya damgalanır (iner, oturur) ya da kâğıt gibi kayar. Başka efekt türü eklenmez.
 6. **Sürpriz gizlidir.** Doğru cevap görsel olarak da cevap açılana dek ima edilmez: şıkların doğru/yanlış stil sınıfları DOM'a ancak durum `revealed` olarak çekilince girer (`CLAUDE.md` anti-spoiler kuralı; tasarım karşılığı).
 7. **Tema = token.** Yönetici yalnızca altı renk anahtarını (`background`, `surface`, `text`, `primary`, `on_primary`, `accent`), yazı tipi anahtarını ve tema varlıklarını değiştirir; kontrast eşikleri sağlanmazsa sunucu kaydı 400 `theme_contrast_too_low` ile reddeder (otomatik düzeltme yok; bölüm 4.3).
@@ -921,9 +921,11 @@ Adresler: `/play` (PIN ya da kod girişi), `/play#p=<PIN>` (display lobisindeki 
 
 ### 5.4 STUDIO (yönetici düzenleyici; masaüstü ≥ 1280, kullanılabilir 1024'e dek)
 
-Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + slayt editörü**. Yoğun ama sakin, `--t-sm`/`--t-md`. Stüdyo kromu yerleşik temadadır (bölüm 4.2); quiz teması yalnız önizlemelerde görünür.
+Sol menü + kart kütüphanesi + soru editörü. Yoğun ama sakin, `--t-sm`/`--t-md`. Kaynak: onaylı prototip `docs/prototypes/studio-redesign.html` (2026-12-22). Quiz teması yalnız önizlemelerde ve kart ışığında görünür.
 
-**Kabuk:** sol menü (232 px, daraltılınca 64 px simge şeridi): Sorla işareti, **Quizler**, **Yarışmalar**, **Temalar**, **Hesap**; altta dil seçici (TR | EN) ve çıkış. Üst çubuk bağlama göre: kütüphanede arama + "Yeni quiz"; editörde quiz adı ve birincil **"Oyna"** (açık oyun varsa "Devam"); kayıt durumu ve "Önizle" soru editörünün içindedir (aşağıda).
+**Görünüm:** açık temada beyaz, koyu temada siyah nötr zemin; ince kontur (`--c-edge`), damga gölgesi yok. Ana düğmeler turuncu (`--c-accent`), seçili sekme ve çip mürekkep zeminli. Kart (`card-fade`) sol üst köşeden sönen ışık taşır; quiz ve yarışma kartında ışık temanın rengine hafifçe çalar (`--tint`). Açık / koyu / cihaza göre seçimi hesap menüsündedir, ilk açılışta cihaza uyar.
+
+**Kabuk:** sol menü (228 px, küçültülünce 72 px simge şeridi; tercih cihazda saklanır): logo, **Quizler**, **Yarışmalar**, **Temalar**, **Medya**; altta menüyü küçült ve hesap. Telefonda menü alta iner (simge + yazı), soru editöründe gizlenir. Alt sayfaların başlığı ortaktır (`PageHeader`): yuvarlak geri oku, ad, özet satırı, sağda simge düğmeler ve "Oyna".
 
 **Quizler (kütüphane):**
 ```
@@ -937,44 +939,44 @@ Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + sl
 │           │ └───────────┘ └───────────┘ └───────────┘ └───────────┘        │
 └───────────┴──────────────────────────────────────────────────────────────┘
 ```
-- **Üst satır:** "Yedekten yükle" (.zip seçtirir, yeni quiz'e gider; eksik medya/tema toast'ta) ve "Yeni quiz". Yedek indirme quiz → Ayarlar → Yedek'tedir.
-- **Quiz kartı:** 16:10 kapak (quiz `cover_asset_id`, yoksa ilk sorunun görseli, o da yoksa tema `primary` düz zemin + quiz adının baş harfi), ad (2 satır, ellipsis), soru sayısı, son oynanma (göreli tarih, `Intl.RelativeTimeFormat`) ya da "Hiç oynanmadı"; açık oyunu varsa `--c-warn` kenarlıklı "AÇIK OYUN" çipi ve birincil düğme "Devam" (host paneline gider). Kartın tamamı editöre gider; "Oyna" tek tıkla oyun başlatma diyaloğunu açar. `⋯` menüsü: Düzenle, Geçmiş oyunlar, Dışa aktar (JSON), Sil (`confirm_title` diyalogu).
-- Izgara 4 sütun (≥ 1440), 3 (≥ 1024); kartlar eşit yükseklik. Boş durum: tek eylemli "İlk quiz'ini oluştur".
+- **Üst satır:** çerçevesiz arama kutusu, "Yedekten yükle" (.zip seçtirir, yeni quiz'e gider; eksik medya/tema toast'ta) ve "Yeni quiz". Yedek indirme quiz → Ayarlar → Yedek'tedir.
+- **Açık oyun şeridi:** açık oyun varsa ızgaranın üstünde en son başlatılan oyun durur: kaçıncı soruda kaldığı, grup sayısı, "Düzenle" ve "Oyuna dön".
+- **Quiz kartı:** 16:9 kapak (quiz `cover_asset_id`; yoksa ilk soru kendi temasıyla çizilir), kapağın sağ alt köşesinde yuvarlak Oyna (açık oyunda "Devam"; yazısı üzerine gelince, dokunmatikte hep görünür), ad (2 satır), soru sayısı ve son oynanma. Alt satırda sırayla ilk geçerli olan: açık oyun, eksik soru sayısı, tema adı. Kartın tamamı editöre gider; `⋯` ve sağ tık aynı menüyü açar.
+- Izgara genişliğe göre dizilir (kart en az 250 px); kartlar eşit yükseklik. Boş durum: tek eylemli "İlk quiz'ini oluştur".
 
 **Sağ tık menüsü:** quiz, yarışma, soru, ara slayt, tema ve medya kartlarında kartın işlemleri; boş alanda Yeni quiz · Yeni yarışma · Klavye kısayolları. Metin alanı, diyalog, seçili metin, bağlantı/düğme (kart dışında) ve Shift+sağ tıkta tarayıcının menüsü kalır. Yıkıcı işlem menünün içinde onaylanır (odak Vazgeç'te). Klavye: Shift+F10, ↑/↓, Home/End, Esc. Menü tek yol değildir; tema çoğaltma dışında her işlem sayfada da vardır.
 
-**Oyun başlatma diyaloğu ("Oyna", quiz = hızlı oyun):** mod seçimi yoktur; oyun her zaman açık giriş (PIN/QR), tek tur. Hazırlık sorunları (`readiness`) diyalogda satır satır listelenir ve "Başlat"ı kapatır. "Başlat" → oyun açılır, aynı pencerede host paneli gelir (PC §8.3). Hazır gruplar ve etaplar Yarışmalar'dadır (aşağıda).
+**Oyun başlatma diyaloğu ("Oyna", quiz = hızlı oyun):** mod seçimi yoktur; oyun her zaman açık giriş (PIN/QR), tek tur. Pencere soru sayısını, tahmini süreyi ve temaları özetler. Hazırlık sorunları (`readiness`) satır satır listelenir, "Soruya git" ilgili soruyu açar; sorun varken "Başlat" kapalıdır. "Başlat" → oyun açılır, aynı pencerede host paneli gelir (PC §8.3). Hazır gruplar ve etaplar Yarışmalar'dadır (aşağıda).
 
-**Quiz editörü (tek sütunlu sade editör; 2026-12-12, P0 prototipten bilerek ayrılır):**
+**Quiz editörü:**
 ```
-┌ Soru şeritleri (240) ┬ Editör (esnek, tam genişlik) ─────────────────────────────────────┐
-│ ┌ 01 ──────────────┐ │ (Türkçe) (İngilizce · eksik)          ● Kaydedildi [Çoğalt] [Sil] │
-│ │ Soru metni…  ↑↓  │ │ ┌───────────────────────────────────────────────────────────────┐ │
-│ │ 20 sn            │ │ │ (Çoktan seçmeli) (20 sn) (10 puan) (Medya) (Daha fazla) (Önizle)│ │
-│ └──────────────────┘ │ └───────────────────────────────────────────────────────────────┘ │
-│ ┌ 02 ──────────────┐ │ ┌ açık bölme (seçili düğmenin ayarları) ────────────────────────┐ │
-│ │ …                │ │ └───────────────────────────────────────────────────────────────┘ │
-│ └──────────────────┘ │ [ Önizleme: gerçek display sahnesi, 16:9 ]  [Cevabı göster]       │
-│ [+ Soru ekle]        │ SORU 1                                                            │
-│ [+ Ara slayt ekle]   │ ┌ Soru metni ─────────────────────────────────────────────────┐   │
-│ [Excel'den içe aktar]│ └─────────────────────────────────────────────────────────────┘   │
-│                      │ ŞIKLAR VE DOĞRU CEVAP                                             │
-│                      │ ┌▲ A  Şık metni        ♪ [✓ Doğru] ✕┐ ┌◆ B  Şık metni   ♪ [Doğru] ✕┐│
-│                      │ ┌● C  …                              ┐ ┌■ D  …                      ┐│
-│                      │ [+ Şık ekle]                                                      │
-└──────────────────────┴───────────────────────────────────────────────────────────────────┘
+┌ (←) Quiz adı · 24 soru · 12 dk · Kaydedildi            (geçmiş) (ayarlar) [▶ Oyna] ┐
+├ Tema bandı: 1–5 Uzay · 6–24 Sorla ────────────────────────────────────────────────┤
+│ Soru şeridi           │ (Türkçe) (İngilizce · eksik)              │ Önizleme       │
+│  1  Soru metni…       │ SORU 2                            [B] [I]│ (display       │
+│ [2] Soru metni… ↑ ↓   │ Soru metni                                │  sahnesi)      │
+│  ≡  Ara slayt         │ [A Şık ✓] [B Şık]                         │                │
+│ [+ Soru ekle]         │ [C Şık  ] [D Şık]                         │                │
+│ [+ Slayt ekle]  ⋯     │                                           │                │
+└───────────────────────┴───── ( Tip · 20 sn · 10 puan · Medya · Tema · ⋯ ) ─────────┘
 ```
-- **Soru şeritleri (sol):** her soru numara, ilk satır ve süre/medya satırıyla; sürükle-bırak ile sıralanır (bırakınca `PUT /quizzes/:id/questions/order`); klavyeyle `Alt+↑/↓` taşır. Eksik/hatalı soru ⚠ ile işaretlenir (ör. varsayılan dilde metin yok). Altta "+ Soru ekle" (seçili sorunun arkasına), "+ Ara slayt ekle" ve "Excel'den içe aktar" (şablon indirme, önizlemeli diyalog, PC §8.5).
-- **Üst satır:** içerik dili sekmesi (`content_locales`; eksik çeviri "· eksik"), sağda kayıt durumu, gerekirse "Şimdi kaydet"/"Yeniden dene", kayıtlı soruda **Çoğalt** ve **Sil**.
-- **Ayar menüsü:** ince kenarlıklı, hafif zeminli tek çerçeve içinde hap düğmeler; satırı tam doldurur, düğmeler genişliği paylaşır, dar ekranda alt satıra geçer. Sıra: **Soru tipi** (etiket seçili tip) · **Süre** ("20 sn"; 5–300) · **Puan** ("10 puan"; 1–10000) · **Medya** (görsel ya da YouTube, görselin yeri, soru sesi; bağlıysa "●") · **Daha fazla** (cevap modu, açıklama, pasaj) · **Önizle**. Düğmeye basınca altında o ayarın bölmesi açılır (aynı anda tek bölme; yeniden basınca kapanır). Kapalı bölmedeki bir alanda doğrulama hatası varsa düğme `--c-warn` rengine döner ve "!" alır.
-- **Önizle:** kaydedilmemiş form değerleri display'in gerçek `QuestionStage` bileşeniyle 1920×1080 kutuda çizilip sütuna ölçeklenir (`[data-display-preview]` display boyut tokenlarını alır); quiz teması yalnız bu kutuya uygulanır, stüdyo kromu yerleşik temada kalır. "Cevabı göster" doğru şıkkı (ve açıklama, değer tahmininin doğrusu) yalnız istenince işaretler. Önizleme ses çalmaz, video oynatmaz, geri sayım işletmez; `inert` + `aria-hidden` (odak formda kalır).
-- **Soru metni ve şıklar:** soru metni büyük alanda (karakter sayacı: 500 sert sınır, 280'den sonra "projeksiyonda küçülür" uyarısı; PC §3.1). Soru boyutu seçimi: Normal / Büyük / Kocaman. Şıklar harf + renk + şekil pulu (bölüm 3.1.5), satır içi metin, ♪ şık sesi, "✓ Doğru" işaretçisi (birden çok doğru olabilir), ✕ kaldır; "Şık ekle" 6'ya, kaldır 2'ye kadar. Şıklar ve medya alanları sütun genişliğine göre (`@container`) dizilir: dar sütunda alt alta, geniş sütunda 2×2. Doğru/yanlış tipinde iki büyük seçim düğmesi, değer tahmininde tek sayı alanı.
+- **Başlık:** özet satırında soru sayısı, tahmini süre ve kayıt durumu; geçmiş oyunlar ve ayarlar simge düğmedir.
+- **Tema bandı:** soruların temaları sırayla renkli parçalar olarak; parçaya basınca o aralığın ilk sorusu açılır.
+- **Soru şeridi:** numara, ilk satır, süre ve tema noktası; sürükle-bırak ile sıralanır (`PUT /quizzes/:id/questions/order`), seçili satırda ↑/↓ düğmeleri, klavyede `Alt+Shift+↑/↓`. Eksik soru işaretlenir. Altta "Soru ekle" ve "Slayt ekle" hep görünür; "Metin yapıştır" ve "Excel'den içe aktar" `⋯` menüsündedir.
+- **Araç çubuğu:** altta sabit, ortada duran tek hap: **Soru tipi · Süre · Puan · Medya · Tema · Daha fazla** (cevap modu, açıklama, pasaj). Düğme kendi panelini çubuğun üstünde açar (aynı anda tek panel; dışarı basmak ya da Esc kapatır). Medya ve Daha fazla satırları alanını hemen altında açar. Kapalı paneldeki alanda hata varsa düğme uyarı rengine döner.
+- **Süre ve Puan paneli:** yazılabilen büyük değer ("90", "1:30", "2 dk"), − / + ve hazır değerler. Süre 5 sn – 1 saat, puan 1–10000.
+- **Aralığa uygula:** Süre, Puan ve Tema panellerinde ilk ve son soru numarası yazılıp "Uygula" ile hepsine birden yazılır (`PATCH /quizzes/:id/questions`).
+- **Tema paneli:** galerinin küçük kartları; seçim o soruya hemen yazılır, otomatik kayıttan ayrıdır. Kendi teması olan soruda "Quiz'in temasına dön". Kaydedilmemiş yeni soruda kapalıdır.
+- **Geri al:** soru ya da slayt silinince ve aralığa uygulayınca bildirimde 10 sn "Geri al" durur; üzerine gelince ya da odaklanınca sayım bekler. Silmeden önce onay yine sorulur.
+- **Metin yapıştır:** kopyalanan metin soru ve şıklara ayrılır; doğru şık ve eksikler pencerede tamamlanır. Tam sorular tek işlemde eklenir, eksik olanlar pencerede kalır.
+- **Önizle:** kaydedilmemiş form değerleri display'in gerçek `QuestionStage` bileşeniyle 1920×1080 kutuda çizilip sütuna ölçeklenir (`[data-display-preview]` display boyut tokenlarını alır); sorunun etkin teması yalnız bu kutuya uygulanır, stüdyo kromu yerleşik temada kalır. "Cevabı göster" doğru şıkkı (ve açıklama, değer tahmininin doğrusu) yalnız istenince işaretler. Önizleme ses çalmaz, video oynatmaz, geri sayım işletmez; `inert` + `aria-hidden` (odak formda kalır).
+- **Soru metni ve şıklar:** soru metni büyük, çerçevesiz alanda; kalın/italik düğmeleri alan odaktayken "SORU n" satırında çıkar (karakter sayacı: 500 sert sınır, 280'den sonra "projeksiyonda küçülür" uyarısı; PC §3.1). Soru boyutu seçimi: Normal / Büyük / Kocaman. Şıklar harf + renk + şekil pulu (bölüm 3.1.5), satır içi metin, ♪ şık sesi, "✓ Doğru" işaretçisi (birden çok doğru olabilir), ✕ kaldır; "Şık ekle" 6'ya, kaldır 2'ye kadar. Şıklar ve medya alanları sütun genişliğine göre (`@container`) dizilir: dar sütunda alt alta, geniş sütunda 2×2. Doğru/yanlış tipinde iki büyük seçim düğmesi, değer tahmininde tek sayı alanı.
 - **"O mu bu mu" (`versus`):** Puan ve Medya düğmeleri, pasaj ve açıklama gizlidir; süre "eşleşme başına" 5–60 sn. Şıkların yerinde giriş listesi: numara (sürükleme tutamacı), metin (80), Görsel, ↑/↓, ✕; 8 boş satırla açılır, boş satır sayılmaz, 16'da "Giriş ekle" kapanır. Altında "8 giriş · 7 eşleşme · 3 tur · yaklaşık 2,5 dk" ve iki ayar: Girişleri karıştır, Canlı sayımı göster.
 - **Satır içi medya** (Medya bölmesi): görsel alanına dosya **sürükle-bırak** ya da tıkla-seç; yükleme anında `POST /media`'ya gider ve dönen kimlik soruya bağlanır (ayrı medya sayfasına gidilmez). Görsel varken video eklenemez (ve tersi). Doğrulama hataları (biçim, boyut, `unsupported_media_type`, `file_too_large`) bırakılan yerde satır içi gösterilir. Önceden yüklenmiş medya kütüphaneden seçilir (`GET /media`).
-- **Kayıt modeli:** otomatik kayıt; değişiklik 800 ms durunca ya da soru şeridi değişince `PUT` gönderilir; üst çubukta durum. Ağ hatasında "Kaydedilemedi · Yeniden dene" ve değişiklik yerelde tutulur; sayfadan çıkarken kaydedilmemiş değişiklik varsa uyarı. Açık oyunu olan quiz'de üstte bilgi bandı: "Bu quiz'in açık bir oyunu var; değişiklikler o oyunu etkilemez."
-- **Quiz ayarları** (üst çubukta quiz adının yanındaki ⚙): açıklama, içerik dilleri ve varsayılan dil, varsayılan cevap modu, oyuncu girişi, tema (seçili temanın küçük hâli, adı ve "Temayı değiştir"; galeri pencerede açılır, seçim Kaydet ile yazılır; eski hazır tema adı ve notuyla görünür), kapak görseli (sürükle-bırak). Quiz bir yarışmada kullanılıyorsa bu yarışmalar salt okunur bir listede gösterilir.
+- **Kayıt modeli:** otomatik kayıt; değişiklik 800 ms durunca ya da soru şeridi değişince `PUT` gönderilir; durum başlığın özet satırındadır. Ağ hatasında "Kaydedilemedi · Yeniden dene" ve değişiklik yerelde tutulur; sayfadan çıkarken kaydedilmemiş değişiklik varsa uyarı. Açık oyunu olan quiz'de üstte bilgi bandı: "Bu quiz'in açık bir oyunu var; değişiklikler o oyunu etkilemez."
+- **Quiz ayarları** (başlıktaki ⚙): açıklama, içerik dilleri ve varsayılan dil, varsayılan cevap modu, oyuncu girişi, tema (seçili temanın küçük hâli, adı ve "Temayı değiştir"; galeri pencerede açılır, seçim Kaydet ile yazılır; eski hazır tema adı ve notuyla görünür), kapak görseli (sürükle-bırak). Quiz bir yarışmada kullanılıyorsa bu yarışmalar salt okunur bir listede gösterilir.
 
-**Yarışmalar (sol menü):** liste ekranı quiz kütüphanesinin desenindedir (kart: kapak, ad, etap sayısı, grup sayısı, son oynanma; "Oyna"/"Devam"). Yarışma düzenleyicisi üç sekmedir:
+**Yarışmalar (sol menü):** liste ekranı quiz kütüphanesinin desenindedir (kart: kapak, ad, etap sayısı, son oynanma; "Oyna"/"Devam"). Yüklenmiş kapak yoksa yarışmanın temasında adı ve sırayla etap adları yazılır (en çok üç satır, fazlası "+N"). Yarışma düzenleyicisi sekmelidir:
 - **Genel:** ad, açıklama, içerik dilleri ve varsayılan dil, varsayılan cevap modu, oyuncu girişi, tema, kapak, eşitlik quiz'i (TIEBREAK.md). Tema ve diller tüm etaplar için geçerlidir; etap quiz'lerinin teması kullanılmaz.
 - **Etaplar:** sürükle-bırak sıralı liste. Satır: sıra numarası, quiz seçici (hesabın quiz'leri, soru sayısıyla), etap adı (boşsa quiz adı), isteğe bağlı soru sayısı (boş = quiz'in kalanı), "ilk X geçer" (son satırda gizli), puan taşı. Aynı quiz ardışık satırlarda dilimlenir; dilim kalan soruyu aşarsa satır içi hata. Altında "Oyun açıldığında sorular kopyalanır; sonradan quiz'de yapılan değişiklik açık oyuna yansımaz" notu.
 - **Gruplar:** aşağıdaki hazır grup düzenleyicisi.
@@ -982,6 +984,8 @@ Dizgi masası, ama form yığını değil: **sol menü + kart kütüphanesi + sl
 
 **Hazır gruplar (yarışma düzenleyicisinde):** başlıkta "Excel'den içe aktar" (soru içe aktarmayla aynı panel); kimlik seçici (20 kimlik: renk anahtarı + şekil + dolgu, serbest renk yok), ad (TR/EN), logo (sürükle-bırak), giriş kodu ve **kod yenileme** (`rotate-code`; "Açık oyundaki cihazlar çıkarılır" uyarısı), sürükle-bırak sıralama, "Kartları yazdır".
 - **Grup kartı (yazdırma):** A6 yatay, düz beyaz zemin, tek yüz: solda büyük pul (şekil + renk + sıra numarası, 3 cm), grup adı (Archivo 800), altında kod `ABCD-EFGH` (IBM Plex Mono 600, en az 24 pt), sağda `/play#c=<kod>` QR'ı (en az 3 cm, sessiz alan 2 modül) ve alt satırda "sorla.msheker.dev/play". Kartta yalnızca bu grubun kodu bulunur; yazıcıda renk kaybolsa da şekil + numara okunur. Kart yarışmaya aittir ve yarışmanın her oyununda yeniden kullanılır.
+
+**Medya (sol menü):** üstte yükleme alanı (seç ya da bırak), altında tür süzgeci ve kart ızgarası (telefonda iki sütun): resim, ses için oynatıcı, yazı tipi için "Aa"; ad, tür, boyut ve kullanım sayısı. Etiketi düzenle, dosyayı aç ve sil `⋯` menüsündedir.
 
 **Sonuç kartı:** 1080×1080 PNG; zemin, yazı tipi ve vurgu oyunun temasından (okunmayan temada yerleşik renkler), üstte wordmark ve tarih. *Grup kartı:* oyun adı, pul, grup adı, sıra, varsa övgü satırı, üç sayı kutusu (puan, doğru, en uzun seri). *Oyun kartı:* oyun adı, ilk üç satır (birinci vurgu zemininde), altta grup sayısı ve en zor sorunun numarası. Uzun ad önce küçülür, sonra ikinci satıra geçer, en son "…" ile kısalır.
 
@@ -1062,7 +1066,7 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 | Odak | halka belirir (animasyonsuz görünür, geçiş yok) | 0 |
 | Toast | yukarı 8 px + opaklık | 220 ms |
 
-**Animasyonlanmayanlar:** sayfa arka planı, logo, metin içeriği, soru metni, şık metni (yalnız kapsayıcı), liste kaydırması, form alanları, hata iletileri (anında belirir), display'de bekleme. Gradyan/parıltı/blur/parallax hiçbir yerde yok (tema stilleri hariç, bölüm 4.1).
+**Animasyonlanmayanlar:** sayfa arka planı, logo, metin içeriği, soru metni, şık metni (yalnız kapsayıcı), liste kaydırması, form alanları, hata iletileri (anında belirir), display'de bekleme. Gradyan/parıltı/blur/parallax hiçbir yerde yok (tema stilleri hariç, bölüm 4.1; stüdyonun durağan köşe ışığı hariç, bölüm 5.4).
 
 **Kurallar:** yalnız `transform`, `opacity` (ve halka için `stroke-dashoffset`) animasyonlanır (düzen kaydırmaz). Aynı anda en çok 3 hareketli öğe grubu; istisna: soru geçişi töreni, cevap açılışı ve puan tablosu (yukarıdaki tablo; P-M1 `docs/prototypes/motion-options.html`, P-M2 `docs/prototypes/motion-question-flow.html`). Halka dalgası ve sarsıntı yalnız bu tabloda adı geçen anlarda kullanılır; başka yere eklenmez. Hiçbir şey saniyede 3'ten fazla parlaklık değiştirmez (WCAG 2.3.1). Ağır ekran (display) 60 fps hedefler; 20 pul kayması 16 ms bütçesinde (yalnız transform).
 
@@ -1310,7 +1314,7 @@ Frontend'in `src/components` altında kuracağı bileşenler. Hepsi yalnızca to
 
 ## 11. Kaçınılacaklar
 
-> Tema stilleri buradaki görsel yasaklardan muaftır; "Erişilebilirlik ve içerik" ile "Sistem" hataları her temada geçerlidir (bölüm 4.1).
+> Tema stilleri buradaki görsel yasaklardan muaftır, stüdyonun köşe ışığı da bilinçli bir istisnadır (bölüm 5.4); "Erişilebilirlik ve içerik" ile "Sistem" hataları her temada geçerlidir (bölüm 4.1).
 
 **TV yarışması klişeleri:** lacivert-altın palet; altın/parlak sarı vurgu; altıgen şıklar; spot ışığı ve ışın huzmeleri; bokeh/parıltı/lens flare; dramatik "gerilim" müziği ve "tan-tan" jingle'ları; yaklaşan kamera/üç boyutlu dönen sahne; yıldız patlaması; konfeti ve havai fişek.
 

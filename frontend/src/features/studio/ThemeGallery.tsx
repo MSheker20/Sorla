@@ -88,7 +88,7 @@ function Card({
 }): JSX.Element {
   return (
     <li
-      className={`relative flex flex-col gap-3 rounded-2 border-(length:--bw-2) bg-paper-2 p-3 transition-[box-shadow,translate] duration-(--dur-fast) hover:-translate-y-0.5 hover:shadow-(--shadow-stamp) ${selected ? 'border-accent shadow-(--shadow-stamp-accent)' : 'border-ink'}`}
+      className={`relative flex flex-col gap-3 rounded-2 border-(length:--bw-2) bg-paper-2 p-3 transition-[box-shadow,translate] duration-(--dur-fast) hover:-translate-y-0.5 hover:shadow-(--shadow-stamp) ${selected ? 'border-accent shadow-(--shadow-stamp-accent)' : 'border-edge'}`}
       onContextMenu={onContextMenu}
     >
       <ThemeThumb theme={theme} />

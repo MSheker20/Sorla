@@ -6,7 +6,7 @@ import { ApiError } from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
 import type { MediaAsset, Question } from '@/api/types'
 
-import { ME, QUIZ_ID, makeMedia, makeQuestion, makeQuiz, mockApi, renderStudio, type Call } from './studioTestUtils'
+import { ME, QUIZ_ID, makeMedia, makeQuestion, makeQuiz, makeTheme, mockApi, renderStudio, type Call } from './studioTestUtils'
 
 vi.mock('@/api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/client')>()
@@ -20,6 +20,7 @@ let media: MediaAsset[]
 /** jsdom'da DragEvent yok; imleç konumu (clientY) elle verilir. */
 function dragOverAt(createEvent: typeof import('@testing-library/react').createEvent, el: HTMLElement, dataTransfer: object): Event {
   const ev = createEvent.dragOver(el, { dataTransfer })
+  Object.defineProperty(ev, 'clientX', { value: 0 })
   Object.defineProperty(ev, 'clientY', { value: 0 })
   return ev
 }
@@ -72,16 +73,17 @@ describe('quiz editörü', () => {
     expect(screen.queryByLabelText('Soru metni (Türkçe) (zorunlu)')).not.toBeInTheDocument()
   })
 
-  it('"Şimdi kaydet" PUT gönderir; medya kimlikleri ve şık kimlikleri geri gider', async () => {
+  it('Ctrl+S PUT gönderir; medya kimlikleri ve şık kimlikleri geri gider', async () => {
     const calls = setup({ 'PUT /questions/q1': () => questions[0] })
     const user = userEvent.setup()
     renderStudio(URL)
     const text = await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')
     await user.type(text, ' Evet')
     await user.click(screen.getByRole('button', { name: /^Medya/ }))
+    await user.click(screen.getByRole('button', { name: /^Soru sesi/ }))
     await user.click(screen.getByRole('button', { name: 'Seç: Soru sesi' }))
     await user.click(await screen.findByRole('button', { name: 'Dosyayı seç: Gong' }))
-    await user.click(screen.getByRole('button', { name: 'Şimdi kaydet' }))
+    await user.keyboard('{Control>}s{/Control}')
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'PUT')).toBe(true)
     })
@@ -97,7 +99,7 @@ describe('quiz editörü', () => {
     const user = userEvent.setup()
     renderStudio(URL)
     await user.type(await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)'), '!')
-    await user.click(screen.getByRole('button', { name: /^02\s*Nehir\?/ }))
+    await user.click(screen.getByRole('button', { name: /^2\s*Nehir\?/ }))
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'PUT' && c.path === '/questions/q1')).toBe(true)
     })
@@ -119,12 +121,12 @@ describe('quiz editörü', () => {
     const user = userEvent.setup()
     renderStudio(URL)
     await user.clear(await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)'))
-    await user.click(screen.getByRole('button', { name: /^02\s*Nehir\?/ }))
+    await user.click(screen.getByRole('button', { name: /^2\s*Nehir\?/ }))
     const prompt = screen.getByRole('alertdialog', { name: 'Kaydedilmemiş değişiklikler var' })
     await user.click(within(prompt).getByRole('button', { name: 'Burada kal' }))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Soru metni (Türkçe) (zorunlu)')).toHaveValue('')
-    await user.click(screen.getByRole('button', { name: /^02\s*Nehir\?/ }))
+    await user.click(screen.getByRole('button', { name: /^2\s*Nehir\?/ }))
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Ayrıl, değişiklikleri at' }))
     expect(await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')).toHaveValue('Nehir?')
   })
@@ -134,9 +136,9 @@ describe('quiz editörü', () => {
     const user = userEvent.setup()
     renderStudio(URL)
     await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')
-    await user.click(screen.getByRole('button', { name: 'Ara slayt ekle' }))
+    await user.click(screen.getByRole('button', { name: 'Slayt ekle' }))
     await user.type(await screen.findByLabelText(/^Başlık \(Türkçe\)/), 'Mola')
-    await user.click(screen.getByRole('button', { name: /^02\s*Nehir\?/ }))
+    await user.click(screen.getByRole('button', { name: /^2\s*Nehir\?/ }))
     expect(screen.getByRole('alertdialog', { name: 'Kaydedilmemiş değişiklikler var' })).toBeInTheDocument()
     expect(screen.getByLabelText(/^Başlık \(Türkçe\)/)).toHaveValue('Mola')
   })
@@ -150,8 +152,8 @@ describe('quiz editörü', () => {
     const user = userEvent.setup()
     renderStudio(URL)
     await user.type(await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)'), '!')
-    await user.click(screen.getByRole('button', { name: 'Şimdi kaydet' }))
-    expect(await screen.findByText('Kaydedilemedi')).toBeInTheDocument()
+    await user.keyboard('{Control>}s{/Control}')
+    expect(await screen.findByText(/^Kaydedilemedi/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Yeniden dene' })).toBeInTheDocument()
   })
 
@@ -209,7 +211,7 @@ describe('quiz editörü', () => {
     await user.type(screen.getByLabelText('Soru metni (Türkçe) (zorunlu)'), 'Yeni soru?')
     await user.type(screen.getByLabelText('Şık A (Türkçe) (zorunlu)'), 'Bir')
     await user.type(screen.getByLabelText('Şık B (Türkçe) (zorunlu)'), 'İki')
-    await user.click(screen.getByRole('button', { name: 'Şimdi kaydet' }))
+    await user.keyboard('{Control>}s{/Control}')
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'POST')).toBe(true)
     })
@@ -219,16 +221,65 @@ describe('quiz editörü', () => {
     expect(body.options.filter((o) => o.is_correct)).toHaveLength(1)
   })
 
-  it('soru silme onay ister ve DELETE gönderir', async () => {
-    const calls = setup({ 'DELETE /questions/q1': () => ({}) })
+  it('soru silme onay ister ve DELETE gönderir; "Geri al" soruyu geri getirip açar', async () => {
+    const all = questions
+    const calls = setup({
+      'DELETE /questions/q1': () => {
+        questions = all.slice(1)
+        return {}
+      },
+      [`POST /quizzes/${QUIZ_ID}/questions/q1/restore`]: () => (questions = all),
+    })
     const user = userEvent.setup()
     renderStudio(URL)
     await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')
-    await user.click(screen.getByRole('button', { name: 'Sil' }))
+    await user.click(screen.getByRole('button', { name: 'Soruyu sil' }))
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
     await user.click(screen.getByRole('button', { name: 'Evet, sil' }))
     await waitFor(() => {
-      expect(calls.some((c) => c.method === 'DELETE' && c.path === '/questions/q1')).toBe(true)
+      expect(within(strip()).getAllByRole('listitem')).toHaveLength(2)
     })
+    await user.click(await screen.findByRole('button', { name: 'Geri al' }))
+    await waitFor(() => {
+      expect(within(strip()).getAllByRole('listitem')).toHaveLength(3)
+    })
+    expect(screen.getByLabelText('Soru metni (Türkçe) (zorunlu)')).toHaveValue('Başkent?')
+    expect(screen.getByText('Geri alındı.')).toBeInTheDocument()
+  })
+
+  it('süre paneli: yazılan değer işlenir, aralığa uygulanır ve geri alınınca eski değerler yazılır', async () => {
+    questions = questions.map((q, i) => ({ ...q, time_limit_sec: 20 + i * 10 }))
+    const calls = setup({
+      'PUT /questions/q1': (c) => ({ ...questions[0], ...(c.body as object) }),
+      [`PATCH /quizzes/${QUIZ_ID}/questions`]: (c) => {
+        const { items } = c.body as { items: { id: string; time_limit_sec: number }[] }
+        questions = questions.map((q) => ({ ...q, ...items.find((x) => x.id === q.id) }))
+        return questions
+      },
+    })
+    const bodies = (): unknown[] => calls.filter((c) => c.method === 'PATCH').map((c) => (c.body as { items: unknown }).items)
+    const user = userEvent.setup()
+    renderStudio(URL)
+    await user.click(await screen.findByRole('button', { name: 'Süre: 20 sn' }))
+    const field = screen.getByRole('textbox', { name: 'Süre' })
+    await user.clear(field)
+    await user.type(field, '2 saat')
+    expect(field).toBeInvalid()
+    await user.clear(field)
+    await user.type(field, '1:30')
+    expect(screen.getByRole('button', { name: 'Süre: 1 dk 30 sn' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Uygula' }))
+    await waitFor(() => {
+      expect(bodies()).toEqual([[{ id: 'q2', time_limit_sec: 90 }, { id: 'q3', time_limit_sec: 90 }]])
+    })
+    expect(await screen.findByText('Süre 3 soruya uygulandı.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Geri al' }))
+    await waitFor(() => {
+      expect(bodies()[1]).toEqual([{ id: 'q2', time_limit_sec: 30 }, { id: 'q3', time_limit_sec: 40 }])
+    })
+    // Panel Esc ile kapanır, odak düğmesine döner.
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('textbox', { name: 'Süre' })).not.toBeInTheDocument()
   })
 
   it('açık oyun varsa bilgi bandı gösterilir', async () => {
@@ -251,9 +302,11 @@ describe('quiz editörü', () => {
     const mirror = field.parentElement?.querySelector('[data-rich-mirror]')
     expect(mirror).toHaveAttribute('aria-hidden', 'true')
     expect(mirror?.textContent.replace('\u200b', '')).toBe('**Başkent?**')
-    await user.selectOptions(screen.getByLabelText('Yazı tipi'), 'lora')
+    await user.click(screen.getByRole('button', { name: 'Daha fazla' }))
+    await user.click(screen.getByRole('button', { name: /^Yazı tipi/ }))
+    await user.click(screen.getByRole('button', { name: /^Lora/ }))
     expect(screen.getByRole('group', { name: 'Soruyu düzenle' }).style.getPropertyValue('--f-rich')).toContain('Lora')
-    await user.click(screen.getByRole('button', { name: 'Şimdi kaydet' }))
+    await user.keyboard('{Control>}s{/Control}')
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'PUT' && (c.body as { font?: string }).font === 'lora')).toBe(true)
     })
@@ -283,5 +336,68 @@ describe('quiz editörü', () => {
       expect(calls.some((c) => c.method === 'DELETE')).toBe(true)
     })
     expect(field).toHaveValue('Başkent?')
+  })
+
+  it('soru teması: seçim hemen yazılır, aralığa uygulanır, şeritte görünür ve quiz temasına döner', async () => {
+    const themes = [makeTheme('s-uzay', 'Sorla Uzay', { system: true, style: 'space' })]
+    const calls = setup({
+      'GET /themes': () => themes,
+      [`PATCH /quizzes/${QUIZ_ID}/questions`]: (c) => {
+        const { items } = c.body as { items: { id: string; theme_id: string | null }[] }
+        questions = questions.map((q) => ({ ...q, ...items.find((x) => x.id === q.id) }))
+        return questions
+      },
+    })
+    const bodies = (): unknown[] => calls.filter((c) => c.method === 'PATCH').map((c) => (c.body as { items: unknown }).items)
+    const user = userEvent.setup()
+    renderStudio(URL)
+    await user.click(await screen.findByRole('button', { name: /^2\s*Nehir\?/ }))
+    await user.click(screen.getByRole('button', { name: 'Tema' }))
+    const panel = screen.getByRole('region', { name: 'Bu sorunun teması' })
+    expect(within(panel).queryByRole('button', { name: 'Quiz’in temasına dön' })).toBeNull()
+    await user.click(await within(panel).findByRole('button', { name: /Uzay$/ }))
+    await waitFor(() => {
+      expect(bodies()).toEqual([[{ id: 'q2', theme_id: 's-uzay' }]])
+    })
+    expect(await screen.findByRole('button', { name: 'Tema: Uzay' })).toBeInTheDocument()
+    expect(await within(strip()).findAllByText('Uzay')).toHaveLength(1)
+
+    // Aralık bu sorudan sona kadar gelir; geçersiz aralık uygulanamaz.
+    const from = screen.getByLabelText('İlk soru')
+    expect(from).toHaveValue('2')
+    expect(screen.getByLabelText('Son soru')).toHaveValue('3')
+    await user.clear(from)
+    await user.type(from, '4')
+    expect(screen.getByRole('button', { name: 'Uygula' })).toBeDisabled()
+    await user.clear(from)
+    await user.type(from, '1')
+    await user.click(screen.getByRole('button', { name: 'Uygula' }))
+    await waitFor(() => {
+      expect(bodies()[1]).toEqual(['q1', 'q3'].map((id) => ({ id, theme_id: 's-uzay' })))
+    })
+    expect(await within(strip()).findAllByText('Uzay')).toHaveLength(3)
+
+    await user.click(screen.getByRole('button', { name: 'Quiz’in temasına dön' }))
+    await waitFor(() => {
+      expect(bodies()[2]).toEqual([{ id: 'q2', theme_id: null }])
+    })
+    await waitFor(() => {
+      expect(within(strip()).getAllByText('Uzay')).toHaveLength(2)
+    })
+  })
+
+  it('soru teması: Kâğıt da kayıtlı tema olarak yazılır (null quiz teması demektir)', async () => {
+    const calls = setup({
+      'GET /themes': () => [],
+      'POST /themes': () => makeTheme('t-kagit', 'Sorla Kâğıt'),
+      [`PATCH /quizzes/${QUIZ_ID}/questions`]: () => questions,
+    })
+    const user = userEvent.setup()
+    renderStudio(URL)
+    await user.click(await screen.findByRole('button', { name: 'Tema' }))
+    await user.click(await within(screen.getByRole('region', { name: 'Bu sorunun teması' })).findByRole('button', { name: /Sorla$/ }))
+    await waitFor(() => {
+      expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ items: [{ id: 'q1', theme_id: 't-kagit' }] })
+    })
   })
 })

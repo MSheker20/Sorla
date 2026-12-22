@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
 import { isApiError } from '@/api/client'
+import { Icon } from '@/components/Icon'
 
 import { errorText } from './errorText'
+import { RoundPlay } from './LibraryCard'
 import { PlayDialog } from './PlayDialog'
 import { handOffToHost } from './studioApi'
 import { btnPrimary, errorCls } from './ui'
@@ -17,11 +19,13 @@ interface PlayActionsProps {
   shortcut?: boolean
   /** Erişilebilir ad için quiz adı (kart listesinde birden çok düğme vardır). */
   name?: string
-  className?: string
+  /** `round`: kart kapağının köşesindeki yuvarlak düğme (`RoundPlay`). */
+  look?: 'button' | 'round'
+  resumeLabel?: string
 }
 
 /** "Oyna" (diyalog) ya da açık oyun varsa "Devam" (yeni host oturumu ile host paneli). */
-export function PlayActions({ quizId, openGameId, shortcut = false, name, className = btnPrimary }: PlayActionsProps): JSX.Element {
+export function PlayActions({ quizId, openGameId, shortcut = false, name, look = 'button', resumeLabel }: PlayActionsProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -58,22 +62,29 @@ export function PlayActions({ quizId, openGameId, shortcut = false, name, classN
     }
   }
 
+  const label = openGameId === null ? t('play.open') : (resumeLabel ?? t('play.resume'))
+  const act = (): void => {
+    if (openGameId !== null) void resume(openGameId)
+    else setOpen(true)
+  }
   return (
     <>
-      <button
-        type="button"
-        data-play
-        className={className}
-        disabled={pending}
-        {...(shortcut ? { 'aria-keyshortcuts': 'Alt+P' } : {})}
-        {...(name !== undefined ? { 'aria-label': `${openGameId === null ? t('play.open') : t('play.resume')}: ${name}` } : {})}
-        onClick={() => {
-          if (openGameId !== null) void resume(openGameId)
-          else setOpen(true)
-        }}
-      >
-        {openGameId === null ? t('play.open') : t('play.resume')}
-      </button>
+      {look === 'round' ? (
+        <RoundPlay openGameId={openGameId} label={label} name={name ?? ''} disabled={pending} onClick={act} />
+      ) : (
+        <button
+          type="button"
+          data-play
+          className={btnPrimary}
+          disabled={pending}
+          {...(shortcut ? { 'aria-keyshortcuts': 'Alt+P' } : {})}
+          {...(name !== undefined ? { 'aria-label': `${label}: ${name}` } : {})}
+          onClick={act}
+        >
+          <Icon name={openGameId === null ? 'player-play' : 'player-track-next'} className="size-4.5" />
+          {label}
+        </button>
+      )}
       {error !== null && (
         <p role="alert" className={errorCls}>
           {errorText(i18n, error)}

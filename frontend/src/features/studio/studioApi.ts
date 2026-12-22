@@ -23,6 +23,7 @@ import type {
   QuizSlide,
   SlideInput,
   QuestionInput,
+  QuestionValues,
   Quiz,
   QuizInput,
   QuizPage,
@@ -222,6 +223,16 @@ export function reorderQuestions(quizId: string, questionIds: string[]): Promise
     auth: 'admin',
     body: { question_ids: questionIds },
   })
+}
+
+/** Soruların süre/puan/temasını topluca yazar (aralığa uygula, geri al); `theme_id: null` quiz'in temasına döner. */
+export function setQuestionValues(quizId: string, items: QuestionValues[]): Promise<Question[]> {
+  return apiRequest<Question[]>(`/quizzes/${enc(quizId)}/questions`, { method: 'PATCH', auth: 'admin', body: { items } })
+}
+
+/** Az önce silinen soruyu aynı yerine geri koyar. */
+export function restoreQuestion(quizId: string, id: string): Promise<Question[]> {
+  return apiRequest<Question[]>(`/quizzes/${enc(quizId)}/questions/${enc(id)}/restore`, { method: 'POST', auth: 'admin' })
 }
 
 export function duplicateQuestion(id: string): Promise<Question> {

@@ -331,7 +331,8 @@ describe('Excel içe aktarma', () => {
     vi.mocked(client.apiUpload).mockResolvedValue({ valid_count: 2, error_count: 0, errors: [] })
     const user = userEvent.setup()
     renderStudio(`/studio/quizzes/${QUIZ_ID}`)
-    await user.click(await screen.findByRole('button', { name: "Excel'den içe aktar" }))
+    await user.click(await screen.findByRole('button', { name: 'Başka ekleme yolları' }))
+    await user.click(screen.getByRole('menuitem', { name: "Excel'den içe aktar" }))
     await user.upload(screen.getByLabelText('Excel ya da CSV dosyası'), new File(['a'], 'sorular.xlsx'))
     await user.click(within(screen.getByRole('region', { name: "Excel'den içe aktar" })).getByRole('button', { name: 'Önizle' }))
     await waitFor(() => {
@@ -342,6 +343,36 @@ describe('Excel içe aktarma', () => {
     vi.mocked(client.apiUpload).mockResolvedValue({ valid_count: 0, error_count: 1, errors: [{ sheet: 'English', row: 4, column: 'No', code: 'unmatched_number' }] })
     await user.click(within(screen.getByRole('region', { name: "Excel'den içe aktar" })).getByRole('button', { name: 'Önizle' }))
     expect(await screen.findByRole('row', { name: 'English 4 No Ana sayfada bu numarada bir soru yok.' })).toBeInTheDocument()
+  })
+})
+
+describe('metin yapıştırma', () => {
+  it('tam sorular içe aktarma ucuna gider; eksik soru pencerede kalır, tamamlanınca eklenir', async () => {
+    mockApi({
+      'GET /me': () => ME,
+      [`GET ${Q}`]: () => makeQuiz(),
+      [`GET ${Q}/questions`]: () => [makeQuestion('q1', 'Soru'), makeQuestion('q2', 'Başkent?')],
+    })
+    vi.mocked(client.apiUpload).mockResolvedValue({ valid_count: 1, error_count: 0, errors: [], imported_count: 1, question_ids: ['q2'] })
+    const user = userEvent.setup()
+    renderStudio(`/studio/quizzes/${QUIZ_ID}`)
+    await user.click(await screen.findByRole('button', { name: 'Başka ekleme yolları' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Metin yapıştır' }))
+    const dialog = screen.getByRole('dialog', { name: 'Metin yapıştır' })
+    await user.click(within(dialog).getByLabelText('Metin'))
+    await user.paste('1. Başkent?\nA) İzmir\nB) Ankara\nCevap: B\n2. Renk?\nA) Mavi\nB) Sarı')
+    expect(within(dialog).getByText('2 soru bulundu, 1 tanesi eksik')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: '1 soruyu ekle' }))
+    expect(await within(dialog).findByText('1 soru bulundu, 1 tanesi eksik')).toBeInTheDocument()
+    const form = vi.mocked(client.apiUpload).mock.calls[0]?.[1] as FormData
+    expect(await (form.get('file') as File).text()).toMatch(/\n"Başkent\?","İzmir","Ankara",.*,B$/)
+    expect(within(dialog).getByRole('button', { name: 'Ekle' })).toBeDisabled()
+    await user.click(within(dialog).getByRole('button', { name: /Sarı/ }))
+    await user.click(within(dialog).getByRole('button', { name: '1 soruyu ekle' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')).toHaveValue('Başkent?')
   })
 })
 
@@ -359,6 +390,6 @@ describe('yedekten yükleme', () => {
     await user.upload(await screen.findByLabelText('Quiz yedeği (.zip)'), new File(['a'], 'yedek.zip'))
     expect(await screen.findByText(/2 görsel ya da ses yedekte bulunamadı\. “Okul” teması/)).toBeInTheDocument()
     expect(client.apiUpload).toHaveBeenCalledWith('/quizzes/restore', expect.any(FormData), { auth: 'admin' })
-    expect(await screen.findByRole('button', { name: "Excel'den içe aktar" })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Başka ekleme yolları' })).toBeInTheDocument()
   })
 })

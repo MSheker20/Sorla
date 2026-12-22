@@ -118,7 +118,7 @@ func (p *playController) pin(c *gin.Context) {
 		Fail(c, err)
 		return
 	}
-	dir, err := p.d.Game.Directory(ctx, g.ID, uuid.Nil, false)
+	dir, err := p.d.Game.Directory(ctx, g.ID, uuid.Nil, false, nil)
 	if err != nil {
 		Fail(c, err)
 		return

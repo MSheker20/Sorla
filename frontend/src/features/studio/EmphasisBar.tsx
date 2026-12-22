@@ -6,7 +6,7 @@ import type { Emphasis } from '@/lib/richText'
 import { applyEmphasis } from './emphasis'
 
 const BTN =
-  'inline-flex size-11 items-center justify-center rounded-1 border-(length:--bw-1) border-line bg-paper text-md text-ink hover:bg-paper-2 disabled:cursor-not-allowed disabled:opacity-40'
+  'inline-flex size-11 items-center justify-center rounded-1 border-(length:--bw-1) border-line bg-paper text-md text-ink hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40'
 
 /** Kalın / italik düğmeleri; `fieldId` alanındaki seçime uygulanır (null = henüz alan seçilmedi). */
 export function EmphasisBar({ fieldId, label, onChange }: { fieldId: string | null; label: string; onChange: (value: string) => void }): JSX.Element {

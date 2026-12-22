@@ -80,7 +80,7 @@ describe('"O mu bu mu" editörü', () => {
     expect(within(bar).queryByRole('button', { name: /Medya/ })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '2. girişi yukarı taşı' }))
     await user.click(screen.getByRole('checkbox', { name: 'Canlı sayımı göster' }))
-    await user.click(screen.getByRole('button', { name: 'Şimdi kaydet' }))
+    await user.keyboard('{Control>}s{/Control}')
     await waitFor(() => {
       expect(calls.some((c) => c.method === 'PUT')).toBe(true)
     })

@@ -24,10 +24,18 @@
     "label": "Studio navigation",
     "account": "Account",
     "themes": "Themes",
-    "shortcuts_hint": "shortcuts",
     "media": "Media",
     "quizzes": "Quizzes",
-    "competitions": "Competitions"
+    "competitions": "Competitions",
+    "account_settings": "Account settings",
+    "collapse": "Collapse menu",
+    "expand": "Expand menu"
+  },
+  "look": {
+    "label": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "Device"
   },
   "login": {
     "title": "Studio sign-in",
@@ -208,7 +216,7 @@
     "edit_action": "Edit",
     "rotate_confirm": "A new code is generated for {{name}} and the old one stops working. This team’s devices in an open game are signed out and must join again with the new code.",
     "cards_title": "Team cards",
-    "cards_back": "← Teams",
+    "cards_back": "Back to teams",
     "cards_print": "Print",
     "cards_hint": "Each card belongs to one team and carries only that team’s code. Two cards (A6) print per page.",
     "move_up": "Move team {{name}} up",
@@ -217,8 +225,6 @@
     "list_title_other": "Prepared teams ({{count}})"
   },
   "question": {
-    "chip_time": "{{n}} s",
-    "chip_points": "{{n}} points",
     "chip_media": "Media",
     "chip_more": "More",
     "preview": "Preview",
@@ -233,14 +239,11 @@
     "option_n": "Option {{letter}}",
     "correct": "Correct answer",
     "correct_n": "Option {{letter}} is the correct answer",
-    "remove": "Remove",
     "remove_option": "Remove option {{letter}}",
     "option_in": "Option {{letter}} ({{language}})",
     "add_option": "Add option",
     "explanation_in": "Explanation ({{language}}, optional)",
-    "time_limit": "Time (s)",
     "points": "Points",
-    "range": "{{min}}–{{max}}",
     "inherit": "Inherit from quiz ({{mode}})",
     "missing_translation": "Translation missing ({{language}}): {{parts}}. You can still save; missing text falls back to the default language.",
     "part": {
@@ -251,14 +254,14 @@
       "entries": "entries"
     },
     "empty_title": "This quiz has no questions yet.",
-    "empty_help": "A game needs at least one question. Add one or import them from Excel.",
+    "empty_help": "A game needs at least one question. Add one, paste text or import from Excel.",
     "list": "Questions",
     "untitled": "(untitled question)",
     "move_up": "Move question {{n}} up",
     "move_down": "Move question {{n}} down",
     "duplicate": "Duplicate",
     "duplicated": "Question duplicated; the copy sits right after it.",
-    "delete_confirm": "Question {{n}} will be deleted. This cannot be undone.",
+    "delete_confirm": "Question {{n}} will be deleted. You can undo it for 10 seconds afterwards.",
     "delete_yes": "Yes, delete",
     "deleted": "Question deleted.",
     "moved": "Question moved to position {{position}} of {{total}}.",
@@ -281,10 +284,8 @@
     "option_audio": "Audio for option {{letter}}",
     "number": "Question {{n}}",
     "correct_mark": "Correct",
-    "passage": "Passage (optional)",
-    "meta_time": "{{n}} s",
+    "passage": "Passage",
     "meta_image": "image",
-    "meta_audio": "audio",
     "image_or_video": "This question has a video; remove the video link to add an image.",
     "video": "YouTube video",
     "video_help": "Paste a YouTube link (shown on the display in place of an image). A question with an image cannot have a video.",
@@ -310,7 +311,21 @@
     "correct_value": "Correct value",
     "correct_value_help": "Decimals allowed (3.5 or 3,5); no unit. The closest guess(es) score.",
     "meta_numeric": "Est.",
-    "meta_versus": "This or that · {{n}} entries"
+    "preview_theme": "{{name}} theme",
+    "chip_more_short": "More",
+    "none": "None",
+    "chosen": "Selected",
+    "explanation": "Explanation",
+    "duplicate_long": "Duplicate question",
+    "delete_long": "Delete question",
+    "video_or_image": "This question has an image; remove it before adding a video."
+  },
+  "question_theme": {
+    "label": "Theme for this question",
+    "inherited": "Using the quiz theme",
+    "reset": "Back to the quiz theme",
+    "save_first": "Finish the question first; you can choose a theme once it is saved.",
+    "help": "The theme is saved right away; games already opened do not change. Competitions ignore question themes."
   },
   "versus": {
     "time_limit": "Voting time per match (s)",
@@ -464,7 +479,7 @@
     "empty_kind": "No files of this type. You can upload one below.",
     "load_failed": "The library could not be loaded.",
     "more": "Load more",
-    "file": "File",
+    "choose_file": "Choose a file",
     "drop_hint": "Choose a file or drop it here.",
     "limits": "Images (PNG, JPEG, WebP) up to 5 MiB, audio (MP3, OGG, WAV, M4A) up to 10 MiB, fonts (WOFF2) up to 2 MiB. SVG is not accepted.",
     "limits_image": "PNG, JPEG or WebP; up to 5 MiB. SVG is not accepted.",
@@ -478,7 +493,6 @@
     "no_preview": "No preview",
     "listen": "Listen: {{name}}",
     "edit_label": "Edit label",
-    "edit_label_named": "Edit label: {{name}}",
     "label_saved": "Label saved.",
     "delete": "Delete",
     "delete_confirm": "“{{name}}” will be permanently deleted and this cannot be undone. Files in use cannot be deleted.",
@@ -712,7 +726,7 @@
   "quizzes": {
     "title": "Quizzes",
     "create": "New quiz",
-    "back": "← Quizzes",
+    "back": "Back to quizzes",
     "search": "Search quizzes",
     "empty_title": "No quizzes yet.",
     "empty_search": "No quiz matches your search.",
@@ -723,22 +737,37 @@
     "questions_other": "{{count}} questions",
     "teams_one": "{{count}} team",
     "teams_other": "{{count}} teams",
-    "last_played": "Last played: {{when}}",
     "never_played": "Never played",
     "open_game": "Open game",
     "more": "More actions for {{title}}",
     "edit": "Edit",
     "history": "Past games",
-    "settings_delete": "Settings and delete"
+    "settings_delete": "Settings and delete",
+    "incomplete_one": "{{count}} incomplete question",
+    "incomplete_other": "{{count}} incomplete questions",
+    "played": "Played {{when}}",
+    "more_themes_one": "{{name}} +{{count}} theme",
+    "more_themes_other": "{{name}} +{{count}} themes"
+  },
+  "resume": {
+    "label": "Continue where you left off",
+    "lobby": "Waiting in the lobby",
+    "question": "Stopped at question {{n}}",
+    "teams_one": "{{count}} team",
+    "teams_other": "{{count}} teams",
+    "back": "Back to the game"
   },
   "quiz": {
     "nav": "Quiz sections",
     "tab": {
-      "editor": "Questions",
       "games": "Games",
       "settings": "Settings"
     },
-    "open_game_note": "This quiz has an open game; changes do not affect that game."
+    "open_game_note": "This quiz has an open game; changes do not affect that game.",
+    "back": "Back to questions",
+    "summary_one": "{{count}} question, ~{{minutes}} min",
+    "summary_other": "{{count}} questions, ~{{minutes}} min",
+    "summary_empty": "No questions yet"
   },
   "settings": {
     "backup": "Backup",
@@ -758,7 +787,18 @@
     "close_and_start_confirm": "The open game ends; a running session is stopped and the PIN and team join close. Then a new game opens.",
     "close_and_start_yes": "Yes, finish and start",
     "starting": "Starting…",
-    "start": "Start"
+    "start": "Start",
+    "fact_questions_one": "question",
+    "fact_questions_other": "questions",
+    "fact_duration": "estimated",
+    "fact_themes_one": "theme",
+    "fact_themes_other": "themes",
+    "minutes": "~{{n}} min",
+    "incomplete_one": "Question {{n}} is incomplete",
+    "incomplete_other": "Question {{n}} is incomplete ({{count}} in total)",
+    "go_question": "Go to question",
+    "all_ready": "All questions are ready",
+    "join_note": "Players join from their phones with the QR code or PIN"
   },
   "editor": {
     "status": {
@@ -770,13 +810,13 @@
       "saved": "Saved"
     },
     "retry": "Retry",
-    "save_now": "Save now",
     "settings": "Question settings",
     "delete": "Delete",
     "incomplete": "Incomplete question",
-    "keys_hint": "Alt+↑/↓ select, Alt+Shift+↑/↓ move, Ctrl+Enter new question, Ctrl+S save.",
     "content_language": "Content language",
-    "lang_missing": "missing"
+    "lang_missing": "missing",
+    "theme_band": "Question themes",
+    "more_add": "More ways to add"
   },
   "games": {
     "empty": "This quiz has not been played yet.",
@@ -846,7 +886,8 @@
   "competitions": {
     "title": "Competitions",
     "create": "New competition",
-    "back": "← Competitions",
+    "back": "Back to competitions",
+    "back_to": "Back to the competition",
     "search": "Search competitions",
     "untitled": "(untitled competition)",
     "empty_title": "No competitions yet.",
@@ -890,5 +931,67 @@
     "tiebreak_help": "If a stage ends with a tie at the advance cutoff, the host can run one-question tiebreak rounds from this quiz. Questions are copied when a game opens; changes apply only to new games.",
     "tiebreak_quiz": "Tiebreak quiz",
     "tiebreak_none": "None (pick the team manually on a tie)"
+  },
+  "amount": {
+    "time": "Time",
+    "points": "Points",
+    "vote_time": "Voting time per match",
+    "sec": "{{n}} s",
+    "min": "{{n}} min",
+    "pts": "{{n}} pts",
+    "decrease": "Decrease {{name}}",
+    "increase": "Increase {{name}}",
+    "presets": "{{name}}: presets",
+    "default": "Set to {{value}} (default)",
+    "double": "Double",
+    "time_error": "Time must be between {{min}} and {{max}}.",
+    "points_error": "Points must be between {{min}} and {{max}}.",
+    "time_note": "The whole quiz takes about {{n}} min",
+    "points_note": "The whole quiz is worth {{total}}, this question is {{share}}% of it"
+  },
+  "range": {
+    "title": "Apply to questions",
+    "from": "First question",
+    "to": "Last question",
+    "apply": "Apply",
+    "error": "Enter a range between 1 and {{total}}.",
+    "applied_time_one": "Time applied to {{count}} question.",
+    "applied_time_other": "Time applied to {{count}} questions.",
+    "applied_points_one": "Points applied to {{count}} question.",
+    "applied_points_other": "Points applied to {{count}} questions.",
+    "applied_theme_one": "Theme applied to {{count}} question.",
+    "applied_theme_other": "Theme applied to {{count}} questions."
+  },
+  "undo": {
+    "action": "Undo",
+    "done": "Undone.",
+    "failed": "Could not undo. The questions may have changed in the meantime."
+  },
+  "paste": {
+    "title": "Paste text",
+    "help": "Questions copied from Word, WhatsApp or a PDF are split up; check them, then add.",
+    "source": "Text",
+    "sample": "Try sample text",
+    "placeholder": "1. Question text\nA) Option\nB) Option\nAnswer: B",
+    "sample_text": "1. What is the capital of Türkiye?\nA) Istanbul\nB) Ankara\nC) Izmir\nD) Bursa\nAnswer: B\n\n2. Which one is a mammal?\nA) Dolphin  B) Shark  C) Penguin  D) Crocodile\n\n3. At what °C does water boil?\nA) 50\nB) 75\n*C) 100\nD) 120",
+    "found": "Questions found",
+    "empty": "Questions will appear here.",
+    "none": "No questions found. Options should start with “A)” or “A.”.",
+    "no_text": "(no question text)",
+    "problem": {
+      "text": "Question text is needed",
+      "options": "At least two options are needed",
+      "too_long": "Questions can have up to 500 characters, options up to 140",
+      "correct": "Pick the correct option"
+    },
+    "count_one": "{{count}} question found",
+    "count_other": "{{count}} questions found",
+    "missing_one": "{{count}} incomplete",
+    "missing_other": "{{count}} incomplete",
+    "add": "Add",
+    "add_n_one": "Add {{count}} question",
+    "add_n_other": "Add {{count}} questions",
+    "done_one": "{{count}} question added.",
+    "done_other": "{{count}} questions added."
   }
 }

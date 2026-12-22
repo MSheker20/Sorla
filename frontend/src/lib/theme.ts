@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 
 import type { Theme } from '@/api/types'
-import { isThemeStyle, useThemeStyle, type ThemeStyle } from '@/themes'
+import { isThemeStyle, preloadStyles, useThemeStyle, type ThemeStyle } from '@/themes'
 
 import { isPresetFont, PRESET_FONT_KEYS, PRESET_FONTS } from './fonts'
 
@@ -165,6 +165,8 @@ export function useThemeOverride(theme: Theme | null | undefined): ThemeStyle {
     applyTheme(theme)
     return clearTheme
   }, [theme])
+  // Tema soru soru değişebilir (PC §3.8).
+  useEffect(preloadStyles, [])
   // Şık şekli ve rengi pakete bağlı değildir: paketi inmeyen telefon da ekranla aynı şıkkı gösterir.
   const opts = isThemeStyle(theme?.style) ? theme.style : 'stamp'
   useEffect(() => {

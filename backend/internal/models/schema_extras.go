@@ -273,6 +273,7 @@ func schemaExtras() []string {
 		fk("questions", "quiz_id", "quizzes", "CASCADE"),
 		fk("questions", "audio_asset_id", "media_assets", "RESTRICT"),
 		fk("questions", "image_asset_id", "media_assets", "RESTRICT"),
+		fk("questions", "theme_id", "themes", "SET NULL"),
 		`CREATE UNIQUE INDEX IF NOT EXISTS questions_quiz_position_key ON questions (quiz_id, position)`,
 		// Tip listesi genişledi: eski geliştirme şemasındaki kısıt yeniden kurulur (üretimde 0016).
 		`DO $$ BEGIN
@@ -282,7 +283,14 @@ IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_questions_type'
 END IF;
 END $$`,
 		check("questions", "type", inList("type", "multiple_choice", "true_false", "numeric", "versus")),
-		check("questions", "time_limit_sec", "time_limit_sec BETWEEN 5 AND 300"),
+		// Süre sınırı 1 saate çıktı: eski geliştirme şemasındaki kısıt yeniden kurulur (üretimde 0019).
+		`DO $$ BEGIN
+IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_questions_time_limit_sec'
+  AND conrelid = 'questions'::regclass AND pg_get_constraintdef(oid) NOT LIKE '%3600%') THEN
+  ALTER TABLE questions DROP CONSTRAINT chk_questions_time_limit_sec;
+END IF;
+END $$`,
+		check("questions", "time_limit_sec", "time_limit_sec BETWEEN 5 AND 3600"),
 		check("questions", "points", "points BETWEEN 1 AND 10000"),
 		check("questions", "correct_value", "(type = 'numeric') = (correct_value IS NOT NULL)"),
 		check("questions", "answer_mode", "answer_mode IS NULL OR "+inList("answer_mode", modes...)),
@@ -314,6 +322,7 @@ END $$`,
 		fk("game_questions", "source_question_id", "questions", "SET NULL"),
 		fk("game_questions", "audio_asset_id", "media_assets", "RESTRICT"),
 		fk("game_questions", "image_asset_id", "media_assets", "RESTRICT"),
+		fk("game_questions", "theme_id", "themes", "SET NULL"),
 		`CREATE UNIQUE INDEX IF NOT EXISTS game_questions_stage_position_key ON game_questions (stage_id, position)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS game_questions_pool_position_key ON game_questions (game_id, position) WHERE stage_id IS NULL`,
 		// Tip listesi genişledi: eski geliştirme şemasındaki kısıt yeniden kurulur (üretimde 0016).

@@ -133,19 +133,22 @@ func toCompetitionDTO(q repository.CompetitionRow) competitionDTO {
 }
 
 type competitionListItemDTO struct {
-	ID           uuid.UUID            `json:"id"`
-	Title        models.LocalizedText `json:"title"`
-	CoverURL     *string              `json:"cover_url"`
-	StageCount   int                  `json:"stage_count"`
-	LastPlayedAt *time.Time           `json:"last_played_at"`
-	OpenGameID   *uuid.UUID           `json:"open_game_id"`
-	UpdatedAt    time.Time            `json:"updated_at"`
+	ID      uuid.UUID            `json:"id"`
+	Title   models.LocalizedText `json:"title"`
+	ThemeID *uuid.UUID           `json:"theme_id"`
+	// StageNames kart kapağında yazılır; adı boş etapta quiz başlığı gelir.
+	StageNames   repository.StageNames `json:"stage_names"`
+	CoverURL     *string               `json:"cover_url"`
+	StageCount   int                   `json:"stage_count"`
+	LastPlayedAt *time.Time            `json:"last_played_at"`
+	OpenGameID   *uuid.UUID            `json:"open_game_id"`
+	UpdatedAt    time.Time             `json:"updated_at"`
 }
 
 func toCompetitionListDTO(rows []repository.CompetitionRow, media map[uuid.UUID]string) []competitionListItemDTO {
 	out := make([]competitionListItemDTO, len(rows))
 	for i, r := range rows {
-		out[i] = competitionListItemDTO{ID: r.ID, Title: r.Title, StageCount: r.StageCount,
+		out[i] = competitionListItemDTO{ID: r.ID, Title: r.Title, ThemeID: r.ThemeID, StageNames: r.StageNames, StageCount: r.StageCount,
 			LastPlayedAt: utcPtr(r.LastPlayedAt), OpenGameID: r.OpenGameID, UpdatedAt: r.UpdatedAt.UTC()}
 		if r.CoverAssetID != nil {
 			if u, ok := media[*r.CoverAssetID]; ok {

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 
 import { isApiError } from '@/api/client'
 import type { HostTeamCard } from '@/api/types'
@@ -9,8 +9,9 @@ import { TeamCard } from '@/features/cards/TeamCard'
 
 import { errorText } from './errorText'
 import { competitionKeys, getCompetition, listCompetitionTeams } from './competitionApi'
+import { PageHeader } from './PageHeader'
 import { resolveText } from './studioLogic'
-import { btnPrimary, btnSecondary } from './ui'
+import { btnPrimary } from './ui'
 
 /** Rota: /studio/competitions/:competitionId/teams/cards — yazdırılabilir grup kartları; kodlar yalnız burada görünür, önbellekte tutulmaz. */
 export default function TeamCardsPage(): JSX.Element {
@@ -32,11 +33,7 @@ export default function TeamCardsPage(): JSX.Element {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3 print:hidden">
-        <h1 className="flex-1 text-2xl font-extrabold">{t('team.cards_title')}</h1>
-        <Link to={`/studio/competitions/${quizId}`} className={btnSecondary}>
-          {t('team.cards_back')}
-        </Link>
+      <PageHeader title={t('team.cards_title')} back={`/studio/competitions/${quizId}?bolum=gruplar`} backLabel={t('team.cards_back')}>
         <button
           type="button"
           className={btnPrimary}
@@ -47,7 +44,7 @@ export default function TeamCardsPage(): JSX.Element {
         >
           {t('team.cards_print')}
         </button>
-      </div>
+      </PageHeader>
       <p className="text-sm text-ink-muted print:hidden">{t('team.cards_hint')}</p>
       {teamsQ.isPending && (
         <p role="status" className="text-ink-muted print:hidden">
