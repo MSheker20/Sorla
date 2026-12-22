@@ -210,6 +210,12 @@ type Game struct {
 	UpdatedAt      time.Time     `gorm:"type:timestamptz;not null;default:now()"`
 }
 
+// ThemeStyleStamp Sorla'nın kendi görünümüdür (varsayılan tema stili).
+const ThemeStyleStamp = "stamp"
+
+// ThemeStyles kabul edilen tema stilleridir; her birinin paketi frontend/src/themes altındadır (DESIGN §4.1).
+var ThemeStyles = []string{ThemeStyleStamp, "cyberpunk", "arcade", "studio", "chalk", "space", "minimal"}
+
 // Theme yeniden kullanılabilir temadır (PC §3.4).
 type Theme struct {
 	ID uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
@@ -218,6 +224,7 @@ type Theme struct {
 	Name       string     `gorm:"type:varchar(80);not null"`
 	Colors     JSON       `gorm:"type:jsonb;not null"`
 	FontFamily string     `gorm:"type:varchar(40);not null;default:system"`
+	Style      string     `gorm:"type:varchar(16);not null;default:stamp"`
 	CreatedAt  time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 	UpdatedAt  time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }

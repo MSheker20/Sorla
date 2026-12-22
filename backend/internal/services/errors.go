@@ -21,6 +21,7 @@ func newErr(code string) *Error { return &Error{Code: code} }
 var (
 	ErrNotFound                 = newErr("not_found")
 	ErrThemeReadOnly            = newErr("theme_read_only")
+	ErrThemeStyleInvalid        = newErr("theme_style_invalid")
 	ErrAccountDisabled          = newErr("account_disabled")
 	ErrForbidden                = newErr("forbidden")
 	ErrValidation               = newErr("validation_failed")

@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-22 — Görünüm sürümü, 2. PR: tema stili (sunucu)
+
+**Yapılanlar:** `themes.style` (migration 0017, varsayılan `stamp`), oluşturma/düzenlemede allowlist, `theme_style_invalid`; admin, display, play ve host yanıtlarındaki `theme` nesnesinde `style`. Sızıntı allowlist'i güncellendi.
+**Kararlar:** eski temalar `stamp` kalır, görünüm değişmez. Stil listesi `models.ThemeStyles`'ta; yeni stil eklemek migration ister (CHECK).
+**Doğrulama:** `go vet`, `go test ./...`.
+
 ## 2026-12-22 — Görünüm sürümü, 1. PR: akıcı hareket ve sayfa geçişleri
 
 **Yapılanlar:** bütün sitede sayfa geçişleri (`RootLayout`, `StudioShell`, `lib/pageTransition`), quiz başlığı ve tema şablonu paylaşılan geçişi, telefonda adım girişleri; yay eğrisi derlemede `spring-easing` ile `linear()` olur; süre halkası tek WAAPI animasyonu, puan sayacı ayrı bileşen, soru görseli perde arkasında çözülür; hafif mod (`lib/liteMotion`). `/studio` yönlendirmesi loader'a taşındı.

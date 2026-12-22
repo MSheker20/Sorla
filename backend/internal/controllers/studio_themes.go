@@ -19,6 +19,7 @@ type themeDTO struct {
 	Name       string                            `json:"name"`
 	Colors     json.RawMessage                   `json:"colors"`
 	FontFamily string                            `json:"font_family"`
+	Style      string                            `json:"style"`
 	Assets     map[string]services.ThemeAssetRef `json:"assets"`
 	UsageCount int                               `json:"usage_count"`
 	// System sistem teması: herkes seçer, kimse düzenlemez/silmez (S42).
@@ -28,7 +29,7 @@ type themeDTO struct {
 }
 
 func toThemeDTO(v services.ThemeView) themeDTO {
-	d := themeDTO{ID: v.Theme.ID, Name: v.Theme.Name, Colors: json.RawMessage(v.Theme.Colors), FontFamily: v.Theme.FontFamily,
+	d := themeDTO{ID: v.Theme.ID, Name: v.Theme.Name, Colors: json.RawMessage(v.Theme.Colors), FontFamily: v.Theme.FontFamily, Style: v.Theme.Style,
 		Assets: v.Assets, UsageCount: v.UsageCount, System: v.Theme.OwnerID == nil,
 		CreatedAt: v.Theme.CreatedAt.UTC(), UpdatedAt: v.Theme.UpdatedAt.UTC()}
 	if d.System {

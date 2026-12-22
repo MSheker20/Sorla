@@ -42,6 +42,7 @@ func ResolveText(t models.LocalizedText, requested, def string) Text {
 type Theme struct {
 	Colors     json.RawMessage   `json:"colors"`
 	FontFamily string            `json:"font_family"`
+	Style      string            `json:"style"`
 	Assets     map[string]string `json:"assets"`
 }
 
@@ -67,7 +68,7 @@ func buildTheme(dir *services.Directory, media map[uuid.UUID]string, includeSoun
 	if len(colors) == 0 {
 		colors = json.RawMessage("null")
 	}
-	return &Theme{Colors: colors, FontFamily: dir.Theme.FontFamily, Assets: assets}
+	return &Theme{Colors: colors, FontFamily: dir.Theme.FontFamily, Style: dir.Theme.Style, Assets: assets}
 }
 
 func mediaURL(media map[uuid.UUID]string, id *uuid.UUID) string {

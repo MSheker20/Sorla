@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -89,6 +90,7 @@ type ThemeInput struct {
 	Name       string               `json:"name"`
 	Colors     ThemeColors          `json:"colors"`
 	FontFamily string               `json:"font_family"`
+	Style      string               `json:"style"`
 	Assets     map[string]uuid.UUID `json:"assets"`
 }
 
@@ -98,6 +100,7 @@ type ThemePatch struct {
 	Name       *string              `json:"name"`
 	Colors     *ThemeColors         `json:"colors"`
 	FontFamily *string              `json:"font_family"`
+	Style      *string              `json:"style"`
 	Assets     map[string]uuid.UUID `json:"assets"`
 }
 
@@ -326,11 +329,18 @@ func (s *Studio) CreateTheme(ctx context.Context, owner uuid.UUID, in ThemeInput
 	if !validThemeFont(font) {
 		return nil, ErrValidation
 	}
+	style := in.Style
+	if style == "" {
+		style = models.ThemeStyleStamp
+	}
+	if !slices.Contains(models.ThemeStyles, style) {
+		return nil, ErrThemeStyleInvalid
+	}
 	raw, err := marshalColors(colors)
 	if err != nil {
 		return nil, err
 	}
-	t := &models.Theme{OwnerID: &owner, Name: name, Colors: raw, FontFamily: font}
+	t := &models.Theme{OwnerID: &owner, Name: name, Colors: raw, FontFamily: font, Style: style}
 	err = s.store.InTx(ctx, func(r *repository.Repo) error {
 		assets := in.Assets
 		if assets == nil {
@@ -399,6 +409,12 @@ func (s *Studio) PatchTheme(ctx context.Context, id uuid.UUID, in ThemePatch) (*
 			}
 			font = *in.FontFamily
 			fields["font_family"] = font
+		}
+		if in.Style != nil {
+			if !slices.Contains(models.ThemeStyles, *in.Style) {
+				return ErrThemeStyleInvalid
+			}
+			fields["style"] = *in.Style
 		}
 		assets := in.Assets
 		if assets == nil {

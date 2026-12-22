@@ -194,6 +194,7 @@ Yarışma, hazır grupları ve sıralı etapları tutan içeriktir (karar ve ger
 | `name` | VARCHAR(80) | NOT NULL, UNIQUE (yönetici arayüzündeki ad; çok dilli değildir) |
 | `colors` | JSONB | NOT NULL; şekil aşağıda |
 | `font_family` | VARCHAR(40) | NOT NULL DEFAULT `system`; yerleşik yazı tipi anahtarlarından biri (DESIGN.md listesi) ya da `custom` |
+| `style` | VARCHAR(16) | NOT NULL DEFAULT `stamp`; CHECK ∈ (`stamp`, `cyberpunk`, `arcade`, `studio`, `chalk`, `space`, `minimal`). Renkten bağımsız görünüm katmanı; anlamı DESIGN §4.1'de |
 | `created_at`, `updated_at` | | |
 
 `colors` şekli (tümü `#RRGGBB`, büyük/küçük harf duyarsız, kayıtta küçük harf):
@@ -218,7 +219,7 @@ Yarışma, hazır grupları ve sıralı etapları tutan içeriktir (karar ve ger
 - `kind` ile medya türü uyumlu olmalı: `logo`/`background_image` → `image`; `font_*` → `font`; `sound_*` → `audio`. Uyumsuzluk 400 `asset_kind_mismatch`.
 - `font_family = custom` ise `font_regular` zorunludur; yoksa tema kaydı 400.
 - Bir tema açık bir oyunda kullanılıyorsa da değiştirilebilir (canlıda logo düzeltmek gerçek ihtiyaçtır); commit sonrası `theme_id`'si bu tema olan her açık oyuna `changed` olayı gider (display/play/host durum yanıtını yeniden çeker). Quiz'in `theme_id`'sinin değişmesi açık oyunu etkilemez (oyun açılıştaki `theme_id`'yi taşır, §3.3). **Silme (karar, 2026-12-01):** temayı en az bir quiz ya da açık oyun kullanıyorsa 409 `theme_in_use` + `usage_count`; önce quiz'lerden ayrılır (`theme_id: null`), sonra silinir. Bitmiş oyunların `theme_id`'si FK `ON DELETE SET NULL` ile temizlenir (geçmiş oyun yerleşik temayla görüntülenir).
-- **Doğrulama sırası:** gövde biçimi (`validation_failed`: eksik/bilinmeyen anahtar, hex biçimi, ad 1–80 rune ve kontrol karakteri yok, bilinmeyen `font_family`/varlık `kind`, olmayan medya) → kontrast (`theme_contrast_too_low`) → medya türü (`asset_kind_mismatch`) → ad çakışması (`theme_name_taken`). `font_family` boşsa `system`. `font_regular`, `font_family = custom` değilken de tutulabilir (yalnız kullanılmaz); `custom` iken `font_regular` kümesinden çıkarılamaz. Ad, kırpılmış haliyle büyük/küçük harf duyarlı benzersizdir.
+- **Doğrulama sırası:** gövde biçimi (`validation_failed`: eksik/bilinmeyen anahtar, hex biçimi, ad 1–80 rune ve kontrol karakteri yok, bilinmeyen `font_family`/varlık `kind`, olmayan medya) → kontrast (`theme_contrast_too_low`) → medya türü (`asset_kind_mismatch`) → ad çakışması (`theme_name_taken`). `font_family` boşsa `system`. `style` boşsa `stamp`; listede yoksa 400 `theme_style_invalid` (gövde biçiminden sonra, kontrasttan önce). `font_regular`, `font_family = custom` değilken de tutulabilir (yalnız kullanılmaz); `custom` iken `font_regular` kümesinden çıkarılamaz. Ad, kırpılmış haliyle büyük/küçük harf duyarlı benzersizdir.
 - **Kontrast `details` (400 `theme_contrast_too_low`):** gövdede `"details": [{"rule": "S1"|"S2"|"S3", "pair": ["<ön plan anahtarı>", "<arka plan anahtarı>"], "ratio": 4.47, "min": 4.5}]`; yalnızca başarısız çiftler listelenir, `ratio` iki ondalığa **aşağı** yuvarlanır (eşiği olduğundan fazla göstermez). Sunucu yalnızca üç zorunlu eşiği (S1–S3) uygular; DESIGN §4.3'teki K1–K12 stüdyo önerileridir, sunucuda denetlenmez (accent/background ≥ 3 gibi).
 
 ### 3.5 `GameStage` (etap)
@@ -1247,14 +1248,14 @@ Sorular her zaman düzenlenebilir ve silinebilir; açık ya da geçmiş oyunlar 
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
 | GET | `/themes` | admin | → `[theme]` (ada göre sıralı, sayfalama yok) | — |
-| POST | `/themes` | admin | `{name, colors: {background, surface, text, primary, on_primary, accent}, font_family?, assets?: {<kind>: media_id}}` → theme, 201 | 400 `validation_failed`, 400 `theme_contrast_too_low` (+ `details`), 400 `asset_kind_mismatch`, 409 `theme_name_taken` |
+| POST | `/themes` | admin | `{name, colors: {background, surface, text, primary, on_primary, accent}, font_family?, style?, assets?: {<kind>: media_id}}` → theme, 201 | 400 `validation_failed`, 400 `theme_style_invalid`, 400 `theme_contrast_too_low` (+ `details`), 400 `asset_kind_mismatch`, 409 `theme_name_taken` |
 | GET | `/themes/:id` | admin | → theme | 404 |
-| PATCH | `/themes/:id` | admin | `{name?, colors?, font_family?, assets?}` kısmi: gönderilen alan olduğu gibi değişir (`colors` altı anahtarın tamamı, `assets` tam küme; `{}` hepsini kaldırır), gönderilmeyen alan değişmez → theme; bağlı `live` yarışmalara `changed` | aynı + 404 |
+| PATCH | `/themes/:id` | admin | `{name?, colors?, font_family?, style?, assets?}` kısmi: gönderilen alan olduğu gibi değişir (`colors` altı anahtarın tamamı, `assets` tam küme; `{}` hepsini kaldırır), gönderilmeyen alan değişmez → theme; bağlı `live` yarışmalara `changed` | aynı + 404 |
 | DELETE | `/themes/:id` | admin | → `{}` | 409 `theme_in_use` (gövdede `usage_count`), 404 |
 
-Admin `theme` nesnesi: `{id, name, colors, font_family, assets: {<kind>: {media_id, url}}, usage_count (temayı kullanan quiz ve açık oyun sayısı), created_at, updated_at}`. `colors` kayıtta küçük harftir.
+Admin `theme` nesnesi: `{id, name, colors, font_family, style, assets: {<kind>: {media_id, url}}, usage_count (temayı kullanan quiz ve açık oyun sayısı), created_at, updated_at}`. `colors` kayıtta küçük harftir.
 
-Play/display/host istemcileri temayı ayrı uçtan değil, durum yanıtındaki `theme` nesnesinden alır: `{colors, font_family, assets: {<kind>: url}}`. `sound_*` anahtarları yalnızca `DisplayState.theme.assets`'te bulunur (§5.1).
+Play/display/host istemcileri temayı ayrı uçtan değil, durum yanıtındaki `theme` nesnesinden alır: `{colors, font_family, style, assets: {<kind>: url}}`. `sound_*` anahtarları yalnızca `DisplayState.theme.assets`'te bulunur (§5.1).
 
 ### 8.8 Host oturumu, telefon eşleştirme, display bileti
 
