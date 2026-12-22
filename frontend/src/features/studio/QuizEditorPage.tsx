@@ -3,7 +3,7 @@ import { Fragment, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isApiError } from '@/api/client'
-import type { Question, Quiz, QuizSlide } from '@/api/types'
+import type { Question, Quiz, QuizSlide, StudioTheme } from '@/api/types'
 import { plainText } from '@/lib/richText'
 
 import { ConfirmInline } from './ConfirmInline'
@@ -13,10 +13,12 @@ import { ErrorAlert } from './ErrorAlert'
 import { errorText } from './errorText'
 import { ImportPanel } from './ImportPanel'
 import { QuestionEditor } from './QuestionEditor'
+import { QuestionThemePanel } from './QuestionThemePanel'
 import { QuizFrame } from './QuizFrame'
 import { SlideEditor } from './SlideEditor'
-import { deleteQuestion, deleteSlide, downloadImportTemplate, duplicateQuestion, importQuestions, invalidateContent, listQuestions, listSlides, reorderQuestions, studioKeys, updateSlide } from './studioApi'
+import { deleteQuestion, deleteSlide, downloadImportTemplate, duplicateQuestion, importQuestions, invalidateContent, listQuestions, listSlides, listThemes, reorderQuestions, studioKeys, updateSlide } from './studioApi'
 import { resolveText } from './studioLogic'
+import { themeName } from './themeCatalog'
 import { useToast } from './toastContext'
 import { UnsavedChangesPrompt } from './UnsavedChanges'
 import { useFlip } from './useFlip'
@@ -46,6 +48,24 @@ function draftKey(prefix: string): string {
   return `${prefix}-${String(draftSeq)}`
 }
 
+/** Soru şeridinde sorunun kendi teması: zemin ve ana renkten iki renkli nokta ile adı. */
+function ThemeTag({ theme }: { theme: StudioTheme | undefined }): JSX.Element | null {
+  const { t, i18n } = useTranslation('studio')
+  if (theme === undefined) return null
+  const { background = 'transparent', primary = 'transparent' } = theme.colors
+  return (
+    <span className="flex max-w-full items-center gap-1.5 text-xs font-semibold">
+      <span
+        aria-hidden="true"
+        className="size-3.5 shrink-0 rounded-full border-(length:--bw-1) border-ink"
+        style={{ background: `linear-gradient(135deg, ${background} 50%, ${primary} 50%)` }}
+      />
+      <span className="sr-only">{t('form.theme')}: </span>
+      <span className="truncate">{themeName(i18n, theme)}</span>
+    </span>
+  )
+}
+
 function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const qc = useQueryClient()
@@ -61,6 +81,8 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
   const listRef = useRef<HTMLOListElement>(null)
   const slidesQuery = useQuery({ queryKey: studioKeys.slides(quiz.id), queryFn: () => listSlides(quiz.id), retry: false })
   const questions = query.data ?? []
+  const themesQuery = useQuery({ queryKey: studioKeys.themes(), queryFn: listThemes, retry: false, enabled: questions.some((q) => q.theme_id !== null) })
+  const themeOf = (q: Question): StudioTheme | undefined => themesQuery.data?.find((th) => th.id === q.theme_id)
   const slides = slidesQuery.data ?? []
   const shown = preview === null ? questions : preview.flatMap((id) => questions.filter((q) => q.id === id))
   useFlip(listRef, [...shown.map((q) => q.id), ...slides.map((s) => `${s.id}:${s.after_question_id ?? ''}:${String(s.position)}`)].join())
@@ -406,6 +428,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
                   </span>
                   <span className="w-full text-sm leading-tight font-semibold break-words">{truncate(textOf(q), 60)}</span>
                   <span className="font-mono text-xs text-ink-muted">{meta(q)}</span>
+                  <ThemeTag theme={themeOf(q)} />
                 </button>
                 <div
                   className={`flex flex-col justify-center ${current?.id === q.id ? '' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}
@@ -513,6 +536,9 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
               if (created) setSel((s) => (s?.key === current.key ? { key: current.key, id: saved.id } : s))
             }}
             onUnsafeChange={setUnsafe}
+            {...(currentQuestion !== undefined
+              ? { themePanel: <QuestionThemePanel key={currentQuestion.id} quiz={quiz} questions={questions} question={currentQuestion} /> }
+              : {})}
             actions={({ dirty }) => (
               <>
                 <button

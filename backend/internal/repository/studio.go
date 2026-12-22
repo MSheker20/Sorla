@@ -416,6 +416,13 @@ func (r *Repo) SetQuestionPositions(quizID uuid.UUID, ids []uuid.UUID) error {
 	return r.writePositions("questions", ids)
 }
 
+// SetQuestionThemes quiz'in verilen sorularına temayı (nil = quiz'in teması) yazar; yazılan satır sayısını döner.
+func (r *Repo) SetQuestionThemes(quizID uuid.UUID, ids []uuid.UUID, themeID *uuid.UUID, now time.Time) (int64, error) {
+	res := r.db.Model(&models.Question{}).Where("quiz_id = ? AND id IN ?", quizID, ids).
+		Updates(map[string]any{"theme_id": themeID, "updated_at": now})
+	return res.RowsAffected, res.Error
+}
+
 // ReplaceOptions sorunun tüm şıklarını siler ve verilenleri yazar. Mevcut kimlikler ve
 // created_at korunur; konum benzersiz indeksi ve 0–5 CHECK'i ara durum çakışmasına izin vermediği
 // için güncelleme yerine silip aynı kimlikle yeniden yazılır.

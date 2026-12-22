@@ -711,6 +711,9 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 				ImageAssetID: q.ImageAssetID, ImageLayout: q.ImageLayout, TextSize: q.TextSize, Font: q.Font, VideoID: q.VideoID, VideoStartSec: q.VideoStartSec,
 				VideoEndSec: q.VideoEndSec, VideoAutoplay: q.VideoAutoplay, CorrectValue: q.CorrectValue,
 				ShuffleEntries: q.ShuffleEntries, LiveTally: q.LiveTally, CreatedAt: now}
+			if g.QuizID != nil { // yarışmada tek görünüm: soru temaları yok sayılır (PC §3.3)
+				gq.ThemeID = q.ThemeID
+			}
 			gqs = append(gqs, gq)
 			for _, o := range options[q.ID] {
 				gos = append(gos, models.GameOption{ID: uuid.New(), GameQuestionID: gq.ID, Position: o.Position, Text: o.Text,

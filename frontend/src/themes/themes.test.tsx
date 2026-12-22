@@ -1,7 +1,7 @@
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { THEME_STYLES, useThemeStyle, type ThemeStyle } from '.'
+import { preloadStyles, THEME_STYLES, useThemeStyle, type ThemeStyle } from '.'
 import { StyleBackdrop } from './StyleBackdrop'
 
 const files = import.meta.glob<string>('./*/style.css', { query: '?raw', import: 'default', eager: true })
@@ -46,6 +46,30 @@ describe('tema stilleri', () => {
   it('stamp arka plan çizmez', () => {
     render(<StyleBackdrop style="stamp" />)
     expect(screen.queryByTestId('style-backdrop')).toBeNull()
+  })
+
+  it('inmiş pakete geçişte arada stamp görünmez (soru soru değişen tema)', async () => {
+    preloadStyles()
+    const [a, b] = packs as [ThemeStyle, ThemeStyle]
+    const seen: string[] = []
+    const { result, rerender } = renderHook(
+      ({ style }) => {
+        const got = useThemeStyle(style)
+        seen.push(got)
+        return got
+      },
+      { initialProps: { style: a } },
+    )
+    await waitFor(() => {
+      expect(result.current).toBe(a)
+    })
+    const other = renderHook(() => useThemeStyle(b))
+    await waitFor(() => {
+      expect(other.result.current).toBe(b)
+    })
+    seen.length = 0
+    rerender({ style: b })
+    expect(new Set(seen)).toEqual(new Set([b]))
   })
 
   describe.each(packs)('%s', (style) => {

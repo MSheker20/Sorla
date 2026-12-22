@@ -2,6 +2,7 @@ package services
 
 import (
 	"archive/zip"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -70,6 +71,7 @@ type backupQuestion struct {
 	ImageLayout  string               `json:"image_layout"`
 	TextSize     string               `json:"text_size"`
 	Font         string               `json:"font"`
+	Theme        string               `json:"theme,omitempty"` // sorunun kendi teması (adıyla)
 	Video        *backupVideo         `json:"video,omitempty"`
 	Options      []backupOption       `json:"options"`
 	// versus; alanlar isteğe bağlı olduğundan eski yedekler aynı sürümle açılır.
@@ -225,6 +227,11 @@ func (s *Studio) PrepareBackup(ctx context.Context, quizID uuid.UUID) (*Backup, 
 			ImageLayout: qq.ImageLayout, TextSize: qq.TextSize, Font: qq.Font,
 			Video: video(qq.VideoID, qq.VideoStartSec, qq.VideoEndSec, qq.VideoAutoplay), Options: []backupOption{},
 			ShuffleEntries: qq.ShuffleEntries, LiveTally: qq.LiveTally}
+		if qq.ThemeID != nil {
+			if bq.Theme, err = r.ThemeName(*qq.ThemeID); err != nil {
+				return nil, err
+			}
+		}
 		for _, o := range c.options[qq.ID] {
 			bq.Options = append(bq.Options, backupOption{Text: o.Text, IsCorrect: o.IsCorrect, Audio: path(o.AudioAssetID)})
 		}
@@ -355,19 +362,24 @@ func (s *Studio) RestoreBackup(ctx context.Context, media *Media, owner uuid.UUI
 	}
 
 	err = s.store.InTx(ctx, func(r *repository.Repo) error {
-		theme, err := findThemeByName(r, owner, m.Quiz.Theme)
+		themes, err := themesByName(r, owner)
 		if err != nil {
 			return err
 		}
 		res.MissingTheme = ""
-		if theme == nil {
-			res.MissingTheme = m.Quiz.Theme
+		find := func(name string) *uuid.UUID {
+			if id, ok := themes[name]; ok {
+				return &id
+			}
+			res.MissingTheme = cmp.Or(res.MissingTheme, name)
+			return nil
 		}
+		theme := find(m.Quiz.Theme)
 		quiz.ThemeID, quiz.CoverAssetID = theme, assets[m.Quiz.Cover]
 		if err := insertQuiz(r, quiz); err != nil {
 			return err
 		}
-		if err := s.restoreContent(r, quiz, m, assets); err != nil {
+		if err := s.restoreContent(r, quiz, m, assets, find); err != nil {
 			return err
 		}
 		res.Quiz, err = loadQuizResult(r, quiz.ID)
@@ -546,7 +558,7 @@ func (s *Studio) checkManifest(ctx context.Context, owner uuid.UUID, m *backupMa
 	return quiz, nil
 }
 
-func (s *Studio) restoreContent(r *repository.Repo, quiz *models.Quiz, m *backupManifest, assets map[string]*uuid.UUID) error {
+func (s *Studio) restoreContent(r *repository.Repo, quiz *models.Quiz, m *backupManifest, assets map[string]*uuid.UUID, theme func(name string) *uuid.UUID) error {
 	now := s.clock.Now()
 	ids := make([]uuid.UUID, len(m.Questions))
 	for i := range m.Questions {
@@ -555,6 +567,7 @@ func (s *Studio) restoreContent(r *repository.Repo, quiz *models.Quiz, m *backup
 			return err
 		}
 		q := questionFromFields(quiz.ID, int16(i), b.fields)
+		q.ThemeID = theme(m.Questions[i].Theme)
 		if err := r.CreateQuestion(&q); err != nil {
 			return fmt.Errorf("create question: %w", err)
 		}
@@ -585,18 +598,17 @@ func (s *Studio) restoreContent(r *repository.Repo, quiz *models.Quiz, m *backup
 	return nil
 }
 
-func findThemeByName(r *repository.Repo, owner uuid.UUID, name string) (*uuid.UUID, error) {
-	if name == "" {
-		return nil, nil
-	}
+// themesByName hesabın görebildiği temaları adıyla döner (aynı adda listedeki ilki).
+func themesByName(r *repository.Repo, owner uuid.UUID) (map[string]uuid.UUID, error) {
 	themes, err := r.ListThemes(owner, 1000)
 	if err != nil {
 		return nil, err
 	}
+	out := make(map[string]uuid.UUID, len(themes))
 	for _, t := range themes {
-		if t.Name == name {
-			return &t.ID, nil
+		if _, dup := out[t.Name]; !dup {
+			out[t.Name] = t.ID
 		}
 	}
-	return nil, nil
+	return out, nil
 }

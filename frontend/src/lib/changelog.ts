@@ -17,6 +17,15 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.11',
+    codename: 'Cetvel',
+    date: '2026-12-22',
+    items: {
+      tr: ['Artık her sorunun kendi teması olabilir: soru editöründeki “Tema” düğmesinden seçin, isterseniz bir soru aralığına birden uygulayın. Ekran ve telefonlar soruyla birlikte değişir.'],
+      en: ['Each question can now have its own theme: pick it with the “Theme” button in the question editor, or apply it to a range of questions at once. The big screen and phones change along with the question.'],
+    },
+  },
+  {
     version: '2026.12.10',
     codename: 'Cetvel',
     date: '2026-12-22',

@@ -312,6 +312,21 @@
     "meta_numeric": "Est.",
     "meta_versus": "This or that · {{n}} entries"
   },
+  "question_theme": {
+    "label": "Theme for this question",
+    "inherited": "This question uses the quiz theme. A theme you pick is saved right away; games that are already open do not change.",
+    "own": "The screen switches to this theme when the question appears. Competitions ignore question themes and use their own.",
+    "reset": "Back to the quiz theme",
+    "range": "Use the same theme for these questions too",
+    "from": "First question",
+    "to": "Last question",
+    "apply": "Apply",
+    "range_help": "Earlier theme choices in this range are replaced.",
+    "range_error": "Enter a range between 1 and {{total}}.",
+    "applied_one": "Theme applied to {{count}} question.",
+    "applied_other": "Theme applied to {{count}} questions.",
+    "save_first": "Finish the question first; you can choose a theme once it is saved."
+  },
   "versus": {
     "time_limit": "Voting time per match (s)",
     "entries": "Entries",

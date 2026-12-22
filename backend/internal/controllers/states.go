@@ -17,7 +17,7 @@ func (b *stateBuilder) play(ctx context.Context, p *services.PlayerPrincipal, la
 	}
 	in := dto.PlayInput{TeamID: p.TeamID, Now: b.game.Now(), Lang: lang}
 	if s == nil {
-		if in.Dir, err = b.game.Directory(ctx, p.GameID, uuid.Nil, false); err != nil {
+		if in.Dir, err = b.game.Directory(ctx, p.GameID, uuid.Nil, false, nil); err != nil {
 			return nil, err
 		}
 	} else {
@@ -25,7 +25,7 @@ func (b *stateBuilder) play(ctx context.Context, p *services.PlayerPrincipal, la
 			TeamID: p.TeamID, Locale: lang}); err != nil {
 			return nil, err
 		}
-		if in.Dir, err = b.game.Directory(ctx, p.GameID, s.StageID, false); err != nil {
+		if in.Dir, err = b.game.Directory(ctx, p.GameID, s.StageID, false, in.View.ThemeID); err != nil {
 			return nil, err
 		}
 		in.HostConnected = b.presence.HostConnected(s.ID)
@@ -72,7 +72,7 @@ func (b *stateBuilder) display(ctx context.Context, p *services.DisplayPrincipal
 	}
 	in := dto.DisplayInput{Now: b.game.Now(), PublicOrigin: origin}
 	if s == nil {
-		if in.Dir, err = b.game.Directory(ctx, p.GameID, uuid.Nil, false); err != nil {
+		if in.Dir, err = b.game.Directory(ctx, p.GameID, uuid.Nil, false, nil); err != nil {
 			return nil, err
 		}
 	} else {
@@ -80,7 +80,7 @@ func (b *stateBuilder) display(ctx context.Context, p *services.DisplayPrincipal
 			return nil, err
 		}
 		// Display bağlı cihaz işaretini yalnız lobide gösterir.
-		if in.Dir, err = b.game.Directory(ctx, p.GameID, s.StageID, s.Status == models.StatusLobby); err != nil {
+		if in.Dir, err = b.game.Directory(ctx, p.GameID, s.StageID, s.Status == models.StatusLobby, in.View.ThemeID); err != nil {
 			return nil, err
 		}
 		in.HostConnected = b.presence.HostConnected(s.ID)
@@ -111,7 +111,7 @@ func (b *stateBuilder) host(ctx context.Context, p *services.HostPrincipal, sess
 		}
 		in.HostConnected = b.presence.HostConnected(sessionID)
 	}
-	dir, err := b.game.Directory(ctx, p.GameID, stageID, true)
+	dir, err := b.game.Directory(ctx, p.GameID, stageID, true, nil)
 	if err != nil {
 		return nil, err
 	}

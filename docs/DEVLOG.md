@@ -6,6 +6,11 @@
 
 ---
 
+## 2026-12-22 — Soru bazında tema
+
+**Yapılanlar:** her sorunun isteğe bağlı kendi teması var (`questions.theme_id`, migration `0018`). Editörde "Tema" bölmesi seçimi hemen yazar ve bir soru aralığına uygular; şeritte tema adı ve rengi görünür. Ekran ve telefon soruyla birlikte temaya geçer; lobi ve sonuçlar quiz'in temasında kalır.
+**Kararlar:** tema soru gövdesinde değil ayrı uçta, çünkü açık formun otomatik kaydı toplu seçimi ezebilirdi. Yarışmada soru temaları yok sayılır. Bütün stil paketleri ekranda önceden iner ve inmiş paket beklemeden uygulanır; yoksa her geçişte bir an Sorla görünüyordu.
+
 ## 2026-12-22 — Temalar ekranı, 4. PR: quiz'e tema seçme
 
 **Yapılanlar:** quiz ve yarışma ayarındaki tema listesi yerine seçili temanın küçük hâli, adı ve "Temayı değiştir" var; düğme aynı galeriyi pencerede açar. Tanıtım penceresinin birincil düğmesi "Quiz'de kullan": quiz ya da yarışma seçilir, tema hemen değişir. Açılmış oyunlar değişmez.

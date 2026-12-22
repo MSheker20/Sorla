@@ -833,6 +833,8 @@ export interface Question {
   image_layout: ImageLayout
   text_size: TextSize
   font: QuestionFont
+  /** Sorunun kendi teması; null ise quiz'in teması. */
+  theme_id: Uuid | null
   video_id: string | null
   video_start_sec: number | null
   video_end_sec: number | null

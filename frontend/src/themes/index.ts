@@ -41,23 +41,38 @@ export const BACKDROPS: Partial<Record<ThemeStyle, LazyExoticComponent<Component
   ),
 )
 
-/** İstenen stilin paketini indirir; hazır olana dek `stamp` döner. */
+const loaded = new Set<ThemeStyle>(['stamp'])
+
+async function loadStyle(style: ThemeStyle): Promise<void> {
+  try {
+    await PACKS[style]?.css()
+    loaded.add(style)
+  } catch {
+    // Paket inemezse `stamp` kalır; sonraki istek yeniden dener.
+  }
+}
+
+/** Bütün stil paketlerini (CSS + arka plan) önceden indirir: oyun ortasında tema değişince ekran arada `stamp`e düşmesin. */
+export function preloadStyles(): void {
+  for (const style of THEME_STYLES) {
+    void loadStyle(style)
+    PACKS[style]?.backdrop?.().catch(() => undefined)
+  }
+}
+
+/** İstenen stilin paketini indirir; hazır olana dek `stamp` döner (inmiş pakette beklemez). */
 export function useThemeStyle(style: unknown): ThemeStyle {
   const wanted = isThemeStyle(style) ? style : 'stamp'
-  const [ready, setReady] = useState<ThemeStyle>('stamp')
+  const [, rerender] = useState(0)
   useEffect(() => {
-    const pack = PACKS[wanted]
-    if (pack === undefined) return
+    if (loaded.has(wanted)) return
     let live = true
-    pack.css().then(
-      () => {
-        if (live) setReady(wanted)
-      },
-      () => undefined,
-    )
+    void loadStyle(wanted).then(() => {
+      if (live) rerender((n) => n + 1)
+    })
     return () => {
       live = false
     }
   }, [wanted])
-  return ready === wanted ? wanted : 'stamp'
+  return loaded.has(wanted) ? wanted : 'stamp'
 }

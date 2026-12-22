@@ -49,7 +49,7 @@ import { VideoFields } from './VideoFields'
 
 const AUTOSAVE_MS = 800
 
-type Panel = 'type' | 'time' | 'points' | 'media' | 'more'
+type Panel = 'type' | 'time' | 'points' | 'media' | 'theme' | 'more'
 
 /** Doğru işaretini açar/kapatır; birden çok doğru şık olabilir. */
 function toggleKey(keys: readonly string[], key: string): string[] {
@@ -73,6 +73,8 @@ interface QuestionEditorProps {
   onSaved: (saved: Question, created: boolean) => void
   /** Kaydedilmiş soruda ayarlar paneline eklenen eylemler (çoğalt/sil); `dirty` iken çoğaltma kapatılmalıdır. */
   actions?: (state: { dirty: boolean }) => ReactNode
+  /** Tema bölmesinin içeriği (kendi ucuyla yazılır); kaydedilmemiş soruda yoktur. */
+  themePanel?: ReactNode
   /** Editör bırakılırsa kaybolacak değişiklik var mı (geçersiz ya da kaydı başarısız); sayfa onay ister. */
   onUnsafeChange?: (unsafe: boolean) => void
 }
@@ -89,7 +91,7 @@ function signature(v: QuestionFormValues, locales: readonly string[]): string {
  * Otomatik kayıt: değişiklik 800 ms durunca ya da bileşen sökülünce (soru şeridi değişince) `PUT`;
  * geçersiz durum (zorunlu alan boş vb.) kaydedilmez ve uyarı gösterilir.
  */
-export function QuestionEditor({ quiz, question, afterId, number, total = 0, onSaved, actions, onUnsafeChange }: QuestionEditorProps): JSX.Element {
+export function QuestionEditor({ quiz, question, afterId, number, total = 0, onSaved, actions, themePanel, onUnsafeChange }: QuestionEditorProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const uid = useId()
   const qc = useQueryClient()
@@ -113,8 +115,9 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
   const running = useRef(false)
   const rerun = useRef(false)
   const runRef = useRef<() => Promise<void>>(() => Promise.resolve())
-  const themes = useQuery({ queryKey: studioKeys.themes(), queryFn: listThemes, retry: false, enabled: quiz.theme_id !== null })
-  const theme = themes.data?.find((th) => th.id === quiz.theme_id)
+  const themeId = question?.theme_id ?? quiz.theme_id
+  const themes = useQuery({ queryKey: studioKeys.themes(), queryFn: listThemes, retry: false, enabled: themeId !== null })
+  const theme = themes.data?.find((th) => th.id === themeId)
   const themeFont = theme === undefined ? null : fontCss(previewTheme(themeValues(theme)))
   // Metin alanları sorunun yazı tipiyle yazılır (RichField `--f-rich` okur).
   const fieldFont = questionFontFamily(values.font) ?? themeFont?.sans
@@ -236,6 +239,7 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
     ['time', t('question.chip_time', { n: values.timeLimit }), shown.time !== undefined],
     ['points', t('question.chip_points', { n: values.points }), shown.points !== undefined],
     ['media', `${t('question.chip_media')}${hasMedia ? ' ●' : ''}`, has('video')],
+    ['theme', `${t('form.theme')}${question !== undefined && question.theme_id !== null ? ' ●' : ''}`, false],
     ['more', t('question.chip_more'), has('explanation') || has('passage')],
   ]
   // Oylama puansızdır ve soru medyası almaz.
@@ -472,6 +476,7 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
                 />
               </div>
               )}
+              {panel === 'theme' && (themePanel ?? <p className={helpCls}>{t('question_theme.save_first')}</p>)}
               {panel === 'more' && (
                 <>
                   <div className="flex flex-col gap-2">
@@ -550,7 +555,7 @@ export function QuestionEditor({ quiz, question, afterId, number, total = 0, onS
           </div>
 
         {previewOpen && (
-          <QuestionLivePreview quiz={quiz} values={values} lang={lang} ordinal={number ?? total + 1} total={number === undefined ? total + 1 : total} />
+          <QuestionLivePreview quiz={quiz} themeId={themeId} values={values} lang={lang} ordinal={number ?? total + 1} total={number === undefined ? total + 1 : total} />
         )}
 
         <div className="flex flex-col gap-2">

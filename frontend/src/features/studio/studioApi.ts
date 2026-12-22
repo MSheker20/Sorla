@@ -224,6 +224,15 @@ export function reorderQuestions(quizId: string, questionIds: string[]): Promise
   })
 }
 
+/** Soruların temasını topluca yazar; null quiz'in temasına döner. */
+export function setQuestionThemes(quizId: string, questionIds: string[], themeId: string | null): Promise<Question[]> {
+  return apiRequest<Question[]>(`/quizzes/${enc(quizId)}/questions/theme`, {
+    method: 'PUT',
+    auth: 'admin',
+    body: { question_ids: questionIds, theme_id: themeId },
+  })
+}
+
 export function duplicateQuestion(id: string): Promise<Question> {
   return apiRequest<Question>(`/questions/${enc(id)}/duplicate`, { method: 'POST', auth: 'admin' })
 }

@@ -1,0 +1,124 @@
+package services
+
+import (
+	"testing"
+
+	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func (se *studioEnv) newTheme() uuid.UUID {
+	se.t.Helper()
+	th, err := se.studio.CreateTheme(se.ctx, testOwner, ThemeInput{Name: newThemeName(), Colors: okColors})
+	require.NoError(se.t, err)
+	return th.Theme.ID
+}
+
+func (se *studioEnv) questionThemes() []*uuid.UUID {
+	se.t.Helper()
+	vs, err := se.studio.ListQuestions(se.ctx, se.quiz)
+	require.NoError(se.t, err)
+	out := make([]*uuid.UUID, len(vs))
+	for i, v := range vs {
+		out[i] = v.Question.ThemeID
+	}
+	return out
+}
+
+func TestSetQuestionThemes(t *testing.T) {
+	se := newStudioEnv(t, 3, 0)
+	th := se.newTheme()
+	ids := []uuid.UUID{se.qs[1].Question.ID, se.qs[2].Question.ID}
+	_, err := se.studio.SetQuestionThemes(se.ctx, se.quiz, ids, &th)
+	require.NoError(t, err)
+	assert.Equal(t, []*uuid.UUID{nil, &th, &th}, se.questionThemes())
+
+	// Otomatik kayıt (PUT) temaya dokunmaz; çoğaltma ve taşıma temayı götürür.
+	_, err = se.studio.UpdateQuestion(se.ctx, ids[0], mcq("Yeni", 0, 3))
+	require.NoError(t, err)
+	_, err = se.studio.DuplicateQuestion(se.ctx, ids[0])
+	require.NoError(t, err)
+	assert.Equal(t, []*uuid.UUID{nil, &th, &th, &th}, se.questionThemes())
+
+	// Aynı quiz kaç sorusunda kullanırsa kullansın bir kullanım sayılır ve silmeyi engeller.
+	got, err := se.studio.GetTheme(se.ctx, th)
+	require.NoError(t, err)
+	assert.Equal(t, 1, got.UsageCount)
+	var inUse *ThemeInUseError
+	require.ErrorAs(t, se.studio.DeleteTheme(se.ctx, th), &inUse)
+
+	// Reddedilen istek hiçbir şeyi değiştirmez: yabancı soru, bilinmeyen/başkasının teması, boş ve yinelenen liste.
+	other := newStudioEnv(t, 1, 0)
+	stranger := models.User{Email: "qt-" + randHex(6) + "@x.test", Name: "x", PasswordHash: "x", TokenVersion: 1}
+	require.NoError(t, testStore.DB().Create(&stranger).Error)
+	foreign, err := se.studio.CreateTheme(se.ctx, stranger.ID, ThemeInput{Name: newThemeName(), Colors: okColors})
+	require.NoError(t, err)
+	missing := uuid.New()
+	for name, c := range map[string]struct {
+		ids   []uuid.UUID
+		theme *uuid.UUID
+	}{
+		"başka quiz":       {[]uuid.UUID{ids[0], other.qs[0].Question.ID}, nil},
+		"bilinmeyen tema":  {ids, &missing},
+		"başkasının tema":  {ids, &foreign.Theme.ID},
+		"boş liste":        {nil, nil},
+		"yinelenen kimlik": {[]uuid.UUID{ids[0], ids[0]}, nil},
+	} {
+		_, err := se.studio.SetQuestionThemes(se.ctx, se.quiz, c.ids, c.theme)
+		require.ErrorIs(t, err, ErrValidation, name)
+	}
+	assert.Equal(t, []*uuid.UUID{nil, &th, &th, &th}, se.questionThemes())
+
+	_, err = se.studio.SetQuestionThemes(se.ctx, se.quiz, ids, nil)
+	require.NoError(t, err)
+	assert.Equal(t, []*uuid.UUID{nil, nil, &th, nil}, se.questionThemes())
+}
+
+func TestQuestionThemesCopiedToQuickGameOnly(t *testing.T) {
+	se := newStudioEnv(t, 2, 2)
+	th := se.newTheme()
+	_, err := se.studio.SetQuestionThemes(se.ctx, se.quiz, []uuid.UUID{se.qs[1].Question.ID}, &th)
+	require.NoError(t, err)
+	copied := func(game uuid.UUID) []*uuid.UUID {
+		var gqs []models.GameQuestion
+		require.NoError(t, testStore.DB().Where("game_id = ?", game).Order("position").Find(&gqs).Error)
+		require.Len(t, gqs, 2)
+		return []*uuid.UUID{gqs[0].ThemeID, gqs[1].ThemeID}
+	}
+	quick := se.quick().Game.ID
+	assert.Equal(t, []*uuid.UUID{nil, &th}, copied(quick))
+	assert.Equal(t, []*uuid.UUID{nil, nil}, copied(se.open(OpenGameInput{}).Game.ID), "yarışmada soru temaları yok sayılır")
+
+	// Tema düzenlenince onu yalnız bir sorusunda kullanan açık oyun da haber alır.
+	name := newThemeName()
+	_, err = se.studio.PatchTheme(se.ctx, th, ThemePatch{Name: &name})
+	require.NoError(t, err)
+	assert.Equal(t, []uuid.UUID{quick}, se.rev.snapshot(&se.rev.content))
+}
+
+func TestQuestionThemeInStates(t *testing.T) {
+	th := models.Theme{Name: "t-" + randHex(8), Colors: models.JSON(`{"bg":"#000"}`), FontFamily: "system"}
+	require.NoError(t, testStore.DB().Create(&th).Error)
+	for status := range statusPaths {
+		e := newEnv(t, envOpts{slides: true})
+		require.NoError(t, e.db.Model(&models.GameQuestion{}).Where("game_id = ?", e.game.ID).Update("theme_id", th.ID).Error)
+		// Baş slaytı ilk sorudan önce gösterilmiş say: yollar doğrudan soruyla başlar.
+		require.NoError(t, e.db.Delete(&models.GameSlide{}, "id = ?", e.slides[0].ID).Error)
+		e.driveTo(status)
+		for _, aud := range []Audience{AudienceDisplay, AudiencePlay} {
+			v, err := e.g.PublicState(e.ctx, PublicViewRequest{SessionID: e.sid, Audience: aud, TeamID: e.teams[0].ID, Locale: "tr"})
+			require.NoError(t, err)
+			switch status {
+			case models.StatusLobby, models.StatusStageResults, models.StatusFinished, models.StatusAborted:
+				assert.Nil(t, v.ThemeID, status)
+			default:
+				require.NotNil(t, v.ThemeID, status)
+				d, err := e.g.Directory(e.ctx, e.game.ID, uuid.Nil, false, v.ThemeID)
+				require.NoError(t, err)
+				require.NotNil(t, d.Theme, status)
+			}
+		}
+	}
+}

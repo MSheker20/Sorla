@@ -6,7 +6,7 @@ import { ApiError } from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
 import type { MediaAsset, Question } from '@/api/types'
 
-import { ME, QUIZ_ID, makeMedia, makeQuestion, makeQuiz, mockApi, renderStudio, type Call } from './studioTestUtils'
+import { ME, QUIZ_ID, makeMedia, makeQuestion, makeQuiz, makeTheme, mockApi, renderStudio, type Call } from './studioTestUtils'
 
 vi.mock('@/api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/client')>()
@@ -283,5 +283,77 @@ describe('quiz editörü', () => {
       expect(calls.some((c) => c.method === 'DELETE')).toBe(true)
     })
     expect(field).toHaveValue('Başkent?')
+  })
+
+  it('soru teması: seçim hemen yazılır, aralığa uygulanır, şeritte görünür ve quiz temasına döner', async () => {
+    const themes = [makeTheme('s-uzay', 'Sorla Uzay', { system: true, style: 'space' })]
+    const calls = setup({
+      'GET /themes': () => themes,
+      [`PUT /quizzes/${QUIZ_ID}/questions/theme`]: (c) => {
+        const { question_ids, theme_id } = c.body as { question_ids: string[]; theme_id: string | null }
+        questions = questions.map((q) => (question_ids.includes(q.id) ? { ...q, theme_id } : q))
+        return questions
+      },
+    })
+    const bodies = (): unknown[] => calls.filter((c) => c.path.endsWith('/questions/theme')).map((c) => c.body)
+    const user = userEvent.setup()
+    renderStudio(URL)
+    await user.click(await screen.findByRole('button', { name: /^02\s*Nehir\?/ }))
+    await user.click(screen.getByRole('button', { name: 'Tema' }))
+    const field = screen.getByRole('group', { name: 'Bu sorunun teması' })
+    expect(within(field).queryByRole('button', { name: 'Quiz’in temasına dön' })).toBeNull()
+    await waitFor(() => {
+      expect(within(field).getByRole('button', { name: 'Temayı değiştir' })).toBeEnabled()
+    })
+    await user.click(within(field).getByRole('button', { name: 'Temayı değiştir' }))
+    await user.click(await screen.findByRole('button', { name: /^Uzay/ }))
+    await waitFor(() => {
+      expect(bodies()).toEqual([{ question_ids: ['q2'], theme_id: 's-uzay' }])
+    })
+    expect(await screen.findByRole('button', { name: 'Tema ●' })).toBeInTheDocument()
+    expect(await within(strip()).findAllByText('Uzay')).toHaveLength(1)
+
+    // Aralık bu sorudan sona kadar gelir; geçersiz aralık uygulanamaz.
+    const from = screen.getByLabelText('İlk soru')
+    expect(from).toHaveValue('2')
+    expect(screen.getByLabelText('Son soru')).toHaveValue('3')
+    await user.clear(from)
+    await user.type(from, '4')
+    expect(screen.getByRole('button', { name: 'Uygula' })).toBeDisabled()
+    await user.clear(from)
+    await user.type(from, '1')
+    await user.click(screen.getByRole('button', { name: 'Uygula' }))
+    await waitFor(() => {
+      expect(bodies()[1]).toEqual({ question_ids: ['q1', 'q2', 'q3'], theme_id: 's-uzay' })
+    })
+    expect(await within(strip()).findAllByText('Uzay')).toHaveLength(3)
+
+    await user.click(screen.getByRole('button', { name: 'Quiz’in temasına dön' }))
+    await waitFor(() => {
+      expect(bodies()[2]).toEqual({ question_ids: ['q2'], theme_id: null })
+    })
+    await waitFor(() => {
+      expect(within(strip()).getAllByText('Uzay')).toHaveLength(2)
+    })
+  })
+
+  it('soru teması: Kâğıt da kayıtlı tema olarak yazılır (null quiz teması demektir)', async () => {
+    const calls = setup({
+      'GET /themes': () => [],
+      'POST /themes': () => makeTheme('t-kagit', 'Sorla Kâğıt'),
+      [`PUT /quizzes/${QUIZ_ID}/questions/theme`]: () => questions,
+    })
+    const user = userEvent.setup()
+    renderStudio(URL)
+    await user.click(await screen.findByRole('button', { name: 'Tema' }))
+    const change = screen.getByRole('button', { name: 'Temayı değiştir' })
+    await waitFor(() => {
+      expect(change).toBeEnabled()
+    })
+    await user.click(change)
+    await user.click(await screen.findByRole('button', { name: /^Sorla/ }))
+    await waitFor(() => {
+      expect(calls.find((c) => c.path.endsWith('/questions/theme'))?.body).toEqual({ question_ids: ['q1'], theme_id: 't-kagit' })
+    })
   })
 })

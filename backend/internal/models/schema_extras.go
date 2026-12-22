@@ -273,6 +273,7 @@ func schemaExtras() []string {
 		fk("questions", "quiz_id", "quizzes", "CASCADE"),
 		fk("questions", "audio_asset_id", "media_assets", "RESTRICT"),
 		fk("questions", "image_asset_id", "media_assets", "RESTRICT"),
+		fk("questions", "theme_id", "themes", "SET NULL"),
 		`CREATE UNIQUE INDEX IF NOT EXISTS questions_quiz_position_key ON questions (quiz_id, position)`,
 		// Tip listesi genişledi: eski geliştirme şemasındaki kısıt yeniden kurulur (üretimde 0016).
 		`DO $$ BEGIN
@@ -314,6 +315,7 @@ END $$`,
 		fk("game_questions", "source_question_id", "questions", "SET NULL"),
 		fk("game_questions", "audio_asset_id", "media_assets", "RESTRICT"),
 		fk("game_questions", "image_asset_id", "media_assets", "RESTRICT"),
+		fk("game_questions", "theme_id", "themes", "SET NULL"),
 		`CREATE UNIQUE INDEX IF NOT EXISTS game_questions_stage_position_key ON game_questions (stage_id, position)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS game_questions_pool_position_key ON game_questions (game_id, position) WHERE stage_id IS NULL`,
 		// Tip listesi genişledi: eski geliştirme şemasındaki kısıt yeniden kurulur (üretimde 0016).

@@ -145,6 +145,8 @@ type PublicView struct {
 	// PlayerMayAnswer play: answering + oyuncular açık + mod player'a izinli + grubun geçerli cevabı yok.
 	// Grubun etapta aktif olması ayrıca (rehberden) kontrol edilir; kesin karar cevap POST'undadır (PC §8.10).
 	PlayerMayAnswer bool `json:"-"`
+	// ThemeID geçerli sorunun kendi teması; nil ise oyunun teması (lobi, etap sonucu ve finalde hep nil).
+	ThemeID *uuid.UUID `json:"-"`
 	// Slide yalnız display'de ve slide_shown iken dolar (play ara slayt içeriği almaz).
 	Slide     *SlideView `json:"slide,omitempty"`
 	Standings []Standing `json:"standings"`
@@ -289,12 +291,19 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 	}
 
 	var sq *models.SessionQuestion
+	var q *models.GameQuestion // soru ekrandayken ve ardından gelen puan tablosu/ara slaytta dolu
 	if s.CurrentSQID != nil {
 		sq, err = r.FindSQ(*s.CurrentSQID)
 		if err != nil {
 			return nil, mapRepoErr(err)
 		}
 		v.Ordinal = sq.Ordinal
+		if contains(questionStates, s.Status) || s.Status == models.StatusScoreboard || s.Status == models.StatusSlideShown {
+			if q, err = r.FindGameQuestion(sq.GameQuestionID); err != nil {
+				return nil, mapRepoErr(err)
+			}
+			v.ThemeID = q.ThemeID
+		}
 	}
 	tiebreakSQ := sq != nil && sq.TiebreakTeamIDs != nil && contains(questionStates, s.Status)
 	if tiebreakSQ || (s.Status == models.StatusStageResults && res.Tie != nil) {
@@ -404,10 +413,6 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		}
 	}
 
-	q, err := r.FindGameQuestion(sq.GameQuestionID)
-	if err != nil {
-		return nil, mapRepoErr(err)
-	}
 	opts, err := r.ListGameOptions(q.ID)
 	if err != nil {
 		return nil, err

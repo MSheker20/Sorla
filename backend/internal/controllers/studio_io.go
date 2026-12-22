@@ -287,7 +287,7 @@ func (s *studioController) summary(c *gin.Context) {
 		return
 	}
 	// Ad ve tema sonuç kartı içindir (PC §8.12).
-	dir, err := s.d.Game.Directory(c.Request.Context(), id, uuid.Nil, false)
+	dir, err := s.d.Game.Directory(c.Request.Context(), id, uuid.Nil, false, nil)
 	if err != nil {
 		Fail(c, err)
 		return

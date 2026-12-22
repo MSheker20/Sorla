@@ -529,6 +529,46 @@ func (s *Studio) ReorderQuestions(ctx context.Context, quizID uuid.UUID, ids []u
 	return out, nil
 }
 
+// SetQuestionThemes verilen soruların temasını topluca değiştirir; themeID nil ise quiz'in temasına döner.
+// Tema soru gövdesinde (PUT /questions/:id) yoktur: otomatik kayıt toplu seçimi ezemez.
+func (s *Studio) SetQuestionThemes(ctx context.Context, quizID uuid.UUID, ids []uuid.UUID, themeID *uuid.UUID) ([]QuestionView, error) {
+	if len(ids) == 0 || len(ids) > maxQuestionsPerQuiz || hasDuplicate(ids) {
+		return nil, ErrValidation
+	}
+	var out []QuestionView
+	err := s.store.InTx(ctx, func(r *repository.Repo) error {
+		quiz, err := r.LockQuiz(quizID)
+		if err != nil {
+			return mapRepoErr(err)
+		}
+		if themeID != nil {
+			if err := themeMustExist(r, quiz.OwnerID, *themeID); err != nil {
+				return err
+			}
+		}
+		now := s.clock.Now()
+		n, err := r.SetQuestionThemes(quizID, ids, themeID, now)
+		if repository.IsForeignKeyViolation(err) {
+			return ErrValidation // tema bu sırada silindi
+		}
+		if err != nil {
+			return fmt.Errorf("set question themes: %w", err)
+		}
+		if n != int64(len(ids)) {
+			return ErrValidation // başka quiz'in ya da silinmiş soru
+		}
+		if err := r.TouchQuiz(quizID, now); err != nil {
+			return err
+		}
+		out, err = listQuestionViews(r, quizID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // DuplicateQuestion soruyu yeni kimliklerle aslının hemen arkasına kopyalar.
 func (s *Studio) DuplicateQuestion(ctx context.Context, id uuid.UUID) (*QuestionView, error) {
 	var out *QuestionView

@@ -18,6 +18,8 @@ const noop = (): void => undefined
 
 interface Props {
   quiz: Quiz
+  /** Sorunun etkin teması (kendi teması ya da quiz'inki). */
+  themeId: string | null
   values: QuestionFormValues
   lang: string
   ordinal: number
@@ -25,7 +27,7 @@ interface Props {
 }
 
 /** Kaydedilmemiş form değerlerini gerçek display sahnesiyle (QuestionStage) 1920×1080'de çizip kaba sığdırır. */
-function Stage({ quiz, values, lang, ordinal, total, revealed }: Props & { revealed: boolean }): JSX.Element {
+function Stage({ quiz, themeId, values, lang, ordinal, total, revealed }: Props & { revealed: boolean }): JSX.Element {
   const { t } = useTranslation('studio')
   // FitToHeight en küçük ölçekte bile sığdıramazsa `data-clipped` yazar: projeksiyonda içerik kesilir.
   const [clipped, setClipped] = useState(false)
@@ -37,7 +39,7 @@ function Stage({ quiz, values, lang, ordinal, total, revealed }: Props & { revea
     const asset = id === null ? undefined : media.data?.pages.flatMap((p) => p.items).find((a) => a.id === id)
     return asset === undefined ? null : safeAssetUrl(asset.url)
   }
-  const studioTheme = themes.data?.find((th) => th.id === quiz.theme_id)
+  const studioTheme = themes.data?.find((th) => th.id === themeId)
   const theme = useMemo(() => (studioTheme === undefined ? undefined : previewTheme(themeValues(studioTheme))), [studioTheme])
   const state = previewState({ values, lang, defaultLocale: quiz.default_locale, ordinal, total, imageUrl: mediaUrl(values.imageAssetId), mediaUrl, revealed, theme })
 

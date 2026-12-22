@@ -312,6 +312,21 @@
     "meta_numeric": "Tahmin",
     "meta_versus": "O mu bu mu · {{n}} giriş"
   },
+  "question_theme": {
+    "label": "Bu sorunun teması",
+    "inherited": "Bu soru quiz’in temasını kullanıyor. Seçilen tema hemen kaydedilir; açılmış oyunlar değişmez.",
+    "own": "Soru ekrana gelince bu temaya geçilir. Yarışmada soru temaları kullanılmaz, yarışmanın teması geçerlidir.",
+    "reset": "Quiz’in temasına dön",
+    "range": "Aynı temayı şu sorulara da uygula",
+    "from": "İlk soru",
+    "to": "Son soru",
+    "apply": "Uygula",
+    "range_help": "Aralıktaki soruların önceki tema seçimi değişir.",
+    "range_error": "1 ile {{total}} arasında bir aralık yazın.",
+    "applied_one": "Tema {{count}} soruya uygulandı.",
+    "applied_other": "Tema {{count}} soruya uygulandı.",
+    "save_first": "Tema seçmek için önce soruyu tamamlayın; soru kaydedilince seçim açılır."
+  },
   "versus": {
     "time_limit": "Eşleşme başına oy süresi (sn)",
     "entries": "Girişler",

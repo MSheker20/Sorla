@@ -65,6 +65,7 @@ func registerStudio(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.HandlerF
 	add(http.MethodGet, "/quizzes/:id/questions", s.listQuestions)
 	add(http.MethodPost, "/quizzes/:id/questions", s.createQuestion)
 	add(http.MethodPut, "/quizzes/:id/questions/order", s.reorderQuestions)
+	add(http.MethodPut, "/quizzes/:id/questions/theme", s.setQuestionThemes)
 	add(http.MethodGet, "/questions/:id", s.getQuestion)
 	add(http.MethodPut, "/questions/:id", s.updateQuestion)
 	add(http.MethodDelete, "/questions/:id", s.deleteQuestion)
@@ -645,6 +646,27 @@ func (s *studioController) reorderQuestions(c *gin.Context) {
 		return
 	}
 	vs, err := s.d.Studio.ReorderQuestions(c.Request.Context(), id, body.QuestionIDs)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, toQuestionDTOs(vs))
+}
+
+// setQuestionThemes verilen soruların temasını değiştirir; theme_id null quiz'in temasına döner.
+func (s *studioController) setQuestionThemes(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	var body struct {
+		QuestionIDs []uuid.UUID `json:"question_ids"`
+		ThemeID     *uuid.UUID  `json:"theme_id"`
+	}
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	vs, err := s.d.Studio.SetQuestionThemes(c.Request.Context(), id, body.QuestionIDs, body.ThemeID)
 	if err != nil {
 		Fail(c, err)
 		return

@@ -73,7 +73,8 @@ func (d *Directory) MediaIDs(includeSounds bool) []uuid.UUID {
 
 // Directory oyunun rehberini üretir. stageID uuid.Nil ise (oturum yok) grup listesi boştur.
 // devices false ise bağlı cihaz sayıları sorgulanmaz (ConnectedDevices 0 kalır; play kullanmaz).
-func (g *Game) Directory(ctx context.Context, gameID, stageID uuid.UUID, devices bool) (*Directory, error) {
+// themeID geçerli sorunun kendi temasıdır (PublicView.ThemeID); nil ise oyunun teması verilir.
+func (g *Game) Directory(ctx context.Context, gameID, stageID uuid.UUID, devices bool, themeID *uuid.UUID) (*Directory, error) {
 	r := g.store.Repo(ctx)
 	comp, err := r.FindGame(gameID)
 	if err != nil {
@@ -116,8 +117,11 @@ func (g *Game) Directory(ctx context.Context, gameID, stageID uuid.UUID, devices
 		d.Teams = append(d.Teams, TeamInfo{ID: t.ID, Number: int(st.Position) + 1, Name: t.Name, Color: t.Color,
 			Shape: t.Shape, Fill: t.Fill, LogoAssetID: t.LogoAssetID, Status: st.Status, ConnectedDevices: counts[t.ID]})
 	}
-	if comp.ThemeID != nil {
-		th, err := r.FindTheme(*comp.ThemeID)
+	if themeID == nil {
+		themeID = comp.ThemeID
+	}
+	if themeID != nil {
+		th, err := r.FindTheme(*themeID)
 		if err != nil && !errors.Is(err, repository.ErrNotFound) {
 			return nil, err
 		}

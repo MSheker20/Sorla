@@ -37,17 +37,17 @@ func TestDirectoryThemeAndMedia(t *testing.T) {
 	e.create(&models.PlayerDevice{TeamID: e.teams[0].ID, GameID: e.game.ID, TokenHash: randHex(64), LastSeenAt: t0})
 
 	// Oturum yokken (stageID nil) grup listesi boş.
-	d, err := e.g.Directory(e.ctx, e.game.ID, uuid.Nil, true)
+	d, err := e.g.Directory(e.ctx, e.game.ID, uuid.Nil, true, nil)
 	require.NoError(t, err)
 	assert.Empty(t, d.Teams)
 	assert.Equal(t, []string{"tr", "en"}, d.ContentLocales)
 	require.NotNil(t, d.Theme)
 	assert.Equal(t, logo, d.Theme.Assets["logo"])
 
-	d, err = e.g.Directory(e.ctx, e.game.ID, e.stages[0].ID, false)
+	d, err = e.g.Directory(e.ctx, e.game.ID, e.stages[0].ID, false, nil)
 	require.NoError(t, err)
 	assert.Equal(t, 0, d.Teams[0].ConnectedDevices, "devices=false cihaz saymaz")
-	d, err = e.g.Directory(e.ctx, e.game.ID, e.stages[0].ID, true)
+	d, err = e.g.Directory(e.ctx, e.game.ID, e.stages[0].ID, true, nil)
 	require.NoError(t, err)
 	require.Len(t, d.Teams, 3)
 	assert.Equal(t, 1, d.Teams[0].Number)
@@ -65,11 +65,11 @@ func TestDirectoryThemeAndMedia(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, empty)
 
-	_, err = e.g.Directory(e.ctx, uuid.New(), uuid.Nil, false)
+	_, err = e.g.Directory(e.ctx, uuid.New(), uuid.Nil, false, nil)
 	assert.ErrorIs(t, err, ErrNotFound)
 	// Temasız yarışma: rehber temasız döner (FK, silinen temada theme_id'yi NULL yapar).
 	require.NoError(t, e.db.Model(&models.Game{}).Where("id = ?", e.game.ID).Update("theme_id", nil).Error)
-	d, err = e.g.Directory(e.ctx, e.game.ID, uuid.Nil, false)
+	d, err = e.g.Directory(e.ctx, e.game.ID, uuid.Nil, false, nil)
 	require.NoError(t, err)
 	assert.Nil(t, d.Theme)
 
