@@ -408,6 +408,14 @@
     --c-nav: light-dark(#e6e6e3, #2c2c2c);
     --c-nav-edge: light-dark(#d3d3cf, #3a3a3a);
     --c-nav-fade: light-dark(#5b6067, #a3a3a3);
+    /* Kart ışığı: temaların ana rengi sarı olunca çamurlaşır, bu yüzden stil başına ayrı ton. */
+    --tint-stamp: #ff6a2b;
+    --tint-space: #5b86ff;
+    --tint-chalk: #3fae74;
+    --tint-arcade: #ff4fa0;
+    --tint-cyberpunk: #17c3d2;
+    --tint-studio: #ff8a4c;
+    --tint-minimal: #8b9db3;
     --tint-mix: 15%;
     --bw-1: 1px;
     --bw-2: 1px;

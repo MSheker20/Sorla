@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useLocation } from 'react-router'
 
 import { isApiError } from '@/api/client'
 import type { Question, Quiz, QuizSlide, StudioTheme } from '@/api/types'
@@ -73,6 +74,14 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
   const openMenu = useContextMenu()
   const query = useQuery({ queryKey: studioKeys.questions(quiz.id), queryFn: () => listQuestions(quiz.id), retry: false })
   const [sel, setSel] = useState<Selection | null>(null)
+  // "Soruya git" bağlantısı soruyu gezinme durumunda taşır; her gezinme bir kez uygulanır.
+  const location = useLocation()
+  const asked = (location.state as { question?: string } | null)?.question
+  const [handled, setHandled] = useState('')
+  if (asked !== undefined && handled !== location.key) {
+    setHandled(location.key)
+    setSel({ key: asked, id: asked })
+  }
   const [importing, setImporting] = useState(false)
   const [announce, setAnnounce] = useState('')
   // Sürüklenen soru ve bırakılınca oluşacak sıranın önizlemesi; kayıt bitene kadar ekranda kalır.

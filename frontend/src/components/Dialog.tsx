@@ -7,13 +7,15 @@ interface DialogProps {
   onClose: () => void
   children: ReactNode
   className?: string
+  /** Görünen başlığın yerine geçen, kenardan kenara üst bölüm; `title` erişilebilir ad olarak kalır. */
+  hero?: ReactNode
 }
 
 /**
  * Ortak kipli diyalog: odak diyaloğa girer ve içinde döner (Tab tuzağı), Esc kapatır,
  * kapanınca odak açan öğeye döner (CODING_RULES 7.7). `data-autofocus` taşıyan öğe varsa odak ona gider.
  */
-export function Dialog({ title, onClose, children, className = 'max-w-lg' }: DialogProps): JSX.Element {
+export function Dialog({ title, onClose, children, className = 'max-w-lg', hero }: DialogProps): JSX.Element {
   const uid = useId()
   const ref = useRef<HTMLDivElement>(null)
 
@@ -61,14 +63,16 @@ export function Dialog({ title, onClose, children, className = 'max-w-lg' }: Dia
         ref={ref}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={`${uid}-h`}
+        {...(hero === undefined ? { 'aria-labelledby': `${uid}-h` } : { 'aria-label': title })}
         tabIndex={-1}
-        className={`flex max-h-full w-full flex-col gap-4 overflow-y-auto rounded-2 border-(length:--bw-2) border-edge bg-paper p-6 text-ink shadow-(--shadow-stamp) focus:outline-none ${className}`}
+        className={`flex max-h-full w-full flex-col gap-4 overflow-y-auto rounded-2 border-(length:--bw-2) border-edge bg-paper text-ink shadow-(--shadow-stamp) focus:outline-none ${hero === undefined ? 'p-6' : ''} ${className}`}
         onKeyDown={onKeyDown}
       >
-        <h2 id={`${uid}-h`} className="text-xl font-extrabold">
-          {title}
-        </h2>
+        {hero ?? (
+          <h2 id={`${uid}-h`} className="text-xl font-extrabold">
+            {title}
+          </h2>
+        )}
         {children}
       </div>
     </div>

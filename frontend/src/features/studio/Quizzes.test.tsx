@@ -34,16 +34,31 @@ describe('quiz kütüphanesi', () => {
     const user = userEvent.setup()
     renderStudio('/studio/quizzes')
     const card = (await screen.findByRole('link', { name: 'Tarih' })).closest('li') as HTMLElement
-    expect(within(card).getByText('1 soru')).toBeInTheDocument()
+    expect(within(card).getByText('1 soru · Hiç oynanmadı')).toBeInTheDocument()
     expect(within(card).getByText('Açık oyun')).toBeInTheDocument()
     expect(within(card).getByRole('button', { name: 'Devam: Tarih' })).toBeInTheDocument()
-    expect(within(card).getByText('Hiç oynanmadı')).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Quiz ara'), 'fen')
     await waitFor(() => {
       expect(screen.queryByRole('link', { name: 'Tarih' })).not.toBeInTheDocument()
     })
     expect(calls.some((c) => (c.query as { q?: string } | undefined)?.q === 'fen')).toBe(true)
+  })
+
+  it('açık oyun şeridi oyuna döndürür; eksik soru sayısı ve ⋯ menüsü kartta görünür', async () => {
+    const open = makeListItem('q1', 'Tarih', { open_game_id: 'g1' })
+    mockApi({
+      'GET /me': () => ME,
+      'GET /quizzes': () => ({ ...page(open, makeListItem('q2', 'Fen 7', { incomplete_count: 2 })), resume: { quiz: open, question: 3, team_count: 14 } }),
+    })
+    const user = userEvent.setup()
+    renderStudio('/studio/quizzes')
+    const strip = await screen.findByRole('region', { name: 'Kaldığın yerden devam et' })
+    expect(within(strip).getByText('3. soruda kaldı, 14 grup')).toBeInTheDocument()
+    expect(within(strip).getByRole('button', { name: 'Oyuna dön: Tarih' })).toBeInTheDocument()
+    expect(screen.getByText('2 soru eksik')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Fen 7 için diğer eylemler' }))
+    expect(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Geçmiş oyunlar' })).toBeInTheDocument()
   })
 
   it('boş kütüphane tek eylemli boş durum gösterir', async () => {
@@ -106,6 +121,21 @@ describe('Oyna diyaloğu', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Oyunu başlat' })
     expect(await within(dialog).findByText('Quiz’de hiç soru yok.')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Başlat' })).toBeDisabled()
+  })
+
+  it('eksik soru varsa numarasını söyler ve "Soruya git" o soruyu açar', async () => {
+    base({
+      [`GET /quizzes/${QUIZ_ID}/questions`]: () => [makeQuestion('q1', 'Birinci'), makeQuestion('q2', 'İkinci')],
+      [`GET /quizzes/${QUIZ_ID}/readiness`]: () => ({ ready: false, problems: [{ code: 'missing_default_text', ref_type: 'question', ref_id: 'q2' }], warnings: [] }),
+    })
+    const user = userEvent.setup()
+    renderStudio(`/studio/quizzes/${QUIZ_ID}`)
+    await user.click(await screen.findByRole('button', { name: 'Oyna' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Oyunu başlat' })
+    expect(await within(dialog).findByText('2. soru eksik')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('link', { name: 'Soruya git' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await screen.findByDisplayValue('İkinci')).toBeInTheDocument()
   })
 
   it('409 game_open: hata gösterilir ve "Açık oyuna git" host oturumu açar', async () => {

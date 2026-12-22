@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
 import { isApiError } from '@/api/client'
+import { Icon } from '@/components/Icon'
 
 import { errorText } from './errorText'
 import { restoreQuiz } from './studioApi'
@@ -37,13 +38,14 @@ export function RestoreButton(): JSX.Element {
     <div className="flex flex-col gap-2">
       <button
         type="button"
-        className={btnSecondary}
+        className={`${btnSecondary} max-sm:size-11 max-sm:px-0`}
         disabled={restore.isPending}
         onClick={() => {
           inputRef.current?.click()
         }}
       >
-        {restore.isPending ? t('restore.busy') : t('restore.open')}
+        <Icon name="upload" className="size-4.5" />
+        <span className="max-sm:sr-only">{restore.isPending ? t('restore.busy') : t('restore.open')}</span>
       </button>
       <input
         ref={inputRef}

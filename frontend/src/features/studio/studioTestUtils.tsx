@@ -66,7 +66,7 @@ export function makeQuiz(over: Partial<Quiz> = {}): Quiz {
 }
 
 export function makeListItem(id: string, title: string, over: Partial<QuizListItem> = {}): QuizListItem {
-  return { id, title: { tr: title }, cover_url: null, question_count: 3, last_played_at: null, open_game_id: null, updated_at: '2026-11-30T10:00:00Z', ...over }
+  return { id, title: { tr: title }, cover_url: null, theme_id: null, theme_count: 1, question_count: 3, incomplete_count: 0, first_question: null, last_played_at: null, open_game_id: null, updated_at: '2026-11-30T10:00:00Z', ...over }
 }
 
 export function renderStudio(path: string): { router: ReturnType<typeof createMemoryRouter>; qc: QueryClient } {

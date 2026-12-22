@@ -106,9 +106,12 @@ func (s *studioController) listQuizzes(c *gin.Context) {
 	}
 	var covers []uuid.UUID
 	for _, r := range page.Items {
-		if r.CoverMediaID != nil {
-			covers = append(covers, *r.CoverMediaID)
+		if r.CoverAssetID != nil {
+			covers = append(covers, *r.CoverAssetID)
 		}
+	}
+	if page.Resume != nil && page.Resume.Card.CoverAssetID != nil {
+		covers = append(covers, *page.Resume.Card.CoverAssetID)
 	}
 	media := map[uuid.UUID]string{}
 	if s.d.Game != nil && len(covers) > 0 {
@@ -121,7 +124,15 @@ func (s *studioController) listQuizzes(c *gin.Context) {
 	if page.NextCursor != "" {
 		next = page.NextCursor
 	}
-	Respond(c, http.StatusOK, gin.H{"items": toQuizListDTO(page.Items, media), "next_cursor": next})
+	items := make([]quizListItemDTO, len(page.Items))
+	for i, card := range page.Items {
+		items[i] = toQuizListItemDTO(card, media)
+	}
+	var resume any
+	if r := page.Resume; r != nil {
+		resume = gin.H{"quiz": toQuizListItemDTO(r.Card, media), "question": r.Game.Question, "team_count": r.Game.TeamCount}
+	}
+	Respond(c, http.StatusOK, gin.H{"items": items, "next_cursor": next, "resume": resume})
 }
 
 func (s *studioController) createQuiz(c *gin.Context) {

@@ -131,7 +131,7 @@ Genel kurallar:
 | `answer_mode` | VARCHAR(8) | NOT NULL DEFAULT `players`; CHECK ∈ (`players`,`host`,`both`); oyunun varsayılan cevap modu |
 | `players_enabled` | BOOLEAN | NOT NULL DEFAULT true; oyunun varsayılan oyuncu girişi (§4.6) |
 | `theme_id` | UUID | NULL; FK → `themes.id` ON DELETE SET NULL; NULL ise varsayılan Sorla teması (DESIGN.md) |
-| `cover_asset_id` | UUID | NULL; FK → `media_assets.id` ON DELETE RESTRICT; tür `image`; quiz kartının kapak görseli (yoksa kart ilk sorunun görselini, o da yoksa tema rengini kullanır) |
+| `cover_asset_id` | UUID | NULL; FK → `media_assets.id` ON DELETE RESTRICT; tür `image`; quiz kartının kapak görseli (yoksa kart ilk soruyu quiz temasıyla çizer) |
 | `created_at`, `updated_at` | | |
 
 - Quiz başına en fazla 200 soru (409 `question_limit`).
@@ -1137,7 +1137,7 @@ Tek yönetici hesabı vardır (§3.2); yönetici ekleme, listeleme ve silme uçl
 
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
-| GET | `/quizzes` | admin | `?q=&limit=&cursor=` (updated_at ↓, id ↓; `q` başlıkta büyük/küçük harf duyarsız arar) → `{items: [{id, title, cover_url, question_count, last_played_at, open_game_id, updated_at}], next_cursor}` | — |
+| GET | `/quizzes` | admin | `?q=&limit=&cursor=` (updated_at ↓, id ↓; `q` başlıkta büyük/küçük harf duyarsız arar) → `{items: [{id, title, cover_url, theme_id, theme_count, question_count, incomplete_count, first_question: {theme_id, text, options}, last_played_at, open_game_id, updated_at}], next_cursor, resume}`. `first_question` kapak çizimi içindir, doğru şık taşımaz; `incomplete_count` hazırlık sorunu olan soru sayısıdır. `resume` = `{quiz, question, team_count}`: en son başlatılan açık quiz oyunu (yalnız aramasız ilk sayfada, yoksa `null`; `question` 0 ise lobide) | — |
 | POST | `/quizzes` | admin | `{title, description?, content_locales, default_locale, answer_mode?, players_enabled?, theme_id?, cover_asset_id?}` → quiz, 201 | 400 `missing_default_locale`, `unsupported_locale`, `validation_failed` (olmayan `theme_id` dahil), 400 `asset_kind_mismatch` |
 | GET | `/quizzes/:id` | admin | → quiz (+ `question_count`, `open_game_id`) | 404 |
 | PATCH | `/quizzes/:id` | admin | aynı alanlar, kısmi → quiz (+ `missing_default_count`); `description: {}` açıklamayı, `theme_id: null` temayı, `cover_asset_id: null` kapağı temizler | 400 |

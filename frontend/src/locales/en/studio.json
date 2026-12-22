@@ -746,13 +746,25 @@
     "questions_other": "{{count}} questions",
     "teams_one": "{{count}} team",
     "teams_other": "{{count}} teams",
-    "last_played": "Last played: {{when}}",
     "never_played": "Never played",
     "open_game": "Open game",
     "more": "More actions for {{title}}",
     "edit": "Edit",
     "history": "Past games",
-    "settings_delete": "Settings and delete"
+    "settings_delete": "Settings and delete",
+    "incomplete_one": "{{count}} incomplete question",
+    "incomplete_other": "{{count}} incomplete questions",
+    "played": "Played {{when}}",
+    "more_themes_one": "{{name}} +{{count}} theme",
+    "more_themes_other": "{{name}} +{{count}} themes"
+  },
+  "resume": {
+    "label": "Continue where you left off",
+    "lobby": "Waiting in the lobby",
+    "question": "Stopped at question {{n}}",
+    "teams_one": "{{count}} team",
+    "teams_other": "{{count}} teams",
+    "back": "Back to the game"
   },
   "quiz": {
     "nav": "Quiz sections",
@@ -781,7 +793,18 @@
     "close_and_start_confirm": "The open game ends; a running session is stopped and the PIN and team join close. Then a new game opens.",
     "close_and_start_yes": "Yes, finish and start",
     "starting": "Starting…",
-    "start": "Start"
+    "start": "Start",
+    "fact_questions_one": "question",
+    "fact_questions_other": "questions",
+    "fact_duration": "estimated",
+    "fact_themes_one": "theme",
+    "fact_themes_other": "themes",
+    "minutes": "~{{n}} min",
+    "incomplete_one": "Question {{n}} is incomplete",
+    "incomplete_other": "Question {{n}} is incomplete ({{count}} in total)",
+    "go_question": "Go to question",
+    "all_ready": "All questions are ready",
+    "join_note": "Players join from their phones with the QR code or PIN"
   },
   "editor": {
     "status": {

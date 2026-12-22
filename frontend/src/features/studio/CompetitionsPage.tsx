@@ -51,7 +51,7 @@ function CompetitionCard({ item }: { item: CompetitionListItem }): JSX.Element {
           </Link>
         </h2>
         <p className="text-sm text-ink-muted">{t('competitions.stages', { count: item.stage_count })}</p>
-        <p className="text-sm text-ink-muted">{played !== null ? t('quizzes.last_played', { when: played }) : t('quizzes.never_played')}</p>
+        <p className="text-sm text-ink-muted">{played !== null ? t('quizzes.played', { when: played }) : t('quizzes.never_played')}</p>
         {item.open_game_id !== null && (
           <p className="w-fit rounded-1 border-(length:--bw-2) border-warn px-2 text-xs font-bold uppercase">{t('quizzes.open_game')}</p>
         )}

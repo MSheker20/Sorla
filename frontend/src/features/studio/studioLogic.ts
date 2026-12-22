@@ -119,3 +119,8 @@ export function confirmTitleOf(q: Quiz): string {
 export function isVoteOnly(s: GameSummary): boolean {
   return s.possible === 0 && s.versus_winners.length > 0
 }
+
+/** Quizin tahmini süresi (dk): her soruya süresi ile okuma ve cevap açma için 20 sn. */
+export function quizMinutes(questions: readonly { time_limit_sec: number }[]): number {
+  return Math.max(1, Math.round(questions.reduce((sum, q) => sum + q.time_limit_sec + 20, 0) / 60))
+}

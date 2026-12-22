@@ -1152,3 +1152,51 @@ func TestOpenGameCopiesTiebreakPool(t *testing.T) {
 		assert.Len(t, opts, len(se.qs[i].Options))
 	}
 }
+
+// TestQuizCards: liste kartı ilk soruyu, tema ve eksik sayısını, ilk sayfa da son açık oyunu taşır.
+func TestQuizCards(t *testing.T) {
+	se := newStudioEnv(t, 3, 0)
+	ctx := se.ctx
+	th := se.newTheme()
+	_, err := se.studio.SetQuestionThemes(ctx, se.quiz, []uuid.UUID{se.qs[1].Question.ID, se.qs[2].Question.ID}, &th)
+	require.NoError(t, err)
+	q, err := se.studio.GetQuiz(ctx, se.quiz)
+	require.NoError(t, err)
+	title := q.Row.Title["tr"]
+	card := func(search string) (*QuizPage, QuizCard) {
+		p, err := se.studio.ListQuizzes(ctx, testOwner, search, 0, "")
+		require.NoError(t, err)
+		for _, c := range p.Items {
+			if c.ID == se.quiz {
+				return p, c
+			}
+		}
+		t.Fatal("quiz listede yok")
+		return nil, QuizCard{}
+	}
+	_, c := card(title)
+	require.NotNil(t, c.First)
+	assert.Equal(t, se.qs[0].Question.Text, c.First.Text)
+	assert.NotEmpty(t, c.First.Options)
+	assert.Equal(t, 2, c.ThemeCount)
+	assert.Zero(t, c.IncompleteCount)
+
+	// Aynı sorunun metni ve şıkkı birlikte boşsa tek eksik soru sayılır.
+	db := testStore.DB()
+	qid := se.qs[1].Question.ID
+	require.NoError(t, db.Model(&models.Question{}).Where("id = ?", qid).Update("text", models.LocalizedText{"en": "x"}).Error)
+	require.NoError(t, db.Model(&models.Option{}).Where("question_id = ?", qid).Update("text", models.LocalizedText{"en": "x"}).Error)
+	_, c = card(title)
+	assert.Equal(t, 1, c.IncompleteCount)
+
+	require.NoError(t, db.Model(&models.Question{}).Where("id = ?", qid).Update("text", tx("x", "x")).Error)
+	require.NoError(t, db.Model(&models.Option{}).Where("question_id = ?", qid).Update("text", tx("x", "x")).Error)
+	se.quick()
+	p, err := se.studio.ListQuizzes(ctx, testOwner, "", 1, "")
+	require.NoError(t, err)
+	require.NotNil(t, p.Resume)
+	assert.Equal(t, se.quiz, p.Resume.Card.ID)
+	assert.Zero(t, p.Resume.Game.Question)
+	p, _ = card(title)
+	assert.Nil(t, p.Resume, "aramada şerit gelmez")
+}

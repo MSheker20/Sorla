@@ -69,6 +69,19 @@ export function themeName(i18n: i18n, theme: StudioTheme): string {
   return theme.system && !isLegacyTheme(theme) ? studioText(i18n, `theme.style_name.${itemStyle({ kind: 'strong', theme })}`) : theme.name
 }
 
+/** Temanın çizimde kullanılan bilgisi; kayıt yoksa (`undefined`) yerleşik Sorla. */
+export function themeLook(i18n: i18n, theme: StudioTheme | undefined): { name: string; style: string; colors: RawColors; tint: string } {
+  if (theme === undefined) {
+    return { name: studioText(i18n, 'theme.style_name.stamp'), style: 'stamp', colors: SORLA_COLORS[0].colors, tint: 'var(--tint-stamp)' }
+  }
+  const colors = { ...SORLA_COLORS[0].colors, ...theme.colors }
+  const strong = theme.system && !isLegacyTheme(theme)
+  return { name: themeName(i18n, theme), style: theme.style, colors, tint: strong ? `var(--tint-${itemStyle({ kind: 'strong', theme })})` : colors.primary }
+}
+
+/** Tema şeridindeki tek sorunun zemini. */
+export const themeSegment = (colors: RawColors): string => `linear-gradient(135deg, ${colors.background} 45%, ${colors.primary} 160%)`
+
 export function itemValues(item: GalleryItem): ThemeFormValues {
   return item.kind === 'sorla' ? { ...emptyThemeValues(), colors: { ...item.color.colors } } : themeValues(item.theme)
 }

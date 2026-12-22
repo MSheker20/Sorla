@@ -746,13 +746,25 @@
     "questions_other": "{{count}} soru",
     "teams_one": "{{count}} grup",
     "teams_other": "{{count}} grup",
-    "last_played": "Son oynanma: {{when}}",
     "never_played": "Hiç oynanmadı",
     "open_game": "Açık oyun",
     "more": "{{title}} için diğer eylemler",
     "edit": "Düzenle",
     "history": "Geçmiş oyunlar",
-    "settings_delete": "Ayarlar ve silme"
+    "settings_delete": "Ayarlar ve silme",
+    "incomplete_one": "{{count}} soru eksik",
+    "incomplete_other": "{{count}} soru eksik",
+    "played": "{{when}} oynandı",
+    "more_themes_one": "{{name}} +{{count}} tema",
+    "more_themes_other": "{{name}} +{{count}} tema"
+  },
+  "resume": {
+    "label": "Kaldığın yerden devam et",
+    "lobby": "Lobide bekliyor",
+    "question": "{{n}}. soruda kaldı",
+    "teams_one": "{{count}} grup",
+    "teams_other": "{{count}} grup",
+    "back": "Oyuna dön"
   },
   "quiz": {
     "nav": "Quiz bölümleri",
@@ -781,7 +793,18 @@
     "close_and_start_confirm": "Açık oyun bitirilir; süren oturum sonlandırılır, PIN ve grup girişi kapanır. Ardından yeni oyun açılır.",
     "close_and_start_yes": "Evet, bitir ve başlat",
     "starting": "Başlatılıyor…",
-    "start": "Başlat"
+    "start": "Başlat",
+    "fact_questions_one": "soru",
+    "fact_questions_other": "soru",
+    "fact_duration": "tahmini süre",
+    "fact_themes_one": "tema",
+    "fact_themes_other": "tema",
+    "minutes": "~{{n}} dk",
+    "incomplete_one": "{{n}}. soru eksik",
+    "incomplete_other": "{{n}}. soru eksik (toplam {{count}})",
+    "go_question": "Soruya git",
+    "all_ready": "Bütün sorular hazır",
+    "join_note": "Yarışmacılar telefondan QR ya da PIN ile katılır"
   },
   "editor": {
     "status": {
