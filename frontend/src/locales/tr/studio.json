@@ -225,11 +225,9 @@
     "list_title_other": "Hazır gruplar ({{count}})"
   },
   "question": {
-    "chip_time": "{{n}} sn",
-    "chip_points": "{{n}} puan",
     "chip_media": "Medya",
     "chip_more": "Daha fazla",
-    "preview": "Önizle",
+    "preview": "Önizleme",
     "preview_reveal": "Cevabı göster",
     "new": "Yeni soru",
     "edit": "Soruyu düzenle",
@@ -241,14 +239,11 @@
     "option_n": "Şık {{letter}}",
     "correct": "Doğru cevap",
     "correct_n": "Şık {{letter}} doğru cevap",
-    "remove": "Çıkar",
     "remove_option": "Şık {{letter}} sil",
     "option_in": "Şık {{letter}} ({{language}})",
     "add_option": "Şık ekle",
     "explanation_in": "Açıklama ({{language}}, isteğe bağlı)",
-    "time_limit": "Süre (sn)",
     "points": "Puan",
-    "range": "{{min}}–{{max}}",
     "inherit": "Quiz’den miras ({{mode}})",
     "missing_translation": "Çeviri eksik ({{language}}): {{parts}}. Kaydedebilirsiniz; eksik metin varsayılan dilde gösterilir.",
     "part": {
@@ -266,7 +261,7 @@
     "move_down": "{{n}}. soruyu aşağı taşı",
     "duplicate": "Çoğalt",
     "duplicated": "Soru çoğaltıldı; kopya hemen arkasına eklendi.",
-    "delete_confirm": "{{n}}. soru silinir. Bu geri alınamaz.",
+    "delete_confirm": "{{n}}. soru silinir. Hemen ardından 10 saniye geri alabilirsiniz.",
     "delete_yes": "Evet, sil",
     "deleted": "Soru silindi.",
     "moved": "Soru {{total}} sorudan {{position}}. sıraya taşındı.",
@@ -289,10 +284,8 @@
     "option_audio": "{{letter}} şıkkının sesi",
     "number": "Soru {{n}}",
     "correct_mark": "Doğru",
-    "passage": "Pasaj (isteğe bağlı)",
-    "meta_time": "{{n}} sn",
+    "passage": "Pasaj",
     "meta_image": "görsel",
-    "meta_audio": "ses",
     "image_or_video": "Bu soruda video var; görsel eklemek için önce video adresini silin.",
     "video": "YouTube videosu",
     "video_help": "YouTube adresini yapıştırın (görselin yerine display'de gösterilir). Görsel varsa video eklenemez.",
@@ -318,22 +311,21 @@
     "correct_value": "Doğru değer",
     "correct_value_help": "Ondalık olabilir (3,5 ya da 3.5); birim yazılmaz. En yakın tahmin(ler) puan alır.",
     "meta_numeric": "Tahmin",
-    "meta_versus": "O mu bu mu · {{n}} giriş"
+    "preview_theme": "{{name}} teması",
+    "chip_more_short": "Daha",
+    "none": "Yok",
+    "chosen": "Seçili",
+    "explanation": "Açıklama",
+    "duplicate_long": "Soruyu çoğalt",
+    "delete_long": "Soruyu sil",
+    "video_or_image": "Bu soruda görsel var; video eklemek için önce görseli kaldırın."
   },
   "question_theme": {
     "label": "Bu sorunun teması",
-    "inherited": "Bu soru quiz’in temasını kullanıyor. Seçilen tema hemen kaydedilir; açılmış oyunlar değişmez.",
-    "own": "Soru ekrana gelince bu temaya geçilir. Yarışmada soru temaları kullanılmaz, yarışmanın teması geçerlidir.",
+    "inherited": "Quiz’in teması kullanılıyor",
     "reset": "Quiz’in temasına dön",
-    "range": "Aynı temayı şu sorulara da uygula",
-    "from": "İlk soru",
-    "to": "Son soru",
-    "apply": "Uygula",
-    "range_help": "Aralıktaki soruların önceki tema seçimi değişir.",
-    "range_error": "1 ile {{total}} arasında bir aralık yazın.",
-    "applied_one": "Tema {{count}} soruya uygulandı.",
-    "applied_other": "Tema {{count}} soruya uygulandı.",
-    "save_first": "Tema seçmek için önce soruyu tamamlayın; soru kaydedilince seçim açılır."
+    "save_first": "Tema seçmek için önce soruyu tamamlayın; soru kaydedilince seçim açılır.",
+    "help": "Seçilen tema hemen kaydedilir, açılmış oyunlar değişmez. Yarışmada soru temaları kullanılmaz."
   },
   "versus": {
     "time_limit": "Eşleşme başına oy süresi (sn)",
@@ -735,7 +727,7 @@
   "quizzes": {
     "title": "Quizler",
     "create": "Yeni quiz",
-    "back": "← Quizler",
+    "back": "Quizlere dön",
     "search": "Quiz ara",
     "empty_title": "Henüz quiz yok.",
     "empty_search": "Aramayla eşleşen quiz yok.",
@@ -769,11 +761,13 @@
   "quiz": {
     "nav": "Quiz bölümleri",
     "tab": {
-      "editor": "Sorular",
       "games": "Oyunlar",
       "settings": "Ayarlar"
     },
-    "open_game_note": "Bu quiz’in açık bir oyunu var; değişiklikler o oyunu etkilemez."
+    "open_game_note": "Bu quiz’in açık bir oyunu var; değişiklikler o oyunu etkilemez.",
+    "back": "Sorulara dön",
+    "summary_one": "{{count}} soru, ~{{minutes}} dk",
+    "summary_other": "{{count}} soru, ~{{minutes}} dk"
   },
   "settings": {
     "backup": "Yedek",
@@ -816,13 +810,13 @@
       "saved": "Kaydedildi"
     },
     "retry": "Yeniden dene",
-    "save_now": "Şimdi kaydet",
     "settings": "Soru ayarları",
     "delete": "Sil",
     "incomplete": "Eksik soru",
-    "keys_hint": "Alt+↑/↓ soru seç, Alt+Shift+↑/↓ taşı, Ctrl+Enter yeni soru, Ctrl+S kaydet.",
     "content_language": "İçerik dili",
-    "lang_missing": "eksik"
+    "lang_missing": "eksik",
+    "theme_band": "Soru temaları",
+    "more_add": "Başka ekleme yolları"
   },
   "games": {
     "empty": "Bu quiz henüz oynanmadı.",
@@ -875,7 +869,7 @@
   },
   "slide": {
     "label": "Ara slayt",
-    "add": "Ara slayt ekle",
+    "add": "Slayt ekle",
     "new": "Yeni ara slayt",
     "edit": "Ara slaytı düzenle",
     "help": "Önceki sorudan sonra ekranda gösterilir; soru numarasını etkilemez. Başlık, görsel ya da videodan en az biri gerekir.",
@@ -936,5 +930,40 @@
     "tiebreak_help": "Etap sonunda ilerleme sınırında eşitlik olursa sunucu bu quiz'ten tek soruluk eşitlik turları açabilir. Sorular oyun açılırken kopyalanır; değişiklik yalnız yeni oyunlara uygulanır.",
     "tiebreak_quiz": "Eşitlik quiz'i",
     "tiebreak_none": "Yok (eşitlikte grup elle seçilir)"
+  },
+  "amount": {
+    "time": "Süre",
+    "points": "Puan",
+    "vote_time": "Eşleşme başına oy süresi",
+    "sec": "{{n}} sn",
+    "min": "{{n}} dk",
+    "pts": "{{n}} puan",
+    "decrease": "{{name}} azalt",
+    "increase": "{{name}} artır",
+    "presets": "{{name}}: hazır değerler",
+    "default": "{{value}} yap (varsayılan)",
+    "double": "2 katı",
+    "time_error": "Süre {{min}} ile {{max}} arasında olmalı.",
+    "points_error": "Puan {{min}} ile {{max}} arasında olmalı.",
+    "time_note": "Bütün quiz yaklaşık {{n}} dakika",
+    "points_note": "Bütün quiz {{total}}, bu sorunun payı %{{share}}"
+  },
+  "range": {
+    "title": "Sorulara uygula",
+    "from": "İlk soru",
+    "to": "Son soru",
+    "apply": "Uygula",
+    "error": "1 ile {{total}} arasında bir aralık yazın.",
+    "applied_time_one": "Süre {{count}} soruya uygulandı.",
+    "applied_time_other": "Süre {{count}} soruya uygulandı.",
+    "applied_points_one": "Puan {{count}} soruya uygulandı.",
+    "applied_points_other": "Puan {{count}} soruya uygulandı.",
+    "applied_theme_one": "Tema {{count}} soruya uygulandı.",
+    "applied_theme_other": "Tema {{count}} soruya uygulandı."
+  },
+  "undo": {
+    "action": "Geri al",
+    "done": "Geri alındı.",
+    "failed": "Geri alınamadı. Sorular bu arada değişmiş olabilir."
   }
 }

@@ -79,7 +79,8 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
       <ShortcutHelp context="studio" />
       <WhatsNew />
       <div
-        className="min-h-dvh bg-paper text-ink md:flex"
+        // `--side`: menünün kapladığı genişlik; editörün alt araç çubuğu buna göre ortalanır.
+        className={`min-h-dvh bg-paper text-ink [--side:0px] md:flex ${small ? 'md:[--side:4.5rem]' : 'md:[--side:14.25rem]'}`}
         onContextMenu={(e) => {
           // Bağlantı ve görselde tarayıcının menüsü daha işe yarar (yeni sekmede aç, kaydet).
           if (e.target instanceof Element && e.target.closest('a, img, button') !== null) return

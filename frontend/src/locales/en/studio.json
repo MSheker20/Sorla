@@ -225,8 +225,6 @@
     "list_title_other": "Prepared teams ({{count}})"
   },
   "question": {
-    "chip_time": "{{n}} s",
-    "chip_points": "{{n}} points",
     "chip_media": "Media",
     "chip_more": "More",
     "preview": "Preview",
@@ -241,14 +239,11 @@
     "option_n": "Option {{letter}}",
     "correct": "Correct answer",
     "correct_n": "Option {{letter}} is the correct answer",
-    "remove": "Remove",
     "remove_option": "Remove option {{letter}}",
     "option_in": "Option {{letter}} ({{language}})",
     "add_option": "Add option",
     "explanation_in": "Explanation ({{language}}, optional)",
-    "time_limit": "Time (s)",
     "points": "Points",
-    "range": "{{min}}–{{max}}",
     "inherit": "Inherit from quiz ({{mode}})",
     "missing_translation": "Translation missing ({{language}}): {{parts}}. You can still save; missing text falls back to the default language.",
     "part": {
@@ -266,7 +261,7 @@
     "move_down": "Move question {{n}} down",
     "duplicate": "Duplicate",
     "duplicated": "Question duplicated; the copy sits right after it.",
-    "delete_confirm": "Question {{n}} will be deleted. This cannot be undone.",
+    "delete_confirm": "Question {{n}} will be deleted. You can undo it for 10 seconds afterwards.",
     "delete_yes": "Yes, delete",
     "deleted": "Question deleted.",
     "moved": "Question moved to position {{position}} of {{total}}.",
@@ -289,10 +284,8 @@
     "option_audio": "Audio for option {{letter}}",
     "number": "Question {{n}}",
     "correct_mark": "Correct",
-    "passage": "Passage (optional)",
-    "meta_time": "{{n}} s",
+    "passage": "Passage",
     "meta_image": "image",
-    "meta_audio": "audio",
     "image_or_video": "This question has a video; remove the video link to add an image.",
     "video": "YouTube video",
     "video_help": "Paste a YouTube link (shown on the display in place of an image). A question with an image cannot have a video.",
@@ -318,22 +311,21 @@
     "correct_value": "Correct value",
     "correct_value_help": "Decimals allowed (3.5 or 3,5); no unit. The closest guess(es) score.",
     "meta_numeric": "Est.",
-    "meta_versus": "This or that · {{n}} entries"
+    "preview_theme": "{{name}} theme",
+    "chip_more_short": "More",
+    "none": "None",
+    "chosen": "Selected",
+    "explanation": "Explanation",
+    "duplicate_long": "Duplicate question",
+    "delete_long": "Delete question",
+    "video_or_image": "This question has an image; remove it before adding a video."
   },
   "question_theme": {
     "label": "Theme for this question",
-    "inherited": "This question uses the quiz theme. A theme you pick is saved right away; games that are already open do not change.",
-    "own": "The screen switches to this theme when the question appears. Competitions ignore question themes and use their own.",
+    "inherited": "Using the quiz theme",
     "reset": "Back to the quiz theme",
-    "range": "Use the same theme for these questions too",
-    "from": "First question",
-    "to": "Last question",
-    "apply": "Apply",
-    "range_help": "Earlier theme choices in this range are replaced.",
-    "range_error": "Enter a range between 1 and {{total}}.",
-    "applied_one": "Theme applied to {{count}} question.",
-    "applied_other": "Theme applied to {{count}} questions.",
-    "save_first": "Finish the question first; you can choose a theme once it is saved."
+    "save_first": "Finish the question first; you can choose a theme once it is saved.",
+    "help": "The theme is saved right away; games already opened do not change. Competitions ignore question themes."
   },
   "versus": {
     "time_limit": "Voting time per match (s)",
@@ -735,7 +727,7 @@
   "quizzes": {
     "title": "Quizzes",
     "create": "New quiz",
-    "back": "← Quizzes",
+    "back": "Back to quizzes",
     "search": "Search quizzes",
     "empty_title": "No quizzes yet.",
     "empty_search": "No quiz matches your search.",
@@ -769,11 +761,13 @@
   "quiz": {
     "nav": "Quiz sections",
     "tab": {
-      "editor": "Questions",
       "games": "Games",
       "settings": "Settings"
     },
-    "open_game_note": "This quiz has an open game; changes do not affect that game."
+    "open_game_note": "This quiz has an open game; changes do not affect that game.",
+    "back": "Back to questions",
+    "summary_one": "{{count}} question, ~{{minutes}} min",
+    "summary_other": "{{count}} questions, ~{{minutes}} min"
   },
   "settings": {
     "backup": "Backup",
@@ -816,13 +810,13 @@
       "saved": "Saved"
     },
     "retry": "Retry",
-    "save_now": "Save now",
     "settings": "Question settings",
     "delete": "Delete",
     "incomplete": "Incomplete question",
-    "keys_hint": "Alt+↑/↓ select, Alt+Shift+↑/↓ move, Ctrl+Enter new question, Ctrl+S save.",
     "content_language": "Content language",
-    "lang_missing": "missing"
+    "lang_missing": "missing",
+    "theme_band": "Question themes",
+    "more_add": "More ways to add"
   },
   "games": {
     "empty": "This quiz has not been played yet.",
@@ -936,5 +930,40 @@
     "tiebreak_help": "If a stage ends with a tie at the advance cutoff, the host can run one-question tiebreak rounds from this quiz. Questions are copied when a game opens; changes apply only to new games.",
     "tiebreak_quiz": "Tiebreak quiz",
     "tiebreak_none": "None (pick the team manually on a tie)"
+  },
+  "amount": {
+    "time": "Time",
+    "points": "Points",
+    "vote_time": "Voting time per match",
+    "sec": "{{n}} s",
+    "min": "{{n}} min",
+    "pts": "{{n}} pts",
+    "decrease": "Decrease {{name}}",
+    "increase": "Increase {{name}}",
+    "presets": "{{name}}: presets",
+    "default": "Set to {{value}} (default)",
+    "double": "Double",
+    "time_error": "Time must be between {{min}} and {{max}}.",
+    "points_error": "Points must be between {{min}} and {{max}}.",
+    "time_note": "The whole quiz takes about {{n}} min",
+    "points_note": "The whole quiz is worth {{total}}, this question is {{share}}% of it"
+  },
+  "range": {
+    "title": "Apply to questions",
+    "from": "First question",
+    "to": "Last question",
+    "apply": "Apply",
+    "error": "Enter a range between 1 and {{total}}.",
+    "applied_time_one": "Time applied to {{count}} question.",
+    "applied_time_other": "Time applied to {{count}} questions.",
+    "applied_points_one": "Points applied to {{count}} question.",
+    "applied_points_other": "Points applied to {{count}} questions.",
+    "applied_theme_one": "Theme applied to {{count}} question.",
+    "applied_theme_other": "Theme applied to {{count}} questions."
+  },
+  "undo": {
+    "action": "Undo",
+    "done": "Undone.",
+    "failed": "Could not undo. The questions may have changed in the meantime."
   }
 }

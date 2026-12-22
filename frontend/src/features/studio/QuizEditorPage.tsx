@@ -1,34 +1,36 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Fragment, useRef, useState, type JSX, type KeyboardEvent } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router'
 
 import { isApiError } from '@/api/client'
-import type { Question, Quiz, QuizSlide, StudioTheme } from '@/api/types'
+import type { Question, QuestionValues, Quiz, QuizSlide } from '@/api/types'
+import { Icon } from '@/components/Icon'
 import { plainText } from '@/lib/richText'
 
-import { ConfirmInline } from './ConfirmInline'
+import { amountText } from './amount'
 import { moveId, moveTo, slideMove, slidePayload, slideValues, truncate } from './contentLogic'
-import { useContextMenu } from './menuContext'
+import { useContextMenu, type MenuItem } from './menuContext'
 import { ErrorAlert } from './ErrorAlert'
 import { errorText } from './errorText'
 import { ImportPanel } from './ImportPanel'
-import { QuestionEditor } from './QuestionEditor'
-import { QuestionThemePanel } from './QuestionThemePanel'
+import { QuestionEditor, type EditorHandle } from './QuestionEditor'
+import { ThemeDot } from './QuestionScene'
+import type { Panel } from './QuestionToolbar'
 import { QuizFrame } from './QuizFrame'
 import { SlideEditor } from './SlideEditor'
-import { deleteQuestion, deleteSlide, downloadImportTemplate, duplicateQuestion, importQuestions, invalidateContent, listQuestions, listSlides, listThemes, reorderQuestions, studioKeys, updateSlide } from './studioApi'
+import { deleteQuestion, deleteSlide, downloadImportTemplate, duplicateQuestion, importQuestions, invalidateContent, listQuestions, listSlides, listThemes, reorderQuestions, restoreQuestion, setQuestionValues, studioKeys, updateSlide } from './studioApi'
 import { resolveText } from './studioLogic'
-import { themeName } from './themeCatalog'
+import { themeLook, themeSegment } from './themeCatalog'
 import { useToast } from './toastContext'
 import { UnsavedChangesPrompt } from './UnsavedChanges'
 import { useFlip } from './useFlip'
-import { btnPrimary, btnSecondary, errorCls, helpCls, panelCls } from './ui'
+import { btnIcon, btnPrimary, btnSecondary, errorCls, helpCls, panelCls } from './ui'
 import { useUnsavedChanges } from './useUnsavedChanges'
 
 /** Rota: /studio/quizzes/:quizId — Kahoot tarzı editör (soru şeridi + slayt + ayarlar; DESIGN §5.4). */
 export default function QuizEditorPage(): JSX.Element {
-  return <QuizFrame wide>{(q) => <EditorView quiz={q} />}</QuizFrame>
+  return <QuizFrame editor>{(q, status) => <EditorView quiz={q} status={status} />}</QuizFrame>
 }
 
 /**
@@ -49,25 +51,22 @@ function draftKey(prefix: string): string {
   return `${prefix}-${String(draftSeq)}`
 }
 
-/** Soru şeridinde sorunun kendi teması: zemin ve ana renkten iki renkli nokta ile adı. */
-function ThemeTag({ theme }: { theme: StudioTheme | undefined }): JSX.Element | null {
-  const { t, i18n } = useTranslation('studio')
-  if (theme === undefined) return null
-  const { background = 'transparent', primary = 'transparent' } = theme.colors
-  return (
-    <span className="flex max-w-full items-center gap-1.5 text-xs font-semibold">
-      <span
-        aria-hidden="true"
-        className="size-3.5 shrink-0 rounded-full border-(length:--bw-1) border-edge"
-        style={{ background: `linear-gradient(135deg, ${background} 50%, ${primary} 50%)` }}
-      />
-      <span className="sr-only">{t('form.theme')}: </span>
-      <span className="truncate">{themeName(i18n, theme)}</span>
-    </span>
-  )
+/** Kaydırılan şeritte seçili öğeyi görünür kılar; sayfayı kaydırmaz. */
+function useReveal(ref: RefObject<HTMLElement | null>, key: string): void {
+  useEffect(() => {
+    const box = ref.current
+    const el = box?.querySelector('[aria-current="true"]')
+    if (box == null || el == null) return
+    const [a, b] = [el.getBoundingClientRect(), box.getBoundingClientRect()]
+    if (a.top < b.top || a.bottom > Math.min(b.bottom, window.innerHeight)) box.scrollTop += a.top - b.top - b.height / 3
+    if (a.left < b.left || a.right > b.right) box.scrollLeft += a.left - b.left - 20
+  }, [ref, key])
 }
 
-function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
+const ARROW = 'grid min-h-6.5 min-w-7.5 place-items-center rounded-1 hover:bg-hover disabled:opacity-40'
+const ROW = 'flex items-stretch rounded-1 max-md:shrink-0'
+
+function EditorView({ quiz, status }: { quiz: Quiz; status: HTMLElement | null }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const qc = useQueryClient()
   const notify = useToast()
@@ -88,10 +87,19 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
   const [drag, setDrag] = useState<string | null>(null)
   const [preview, setPreview] = useState<string[] | null>(null)
   const listRef = useRef<HTMLOListElement>(null)
+  const stripRef = useRef<HTMLDivElement>(null)
+  const bandRef = useRef<HTMLElement>(null)
+  const editorRef = useRef<EditorHandle>(null)
+  // Soru değişse de açık kalan araç çubuğu paneli ve önizleme.
+  const [panel, setPanel] = useState<Panel | null>(null)
+  const [previewing, setPreviewing] = useState(true)
   const slidesQuery = useQuery({ queryKey: studioKeys.slides(quiz.id), queryFn: () => listSlides(quiz.id), retry: false })
   const questions = query.data ?? []
-  const themesQuery = useQuery({ queryKey: studioKeys.themes(), queryFn: listThemes, retry: false, enabled: questions.some((q) => q.theme_id !== null) })
-  const themeOf = (q: Question): StudioTheme | undefined => themesQuery.data?.find((th) => th.id === q.theme_id)
+  const themesQuery = useQuery({ queryKey: studioKeys.themes(), queryFn: listThemes, retry: false, enabled: quiz.theme_id !== null || questions.some((q) => q.theme_id !== null) })
+  const lookOf = (q: Question | undefined): ReturnType<typeof themeLook> => {
+    const id = q?.theme_id ?? quiz.theme_id
+    return themeLook(i18n, themesQuery.data?.find((th) => th.id === id))
+  }
   const slides = slidesQuery.data ?? []
   const shown = preview === null ? questions : preview.flatMap((id) => questions.filter((q) => q.id === id))
   useFlip(listRef, [...shown.map((q) => q.id), ...slides.map((s) => `${s.id}:${s.after_question_id ?? ''}:${String(s.position)}`)].join())
@@ -103,6 +111,8 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
   const currentSlide = current?.slide !== undefined && current.id !== null ? slides.find((s) => s.id === current.id) : undefined
   const currentQuestion = current !== null && current.slide === undefined && current.id !== null ? questions.find((q) => q.id === current.id) : undefined
   const index = currentQuestion !== undefined ? questions.indexOf(currentQuestion) : -1
+  useReveal(stripRef, `${current?.key ?? ''}:${String(questions.length)}`)
+  useReveal(bandRef, `${current?.key ?? ''}:${String(questions.length)}`)
 
   const reorder = useMutation({
     mutationFn: (ids: string[]) => reorderQuestions(quiz.id, ids),
@@ -125,10 +135,66 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
       setSel({ key: copy.id, id: copy.id })
     },
   })
+  // Bildirimdeki "Geri al": sayfadan çıkılmış olsa da çalışır.
+  const undo = async (write: () => Promise<Question[]>, after?: () => void): Promise<void> => {
+    try {
+      qc.setQueryData(studioKeys.questions(quiz.id), await write())
+      after?.()
+      notify(t('undo.done'))
+      await invalidateContent(qc, quiz.id, [studioKeys.slides(quiz.id), studioKeys.themes()])
+    } catch {
+      notify(t('undo.failed'))
+    }
+  }
+  const values = useMutation({
+    mutationFn: (items: QuestionValues[]) => setQuestionValues(quiz.id, items),
+    onSuccess: async (rows, items) => {
+      qc.setQueryData(studioKeys.questions(quiz.id), rows)
+      editorRef.current?.adopt(items)
+      await invalidateContent(qc, quiz.id, [studioKeys.themes()])
+    },
+  })
+  // Açık sorunun kendi değeri zaten kaydedilir; aralık (ve geri alma) yalnız ötekilere dokunur.
+  const applyRange = async (value: Omit<QuestionValues, 'id'>, from: number, to: number): Promise<void> => {
+    const vote = currentQuestion?.type === 'versus'
+    const fits = (q: Question): boolean =>
+      value.points !== undefined ? q.type !== 'versus' : value.time_limit_sec !== undefined ? (q.type === 'versus') === vote : true
+    const inRange = questions.slice(from - 1, to).filter(fits)
+    const targets = inRange.filter((q) => q.id !== currentQuestion?.id)
+    const old = targets.map((q): QuestionValues => ({
+      id: q.id,
+      ...(value.time_limit_sec !== undefined ? { time_limit_sec: q.time_limit_sec } : {}),
+      ...(value.points !== undefined ? { points: q.points } : {}),
+      ...(value.theme_id !== undefined ? { theme_id: q.theme_id } : {}),
+    }))
+    const message = t(value.points !== undefined ? 'range.applied_points' : value.time_limit_sec !== undefined ? 'range.applied_time' : 'range.applied_theme', { count: inRange.length })
+    if (targets.length === 0) {
+      notify(message)
+      return
+    }
+    try {
+      await values.mutateAsync(targets.map((q) => ({ id: q.id, ...value })))
+    } catch {
+      return // ErrorAlert gösterir
+    }
+    notify(message, {
+      label: t('undo.action'),
+      run: () => void undo(() => setQuestionValues(quiz.id, old), () => editorRef.current?.adopt(old)),
+    })
+  }
   const remove = useMutation({
     mutationFn: (q: Question) => deleteQuestion(q.id),
     onSuccess: async (_r, q) => {
-      notify(t('question.deleted'))
+      notify(t('question.deleted'), {
+        label: t('undo.action'),
+        run: () =>
+          void undo(
+            () => restoreQuestion(quiz.id, q.id),
+            () => {
+              if (!unsafeRef.current) setSel({ key: q.id, id: q.id })
+            },
+          ),
+      })
       // Menüden başka bir soru silindiyse açık editör (ve kaydedilmemiş değişikliği) yerinde kalır.
       if (current?.id === q.id) {
         const i = questions.findIndex((x) => x.id === q.id)
@@ -160,10 +226,15 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
       await qc.invalidateQueries({ queryKey: studioKeys.slides(quiz.id) })
     },
   })
-  const busy = reorder.isPending || duplicate.isPending || remove.isPending || moveSlide.isPending || removeSlide.isPending
+  const busy = reorder.isPending || duplicate.isPending || remove.isPending || moveSlide.isPending || removeSlide.isPending || values.isPending
 
   // Açık editörde kaybolacak değişiklik varken başka öğeye geçiş onay ister (rota değişimi için de).
   const [unsafe, setUnsafe] = useState(false)
+  const unsafeRef = useRef(false)
+  const onUnsafe = useCallback((v: boolean): void => {
+    unsafeRef.current = v
+    setUnsafe(v)
+  }, [])
   const [pending, setPending] = useState<(() => void) | null>(null)
   const routeBlocker = useUnsavedChanges(unsafe)
   const leave = (go: () => void): void => {
@@ -200,14 +271,14 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
         return (
           <button
             type="button"
-            className="min-h-7 min-w-8 rounded-1 text-sm hover:bg-hover disabled:opacity-40"
+            className={ARROW}
             disabled={to === null || busy}
             aria-label={t(dir === -1 ? 'slide.move_up' : 'slide.move_down', { title: truncate(slideText(s), 40) })}
             onClick={() => {
               if (to !== null) moveSlide.mutate({ s, to })
             }}
           >
-            <span aria-hidden="true">{dir === -1 ? '↑' : '↓'}</span>
+            <Icon name={dir === -1 ? 'arrow-up' : 'arrow-down'} className="size-4.5 max-md:-rotate-90" />
           </button>
         )
       }
@@ -215,14 +286,17 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
         <li
           key={s.id}
           data-flip={s.id}
-          className={`group flex items-stretch gap-1 rounded-2 border-(length:--bw-2) border-dashed ${current?.id === s.id ? 'border-accent bg-paper' : 'border-line'}`}
+          className={`${ROW} border-(length:--bw-1) border-dashed border-edge ${current?.id === s.id ? 'nav-fade max-md:w-62.5' : 'max-md:w-47.5 hover:bg-hover'}`}
           onContextMenu={(e) => {
             const to = (dir: -1 | 1) => slideMove(ids, slides, s.id, dir)
             const step = (dir: -1 | 1) => () => {
               const next = to(dir)
               if (next !== null) moveSlide.mutate({ s, to: next })
             }
-            openMenu(e, slideText(s), [
+            openMenu(
+              e,
+              slideText(s),
+              [
               {
                 icon: 'edit',
                 label: t('theme.edit_short'),
@@ -243,24 +317,29 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
                   removeSlide.mutate(s)
                 },
               },
-            ])
+              ],
+              { detail: t('slide.label') },
+            )
           }}
         >
           <button
             type="button"
-            className="flex min-h-11 min-w-0 flex-1 flex-col items-start gap-0.5 rounded-1 p-2 text-left hover:bg-hover"
+            className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-1 p-2 pl-2.5 text-left"
             aria-current={current?.id === s.id ? 'true' : undefined}
             onClick={() => {
               selectSlide(s)
             }}
           >
-            <span className="font-mono text-xs font-bold text-ink-muted">{t('slide.label')}</span>
-            <span className="w-full text-sm leading-tight break-words">{truncate(slideText(s), 60)}</span>
+            <Icon name="photo" className="size-4.5 text-ink-muted" />
+            <span className="sr-only">{t('slide.label')}: </span>
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{slideText(s)}</span>
           </button>
-          <div className={`flex flex-col justify-center ${current?.id === s.id ? '' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}>
-            {arrow(-1)}
-            {arrow(1)}
-          </div>
+          {current?.id === s.id && (
+            <div className="flex flex-col justify-center max-md:flex-row max-md:items-center">
+              {arrow(-1)}
+              {arrow(1)}
+            </div>
+          )}
         </li>
       )
     })
@@ -325,25 +404,111 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
     )
   }
 
-  const meta = (q: Question): string =>
-    [q.type === 'true_false' && t('question.meta_tf'), q.type === 'numeric' && t('question.meta_numeric'), q.type === 'versus' && t('question.meta_versus', { n: q.entries?.length ?? 0 }), t('question.meta_time', { n: q.time_limit_sec }), q.image_asset_id !== null && t('question.meta_image'), q.video_id !== null && t('question.meta_video'), q.audio_asset_id !== null && t('question.meta_audio')]
-      .filter(Boolean)
-      .join(' · ')
+  const typeTag = (q: Question): string => (q.type === 'true_false' ? t('question.meta_tf') : q.type === 'numeric' ? t('question.meta_numeric') : q.type === 'versus' ? t('question.types.versus') : '')
   const slideText = (s: QuizSlide): string =>
     resolveText(s.title, [i18n.language, def]) || (s.video_id !== null ? t('question.meta_video') : t('question.meta_image'))
   const warn = (q: Question): boolean => (q.text[def] ?? '').trim() === '' || q.options.some((o) => (o.text[def] ?? '').trim() === '') || (q.entries ?? []).some((e) => (e.text[def] ?? '').trim() === '')
 
+  const questionMenu = (q: Question, i: number): MenuItem[] => [
+    {
+      icon: 'edit',
+      label: t('theme.edit_short'),
+      onSelect: () => {
+        select(q)
+      },
+    },
+    {
+      icon: 'copy',
+      label: t('question.duplicate'),
+      disabled: busy,
+      onSelect: () => {
+        leave(() => {
+          duplicate.mutate(q)
+        })
+      },
+    },
+    {
+      icon: 'arrow-up',
+      group: true,
+      label: t('menu.move_up'),
+      disabled: busy || i === 0,
+      onSelect: () => {
+        move(q, -1)
+      },
+    },
+    {
+      icon: 'arrow-down',
+      label: t('menu.move_down'),
+      disabled: busy || i === shown.length - 1,
+      onSelect: () => {
+        move(q, 1)
+      },
+    },
+    {
+      icon: 'trash',
+      tone: 'danger',
+      group: true,
+      label: t('editor.delete'),
+      disabled: busy,
+      confirm: { message: t('question.delete_confirm', { n: i + 1 }), yes: t('question.delete_yes') },
+      onSelect: () => {
+        remove.mutate(q)
+      },
+    },
+  ]
+  const moveButton = (q: Question, i: number, dir: -1 | 1): JSX.Element => (
+    <button
+      type="button"
+      className={ARROW}
+      disabled={busy || (dir === -1 ? i === 0 : i === shown.length - 1)}
+      aria-label={t(dir === -1 ? 'question.move_up' : 'question.move_down', { n: i + 1 })}
+      onClick={() => {
+        move(q, dir)
+      }}
+    >
+      <Icon name={dir === -1 ? 'arrow-up' : 'arrow-down'} className="size-4.5 max-md:-rotate-90" />
+    </button>
+  )
+
   return (
-    <div className="grid gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]" onKeyDown={onKeyDown}>
+    <div className="flex flex-col gap-4 md:pb-24" style={{ '--tint': lookOf(currentQuestion).tint } as CSSProperties} onKeyDown={onKeyDown}>
       <div aria-live="polite" className="sr-only">
         {announce}
       </div>
-      <div className="flex min-w-0 flex-col gap-3">
-        <ErrorAlert error={reorder.error ?? duplicate.error ?? remove.error ?? moveSlide.error ?? removeSlide.error} />
+      {questions.length > 0 && (
+        <nav ref={bandRef} aria-label={t('editor.theme_band')} data-keep-panel="" className="-mx-1 -mb-1 flex gap-1.25 overflow-x-auto p-1">
+          {questions.map((q, i) => {
+            const look = lookOf(q)
+            return (
+              <button
+                key={q.id}
+                type="button"
+                aria-current={current?.id === q.id ? 'true' : undefined}
+                aria-label={`${t('question.number', { n: i + 1 })}: ${look.name}`}
+                title={look.name}
+                className="h-6.5 min-w-7.5 flex-1 rounded-[0.4375rem] text-xs font-bold ring-1 ring-ink/15 ring-inset hover:brightness-125 aria-[current=true]:outline-2 aria-[current=true]:outline-offset-2 aria-[current=true]:outline-ink"
+                style={{ background: themeSegment(look.colors), color: look.colors.text }}
+                onClick={() => {
+                  select(q)
+                }}
+              >
+                {i + 1}
+              </button>
+            )
+          })}
+        </nav>
+      )}
+      <ErrorAlert error={reorder.error ?? duplicate.error ?? remove.error ?? moveSlide.error ?? removeSlide.error ?? values.error} />
+      <div className="grid items-start gap-5 max-md:gap-4 md:grid-cols-[14.5rem_minmax(0,1fr)]">
+      <div
+        ref={stripRef}
+        data-keep-panel=""
+        className={`${panelCls} flex min-w-0 gap-1.5 overflow-auto p-2! max-md:items-stretch md:sticky md:top-4 md:max-h-[calc(100dvh-2rem)] md:flex-col`}
+      >
         <ol
           ref={listRef}
           aria-label={t('question.list')}
-          className="relative flex max-h-[70dvh] flex-col gap-2 overflow-y-auto"
+          className="relative flex gap-1.5 md:flex-col"
           onDragOver={(e) => {
             if (drag !== null) e.preventDefault()
           }}
@@ -355,163 +520,117 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
           }}
         >
           {slideItems(null)}
-          {shown.map((q, i) => (
-            <Fragment key={q.id}>
-              <li
-                data-flip={q.id}
-                draggable={!busy}
-                className={`group flex items-stretch gap-1 rounded-2 border-(length:--bw-2) ${current?.id === q.id ? 'border-accent bg-paper' : 'border-line bg-transparent'} ${drag === q.id ? 'opacity-50' : ''}`}
-                onContextMenu={(e) => {
-                  openMenu(e, textOf(q), [
-                    {
-                      icon: 'edit',
-                      label: t('theme.edit_short'),
-                      onSelect: () => {
-                        select(q)
-                      },
-                    },
-                    {
-                      icon: 'copy',
-                      label: t('question.duplicate'),
-                      disabled: busy,
-                      onSelect: () => {
-                        leave(() => {
-                          duplicate.mutate(q)
-                        })
-                      },
-                    },
-                    {
-                      icon: 'arrow-up',
-                      group: true,
-                      label: t('menu.move_up'),
-                      disabled: busy || i === 0,
-                      onSelect: () => {
-                        move(q, -1)
-                      },
-                    },
-                    {
-                      icon: 'arrow-down',
-                      label: t('menu.move_down'),
-                      disabled: busy || i === shown.length - 1,
-                      onSelect: () => {
-                        move(q, 1)
-                      },
-                    },
-                    {
-                      icon: 'trash',
-                      tone: 'danger',
-                      group: true,
-                      label: t('editor.delete'),
-                      disabled: busy,
-                      confirm: { message: t('question.delete_confirm', { n: i + 1 }), yes: t('question.delete_yes') },
-                      onSelect: () => {
-                        remove.mutate(q)
-                      },
-                    },
-                  ])
-                }}
-                onDragStart={(e) => {
-                  e.dataTransfer.effectAllowed = 'move'
-                  e.dataTransfer.setData('text/plain', q.id)
-                  setDrag(q.id)
-                  setPreview(questions.map((x) => x.id))
-                }}
-                onDragOver={(e) => {
-                  if (drag === null || preview === null || drag === q.id) return
-                  // Kart, imleç hedefin ortasını geçince yer değiştirir; eşit olmayan yüksekliklerde titremeyi önler.
-                  const from = preview.indexOf(drag)
-                  const r = e.currentTarget.getBoundingClientRect()
-                  const mid = r.top + r.height / 2
-                  if (from < i ? e.clientY >= mid : e.clientY <= mid) setPreview(moveTo(preview, drag, i) ?? preview)
-                }}
-                onDragEnd={() => {
-                  // Bırakma liste dışında kaldıysa önizleme geri kayar.
-                  if (drag === null) return
-                  setDrag(null)
-                  setPreview(null)
-                }}
-              >
-                <button
-                  type="button"
-                  className="flex min-h-14 min-w-0 flex-1 flex-col items-start gap-1 rounded-1 p-2 text-left hover:bg-hover"
-                  aria-current={current?.id === q.id ? 'true' : undefined}
-                  onClick={() => {
-                    select(q)
+          {shown.map((q, i) => {
+            const on = current?.id === q.id
+            const look = lookOf(q)
+            return (
+              <Fragment key={q.id}>
+                <li
+                  data-flip={q.id}
+                  draggable={!busy}
+                  className={`${ROW} ${on ? 'nav-fade max-md:w-62.5' : 'max-md:w-47.5 hover:bg-hover'} ${drag === q.id ? 'opacity-50' : ''}`}
+                  onContextMenu={(e) => {
+                    openMenu(e, textOf(q), questionMenu(q, i), { detail: `${t('question.number', { n: i + 1 })}, ${look.name}`, tint: look.tint })
+                  }}
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = 'move'
+                    e.dataTransfer.setData('text/plain', q.id)
+                    setDrag(q.id)
+                    setPreview(questions.map((x) => x.id))
+                  }}
+                  onDragOver={(e) => {
+                    if (drag === null || preview === null || drag === q.id) return
+                    // Kart, imleç hedefin ortasını geçince yer değiştirir; eşit olmayan boylarda titremeyi önler. Dar ekranda şerit yataydır.
+                    const from = preview.indexOf(drag)
+                    const r = e.currentTarget.getBoundingClientRect()
+                    const flat = getComputedStyle(e.currentTarget.parentElement ?? e.currentTarget).flexDirection === 'row'
+                    const past = flat ? e.clientX - (r.left + r.width / 2) : e.clientY - (r.top + r.height / 2)
+                    if (from < i ? past >= 0 : past <= 0) setPreview(moveTo(preview, drag, i) ?? preview)
+                  }}
+                  onDragEnd={() => {
+                    // Bırakma liste dışında kaldıysa önizleme geri kayar.
+                    if (drag === null) return
+                    setDrag(null)
+                    setPreview(null)
                   }}
                 >
-                  <span className="font-mono text-xs font-bold text-ink-muted">
-                    {String(i + 1).padStart(2, '0')}
-                    {warn(q) && (
-                      <span className="ml-2 text-warn" role="img" aria-label={t('editor.incomplete')}>
-                        ⚠
-                      </span>
-                    )}
-                  </span>
-                  <span className="w-full text-sm leading-tight font-semibold break-words">{truncate(textOf(q), 60)}</span>
-                  <span className="font-mono text-xs text-ink-muted">{meta(q)}</span>
-                  <ThemeTag theme={themeOf(q)} />
-                </button>
-                <div
-                  className={`flex flex-col justify-center ${current?.id === q.id ? '' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}
-                >
                   <button
                     type="button"
-                    className="min-h-7 min-w-8 rounded-1 text-sm hover:bg-hover disabled:opacity-40"
-                    disabled={i === 0 || busy}
-                    aria-label={t('question.move_up', { n: i + 1 })}
+                    className="grid min-w-0 flex-1 grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 gap-y-0.5 rounded-1 p-2.5 text-left"
+                    aria-current={on ? 'true' : undefined}
                     onClick={() => {
-                      move(q, -1)
+                      select(q)
                     }}
                   >
-                    <span aria-hidden="true">↑</span>
+                    <span className="text-ink-muted">{i + 1}</span>
+                    <span className="truncate font-semibold">{textOf(q)}</span>
+                    <span className="col-start-2 flex min-w-0 items-center gap-1.5 text-xs text-ink-muted">
+                      <span className="shrink-0 truncate">{[typeTag(q), amountText(i18n, 'time', q.time_limit_sec)].filter(Boolean).join(' · ')}</span>
+                      {warn(q) && (
+                        <span className="text-warn" role="img" aria-label={t('editor.incomplete')}>
+                          <Icon name="alert-triangle" className="size-3.75" />
+                        </span>
+                      )}
+                      {q.theme_id !== null && themesQuery.data !== undefined && (
+                        <>
+                          <ThemeDot colors={look.colors} />
+                          <span className="sr-only">{t('form.theme')}: </span>
+                          <span className="truncate">{look.name}</span>
+                        </>
+                      )}
+                    </span>
                   </button>
-                  <button
-                    type="button"
-                    className="min-h-7 min-w-8 rounded-1 text-sm hover:bg-hover disabled:opacity-40"
-                    disabled={i === shown.length - 1 || busy}
-                    aria-label={t('question.move_down', { n: i + 1 })}
-                    onClick={() => {
-                      move(q, 1)
-                    }}
-                  >
-                    <span aria-hidden="true">↓</span>
-                  </button>
-                </div>
-              </li>
-              {slideItems(q.id)}
-            </Fragment>
-          ))}
+                  {on && (
+                    <div className="flex flex-col justify-center max-md:flex-row max-md:items-center">
+                      {moveButton(q, i, -1)}
+                      {moveButton(q, i, 1)}
+                    </div>
+                  )}
+                </li>
+                {slideItems(q.id)}
+              </Fragment>
+            )
+          })}
         </ol>
-        <div className="flex flex-col gap-2">
-          <button type="button" className={`${btnSecondary} border-dashed`} aria-keyshortcuts="Control+Enter" onClick={addAfter}>
-            <span aria-hidden="true">+ </span>
-            {t('question.add')}
-          </button>
-          <button type="button" className={`${btnSecondary} border-dashed`} onClick={addSlide}>
-            <span aria-hidden="true">+ </span>
+        <button type="button" className={`${btnSecondary} shrink-0 border-dashed`} aria-keyshortcuts="Control+Enter" onClick={addAfter}>
+          <Icon name="plus" className="size-4.5" />
+          {t('question.add')}
+        </button>
+        <div className="flex shrink-0 gap-1.5">
+          <button type="button" className={`${btnSecondary} flex-1 border-dashed`} onClick={addSlide}>
+            <Icon name="plus" className="size-4.5" />
             {t('slide.add')}
           </button>
           <button
             type="button"
-            className={btnSecondary}
-            aria-expanded={importing}
-            onClick={() => {
-              setImporting((v) => !v)
+            className={btnIcon}
+            aria-haspopup="menu"
+            aria-label={t('editor.more_add')}
+            title={t('editor.more_add')}
+            onClick={(e) => {
+              openMenu(e, t('editor.more_add'), [
+                {
+                  icon: 'file-import',
+                  label: t('import.open'),
+                  onSelect: () => {
+                    setImporting(true)
+                  },
+                },
+              ])
             }}
           >
-            {t('import.open')}
+            <Icon name="dots" />
           </button>
         </div>
-        <p className={helpCls}>{t('editor.keys_hint')}</p>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-4">
         <UnsavedChangesPrompt
           open={pending !== null || routeBlocker.state === 'blocked'}
           onLeave={() => {
             const go = pending
             setPending(null)
-            setUnsafe(false)
+            onUnsafe(false)
             if (go !== null) go()
             else routeBlocker.proceed?.()
           }}
@@ -539,7 +658,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
             onSaved={(saved) => {
               setSel(slideSel(saved))
             }}
-            onUnsafeChange={setUnsafe}
+            onUnsafeChange={onUnsafe}
             onDeleted={() => {
               const q = questions.find((x) => x.id === current.slide?.after) ?? questions[0]
               setSel(q !== undefined ? { key: q.id, id: q.id } : null)
@@ -549,42 +668,31 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
           <QuestionEditor
             key={current.key}
             quiz={quiz}
-            total={questions.length}
+            ref={editorRef}
+            questions={questions}
+            status={status}
+            panel={panel}
+            onPanel={setPanel}
+            preview={previewing}
+            onPreview={setPreviewing}
+            busy={busy}
             {...(index >= 0 ? { number: index + 1 } : {})}
             {...(currentQuestion !== undefined ? { question: currentQuestion } : {})}
             {...(current.afterId !== undefined ? { afterId: current.afterId } : {})}
             onSaved={(saved, created) => {
               if (created) setSel((s) => (s?.key === current.key ? { key: current.key, id: saved.id } : s))
             }}
-            onUnsafeChange={setUnsafe}
-            {...(currentQuestion !== undefined
-              ? { themePanel: <QuestionThemePanel key={currentQuestion.id} quiz={quiz} questions={questions} question={currentQuestion} /> }
-              : {})}
-            actions={({ dirty }) => (
-              <>
-                <button
-                  type="button"
-                  className={btnSecondary}
-                  disabled={busy || dirty || currentQuestion === undefined}
-                  aria-keyshortcuts="Alt+D"
-                  onClick={() => {
-                    if (currentQuestion !== undefined) duplicate.mutate(currentQuestion)
-                  }}
-                >
-                  {t('question.duplicate')}
-                </button>
-                <ConfirmInline
-                  label={t('editor.delete')}
-                  message={t('question.delete_confirm', { n: index + 1 })}
-                  confirmLabel={t('question.delete_yes')}
-                  pending={remove.isPending}
-                  disabled={currentQuestion === undefined}
-                  onConfirm={() => {
-                    if (currentQuestion !== undefined) remove.mutate(currentQuestion)
-                  }}
-                />
-              </>
-            )}
+            onUnsafeChange={onUnsafe}
+            onDuplicate={() => {
+              if (currentQuestion !== undefined) duplicate.mutate(currentQuestion)
+            }}
+            onRemove={() => {
+              if (currentQuestion !== undefined) remove.mutate(currentQuestion)
+            }}
+            onTheme={async (themeId) => {
+              if (currentQuestion !== undefined) await values.mutateAsync([{ id: currentQuestion.id, theme_id: themeId }])
+            }}
+            onRange={(value, from, to) => void applyRange(value, from, to)}
           />
         ) : (
           <div className={`${panelCls} flex max-w-2xl flex-col gap-3`}>
@@ -597,6 +705,7 @@ function EditorView({ quiz }: { quiz: Quiz }): JSX.Element {
             </div>
           </div>
         )}
+      </div>
       </div>
     </div>
   )

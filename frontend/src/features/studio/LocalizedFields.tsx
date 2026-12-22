@@ -38,6 +38,9 @@ interface LocalizedFieldsProps {
   labelClassName?: string
   /** Kalın/italik düğmeleri ve Ctrl/⌘+B, I (PC §3.8). */
   rich?: boolean
+  /** Sayaç ve kalın/italik düğmeleri çizilmez (soru metni: düğmeler kartın üst satırındadır). */
+  bare?: boolean
+  onFocus?: (fieldId: string) => void
 }
 
 /** Her içerik dili için bir metin alanı: etiket, rune sayacı, sunucu kurallarının istemci aynası hatası. */
@@ -60,6 +63,8 @@ export function LocalizedFields({
   fieldClassName = inputCls,
   labelClassName = labelCls,
   rich = false,
+  bare = false,
+  onFocus,
 }: LocalizedFieldsProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const uid = useId()
@@ -80,6 +85,13 @@ export function LocalizedFields({
           value,
           disabled,
           'aria-invalid': code !== undefined,
+          ...(onFocus !== undefined
+            ? {
+                onFocus: () => {
+                  onFocus(id)
+                },
+              }
+            : {}),
           'aria-describedby': `${id}-msg${describedBy === undefined ? '' : ` ${describedBy}`}`,
           onChange: (e: { target: { value: string } }) => {
             set(e.target.value)
@@ -107,8 +119,8 @@ export function LocalizedFields({
               <input {...common} type="text" className={fieldClassName} />
             )}
             <div className="flex items-center gap-3">
-              {rich && <EmphasisBar fieldId={id} label={label} onChange={set} />}
-              <p id={`${id}-msg`} className={code !== undefined || count > max ? errorCls : helpCls}>
+              {rich && !bare && <EmphasisBar fieldId={id} label={label} onChange={set} />}
+              <p id={`${id}-msg`} className={code !== undefined || count > max ? errorCls : bare ? 'sr-only' : helpCls}>
                 {msg}
               </p>
             </div>

@@ -3,6 +3,7 @@ import { useMemo, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { Quiz } from '@/api/types'
+import { Icon } from '@/components/Icon'
 import { QuestionStage } from '@/features/display/QuestionStage'
 import { safeAssetUrl } from '@/lib/theme'
 
@@ -12,7 +13,7 @@ import { useMediaPages } from './mediaHooks'
 import { previewState } from './previewLogic'
 import { listThemes, studioKeys } from './studioApi'
 import { previewTheme, themeValues } from './themeLogic'
-import { btnSecondary, errorCls } from './ui'
+import { btnSecondary, errorCls, helpCls, panelCls } from './ui'
 
 const noop = (): void => undefined
 
@@ -20,6 +21,7 @@ interface Props {
   quiz: Quiz
   /** Sorunun etkin teması (kendi teması ya da quiz'inki). */
   themeId: string | null
+  themeName: string
   values: QuestionFormValues
   lang: string
   ordinal: number
@@ -27,7 +29,7 @@ interface Props {
 }
 
 /** Kaydedilmemiş form değerlerini gerçek display sahnesiyle (QuestionStage) 1920×1080'de çizip kaba sığdırır. */
-function Stage({ quiz, themeId, values, lang, ordinal, total, revealed }: Props & { revealed: boolean }): JSX.Element {
+function Stage({ quiz, themeId, values, lang, ordinal, total, revealed }: Omit<Props, 'themeName'> & { revealed: boolean }): JSX.Element {
   const { t } = useTranslation('studio')
   // FitToHeight en küçük ölçekte bile sığdıramazsa `data-clipped` yazar: projeksiyonda içerik kesilir.
   const [clipped, setClipped] = useState(false)
@@ -58,21 +60,23 @@ function Stage({ quiz, themeId, values, lang, ordinal, total, revealed }: Props 
 }
 
 /** Soru editörü önizlemesi: display'de nasıl görüneceği; doğru cevap yalnız istenince işaretlenir. */
-export function QuestionLivePreview(props: Props): JSX.Element {
+export function QuestionLivePreview({ themeName, ...props }: Props): JSX.Element {
   const { t } = useTranslation('studio')
   const [revealed, setRevealed] = useState(false)
   return (
-    <section aria-label={t('question.preview')} className="flex flex-col gap-2">
+    <section aria-label={t('question.preview')} className={`${panelCls} flex min-w-0 flex-col gap-2 p-3! max-[66.1875rem]:-order-1 min-[66.25rem]:sticky min-[66.25rem]:top-4`}>
       <Stage {...props} revealed={revealed} />
-      <div>
+      <div className="flex items-center gap-3 pl-1">
+        <span className={`${helpCls} min-w-0 flex-1 truncate`}>{t('question.preview_theme', { name: themeName })}</span>
         <button
           type="button"
           aria-pressed={revealed}
-          className={btnSecondary}
+          className={`${btnSecondary} aria-pressed:border-transparent aria-pressed:bg-ink aria-pressed:text-paper`}
           onClick={() => {
             setRevealed((v) => !v)
           }}
         >
+          <Icon name="eye" className="size-4.5" />
           {t(props.values.type === 'versus' ? 'versus.preview_match' : 'question.preview_reveal')}
         </button>
       </div>

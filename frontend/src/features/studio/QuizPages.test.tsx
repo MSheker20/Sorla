@@ -331,7 +331,8 @@ describe('Excel içe aktarma', () => {
     vi.mocked(client.apiUpload).mockResolvedValue({ valid_count: 2, error_count: 0, errors: [] })
     const user = userEvent.setup()
     renderStudio(`/studio/quizzes/${QUIZ_ID}`)
-    await user.click(await screen.findByRole('button', { name: "Excel'den içe aktar" }))
+    await user.click(await screen.findByRole('button', { name: 'Başka ekleme yolları' }))
+    await user.click(screen.getByRole('menuitem', { name: "Excel'den içe aktar" }))
     await user.upload(screen.getByLabelText('Excel ya da CSV dosyası'), new File(['a'], 'sorular.xlsx'))
     await user.click(within(screen.getByRole('region', { name: "Excel'den içe aktar" })).getByRole('button', { name: 'Önizle' }))
     await waitFor(() => {
@@ -359,6 +360,6 @@ describe('yedekten yükleme', () => {
     await user.upload(await screen.findByLabelText('Quiz yedeği (.zip)'), new File(['a'], 'yedek.zip'))
     expect(await screen.findByText(/2 görsel ya da ses yedekte bulunamadı\. “Okul” teması/)).toBeInTheDocument()
     expect(client.apiUpload).toHaveBeenCalledWith('/quizzes/restore', expect.any(FormData), { auth: 'admin' })
-    expect(await screen.findByRole('button', { name: "Excel'den içe aktar" })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Başka ekleme yolları' })).toBeInTheDocument()
   })
 })
