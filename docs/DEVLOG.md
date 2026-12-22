@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-22 — Stüdyonun yeni görünümü
+
+**Yapılanlar:** stüdyo onaylı prototipe göre yenilendi: açık/koyu görünüm, küçülen simgeli menü, telefonda alt menü, temadan çizilen quiz ve yarışma kartları, açık oyuna dönüş şeridi. Soru editöründe ayarlar altta sabit çubukta; süre (1 saate kadar), puan ve tema soru aralığına uygulanır, silme ve toplu uygulama 10 sn geri alınır, metin yapıştırarak soru eklenir. Medya kart ızgarası oldu.
+**Kararlar:** silinen soru sunucuda 10 dakika içinde aynı kimlikle geri konur; istemci kopyasından yeniden oluşturmak temayı ve slayt yerini kaybettirirdi. Metin yapıştırma yeni uç açmaz, içe aktarmanın CSV yolunu kullanır. Yarışma listesi `theme_id` ve `stage_names` döner.
+**Açık konular:** Safari'de ve gerçek telefonda denenmedi. Ertelenenler BACKLOG'da.
+
 ## 2026-12-22 — Soru bazında tema
 
 **Yapılanlar:** her sorunun isteğe bağlı kendi teması var (`questions.theme_id`, migration `0018`). Editörde "Tema" bölmesi seçimi hemen yazar ve bir soru aralığına uygular; şeritte tema adı ve rengi görünür. Ekran ve telefon soruyla birlikte temaya geçer; lobi ve sonuçlar quiz'in temasında kalır.

@@ -1,6 +1,6 @@
 # Soru bazında tema, stüdyo görünümü ve Cyberpunk sesleri
 
-Durum: 1. iş bitti, 2. ve 3. iş sırada (2026-12-22). Üç iş sırayla yapılır, tek PR ile gönderilir.
+Durum: 1. ve 2. iş bitti, 3. iş sırada (2026-12-22). Üç iş sırayla yapılır, tek PR ile gönderilir.
 
 ## 1. Soru bazında tema
 
@@ -46,9 +46,9 @@ Durum: 1. iş bitti, 2. ve 3. iş sırada (2026-12-22). Üç iş sırayla yapıl
 | Kapaksız quiz kartının yarısından çoğu boş harf | Kapak alanı quiz'in temasından çizilir, kart kısalır, geniş ekranda dört sütun |
 | Çıkış, sürüm, imza ve kısayol menünün altında dağınık | Tek hesap satırında toplanır |
 
-Korunacaklar: Sorla kâğıt/mürekkep renkleri, Archivo yazısı, damga karakteri, 44 px hedefler, telefonda üst menü.
+**Sonuç (2026-12-22):** onaylanan yön `docs/prototypes/studio-redesign.html`: nötr zemin, ince kontur, köşe ışığı, turuncu ana düğme, açık/koyu/cihaza göre görünüm. Yukarıdaki tablo ilk incelemedir; uygulanan hâli DESIGN §5.4 anlatır. Host, display ve play değişmedi.
 
-Sıra: **P0 tıklanabilir prototip** (Quizler + editör, menü açık/küçük; iki yön: *sakinleştirilmiş Sorla* ve *daha belirgin yenileme*) → onay → menü → ortak düğme/kart sınıfları (`ui.ts`) → ekranlar. Host, display ve play kapsam dışıdır.
+Ertelenenler BACKLOG'dadır; istatistik panosu istenmedi.
 
 ## 3. Cyberpunk sesleri yeniden
 
