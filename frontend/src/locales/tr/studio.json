@@ -601,7 +601,13 @@
       "sade": "Sıcak, kısa, tahta tınılı sesler.",
       "egzotik": "Sinematik: whoosh, yükselen gerilim, katmanlı vuruş.",
       "gerilim": "Gergin stüdyo havası: koyu synth, bas vuruş.",
-      "kalem": "Kalem tıkı, sayfa çevirme, zımba, silgi."
+      "kalem": "Kalem tıkı, sayfa çevirme, zımba, silgi.",
+      "minimal": "Sakin ve az: yumuşak piyano, cam ve ahşap dokunuşlar.",
+      "chalk": "Sınıf sesleri: tebeşir, tahta, kâğıt.",
+      "cyberpunk": "Sıcak synth notaları ve elektronik davullar.",
+      "arcade": "8-bit oyun salonu sesleri.",
+      "studio": "Sahne havası: vurmalı, yaylı ve üflemeli çalgılar.",
+      "space": "Ferah ve sakin: havadar synth, yumuşak sinyaller."
     },
     "slot": {
       "logo": "Logo",

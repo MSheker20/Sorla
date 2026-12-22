@@ -601,7 +601,13 @@
       "sade": "Warm, short, wooden sounds.",
       "egzotik": "Cinematic: whooshes, risers, layered hits.",
       "gerilim": "Tense studio feel: dark synth, bass hits.",
-      "kalem": "Pencil taps, page flips, stapler, eraser."
+      "kalem": "Pencil taps, page flips, stapler, eraser.",
+      "minimal": "Calm and sparse: soft piano, glass and wood touches.",
+      "chalk": "Classroom sounds: chalk, board, paper.",
+      "cyberpunk": "Warm synth notes and electronic drums.",
+      "arcade": "8-bit arcade sounds.",
+      "studio": "On-stage feel: percussion, strings and brass.",
+      "space": "Airy and calm: light synths, soft signals."
     },
     "slot": {
       "logo": "Logo",

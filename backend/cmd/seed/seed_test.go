@@ -409,7 +409,6 @@ func TestSoundPacksValid(t *testing.T) {
 func TestStyleThemesMatchStudio(t *testing.T) {
 	src, err := os.ReadFile("../../../frontend/src/features/studio/themeStyles.ts")
 	require.NoError(t, err)
-	names := map[string]string{"sade": "Sorla Sade", "egzotik": "Sorla Egzotik", "gerilim": "Sorla Gerilim", "kalem": "Sorla Kalem"}
 	for _, p := range soundPacks {
 		if p.style == "" {
 			continue
@@ -422,7 +421,7 @@ func TestStyleThemesMatchStudio(t *testing.T) {
 		require.Contains(t, block, fmt.Sprintf("background: '%s', surface: '%s', text: '%s', primary: '%s', on_primary: '%s', accent: '%s'",
 			c.Background, c.Surface, c.Text, c.Primary, c.OnPrimary, c.Accent), p.name)
 		require.Contains(t, block, "fontFamily: '"+p.font+"'", p.name)
-		require.Contains(t, block, "soundPack: '"+names[p.dir]+"'", p.name)
+		require.Contains(t, block, "soundPack: '"+p.name+"'", p.name)
 	}
 }
 

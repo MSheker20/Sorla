@@ -7,8 +7,9 @@ import { makeTheme } from './studioTestUtils'
 import { emptyThemeValues, SOUND_SLOTS } from './themeLogic'
 import { applySuggestion, matchesSuggestion, STYLE_SUGGESTIONS } from './themeStyles'
 
-const pack: StudioTheme = makeTheme('p', 'Sorla Kalem', {
+const pack: StudioTheme = makeTheme('p', 'Sorla Kara Tahta', {
   system: true,
+  style: 'chalk',
   assets: Object.fromEntries(SOUND_SLOTS.map((s) => [s, { media_id: `m-${s}`, url: `/uploads/${s}.mp3` }])),
 })
 

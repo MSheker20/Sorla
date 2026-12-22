@@ -412,6 +412,12 @@ const PACK_DESCRIPTIONS: Record<string, string | undefined> = {
   'Sorla Egzotik': 'egzotik',
   'Sorla Gerilim': 'gerilim',
   'Sorla Kalem': 'kalem',
+  'Sorla Minimal': 'minimal',
+  'Sorla Kara Tahta': 'chalk',
+  'Sorla Cyberpunk': 'cyberpunk',
+  'Sorla Arcade': 'arcade',
+  'Sorla TV Stüdyosu': 'studio',
+  'Sorla Uzay': 'space',
 }
 
 function packDescription(i18n: Parameters<typeof studioText>[0], name: string): JSX.Element | null {

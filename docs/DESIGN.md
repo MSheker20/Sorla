@@ -1146,10 +1146,17 @@ Damga'nın kuru karakterine ek olarak, daha "yarışma ortamı" hissi veren haz�
 | `egzotik` | Sorla Egzotik | sinematik: whoosh, riser, katmanlı vuruş | Mürekkep şablonu |
 | `gerilim` | Sorla Gerilim | gergin stüdyo: koyu synth, bas vuruş, riser (özgün; belirli bir TV programını taklit etmez) | Gece şablonu |
 | `kalem` | Sorla Kalem | kalem-kâğıt: kalem tıkı, sayfa çevirme, zımba, silgi | Defter şablonu |
+| `minimal` | Sorla Minimal | az ve sakin: yumuşak piyano, cam, ahşap | Minimal stili (§4.1a) |
+| `chalk` | Sorla Kara Tahta | sınıf: tebeşir, tahta, kâğıt, küçük vurmalılar | Kara tahta stili |
+| `cyberpunk` | Sorla Cyberpunk | yuvarlak synth notaları + elektronik davul | Cyberpunk stili |
+| `arcade` | Sorla Arcade | 8-bit kare/üçgen dalga; `tick-end` ve `board` şimdilik Sade'den | Retro arcade stili |
+| `studio` | Sorla TV Stüdyosu | sahne: vurmalı, yaylı, üflemeli | TV stüdyosu stili |
+| `space` | Sorla Uzay | havadar synth, yumuşak telemetri sinyalleri | Uzay stili |
 
 - Stüdyo tema düzenleyicisinde (Gelişmiş'in dışında) **"Ses paketi"** seçimi: *Damga (yerleşik)* ses yuvalarını boşaltır; bir Sorla paketi 13 ses yuvasının tamamını paketin sistem medyasına bağlar. Logo, yazı tipi ve renkler değişmez; kayıt ayrıca yapılır. Yuvalar tek tek değiştirildiyse seçim *Özel* görünür. Paket listesi = 13 yuvası dolu sistem temaları. Seçenekler radyo listesi değil **kart ızgarasıdır** (gizli radyo, klavyeyle oklarla gezilir; seçili kartın kenarı ve damga gölgesi vurgu renginde (`--shadow-stamp-accent`); köşe etiketi; renk gösterilmez, paket yalnız sesleri değiştirir). Kartın tamamı tıklanır; sağ üst köşedeki etiket seçili değilken "Seç", seçiliyken "✓ Seçili" (vurgu renginde) yazar. Kartta tek düğme **Sesler**dir; Sesler açılır pencerede paketin 13 sesini (iki sütun) seçimi değiştirmeden tek tek dinletir, yeniden basmak durdurur, aynı anda tek ses çalar. Damga önizlemesi display sentezini kullanır.
 - Sistem medyası hesabın kütüphanesinde görünmez; yuvada "Sorla ses paketi" etiketiyle dinlenir.
 - Kaynak: ElevenLabs (eleven_text_to_sound_v3) + Sade'de `offline` için Damga sentezi ve tick'ten türetilmiş `tick-end`. Kırpma ve seviye: tepe ≤ −3 dBFS (MP3 kodlama sonrası ≤ −2.4), −18 LUFS (final/stage −16); Sade `lock` kısa vuruş olduğu için ~−23 LUFS kalır.
+- Stil paketleri (2026-12-22): yuva başına hedef gürlük eski dört paketin ortalaması, tepe ≤ −3.5 dBFS, limiter yok; ani vuruşlu kısa sesler hedefin altında kalabilir. Kısık kayıtta yükseltince duyulan zemin gürültüsü (> −70 dB) spektral olarak temizlenir. Stereo, 192 kbit/s.
 - MP3 seçildi (Safari/iOS OGG'yi her sürümde çalmaz). Bölüm 7.3'teki azaltılmış hareket kısaltması dosyalara uygulanmaz.
 - İki pakette `tick`, `wrong`, `board` aynı dosyadır (aynı sha256 tek medya kaydı).
 

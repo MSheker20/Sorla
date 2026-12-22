@@ -17,32 +17,32 @@ export const STYLE_SUGGESTIONS: Record<ThemeStyle, StyleSuggestion> = {
   minimal: {
     colors: { background: '#ffffff', surface: '#f3f4f6', text: '#16181d', primary: '#2f4fb5', on_primary: '#ffffff', accent: '#2f4fb5' },
     fontFamily: 'system_ui',
-    soundPack: 'Sorla Sade',
+    soundPack: 'Sorla Minimal',
   },
   chalk: {
     colors: { background: '#131c18', surface: '#1f2c26', text: '#f1f3ee', primary: '#e9c46a', on_primary: '#131c18', accent: '#9ccfb0' },
     fontFamily: 'nunito',
-    soundPack: 'Sorla Kalem',
+    soundPack: 'Sorla Kara Tahta',
   },
   cyberpunk: {
     colors: { background: '#100c18', surface: '#1e162e', text: '#f4efff', primary: '#22e6ff', on_primary: '#100c18', accent: '#ff5cc8' },
     fontFamily: 'system',
-    soundPack: 'Sorla Gerilim',
+    soundPack: 'Sorla Cyberpunk',
   },
   arcade: {
     colors: { background: '#000000', surface: '#14142b', text: '#ffffff', primary: '#ffd400', on_primary: '#000000', accent: '#ff5470' },
     fontFamily: 'lexend',
-    soundPack: 'Sorla Sade',
+    soundPack: 'Sorla Arcade',
   },
   studio: {
     colors: { background: '#170d12', surface: '#2a1820', text: '#fff6ee', primary: '#ff9d6b', on_primary: '#170d12', accent: '#ffc9a3' },
     fontFamily: 'system',
-    soundPack: 'Sorla Gerilim',
+    soundPack: 'Sorla TV Stüdyosu',
   },
   space: {
     colors: { background: '#070b1a', surface: '#141b36', text: '#eef2fa', primary: '#8db3ff', on_primary: '#070b1a', accent: '#ffb86b' },
     fontFamily: 'system',
-    soundPack: 'Sorla Egzotik',
+    soundPack: 'Sorla Uzay',
   },
 }
 
