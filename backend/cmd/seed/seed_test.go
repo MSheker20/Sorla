@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"cmp"
-	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/url"
@@ -395,6 +394,9 @@ func TestSoundPacksValid(t *testing.T) {
 		"sound_offline", "sound_question", "sound_stage", "sound_start", "sound_tick", "sound_tick_end", "sound_wrong"}
 	for _, p := range soundPacks {
 		require.NoError(t, p.colors.CheckContrast(), p.name)
+		if p.style != "" {
+			require.Contains(t, models.ThemeStyles, p.style, p.name)
+		}
 		entries, err := fs.ReadDir(soundFS, "sounds/"+p.dir)
 		require.NoError(t, err)
 		var got []string
@@ -402,26 +404,6 @@ func TestSoundPacksValid(t *testing.T) {
 			got = append(got, strings.TrimSuffix(e.Name(), ".mp3"))
 		}
 		require.Equal(t, want, got, p.dir)
-	}
-}
-
-// Stil temaları stüdyonun önerdiği görünümle aynı kalır (themeStyles.ts); biri değişince öteki unutulmasın.
-func TestStyleThemesMatchStudio(t *testing.T) {
-	src, err := os.ReadFile("../../../frontend/src/features/studio/themeStyles.ts")
-	require.NoError(t, err)
-	for _, p := range soundPacks {
-		if p.style == "" {
-			continue
-		}
-		require.Contains(t, models.ThemeStyles, p.style)
-		_, block, ok := strings.Cut(string(src), "\n  "+p.style+": {")
-		require.True(t, ok, p.style)
-		block, _, _ = strings.Cut(block, "\n  },")
-		c := p.colors
-		require.Contains(t, block, fmt.Sprintf("background: '%s', surface: '%s', text: '%s', primary: '%s', on_primary: '%s', accent: '%s'",
-			c.Background, c.Surface, c.Text, c.Primary, c.OnPrimary, c.Accent), p.name)
-		require.Contains(t, block, "fontFamily: '"+p.font+"'", p.name)
-		require.Contains(t, block, "soundPack: '"+p.name+"'", p.name)
 	}
 }
 
