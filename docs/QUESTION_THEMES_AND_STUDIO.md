@@ -27,7 +27,7 @@ Durum: 1. iş bitti, 2. ve 3. iş sırada (2026-12-22). Üç iş sırayla yapıl
 ### Teknik
 
 - Migration `0018`: `questions.theme_id` ve `game_questions.theme_id` (NULL; FK `themes`, `ON DELETE SET NULL`).
-- Yazma tek uçtan: `PUT /quizzes/:id/questions/theme` `{question_ids, theme_id|null}`, tek transaction, sahiplik denetimli. Tema, sorunun otomatik kayıt gövdesine **girmez**; açık formdaki eski değer toplu seçimi ezemez.
+- Yazma tek uçtan: `PATCH /quizzes/:id/questions` `{items: [{id, theme_id|null}]}` (süre ve puan da aynı uçtan), tek transaction, sahiplik denetimli. Tema, sorunun otomatik kayıt gövdesine **girmez**; açık formdaki eski değer toplu seçimi ezemez.
 - Etkin tema sunucuda `Directory` içinde seçilir (oturumun geçerli sorusu → oyunun teması). Ekran ve telefon aynı `theme` alanını okur, yanıt biçimi değişmez. Host paneli tema çizmediği için oyunun temasını almaya devam eder.
 - Tema kullanım sayısı, silme koruması ve "tema değişti" olayı soruları da kapsar. Çoğaltma ve quiz yedeği (isteğe bağlı alan) temayı taşır.
 - `useThemeStyle` yeni stil inene kadar kısa süre Sorla görünümüne düşüyor; soru arasında bu titreme olarak görünür. Stil paketleri (toplam 31 KB CSS) ekranda önceden yüklenir ve inmiş paket beklemeden uygulanır.

@@ -463,7 +463,7 @@ func (ic *importCtx) row(r *repository.Repo, row int, cell func(string) string) 
 
 	if v := cell("time_limit_sec"); v != "" {
 		n, err := strconv.Atoi(v)
-		if err != nil || n < 5 || n > 300 {
+		if err != nil || n < minTimeSec || n > maxTimeSec {
 			ic.add(row, "time_limit_sec", "validation_failed")
 		} else {
 			in.TimeLimitSec = &n

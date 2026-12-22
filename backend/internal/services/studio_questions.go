@@ -22,6 +22,9 @@ const (
 	defaultTimeLimitSec = 20
 	defaultVoteSec      = 10 // versus: eşleşme başına
 	maxVoteSec          = 60
+	minTimeSec          = 5
+	maxTimeSec          = 3600
+	maxPoints           = 10000
 	defaultQuestionPts  = 10
 )
 
@@ -148,7 +151,7 @@ func buildQuestion(r *repository.Repo, c *models.Quiz, in QuestionInput, existin
 	} else if len(in.Entries) > 0 || in.ShuffleEntries || in.LiveTally {
 		return nil, ErrValidation
 	}
-	if limit < 5 || limit > 300 || pts < 1 || pts > 10000 {
+	if limit < minTimeSec || limit > maxTimeSec || pts < 1 || pts > maxPoints {
 		return nil, ErrValidation
 	}
 	if in.AnswerMode != nil && !validAnswerMode(*in.AnswerMode) {
@@ -470,9 +473,13 @@ func (s *Studio) UpdateQuestion(ctx context.Context, id uuid.UUID, in QuestionIn
 
 // DeleteQuestion soruyu siler; konumlar sıkıştırılır.
 func (s *Studio) DeleteQuestion(ctx context.Context, id uuid.UUID) error {
-	return s.store.InTx(ctx, func(r *repository.Repo) error {
-		quiz, _, err := lockQuestionQuiz(r, id)
+	var kept *deletedQuestion
+	err := s.store.InTx(ctx, func(r *repository.Repo) error {
+		quiz, q, err := lockQuestionQuiz(r, id)
 		if err != nil {
+			return err
+		}
+		if kept, err = keepQuestion(r, *q); err != nil {
 			return err
 		}
 		if err := reanchorSlides(r, quiz.ID, id); err != nil {
@@ -494,6 +501,11 @@ func (s *Studio) DeleteQuestion(ctx context.Context, id uuid.UUID) error {
 		}
 		return r.TouchQuiz(quiz.ID, s.clock.Now())
 	})
+	if err != nil {
+		return err
+	}
+	s.trash.put(id, kept, s.clock.Now())
+	return nil
 }
 
 // ReorderQuestions soruları verilen tam listeye göre sıralar; eksik/fazla/tekrarlı kimlik 400 order_mismatch.
@@ -529,10 +541,42 @@ func (s *Studio) ReorderQuestions(ctx context.Context, quizID uuid.UUID, ids []u
 	return out, nil
 }
 
-// SetQuestionThemes verilen soruların temasını topluca değiştirir; themeID nil ise quiz'in temasına döner.
+// QuestionValues PATCH /quizzes/:id/questions satırıdır: sorunun yalnız gönderilen değerleri değişir.
+type QuestionValues struct {
+	ID           uuid.UUID       `json:"id"`
+	TimeLimitSec *int            `json:"time_limit_sec"`
+	Points       *int            `json:"points"`
+	ThemeID      Opt[*uuid.UUID] `json:"theme_id"` // null = quiz'in teması
+}
+
+// fields değerleri sorunun tipine göre doğrular; hiçbiri yoksa ErrValidation.
+func (v QuestionValues) fields(typ string) (map[string]any, error) {
+	out := map[string]any{}
+	if t := v.TimeLimitSec; t != nil {
+		if *t < minTimeSec || *t > maxTimeSec || (typ == questiontypes.Versus && *t > maxVoteSec) {
+			return nil, ErrValidation
+		}
+		out["time_limit_sec"] = int16(*t)
+	}
+	if p := v.Points; p != nil {
+		if *p < 1 || *p > maxPoints || typ == questiontypes.Versus {
+			return nil, ErrValidation
+		}
+		out["points"] = *p
+	}
+	if v.ThemeID.Set {
+		out["theme_id"] = v.ThemeID.Val
+	}
+	if len(out) == 0 {
+		return nil, ErrValidation
+	}
+	return out, nil
+}
+
+// SetQuestionValues soruların süre, puan ve temasını topluca değiştirir (aralığa uygula, geri al); ya hepsi ya hiçbiri.
 // Tema soru gövdesinde (PUT /questions/:id) yoktur: otomatik kayıt toplu seçimi ezemez.
-func (s *Studio) SetQuestionThemes(ctx context.Context, quizID uuid.UUID, ids []uuid.UUID, themeID *uuid.UUID) ([]QuestionView, error) {
-	if len(ids) == 0 || len(ids) > maxQuestionsPerQuiz || hasDuplicate(ids) {
+func (s *Studio) SetQuestionValues(ctx context.Context, quizID uuid.UUID, items []QuestionValues) ([]QuestionView, error) {
+	if len(items) == 0 || len(items) > maxQuestionsPerQuiz {
 		return nil, ErrValidation
 	}
 	var out []QuestionView
@@ -541,21 +585,40 @@ func (s *Studio) SetQuestionThemes(ctx context.Context, quizID uuid.UUID, ids []
 		if err != nil {
 			return mapRepoErr(err)
 		}
-		if themeID != nil {
-			if err := themeMustExist(r, quiz.OwnerID, *themeID); err != nil {
-				return err
-			}
+		qs, err := r.ListQuizQuestions(quizID)
+		if err != nil {
+			return err
+		}
+		types := make(map[uuid.UUID]string, len(qs))
+		for _, q := range qs {
+			types[q.ID] = q.Type
 		}
 		now := s.clock.Now()
-		n, err := r.SetQuestionThemes(quizID, ids, themeID, now)
-		if repository.IsForeignKeyViolation(err) {
-			return ErrValidation // tema bu sırada silindi
-		}
-		if err != nil {
-			return fmt.Errorf("set question themes: %w", err)
-		}
-		if n != int64(len(ids)) {
-			return ErrValidation // başka quiz'in ya da silinmiş soru
+		checked := map[uuid.UUID]bool{}
+		for _, it := range items {
+			typ, ok := types[it.ID]
+			if !ok {
+				return ErrValidation // başka quiz'in, silinmiş ya da yinelenen soru
+			}
+			delete(types, it.ID)
+			fields, err := it.fields(typ)
+			if err != nil {
+				return err
+			}
+			if th := it.ThemeID.Val; th != nil && !checked[*th] {
+				if err := themeMustExist(r, quiz.OwnerID, *th); err != nil {
+					return err
+				}
+				checked[*th] = true
+			}
+			fields["updated_at"] = now
+			err = r.UpdateQuestion(it.ID, fields)
+			if repository.IsForeignKeyViolation(err) {
+				return ErrValidation // tema bu sırada silindi
+			}
+			if err != nil {
+				return fmt.Errorf("set question values: %w", err)
+			}
 		}
 		if err := r.TouchQuiz(quizID, now); err != nil {
 			return err

@@ -289,13 +289,13 @@ describe('quiz editörü', () => {
     const themes = [makeTheme('s-uzay', 'Sorla Uzay', { system: true, style: 'space' })]
     const calls = setup({
       'GET /themes': () => themes,
-      [`PUT /quizzes/${QUIZ_ID}/questions/theme`]: (c) => {
-        const { question_ids, theme_id } = c.body as { question_ids: string[]; theme_id: string | null }
-        questions = questions.map((q) => (question_ids.includes(q.id) ? { ...q, theme_id } : q))
+      [`PATCH /quizzes/${QUIZ_ID}/questions`]: (c) => {
+        const { items } = c.body as { items: { id: string; theme_id: string | null }[] }
+        questions = questions.map((q) => ({ ...q, ...items.find((x) => x.id === q.id) }))
         return questions
       },
     })
-    const bodies = (): unknown[] => calls.filter((c) => c.path.endsWith('/questions/theme')).map((c) => c.body)
+    const bodies = (): unknown[] => calls.filter((c) => c.method === 'PATCH').map((c) => (c.body as { items: unknown }).items)
     const user = userEvent.setup()
     renderStudio(URL)
     await user.click(await screen.findByRole('button', { name: /^02\s*Nehir\?/ }))
@@ -308,7 +308,7 @@ describe('quiz editörü', () => {
     await user.click(within(field).getByRole('button', { name: 'Temayı değiştir' }))
     await user.click(await screen.findByRole('button', { name: /^Uzay/ }))
     await waitFor(() => {
-      expect(bodies()).toEqual([{ question_ids: ['q2'], theme_id: 's-uzay' }])
+      expect(bodies()).toEqual([[{ id: 'q2', theme_id: 's-uzay' }]])
     })
     expect(await screen.findByRole('button', { name: 'Tema ●' })).toBeInTheDocument()
     expect(await within(strip()).findAllByText('Uzay')).toHaveLength(1)
@@ -324,13 +324,13 @@ describe('quiz editörü', () => {
     await user.type(from, '1')
     await user.click(screen.getByRole('button', { name: 'Uygula' }))
     await waitFor(() => {
-      expect(bodies()[1]).toEqual({ question_ids: ['q1', 'q2', 'q3'], theme_id: 's-uzay' })
+      expect(bodies()[1]).toEqual(['q1', 'q2', 'q3'].map((id) => ({ id, theme_id: 's-uzay' })))
     })
     expect(await within(strip()).findAllByText('Uzay')).toHaveLength(3)
 
     await user.click(screen.getByRole('button', { name: 'Quiz’in temasına dön' }))
     await waitFor(() => {
-      expect(bodies()[2]).toEqual({ question_ids: ['q2'], theme_id: null })
+      expect(bodies()[2]).toEqual([{ id: 'q2', theme_id: null }])
     })
     await waitFor(() => {
       expect(within(strip()).getAllByText('Uzay')).toHaveLength(2)
@@ -341,7 +341,7 @@ describe('quiz editörü', () => {
     const calls = setup({
       'GET /themes': () => [],
       'POST /themes': () => makeTheme('t-kagit', 'Sorla Kâğıt'),
-      [`PUT /quizzes/${QUIZ_ID}/questions/theme`]: () => questions,
+      [`PATCH /quizzes/${QUIZ_ID}/questions`]: () => questions,
     })
     const user = userEvent.setup()
     renderStudio(URL)
@@ -353,7 +353,7 @@ describe('quiz editörü', () => {
     await user.click(change)
     await user.click(await screen.findByRole('button', { name: /^Sorla/ }))
     await waitFor(() => {
-      expect(calls.find((c) => c.path.endsWith('/questions/theme'))?.body).toEqual({ question_ids: ['q1'], theme_id: 't-kagit' })
+      expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ items: [{ id: 'q1', theme_id: 't-kagit' }] })
     })
   })
 })

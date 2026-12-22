@@ -120,7 +120,7 @@ func TestStudioRoutesRegisteredAsAdmin(t *testing.T) {
 		"GET /api/v1/competitions/:id/readiness", "GET /api/v1/competitions/:id/games", "POST /api/v1/competitions/:id/games",
 		"GET /api/v1/competitions/:id/teams", "POST /api/v1/competitions/:id/teams/import", "GET /api/v1/competitions/:id/teams/import-template.xlsx", "POST /api/v1/competitions/:id/teams", "PUT /api/v1/competitions/:id/teams/order",
 		"PATCH /api/v1/competition-teams/:id", "DELETE /api/v1/competition-teams/:id", "POST /api/v1/competition-teams/:id/rotate-code",
-		"GET /api/v1/quizzes/:id/questions", "POST /api/v1/quizzes/:id/questions", "PUT /api/v1/quizzes/:id/questions/order", "PUT /api/v1/quizzes/:id/questions/theme",
+		"GET /api/v1/quizzes/:id/questions", "POST /api/v1/quizzes/:id/questions", "PUT /api/v1/quizzes/:id/questions/order", "PATCH /api/v1/quizzes/:id/questions", "POST /api/v1/quizzes/:id/questions/:questionId/restore",
 		"GET /api/v1/questions/:id", "PUT /api/v1/questions/:id", "DELETE /api/v1/questions/:id", "POST /api/v1/questions/:id/duplicate",
 		"POST /api/v1/quizzes/:id/questions/import", "GET /api/v1/quizzes/:id/import-template.xlsx", "GET /api/v1/games/:id/results", "GET /api/v1/games/:id/summary",
 		"GET /api/v1/games/:id/results.xlsx", "GET /api/v1/quizzes/:id/slides", "POST /api/v1/quizzes/:id/slides",

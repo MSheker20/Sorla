@@ -65,7 +65,8 @@ func registerStudio(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.HandlerF
 	add(http.MethodGet, "/quizzes/:id/questions", s.listQuestions)
 	add(http.MethodPost, "/quizzes/:id/questions", s.createQuestion)
 	add(http.MethodPut, "/quizzes/:id/questions/order", s.reorderQuestions)
-	add(http.MethodPut, "/quizzes/:id/questions/theme", s.setQuestionThemes)
+	add(http.MethodPatch, "/quizzes/:id/questions", s.setQuestionValues)
+	add(http.MethodPost, "/quizzes/:id/questions/:questionId/restore", s.restoreQuestion)
 	add(http.MethodGet, "/questions/:id", s.getQuestion)
 	add(http.MethodPut, "/questions/:id", s.updateQuestion)
 	add(http.MethodDelete, "/questions/:id", s.deleteQuestion)
@@ -664,20 +665,37 @@ func (s *studioController) reorderQuestions(c *gin.Context) {
 	Respond(c, http.StatusOK, toQuestionDTOs(vs))
 }
 
-// setQuestionThemes verilen soruların temasını değiştirir; theme_id null quiz'in temasına döner.
-func (s *studioController) setQuestionThemes(c *gin.Context) {
+// setQuestionValues soruların süre/puan/temasını topluca değiştirir.
+func (s *studioController) setQuestionValues(c *gin.Context) {
 	id, ok := pathUUID(c, "id")
 	if !ok {
 		return
 	}
 	var body struct {
-		QuestionIDs []uuid.UUID `json:"question_ids"`
-		ThemeID     *uuid.UUID  `json:"theme_id"`
+		Items []services.QuestionValues `json:"items"`
 	}
 	if !bindJSON(c, &body, false) {
 		return
 	}
-	vs, err := s.d.Studio.SetQuestionThemes(c.Request.Context(), id, body.QuestionIDs, body.ThemeID)
+	vs, err := s.d.Studio.SetQuestionValues(c.Request.Context(), id, body.Items)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, toQuestionDTOs(vs))
+}
+
+// restoreQuestion az önce silinen soruyu geri koyar ("Geri al").
+func (s *studioController) restoreQuestion(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	qid, ok := pathUUID(c, "questionId")
+	if !ok {
+		return
+	}
+	vs, err := s.d.Studio.RestoreQuestion(c.Request.Context(), id, qid)
 	if err != nil {
 		Fail(c, err)
 		return

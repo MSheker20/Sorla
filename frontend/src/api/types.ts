@@ -902,6 +902,14 @@ export interface SlideInput {
 }
 
 /** PUT tam değiştirmedir: medya kimlikleri gönderilmezse temizlenir. */
+/** PATCH /quizzes/:id/questions satırı: yalnız gönderilen değer değişir. */
+export interface QuestionValues {
+  id: string
+  time_limit_sec?: number
+  points?: number
+  theme_id?: string | null
+}
+
 export interface QuestionInput {
   type?: string
   text: LocalizedText

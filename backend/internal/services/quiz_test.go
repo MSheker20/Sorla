@@ -1158,7 +1158,7 @@ func TestQuizCards(t *testing.T) {
 	se := newStudioEnv(t, 3, 0)
 	ctx := se.ctx
 	th := se.newTheme()
-	_, err := se.studio.SetQuestionThemes(ctx, se.quiz, []uuid.UUID{se.qs[1].Question.ID, se.qs[2].Question.ID}, &th)
+	err := se.setThemes([]uuid.UUID{se.qs[1].Question.ID, se.qs[2].Question.ID}, &th)
 	require.NoError(t, err)
 	q, err := se.studio.GetQuiz(ctx, se.quiz)
 	require.NoError(t, err)
@@ -1191,6 +1191,7 @@ func TestQuizCards(t *testing.T) {
 
 	require.NoError(t, db.Model(&models.Question{}).Where("id = ?", qid).Update("text", tx("x", "x")).Error)
 	require.NoError(t, db.Model(&models.Option{}).Where("question_id = ?", qid).Update("text", tx("x", "x")).Error)
+	se.clock.Advance(1000 * time.Hour) // testOwner'ın öteki testlerde açık kalan oyunlarından yeni olsun
 	se.quick()
 	p, err := se.studio.ListQuizzes(ctx, testOwner, "", 1, "")
 	require.NoError(t, err)

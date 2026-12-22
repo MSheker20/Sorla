@@ -27,11 +27,20 @@ func (se *studioEnv) questionThemes() []*uuid.UUID {
 	return out
 }
 
+func (se *studioEnv) setThemes(ids []uuid.UUID, th *uuid.UUID) error {
+	items := make([]QuestionValues, len(ids))
+	for i, id := range ids {
+		items[i] = QuestionValues{ID: id, ThemeID: Opt[*uuid.UUID]{Set: true, Val: th}}
+	}
+	_, err := se.studio.SetQuestionValues(se.ctx, se.quiz, items)
+	return err
+}
+
 func TestSetQuestionThemes(t *testing.T) {
 	se := newStudioEnv(t, 3, 0)
 	th := se.newTheme()
 	ids := []uuid.UUID{se.qs[1].Question.ID, se.qs[2].Question.ID}
-	_, err := se.studio.SetQuestionThemes(se.ctx, se.quiz, ids, &th)
+	err := se.setThemes(ids, &th)
 	require.NoError(t, err)
 	assert.Equal(t, []*uuid.UUID{nil, &th, &th}, se.questionThemes())
 
@@ -66,20 +75,18 @@ func TestSetQuestionThemes(t *testing.T) {
 		"boş liste":        {nil, nil},
 		"yinelenen kimlik": {[]uuid.UUID{ids[0], ids[0]}, nil},
 	} {
-		_, err := se.studio.SetQuestionThemes(se.ctx, se.quiz, c.ids, c.theme)
-		require.ErrorIs(t, err, ErrValidation, name)
+		require.ErrorIs(t, se.setThemes(c.ids, c.theme), ErrValidation, name)
 	}
 	assert.Equal(t, []*uuid.UUID{nil, &th, &th, &th}, se.questionThemes())
 
-	_, err = se.studio.SetQuestionThemes(se.ctx, se.quiz, ids, nil)
-	require.NoError(t, err)
+	require.NoError(t, se.setThemes(ids, nil))
 	assert.Equal(t, []*uuid.UUID{nil, nil, &th, nil}, se.questionThemes())
 }
 
 func TestQuestionThemesCopiedToQuickGameOnly(t *testing.T) {
 	se := newStudioEnv(t, 2, 2)
 	th := se.newTheme()
-	_, err := se.studio.SetQuestionThemes(se.ctx, se.quiz, []uuid.UUID{se.qs[1].Question.ID}, &th)
+	err := se.setThemes([]uuid.UUID{se.qs[1].Question.ID}, &th)
 	require.NoError(t, err)
 	copied := func(game uuid.UUID) []*uuid.UUID {
 		var gqs []models.GameQuestion

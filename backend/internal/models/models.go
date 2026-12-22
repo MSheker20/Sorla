@@ -344,7 +344,7 @@ type Question struct {
 	TextSize string `gorm:"type:varchar(8);not null;default:normal"`
 	// Font display'de sorunun yazı tipi: theme (temanınki) ya da hazır tiplerden biri (DESIGN §3.2).
 	Font string `gorm:"type:varchar(16);not null;default:theme"`
-	// ThemeID sorunun kendi teması; NULL = quiz'in teması. Yalnız SetQuestionThemes yazar.
+	// ThemeID sorunun kendi teması; NULL = quiz'in teması. Yalnız SetQuestionValues yazar.
 	ThemeID *uuid.UUID `gorm:"type:uuid"`
 	// VideoID YouTube video kimliği (11 karakter); görselle birlikte olamaz.
 	VideoID       *string   `gorm:"type:varchar(11)"`

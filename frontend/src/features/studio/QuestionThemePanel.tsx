@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import type { Question, Quiz } from '@/api/types'
 
 import { ErrorAlert } from './ErrorAlert'
-import { invalidateContent, setQuestionThemes, studioKeys } from './studioApi'
+import { invalidateContent, setQuestionValues, studioKeys } from './studioApi'
 import { ThemeField } from './ThemeField'
 import { useToast } from './toastContext'
 import { btnSecondary, errorCls, helpCls, inputCls, labelCls } from './ui'
@@ -23,7 +23,10 @@ export function QuestionThemePanel({ quiz, questions, question }: { quiz: Quiz; 
   const [from, setFrom] = useState(String(questions.indexOf(question) + 1))
   const [to, setTo] = useState(String(total))
   const save = useMutation({
-    mutationFn: ({ ids, themeId }: { ids: string[]; themeId: string | null }) => setQuestionThemes(quiz.id, ids, themeId),
+    mutationFn: ({ ids, themeId }: { ids: string[]; themeId: string | null }) => setQuestionValues(
+        quiz.id,
+        ids.map((id) => ({ id, theme_id: themeId })),
+      ),
     onSuccess: async (rows, { ids }) => {
       qc.setQueryData(studioKeys.questions(quiz.id), rows)
       if (ids.length > 1) notify(t('question_theme.applied', { count: ids.length }))

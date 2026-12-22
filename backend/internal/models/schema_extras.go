@@ -283,7 +283,14 @@ IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_questions_type'
 END IF;
 END $$`,
 		check("questions", "type", inList("type", "multiple_choice", "true_false", "numeric", "versus")),
-		check("questions", "time_limit_sec", "time_limit_sec BETWEEN 5 AND 300"),
+		// Süre sınırı 1 saate çıktı: eski geliştirme şemasındaki kısıt yeniden kurulur (üretimde 0019).
+		`DO $$ BEGIN
+IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_questions_time_limit_sec'
+  AND conrelid = 'questions'::regclass AND pg_get_constraintdef(oid) NOT LIKE '%3600%') THEN
+  ALTER TABLE questions DROP CONSTRAINT chk_questions_time_limit_sec;
+END IF;
+END $$`,
+		check("questions", "time_limit_sec", "time_limit_sec BETWEEN 5 AND 3600"),
 		check("questions", "points", "points BETWEEN 1 AND 10000"),
 		check("questions", "correct_value", "(type = 'numeric') = (correct_value IS NOT NULL)"),
 		check("questions", "answer_mode", "answer_mode IS NULL OR "+inList("answer_mode", modes...)),

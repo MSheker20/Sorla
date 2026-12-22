@@ -28,7 +28,7 @@ test('sorunun teması ekran ve telefonda soruyla değişir; arada Sorla görünm
   const questions = (await readEnvelope<{ id: string }[]>(await request.get(`${API}/quizzes/${quizId}/questions`, { headers }))).body.data ?? []
   // 1. soru quiz teması, 2. uzay, 3. arcade.
   for (const [i, style] of [[1, 'space'], [2, 'arcade']] as const) {
-    const res = await request.put(`${API}/quizzes/${quizId}/questions/theme`, { headers, data: { question_ids: [questions[i]?.id], theme_id: idOf(style) } })
+    const res = await request.patch(`${API}/quizzes/${quizId}/questions`, { headers, data: { items: [{ id: questions[i]?.id, theme_id: idOf(style) }] } })
     expect(res.ok()).toBe(true)
   }
 

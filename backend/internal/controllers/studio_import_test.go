@@ -485,7 +485,7 @@ func TestImportCellRulesMatchQuestionRules(t *testing.T) {
 		{"doğru şık yok", func(m map[string]string) { m["correct"] = "" }, "correct", "correct_option_required"},
 		{"doğru şık olmayan şığı gösterir", func(m map[string]string) { m["correct"] = "3" }, "correct", "correct_option_required"},
 		{"süre 4", func(m map[string]string) { m["time_limit_sec"] = "4" }, "time_limit_sec", "validation_failed"},
-		{"süre 301", func(m map[string]string) { m["time_limit_sec"] = "301" }, "time_limit_sec", "validation_failed"},
+		{"süre 3601", func(m map[string]string) { m["time_limit_sec"] = "3601" }, "time_limit_sec", "validation_failed"},
 		{"puan 0", func(m map[string]string) { m["points"] = "0" }, "points", "validation_failed"},
 		{"puan 10001", func(m map[string]string) { m["points"] = "10001" }, "points", "validation_failed"},
 		{"kötü cevap modu", func(m map[string]string) { m["answer_mode"] = "everyone" }, "answer_mode", "validation_failed"},

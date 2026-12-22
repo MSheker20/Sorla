@@ -39,6 +39,7 @@ type Studio struct {
 	game    *Game
 	rules   scoring.Registry
 	revoker Revoker
+	trash   questionTrash
 }
 
 // NewStudio Studio üretir.
