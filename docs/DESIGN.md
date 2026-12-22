@@ -1046,7 +1046,7 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 - Soru geçişi töreni oynamaz; şıklar dağıtılmaz, anında yerindedir. Son 5 sn nabzı ve kilit vuruşu yoktur; kilitte şıklar doğrudan oturmuş halde çizilir.
 - Sayfa geçişleri ve telefondaki adım girişleri oynamaz.
 
-**Hafif mod (`<html data-motion="lite">`):** bellek ≤ 2 GB ise ya da sayfa yüklendikten sonraki 90 karenin ortancası 22 ms'yi aşarsa kendiliğinden açılır (`lib/liteMotion.ts`); ayarı yoktur. Display'de halka dalgalarını ve sarsıntıyı kapatır, kademeli düşüş/oturuşu tek harekete indirir. Azaltılmış hareketin yerine geçmez.
+**Hafif mod (`<html data-motion="lite">`):** bellek ≤ 2 GB ise kendiliğinden açılır (`lib/liteMotion.ts`; Safari ve Firefox belleği bildirmez, orada açılmaz); ayarı yoktur. Kare süresine bakılmaz: 30 Hz projeksiyonu yavaş cihaz sanır. Display'de halka dalgalarını ve sarsıntıyı kapatır, kademeli düşüş/oturuşu tek harekete indirir. Azaltılmış hareketin yerine geçmez.
 
 ### 6.1 Sayfa geçişleri
 

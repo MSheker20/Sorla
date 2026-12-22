@@ -1,4 +1,4 @@
-import { useLayoutEffect, ViewTransition, type JSX } from 'react'
+import { useLayoutEffect, useRef, ViewTransition, type JSX } from 'react'
 import { NavigationType, Outlet, useLocation, useNavigation, useNavigationType } from 'react-router'
 
 import { PageLoading } from '@/components/PageLoading'
@@ -13,8 +13,11 @@ export function RootLayout(): JSX.Element {
   const { pathname } = useLocation()
   const slow = useDelayedFlag(useNavigation().state !== 'idle', SLOW_NAV_MS)
   const popped = useNavigationType() === NavigationType.Pop
-  // Yeni sayfa başından başlar; geri/ileri gidişte konumu tarayıcı yönetir (ilk açılış da POP'tur).
+  const lastPath = useRef(pathname)
+  // Yeni sayfa başından başlar; aynı sayfada `?tab` değişince kaymaz. Geri/ileri gidişte konumu tarayıcı yönetir.
   useLayoutEffect(() => {
+    if (lastPath.current === pathname) return
+    lastPath.current = pathname
     if (!popped) window.scrollTo(0, 0)
   }, [pathname, popped])
   return (

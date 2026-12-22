@@ -1,10 +1,18 @@
-import { expect, it } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
-import { isSlow } from './liteMotion'
+import { detectLiteMotion } from './liteMotion'
 
-it('hafif mod ortanca kareye bakar: tek uzun kare yetmez, sürekli 30 fps yeter', () => {
-  const smooth = Array.from({ length: 90 }, () => 16.7)
-  expect(isSlow([...smooth, 400, 250])).toBe(false)
-  expect(isSlow(smooth.map(() => 33.3))).toBe(true)
-  expect(isSlow([])).toBe(false)
+afterEach(() => {
+  Reflect.deleteProperty(navigator, 'deviceMemory')
+  delete document.documentElement.dataset.motion
+})
+
+it.each([
+  [2, 'lite'],
+  [4, undefined],
+  [undefined, undefined], // Safari ve Firefox belleği bildirmez
+])('bellek %s GB ise data-motion %s', (memory, expected) => {
+  if (memory !== undefined) Object.defineProperty(navigator, 'deviceMemory', { value: memory, configurable: true })
+  detectLiteMotion()
+  expect(document.documentElement.dataset.motion).toBe(expected)
 })

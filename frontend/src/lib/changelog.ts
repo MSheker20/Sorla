@@ -24,12 +24,12 @@ export const RELEASES: readonly Release[] = [
       tr: [
         'Sayfalar arasında yumuşak geçişler: ana sayfadan stüdyoya, telefonda bir adımdan ötekine. Stüdyoda menü yerinde kalır, quiz kartının başlığı açılan sayfaya taşınır.',
         'Ekrandaki süre halkası kesintisiz akar; şıklar ve puan tablosu daha doğal bir yaylanmayla yerine oturur.',
-        'Yavaş cihazlarda süs hareketleri kendiliğinden azalır. Cihazınızda “Hareketi azalt” açıksa geçişler oynamaz.',
+        'Belleği az cihazlarda ekrandaki süs hareketleri kendiliğinden azalır. Cihazınızda “Hareketi azalt” açıksa geçişler oynamaz.',
       ],
       en: [
         'Smooth transitions between pages: from the home page to the studio and from step to step on phones. In the studio the menu stays put and a quiz card’s title moves into the page it opens.',
         'The timer ring on the screen now flows without steps; options and the scoreboard settle with a more natural spring.',
-        'Decorative motion is reduced automatically on slow devices. If “Reduce motion” is on for your device, transitions do not play.',
+        'Decorative motion on the screen is reduced automatically on devices with little memory. If “Reduce motion” is on for your device, transitions do not play.',
       ],
     },
   },
