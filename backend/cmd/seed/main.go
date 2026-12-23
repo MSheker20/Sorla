@@ -7,7 +7,7 @@
 //	cd backend && go run ./cmd/seed -reset-admin-password
 //	cd backend && go run ./cmd/seed account create|list|reset-password|disable|enable ...
 //
-// Her çalıştırma (şifre sıfırlama hariç) eksik ses paketi sistem temalarını da açar (sounds.go);
+// Her çalıştırma (şifre sıfırlama hariç) eksik ses paketlerini açar ve Cyberpunk seslerini yeniler (sounds.go).
 // dosyalar UPLOAD_DIR köküne yazılır. `seed sound-packs` yalnız bunu yapar, yönetici bilgisi istemez
 // (ops/deploy.sh her dağıtımda çalıştırır).
 //
@@ -136,13 +136,16 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	}
 
 	// Ses paketleri üretimde de açılır (sistem temaları; demo veri değildir).
-	packs, err := ensureSoundPacks(context.Background(), db, uploadDir(getenv, cfg.IsProduction()))
+	packs, refreshed, err := ensureSoundPacks(context.Background(), db, uploadDir(getenv, cfg.IsProduction()))
 	if err != nil {
 		logger.Error("ses paketleri oluşturulamadı", "err", err)
 		return exitError
 	}
 	if len(packs) > 0 {
 		logger.Info("ses paketi sistem temaları oluşturuldu", "themes", packs)
+	}
+	if len(refreshed) > 0 {
+		logger.Info("ses paketlerinin değişen sesleri yenilendi", "themes", refreshed)
 	}
 
 	if admin.present {

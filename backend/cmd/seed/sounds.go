@@ -31,11 +31,12 @@ var soundFS embed.FS
 const soundPackSlots = 13
 
 type soundPack struct {
-	dir    string
-	name   string
-	style  string // boşsa stamp
-	font   string // boşsa system
-	colors services.ThemeColors
+	dir     string
+	name    string
+	style   string // boşsa stamp
+	font    string // boşsa system
+	refresh bool   // kurulu stil temasındaki eski ses bağlantılarını da güncelle
+	colors  services.ThemeColors
 }
 
 // soundPacks ses paketleri ve stil temaları. İlk dördünün renkleri stüdyo şablonlarıyla aynıdır: Sade = Kâğıt, Egzotik = Mürekkep,
@@ -54,7 +55,7 @@ var soundPacks = []soundPack{
 		Surface: "#f3f4f6", Text: "#16181d", Primary: "#2f4fb5", OnPrimary: "#ffffff", Accent: "#2f4fb5"}},
 	{dir: "chalk", name: "Sorla Kara Tahta", style: "chalk", font: "nunito", colors: services.ThemeColors{Background: "#131c18",
 		Surface: "#1f2c26", Text: "#f1f3ee", Primary: "#e9c46a", OnPrimary: "#131c18", Accent: "#9ccfb0"}},
-	{dir: "cyberpunk", name: "Sorla Cyberpunk", style: "cyberpunk", font: "system", colors: services.ThemeColors{Background: "#100c18",
+	{dir: "cyberpunk", refresh: true, name: "Sorla Cyberpunk", style: "cyberpunk", font: "system", colors: services.ThemeColors{Background: "#100c18",
 		Surface: "#1e162e", Text: "#f4efff", Primary: "#22e6ff", OnPrimary: "#100c18", Accent: "#ff5cc8"}},
 	{dir: "arcade", name: "Sorla Arcade", style: "arcade", font: "lexend", colors: services.ThemeColors{Background: "#000000",
 		Surface: "#14142b", Text: "#ffffff", Primary: "#ffd400", OnPrimary: "#000000", Accent: "#ff5470"}},
@@ -64,8 +65,8 @@ var soundPacks = []soundPack{
 		Surface: "#141b36", Text: "#eef2fa", Primary: "#8db3ff", OnPrimary: "#070b1a", Accent: "#ffb86b"}},
 }
 
-// runSoundPacks `seed sound-packs`: yalnız eksik ses paketlerini açar; yönetici bilgisi ve demo yoktur,
-// üretimde de çalışır (ops/deploy.sh). Paketler varsa hiçbir şey yazmaz.
+// runSoundPacks `seed sound-packs`: eksik ses paketlerini açar, yenileme etkinse değişen sesleri günceller; yönetici
+// bilgisi ve demo yoktur, üretimde de çalışır (ops/deploy.sh). Paketler güncelse hiçbir şey yazmaz.
 func runSoundPacks(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
 		fmt.Fprintln(stderr, "kullanım: seed sound-packs")
@@ -85,15 +86,19 @@ func runSoundPacks(args []string, getenv func(string) string, stdout, stderr io.
 		fmt.Fprintln(stderr, "seed: migrate:", err)
 		return exitError
 	}
-	created, err := ensureSoundPacks(context.Background(), db, uploadDir(getenv, cfg.IsProduction()))
+	created, refreshed, err := ensureSoundPacks(context.Background(), db, uploadDir(getenv, cfg.IsProduction()))
 	if err != nil {
 		fmt.Fprintln(stderr, "seed sound-packs:", err)
 		return exitError
 	}
-	if len(created) == 0 {
+	if len(created)+len(refreshed) == 0 {
 		fmt.Fprintln(stdout, "ses paketleri: mevcut, değişiklik yok")
-	} else {
+	}
+	if len(created) > 0 {
 		fmt.Fprintf(stdout, "ses paketleri: oluşturuldu %s\n", strings.Join(created, ", "))
+	}
+	if len(refreshed) > 0 {
+		fmt.Fprintf(stdout, "ses paketleri: yenilendi %s\n", strings.Join(refreshed, ", "))
 	}
 	return exitOK
 }
@@ -109,32 +114,72 @@ func uploadDir(getenv func(string) string, production bool) string {
 	return "./uploads"
 }
 
-// ensureSoundPacks eksik ses paketi sistem temalarını açar; adı zaten olan pakete dokunmaz.
+// ensureSoundPacks eksik ses paketi sistem temalarını açar; yenileme etkinse değişen yuvaları günceller.
 // Yarıda kalan bir çalıştırmanın yüklediği sistem medyası sha256 ile yeniden kullanılır.
-func ensureSoundPacks(ctx context.Context, db *gorm.DB, dir string) (created []string, err error) {
+func ensureSoundPacks(ctx context.Context, db *gorm.DB, dir string) (created, refreshed []string, err error) {
 	st, err := mediaproc.NewStorage(dir)
 	if err != nil {
-		return nil, fmt.Errorf("upload storage: %w", err)
+		return nil, nil, fmt.Errorf("upload storage: %w", err)
 	}
 	media := services.NewMedia(services.MediaOptions{Store: repository.New(db), Storage: st})
 	for _, p := range soundPacks {
-		var n int64
-		if err := db.WithContext(ctx).Model(&models.Theme{}).Where("owner_id IS NULL AND name = ?", p.name).Count(&n).Error; err != nil {
-			return created, fmt.Errorf("find theme %s: %w", p.name, err)
+		var themes []models.Theme
+		if err := db.WithContext(ctx).Where("owner_id IS NULL AND name = ?", p.name).Limit(1).Find(&themes).Error; err != nil {
+			return created, refreshed, fmt.Errorf("find theme %s: %w", p.name, err)
 		}
-		if n > 0 {
+		if len(themes) > 0 && !p.refresh {
 			continue
 		}
 		assets, err := uploadPack(ctx, db, media, p.dir)
 		if err != nil {
-			return created, err
+			return created, refreshed, err
 		}
-		if err := createSystemTheme(ctx, db, p, assets); err != nil {
-			return created, err
+		if len(themes) == 0 {
+			if err := createSystemTheme(ctx, db, p, assets); err != nil {
+				return created, refreshed, err
+			}
+			created = append(created, p.name)
+			continue
 		}
-		created = append(created, p.name)
+		changed, err := refreshPack(ctx, db, themes[0], assets)
+		if err != nil {
+			return created, refreshed, fmt.Errorf("refresh pack %s: %w", p.name, err)
+		}
+		if changed {
+			refreshed = append(refreshed, p.name)
+		}
 	}
-	return created, nil
+	return created, refreshed, nil
+}
+
+// refreshPack aynı stilde eski sistem sesini kullanan hesap temalarını da günceller.
+// Özel seslere ve eski medyaya dokunmaz. Açık oyunların anlık kopyaları eski medyayı kullanabilir.
+func refreshPack(ctx context.Context, db *gorm.DB, system models.Theme, assets map[string]uuid.UUID) (changed bool, err error) {
+	err = db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var rows []models.ThemeAsset
+		if err := tx.Where("theme_id = ?", system.ID).Find(&rows).Error; err != nil {
+			return fmt.Errorf("find theme assets: %w", err)
+		}
+		// Stamp paketleri aynı stili paylaştığından hesap temalarıyla eşleştirilemez.
+		themes := tx.Model(&models.Theme{}).Select("id").Where("id = ?", system.ID)
+		if system.Style != models.ThemeStyleStamp {
+			themes = themes.Or("owner_id IS NOT NULL AND style = ?", system.Style)
+		}
+		for _, row := range rows {
+			next, ok := assets[row.Kind]
+			if !ok || next == row.MediaAssetID {
+				continue
+			}
+			if err := tx.Model(&models.ThemeAsset{}).
+				Where("theme_id IN (?) AND kind = ? AND media_asset_id = ?", themes, row.Kind, row.MediaAssetID).
+				Update("media_asset_id", next).Error; err != nil {
+				return fmt.Errorf("update %s: %w", row.Kind, err)
+			}
+			changed = true
+		}
+		return nil
+	})
+	return changed, err
 }
 
 func uploadPack(ctx context.Context, db *gorm.DB, media *services.Media, dir string) (map[string]uuid.UUID, error) {
