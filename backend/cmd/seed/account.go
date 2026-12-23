@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -126,8 +127,9 @@ func createAccount(db *gorm.DB, email, name, locale, password string) error {
 	return nil
 }
 
-// resetAccountPassword şifreyi değiştirir, token sürümünü artırır (oturumlar düşer) ve giriş
-// kilidini temizler.
+// resetAccountPassword şifreyi değiştirir, token sürümünü artırır (oturumlar düşer), hesabın host
+// oturumlarını iptal eder ve giriş kilidini temizler. Çalışan API'deki canlı host akışları yenilenene dek
+// (en çok ~10 dk) olay alır; istekleri hemen reddedilir.
 func resetAccountPassword(db *gorm.DB, email, password string) error {
 	if err := validateAccount(email, "", password); err != nil {
 		return err
@@ -136,9 +138,21 @@ func resetAccountPassword(db *gorm.DB, email, password string) error {
 	if err != nil {
 		return fmt.Errorf("şifre özeti: %w", err)
 	}
-	return updateAccount(db, email, map[string]any{
-		"password_hash": string(hash), "token_version": gorm.Expr("token_version + 1"),
-		"failed_login_count": 0, "locked_until": nil,
+	return db.Transaction(func(tx *gorm.DB) error {
+		err := updateAccount(tx, email, map[string]any{
+			"password_hash": string(hash), "token_version": gorm.Expr("token_version + 1"),
+			"failed_login_count": 0, "locked_until": nil,
+		})
+		if err != nil {
+			return err
+		}
+		r := repository.New(tx).Repo(context.Background())
+		u, err := r.FindUserByEmail(email)
+		if err != nil {
+			return fmt.Errorf("hesap: %w", err)
+		}
+		_, err = r.RevokeOwnerHostSessions(u.ID, time.Now().UTC())
+		return err
 	})
 }
 

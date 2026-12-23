@@ -30,6 +30,7 @@ export const RELEASES: readonly Release[] = [
         'Yanlışlıkla sildiğiniz soruyu ya da toplu değişikliği “Geri al” ile geri getirirsiniz.',
         '“Oyna” penceresi eksik soruları gösterir ve sizi doğrudan o soruya götürür.',
         'Medya kütüphanesi resimli kartlara geçti; telefonda da düzgün görünür.',
+        'Şifrenizi değiştirdiğinizde ya da tüm oturumları iptal ettiğinizde bütün host ekranları da kapanır; oyuna “Oyuna dön” ile devam edersiniz.',
       ],
       en: [
         'Each question can now have its own theme: pick it with the “Theme” button in the question editor, or apply it to a range of questions at once. The big screen and phones change along with the question.',
@@ -40,6 +41,7 @@ export const RELEASES: readonly Release[] = [
         'Bring back a question you deleted by mistake, or undo a bulk change, with “Undo”.',
         'The “Play” window lists incomplete questions and takes you straight to them.',
         'The media library now uses picture cards and displays properly on phones.',
+        'Changing your password or revoking all sessions now closes every host screen too; continue the game with “Back to the game”.',
       ],
     },
   },

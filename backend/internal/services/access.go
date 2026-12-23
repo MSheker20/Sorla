@@ -387,8 +387,17 @@ func (a *Access) PairHost(ctx context.Context, ticket, label string, cl Client) 
 		if err != nil {
 			return err
 		}
-		if _, err := r.LockGame(t.GameID); err != nil {
+		g, err := r.LockGame(t.GameID)
+		if err != nil {
 			return mapRepoErr(err)
+		}
+		// Kilit beklenirken oyun bitmiş ya da bileti üreten oturum iptal edilmiş olabilir (RevokeOwnerHostSessions).
+		parent, err := r.FindHostSession(t.CreatedByHostSession)
+		if err != nil {
+			return mapRepoErr(err)
+		}
+		if g.Status != models.GameOpen || parent.RevokedAt != nil {
+			return ErrInvalidTicket
 		}
 		res, err = openHostSessionTx(r, t.GameID, label, models.OriginPairing, cl, now, &evicted)
 		return err

@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // revRecorder Revoker çağrılarını kaydeder.
@@ -1010,6 +1011,59 @@ func TestRevokeAllRevokesOpenGameHosts(t *testing.T) {
 	require.ErrorIs(t, err, ErrUnauthorized)
 	hosts := rev.snapshot(&rev.hosts)
 	assert.NotEmpty(t, hosts)
+}
+
+// TestPasswordChangeRevokesAllHosts: şifre değişince hesabın bütün host oturumları düşer, biten oyununkiler de.
+func TestPasswordChangeRevokesAllHosts(t *testing.T) {
+	se := newStudioEnv(t, 1, 2)
+	hash, err := bcrypt.GenerateFromPassword([]byte("eski-parola-2026"), 4)
+	require.NoError(t, err)
+	owner := models.User{Email: "pw-" + randHex(6) + "@x.test", Name: "a", PasswordHash: string(hash), TokenVersion: 1}
+	require.NoError(t, testStore.DB().Create(&owner).Error)
+	live, done := se.quick(), se.open(OpenGameInput{})
+	require.NoError(t, testStore.DB().Model(&models.Quiz{}).Where("id = ?", se.quiz).Update("owner_id", owner.ID).Error)
+	require.NoError(t, testStore.DB().Model(&models.Competition{}).Where("id = ?", se.competition).Update("owner_id", owner.ID).Error)
+	require.NoError(t, testStore.Repo(se.ctx).FinishGame(done.Game.ID, se.clock.Now()))
+	auth, err := NewAuth(AuthOptions{Store: testStore, Clock: se.clock, Secret: strings.Repeat("s", 32), BcryptCost: 4, Revoker: se.rev})
+	require.NoError(t, err)
+
+	_, err = auth.ChangePassword(se.ctx, owner.ID, "yanlis-parola", "yeni-parola-2026")
+	require.ErrorIs(t, err, ErrWrongPassword)
+	hosts := []uuid.UUID{se.hostPrincipal(*live.HostToken).SessionID, se.hostPrincipal(*done.HostToken).SessionID}
+
+	_, err = auth.ChangePassword(se.ctx, owner.ID, "eski-parola-2026", "yeni-parola-2026")
+	require.NoError(t, err)
+	for _, tok := range []string{*live.HostToken, *done.HostToken} {
+		_, err = se.access.AuthenticateHost(se.ctx, tok)
+		require.ErrorIs(t, err, ErrUnauthorized)
+	}
+	assert.ElementsMatch(t, hosts, se.rev.snapshot(&se.rev.hosts))
+}
+
+// TestRevokeAllVsPairHost: iptal ile aynı anda yapılan telefon eşleştirmesi açık oturum bırakmaz.
+func TestRevokeAllVsPairHost(t *testing.T) {
+	se := newStudioEnv(t, 1, 0)
+	auth, err := NewAuth(AuthOptions{Store: testStore, Clock: se.clock, Secret: strings.Repeat("s", 32), BcryptCost: 4})
+	require.NoError(t, err)
+	owner := models.User{Email: "race-" + randHex(6) + "@x.test", Name: "a", PasswordHash: "x", TokenVersion: 1}
+	require.NoError(t, testStore.DB().Create(&owner).Error)
+	require.NoError(t, testStore.DB().Model(&models.Quiz{}).Where("id = ?", se.quiz).Update("owner_id", owner.ID).Error)
+	for range lockRaceRounds {
+		res := se.quick()
+		tk, err := se.access.CreateTicket(se.ctx, se.hostPrincipal(*res.HostToken), models.TicketHostPair, "")
+		require.NoError(t, err)
+		var wg sync.WaitGroup
+		var pairErr, revErr error
+		wg.Go(func() { _, pairErr = se.access.PairHost(se.ctx, tk.Ticket, "", Client{}) })
+		wg.Go(func() { _, revErr = auth.RevokeAll(se.ctx, owner.ID) })
+		wg.Wait()
+		require.NoError(t, revErr)
+		require.True(t, allowedCode(pairErr, ErrInvalidTicket.Code), "%v", pairErr)
+		active, err := testStore.Repo(se.ctx).ListActiveHostSessions(res.Game.ID, se.clock.Now())
+		require.NoError(t, err)
+		require.Empty(t, active)
+		require.NoError(t, testStore.Repo(se.ctx).FinishGame(res.Game.ID, se.clock.Now()))
+	}
 }
 
 func TestImportExportResults(t *testing.T) {

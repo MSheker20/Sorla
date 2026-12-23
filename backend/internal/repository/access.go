@@ -55,15 +55,22 @@ func (r *Repo) RevokeHostSession(id uuid.UUID, now time.Time) error {
 		Update("revoked_at", now).Error
 }
 
-// RevokeOpenGamesHostSessions owner hesabının açık oyunlarındaki tüm host oturumlarını iptal eder ve
-// kimliklerini döner (POST /me/sessions/revoke-all, PC §3.15; S42: başka hesabın oyunlarına dokunmaz).
-func (r *Repo) RevokeOpenGamesHostSessions(owner uuid.UUID, now time.Time) ([]models.HostSession, error) {
+// RevokeOwnerHostSessions owner hesabının bütün oyunlarındaki (biten dahil) host oturumlarını iptal eder ve
+// kimliklerini döner (PC §3.15; S42: başka hesabın oyunlarına dokunmaz). Transaction içinde çağrılır: açık
+// oyunlar önce kilitlenir ki o sırada süren telefon eşleştirmesi ya görülsün ya da iptali görsün.
+func (r *Repo) RevokeOwnerHostSessions(owner uuid.UUID, now time.Time) ([]models.HostSession, error) {
+	var locked []uuid.UUID
+	err := r.db.Raw(`SELECT g.id FROM games g LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id = g.competition_id
+WHERE g.status = 'open' AND COALESCE(q.owner_id,c.owner_id) = ? ORDER BY g.id FOR NO KEY UPDATE OF g`, owner).Scan(&locked).Error
+	if err != nil {
+		return nil, fmt.Errorf("lock owner games: %w", err)
+	}
 	var out []models.HostSession
-	err := r.db.Raw(`UPDATE host_sessions SET revoked_at = ? WHERE revoked_at IS NULL
-AND game_id IN (SELECT g.id FROM games g LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id = g.competition_id WHERE g.status = 'open' AND COALESCE(q.owner_id,c.owner_id) = ?)
+	err = r.db.Raw(`UPDATE host_sessions SET revoked_at = ? WHERE revoked_at IS NULL
+AND game_id IN (SELECT g.id FROM games g LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id = g.competition_id WHERE COALESCE(q.owner_id,c.owner_id) = ?)
 RETURNING *`, now, owner).Scan(&out).Error
 	if err != nil {
-		return nil, fmt.Errorf("revoke open game host sessions: %w", err)
+		return nil, fmt.Errorf("revoke owner host sessions: %w", err)
 	}
 	return out, nil
 }

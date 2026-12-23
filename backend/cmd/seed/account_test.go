@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"testing"
+	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/stretchr/testify/require"
@@ -61,6 +62,13 @@ func TestAccountCommands(t *testing.T) {
 
 	// Şifre sıfırlama yalnız hedef hesabı değiştirir.
 	b0 := user("b@kulup.test")
+	quiz := models.Quiz{OwnerID: a.ID, Title: models.LocalizedText{"tr": "Q"}, ContentLocales: []string{"tr"}, DefaultLocale: "tr", AnswerMode: "players"}
+	require.NoError(t, db.Create(&quiz).Error)
+	game := models.Game{QuizID: &quiz.ID, JoinMode: "open", Status: models.GameOpen, Title: quiz.Title, ContentLocales: quiz.ContentLocales,
+		DefaultLocale: "tr", AnswerMode: "players", StartedAt: time.Now()}
+	require.NoError(t, db.Create(&game).Error)
+	host := models.HostSession{GameID: game.ID, TokenHash: "h", Origin: models.OriginAdmin, ExpiresAt: time.Now().Add(time.Hour), LastSeenAt: time.Now()}
+	require.NoError(t, db.Create(&host).Error)
 	newPw := map[string]string{accountPasswordEnv: "yeni-okul-sifresi"}
 	require.NoError(t, db.Model(&models.User{}).Where("email = ?", "a@okul.test").Update("failed_login_count", 4).Error)
 	code, _, stderr = call(newPw, "reset-password", "--email", "a@okul.test")
@@ -69,6 +77,8 @@ func TestAccountCommands(t *testing.T) {
 	require.NoError(t, bcrypt.CompareHashAndPassword([]byte(a2.PasswordHash), []byte(newPw[accountPasswordEnv])))
 	require.Equal(t, a.TokenVersion+1, a2.TokenVersion)
 	require.Zero(t, a2.FailedLoginCount)
+	require.NoError(t, db.First(&host, "id = ?", host.ID).Error)
+	require.NotNil(t, host.RevokedAt, "host oturumu düşmeli")
 	require.Equal(t, b0.PasswordHash, user("b@kulup.test").PasswordHash)
 	code, _, _ = call(newPw, "reset-password", "--email", "yok@x.test")
 	require.Equal(t, exitError, code)
