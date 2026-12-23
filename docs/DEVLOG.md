@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-23 — Bağlantı sınırları, hafif quiz listesi, depolama kotası
+
+**Yapılanlar:** oyun başına 300 yarışmacı akışı ve host/display'e ayrılmış %10 pay; SSE'ye belirteç başına bağlanma hızı; nginx'te adres başına eşzamanlı istek sınırı ve kısa gövde süresi; edge Caddy'de başlık boyutu ve süresi. Quiz listesi yalnız ilk soruyu yüklüyor, tema ve eksik sayıları SQL'de sayılıyor. Hesap başına medya kotası (`MEDIA_QUOTA_MB`, 500 MiB, kullanıcı kararı) yüklemede ve yedekten yüklemede uygulanıyor.
+**Kararlar:** toplam akış sınırı 2000'den 1000'e indi: 64 MB'lık web konteyneri gerçek nginx denemesinde 2000 akışta bellek sınırına dayandı, varsayılan `worker_connections` ile zaten ~1020 akışta tıkanıyordu (şimdi 4096). Kota kodu 507 değil 409: sunucu arızası değil, kullanıcının çözebileceği bir durum.
+**Açık konular:** `ops/edge/Caddyfile` elle yüklenir (DEPLOY §15). Hesap başına akış payı yok; bir hesap çok sayıda oyun açarak yarışmacı payını doldurabilir, host ve display etkilenmez. Kütüphanede kullanılan alan gösterilmiyor.
+
 ## 2026-12-23 — Katılımı kapatma ve giriş kilidi
 
 **Yapılanlar:** açık girişte host katılımı kapatıp açabiliyor (`games.join_closed`, migration `0020`) ve seçtiği grupları tek onayla çıkarabiliyor; ikisi de lobide ve "Düzelt ve ayarlar"da. Çekilmiş gruplar artık 100 satırlık listede etkin grupların yerini almıyor. Giriş kilidi IP+e-posta başına; bütün IP'lerin toplamı için eşik 100.

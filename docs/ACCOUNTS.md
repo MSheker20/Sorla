@@ -78,4 +78,4 @@ go run ./cmd/seed account enable  --email x@okul.k12.tr
 
 ## Kapsam dışı (şimdilik)
 
-Kurum içi çoklu üye ve roller, süper yönetici arayüzü, açık kayıt / davet, hesap başına kota (depolama, quiz sayısı), hesap silme, hesaplar arası quiz kopyalama, sistem temasını kopyalayıp düzenleme.
+Kurum içi çoklu üye ve roller, süper yönetici arayüzü, açık kayıt / davet, hesap başına quiz sayısı kotası (depolama kotası var: PC §9.6), hesap silme, hesaplar arası quiz kopyalama, sistem temasını kopyalayıp düzenleme.
