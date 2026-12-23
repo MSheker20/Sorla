@@ -23,10 +23,16 @@ export const RELEASES: readonly Release[] = [
     items: {
       tr: [
         'Tema önizlemesi artık boş kalmaz; sayfayı yenilemeniz gerekmez.',
+        'Lobide “Katılımı kapat” ile yeni grup girişini durdurun, “Grupları çıkar” ile istemediğiniz grupları tek seferde çıkarın.',
+        'Her hesabın 500 MB medya alanı var. Alan dolunca yalnız yeni yükleme durur; medya kütüphanesinden kullanmadığınız dosyaları silerek yer açarsınız.',
+        'Cyberpunk temasının sesleri yenilendi.',
         'Güvenlik güncellemeleri yapıldı.',
       ],
       en: [
         'The theme preview no longer stays blank, so you don’t need to refresh the page.',
+        'In the lobby, stop new teams from entering with “Close joining” and remove unwanted teams in one go with “Remove teams”.',
+        'Each account has 500 MB of media storage. When it is full only new uploads stop; free up space by deleting files you don’t use from the media library.',
+        'The Cyberpunk theme has new sounds.',
         'Security updates.',
       ],
     },
@@ -45,8 +51,6 @@ export const RELEASES: readonly Release[] = [
         'Yanlışlıkla sildiğiniz soruyu ya da toplu değişikliği “Geri al” ile geri getirirsiniz.',
         '“Oyna” penceresi eksik soruları gösterir ve sizi doğrudan o soruya götürür.',
         'Medya kütüphanesi resimli kartlara geçti; telefonda da düzgün görünür.',
-        'Lobide “Katılımı kapat” ile yeni grup girişini durdurun, “Grupları çıkar” ile istemediğiniz grupları tek seferde çıkarın.',
-        'Her hesabın 500 MB medya alanı var. Alan dolunca yalnız yeni yükleme durur; medya kütüphanesinden kullanmadığınız dosyaları silerek yer açarsınız.',
       ],
       en: [
         'Each question can now have its own theme: pick it with the “Theme” button in the question editor, or apply it to a range of questions at once. The big screen and phones change along with the question.',
@@ -57,8 +61,6 @@ export const RELEASES: readonly Release[] = [
         'Bring back a question you deleted by mistake, or undo a bulk change, with “Undo”.',
         'The “Play” window lists incomplete questions and takes you straight to them.',
         'The media library now uses picture cards and displays properly on phones.',
-        'In the lobby, stop new teams from entering with “Close joining” and remove unwanted teams in one go with “Remove teams”.',
-        'Each account has 500 MB of media storage. When it is full only new uploads stop; free up space by deleting files you don’t use from the media library.',
       ],
     },
   },
