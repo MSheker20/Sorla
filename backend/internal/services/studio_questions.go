@@ -62,6 +62,10 @@ type QuestionInput struct {
 	VideoStartSec *int   `json:"video_start_sec"`
 	VideoEndSec   *int   `json:"video_end_sec"`
 	VideoAutoplay bool   `json:"video_autoplay"`
+	// AudioStartSec/AudioEndSec soru sesinin aralığı (ses yoksa yok sayılır); AudioManual true: sesi host başlatır.
+	AudioStartSec *int `json:"audio_start_sec"`
+	AudioEndSec   *int `json:"audio_end_sec"`
+	AudioManual   bool `json:"audio_manual"`
 	// CorrectValue değer tahmininde (numeric) zorunlu doğru sayıdır; diğer tiplerde yok sayılır.
 	CorrectValue *float64      `json:"correct_value"`
 	Options      []OptionInput `json:"options"`
@@ -182,6 +186,12 @@ func buildQuestion(r *repository.Repo, c *models.Quiz, in QuestionInput, existin
 	if err != nil {
 		return nil, err
 	}
+	if in.AudioAssetID == nil {
+		in.AudioStartSec, in.AudioEndSec = nil, nil
+	}
+	if !validRange(in.AudioStartSec, in.AudioEndSec) {
+		return nil, ErrValidation
+	}
 	opts := make([]OptionInput, len(in.Options))
 	seen := map[uuid.UUID]bool{}
 	checks := []assetCheck{{in.AudioAssetID, "audio"}, {in.ImageAssetID, "image"}}
@@ -219,7 +229,8 @@ func buildQuestion(r *repository.Repo, c *models.Quiz, in QuestionInput, existin
 		"time_limit_sec": int16(limit), "points": pts, "answer_mode": in.AnswerMode,
 		"audio_asset_id": in.AudioAssetID, "image_asset_id": in.ImageAssetID,
 		"image_layout": layout, "text_size": size, "font": font, "video_id": videoID, "video_start_sec": videoStart, "video_end_sec": videoEnd,
-		"video_autoplay": videoAuto, "correct_value": correctValue,
+		"video_autoplay": videoAuto, "audio_start_sec": in.AudioStartSec, "audio_end_sec": in.AudioEndSec, "audio_manual": in.AudioManual,
+		"correct_value":   correctValue,
 		"shuffle_entries": in.ShuffleEntries, "live_tally": in.LiveTally,
 	}}, nil
 }
@@ -261,6 +272,9 @@ func questionFromFields(quizID uuid.UUID, pos int16, f map[string]any) models.Qu
 	q.VideoStartSec = f["video_start_sec"].(*int)
 	q.VideoEndSec = f["video_end_sec"].(*int)
 	q.VideoAutoplay = f["video_autoplay"].(bool)
+	q.AudioStartSec = f["audio_start_sec"].(*int)
+	q.AudioEndSec = f["audio_end_sec"].(*int)
+	q.AudioManual = f["audio_manual"].(bool)
 	q.CorrectValue = f["correct_value"].(*float64)
 	q.ShuffleEntries = f["shuffle_entries"].(bool)
 	q.LiveTally = f["live_tally"].(bool)

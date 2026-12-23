@@ -134,6 +134,9 @@ const (
 	videoRangeCheck = `(video_start_sec IS NULL OR video_start_sec BETWEEN 0 AND 86400) AND ` +
 		`(video_end_sec IS NULL OR video_end_sec BETWEEN 1 AND 86400) AND ` +
 		`(video_start_sec IS NULL OR video_end_sec IS NULL OR video_end_sec > video_start_sec)`
+	audioRangeCheck = `(audio_start_sec IS NULL OR audio_start_sec BETWEEN 0 AND 86400) AND ` +
+		`(audio_end_sec IS NULL OR audio_end_sec BETWEEN 1 AND 86400) AND ` +
+		`(audio_start_sec IS NULL OR audio_end_sec IS NULL OR audio_end_sec > audio_start_sec)`
 )
 
 func inList(col string, vals ...string) string {
@@ -307,6 +310,7 @@ END $$`,
 		check("questions", "video_id", videoIDCheck),
 		check("questions", "media", "video_id IS NULL OR image_asset_id IS NULL"),
 		check("questions", "video_range", videoRangeCheck),
+		check("questions", "audio_range", audioRangeCheck),
 
 		// --- options
 		fk("options", "question_id", "questions", "CASCADE"),
@@ -348,6 +352,7 @@ END $$`,
 		check("game_questions", "video_id", videoIDCheck),
 		check("game_questions", "media", "video_id IS NULL OR image_asset_id IS NULL"),
 		check("game_questions", "video_range", videoRangeCheck),
+		check("game_questions", "audio_range", audioRangeCheck),
 
 		// --- game_options
 		fk("game_options", "game_question_id", "game_questions", "CASCADE"),

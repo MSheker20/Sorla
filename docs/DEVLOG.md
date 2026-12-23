@@ -6,6 +6,18 @@
 
 ---
 
+## 2026-12-24 — Soru sesi videodaki gibi kontrol ediliyor
+
+**Yapılanlar:** host'ta "Sesi çal/durdur" (`set_audio_playing`, `audio_playing`), editörde soru sesinin başlangıç/bitişi ve sesi kimin başlatacağı (migration `0022`). Display kuyruğu duraklayınca yerini koruyor; host'a yalnız durum gider, ses adresi gitmez.
+**Kararlar (kullanıcı):** kapsam "tam video gibi". Bu yüzden ses artık süre başlayınca kesilmez; host durdurur ya da soru ekrandan kalkınca durur. Alan `audio_manual` (varsayılan false): eski sorular, eski yedekler ve alanı göndermeyen istemciler kendiliğinden çalmaya devam eder.
+**Açık konular:** ses bitince host düğmesi "durdur"da kalır (videoda da öyle); yeniden çalmak iki basış.
+
+## 2026-12-23 — Yeni görünüm bütün uygulama ekranlarında, Minimal yenilendi
+
+**Yapılanlar:** stüdyonun görünümü (nötr zemin, ince kontur, turuncu düğme) host, eşleştirme, giriş sayfası, sürüm notları, hata sayfası, katılım ve lobi beklemesine geldi; tokenlar ortak (`data-screen` = `studio`/`host`/`home`), host düğmeleri stüdyonun sınıflarını kullanıyor. Minimal aynı kayıtta yenilendi: konturlu kart, köşe ışığı, turuncu vurgu, Archivo; sesleri aynı.
+**Kararlar (kullanıcı):** oyun sahneleri seçilen temada kalır, Sorla teması değişmez; Minimal yerinde değişir, kullanan quizler kendiliğinden geçer; host hep koyu. Telefon temayı artık katılımda değil ilk soruda alır.
+**Not:** `seed sound-packs` stil temalarının rengini ve yazısını da eşitliyor, hesap kopyaları dahil; kilitli stilde eski renkli kopya `theme_locked` yüzünden bir daha kaydedilemezdi.
+
 ## 2026-12-23 — Boş kalan tema önizlemesi
 
 **Yapılanlar:** tema düzenleyicideki sahne çerçevesi "hazırım" iletisini bir kez gönderiyordu. React sayfa geçişi sürerken effect'leri beklettiği için ileti dinleyici takılmadan gelip kayboluyordu; yenileyince geçiş olmadığından düzeliyordu. Çerçeve artık ilk mesajı alana dek iletiyi yineliyor, yenilenen çerçeve sahneyi yeniden alıyor. Stil paketi beklemesi de aynı boşluğa karşı `useSyncExternalStore` kullanıyor.

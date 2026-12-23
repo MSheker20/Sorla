@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 
 import type { Theme } from '@/api/types'
 import { isThemeStyle, preloadStyles, useThemeStyle, type ThemeStyle } from '@/themes'
@@ -159,9 +159,10 @@ export function clearTheme(): void {
   document.getElementById(STYLE_ID)?.remove()
 }
 
-/** Bileşen yaşadığı sürece temayı ve stilini uygular; tema değişince yeniler, sökülünce temizler. Etkin stili döner. */
+/** Bileşen yaşadığı sürece temayı ve stilini uygular; tema değişince yeniler, sökülünce temizler. Etkin stili döner.
+ * Layout effect: bekleme ekranından soruya geçişin ilk karesi temasız çizilmesin. */
 export function useThemeOverride(theme: Theme | null | undefined): ThemeStyle {
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyTheme(theme)
     return clearTheme
   }, [theme])
@@ -169,7 +170,7 @@ export function useThemeOverride(theme: Theme | null | undefined): ThemeStyle {
   useEffect(preloadStyles, [])
   // Şık şekli ve rengi pakete bağlı değildir: paketi inmeyen telefon da ekranla aynı şıkkı gösterir.
   const opts = isThemeStyle(theme?.style) ? theme.style : 'stamp'
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (opts === 'stamp') return
     document.documentElement.dataset.opts = opts
     return () => {
@@ -177,7 +178,7 @@ export function useThemeOverride(theme: Theme | null | undefined): ThemeStyle {
     }
   }, [opts])
   const style = useThemeStyle(theme?.style)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (style === 'stamp') return
     document.documentElement.dataset.style = style
     return () => {

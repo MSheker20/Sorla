@@ -35,6 +35,7 @@ const (
 	ActionSetLocale         = "set_locale"
 	ActionSetPlayersEnabled = "set_players_enabled"
 	ActionSetVideoPlaying   = "set_video_playing"
+	ActionSetAudioPlaying   = "set_audio_playing"
 	ActionSetZoom           = "set_zoom"
 	ActionSetFinalView      = "set_final_view"
 	ActionEndStage          = "end_stage"
@@ -70,7 +71,7 @@ type ActionRequest struct {
 	Reason          string     // void_question, rekey
 	Locale          string     // set_locale
 	Enabled         *bool      // set_players_enabled
-	Playing         *bool      // set_video_playing
+	Playing         *bool      // set_video_playing, set_audio_playing
 	Zoom            string     // set_zoom: none | text | media
 	View            string     // set_final_view: podium | hardest | fastest | streak
 	Mode            string     // resolve_tie: coin | host | revote
@@ -119,6 +120,7 @@ var actionSpecs = map[string]actionSpec{
 	ActionSetLocale:         {from: []string{models.StatusLobby, models.StatusQuestionShown, models.StatusSlideShown, models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runSetLocale},
 	ActionSetPlayersEnabled: {from: []string{models.StatusLobby, models.StatusSlideShown, models.StatusRevealed, models.StatusScoreboard}, run: runSetPlayersEnabled},
 	ActionSetVideoPlaying:   {from: []string{models.StatusQuestionShown, models.StatusSlideShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetVideoPlaying},
+	ActionSetAudioPlaying:   {from: []string{models.StatusQuestionShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetAudioPlaying},
 	ActionSetZoom:           {from: []string{models.StatusQuestionShown, models.StatusSlideShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetZoom},
 	ActionSetFinalView:      {from: []string{models.StatusFinished}, run: runSetFinalView},
 	ActionEndStage:          {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusSlideShown}, target: models.StatusStageResults, run: runEndStage},
@@ -405,6 +407,7 @@ func showGameQuestion(t *txn, action string, q *models.GameQuestion, stage *mode
 	}
 	t.s.AnswersOpenAt, t.s.DeadlineAt, t.s.PausedRemainingMS = nil, nil, nil
 	t.s.VideoPlaying = q.VideoID != nil && q.VideoAutoplay
+	t.s.AudioPlaying = !q.AudioManual && hasAudio(q, opts)
 	t.s.Zoom = models.ZoomNone
 	return t.record(action, models.StatusQuestionShown, map[string]any{"question_id": q.ID}, true)
 }
@@ -1046,6 +1049,30 @@ func runSetVideoPlaying(t *txn) error {
 	}
 	t.s.VideoPlaying = *t.req.Playing
 	return t.record(ActionSetVideoPlaying, t.s.Status, map[string]any{"playing": *t.req.Playing}, true)
+}
+
+// runSetAudioPlaying geçerli sorunun sesini (soru, sonra şıklar) display'de çalar/durdurur; ses yoksa no_audio.
+func runSetAudioPlaying(t *txn) error {
+	if t.req.Playing == nil {
+		return ErrValidation
+	}
+	sq, err := t.currentSQ()
+	if err != nil {
+		return err
+	}
+	q, err := t.r.FindGameQuestion(sq.GameQuestionID)
+	if err != nil {
+		return mapRepoErr(err)
+	}
+	opts, err := t.r.ListGameOptions(q.ID)
+	if err != nil {
+		return err
+	}
+	if !hasAudio(q, opts) {
+		return ErrNoAudio
+	}
+	t.s.AudioPlaying = *t.req.Playing
+	return t.record(ActionSetAudioPlaying, t.s.Status, map[string]any{"playing": *t.req.Playing}, true)
 }
 
 // runSetZoom display'de geçerli sorunun metnini ya da medyasını büyütür; medyasız soruda media no_media.

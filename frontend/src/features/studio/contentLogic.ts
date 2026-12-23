@@ -205,6 +205,10 @@ export interface QuestionFormValues {
   videoStart: string
   videoEnd: string
   videoAutoplay: boolean
+  /** Soru sesinin aralığı (video ile aynı biçim) ve sesi host'un başlatıp başlatmadığı (şık sesleri dahil). */
+  audioStart: string
+  audioEnd: string
+  audioManual: boolean
 }
 
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/
@@ -301,6 +305,9 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
       videoStart: '',
       videoEnd: '',
       videoAutoplay: false,
+      audioStart: '',
+      audioEnd: '',
+      audioManual: false,
     }
   }
   const options = [...q.options].sort((a, b) => a.position - b.position)
@@ -324,6 +331,9 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
     textSize: q.text_size,
     font: q.font,
     ...videoValues(q),
+    audioStart: formatSeconds(q.audio_start_sec),
+    audioEnd: formatSeconds(q.audio_end_sec),
+    audioManual: q.audio_manual,
   }
 }
 
@@ -355,6 +365,7 @@ export function validateQuestion(v: QuestionFormValues, locales: readonly Locale
   if (pts === null) errors.points = 'not_integer'
   else if (pts < POINTS_MIN || pts > POINTS_MAX) errors.points = 'out_of_range'
   videoErrors(errors, v)
+  if (v.audioAssetId !== null && badRange(v.audioStart, v.audioEnd)) errors.audio_range = 'video_range'
   return errors
 }
 
@@ -367,13 +378,18 @@ function timeErrors(errors: Errors, raw: string, max: number): void {
 /** Video alanları (soru ve ara slaytta ortak). */
 export type VideoValues = Pick<QuestionFormValues, 'videoUrl' | 'videoStart' | 'videoEnd' | 'videoAutoplay'>
 
+/** Oynatma aralığı geçersiz mi (video ve ses). */
+function badRange(from: string, to: string): boolean {
+  const start = parseSeconds(from)
+  const end = parseSeconds(to)
+  const bad = (n: number | null, min: number): boolean => n !== null && (Number.isNaN(n) || n < min || n > VIDEO_MAX_SEC)
+  return bad(start, 0) || bad(end, 1) || (start !== null && end !== null && end <= start)
+}
+
 function videoErrors(errors: Errors, v: VideoValues): void {
   if (v.videoUrl.trim() === '') return
   if (parseYouTubeId(v.videoUrl) === null) errors.video = 'invalid_video_url'
-  const start = parseSeconds(v.videoStart)
-  const end = parseSeconds(v.videoEnd)
-  const bad = (n: number | null, min: number): boolean => n !== null && (Number.isNaN(n) || n < min || n > VIDEO_MAX_SEC)
-  if (bad(start, 0) || bad(end, 1) || (start !== null && end !== null && end <= start)) errors.video_range = 'video_range'
+  if (badRange(v.videoStart, v.videoEnd)) errors.video_range = 'video_range'
 }
 
 function videoValues(x: { video_id: string | null; video_start_sec: number | null; video_end_sec: number | null; video_autoplay: boolean }): VideoValues {
@@ -445,6 +461,9 @@ export function questionPayload(v: QuestionFormValues, locales: readonly Locale[
     text_size: v.textSize,
     font: v.font,
     ...videoPayload(v),
+    audio_start_sec: v.audioAssetId === null ? null : secondsOrNull(v.audioStart),
+    audio_end_sec: v.audioAssetId === null ? null : secondsOrNull(v.audioEnd),
+    audio_manual: v.audioManual && hasAudio(v),
     options: (v.type === 'numeric' ? [] : v.options).map((o) => {
       const opt: QuestionInput['options'][number] = {
         text: pick(o.text, locales),
@@ -457,18 +476,24 @@ export function questionPayload(v: QuestionFormValues, locales: readonly Locale[
   }
 }
 
+/** Soruda ya da şıklarından birinde ses var mı. */
+export function hasAudio(v: QuestionFormValues): boolean {
+  return v.audioAssetId !== null || (v.type !== 'numeric' && v.options.some((o) => o.audioAssetId !== null))
+}
+
+function secondsOrNull(raw: string): number | null {
+  const n = parseSeconds(raw)
+  return n === null || Number.isNaN(n) ? null : n
+}
+
 function videoPayload(v: VideoValues): Pick<SlideInput, 'video_url' | 'video_start_sec' | 'video_end_sec' | 'video_autoplay'> {
   const raw = v.videoUrl.trim()
   if (raw === '') return { video_url: '', video_start_sec: null, video_end_sec: null, video_autoplay: false }
-  const num = (s: string): number | null => {
-    const n = parseSeconds(s)
-    return n === null || Number.isNaN(n) ? null : n
-  }
   // Kimlik çıkarılabiliyorsa yalnız kimlik gönderilir: kayıt sonrası imza aynı kalır.
   return {
     video_url: parseYouTubeId(raw) ?? raw,
-    video_start_sec: num(v.videoStart),
-    video_end_sec: num(v.videoEnd),
+    video_start_sec: secondsOrNull(v.videoStart),
+    video_end_sec: secondsOrNull(v.videoEnd),
     video_autoplay: v.videoAutoplay,
   }
 }

@@ -302,7 +302,7 @@ func (lc *leakChecker) check(p phase) {
 	}
 	// Host: ses URL'si yok (S25), tema sesi yok.
 	hb := host.Body.String()
-	assert.NotContains(t, hb, "audio", p.name+" host")
+	assert.NotContains(t, hb, "audio_url", p.name+" host")
 	assert.NotContains(t, hb, rw.themeSnd, p.name+" host")
 	for _, q := range rw.qs {
 		assert.Empty(t, containsAny(hb, rw.audio[q.ID]), p.name+" host: ses URL'si")

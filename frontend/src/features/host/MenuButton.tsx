@@ -91,7 +91,7 @@ export function MenuButton({ label, children, className, items, disabled, placem
           id={`${uid}-menu`}
           role="menu"
           aria-label={label}
-          className={`absolute z-(--z-overlay) flex min-w-64 flex-col rounded-2 border-(length:--bw-2) border-ink bg-paper p-1 shadow-(--shadow-stamp) ${placement}`}
+          className={`absolute z-(--z-overlay) flex min-w-64 flex-col rounded-2 border-(length:--bw-2) border-edge bg-paper p-1 shadow-(--shadow-stamp) ${placement}`}
           onKeyDown={onMenuKey}
         >
           {items.map((item, i) => (
@@ -103,7 +103,7 @@ export function MenuButton({ label, children, className, items, disabled, placem
               type="button"
               role="menuitem"
               tabIndex={-1}
-              className="flex min-h-11 items-center justify-between gap-3 rounded-1 px-3 text-left text-md font-semibold hover:bg-paper-2 focus:bg-paper-2"
+              className="flex min-h-11 items-center justify-between gap-3 rounded-1 px-3 text-left text-md font-semibold hover:bg-hover focus:bg-hover"
               onClick={() => {
                 // Odak önce düğmeye döner; açılan diyalog kapanınca odağı oraya geri verir.
                 close()

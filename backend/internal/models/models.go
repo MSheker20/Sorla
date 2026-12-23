@@ -348,10 +348,14 @@ type Question struct {
 	// ThemeID sorunun kendi teması; NULL = quiz'in teması. Yalnız SetQuestionValues yazar.
 	ThemeID *uuid.UUID `gorm:"type:uuid"`
 	// VideoID YouTube video kimliği (11 karakter); görselle birlikte olamaz.
-	VideoID       *string   `gorm:"type:varchar(11)"`
-	VideoStartSec *int      `gorm:"type:integer"`
-	VideoEndSec   *int      `gorm:"type:integer"`
-	VideoAutoplay bool      `gorm:"not null;default:false"`
+	VideoID       *string `gorm:"type:varchar(11)"`
+	VideoStartSec *int    `gorm:"type:integer"`
+	VideoEndSec   *int    `gorm:"type:integer"`
+	VideoAutoplay bool    `gorm:"not null;default:false"`
+	// AudioStartSec/AudioEndSec yalnız soru sesinin aralığıdır; AudioManual true ise sesi (şık sesleri dahil) host başlatır.
+	AudioStartSec *int      `gorm:"type:integer"`
+	AudioEndSec   *int      `gorm:"type:integer"`
+	AudioManual   bool      `gorm:"not null;default:false"`
 	CreatedAt     time.Time `gorm:"type:timestamptz;not null;default:now()"`
 	UpdatedAt     time.Time `gorm:"type:timestamptz;not null;default:now()"`
 	// Entries versus girişleridir; sütun değildir, repository.LoadEntries doldurur.
@@ -450,6 +454,9 @@ type GameQuestion struct {
 	VideoStartSec    *int          `gorm:"type:integer"`
 	VideoEndSec      *int          `gorm:"type:integer"`
 	VideoAutoplay    bool          `gorm:"not null;default:false"`
+	AudioStartSec    *int          `gorm:"type:integer"`
+	AudioEndSec      *int          `gorm:"type:integer"`
+	AudioManual      bool          `gorm:"not null;default:false"`
 	CreatedAt        time.Time     `gorm:"type:timestamptz;not null;default:now()"`
 }
 
@@ -487,6 +494,8 @@ type GameSession struct {
 	// VideoPlaying ekrandaki sorunun ya da ara slaydın videosu oynuyor mu; show_question/show_slide
 	// öğenin otomatik oynatma ayarıyla kurar, host set_video_playing ile değiştirir.
 	VideoPlaying bool `gorm:"not null;default:false"`
+	// AudioPlaying ekrandaki sorunun sesi çalıyor mu; show_question kurar, host set_audio_playing ile değiştirir.
+	AudioPlaying bool `gorm:"not null;default:false"`
 	// Zoom display'de büyütülen parça: none | text | media; soru/slayt açılınca none, host set_zoom ile değiştirir.
 	Zoom string `gorm:"type:varchar(8);not null;default:none"`
 	// FinalView oyun bitince display'deki görünüm: podium ya da özet bulgusu; host set_final_view ile değiştirir.

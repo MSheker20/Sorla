@@ -98,22 +98,19 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
   const stepKey = status !== null && QUESTION_STATUSES.has(status) ? `q:${state.question?.sq_id ?? ''}` : status
 
   let body: JSX.Element
-  if (session === null || status === null) {
+  if (session === null || status === null || status === 'lobby') {
     body = (
-      <Message title={t('waiting.no_session')}>
+      <section className="flex flex-col gap-4">
+        <p className="rounded-2 border-(length:--bw-2) border-edge card-fade p-5 text-xl font-bold">
+          {t(session === null ? 'waiting.no_session' : 'waiting.lobby')}
+        </p>
         <WaitingMark state={state} />
-      </Message>
+      </section>
     )
   } else if (status === 'aborted') {
     body = (
       <Message title={t('aborted.title')}>
         <LeaveButton />
-      </Message>
-    )
-  } else if (status === 'lobby') {
-    body = (
-      <Message title={t('waiting.lobby')}>
-        <WaitingMark state={state} />
       </Message>
     )
   } else if (status === 'slide_shown' || (status === 'stage_results' && voteOnly)) {

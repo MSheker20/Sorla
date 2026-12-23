@@ -466,6 +466,7 @@ describe('aborted ve host bağlantısı', () => {
 describe('ses', () => {
   const plays: string[] = []
   let blockFirst = true
+  let pauses = 0
 
   class FakeAudio {
     src: string
@@ -473,7 +474,9 @@ describe('ses', () => {
       this.src = src
     }
     addEventListener(): void {}
-    pause(): void {}
+    pause(): void {
+      pauses += 1
+    }
     play(): Promise<void> {
       if (blockFirst) {
         blockFirst = false
@@ -486,6 +489,7 @@ describe('ses', () => {
 
   beforeEach(() => {
     plays.length = 0
+    pauses = 0
     blockFirst = true
     vi.stubGlobal('Audio', FakeAudio)
   })
@@ -495,7 +499,7 @@ describe('ses', () => {
 
   it('otomatik oynatma engellenirse tek "sesi aç" düğmesi çıkar ve tıklayınca çalar', async () => {
     const user = userEvent.setup()
-    const q = question({ audio_url: '/uploads/q.mp3', options: [option(0), { ...option(1), audio_url: '/uploads/b.mp3' }] })
+    const q = question({ audio_url: '/uploads/q.mp3', audio: { playing: true }, options: [option(0), { ...option(1), audio_url: '/uploads/b.mp3' }] })
     renderView(state({ status: 'question_shown', question: q }))
     const btn = await screen.findByRole('button', { name: 'Sesi aç' })
     expect(plays).toEqual([])
@@ -504,10 +508,28 @@ describe('ses', () => {
     expect(screen.queryByRole('button', { name: 'Sesi aç' })).not.toBeInTheDocument()
   })
 
-  it('ses yoksa düğme çıkmaz; answering durumunda çalmaz', () => {
+  it('host durdurup yeniden başlatır; süre başlayınca ses kesilmez', () => {
+    blockFirst = false
+    const at = (status: string, playing: boolean): DisplayState =>
+      state({ status, remaining_ms: 5_000, question: question({ audio_url: '/uploads/q.mp3', audio: { playing } }) })
+    const view = renderView(at('question_shown', false))
+    expect(plays).toEqual([])
+    view.update(at('question_shown', true))
+    expect(plays).toEqual(['/uploads/q.mp3'])
+    view.update(at('answering', true))
+    expect(plays).toHaveLength(1)
+    expect(pauses).toBe(0)
+    view.update(at('answering', false))
+    expect(pauses).toBe(1)
+    view.update(at('answering', true))
+    expect(plays).toHaveLength(2)
+  })
+
+  it('ses yoksa düğme çıkmaz; süre akarken açılan sayfa geriye dönük çalmaz', () => {
     renderView(state({ status: 'question_shown', question: question() }))
     expect(screen.queryByRole('button', { name: 'Sesi aç' })).not.toBeInTheDocument()
-    const q = question({ audio_url: '/uploads/q.mp3' })
+    blockFirst = false
+    const q = question({ audio_url: '/uploads/q.mp3', audio: { playing: true } })
     renderView(state({ status: 'answering', remaining_ms: 5_000, question: q }))
     expect(plays).toEqual([])
   })

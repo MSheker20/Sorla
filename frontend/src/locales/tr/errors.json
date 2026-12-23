@@ -139,6 +139,7 @@
   "theme_style_invalid": "Bu tema stili tanınmıyor. Sayfayı yenileyip yeniden deneyin.",
   "invalid_video_url": "Geçerli bir YouTube adresi girin.",
   "video_with_image": "Bir soruda görsel ve video birlikte olamaz.",
+  "no_audio": "Bu soruda ses yok.",
   "no_video": "Bu soruda video yok.",
   "no_media": "Bu soruda görsel ya da video yok.",
   "slide_empty": "Ara slayta başlık, görsel ya da video ekleyin.",

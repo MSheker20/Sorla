@@ -40,47 +40,17 @@ export function VideoFields({
       </p>
       {hasVideo && (
         <>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="flex flex-col gap-1">
-              <label htmlFor={`${uid}-vstart`} className={labelCls}>
-                {t('question.video_start')}
-              </label>
-              <input
-                id={`${uid}-vstart`}
-                type="text"
-                inputMode="numeric"
-                placeholder="0:00"
-                className={inputCls}
-                value={values.videoStart}
-                aria-invalid={shown.video_range !== undefined}
-                aria-describedby={`${uid}-vrange-msg`}
-                onChange={(e) => {
-                  patch({ videoStart: e.target.value })
-                }}
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor={`${uid}-vend`} className={labelCls}>
-                {t('question.video_end')}
-              </label>
-              <input
-                id={`${uid}-vend`}
-                type="text"
-                inputMode="numeric"
-                placeholder={t('question.video_end_placeholder')}
-                className={inputCls}
-                value={values.videoEnd}
-                aria-invalid={shown.video_range !== undefined}
-                aria-describedby={`${uid}-vrange-msg`}
-                onChange={(e) => {
-                  patch({ videoEnd: e.target.value })
-                }}
-              />
-            </div>
-          </div>
-          <p id={`${uid}-vrange-msg`} className={shown.video_range !== undefined ? errorCls : helpCls}>
-            {shown.video_range !== undefined ? t('form.error.video_range') : t('question.video_range_help')}
-          </p>
+          <RangeFields
+            start={values.videoStart}
+            end={values.videoEnd}
+            invalid={shown.video_range !== undefined}
+            onStart={(videoStart) => {
+              patch({ videoStart })
+            }}
+            onEnd={(videoEnd) => {
+              patch({ videoEnd })
+            }}
+          />
           <label htmlFor={`${uid}-vplay`} className={labelCls}>
             {t('question.video_playback')}
           </label>
@@ -97,6 +67,69 @@ export function VideoFields({
           </select>
         </>
       )}
+    </>
+  )
+}
+
+/** Başlangıç ve bitiş (saniye ya da dk:sn); video ve soru sesinde ortak. */
+export function RangeFields({
+  start,
+  end,
+  invalid,
+  onStart,
+  onEnd,
+}: {
+  start: string
+  end: string
+  invalid: boolean
+  onStart: (v: string) => void
+  onEnd: (v: string) => void
+}): JSX.Element {
+  const { t } = useTranslation('studio')
+  const uid = useId()
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`${uid}-vstart`} className={labelCls}>
+            {t('question.video_start')}
+          </label>
+          <input
+            id={`${uid}-vstart`}
+            type="text"
+            inputMode="numeric"
+            placeholder="0:00"
+            className={inputCls}
+            value={start}
+            aria-invalid={invalid}
+            aria-describedby={`${uid}-vrange-msg`}
+            onChange={(e) => {
+              onStart(e.target.value)
+            }}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`${uid}-vend`} className={labelCls}>
+            {t('question.video_end')}
+          </label>
+          <input
+            id={`${uid}-vend`}
+            type="text"
+            inputMode="numeric"
+            placeholder={t('question.video_end_placeholder')}
+            className={inputCls}
+            value={end}
+            aria-invalid={invalid}
+            aria-describedby={`${uid}-vrange-msg`}
+            onChange={(e) => {
+              onEnd(e.target.value)
+            }}
+          />
+        </div>
+      </div>
+      <p id={`${uid}-vrange-msg`} className={invalid ? errorCls : helpCls}>
+        {invalid ? t('form.error.video_range') : t('question.video_range_help')}
+      </p>
     </>
   )
 }

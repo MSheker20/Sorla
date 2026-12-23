@@ -46,7 +46,7 @@ Durum: 1. ve 2. iş bitti ve tek PR ile gönderildi. 3. iş ertelendi (kullanıc
 | Kapaksız quiz kartının yarısından çoğu boş harf | Kapak alanı quiz'in temasından çizilir, kart kısalır, geniş ekranda dört sütun |
 | Çıkış, sürüm, imza ve kısayol menünün altında dağınık | Tek hesap satırında toplanır |
 
-**Sonuç (2026-12-22):** onaylanan yön `docs/prototypes/studio-redesign.html`: nötr zemin, ince kontur, köşe ışığı, turuncu ana düğme, açık/koyu/cihaza göre görünüm. Yukarıdaki tablo ilk incelemedir; uygulanan hâli DESIGN §5.4 anlatır. Host, display ve play değişmedi.
+**Sonuç (2026-12-22):** onaylanan yön `docs/prototypes/studio-redesign.html`: nötr zemin, ince kontur, köşe ışığı, turuncu ana düğme, açık/koyu/cihaza göre görünüm. Yukarıdaki tablo ilk incelemedir; uygulanan hâli DESIGN §5.4 anlatır. Host, giriş ve katılım aynı görünüme 2026-12-23'te geçti; oyun sahneleri temada kalır.
 
 Ertelenenler BACKLOG'dadır; istatistik panosu istenmedi.
 

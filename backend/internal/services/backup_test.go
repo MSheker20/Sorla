@@ -69,7 +69,7 @@ func TestBackupRoundTrip(t *testing.T) {
 	sys := models.Theme{Name: newThemeName(), Colors: models.JSON(`{}`), FontFamily: "system"} // sistem teması: her hesapta adıyla bulunur
 	require.NoError(t, testStore.DB().Create(&sys).Error)
 	require.NoError(t, se.setThemes([]uuid.UUID{q1.Question.ID}, &sys.ID))
-	_, err = se.studio.CreateQuestion(ctx, se.quiz, QuestionInput{Type: "numeric", Text: models.LocalizedText{"tr": "Kaç?"}, CorrectValue: &value})
+	_, err = se.studio.CreateQuestion(ctx, se.quiz, QuestionInput{Type: "numeric", Text: models.LocalizedText{"tr": "Kaç?"}, CorrectValue: &value, AudioManual: true})
 	require.NoError(t, err)
 	_, err = se.studio.CreateQuestion(ctx, se.quiz, QuestionInput{Text: models.LocalizedText{"tr": "Videolu"}, VideoURL: "dQw4w9WgXcQ",
 		VideoStartSec: &start, VideoAutoplay: true, Options: opts})

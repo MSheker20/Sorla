@@ -112,9 +112,7 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
               <LogoMark className="h-11 w-12" />
             ) : (
               <>
-                <span data-logo="" className="contents">
-                  <Wordmark className="text-[2.5rem]" />
-                </span>
+                <Wordmark className="text-[2.5rem]" />
                 <span className="flex flex-col items-start gap-1 text-sm leading-none text-ink-muted">
                   {t('section_name')}
                   <BetaBadge />

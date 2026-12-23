@@ -36,3 +36,27 @@ func TestQuestionVideoHTTP(t *testing.T) {
 	assert.Nil(t, upd["video_id"])
 	assert.Equal(t, false, upd["video_autoplay"])
 }
+
+// Soru sesinin aralığı ve başlatma kipi: ses yoksa aralık düşer, geçersiz aralık reddedilir,
+// gönderilmeyen alan eski davranıştır (kendiliğinden çalar).
+func TestQuestionAudioPlaybackHTTP(t *testing.T) {
+	s := newStudioEnv(t)
+	path := "/quizzes/" + s.newQuiz(nil) + "/questions"
+	audio, _ := s.newMedia("audio", "x")
+	body := func(extra obj) obj {
+		b := qBody("Sesli soru", 0, 2)
+		for k, v := range extra {
+			b[k] = v
+		}
+		return b
+	}
+	q := s.ok(http.MethodPost, path, body(obj{"audio_asset_id": audio, "audio_start_sec": 10, "audio_end_sec": 40, "audio_manual": true}), http.StatusCreated)
+	assert.EqualValues(t, 10, q["audio_start_sec"])
+	assert.EqualValues(t, 40, q["audio_end_sec"])
+	assert.Equal(t, true, q["audio_manual"])
+	s.fail(http.MethodPost, path, body(obj{"audio_asset_id": audio, "audio_start_sec": 30, "audio_end_sec": 20}), http.StatusBadRequest, "validation_failed")
+
+	upd := s.ok(http.MethodPut, "/questions/"+q["id"].(string), body(obj{"audio_start_sec": 10}), http.StatusOK)
+	assert.Nil(t, upd["audio_start_sec"])
+	assert.Equal(t, false, upd["audio_manual"])
+}

@@ -461,6 +461,27 @@ func TestRunSoundPacksProductionWithoutAdmin(t *testing.T) {
 		require.Equal(t, tc.want, got.MediaAssetID)
 	}
 
+	// Rengi değişmiş stil: sistem teması ve hesap kopyası yeni görünüme geçer, stamp teması hesabın renginde kalır.
+	stale := models.JSON(`{"background":"#ffffff","surface":"#f3f4f6","text":"#16181d","primary":"#2f4fb5","on_primary":"#ffffff","accent":"#2f4fb5"}`)
+	require.NoError(t, db.Model(&models.Theme{}).Where("style = 'minimal'").Updates(map[string]any{"colors": stale, "font_family": "system_ui"}).Error)
+	for _, style := range []string{"minimal", "stamp"} {
+		require.NoError(t, db.Create(&models.Theme{OwnerID: &owner.ID, Name: "Renk " + style, Colors: stale, FontFamily: "system_ui", Style: style}).Error)
+	}
+	out.Reset()
+	require.Equal(t, exitOK, run([]string{"sound-packs"}, env(prod), &out, &errb), errb.String())
+	require.Contains(t, out.String(), "yenilendi Sorla Minimal\n")
+	var looks []models.Theme
+	require.NoError(t, db.Where("style = 'minimal'").Find(&looks).Error)
+	require.Len(t, looks, 2)
+	for _, th := range looks {
+		require.Contains(t, string(th.Colors), "#c23c0b", th.Name)
+		require.Equal(t, "system", th.FontFamily, th.Name)
+	}
+	var kept models.Theme
+	require.NoError(t, db.Where("name = 'Renk stamp'").Take(&kept).Error)
+	require.JSONEq(t, string(stale), string(kept.Colors))
+	require.Equal(t, "system_ui", kept.FontFamily)
+
 	out.Reset()
 	require.Equal(t, exitOK, run([]string{"sound-packs"}, env(prod), &out, &errb), errb.String())
 	require.Contains(t, out.String(), "değişiklik yok")

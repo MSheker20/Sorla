@@ -67,9 +67,7 @@ export function StudioLogin({ expired }: { expired: boolean }): JSX.Element {
       <div className="w-full max-w-md rounded-2 border-(length:--bw-2) border-edge card-fade p-6 shadow-(--shadow-stamp)">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <p className="flex items-center gap-2">
-            <span data-logo="" className="contents">
-              <Wordmark className="text-2xl" />
-            </span>
+            <Wordmark className="text-2xl" />
             <span className="text-sm whitespace-nowrap text-ink-muted">{t('section_name')}</span>
           </p>
         </div>

@@ -236,6 +236,8 @@ export interface DisplayQuestion {
   /** YouTube videosu (görselle birlikte olmaz); playing host'un oynat/durdur durumu. */
   video?: DisplayVideo
   audio_url?: string
+  /** Soruda ya da şıklarda ses varsa: soru sesinin aralığı ve host'un çal/durdur durumu. */
+  audio?: QuestionAudio
   options: DisplayOption[]
   /** Yalnızca revealed. */
   correct_option_id?: Uuid
@@ -421,6 +423,8 @@ export interface HostQuestion {
   passage: LocalizedText
   image_url?: string
   video?: HostVideo
+  /** Ses adresi gelmez (S25); yalnız durum. */
+  audio?: QuestionAudio
   explanation: LocalizedText
   options: HostOption[]
   /** Değer tahmininde null. */
@@ -438,6 +442,12 @@ export interface HostVersus {
   match_id: Uuid
   entries: { id: Uuid; text: LocalizedText; image_url?: string }[]
   matches: VersusMatch[]
+}
+
+export interface QuestionAudio {
+  start_sec?: number
+  end_sec?: number
+  playing: boolean
 }
 
 export interface HostVideo {
@@ -852,6 +862,10 @@ export interface Question {
   video_start_sec: number | null
   video_end_sec: number | null
   video_autoplay: boolean
+  audio_start_sec: number | null
+  audio_end_sec: number | null
+  /** true: sesi host başlatır; false: soru gösterilince çalar. */
+  audio_manual: boolean
   /** Yalnız değer tahmini: doğru sayı. */
   correct_value?: number
   options: QuestionOption[]
@@ -932,6 +946,9 @@ export interface QuestionInput {
   video_start_sec?: number | null
   video_end_sec?: number | null
   video_autoplay?: boolean
+  audio_start_sec?: number | null
+  audio_end_sec?: number | null
+  audio_manual?: boolean
   /** Değer tahmininde zorunlu doğru sayı. */
   correct_value?: number
   options: QuestionOptionInput[]

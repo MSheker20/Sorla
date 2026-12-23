@@ -296,6 +296,8 @@
     "video_end_placeholder": "end",
     "video_range_help": "Seconds or m:ss (e.g. 90 or 1:30). Empty: from the start / to the end.",
     "video_playback": "Playback",
+    "audio_playback": "Who starts the audio?",
+    "audio_playback_auto": "Plays automatically when the question is shown",
     "video_playback_host": "Host starts it",
     "video_playback_auto": "Plays automatically when the question is shown",
     "meta_video": "video",
@@ -560,7 +562,7 @@
     },
     "style_desc": {
       "stamp": "Dark outlines, stamp shadow. You choose its color, font and sounds.",
-      "minimal": "White background, thin lines, short and quiet transitions. Soft piano and wood sounds.",
+      "minimal": "White background, soft cards with thin lines, orange accent, short transitions. Soft piano and wood sounds.",
       "chalk": "Chalk lines, handwritten headings, an eraser between questions. Classroom sounds.",
       "cyberpunk": "Neon edges, cut corners, scan lines. Synths and electronic drums.",
       "arcade": "Pixel lettering, chunky squares, frame-by-frame motion. 8-bit arcade sounds.",

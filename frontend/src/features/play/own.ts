@@ -10,3 +10,8 @@ export function isVoteOnly(state: PlayState): boolean {
   const ended = state.summary !== undefined ? state.summary.questions === 0 : last && state.session?.status === 'stage_results' && state.tie === undefined
   return ended && state.scoreboard.every((r) => r.total === 0)
 }
+
+/** Oyun henüz başlamadı: ekran uygulama görünümündedir, oyunun temasında değil. */
+export function isWaiting(state: PlayState): boolean {
+  return state.session === null || state.session.status === 'lobby'
+}

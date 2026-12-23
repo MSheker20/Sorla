@@ -86,6 +86,7 @@ type HostQuestion struct {
 	Passage              models.LocalizedText    `json:"passage"`
 	ImageURL             string                  `json:"image_url,omitempty"`
 	Video                *services.QuestionVideo `json:"video,omitempty"`
+	Audio                *services.QuestionAudio `json:"audio,omitempty"` // ses adresi yoktur (S25)
 	Explanation          models.LocalizedText    `json:"explanation"`
 	Options              []HostOption            `json:"options"`
 	CorrectOptionID      *uuid.UUID              `json:"correct_option_id"`
@@ -235,7 +236,7 @@ func NewHostState(in HostInput) *HostState {
 	if q := v.Question; q != nil {
 		hq := &HostQuestion{SQID: q.SQID, GameQuestionID: q.GameQuestionID, Type: q.Type, CorrectValue: q.CorrectValue, Ordinal: q.Ordinal, Total: in.Total, Status: q.Status,
 			AnswerMode: q.AnswerMode, Points: q.Points, TimeLimitSec: q.TimeLimitSec, Text: q.Text, Passage: q.Passage,
-			Explanation: q.Explanation, ImageURL: mediaURL(in.Media, q.ImageAssetID), Video: q.Video,
+			Explanation: q.Explanation, ImageURL: mediaURL(in.Media, q.ImageAssetID), Video: q.Video, Audio: q.Audio,
 			CorrectOptionID: q.CorrectOptionID, ExtensionSecondsUsed: q.ExtensionSecondsUsed, TiebreakTeamIDs: q.TiebreakTeamIDs}
 		hq.Options = hostOptions(q.Options)
 		hq.Versus = newHostVersus(q.Versus, in.Media)

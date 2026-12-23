@@ -91,7 +91,7 @@ export function SessionView(props: SessionViewProps): JSX.Element | null {
               role="tab"
               aria-selected={tab === name}
               tabIndex={tab === name ? 0 : -1}
-              className="min-h-11 rounded-1 border-(length:--bw-2) border-ink text-[0.9375rem] font-bold whitespace-nowrap aria-selected:bg-ink aria-selected:text-paper"
+              className="min-h-11 rounded-pill border-(length:--bw-2) border-edge text-[0.9375rem] font-bold whitespace-nowrap aria-selected:bg-ink aria-selected:text-paper"
               onClick={() => {
                 setTab(name)
               }}
@@ -146,7 +146,7 @@ export function SessionView(props: SessionViewProps): JSX.Element | null {
         {showPanel && (
           <section
             aria-label={t('panel.title')}
-            className="flex min-h-0 flex-col gap-6 overflow-y-auto bg-paper-2 px-5 pt-4 pb-5 lg:absolute lg:inset-y-0 lg:right-0 lg:z-(--z-overlay) lg:w-[28.75rem] lg:border-l-(length:--bw-2) lg:border-ink"
+            className="flex min-h-0 flex-col gap-6 overflow-y-auto bg-paper-2 px-5 pt-4 pb-5 lg:absolute lg:inset-y-0 lg:right-0 lg:z-(--z-overlay) lg:w-[28.75rem] lg:border-l-(length:--bw-2) lg:border-edge"
           >
             <div className="flex items-center">
               <PanelHeading focus={wide} text={t('panel.title')} />

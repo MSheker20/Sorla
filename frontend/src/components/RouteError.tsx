@@ -2,8 +2,11 @@ import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isRouteErrorResponse, Link, useRouteError } from 'react-router'
 
+import { useScreenChrome } from '@/hooks/useScreenChrome'
+
 /** Rota düzeyi hata sınırı (CODING_RULES 7.2). */
 export function RouteError(): JSX.Element {
+  useScreenChrome('home', 'system')
   const error = useRouteError()
   const { t } = useTranslation(['errors', 'common'])
   const notFound = isRouteErrorResponse(error) && error.status === 404

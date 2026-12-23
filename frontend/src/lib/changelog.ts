@@ -17,6 +17,23 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.13',
+    codename: 'Cetvel',
+    date: '2026-12-24',
+    items: {
+      tr: [
+        'Stüdyonun sade görünümü artık sunucu ekranında, giriş sayfasında ve telefonda katılırken de var. Telefon, oyunun temasına ilk soruyla geçer.',
+        'Minimal tema yenilendi: ince çizgili yumuşak kartlar ve turuncu vurgu. Minimal kullanan quizleriniz kendiliğinden yeni görünüme geçer, sesleri aynı kalır.',
+        'Soru sesini artık videodaki gibi yönetirsiniz: sunucu ekranından çalıp durdurun, editörde başlangıç ve bitişini seçin, isterseniz sesi sunucu başlatsın. Ses, süre başlayınca kesilmez.',
+      ],
+      en: [
+        'The studio’s clean look now also covers the host screen, the home page and joining on a phone. Phones switch to the game’s theme with the first question.',
+        'The Minimal theme has a new look: soft cards with thin lines and an orange accent. Quizzes that use Minimal switch to it automatically and keep their sounds.',
+        'You can now control question audio like video: play and pause it from the host screen, set its start and end in the editor, and choose to have the host start it. Audio no longer stops when the timer starts.',
+      ],
+    },
+  },
+  {
     version: '2026.12.12',
     codename: 'Cetvel',
     date: '2026-12-23',

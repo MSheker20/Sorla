@@ -250,7 +250,7 @@
     --c-on-accent: light-dark(oklch(0.955 0.018 85), oklch(0.19 0.012 70));
     --c-accent-2: var(--c-accent);
 
-    /* Kontur, alan ve üzerine gelme: stüdyo dışında mürekkep/kâğıt; stüdyo yumuşatır (aşağıda). */
+    /* Kontur, alan ve üzerine gelme: oyun sahnelerinde mürekkep/kâğıt; uygulama ekranları yumuşatır (aşağıda). */
     --c-edge: var(--c-ink);
     --c-field: var(--c-paper);
     --c-field-edge: var(--c-ink);
@@ -383,11 +383,12 @@
   }
 
   /*
-   * Stüdyo (DESIGN §5.4, onaylı prototip studio-redesign 2026-12-22): nötr zemin, ince kontur, yumuşak gölge.
+   * Uygulama ekranları (DESIGN §5.4, onaylı prototip studio-redesign 2026-12-22): stüdyo, host, giriş, katılım ve lobi beklemesi.
+   * Nötr zemin, ince kontur, yumuşak gölge. Oyun sahneleri (display, telefonda soru) temanın görünümündedir.
    * Yalnız <html> üzerinde durur: içerideki display önizlemeleri ([data-theme]) kendi renklerini yeniden hesaplar,
    * ölçülerini [data-display-preview] geri alır.
    */
-  html[data-screen='studio'] {
+  html:is([data-screen='studio'], [data-screen='host'], [data-screen='home']) {
     --c-paper: light-dark(#fff, #000);
     --c-paper-2: light-dark(#f2f2f0, #141414);
     --c-card: light-dark(#f2f2f0, #0f0f0f);
@@ -415,7 +416,7 @@
     --tint-arcade: #ff4fa0;
     --tint-cyberpunk: #17c3d2;
     --tint-studio: #ff8a4c;
-    --tint-minimal: #8b9db3;
+    --tint-minimal: #9a9ea4;
     --tint-mix: 15%;
     --bw-1: 1px;
     --bw-2: 1px;
@@ -428,16 +429,20 @@
     --shadow-press: none;
     --shadow-stamp-accent: 0 0 0 2px var(--c-accent);
   }
-  html[data-screen='studio'][data-theme='ink'] {
+  html:is([data-screen='studio'], [data-screen='host'], [data-screen='home'])[data-theme='ink'] {
     --tint-mix: 26%;
   }
   @media (prefers-color-scheme: dark) {
-    html[data-screen='studio']:not([data-theme]) {
+    html:is([data-screen='studio'], [data-screen='host'], [data-screen='home']):not([data-theme]) {
       --tint-mix: 26%;
     }
   }
-  /* Marka logosu stüdyonun iki görünümünde de aynı turuncudur; gölgesi koyu zeminde kaybolmaz. */
-  html[data-screen='studio'] [data-logo] {
+  /* Host loş salonda kullanılır ve düğmeleri gri çubukta da durur: kontur bir ton açık. */
+  html[data-screen='host'] {
+    --c-edge: var(--c-nav-edge);
+  }
+  /* Marka logosu uygulamanın iki görünümünde de aynı turuncudur; gölgesi koyu zeminde kaybolmaz. */
+  html:is([data-screen='studio'], [data-screen='host'], [data-screen='home']) [data-logo] {
     --c-accent: #c73700;
     --c-on-accent: #f6f1e8;
     --c-ink: #7c2300;
@@ -558,7 +563,7 @@
   --shadow-*: initial;
 }
 
-/* Stüdyo kartı: köşeden sönen hafif ışık. Renk `--tint` ile verilir (quizin teması); yoksa nötrdür. */
+/* Uygulama kartı: köşeden sönen hafif ışık. Renk `--tint` ile verilir (quizin teması); yoksa nötrdür. */
 @utility card-fade {
   background: linear-gradient(135deg, color-mix(in oklab, var(--tint, var(--c-card)) var(--tint-mix), var(--c-card)) 8%, var(--c-paper) 72%);
 }

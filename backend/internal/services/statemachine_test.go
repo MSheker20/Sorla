@@ -35,6 +35,7 @@ var expectedTable = map[string]struct {
 	ActionSetLocale:         {[]string{"lobby", "question_shown", "slide_shown", "revealed", "scoreboard", "stage_results"}, ""},
 	ActionSetPlayersEnabled: {[]string{"lobby", "slide_shown", "revealed", "scoreboard"}, ""},
 	ActionSetVideoPlaying:   {[]string{"question_shown", "slide_shown", "answering", "paused", "locked", "revealed"}, ""},
+	ActionSetAudioPlaying:   {[]string{"question_shown", "answering", "paused", "locked", "revealed"}, ""},
 	ActionSetZoom:           {[]string{"question_shown", "slide_shown", "answering", "paused", "locked", "revealed"}, ""},
 	ActionSetFinalView:      {[]string{"finished"}, ""},
 	ActionEndStage:          {[]string{"revealed", "scoreboard", "slide_shown"}, "stage_results"},
@@ -68,6 +69,9 @@ func TestTransitionTable(t *testing.T) {
 				if action == ActionSetVideoPlaying {
 					require.NoError(t, e.db.Exec(`UPDATE game_questions SET video_id = 'dQw4w9WgXcQ' WHERE game_id = ?`, e.game.ID).Error)
 					require.NoError(t, e.db.Exec(`UPDATE game_slides SET video_id = 'dQw4w9WgXcQ' WHERE game_id = ?`, e.game.ID).Error)
+				}
+				if action == ActionSetAudioPlaying {
+					e.addAudio(t)
 				}
 				before := e.session()
 				req := e.request(action)

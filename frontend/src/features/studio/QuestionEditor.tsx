@@ -25,6 +25,7 @@ import {
   MIN_OPTIONS,
   missingTranslations,
   newOption,
+  hasAudio,
   optionLetter,
   questionPayload,
   QUESTION_TYPES,
@@ -51,7 +52,7 @@ import { themeLook } from './themeCatalog'
 import { previewTheme, themeValues } from './themeLogic'
 import { btnIcon, btnSecondary, errorCls, helpCls, inputCls, labelCls, panelCls } from './ui'
 import { VersusFields } from './VersusFields'
-import { VideoFields } from './VideoFields'
+import { RangeFields, VideoFields } from './VideoFields'
 
 const AUTOSAVE_MS = 800
 
@@ -274,14 +275,14 @@ export function QuestionEditor({ quiz, question, afterId, number, questions, onS
     return id === null ? t('question.none') : asset === undefined ? t('question.chosen') : assetName(asset)
   }
   const textRow = (map: Record<string, string>): string => plainText(map[lang] ?? '').trim() || t('question.none')
-  const hasMedia = values.imageAssetId !== null || values.audioAssetId !== null || hasVideo
+  const hasMedia = values.imageAssetId !== null || hasAudio(values) || hasVideo
   const amount = (kind: 'time' | 'points', n: number): string => amountText(i18n, kind, n)
   const shortTime = time >= 60 && time % 60 > 0 ? t('amount.min', { n: `${String(Math.floor(time / 60))}:${String(time % 60).padStart(2, '0')}` }) : amount('time', time)
   const timeName = t(versus ? 'amount.vote_time' : 'amount.time')
   const allTools: ToolButton[] = [
     { id: 'time', icon: 'clock', label: shortTime, name: `${timeName}: ${amount('time', time)}` },
     { id: 'points', icon: 'star', label: amount('points', points), name: `${t('amount.points')}: ${amount('points', points)}` },
-    { id: 'media', icon: 'photo', label: `${t('question.chip_media')}${hasMedia ? ' ●' : ''}`, name: t('question.chip_media'), warn: has('video') },
+    { id: 'media', icon: 'photo', label: `${t('question.chip_media')}${hasMedia ? ' ●' : ''}`, name: t('question.chip_media'), warn: has('video') || has('audio') },
     { id: 'theme', icon: 'palette', label: ownTheme ? look.name : t('form.theme'), name: ownTheme ? `${t('form.theme')}: ${look.name}` : t('form.theme') },
     { id: 'more', icon: 'dots', label: t('question.chip_more'), short: t('question.chip_more_short'), warn: has('explanation') || has('passage') },
   ]
@@ -331,6 +332,10 @@ export function QuestionEditor({ quiz, question, afterId, number, questions, onS
         <span className={helpCls}>{t('question_theme.inherited')}</span>
       )),
   }
+  const audioStartNames: readonly (readonly ['auto' | 'host', string])[] = [
+    ['auto', t('question.audio_playback_auto')],
+    ['host', t('question.video_playback_host')],
+  ]
   const layoutNames: readonly (readonly [ImageLayout, string])[] = [
     ['side', t('question.image_layout_side')],
     ['below', t('question.image_layout_below')],
@@ -730,7 +735,7 @@ export function QuestionEditor({ quiz, question, afterId, number, questions, onS
                 )}
               </SettingRow>
             )}
-            <SettingRow icon="volume" label={t('question.audio')} value={mediaName(audios, values.audioAssetId)} {...rowProps('audio')}>
+            <SettingRow icon="volume" label={t('question.audio')} value={mediaName(audios, values.audioAssetId)} warn={has('audio')} {...rowProps('audio')}>
               <MediaPicker
                 kind="audio"
                 label={t('question.audio')}
@@ -739,7 +744,32 @@ export function QuestionEditor({ quiz, question, afterId, number, questions, onS
                   patch({ audioAssetId: id })
                 }}
               />
+              {values.audioAssetId !== null && (
+                <RangeFields
+                  start={values.audioStart}
+                  end={values.audioEnd}
+                  invalid={shown.audio_range !== undefined}
+                  onStart={(audioStart) => {
+                    patch({ audioStart })
+                  }}
+                  onEnd={(audioEnd) => {
+                    patch({ audioEnd })
+                  }}
+                />
+              )}
             </SettingRow>
+            {hasAudio(values) && (
+              <SettingRow icon="player-play" label={t('question.audio_playback')} value={nameOf(audioStartNames, values.audioManual ? 'host' : 'auto')} {...rowProps('audio-start')}>
+                <Choices
+                  label={t('question.audio_playback')}
+                  value={values.audioManual ? 'host' : 'auto'}
+                  options={audioStartNames}
+                  onChange={(mode) => {
+                    patch({ audioManual: mode === 'host' })
+                  }}
+                />
+              </SettingRow>
+            )}
           </>
         )}
         {open === 'theme' &&

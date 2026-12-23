@@ -207,7 +207,7 @@ describe('PIN ile açık giriş', () => {
     expect(playPinMock).not.toHaveBeenCalled()
   })
 
-  it('grup adı 24 karakterle sınırlıdır ve sayaç gösterilir; PIN yanıtındaki tema uygulanır', async () => {
+  it('grup adı 24 karakterle sınırlıdır ve sayaç gösterilir; katılım ekranı oyunun temasını almaz', async () => {
     playPinMock.mockResolvedValue({ game_id: 'g1', title: 'Quiz night', theme: THEME })
     const user = userEvent.setup()
     render(wrap(<JoinScreen initialPin="123456" />))
@@ -216,7 +216,8 @@ describe('PIN ile açık giriş', () => {
     await user.type(name, 'a'.repeat(30))
     expect(name).toHaveValue('a'.repeat(24))
     expect(screen.getByText('24/24')).toBeInTheDocument()
-    expect(document.getElementById(THEME_STYLE_ID)).not.toBeNull()
+    expect(document.getElementById(THEME_STYLE_ID)).toBeNull()
+    expect(document.documentElement.dataset.screen).toBe('home')
   })
 
   it('#p= ile gelen PIN otomatik doğrulanıp ad adımına geçer', async () => {
