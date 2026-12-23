@@ -60,6 +60,8 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       UPLOAD_DIR: /uploads
       TZ: ${TZ:-Europe/Istanbul}
+      # mem_limit'in altında: çöp toplayıcı, büyük görsellerin artığını sınıra dayanmadan temizler.
+      GOMEMLIMIT: 200MiB
     # Birincil grup 101 = nginx-unprivileged: yüklemeler 0640/0750, web grup izniyle okur (DEPLOY §6 notu).
     user: "65532:101"
     volumes:

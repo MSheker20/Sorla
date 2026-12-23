@@ -225,7 +225,7 @@ func (a *Auth) Me(ctx context.Context, id uuid.UUID) (*models.User, error) {
 }
 
 // ChangePassword eski parolayı doğrular, yenisini yazar ve token_version'ı artırır (eski tokenlar
-// geçersiz); yeni sürümle taze bir belirteç döner.
+// geçersiz); hesabın tüm host oturumlarını iptal eder; yeni sürümle taze bir belirteç döner.
 func (a *Auth) ChangePassword(ctx context.Context, id uuid.UUID, current, next string) (AdminToken, error) {
 	if err := ValidatePassword(next); err != nil {
 		return AdminToken{}, err
@@ -235,6 +235,7 @@ func (a *Auth) ChangePassword(ctx context.Context, id uuid.UUID, current, next s
 		return AdminToken{}, fmt.Errorf("hash password: %w", err)
 	}
 	var tv int
+	var hosts []models.HostSession
 	err = a.store.InTx(ctx, func(r *repository.Repo) error {
 		u, err := r.LockUserByID(id)
 		if err != nil {
@@ -246,16 +247,21 @@ func (a *Auth) ChangePassword(ctx context.Context, id uuid.UUID, current, next s
 		if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(current)) != nil {
 			return ErrWrongPassword
 		}
-		tv, err = r.SetPasswordAndBumpVersion(id, string(hash), a.clock.Now())
+		now := a.clock.Now()
+		if tv, err = r.SetPasswordAndBumpVersion(id, string(hash), now); err != nil {
+			return err
+		}
+		hosts, err = r.RevokeOwnerHostSessions(id, now)
 		return err
 	})
 	if err != nil {
 		return AdminToken{}, err
 	}
+	a.revokeHosts(hosts)
 	return a.issue(id, tv)
 }
 
-// RevokeAll token_version'ı artırır (tüm eski belirteçler geçersiz) ve açık oyunların tüm host
+// RevokeAll token_version'ı artırır (tüm eski belirteçler geçersiz) ve hesabın tüm host
 // oturumlarını iptal eder (PC §8.2); taze belirteç döner.
 func (a *Auth) RevokeAll(ctx context.Context, id uuid.UUID) (AdminToken, error) {
 	var tv int
@@ -269,14 +275,19 @@ func (a *Auth) RevokeAll(ctx context.Context, id uuid.UUID) (AdminToken, error) 
 			}
 			return err
 		}
-		hosts, err = r.RevokeOpenGamesHostSessions(id, now)
+		hosts, err = r.RevokeOwnerHostSessions(id, now)
 		return err
 	})
 	if err != nil {
 		return AdminToken{}, err
 	}
+	a.revokeHosts(hosts)
+	return a.issue(id, tv)
+}
+
+// revokeHosts iptal edilen oturumların canlı akışlarını kapatır (commit'ten sonra).
+func (a *Auth) revokeHosts(hosts []models.HostSession) {
 	for _, h := range hosts {
 		a.revoker.RevokeHostSession(h.ID)
 	}
-	return a.issue(id, tv)
 }

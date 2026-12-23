@@ -52,6 +52,7 @@ describe('hesap sayfası', () => {
       await user.type(screen.getByLabelText('Yeni şifre (tekrar)'), 'yeni-uzun-sifre-1')
       await user.click(screen.getByRole('button', { name: 'Şifreyi değiştir' }))
     }
+    expect(await screen.findByRole('button', { name: 'Şifreyi değiştir' })).toHaveAccessibleDescription(/host ekranları kapanır/)
     await fill()
     expect(await screen.findByRole('alert')).toHaveTextContent('Mevcut şifre hatalı.')
     expect(getToken('admin')).toBe('old-token')

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/mail"
-	"time"
 	"unicode/utf8"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
@@ -75,22 +74,9 @@ func ensureAdmin(db *gorm.DB, in adminEnv) (created bool, err error) {
 // resetAdminPassword SEED_ADMIN_EMAIL hesabının şifresini değiştirir, token sürümünü artırır (verilmiş tüm
 // JWT'ler düşer) ve başarısız giriş sayacı ile kilidi temizler. Hesap yoksa hata döner.
 func resetAdminPassword(db *gorm.DB, in adminEnv) error {
-	hash, err := bcrypt.GenerateFromPassword([]byte(in.password), adminBcryptCost)
-	if err != nil {
-		return fmt.Errorf("şifre özeti: %w", err)
-	}
-	res := db.Model(&models.User{}).Where("email = ?", in.email).Updates(map[string]any{
-		"password_hash":      string(hash),
-		"token_version":      gorm.Expr("token_version + 1"),
-		"failed_login_count": 0,
-		"locked_until":       nil,
-		"updated_at":         time.Now().UTC(),
-	})
-	if res.Error != nil {
-		return fmt.Errorf("şifre güncelleme: %w", res.Error)
-	}
-	if res.RowsAffected == 0 {
+	err := resetAccountPassword(db, in.email, in.password)
+	if errors.Is(err, errNoAccount) {
 		return errors.New("bu e-postayla hesap yok; önce -reset-admin-password olmadan çalıştırın")
 	}
-	return nil
+	return err
 }

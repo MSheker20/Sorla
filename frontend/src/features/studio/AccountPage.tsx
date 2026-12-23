@@ -154,8 +154,11 @@ export default function AccountPage(): JSX.Element {
               </p>
             )}
           </div>
+          <p id="pw-warning" className={helpCls}>
+            {t('account.password_warning')}
+          </p>
           <div>
-            <button type="submit" className={btnPrimary} disabled={pending || current === '' || next === ''}>
+            <button type="submit" aria-describedby="pw-warning" className={btnPrimary} disabled={pending || current === '' || next === ''}>
               {t('account.password_submit')}
             </button>
           </div>

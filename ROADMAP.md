@@ -274,7 +274,7 @@ flowchart LR
 **Kapsam:** ilkbyte VPS üzerinde `docker compose` ile canlıya alma, `https://sorla.msheker.dev`, yedek/geri yükleme, izleme ve etkinlik öncesi **prova** (prova = aynı quiz'le oynanan normal bir oyun, PC S24). Ayrıntılı kurulum: [docs/DEPLOY.md](./docs/DEPLOY.md).
 
 **Yapılacaklar**
-- [x] Üretim imajları: `backend/Dockerfile` (çok aşamalı, distroless/nonroot, Go 1.27.4), `frontend/Dockerfile` (Node 26 LTS alpine derleme + `nginx-unprivileged:1.31-alpine`), `nginx.conf.template` (gerçek SSE yolları, gzip yalnızca statik, `^/api/v1/media$` için 12m gövde sınırı, `/uploads` sunumu, dev uçları 404, PC güvenlik başlıkları)
+- [x] Üretim imajları: `backend/Dockerfile` (çok aşamalı, distroless/nonroot, Go 1.27.5), `frontend/Dockerfile` (Node 26 LTS alpine derleme + `nginx-unprivileged:1.31-alpine`), `nginx.conf.template` (gerçek SSE yolları, gzip yalnızca statik, `^/api/v1/media$` için 12m gövde sınırı, `/uploads` sunumu, dev uçları 404, PC güvenlik başlıkları)
 - [x] Üretim `docker-compose.prod.yml`: db + api + web, healthcheck, volume'ler (`pgdata`, `uploads`; `web` uploads'u salt okunur bağlar), kaynak sınırları; yerelde gerçek imajlarla denendi (2026-12-06)
 - [x] TLS/reverse proxy kararı uygulanır (DEPLOY.md karar noktaları); DNS `sorla.msheker.dev` — karar: ortak edge Caddy (`ops/edge`, AlterF1 ile aynı sunucu); sunucuda kurulu (2026-12-11 doğrulandı)
 - [x] Yedekleme: `pg_dump` zamanlaması, `uploads` yedeği, sunucu dışına kopya, **geri yükleme testi** — `ops/backup.sh`/`restore.sh` yazıldı, her yedek geçici konteynere geri yüklenip denenir (`verify-backup.sh`) ve şifreli olarak R2'ye kopyalanır (2026-12-18, canlıda; DEPLOY §10.3)

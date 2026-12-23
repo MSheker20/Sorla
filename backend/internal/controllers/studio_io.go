@@ -118,15 +118,15 @@ type importReportDTO struct {
 }
 
 func (s *studioController) importQuestions(c *gin.Context) {
-	importFile(c, s.d.Studio.ImportQuestions, func(rep *importReportDTO, ids []uuid.UUID) { rep.QuestionIDs = ids })
+	s.importFile(c, s.d.Studio.ImportQuestions, func(rep *importReportDTO, ids []uuid.UUID) { rep.QuestionIDs = ids })
 }
 
 func (s *studioController) importTeams(c *gin.Context) {
-	importFile(c, s.d.Studio.ImportCompetitionTeams, nil)
+	s.importFile(c, s.d.Studio.ImportCompetitionTeams, nil)
 }
 
 // importFile `?mode=preview|commit` ile dosyayı run'a verir ve raporu yazar; ids yeni kimlikleri rapora koyar.
-func importFile(c *gin.Context, run func(context.Context, uuid.UUID, []byte, bool) (*services.ImportResult, error), ids func(*importReportDTO, []uuid.UUID)) {
+func (s *studioController) importFile(c *gin.Context, run func(context.Context, uuid.UUID, []byte, bool) (*services.ImportResult, error), ids func(*importReportDTO, []uuid.UUID)) {
 	id, ok := pathUUID(c, "id")
 	if !ok {
 		return
@@ -135,6 +135,13 @@ func importFile(c *gin.Context, run func(context.Context, uuid.UUID, []byte, boo
 	if mode != "preview" && mode != "commit" {
 		invalid(c)
 		return
+	}
+	if s.d.Media != nil {
+		release, ok := uploadSlot(c, s.d.Media)
+		if !ok {
+			return
+		}
+		defer release()
 	}
 	data, ok := readImportFile(c)
 	if !ok {
@@ -318,6 +325,9 @@ func (s *studioController) resultsXLSX(c *gin.Context) {
 // restoreReadTimeout büyük yedeğin yükleme süresidir (sunucunun genel ReadTimeout'u 30 sn'dir).
 const restoreReadTimeout = 10 * time.Minute
 
+// restoreRetryAfter süren bir geri yükleme varken önerilen bekleme süresidir.
+const restoreRetryAfter = 30 * time.Second
+
 func (s *studioController) backup(c *gin.Context) {
 	id, ok := pathUUID(c, "id")
 	if !ok {
@@ -340,6 +350,13 @@ func (s *studioController) backup(c *gin.Context) {
 }
 
 func (s *studioController) restore(c *gin.Context) {
+	// Hesap başına tek geri yükleme: paralel 100 MiB'lık dosyalar ortak diski doldurmasın.
+	owner := middleware.AdminFrom(c).UserID
+	if _, running := s.restores.LoadOrStore(owner, struct{}{}); running {
+		middleware.RespondRateLimited(c, restoreRetryAfter)
+		return
+	}
+	defer s.restores.Delete(owner)
 	// Desteklemeyen yazıcıda (test kaydedicisi) genel süre geçerli kalır.
 	_ = http.NewResponseController(c.Writer).SetReadDeadline(time.Now().Add(restoreReadTimeout))
 	part, ok := filePart(c)
@@ -365,7 +382,7 @@ func (s *studioController) restore(c *gin.Context) {
 		Fail(c, services.ErrBackupTooLarge)
 		return
 	}
-	res, err := s.d.Studio.RestoreBackup(c.Request.Context(), s.d.Media, middleware.AdminFrom(c).UserID, f, n)
+	res, err := s.d.Studio.RestoreBackup(c.Request.Context(), s.d.Media, owner, f, n)
 	if err != nil {
 		Fail(c, err)
 		return

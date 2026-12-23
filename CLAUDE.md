@@ -13,7 +13,7 @@ Kaynak dokümanlar (**tamamını okuma**; işe gereken bölümü başlıkla bul,
 - Kod yönelimi için önce `graphify-out/GRAPH_REPORT.md` / `graphify query`; geniş dosya taraması son çare.
 
 ## Yığın (sürümler 2026-11-30'da kayıt sunucularından doğrulandı; kurarken tekrar doğrula)
-- **Backend:** Go 1.27.4, Gin 1.12, GORM 1.31 + `gorm.io/driver/postgres` 1.6, pgx 5.13, golang-jwt 5.4, `log/slog`. `backend/` altında, kökte `go.work`. Yapı CovertGift ile aynı: `cmd/{api,seed}`, `internal/{config,controllers,middleware,models,realtime,repository,services}`, `pkg/`.
+- **Backend:** Go 1.27.5, Gin 1.12, GORM 1.31 + `gorm.io/driver/postgres` 1.6, pgx 5.13, golang-jwt 5.4, `log/slog`. `backend/` altında, kökte `go.work`. Yapı CovertGift ile aynı: `cmd/{api,seed}`, `internal/{config,controllers,middleware,models,realtime,repository,services}`, `pkg/`.
 - **Veritabanı:** PostgreSQL 19 (`postgres:19-alpine`).
 - **Frontend:** `frontend/` — Vite 8, React 19.3, TypeScript (7.x; uyumsuzlukta 6.x), Tailwind v4, shadcn tarzı bileşenler, TanStack Query 5, React Router 8, i18next 27 + react-i18next 18 + browser-languagedetector, motion 14, Vitest 5, Playwright 1.65. Tasarım tokenları yalnızca `src/index.css` içinde; bileşenlerde sabit renk yazılmaz.
 - **Gerçek zamanlı:** SSE (hafif olaylar; ayrıntı şartnamede). Hub bellek içi, API tek replica.

@@ -3,6 +3,7 @@ package controllers_test
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -272,4 +273,30 @@ func TestBackupRestoreEndpoints(t *testing.T) {
 	assert.Equal(t, http.StatusOK, e.do(http.MethodGet, "/quizzes/"+out.Data.QuizID.String(), e.tokB, nil).Code)
 	assert.Equal(t, http.StatusNotFound, e.do(http.MethodGet, "/quizzes/"+out.Data.QuizID.String(), e.tokA, nil).Code)
 	errCode(t, send(e.tokB, []byte("zip değil")), http.StatusUnprocessableEntity, "backup_invalid")
+}
+
+// TestRestoreOnePerAccount: hesabın bir geri yüklemesi sürerken ikincisi dosya okunmadan 429 alır.
+func TestRestoreOnePerAccount(t *testing.T) {
+	e := newTenantEnv(t)
+	send := func(tok string, body io.Reader) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/quizzes/restore", body)
+		req.Header.Set("Content-Type", "multipart/form-data; boundary=x")
+		req.Header.Set("Authorization", "Bearer "+tok)
+		out := httptest.NewRecorder()
+		e.r.ServeHTTP(out, req)
+		return out
+	}
+	pr, pw := io.Pipe()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		send(e.tokA, pr)
+	}()
+	_, err := pw.Write([]byte("--x\r\n")) // dönünce ilk istek gövdeyi okuyordur
+	require.NoError(t, err)
+	errCode(t, send(e.tokA, strings.NewReader("")), http.StatusTooManyRequests, "rate_limited")
+	assert.NotEqual(t, http.StatusTooManyRequests, send(e.tokB, strings.NewReader("")).Code, "başka hesap beklemez")
+	require.NoError(t, pw.Close())
+	<-done
+	assert.NotEqual(t, http.StatusTooManyRequests, send(e.tokA, strings.NewReader("")).Code)
 }

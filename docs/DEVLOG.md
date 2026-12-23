@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-23 — Yükleme ve oturum sınırları
+
+**Yapılanlar:** Go 1.27.5. Yedek, Excel/CSV ve görsel dosyaları belleğe açılmadan ya da açılırken sınırlanıyor; dosyayı belleğe alan işler ortak yuva bekliyor. Şifre değişimi, seed ile sıfırlama ve "tüm oturumları iptal" hesabın bütün host oturumlarını kapatıyor. Deploy yalnız bu deponun PR olmayan CI koşusuyla başlıyor.
+**Kararlar:** görsel sınırı yalnız piksele bakıyordu; 16 bit PNG ve kademeli JPEG aynı pikselde birkaç kat bellek tuttuğu için başlıktan bellek hesabı eklendi (256 MiB'lık konteyner denemesinde çıktı). Büyük görselden önce çöp toplama elle çalışır, yoksa önceki görselin artığıyla sınır aşılıyordu. Hesap dondurma host oturumlarına dokunmaz (A5).
+**Açık konular:** grup sayısı sınırı, katılımı kapatma ve giriş kilidi ayrı PR'da; nginx/SSE sınırları ve depolama kotası ondan sonra.
+
 ## 2026-12-22 — Stüdyonun yeni görünümü
 
 **Yapılanlar:** stüdyo onaylı prototipe göre yenilendi: açık/koyu görünüm, küçülen simgeli menü, telefonda alt menü, temadan çizilen quiz ve yarışma kartları, açık oyuna dönüş şeridi. Soru editöründe ayarlar altta sabit çubukta; süre (1 saate kadar), puan ve tema soru aralığına uygulanır, silme ve toplu uygulama 10 sn geri alınır, metin yapıştırarak soru eklenir. Medya kart ızgarası oldu.
