@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-23 — Katılımı kapatma ve giriş kilidi
+
+**Yapılanlar:** açık girişte host katılımı kapatıp açabiliyor (`games.join_closed`, migration `0020`) ve seçtiği grupları tek onayla çıkarabiliyor; ikisi de lobide ve "Düzelt ve ayarlar"da. Çekilmiş gruplar artık 100 satırlık listede etkin grupların yerini almıyor. Giriş kilidi IP+e-posta başına; bütün IP'lerin toplamı için eşik 100.
+**Kararlar:** kapatma sunucuda uygulanır ve display'e PIN hiç gitmez. PIN değişmez, çünkü yeniden açınca gruplar aynı PIN'i kullanır. Sorgulardaki sessiz `LIMIT 100` kalktı; sayıyı katılım sınırlar (etapta çekilmişlerle 500 satır). Başarılı giriş e-posta geneli sayacı sıfırlamaz. Deneme parola denetiminden önce sayılır.
+**Açık konular:** sayaçlar bellekte, API yeniden başlayınca sıfırlanır. nginx/SSE sınırları ve depolama kotası sonraki PR'da.
+
 ## 2026-12-23 — Yükleme ve oturum sınırları
 
 **Yapılanlar:** Go 1.27.5. Yedek, Excel/CSV ve görsel dosyaları belleğe açılmadan ya da açılırken sınırlanıyor; dosyayı belleğe alan işler ortak yuva bekliyor. Şifre değişimi, seed ile sıfırlama ve "tüm oturumları iptal" hesabın bütün host oturumlarını kapatıyor. Deploy yalnız bu deponun PR olmayan CI koşusuyla başlıyor.

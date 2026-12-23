@@ -31,6 +31,8 @@ export const RELEASES: readonly Release[] = [
         '“Oyna” penceresi eksik soruları gösterir ve sizi doğrudan o soruya götürür.',
         'Medya kütüphanesi resimli kartlara geçti; telefonda da düzgün görünür.',
         'Şifrenizi değiştirdiğinizde ya da tüm oturumları iptal ettiğinizde bütün host ekranları da kapanır; oyuna “Oyuna dön” ile devam edersiniz.',
+        'Lobide “Katılımı kapat” ile yeni grup girişini durdurun, “Grupları çıkar” ile istemediğiniz grupları tek seferde çıkarın.',
+        'Başkası e-postanızla yanlış şifre denediğinde hesabınız artık hemen kilitlenmez; siz kendi ağınızdan girmeye devam edersiniz.',
       ],
       en: [
         'Each question can now have its own theme: pick it with the “Theme” button in the question editor, or apply it to a range of questions at once. The big screen and phones change along with the question.',
@@ -42,6 +44,8 @@ export const RELEASES: readonly Release[] = [
         'The “Play” window lists incomplete questions and takes you straight to them.',
         'The media library now uses picture cards and displays properly on phones.',
         'Changing your password or revoking all sessions now closes every host screen too; continue the game with “Back to the game”.',
+        'In the lobby, stop new teams from entering with “Close joining” and remove unwanted teams in one go with “Remove teams”.',
+        'Your account no longer locks right away when someone else tries wrong passwords with your email; you can still sign in from your own network.',
       ],
     },
   },
