@@ -1,7 +1,8 @@
 name: Deploy
 
 # Üretim imajlarını derler, GHCR'ye gönderir ve sunucuda ops/deploy.sh'ı çalıştırır (DEPLOY §11).
-# - main'de CI başarılı olunca ya da Actions sekmesinden elle.
+# - main'de CI başarılı olunca ya da Actions sekmesinden elle. `branches: [main]` fork'un main dalıyla da
+#   eşleştiğinden PR ve başka depo CI'si ayrıca elenir.
 # - İmajlara dokunan PR'larda yalnızca derler (bozuk Dockerfile birleşmeden görünür).
 # Repo değişkeni DEPLOY_ENABLED "true" olana ve DEPLOY §11'deki sırlar tanımlanana dek dağıtım yapılmaz.
 
@@ -37,7 +38,10 @@ jobs:
     if: >-
       github.event_name == 'pull_request' ||
       (vars.DEPLOY_ENABLED == 'true' &&
-        (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'))
+        (github.event_name == 'workflow_dispatch' ||
+          (github.event.workflow_run.conclusion == 'success' &&
+            github.event.workflow_run.event != 'pull_request' &&
+            github.event.workflow_run.head_repository.full_name == github.repository)))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
