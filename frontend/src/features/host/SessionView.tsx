@@ -175,7 +175,7 @@ export function SessionView(props: SessionViewProps): JSX.Element | null {
               />
             )}
             <SettingsPanel state={state} runner={runner} connected={connected} />
-            <ActionsMenu state={state} locales={locales} connected={connected} disabled={runner.pending !== null} />
+            <ActionsMenu state={state} locales={locales} connected={connected} runner={runner} />
             <AbortConfirm state={state} runner={runner} connected={connected} />
             {links}
           </section>

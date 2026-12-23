@@ -1,11 +1,14 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { liveKeys } from '@/api/queryKeys'
 import type { HostNext, HostQuestion, HostState } from '@/api/types'
 import { optionPos } from '@/components/optionPos'
 import { RichText } from '@/components/RichText'
 import { formatDecimal } from '@/lib/decimal'
 
+import { hostSetJoinClosed } from './hostApi'
 import { pickText } from './hostLogic'
 import { SlidePreview } from './SlidePreview'
 import type { HostRunner } from './useHostRunner'
@@ -29,7 +32,7 @@ export function QuestionPane({ state, locales, runner, connected }: PaneProps): 
   const next = state.next_question
   return (
     <>
-      {status === 'lobby' && <LobbyInfo state={state} />}
+      {status === 'lobby' && <LobbyInfo state={state} runner={runner} connected={connected} />}
       {status === 'slide_shown' && (
         <div className="flex flex-col gap-3">
           <SlidePreview slide={state.slide} current locales={locales} />
@@ -50,10 +53,11 @@ export function QuestionPane({ state, locales, runner, connected }: PaneProps): 
   )
 }
 
-function LobbyInfo({ state }: { state: HostState }): JSX.Element {
+function LobbyInfo({ state, runner, connected }: Omit<PaneProps, 'locales'>): JSX.Element {
   const { t } = useTranslation('host')
   const pin = state.game.pin
   const off = !state.display_connected
+  const closed = state.game.join_closed
   return (
     <section aria-label={t('state.lobby')} className="flex flex-col gap-1">
       {pin !== undefined && (
@@ -65,10 +69,33 @@ function LobbyInfo({ state }: { state: HostState }): JSX.Element {
           </span>
         </>
       )}
-      <p className={off ? 'font-semibold text-warn' : 'text-ink-muted'}>
-        {pin !== undefined ? t(off ? 'lobby.display_off' : 'lobby.display_on') : t(off ? 'lobby.display_off_teams' : 'lobby.display_on_teams')}
+      <p role="status" className={off || closed ? 'font-semibold text-warn' : 'text-ink-muted'}>
+        {closed ? t('lobby.join_closed') : pin !== undefined ? t(off ? 'lobby.display_off' : 'lobby.display_on') : t(off ? 'lobby.display_off_teams' : 'lobby.display_on_teams')}
       </p>
+      {pin !== undefined && <JoinToggle state={state} runner={runner} connected={connected} />}
     </section>
+  )
+}
+
+/** Açık girişte yeni grup katılımını kapatır/açar; katılmış gruplar etkilenmez (PC §3.6). */
+export function JoinToggle({ state, runner, connected }: Omit<PaneProps, 'locales'>): JSX.Element {
+  const { t } = useTranslation('host')
+  const qc = useQueryClient()
+  const closed = state.game.join_closed
+  return (
+    <button
+      type="button"
+      className={`${btnSecondary} mt-2 self-start`}
+      disabled={!connected || runner.pending !== null}
+      onClick={() => {
+        void runner.run('join-toggle', async () => {
+          await hostSetJoinClosed(!closed)
+          await qc.invalidateQueries({ queryKey: liveKeys.host() })
+        })
+      }}
+    >
+      {t(closed ? 'lobby.open_join' : 'lobby.close_join')}
+    </button>
   )
 }
 

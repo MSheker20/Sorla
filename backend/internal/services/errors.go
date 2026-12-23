@@ -116,6 +116,7 @@ var (
 	ErrTeamNameTaken       = newErr("team_name_taken")
 	ErrGameFull            = newErr("game_full")
 	ErrGameNotJoinable     = newErr("game_not_joinable")
+	ErrJoinClosed          = newErr("join_closed")
 	ErrNoOpenGame          = newErr("no_open_game")
 	ErrTeamNotInGame       = newErr("team_not_in_game")
 	// ErrNotRevealed iç kapı hatasıdır: doğru cevap reveal öncesi play/display'e verilmez.

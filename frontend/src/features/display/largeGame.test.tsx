@@ -94,6 +94,14 @@ describe('büyük oyun: final ve lobi', () => {
     expect(banner).not.toHaveTextContent('Grup 6')
   })
 
+  it('host katılımı kapatınca PIN, QR ve grup kodu anlatımı görünmez', () => {
+    const s = state({ status: 'lobby', teams: many(3) })
+    renderView({ ...s, join_closed: true })
+    expect(screen.getByRole('heading', { name: 'Katılım kapandı' })).toBeInTheDocument()
+    expect(screen.queryByTestId('qr-card')).toBeNull()
+    expect(screen.queryByText('Kartındaki kod')).toBeNull()
+  })
+
   it('açık giriş lobisi: 20 üstünde pul ızgarası ve son katılan 6 grup', () => {
     const s = state({ status: 'lobby', teams: many(73, () => ({ connected: true })) })
     renderView({ ...s, join: { pin: '482913', url: 'http://localhost/play#p=482913' } })

@@ -292,7 +292,10 @@
     "display_off": "Yansıtma ekranı bağlı değil, gruplar QR'ı göremiyor.",
     "display_on": "PIN ve QR ekranda görünüyor.",
     "display_off_teams": "Yansıtma ekranı bağlı değil.",
-    "display_on_teams": "Yansıtma ekranı hazır. Gruplar kartlarıyla katılır."
+    "display_on_teams": "Yansıtma ekranı hazır. Gruplar kartlarıyla katılır.",
+    "join_closed": "Katılım kapalı, yeni grup giremez.",
+    "close_join": "Katılımı kapat",
+    "open_join": "Katılımı aç"
   },
   "tabs": {
     "label": "Bölümler",
@@ -318,7 +321,8 @@
     "stage_teams": "Etap grupları…",
     "withdraw": "Grubu etaptan çek…",
     "remove_team": "Grubu oyundan çıkar…",
-    "devices": "Grup cihazları…"
+    "devices": "Grup cihazları…",
+    "remove_teams": "Grupları çıkar…"
   },
   "stage_teams": {
     "title": "Etap grupları",
@@ -341,6 +345,17 @@
   },
   "remove_team": {
     "title": "Grubu oyundan çıkar"
+  },
+  "remove_teams": {
+    "title": "Grupları çıkar",
+    "body": "Seçilen gruplar oyundan çıkar.",
+    "body_live": "Seçilen gruplar oyundan çıkar. Puanları silinmez ama sıralamaya girmezler. Geri alınamaz.",
+    "join_open": "Katılım açık: çıkarılan gruplar PIN ile yeniden girebilir.",
+    "all": "Tümünü seç",
+    "submit_one": "{{count}} grubu çıkar",
+    "submit_other": "{{count}} grubu çıkar",
+    "confirm_one": "{{count}} grup çıkarılsın mı?",
+    "confirm_other": "{{count}} grup çıkarılsın mı?"
   },
   "video": {
     "play": "Videoyu oynat",

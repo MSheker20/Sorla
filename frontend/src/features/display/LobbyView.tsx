@@ -37,7 +37,8 @@ export function LobbyView({ state, empty, stage = null }: LobbyViewProps): JSX.E
   // altında adlar: açık girişte son katılanlar (numara = katılım sırası), hazır gruplarda henüz bağlanmayanlar.
   const dense = teams.length > 8
   const grid = teams.length > LOBBY_LIST_MAX
-  const waitingMode = pin === null
+  const closed = state.join_closed === true
+  const waitingMode = pin === null && !closed
   const named = !grid
     ? []
     : waitingMode
@@ -50,10 +51,11 @@ export function LobbyView({ state, empty, stage = null }: LobbyViewProps): JSX.E
       <div className="flex min-w-0 flex-1 flex-col justify-center-safe gap-8">
         {multiStage && !empty && <StageIntro stage={stage} teamCount={teams.length} />}
         <h1 id="lobby-title" className="text-d-title leading-none font-title font-extrabold [font-stretch:118%]">
-          {empty ? t('lobby.empty_title') : t('lobby.title')}
+          {empty ? t('lobby.empty_title') : closed ? t('lobby.closed_title') : t('lobby.title')}
         </h1>
         {empty && <p className="text-d-meta text-ink-muted">{t('lobby.empty_hint')}</p>}
-        {!empty && (
+        {!empty && closed && <p className="text-d-meta text-ink-muted">{t('lobby.closed_hint')}</p>}
+        {!empty && !closed && (
           <>
             {pin !== null && <p className="font-mono text-d-meta font-semibold">{address}</p>}
             {/* Satır kırılmaz: QR katılım bilgisinin yanında kalır, etap başlığıyla sol sütun 67.5 rem yüksekliğe sığar (BACKLOG P2 2026-12-06). */}

@@ -355,6 +355,20 @@ func TestSSEOpenModeFlowNoLeak(t *testing.T) {
 		assert.NotEqual(t, goneTeam, tm.(obj)["id"], "çıkarılan grup listede kalmamalı")
 	}
 
+	// Host katılımı kapatır: display PIN ve QR adresini almaz, yeni grup giremez; açınca geri gelir.
+	displayState := func() obj { return data(t, e.call(http.MethodGet, "/display/state", disp, nil), http.StatusOK) }
+	errCode(t, e.call(http.MethodPut, "/host/game/join", host, obj{}), http.StatusBadRequest, "validation_failed")
+	errCode(t, e.call(http.MethodPut, "/host/game/join", p1, obj{"closed": true}), http.StatusForbidden, "forbidden")
+	data(t, e.call(http.MethodPut, "/host/game/join", host, obj{"closed": true}), http.StatusOK)
+	errCode(t, e.call(http.MethodPost, "/play/pin", "", obj{"pin": pin}), http.StatusConflict, "join_closed")
+	assert.Equal(t, true, displayState()["join_closed"])
+	assert.NotContains(t, displayState(), "join")
+	assert.Equal(t, true, data(t, e.call(http.MethodGet, "/host/game/state", host, nil), http.StatusOK)["game"].(obj)["join_closed"])
+	data(t, e.call(http.MethodPut, "/host/game/join", host, obj{"closed": false}), http.StatusOK)
+	assert.Contains(t, displayState(), "join")
+	_, extra := joinOpen("Fazladan")
+	assert.EqualValues(t, 1, data(t, e.call(http.MethodPost, "/host/game/teams/remove", host, obj{"team_ids": []string{extra}}), http.StatusOK)["removed"])
+
 	st := g.act("show_question", nil)
 	catchUp(st)
 	st = g.act("start_timer", nil)

@@ -125,7 +125,7 @@ func (r *Repo) ListTeamsByIDs(ids []uuid.UUID) ([]models.GameTeam, error) {
 		return nil, nil
 	}
 	var out []models.GameTeam
-	if err := r.db.Where("id IN ?", ids).Limit(200).Find(&out).Error; err != nil {
+	if err := r.db.Where("id IN ?", ids).Find(&out).Error; err != nil {
 		return nil, fmt.Errorf("list teams: %w", err)
 	}
 	return out, nil

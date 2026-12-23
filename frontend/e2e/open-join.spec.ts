@@ -56,7 +56,7 @@ test('açık giriş: ekranı aç, PIN ile katılım, ad çakışması, grup çı
     const gamma = host.getByRole('listitem').filter({ hasText: 'Gamma Team' })
     await expect(gamma).toBeVisible()
     await gamma.getByRole('button', { name: 'Gamma Team' }).click()
-    await host.getByRole('button', { name: 'Remove team' }).click()
+    await host.getByRole('button', { name: 'Remove team', exact: true }).click()
     await host.getByRole('button', { name: 'Yes, remove' }).click()
     await expect(host.getByRole('listitem').filter({ hasText: 'Gamma Team' })).toHaveCount(0)
     await expect(display.getByText('2 / 2 teams connected')).toBeVisible()

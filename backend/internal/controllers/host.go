@@ -44,7 +44,9 @@ func registerHost(api *gin.RouterGroup, reg *registrar, d Deps, st *stateBuilder
 	reg.add(auth, http.MethodGet, "/game/state", AuthHost, state, h.state)
 	reg.add(auth, http.MethodPost, "/game/sessions", AuthHost, act, h.createSession)
 
+	reg.add(auth, http.MethodPut, "/game/join", AuthHost, act, h.setJoin)
 	reg.add(auth, http.MethodPost, "/game/teams", AuthHost, act, h.addTeam)
+	reg.add(auth, http.MethodPost, "/game/teams/remove", AuthHost, act, h.removeTeams)
 	reg.add(auth, http.MethodDelete, "/game/teams/:teamId", AuthHost, act, h.removeTeam)
 	reg.add(auth, http.MethodGet, "/game/teams/:teamId/devices", AuthHost, state, h.listDevices)
 	reg.add(auth, http.MethodDelete, "/game/teams/:teamId/devices/:deviceId", AuthHost, act, h.revokeDevice)
@@ -686,6 +688,41 @@ func (h *hostController) removeTeam(c *gin.Context) {
 		return
 	}
 	Respond(c, http.StatusOK, gin.H{"deleted": deleted})
+}
+
+// removeTeams POST /host/game/teams/remove {team_ids}: açık girişte toplu çıkarma.
+func (h *hostController) removeTeams(c *gin.Context) {
+	var body struct {
+		TeamIDs []uuid.UUID `json:"team_ids"`
+	}
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	n, err := h.d.Studio.RemoveGameTeams(c.Request.Context(), middleware.HostFrom(c).GameID, body.TeamIDs)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{"removed": n})
+}
+
+// setJoin PUT /host/game/join {closed}: açık girişte yeni grup katılımını kapatır ya da açar.
+func (h *hostController) setJoin(c *gin.Context) {
+	var body struct {
+		Closed *bool `json:"closed"`
+	}
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	if body.Closed == nil {
+		invalid(c)
+		return
+	}
+	if err := h.d.Access.SetJoinClosed(c.Request.Context(), middleware.HostFrom(c).GameID, *body.Closed); err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{"closed": *body.Closed})
 }
 
 type deviceDTO struct {

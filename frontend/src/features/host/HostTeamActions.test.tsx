@@ -35,6 +35,8 @@ vi.mock('./hostApi', async (importOriginal) => {
     withdrawStageTeam: vi.fn(),
     getTeamDevices: vi.fn(),
     revokeTeamDevice: vi.fn(),
+    hostRemoveTeams: vi.fn(),
+    hostSetJoinClosed: vi.fn(),
   }
 })
 vi.mock('@/lib/sse', () => ({
@@ -241,6 +243,45 @@ describe('grup çekme', () => {
     await user.type(within(dialog).getByLabelText(/Neden/), ' çok geç geldi ')
     await user.click(submit)
     expect(hostApi.withdrawStageTeam).toHaveBeenCalledWith('stage-1', 'g2', 'çok geç geldi')
+  })
+})
+
+describe('açık girişte katılım ve toplu çıkarma', () => {
+  function openGame(joinClosed: boolean): HostState {
+    const state = makeState('lobby')
+    return { ...state, game: { ...state.game, join_mode: 'open', pin: '482913', join_closed: joinClosed } }
+  }
+
+  it('lobide katılımı kapatır; kapalıyken durum yazar ve açma düğmesi çıkar', async () => {
+    const user = userEvent.setup()
+    hostApi.hostSetJoinClosed.mockResolvedValue({ closed: true })
+    signIn(openGame(false))
+    renderHost()
+    const close = await screen.findByRole('button', { name: 'Katılımı kapat' })
+    api.getHostState.mockResolvedValue(openGame(true))
+    await user.click(close)
+    expect(hostApi.hostSetJoinClosed).toHaveBeenCalledWith(true)
+    expect(await screen.findByRole('button', { name: 'Katılımı aç' })).toBeInTheDocument()
+    expect(screen.getByText('Katılım kapalı, yeni grup giremez.')).toBeInTheDocument()
+  })
+
+  it('tümünü seçip onayla çıkarır; onaysız istek atılmaz', async () => {
+    const user = userEvent.setup()
+    hostApi.hostRemoveTeams.mockResolvedValue({ removed: 2 })
+    const state = openGame(false)
+    signIn(state)
+    renderHost()
+    await user.click(await screen.findByRole('button', { name: 'Grupları çıkar…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Grupları çıkar' })
+    expect(within(dialog).getByRole('button', { name: '0 grubu çıkar' })).toBeDisabled()
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Tümünü seç' }))
+    await user.click(within(dialog).getByRole('button', { name: '2 grubu çıkar' }))
+    expect(hostApi.hostRemoveTeams).not.toHaveBeenCalled()
+    await user.click(within(dialog).getByRole('button', { name: 'Evet, çıkar' }))
+    expect(hostApi.hostRemoveTeams).toHaveBeenCalledWith(state.teams.map((tm) => tm.id))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
   })
 })
 

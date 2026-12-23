@@ -48,7 +48,7 @@ export function makeQuestion(over: Partial<HostQuestion> = {}): HostQuestion {
 export function makeState(status: string, over: Partial<HostState> = {}): HostState {
   return {
     server_now: '2026-12-01T10:00:00.000Z',
-    game: { id: GAME_ID, join_mode: 'teams', status: 'open' },
+    game: { id: GAME_ID, join_mode: 'teams', status: 'open', join_closed: false },
     host_devices: [{ id: 'hs-self', label: 'Bilgisayar', origin: 'admin', connected: true, is_self: true }],
     display_connected: true,
     session: {

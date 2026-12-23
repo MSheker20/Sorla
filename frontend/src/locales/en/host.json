@@ -292,7 +292,10 @@
     "display_off": "No display is connected, teams cannot see the QR.",
     "display_on": "The PIN and QR are on the display.",
     "display_off_teams": "No display is connected.",
-    "display_on_teams": "The display is ready. Teams join with their cards."
+    "display_on_teams": "The display is ready. Teams join with their cards.",
+    "join_closed": "Joining is closed, no new teams can enter.",
+    "close_join": "Close joining",
+    "open_join": "Open joining"
   },
   "tabs": {
     "label": "Sections",
@@ -318,7 +321,8 @@
     "stage_teams": "Stage teams…",
     "withdraw": "Withdraw team from stage…",
     "remove_team": "Remove team from game…",
-    "devices": "Team devices…"
+    "devices": "Team devices…",
+    "remove_teams": "Remove teams…"
   },
   "stage_teams": {
     "title": "Stage teams",
@@ -341,6 +345,17 @@
   },
   "remove_team": {
     "title": "Remove team from game"
+  },
+  "remove_teams": {
+    "title": "Remove teams",
+    "body": "The selected teams leave the game.",
+    "body_live": "The selected teams leave the game. Their points are kept but they are not ranked. This cannot be undone.",
+    "join_open": "Joining is open: removed teams can come back with the PIN.",
+    "all": "Select all",
+    "submit_one": "Remove {{count}} team",
+    "submit_other": "Remove {{count}} teams",
+    "confirm_one": "Remove {{count}} team?",
+    "confirm_other": "Remove {{count}} teams?"
   },
   "video": {
     "play": "Play video",

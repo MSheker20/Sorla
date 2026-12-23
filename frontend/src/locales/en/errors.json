@@ -128,6 +128,7 @@
   "team_name_taken": "That team name is taken.",
   "game_full": "The game is full.",
   "game_not_joinable": "This game cannot be joined right now.",
+  "join_closed": "Joining is closed. Ask the host to open it.",
   "no_open_game": "There is no open game.",
   "team_not_in_game": "The team is not in this game.",
   "invalid_ticket": "The link is invalid or has expired.",

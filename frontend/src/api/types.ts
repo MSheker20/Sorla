@@ -329,6 +329,8 @@ export interface DisplayState {
   server_now: Timestamp
   session: DisplaySession | null
   join?: DisplayJoin
+  /** Açık girişte host yeni katılımı kapattı; `join` (PIN ve QR) o sırada gelmez. */
+  join_closed?: boolean
   stage?: DisplayStage
   question?: DisplayQuestion
   /** Yalnız slide_shown: ekrandaki ara slayt. */
@@ -522,6 +524,8 @@ export interface HostGame {
   status: GameStatus
   pin?: string
   join_url?: string
+  /** Host yeni grup katılımını kapattı (yalnız açık giriş). */
+  join_closed: boolean
 }
 
 /** Oyunun geçerli host cihazlarından biri (`is_self`: bu cihaz). */

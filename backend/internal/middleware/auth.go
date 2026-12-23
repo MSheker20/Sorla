@@ -308,6 +308,7 @@ var statusByCode = map[string]int{
 	"team_name_taken":            http.StatusConflict,
 	"game_full":                  http.StatusConflict,
 	"game_not_joinable":          http.StatusConflict,
+	"join_closed":                http.StatusConflict,
 	"no_open_game":               http.StatusConflict,
 	"team_not_in_game":           http.StatusConflict,
 }

@@ -93,6 +93,16 @@ export function hostRemoveTeam(teamId: string): Promise<{ deleted: boolean }> {
   return apiRequest<{ deleted: boolean }>(`/host/game/teams/${enc(teamId)}`, { method: 'DELETE', auth: 'host' })
 }
 
+/** Açık girişte seçilen grupları tek seferde çıkarır. */
+export function hostRemoveTeams(teamIds: readonly string[]): Promise<{ removed: number }> {
+  return apiRequest<{ removed: number }>('/host/game/teams/remove', { method: 'POST', auth: 'host', body: { team_ids: teamIds } })
+}
+
+/** Açık girişte yeni grup katılımını kapatır ya da açar. */
+export function hostSetJoinClosed(closed: boolean): Promise<{ closed: boolean }> {
+  return apiRequest<{ closed: boolean }>('/host/game/join', { method: 'PUT', auth: 'host', body: { closed } })
+}
+
 export function getStageTeams(stageId: string, signal?: AbortSignal): Promise<StageTeam[]> {
   return apiRequest<StageTeam[]>(`/host/game/stages/${enc(stageId)}/teams`, signal ? { auth: 'host', signal } : { auth: 'host' })
 }

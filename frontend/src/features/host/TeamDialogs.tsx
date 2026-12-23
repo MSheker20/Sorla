@@ -9,7 +9,7 @@ import { Dialog } from '@/components/Dialog'
 
 import { ConfirmRemove } from './Controllers'
 import { errorText } from '@/lib/errorText'
-import { getHostGame, getStageTeams, getTeamDevices, hostKeys, hostRemoveTeam, putStageTeams, revokeTeamDevice, withdrawStageTeam } from './hostApi'
+import { getHostGame, getStageTeams, getTeamDevices, hostKeys, hostRemoveTeam, hostRemoveTeams, putStageTeams, revokeTeamDevice, withdrawStageTeam } from './hostApi'
 import { MAX_STAGE_TEAMS, nextStageTeamIds, pickText, resolveTitle, stageEditMode } from './hostLogic'
 import { btnDanger, btnPrimary, btnSecondary, inputCls } from './ui'
 
@@ -289,6 +289,77 @@ export function DevicesDialog({ state, locales, onClose }: DialogProps): JSX.Ele
       <button type="button" className={`${btnSecondary} self-end`} onClick={onClose}>
         {t('pair.close')}
       </button>
+    </Dialog>
+  )
+}
+
+/** Açık girişte birden çok grubu tek onayla çıkarır (PC §3.6). */
+export function RemoveTeamsDialog({ state, locales, onClose }: DialogProps): JSX.Element {
+  const { t } = useTranslation('host')
+  const qc = useQueryClient()
+  const teams = state.teams.filter((tm) => tm.status !== 'withdrawn')
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
+  // Pencere açıkken ayrılan grup seçimde kalmaz; sonradan katılan kendiliğinden seçilmez.
+  const ids = teams.filter((tm) => picked.has(tm.id)).map((tm) => tm.id)
+  const remove = useMutation({
+    mutationFn: () => hostRemoveTeams(ids),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: liveKeys.host() })
+      onClose()
+    },
+  })
+  const row = 'flex min-h-11 items-center gap-3 rounded-1 px-2 hover:bg-paper-2'
+  return (
+    <Dialog title={t('remove_teams.title')} onClose={onClose} className="max-w-md">
+      <p className="text-sm text-ink-muted">{t(state.session?.status === 'lobby' ? 'remove_teams.body' : 'remove_teams.body_live')}</p>
+      {!state.game.join_closed && <p className="text-sm font-semibold text-warn">{t('remove_teams.join_open')}</p>}
+      <fieldset className="flex flex-col gap-1" disabled={remove.isPending}>
+        <legend className="text-sm font-semibold">{t('teams.label')}</legend>
+        <label className={`${row} font-semibold`}>
+          <input
+            type="checkbox"
+            className="size-5 accent-accent"
+            checked={teams.length > 0 && ids.length === teams.length}
+            onChange={(e) => {
+              setPicked(new Set(e.target.checked ? teams.map((tm) => tm.id) : []))
+            }}
+          />
+          {t('remove_teams.all')}
+        </label>
+        <div className="max-h-[45vh] overflow-y-auto">
+          {teams.map((tm) => (
+            <label key={tm.id} className={row}>
+              <input
+                type="checkbox"
+                className="size-5 accent-accent"
+                checked={picked.has(tm.id)}
+                onChange={(e) => {
+                  const next = new Set(picked)
+                  if (e.target.checked) next.add(tm.id)
+                  else next.delete(tm.id)
+                  setPicked(next)
+                }}
+              />
+              <span className="min-w-0 flex-1 truncate">{pickText(tm.name, locales)}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <ErrorLine error={remove.error} />
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" className={btnSecondary} onClick={onClose}>
+          {t('pair.close')}
+        </button>
+        <ConfirmRemove
+          label={t('remove_teams.submit', { count: ids.length })}
+          confirmLabel={t('teams.remove_yes')}
+          message={t('remove_teams.confirm', { count: ids.length })}
+          disabled={ids.length === 0 || remove.isPending}
+          onConfirm={() => {
+            remove.mutate()
+          }}
+        />
+      </div>
     </Dialog>
   )
 }

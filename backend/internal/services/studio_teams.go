@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
@@ -611,51 +612,12 @@ func (s *Studio) RemoveGameTeam(ctx context.Context, gameID, teamID uuid.UUID, r
 	}
 	deleted := false
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
-		deleted = false
 		if _, err := r.LockGame(gameID); err != nil {
 			return mapRepoErr(err)
 		}
-		if _, err := teamInGame(r, gameID, teamID); err != nil {
-			return err
-		}
-		ok, err := deleteTeamIfNoHistory(r, teamID)
-		if err != nil || ok {
-			deleted = ok
-			return err
-		}
-		now := s.clock.Now()
-		if err := r.RevokeTeamDevices(teamID, now); err != nil {
-			return err
-		}
-		rows, err := r.ListTeamStageTeams(teamID)
-		if err != nil {
-			return err
-		}
-		stageIDs := make([]uuid.UUID, len(rows))
-		for i, row := range rows {
-			stageIDs[i] = row.StageID
-		}
-		if err := r.LockStages(stageIDs); err != nil {
-			return err
-		}
-		by := models.ActorHost
-		for _, row := range rows {
-			if row.Status != models.StageTeamActive {
-				continue
-			}
-			st, err := r.FindStage(row.StageID)
-			if err != nil {
-				return err
-			}
-			if st.Status == models.StageCompleted {
-				continue
-			}
-			if err := r.UpdateStageTeam(row.ID, map[string]any{"status": models.StageTeamWithdrawn, "withdrawn_at": now,
-				"withdraw_reason": optional(reason), "withdrawn_by": by, "updated_at": now}); err != nil {
-				return fmt.Errorf("withdraw stage team: %w", err)
-			}
-		}
-		return nil
+		var err error
+		deleted, err = removeGameTeam(r, gameID, teamID, reason, s.clock.Now())
+		return err
 	})
 	if err != nil {
 		return false, err
@@ -663,6 +625,85 @@ func (s *Studio) RemoveGameTeam(ctx context.Context, gameID, teamID uuid.UUID, r
 	s.revoker.RevokeTeam(teamID)
 	s.revoker.ContentChanged(gameID)
 	return deleted, nil
+}
+
+// RemoveGameTeams açık girişte seçilen grupları tek işlemde çıkarır (POST /host/game/teams/remove);
+// bu arada silinmiş gruplar atlanır. Çıkarılan grup sayısını döner.
+func (s *Studio) RemoveGameTeams(ctx context.Context, gameID uuid.UUID, teamIDs []uuid.UUID) (int, error) {
+	if len(teamIDs) == 0 || len(teamIDs) > maxOpenStageRows {
+		return 0, ErrValidation
+	}
+	var removed []uuid.UUID
+	err := s.store.InTx(ctx, func(r *repository.Repo) error {
+		removed = nil
+		g, err := r.LockGame(gameID)
+		if err != nil {
+			return mapRepoErr(err)
+		}
+		if g.JoinMode != models.JoinOpen {
+			return ErrValidation
+		}
+		now := s.clock.Now()
+		for _, id := range teamIDs {
+			if _, err := removeGameTeam(r, gameID, id, "", now); errors.Is(err, ErrNotFound) {
+				continue
+			} else if err != nil {
+				return err
+			}
+			removed = append(removed, id)
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	for _, id := range removed {
+		s.revoker.RevokeTeam(id)
+	}
+	s.revoker.ContentChanged(gameID)
+	return len(removed), nil
+}
+
+// removeGameTeam tek grubu çıkarır; çağıran oyun satırını kilitlemiştir. true ise grup silinmiştir.
+func removeGameTeam(r *repository.Repo, gameID, teamID uuid.UUID, reason string, now time.Time) (bool, error) {
+	if _, err := teamInGame(r, gameID, teamID); err != nil {
+		return false, err
+	}
+	deleted, err := deleteTeamIfNoHistory(r, teamID)
+	if err != nil || deleted {
+		return deleted, err
+	}
+	if err := r.RevokeTeamDevices(teamID, now); err != nil {
+		return false, err
+	}
+	rows, err := r.ListTeamStageTeams(teamID)
+	if err != nil {
+		return false, err
+	}
+	stageIDs := make([]uuid.UUID, len(rows))
+	for i, row := range rows {
+		stageIDs[i] = row.StageID
+	}
+	if err := r.LockStages(stageIDs); err != nil {
+		return false, err
+	}
+	for _, row := range rows {
+		if row.Status != models.StageTeamActive {
+			continue
+		}
+		st, err := r.FindStage(row.StageID)
+		if err != nil {
+			return false, err
+		}
+		if st.Status == models.StageCompleted {
+			continue
+		}
+		if err := r.UpdateStageTeam(row.ID, map[string]any{"status": models.StageTeamWithdrawn, "withdrawn_at": now,
+			"withdraw_reason": optional(reason), "withdrawn_by": models.ActorHost, "updated_at": now}); err != nil {
+			return false, fmt.Errorf("withdraw stage team: %w", err)
+		}
+	}
+	return false, nil
 }
 
 // ListStageTeams oyunun etabının grup kayıtlarını gruplarıyla döner; etap başka oyundaysa ErrNotFound.
