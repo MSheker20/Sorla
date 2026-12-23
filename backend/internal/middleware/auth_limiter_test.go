@@ -168,7 +168,7 @@ func TestMapError(t *testing.T) {
 		services.ErrNoOpenSession, services.ErrGameOpen, services.ErrGameFinished, services.ErrQuizNotReady,
 		services.ErrStagesNotAllowed, services.ErrAdvanceWithoutNext, services.ErrTeamAlreadyInGame,
 		services.ErrInvalidTicket, services.ErrInvalidPIN, services.ErrTeamNameTaken, services.ErrGameFull,
-		services.ErrGameNotJoinable, services.ErrNoOpenGame, services.ErrTeamNotInGame, services.ErrNotRevealed,
+		services.ErrGameNotJoinable, services.ErrJoinClosed, services.ErrNoOpenGame, services.ErrTeamNotInGame, services.ErrNotRevealed,
 	} {
 		_, _, ok := MapError(e)
 		assert.True(t, ok, "eşlenmemiş kod: %s", e.Code)
@@ -241,4 +241,30 @@ func TestRateLimitMiddleware(t *testing.T) {
 func TestNoStore(t *testing.T) {
 	w := serve(NoStore(), "")
 	assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+}
+
+// Reserve denemeyi önceden sayar, Refund geri alır; kayıt pencere bitmeden süpürülmez.
+func TestLimiterReserveRefundAndSweep(t *testing.T) {
+	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	l := NewLimiter(func() time.Time { return now })
+	reserve := func() bool {
+		_, ok := l.Reserve("k", 15*time.Minute, 2, 15*time.Minute)
+		return ok
+	}
+	require.True(t, reserve())
+	require.True(t, reserve())
+	wait, ok := l.Reserve("k", 15*time.Minute, 2, 15*time.Minute)
+	require.False(t, ok)
+	assert.Equal(t, 15*time.Minute, wait)
+	l.Refund("k") // ikinci deneme başarısızlık değilmiş: engel kalkar, ilki sayılı kalır
+
+	now = now.Add(12 * time.Minute) // bucketIdle'dan uzun, pencereden kısa
+	l.Allow("other", 1, 1)          // süpürmeyi tetikler
+	require.True(t, reserve())
+	require.False(t, reserve(), "ilk hata pencere içinde unutulmamalı")
+
+	now = now.Add(15 * time.Minute) // engel bitti: sayım baştan
+	require.True(t, reserve())
+	require.True(t, reserve())
+	require.False(t, reserve())
 }
