@@ -32,6 +32,9 @@ const (
 	importMaxRows = maxQuestionsPerQuiz
 	// importMaxCols başlıktaki sütun sayısı üst sınırıdır.
 	importMaxCols = 40
+	// importMaxRawRows okunurken saklanan dolu satır sınırıdır; yalnız "No" yazılı satırlar sonradan
+	// atıldığı için asıl sınırdan (importMaxRows) geniştir.
+	importMaxRawRows = 2000
 	// ImportMaxReportedErrors yanıta konan hata sayısı üst sınırıdır (toplam sayı ayrıca verilir).
 	importMaxReportedErrors = 100
 	importMaxOptions        = 6
@@ -112,6 +115,17 @@ type importSheet struct {
 	headerLine int
 	rows       []importRow
 	idx        map[string]int
+}
+
+// sizeCode saklanmak üzere olan satır (ya da başlık) sınırları aşıyorsa hata kodunu döner.
+func (sh *importSheet) sizeCode(cells []string) string {
+	switch {
+	case len(cells) > importMaxCols:
+		return CodeTooManyColumns
+	case len(sh.rows) >= importMaxRawRows:
+		return CodeTooManyRows
+	}
+	return ""
 }
 
 func (sh *importSheet) cell(row importRow, name string) string {
@@ -233,6 +247,10 @@ func (c *importCtx) readCSV(data []byte) []importSheet {
 		return nil
 	}
 	sh := importSheet{loc: c.comp.DefaultLocale, header: header, headerLine: 1}
+	if code := sh.sizeCode(header); code != "" {
+		c.add(1, "", code)
+		return nil
+	}
 	for {
 		rec, err := cr.Read()
 		if errors.Is(err, io.EOF) {
@@ -244,6 +262,10 @@ func (c *importCtx) readCSV(data []byte) []importSheet {
 		}
 		line, _ := cr.FieldPos(0)
 		if !blankRecord(rec) {
+			if code := sh.sizeCode(rec); code != "" {
+				c.add(line, "", code)
+				return nil
+			}
 			sh.rows = append(sh.rows, importRow{line: line, cells: rec})
 		}
 	}
@@ -251,10 +273,6 @@ func (c *importCtx) readCSV(data []byte) []importSheet {
 
 // index başlıkları iç sütun adlarına bağlar ve boş satırları atar.
 func (c *importCtx) index(sh *importSheet, main bool) {
-	if len(sh.header) > importMaxCols {
-		c.addAt(sh.name, sh.headerLine, "", CodeTooManyColumns)
-		return
-	}
 	sh.idx = map[string]int{}
 	for i, h := range sh.header {
 		if sh.name != "" && strings.TrimSpace(h) == "" && !slices.ContainsFunc(sh.rows, func(r importRow) bool {

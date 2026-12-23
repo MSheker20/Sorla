@@ -294,3 +294,35 @@ func TestProcessorCapacity(t *testing.T) {
 		t.Fatalf("Capacity(0) = %d, want 1 (alt sınır)", got)
 	}
 }
+
+// TestDecodeMemoryBudget: piksel sınırındaki görsel, renk derinliği ya da kademeli kodlama yüzünden
+// bellek tavanını aşacaksa çözülmeden reddedilir; sıradan 16 MP görsel geçer.
+func TestDecodeMemoryBudget(t *testing.T) {
+	sof := func(marker, luma byte) []byte {
+		return []byte{0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 2, 0xff, 0xff, marker, 0, 17, 8, 0, 1, 0, 1, 3, 1, luma, 0, 2, 0x11, 0, 3, 0x11, 0}
+	}
+	pngInterlace := func(v byte) []byte { return append(make([]byte, 28), v) }
+	cases := []struct {
+		name  string
+		f     Format
+		model color.Model
+		data  []byte
+		mp    int
+		ok    bool
+	}{
+		{"png 8 bit", fmtPNG, color.NRGBAModel, pngInterlace(0), 16, true},
+		{"png 16 bit", fmtPNG, color.NRGBA64Model, pngInterlace(0), 16, true},
+		{"png 16 bit geçişli", fmtPNG, color.NRGBA64Model, pngInterlace(1), 16, false},
+		{"jpeg", fmtJPEG, color.YCbCrModel, sof(0xc0, 0x11), 16, true},
+		{"kademeli 4:2:0 telefon", fmtJPEG, color.YCbCrModel, sof(0xc2, 0x22), 12, true},
+		{"kademeli 4:4:4", fmtJPEG, color.YCbCrModel, sof(0xc2, 0x11), 16, false},
+		{"kademeli 4:4:4 küçük", fmtJPEG, color.YCbCrModel, sof(0xc2, 0x11), 8, true},
+		{"başlıksız", fmtJPEG, color.YCbCrModel, []byte{0xff, 0xd8}, 16, false},
+	}
+	for _, tc := range cases {
+		got := decodeMemory(tc.f, image.Config{ColorModel: tc.model, Width: 1000 * tc.mp, Height: 1000}, tc.data)
+		if (got <= maxDecodeMemory) != tc.ok {
+			t.Errorf("%s: %d bayt, kabul=%v bekleniyordu", tc.name, got, tc.ok)
+		}
+	}
+}

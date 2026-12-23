@@ -43,7 +43,7 @@ const (
 	// maxMissingLogged DB'de olup diskte olmayan kayıtlardan en çok kaçının kimliğinin loglanacağı.
 	maxMissingLogged = 20
 	// DefaultMediaDecodeSlots aynı anda çözülebilen görsel sayısının güvenli varsayılanıdır (PC §9.6):
-	// 16 MP bir görsel çözülmüşken yaklaşık 64 MiB tutar; tek yuva bellek tavanını öngörülebilir kılar.
+	// bir görsel çözülürken en çok 128 MB tutar (mediaproc); tek yuva bellek tavanını öngörülebilir kılar.
 	DefaultMediaDecodeSlots = 1
 )
 
@@ -62,6 +62,7 @@ type Media struct {
 	store   *repository.Store
 	storage *mediaproc.Storage
 	proc    *mediaproc.Processor
+	heavy   chan struct{}
 	clock   Clock
 }
 
@@ -77,7 +78,18 @@ func NewMedia(o MediaOptions) *Media {
 	if o.Clock == nil {
 		o.Clock = RealClock{}
 	}
-	return &Media{store: o.Store, storage: o.Storage, proc: o.Processor, clock: o.Clock}
+	return &Media{store: o.Store, storage: o.Storage, proc: o.Processor, heavy: make(chan struct{}, o.Processor.Capacity()), clock: o.Clock}
+}
+
+// AcquireSlot dosyayı belleğe alan işler (yükleme, geri yükleme, içe aktarma) için ortak yuva alır; sıra
+// gelene ya da istek iptal edilene dek bekler. Kapasite görsel çözme yuvası kadardır.
+func (m *Media) AcquireSlot(ctx context.Context) (release func(), err error) {
+	select {
+	case m.heavy <- struct{}{}:
+		return func() { <-m.heavy }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // Storage dosya deposunu döner (geliştirme sunumu için).

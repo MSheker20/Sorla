@@ -5,10 +5,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/services/questiontypes"
 	"github.com/MSheker20/Sorla/backend/pkg/mediaproc"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -171,6 +174,10 @@ func TestRestoreRejectsBadBackups(t *testing.T) {
 		return b
 	}
 	same := func(*backupManifest) {}
+	manyFiles := map[string][]byte{"quiz.json": manifest(same)}
+	for i := range backupMaxDirectory / 1000 {
+		manyFiles[fmt.Sprintf("%01000d", i)] = nil
+	}
 	cases := []struct {
 		name string
 		data []byte
@@ -187,6 +194,8 @@ func TestRestoreRejectsBadBackups(t *testing.T) {
 		})}), ErrBackupInvalid},
 		{"görsel değil", zipOf(t, map[string][]byte{"quiz.json": manifest(same), key: []byte("<script>")}), ErrUnsupportedMediaType},
 		{"şişen dosya", zipOf(t, map[string][]byte{"quiz.json": manifest(same), key: make([]byte, mediaproc.MaxUploadBytes+1)}), ErrBackupTooLarge},
+		{"çok parçalı json", zipOf(t, map[string][]byte{"quiz.json": []byte(`{"questions":[` + strings.Repeat("{},", backupMaxTokens/2) + `{}]}`)}), ErrBackupInvalid},
+		{"şişkin zip dizini", zipOf(t, manyFiles), ErrBackupInvalid},
 		{"ikinci görsel bozuk", zipOf(t, map[string][]byte{"quiz.json": manifest(func(m *backupManifest) {
 			m.Slides = []backupSlide{{Image: key2}}
 		}), key: pngBytes(t, 64, 64), key2: []byte("x")}), ErrUnsupportedMediaType},
@@ -202,4 +211,31 @@ func TestRestoreRejectsBadBackups(t *testing.T) {
 			require.Zero(t, assets)
 		})
 	}
+}
+
+// TestBackupTokenLimitFitsLargestQuiz: en dolu quiz'in yedeği sınıra takılmaz.
+func TestBackupTokenLimitFitsLargestQuiz(t *testing.T) {
+	text := models.LocalizedText{"tr": "a", "en": "b"}
+	n, mode, value := 1, "both", 1.0
+	video := &backupVideo{ID: "x", StartSec: &n, EndSec: &n, Autoplay: true}
+	m := backupManifest{Labels: map[string]string{}}
+	for i := range maxQuestionsPerQuiz {
+		q := backupQuestion{Text: text, Passage: text, Explanation: text, AnswerMode: &mode, CorrectValue: &value, Image: "i", Audio: "a",
+			Theme: "t", Video: video, ShuffleEntries: true, LiveTally: true}
+		for j := range importMaxOptions {
+			q.Options = append(q.Options, backupOption{Text: text, Audio: "a"})
+			m.Labels[fmt.Sprintf("o%d-%d", i, j)] = "x"
+		}
+		for j := range questiontypes.MaxEntries {
+			q.Entries = append(q.Entries, backupEntry{Text: text, Image: "i"})
+			m.Labels[fmt.Sprintf("e%d-%d", i, j)] = "x"
+		}
+		m.Questions = append(m.Questions, q)
+	}
+	for range maxSlidesPerQuiz {
+		m.Slides = append(m.Slides, backupSlide{Title: text, Image: "i", Video: video})
+	}
+	data, err := json.Marshal(m)
+	require.NoError(t, err)
+	require.True(t, withinTokenLimit(data))
 }

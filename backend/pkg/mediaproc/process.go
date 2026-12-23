@@ -7,9 +7,11 @@ import (
 	"encoding/hex"
 	"fmt"
 	"image"
+	"image/color"
 	"image/jpeg"
 	"image/png"
 	"io"
+	"runtime/debug"
 
 	"golang.org/x/image/webp"
 )
@@ -82,12 +84,20 @@ func (p *Processor) processImage(ctx context.Context, f Format, data []byte) (*R
 	if err := checkDimensions(cfg.Width, cfg.Height); err != nil {
 		return nil, err
 	}
+	need := decodeMemory(f, cfg, data)
+	if need > maxDecodeMemory {
+		return nil, ErrDimensions
+	}
 	select {
 	case p.sem <- struct{}{}:
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
 	defer func() { <-p.sem }()
+	if need > maxDecodeMemory/4 {
+		// Önceki görselin artığı dururken yenisi ayrılırsa ikisinin toplamı konteyner sınırını aşar.
+		debug.FreeOSMemory()
+	}
 
 	img, err := safeDecode(decode, data)
 	if err != nil {
@@ -139,6 +149,69 @@ func checkDimensions(w, h int) error {
 		return ErrDimensions
 	}
 	return nil
+}
+
+// maxDecodeMemory tek görselin çözülürken tutabileceği bellektir (API belleği 256 MiB). Aynı pikselde 16 bit
+// PNG ve kademeli JPEG, sıradan görselin iki ila yedi katını ister; piksel sınırı bunu görmez.
+const maxDecodeMemory = 128_000_000
+
+// decodeMemory standart kütüphane çözücüsünün ayıracağı belleği başlıktan hesaplar.
+func decodeMemory(f Format, cfg image.Config, data []byte) int64 {
+	perPixel := 4.0
+	switch f.Mime {
+	case fmtPNG.Mime:
+		if cfg.ColorModel == color.NRGBA64Model || cfg.ColorModel == color.RGBA64Model {
+			perPixel = 8
+		}
+		if len(data) > 28 && data[28] != 0 { // Adam7: geçişler ayrı görsellere açılır
+			perPixel *= 2
+		}
+	case fmtJPEG.Mime:
+		if cfg.ColorModel == color.CMYKModel || cfg.ColorModel == color.RGBAModel {
+			perPixel = 8 // renk dönüşümü ikinci bir görsel ayırır
+		} else {
+			perPixel = 3
+		}
+		progressive, samples := jpegFrame(data)
+		if progressive {
+			perPixel += 4 * samples // katsayılar örnek başına int32 olarak bellekte bekler
+		}
+	}
+	return int64(perPixel * float64(cfg.Width) * float64(cfg.Height))
+}
+
+// jpegFrame SOF başlığından kademeli olup olmadığını ve piksel başına örnek sayısını (4:2:0 = 1,5) okur.
+// İşaretçi taraması image/jpeg ile aynıdır; başlık bulunamazsa en kötü durum döner.
+func jpegFrame(data []byte) (progressive bool, samples float64) {
+	const worst = 4
+	for i := 2; i+4 <= len(data); {
+		marker := data[i+1]
+		switch {
+		case data[i] != 0xff || marker == 0xff:
+			i++
+			continue
+		case marker == 0 || marker >= 0xd0 && marker <= 0xd7:
+			i += 2
+			continue
+		}
+		seg := data[i+4:]
+		if marker >= 0xc0 && marker <= 0xc2 {
+			if len(seg) < 6 || len(seg) < 6+3*int(seg[5]) {
+				return true, worst
+			}
+			var sum, maxH, maxV int
+			for c := range int(seg[5]) {
+				h, v := int(seg[7+3*c]>>4), int(seg[7+3*c]&15)
+				sum, maxH, maxV = sum+h*v, max(maxH, h), max(maxV, v)
+			}
+			if sum == 0 {
+				return true, worst
+			}
+			return marker == 0xc2, float64(sum) / float64(maxH*maxV)
+		}
+		i += 2 + int(data[i+2])<<8 + int(data[i+3])
+	}
+	return true, worst
 }
 
 // safeDecode çözücü panik yaparsa (bozuk girdi) ErrCorrupt döner; istek yolunu düşürmez.

@@ -375,6 +375,70 @@ func TestImportMalformedFiles(t *testing.T) {
 	assert.Equal(t, "too_many_columns", errList(d)[0]["code"])
 }
 
+// TestImportLimitsApplyWhileReading: sınır aşan dosya bütünüyle belleğe alınmadan reddedilir;
+// şablonla gelen numaralı boş satırlar sorun değildir.
+func TestImportLimitsApplyWhileReading(t *testing.T) {
+	im := newImportSetup(t, nil)
+	code := func(content []byte) any {
+		t.Helper()
+		errs := errList(im.preview(content))
+		require.NotEmpty(t, errs)
+		return errs[0]["code"]
+	}
+	set := func(f *excelize.File, cell, value string) {
+		t.Helper()
+		require.NoError(t, f.SetCellValue("Sorular", cell, value))
+	}
+
+	assert.Equal(t, "too_many_rows", code(csvBytes(t, validRows(2001))))
+
+	wide := im.template("tr")
+	set(wide, "XFD2", "x")
+	assert.Equal(t, "too_many_columns", code(xlsxBytes(t, wide)))
+
+	// Çok sayıda geniş satır: her satır son hücresine kadar doldurulur.
+	padded := im.template("tr")
+	for row := 2; row <= 300; row++ {
+		set(padded, fmt.Sprintf("XFD%d", row), " ")
+	}
+	assert.Equal(t, "too_many_columns", code(xlsxBytes(t, padded)))
+
+	sheets := im.template("tr")
+	for i := range 60 {
+		_, err := sheets.NewSheet(fmt.Sprintf("S%d", i))
+		require.NoError(t, err)
+	}
+	assert.Equal(t, "invalid_xlsx", code(xlsxBytes(t, sheets)))
+
+	var bomb bytes.Buffer
+	zw := zip.NewWriter(&bomb)
+	w, err := zw.Create("xl/sharedStrings.xml")
+	require.NoError(t, err)
+	_, err = w.Write([]byte("<sst>" + strings.Repeat("<si/>", 400_000) + "</sst>"))
+	require.NoError(t, err)
+	require.NoError(t, zw.Close())
+	assert.Equal(t, "invalid_xlsx", code(bomb.Bytes()))
+
+	ok := im.template("tr")
+	header, err := ok.GetRows("Sorular")
+	require.NoError(t, err)
+	for j, h := range header[0] {
+		cell, err := excelize.CoordinatesToCellName(j+1, 2)
+		require.NoError(t, err)
+		switch {
+		case strings.HasPrefix(h, "Soru"):
+			set(ok, cell, "Soru?")
+		case strings.HasPrefix(h, "A"), strings.HasPrefix(h, "B"):
+			set(ok, cell, "şık")
+		case strings.HasPrefix(h, "Doğru"):
+			set(ok, cell, "A")
+		}
+	}
+	d := im.preview(xlsxBytes(t, ok))
+	assert.Empty(t, errList(d), "%v", header[0])
+	assert.EqualValues(t, 1, d["valid_count"])
+}
+
 func TestImportRequestLevelLimitsAndFileTypes(t *testing.T) {
 	im := newImportSetup(t, nil)
 	p := im.path + "?mode=preview"
@@ -630,5 +694,9 @@ func TestImportTeams(t *testing.T) {
 	}
 	errs := errList(data(t, s.upload(path+"/import?mode=preview", "g.csv", []byte(b40.String()), s.tok), http.StatusOK))
 	assert.Equal(t, "team_limit", errs[0]["code"])
+	errs = errList(data(t, s.upload(path+"/import?mode=preview", "g.csv", []byte("Grup\n"+strings.Repeat("A\n", 2001)), s.tok), http.StatusOK))
+	assert.Equal(t, "too_many_rows", errs[0]["code"])
+	errs = errList(data(t, s.upload(path+"/import?mode=preview", "g.csv", []byte(strings.Repeat("Grup,", 40)+"Grup\nA\n"), s.tok), http.StatusOK))
+	assert.Equal(t, "too_many_columns", errs[0]["code"])
 	assert.Len(t, listData(t, s.do(http.MethodGet, path, nil)), 2)
 }

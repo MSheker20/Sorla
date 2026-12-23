@@ -2,6 +2,7 @@ package services
 
 import (
 	"archive/zip"
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
@@ -35,6 +36,12 @@ const (
 	backupManifestMax = 8 << 20
 	// backupMaxFiles en çok 200 soru × 16 giriş görseli (şıklı soruda en çok 8 medya) + 100 slayt + kapak + quiz.json.
 	backupMaxFiles = 5000
+	// backupMaxDirectory zip dizininden okunacak bayt sınırıdır (5000 girdi ≈ 0,5 MiB): girdi sayısı ancak
+	// bütün dizin belleğe alındıktan sonra bilinir.
+	backupMaxDirectory = 2 << 20
+	// backupMaxTokens quiz.json'daki JSON parça sayısı sınırıdır; sınırdaki bir quiz 90 binin altında kalır.
+	// `{}` dizisi gibi küçük metin, Go yapılarına çevrilince yüz kat büyür.
+	backupMaxTokens = 150_000
 )
 
 var backupMediaPath = regexp.MustCompile(`^media/[0-9a-f]{32}\.[a-z0-9]{2,5}$`)
@@ -307,15 +314,22 @@ type RestoreResult struct {
 // RestoreBackup yedekten yeni bir quiz açar. Zip güvenilmez girdidir: yalnız quiz.json'un andığı ve
 // biçimi denetlenmiş yollar okunur, diske zip adıyla yazılmaz, her dosya normal yükleme denetiminden geçer.
 func (s *Studio) RestoreBackup(ctx context.Context, media *Media, owner uuid.UUID, src io.ReaderAt, size int64) (*RestoreResult, error) {
-	zr, err := zip.NewReader(src, size)
+	dir := &directoryReader{src: src, left: backupMaxDirectory}
+	zr, err := zip.NewReader(dir, size)
 	if err != nil || len(zr.File) > backupMaxFiles {
 		return nil, ErrBackupInvalid
 	}
+	dir.opened = true
 	files := make(map[string]*zip.File, len(zr.File))
 	for _, f := range zr.File {
 		files[f.Name] = f
 	}
+	release, err := media.AcquireSlot(ctx)
+	if err != nil {
+		return nil, err
+	}
 	m, err := readManifest(files["quiz.json"])
+	release()
 	if err != nil {
 		return nil, err
 	}
@@ -346,12 +360,8 @@ func (s *Studio) RestoreBackup(ctx context.Context, media *Media, owner uuid.UUI
 			res.MissingMedia++
 			continue
 		}
-		data, err := readZipFile(f, min(left, mediaproc.MaxUploadBytes))
-		if err != nil {
-			return nil, err
-		}
-		left -= int64(len(data))
-		id, isNew, err := restoreMedia(ctx, s.store.Repo(ctx), media, owner, data, kind, path, m.Labels[path])
+		id, isNew, n, err := restoreMedia(ctx, s.store.Repo(ctx), media, owner, f, min(left, mediaproc.MaxUploadBytes), kind, path, m.Labels[path])
+		left -= n
 		if isNew {
 			created = append(created, id)
 		}
@@ -400,6 +410,9 @@ func readManifest(f *zip.File) (*backupManifest, error) {
 	if err != nil {
 		return nil, ErrBackupInvalid
 	}
+	if !withinTokenLimit(data) {
+		return nil, ErrBackupInvalid
+	}
 	var m backupManifest
 	if err := json.Unmarshal(data, &m); err != nil || m.Format != backupFormat {
 		return nil, ErrBackupInvalid
@@ -416,6 +429,33 @@ func readManifest(f *zip.File) (*backupManifest, error) {
 		}
 	}
 	return &m, nil
+}
+
+// directoryReader zip dizini okunurken toplam baytı sınırlar; dizin açıldıktan sonra saydam geçer.
+type directoryReader struct {
+	src    io.ReaderAt
+	left   int64
+	opened bool
+}
+
+func (d *directoryReader) ReadAt(p []byte, off int64) (int, error) {
+	if !d.opened {
+		if d.left -= int64(len(p)); d.left < 0 {
+			return 0, ErrBackupInvalid
+		}
+	}
+	return d.src.ReadAt(p, off)
+}
+
+// withinTokenLimit bellekte yapı kurmadan JSON parçalarını sayar.
+func withinTokenLimit(data []byte) bool {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	for range backupMaxTokens {
+		if _, err := dec.Token(); err != nil {
+			return errors.Is(err, io.EOF)
+		}
+	}
+	return false
 }
 
 // readZipFile en çok limit bayt açar; başlıktaki boyuta güvenilmez (zip bombası).
@@ -435,21 +475,32 @@ func readZipFile(f *zip.File, limit int64) ([]byte, error) {
 	return data, nil
 }
 
-// restoreMedia hesapta aynı içerik varsa onu kullanır, yoksa normal yüklemeyle ekler.
-func restoreMedia(ctx context.Context, r *repository.Repo, media *Media, owner uuid.UUID, data []byte, kind, path, label string) (uuid.UUID, bool, error) {
+// restoreMedia hesapta aynı içerik varsa onu kullanır, yoksa normal yüklemeyle ekler; açılan bayt sayısını da
+// döner. Yuva dosya başına alınır: uzun bir geri yükleme diğer yüklemeleri baştan sona bekletmez.
+func restoreMedia(ctx context.Context, r *repository.Repo, media *Media, owner uuid.UUID, f *zip.File, limit int64, kind, path, label string) (uuid.UUID, bool, int64, error) {
+	release, err := media.AcquireSlot(ctx)
+	if err != nil {
+		return uuid.Nil, false, 0, err
+	}
+	defer release()
+	data, err := readZipFile(f, limit)
+	if err != nil {
+		return uuid.Nil, false, 0, err
+	}
+	n := int64(len(data))
 	sum := sha256.Sum256(data)
 	same, err := r.FindMediaBySHA(owner, kind, hex.EncodeToString(sum[:]))
 	if err == nil {
-		return same.ID, false, nil
+		return same.ID, false, n, nil
 	}
 	if !errors.Is(err, repository.ErrNotFound) {
-		return uuid.Nil, false, err
+		return uuid.Nil, false, n, err
 	}
 	item, err := media.Upload(ctx, UploadInput{Data: data, OriginalName: strings.TrimPrefix(path, "media/"), Label: label, Kind: kind, OwnerID: owner})
 	if err != nil {
-		return uuid.Nil, false, err
+		return uuid.Nil, false, n, err
 	}
-	return item.Asset.ID, true, nil
+	return item.Asset.ID, true, n, nil
 }
 
 // anyLocale build'i önce quiz'in diliyle, olmazsa diğer dille dener: quiz'in dilleri sonradan değişmişse

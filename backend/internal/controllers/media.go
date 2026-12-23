@@ -64,9 +64,29 @@ func toMediaView(it services.MediaItem) mediaView {
 		UsageCount: it.UsageCount, CreatedAt: a.CreatedAt.UTC()}
 }
 
+// uploadBodyTimeout yuva alındıktan sonra gövdenin okunma süresidir.
+const uploadBodyTimeout = 30 * time.Second
+
+// uploadSlot gövde belleğe okunmadan önce ortak yuvayı alır. Sırada geçen zaman sunucunun ReadTimeout'undan
+// yenmesin diye okuma süresi yeniden başlatılır. Yuva alınamazsa yanıtı yazar ve false döner.
+func uploadSlot(c *gin.Context, m *services.Media) (func(), bool) {
+	release, err := m.AcquireSlot(c.Request.Context())
+	if err != nil {
+		Fail(c, err)
+		return nil, false
+	}
+	_ = http.NewResponseController(c.Writer).SetReadDeadline(time.Now().Add(uploadBodyTimeout))
+	return release, true
+}
+
 // upload POST /media: multipart `file` (zorunlu), `kind` ve `label` (isteğe bağlı). Tür yalnızca bayt
 // imzasından belirlenir; dosya adı ve Content-Type yok sayılır.
 func (m *mediaController) upload(c *gin.Context) {
+	release, ok := uploadSlot(c, m.d.Media)
+	if !ok {
+		return
+	}
+	defer release()
 	in, ok := readUpload(c)
 	if !ok {
 		return

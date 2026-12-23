@@ -106,7 +106,7 @@ sorla.msheker.dev {
 | `UPLOAD_DIR` | api | Hayır | `/uploads` (üretim), `./uploads` (geliştirme) | Yükleme kök dizini (volume). Oluşturulamazsa API açılır ama medya uçları kapalıdır (404) ve hata loglanır. Geliştirmede (`APP_ENV≠production`) API `/uploads/...`'u nginx ile aynı başlıklarla kendisi de sunar (Vite proxy'si için) |
 | `PUBLIC_ORIGIN` | api | Üretimde evet | `https://sorla.msheker.dev` | Açık giriş (`/play#p=<PIN>`), telefon eşleştirme (`/host/pair#t=…`) ve display (`/display#t=…`) bağlantılarının kökü; boşsa geliştirmede tarayıcının `Origin` başlığından türetilir; **üretimde zorunlu** (yoksa API başlamaz) |
 | `TRUSTED_PROXIES` | api | Hayır (ama üretimde **boş bırakılmaz**) | `172.16.0.0/12` | Gin'in güvendiği proxy ağı; gerçek istemci IP'si (oran sınırı, PIN/katılım kilidi, log) için gerekir. **UYARI:** `APP_ENV=production` iken boşsa API reddetmez, başlangıçta belirgin `warn` loglar: tüm istemciler vekilin IP'siyle görünür ve IP başına sınırlar herkesi birlikte vurur (PC §9.5) |
-| `MEDIA_DECODE_CONCURRENCY` | api | Hayır | `1` | Aynı anda çözülen görsel sayısı (1–8; bellek koruması, PC §9.6) |
+| `MEDIA_DECODE_CONCURRENCY` | api | Hayır | `1` | Aynı anda çözülen görsel ve belleğe alınan yükleme/içe aktarma sayısı (1–8; PC §9.6). 256 MiB bellekte 1'de kalmalı |
 | `WEB_BIND` | compose | Hayır | `127.0.0.1:8080` | Host proxy kullanılırsa web'in bağlandığı adres |
 | `API_UPSTREAM` | web | Hayır | `api:8080` | nginx `upstream` sunucusu (`ana_makine:port`, şemasız; keepalive) |
 | `API_TAG`, `WEB_TAG` | compose | Evet | `<kısa-commit>` | Dağıtılan imaj etiketleri (`latest` kullanılmaz) |
@@ -123,7 +123,7 @@ Kaldırılan değişkenler (şartnamede karşılığı yok): `ALLOW_REGISTRATION
 Üretim dosyası: kökteki [`docker-compose.prod.yml`](../docker-compose.prod.yml). Sunucuda `/opt/sorla` altında, yanında `.env` (`ops/env.prod.example`'dan, `chmod 600`) ile çalışır. Dev `docker-compose.yml`'den ayrıdır: db portu açık değildir.
 - İmajlar GHCR'den gelir: `ghcr.io/msheker20/sorla-{api,web}:<commit-sha>`; etiket `.env`'deki `IMAGE_TAG`'dir ve `ops/deploy.sh` yazar.
 - `DATABASE_URL` compose içinde kurulur; bu yüzden `POSTGRES_PASSWORD` yalnız `[A-Za-z0-9]` olur (`openssl rand -hex 24`).
-- Bellek sınırları (2 GB'lık paylaşılan sunucu): db 320m, api 256m, web 64m. api `read_only` + `/tmp` tmpfs; api ve web `cap_drop: ALL`, `no-new-privileges`.
+- Bellek sınırları (2 GB'lık paylaşılan sunucu): db 320m, api 256m (`GOMEMLIMIT=200MiB`), web 64m. api `read_only` + `/tmp` tmpfs; api ve web `cap_drop: ALL`, `no-new-privileges`.
 - api'de konteyner healthcheck'i yoktur (distroless). `web` healthcheck'i `/health/ready`'yi çağırır; API şema kurulana dek 503 döner, bu yüzden `up --wait` başarısız migration'ı sağlıklı saymaz (DEPLOY §14 madde 14 kapandı).
 - Volume adları sabittir (`sorla_pgdata`, `sorla_uploads`); yedek betikleri bunlara adıyla erişir.
 
@@ -281,7 +281,7 @@ docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB
 
 ## 11. Sürüm yükseltme ve geri alma
 
-**Otomatik yol (2026-12-06):** `.github/workflows/deploy.yml` main'de CI geçince imajları derleyip GHCR'ye gönderir, compose ve `ops/*.sh` dosyalarını `/opt/sorla`'ya kopyalar, sunucuda `deploy.sh <sha>` çalıştırır (yedek → `IMAGE_TAG` → `pull` → `up --wait` → `seed sound-packs`: eksik ses paketi sistem temalarını açar, yönetici bilgisi istemez) ve sunucunun kendisinde `https://sorla.msheker.dev/health/ready` + `/api/v1/version` (beklenen sha) kontrolü yapar. Repo değişkeni `DEPLOY_ENABLED=true` ve `SITE_URL` olmadan dağıtmaz. Gereken sırlar (`production` ortamı): `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (yalnız `deploy` kullanıcısı), `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan` çıktısı, elle doğrulanmış). Geri alma: `./deploy.sh <önceki-sha>` (şema geriye uyumluysa).
+**Otomatik yol (2026-12-06):** `.github/workflows/deploy.yml` main'de CI geçince (yalnız bu deponun PR olmayan CI koşusu) imajları derleyip GHCR'ye gönderir, compose ve `ops/*.sh` dosyalarını `/opt/sorla`'ya kopyalar, sunucuda `deploy.sh <sha>` çalıştırır (yedek → `IMAGE_TAG` → `pull` → `up --wait` → `seed sound-packs`: eksik ses paketi sistem temalarını açar, yönetici bilgisi istemez) ve sunucunun kendisinde `https://sorla.msheker.dev/health/ready` + `/api/v1/version` (beklenen sha) kontrolü yapar. Repo değişkeni `DEPLOY_ENABLED=true` ve `SITE_URL` olmadan dağıtmaz. Gereken sırlar (`production` ortamı): `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (yalnız `deploy` kullanıcısı), `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan` çıktısı, elle doğrulanmış). Geri alma: `./deploy.sh <önceki-sha>` (şema geriye uyumluysa).
 
 **Elle yükseltme (aynı sunucu, kesinti dakikalar mertebesinde):**
 1. Açık oyun oturumu **yok** (yarışma `live` değil, host panelinde açık oturum yok); yarışma günü yükseltme yapılmaz.

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/middleware"
@@ -15,7 +16,10 @@ import (
 // Bu dosya stüdyo uçlarıdır (PC §8.3–§8.5): quiz, hazır grup, soru ve admin oyun uçları; hepsi
 // AuthAdmin. Doğrulama kuralları servis katmanındadır; burada yalnızca gövde/kimlik ayrıştırılır.
 
-type studioController struct{ d Deps }
+type studioController struct {
+	d        Deps
+	restores sync.Map // süren geri yüklemeler (hesap kimliği)
+}
 
 func registerStudio(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.HandlerFunc) {
 	if d.Studio == nil {

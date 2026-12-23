@@ -1,8 +1,11 @@
 package services
 
 import (
+	"archive/zip"
 	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 
@@ -16,6 +19,15 @@ import (
 
 // xlsxUnzipLimit açılmış çalışma kitabının üst sınırıdır (zip bombası; API belleği 256 MiB).
 const xlsxUnzipLimit = 8 << 20
+
+const (
+	// xlsxMaxElements bütün XML parçalarındaki `<` sayısı sınırıdır: boş öğe birkaç bayttır ama bellekte
+	// yüz bayta yakın bir yapıya dönüşür. 1000 satır × 40 sütunluk dosya bunun yarısına varmaz.
+	xlsxMaxElements = 400_000
+	xlsxMaxSheets   = 50
+	// xlsxMaxCells bir sayfada açılan hücre sınırıdır: excelize satırı son hücresine kadar boş metinle doldurur.
+	xlsxMaxCells = 4_000_000
+)
 
 // pick arayüz diline göre metni seçer.
 func pick(lang, tr, en string) string {
@@ -110,44 +122,116 @@ func numberColumn(header string) bool {
 // isBool Excel'in mantıksal hücresidir (ham değeri 1/0 olur).
 func isBool(s string) bool { return s == "TRUE" || s == "FALSE" }
 
+// withinElementLimit çalışma kitabını excelize'a vermeden önce açılmış boyutunu ve XML öğe sayısını denetler.
+func withinElementLimit(data []byte) bool {
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return false
+	}
+	left, elements := int64(xlsxUnzipLimit), 0
+	buf := make([]byte, 32<<10)
+	for _, f := range zr.File {
+		rc, err := f.Open()
+		if err != nil {
+			return false
+		}
+		for err == nil {
+			var n int
+			n, err = rc.Read(buf)
+			left -= int64(n)
+			elements += bytes.Count(buf[:n], []byte{'<'})
+			if left < 0 || elements > xlsxMaxElements {
+				_ = rc.Close()
+				return false
+			}
+		}
+		_ = rc.Close()
+		if !errors.Is(err, io.EOF) {
+			return false
+		}
+	}
+	return true
+}
+
+// readSheet sayfayı satır satır okur; sınırlar satır saklanmadan önce uygulanır. Sayı sütunlarında
+// biçimlenmiş görüntü değil değer alınır: "1,000" görünen hücre 1000'dir. Hatada kod ve satır döner.
+func readSheet(f *excelize.File, name string) (sh importSheet, code string, line int) {
+	sh.name = name
+	shown, err := f.Rows(name)
+	if err != nil {
+		return sh, CodeInvalidXLSX, 0
+	}
+	defer shown.Close()
+	raw, err := f.Rows(name)
+	if err != nil {
+		return sh, CodeInvalidXLSX, 0
+	}
+	defer raw.Close()
+	var number []bool
+	total := 0
+	for line = 1; shown.Next() && raw.Next(); line++ {
+		cells, err := shown.Columns()
+		if err != nil {
+			return sh, CodeInvalidXLSX, line
+		}
+		values, err := raw.Columns(excelize.Options{RawCellValue: true})
+		if err != nil {
+			return sh, CodeInvalidXLSX, line
+		}
+		if total += len(cells); total > xlsxMaxCells {
+			return sh, CodeTooManyColumns, line
+		}
+		if blankRecord(cells) {
+			continue
+		}
+		if code := sh.sizeCode(cells); code != "" {
+			return sh, code, line
+		}
+		if sh.header == nil {
+			sh.header, sh.headerLine = cells, line
+			for _, h := range cells {
+				number = append(number, numberColumn(h))
+			}
+			continue
+		}
+		for j := range cells {
+			if j < len(number) && number[j] && j < len(values) && !isBool(cells[j]) {
+				cells[j] = values[j]
+			}
+		}
+		sh.rows = append(sh.rows, importRow{line: line, cells: cells})
+	}
+	if shown.Error() != nil || raw.Error() != nil {
+		return sh, CodeInvalidXLSX, line
+	}
+	return sh, "", 0
+}
+
 // readXLSX çalışma kitabını sayfalara ayırır: ana sayfa ilk sıradadır, çeviri sayfaları ardından gelir.
 func (c *importCtx) readXLSX(data []byte) []importSheet {
+	if !withinElementLimit(data) {
+		c.add(0, "", CodeInvalidXLSX)
+		return nil
+	}
 	f, err := excelize.OpenReader(bytes.NewReader(data), excelize.Options{UnzipSizeLimit: xlsxUnzipLimit, UnzipXMLSizeLimit: xlsxUnzipLimit})
 	if err != nil {
 		c.add(0, "", CodeInvalidXLSX)
 		return nil
 	}
 	defer f.Close()
+	if f.SheetCount > xlsxMaxSheets {
+		c.add(0, "", CodeInvalidXLSX)
+		return nil
+	}
 	var main, rest []importSheet
 	for _, name := range f.GetSheetList() {
 		if matchesAny(name, helpSheetNames) {
 			continue
 		}
-		rows, err := f.GetRows(name)
-		if err != nil {
-			c.addAt(name, 0, "", CodeInvalidXLSX)
+		sh, code, line := readSheet(f, name)
+		if code != "" {
+			c.addAt(name, line, "", code)
 			return nil
-		}
-		// Sayı sütunlarında biçimlenmiş görüntü değil değer okunur: "1,000" görünen hücre 1000'dir.
-		raw, err := f.GetRows(name, excelize.Options{RawCellValue: true})
-		if err != nil {
-			c.addAt(name, 0, "", CodeInvalidXLSX)
-			return nil
-		}
-		sh := importSheet{name: name}
-		for i, cells := range rows {
-			switch {
-			case blankRecord(cells):
-			case sh.header == nil:
-				sh.header, sh.headerLine = cells, i+1
-			default:
-				for j := range cells {
-					if j < len(sh.header) && i < len(raw) && j < len(raw[i]) && numberColumn(sh.header[j]) && !isBool(cells[j]) {
-						cells[j] = raw[i][j]
-					}
-				}
-				sh.rows = append(sh.rows, importRow{line: i + 1, cells: cells})
-			}
 		}
 		if sh.header == nil {
 			continue
