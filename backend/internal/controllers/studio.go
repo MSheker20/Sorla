@@ -373,7 +373,7 @@ func (s *studioController) revokeHostSession(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := s.d.Access.RevokeGameHostSession(c.Request.Context(), id, hsID); err != nil {
+	if err := s.d.Access.RevokeGameHostSession(c.Request.Context(), id, hsID, uuid.Nil); err != nil {
 		Fail(c, err)
 		return
 	}

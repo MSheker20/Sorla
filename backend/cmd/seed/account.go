@@ -151,7 +151,7 @@ func resetAccountPassword(db *gorm.DB, email, password string) error {
 		if err != nil {
 			return fmt.Errorf("hesap: %w", err)
 		}
-		_, err = r.RevokeOwnerHostSessions(u.ID, time.Now().UTC())
+		_, _, err = r.RevokeOwnerSessions(u.ID, time.Now().UTC())
 		return err
 	})
 }

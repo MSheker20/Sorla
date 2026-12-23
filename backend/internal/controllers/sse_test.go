@@ -512,7 +512,7 @@ func TestSSEAdminRotateCodeRevokesDevices(t *testing.T) {
 	// Başka grubun akışı etkilenmez.
 	assert.Equal(t, http.StatusOK, e.call(http.MethodGet, "/play/state", p1, nil).Code)
 	// "Tüm oturumları kapat" açık oyunların host oturumlarını da kapatır.
-	data(t, e.call(http.MethodPost, "/me/sessions/revoke-all", res.Token, nil), http.StatusOK)
+	data(t, e.call(http.MethodPost, "/me/sessions/revoke-all", res.Token, obj{"current_password": adminPass}), http.StatusOK)
 	expectRevoked(t, hs)
 	errCode(t, e.call(http.MethodGet, "/host/game/state", host, nil), http.StatusUnauthorized, "unauthorized")
 }

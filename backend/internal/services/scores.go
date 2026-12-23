@@ -2,7 +2,9 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
@@ -143,6 +145,15 @@ func (g *Game) Reverse(ctx context.Context, req ReverseRequest) (*ScoreEventResu
 		}
 		if tr, err := r.FindTransitionByRequest(s.ID, req.RequestID); err == nil {
 			if tr.Action != actionScoreReversal {
+				return ErrRequestIDReused
+			}
+			var done struct {
+				EventID uuid.UUID `json:"event_id"`
+			}
+			if err := json.Unmarshal(tr.Params, &done); err != nil {
+				return fmt.Errorf("transition params: %w", err)
+			}
+			if done.EventID != req.EventID { // başka olayın (belki başka oyunun) kaydı dönmesin
 				return ErrRequestIDReused
 			}
 			rev, err := r.FindReversalOf(req.EventID)

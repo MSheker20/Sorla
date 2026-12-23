@@ -283,7 +283,7 @@
     "self": "Bu cihaz",
     "remove": "Çıkar",
     "remove_yes": "Evet, çıkar",
-    "remove_host_confirm": "Bu kumanda çıkarılsın mı?",
+    "remove_host_confirm": "Bu kumanda çıkarılsın mı? Onun bağladığı telefonlar da çıkar.",
     "remove_display_confirm": "Bu ekran çıkarılsın mı?",
     "no_displays": "Bağlı ekran yok."
   },

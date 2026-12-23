@@ -780,10 +780,13 @@ func TestJoinFailureBlock(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	t.Cleanup(func() { slog.SetDefault(prev) })
 	w := newWorld(t)
-	for i := 0; i < 20; i++ {
+	for i := 0; i < 100; i++ {
+		errCode(t, w.call(http.MethodPost, "/play/join", "", obj{"code": "kısa"}), http.StatusNotFound, "invalid_code") // biçimsiz: sayılmaz
+	}
+	for i := 0; i < 100; i++ {
 		errCode(t, w.call(http.MethodPost, "/play/join", "", obj{"code": "ZZZZZZZZ"}), http.StatusNotFound, "invalid_code")
 	}
-	// 20 başarısız denemeden sonra IP 429 alır; doğru kod da.
+	// 100 başarısız denemeden sonra IP 429 alır; doğru kod da.
 	rec := w.call(http.MethodPost, "/play/join", "", obj{"code": w.codes[0]})
 	errCode(t, rec, http.StatusTooManyRequests, "rate_limited")
 	assert.NotEmpty(t, rec.Header().Get("Retry-After"))

@@ -107,6 +107,8 @@ func Load(getenv func(string) string) (Config, error) {
 	case cfg.JWTSecret != "" && len(cfg.JWTSecret) < minJWTSecretLen:
 		// Her ortamda: kısa sır tanımlıysa kabul edilmez (boş olan yalnızca geliştirmede geçici sır alır).
 		errs = append(errs, fmt.Errorf("JWT_SECRET en az %d bayt olmalı", minJWTSecretLen))
+	case cfg.AppEnv == EnvProduction && strings.HasPrefix(cfg.JWTSecret, "CHANGE_ME"):
+		errs = append(errs, errors.New("JWT_SECRET örnek değerde bırakılmış; openssl rand -base64 48 ile üretin"))
 	case cfg.JWTSecret == "":
 		cfg.Warnings = append(cfg.Warnings, "JWT_SECRET tanımlı değil; yalnızca geliştirme için kabul edilir")
 	}

@@ -79,7 +79,7 @@ func TestAdminLoginFlow(t *testing.T) {
 	require.ErrorIs(t, err, ErrUnauthorized)
 	_, err = a.AuthenticateAdmin(ctx, fresh.Token)
 	require.NoError(t, err)
-	_, err = a.RevokeAll(ctx, uuid.New())
+	_, err = a.RevokeAll(ctx, uuid.New(), "x")
 	require.ErrorIs(t, err, ErrUnauthorized)
 
 	// Süresi dolan belirteç.

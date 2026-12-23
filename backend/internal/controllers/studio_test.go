@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -257,7 +259,7 @@ func TestOpenJoinByPINHTTP(t *testing.T) {
 
 	p := data(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": pin[:3] + " " + pin[3:]}), http.StatusOK)
 	assert.Equal(t, game["id"], p["game_id"])
-	errCode(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": "012345"}), http.StatusNotFound, "invalid_pin")
+	errCode(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": "912345"}), http.StatusNotFound, "invalid_pin")
 
 	j := data(t, s.call(http.MethodPost, "/play/join", "", obj{"pin": pin, "team_name": "  İzmir   Kartalları "}), http.StatusCreated)
 	tok := j["player_token"].(string)
@@ -299,10 +301,27 @@ func TestPINRateLimit(t *testing.T) {
 	if pin == wrong {
 		wrong = "100001"
 	}
-	for i := 0; i < 25; i++ {
-		errCode(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": wrong}), http.StatusNotFound, "invalid_pin")
-		errCode(t, s.call(http.MethodPost, "/play/join", "", obj{"pin": wrong, "team_name": "X"}), http.StatusNotFound, "invalid_pin")
+	errCode(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": "12"}), http.StatusNotFound, "invalid_pin") // biçimsiz: sayılmaz
+	// Eşzamanlı denemeler de tam 50 tahmin hakkı kullanır.
+	var guesses, blocked atomic.Int32
+	var wg sync.WaitGroup
+	for i := range 80 {
+		wg.Go(func() {
+			path, body := "/play/pin", obj{"pin": wrong}
+			if i%2 == 0 {
+				path, body = "/play/join", obj{"pin": wrong, "team_name": "X"}
+			}
+			switch s.call(http.MethodPost, path, "", body).Code {
+			case http.StatusNotFound:
+				guesses.Add(1)
+			case http.StatusTooManyRequests:
+				blocked.Add(1)
+			}
+		})
 	}
+	wg.Wait()
+	assert.EqualValues(t, 50, guesses.Load())
+	assert.EqualValues(t, 30, blocked.Load())
 	for _, rec := range []*httptest.ResponseRecorder{
 		s.call(http.MethodPost, "/play/pin", "", obj{"pin": pin}),
 		s.call(http.MethodPost, "/play/join", "", obj{"pin": pin, "team_name": "Y"}),
@@ -393,10 +412,10 @@ func TestPINRequestLimitAndLockExpiry(t *testing.T) {
 	data(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": pin}), http.StatusOK)
 
 	for i := 0; i < 50; i++ {
-		errCode(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": "012345"}), http.StatusNotFound, "invalid_pin")
+		errCode(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": "912345"}), http.StatusNotFound, "invalid_pin")
 	}
 	errCode(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": pin}), http.StatusTooManyRequests, "rate_limited")
-	now = now.Add(10*time.Minute - time.Second)
+	now = now.Add(2*time.Minute - time.Second)
 	errCode(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": pin}), http.StatusTooManyRequests, "rate_limited")
 	now = now.Add(2 * time.Second)
 	data(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": pin}), http.StatusOK)
@@ -415,7 +434,7 @@ func TestPINGlobalFailureWarnLog(t *testing.T) {
 	pin := s.openPINGame()
 
 	fail := func(ip int) {
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/play/pin", strings.NewReader(`{"pin":"012345"}`))
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/play/pin", strings.NewReader(`{"pin":"912345"}`))
 		req.Header.Set("Content-Type", "application/json")
 		req.RemoteAddr = fmt.Sprintf("198.51.100.%d:4321", ip)
 		rec := httptest.NewRecorder()
@@ -439,7 +458,7 @@ func TestPINGlobalFailureWarnLog(t *testing.T) {
 	assert.Contains(t, logs, `"per_minute":301`)
 	assert.NotContains(t, logs, "198.51.100", "IP loglanmaz")
 	assert.NotContains(t, logs, pin)
-	assert.NotContains(t, logs, "012345", "PIN denemesi loglanmaz")
+	assert.NotContains(t, logs, "912345", "PIN denemesi loglanmaz")
 }
 
 // Hazır grup oyununda host oyun grubunu ekler/çıkarır ve etap planı iki etapla oynanır.

@@ -878,7 +878,7 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 		return nil, nil, err
 	}
 	var evicted []uuid.UUID // yeni oyunda boş kalır
-	host, err := openHostSessionTx(r, g.ID, in.HostLabel, models.OriginAdmin, cl, now, &evicted)
+	host, err := openHostSessionTx(r, g.ID, nil, in.HostLabel, cl, now, &evicted)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -88,6 +88,7 @@ func TestLoad(t *testing.T) {
 		{name: "production JWT_SECRET eksik", env: map[string]string{"DATABASE_URL": "x", "APP_ENV": "production"}, wantErr: "JWT_SECRET production"},
 		{name: "development JWT_SECRET kısa", env: map[string]string{"DATABASE_URL": "x", "JWT_SECRET": "kisa"}, wantErr: "en az 32"},
 		{name: "production JWT_SECRET kısa", env: map[string]string{"DATABASE_URL": "x", "APP_ENV": "production", "JWT_SECRET": "kisa"}, wantErr: "en az 32"},
+		{name: "production JWT_SECRET örnek değer", env: map[string]string{"DATABASE_URL": "x", "APP_ENV": "production", "JWT_SECRET": "CHANGE_ME_AT_LEAST_32_RANDOM_BYTES"}, wantErr: "örnek değer"},
 		{name: "APP_ENV geçersiz", env: map[string]string{"DATABASE_URL": "x", "APP_ENV": "prod"}, wantErr: "APP_ENV"},
 		{name: "PORT sayı değil", env: map[string]string{"DATABASE_URL": "x", "PORT": "abc"}, wantErr: "PORT"},
 		{name: "PORT aralık dışı", env: map[string]string{"DATABASE_URL": "x", "PORT": "70000"}, wantErr: "PORT"},

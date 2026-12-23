@@ -168,7 +168,8 @@ func (h *hostController) revokeSession(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.d.Access.RevokeGameHostSession(c.Request.Context(), middleware.HostFrom(c).GameID, id); err != nil {
+	p := middleware.HostFrom(c)
+	if err := h.d.Access.RevokeGameHostSession(c.Request.Context(), p.GameID, id, p.SessionID); err != nil {
 		Fail(c, err)
 		return
 	}

@@ -222,7 +222,7 @@ func TestTenantListsAndReferences(t *testing.T) {
 func TestTenantRevokeAllAndDisable(t *testing.T) {
 	e := newTenantEnv(t)
 	host := e.hostLogin()
-	data(t, e.do(http.MethodPost, "/me/sessions/revoke-all", e.tokB, nil), http.StatusOK)
+	data(t, e.do(http.MethodPost, "/me/sessions/revoke-all", e.tokB, obj{"current_password": adminPass}), http.StatusOK)
 	require.Equal(t, http.StatusOK, e.call(http.MethodGet, "/host/game/state", host, nil).Code, "A'nın host oturumu düşmemeli")
 
 	res, err := e.auth.Login(t.Context(), e.userB.Email, adminPass)
