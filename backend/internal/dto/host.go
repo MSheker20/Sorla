@@ -23,6 +23,8 @@ type HostGame struct {
 	Status   string    `json:"status"`
 	PIN      string    `json:"pin,omitempty"`
 	JoinURL  string    `json:"join_url,omitempty"`
+	// JoinClosed host yeni grup katılımını kapattı (yalnız açık giriş).
+	JoinClosed bool `json:"join_closed"`
 }
 
 // HostDevice oyunun geçerli host cihazlarından biridir (K4 "diğer kumanda bağlı" göstergesi).
@@ -207,7 +209,7 @@ func NewHostState(in HostInput) *HostState {
 	st := &HostState{ServerNow: in.Now, Teams: []HostTeam{}, OptionCounts: map[string]int{},
 		Theme: buildTheme(in.Dir, in.Media, false), HostDevices: in.Devices, DisplayConnected: in.DisplayConnected,
 		Game: HostGame{ID: in.Dir.GameID, JoinMode: in.Dir.JoinMode, Status: in.Dir.Status, PIN: in.Dir.PIN,
-			JoinURL: JoinURL(in.PublicOrigin, in.Dir.PIN)}}
+			JoinURL: JoinURL(in.PublicOrigin, in.Dir.PIN), JoinClosed: in.Dir.JoinClosed}}
 	if st.HostDevices == nil {
 		st.HostDevices = []HostDevice{}
 	}

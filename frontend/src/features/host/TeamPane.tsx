@@ -19,9 +19,10 @@ import {
   pickText,
   shortOptionLabel,
 } from './hostLogic'
+import { RemoveTeamsDialog } from './TeamDialogs'
 import { StageResults } from './StageResults'
 import { ChangeAnswerDialog, TeamDialog } from './TeamDialog'
-import { toggleCls } from './ui'
+import { btnSecondary, toggleCls } from './ui'
 import type { AnswerWriter } from './useAnswerWriter'
 import type { HostRunner } from './useHostRunner'
 
@@ -62,6 +63,7 @@ export function TeamPane(props: TeamPaneProps): JSX.Element {
   const [pointer, setPointer] = useState<{ sqId: string | null; teamId: string } | null>(null)
   // "Bekleyenler" süzgeci açıldığı andaki listeyi dondurur: cevaplanan satır elin altından kaymasın.
   const [filter, setFilter] = useState<{ sqId: string | null; ids: readonly string[] } | null>(null)
+  const [removing, setRemoving] = useState(false)
   const [openTeam, setOpenTeam] = useState<string | null>(null)
   const [change, setChange] = useState<{ teamId: string; choice: AnswerChoice | null } | null>(null)
   const rows = useRef(new Map<string, HTMLLIElement>())
@@ -178,6 +180,18 @@ export function TeamPane(props: TeamPaneProps): JSX.Element {
           <span className="max-lg:hidden">{entry && (numeric ? t('teams.keys_numeric') : t('teams.keys', { last: lastLabel }))}</span>
           {status === 'lobby' && state.game.join_mode === 'open' && t('teams.count', { count: state.teams.length, max: MAX_OPEN_TEAMS })}
         </span>
+        {status === 'lobby' && state.game.join_mode === 'open' && state.teams.length > 0 && (
+          <button
+            type="button"
+            className={btnSecondary}
+            disabled={!connected}
+            onClick={() => {
+              setRemoving(true)
+            }}
+          >
+            {t('actions.remove_teams')}
+          </button>
+        )}
         {editable && (
           <>
             <button
@@ -301,6 +315,15 @@ export function TeamPane(props: TeamPaneProps): JSX.Element {
             </li>
           )}
         </ul>
+      )}
+      {removing && (
+        <RemoveTeamsDialog
+          state={state}
+          locales={locales}
+          onClose={() => {
+            setRemoving(false)
+          }}
+        />
       )}
       {team !== undefined && change === null && (
         <TeamDialog

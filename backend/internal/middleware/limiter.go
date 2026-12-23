@@ -40,6 +40,7 @@ type bucket struct {
 type failState struct {
 	times        []time.Time // pencere içindeki başarısızlıklar
 	blockedUntil time.Time
+	expires      time.Time // bundan sonra kayıt süpürülebilir (son başarısızlık + pencere)
 }
 
 const (
@@ -126,7 +127,36 @@ func (l *Limiter) Failure(key string, window time.Duration, max int, blockFor ti
 func (l *Limiter) failure(key string, window time.Duration, max int, blockFor time.Duration) (bool, *capacityWarning) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	return l.failureLocked(l.now(), key, window, max, blockFor)
+}
+
+// Reserve denemeyi sonucu bilinmeden başarısız sayar: anahtar engelliyse kalan süreyi ve false döner.
+// Denetim ve sayma tek kilit altındadır; eşzamanlı istekler max'tan fazla deneme yapamaz. Deneme
+// başarısızlık değilse Refund ya da Reset çağrılır.
+func (l *Limiter) Reserve(key string, window time.Duration, max int, blockFor time.Duration) (time.Duration, bool) {
+	l.mu.Lock()
 	now := l.now()
+	if f, ok := l.fails.get(key); ok && now.Before(f.blockedUntil) {
+		l.mu.Unlock()
+		return f.blockedUntil.Sub(now), false
+	}
+	_, warn := l.failureLocked(now, key, window, max, blockFor)
+	l.mu.Unlock()
+	l.warn(warn)
+	return 0, true
+}
+
+// Refund Reserve ile sayılan bir denemeyi geri alır; engeli o deneme doldurmuşsa engel de kalkar.
+func (l *Limiter) Refund(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if f, ok := l.fails.get(key); ok && len(f.times) > 0 {
+		f.times = f.times[:len(f.times)-1]
+		f.blockedUntil = time.Time{}
+	}
+}
+
+func (l *Limiter) failureLocked(now time.Time, key string, window time.Duration, max int, blockFor time.Duration) (bool, *capacityWarning) {
 	l.sweepLocked(now)
 	f, ok := l.fails.get(key)
 	if !ok {
@@ -137,6 +167,10 @@ func (l *Limiter) failure(key string, window time.Duration, max int, blockFor ti
 		}
 	}
 	warn := l.checkCapacityLocked(now)
+	if !f.blockedUntil.IsZero() && !now.Before(f.blockedUntil) { // biten engelden sonra sayım baştan başlar
+		f.times, f.blockedUntil = nil, time.Time{}
+	}
+	f.expires = now.Add(window)
 	cut := now.Add(-window)
 	kept := f.times[:0]
 	for _, t := range f.times {
@@ -147,7 +181,6 @@ func (l *Limiter) failure(key string, window time.Duration, max int, blockFor ti
 	f.times = append(kept, now)
 	if len(f.times) >= max {
 		f.blockedUntil = now.Add(blockFor)
-		f.times = nil
 		return true, warn
 	}
 	return false, warn
@@ -194,7 +227,7 @@ func (l *Limiter) sweepLocked(now time.Time) {
 	l.lastSweep = now
 	l.buckets.removeIf(func(b *bucket) bool { return now.Sub(b.last) > bucketIdle })
 	l.fails.removeIf(func(f *failState) bool {
-		return now.After(f.blockedUntil) && (len(f.times) == 0 || now.Sub(f.times[len(f.times)-1]) > bucketIdle)
+		return now.After(f.blockedUntil) && now.After(f.expires)
 	})
 }
 

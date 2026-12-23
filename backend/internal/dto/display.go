@@ -110,6 +110,7 @@ type DisplayState struct {
 	ServerNow    time.Time        `json:"server_now"`
 	Session      *DisplaySession  `json:"session"`
 	Join         *DisplayJoin     `json:"join,omitempty"`
+	JoinClosed   bool             `json:"join_closed,omitempty"` // host katılımı kapattı: PIN ve QR gönderilmez
 	Stage        *DisplayStage    `json:"stage,omitempty"`
 	Question     *DisplayQuestion `json:"question,omitempty"`
 	Slide        *DisplaySlide    `json:"slide,omitempty"`
@@ -198,7 +199,9 @@ type DisplayInput struct {
 func NewDisplayState(in DisplayInput) *DisplayState {
 	st := &DisplayState{ServerNow: in.Now, Teams: []DisplayTeam{}, Theme: buildTheme(in.Dir, in.Media, true)}
 	if in.Dir.JoinMode == models.JoinOpen && in.Dir.PIN != "" {
-		st.Join = &DisplayJoin{PIN: in.Dir.PIN, URL: JoinURL(in.PublicOrigin, in.Dir.PIN)}
+		if st.JoinClosed = in.Dir.JoinClosed; !st.JoinClosed {
+			st.Join = &DisplayJoin{PIN: in.Dir.PIN, URL: JoinURL(in.PublicOrigin, in.Dir.PIN)}
+		}
 	}
 	if in.View == nil {
 		return st

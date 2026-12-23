@@ -194,7 +194,7 @@ describe('açık giriş lobisi', () => {
   it('PIN görünür; "Grubu çıkar" onaydan sonra DELETE çağırır', async () => {
     const user = userEvent.setup()
     const open = makeState('lobby')
-    signIn({ ...open, game: { id: GAME_ID, join_mode: 'open', status: 'open', pin: '482913' }, teams: [makeTeam(1, { name: { tr: 'Kartallar' } })] })
+    signIn({ ...open, game: { id: GAME_ID, join_mode: 'open', status: 'open', pin: '482913', join_closed: false }, teams: [makeTeam(1, { name: { tr: 'Kartallar' } })] })
     hostApi.hostRemoveTeam.mockResolvedValue({ deleted: true })
     renderHost()
     expect(await screen.findByTestId('game-pin')).toHaveTextContent('482913')
@@ -210,7 +210,7 @@ describe('açık giriş lobisi', () => {
     const live = makeState('answering')
     signIn({
       ...live,
-      game: { id: GAME_ID, join_mode: 'open', status: 'open', pin: '482913' },
+      game: { id: GAME_ID, join_mode: 'open', status: 'open', pin: '482913', join_closed: false },
       teams: [makeTeam(1, { name: { tr: 'Kartallar' } }), makeTeam(2, { name: { tr: 'Atmacalar' }, status: 'withdrawn' })],
     })
     renderHost()

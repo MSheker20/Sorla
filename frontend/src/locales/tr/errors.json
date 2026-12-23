@@ -128,6 +128,7 @@
   "team_name_taken": "Bu grup adı alınmış.",
   "game_full": "Oyun dolu.",
   "game_not_joinable": "Bu oyuna şu an katılınamıyor.",
+  "join_closed": "Katılım kapalı. Sunucudan katılımı açmasını isteyin.",
   "no_open_game": "Açık oyun yok.",
   "team_not_in_game": "Grup bu oyunda değil.",
   "invalid_ticket": "Bağlantı geçersiz ya da süresi dolmuş.",

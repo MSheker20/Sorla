@@ -572,7 +572,7 @@ Genel kural: tek ana mesaj, 80 px yatay ve 56 px dikey güvenli alan, kenar ızg
 
 #### 5.1.1 Etap girişi ve lobi (`lobby`)
 
-Lobi aynı zamanda etabın giriş ekranıdır. İçeriği katılım moduna göre değişir (PC §3.3):
+Lobi aynı zamanda etabın giriş ekranıdır. İçeriği katılım moduna göre değişir (PC §3.3). Host açık girişte katılımı kapatınca PIN, adres ve QR kalkar; yerine "Katılım kapandı" başlığı ve "Yarışma birazdan başlıyor." yazılır, grup paneli kalır.
 
 ```
 AÇIK GİRİŞ (join_mode = open)
@@ -849,11 +849,11 @@ Sırada ara slayt varsa birincil "Ara slaytı göster" olur, soru ikincile iner.
 - Mod `players` ise satırda düğme yoktur; istisna düzeltme grup penceresinden yapılır. Cevap açılınca satır doğru/yanlış ve puanı, puan tablosunda sıralamayı gösterir.
 - 14 grup 1366×768'de kaydırmadan sığar (satır 39 px, hedef 34 px; telefonda 44 px). 5–6 şıkta telefonda düğmeler ikinci satıra iner.
 
-**Grup penceresi (ada dokununca):** puan ver/düş, cevabı düzelt/sil (yalnız açılmadan önce), açık girişte "Grubu çıkar" (onaylı; geçmişi olan grup silinmez, `withdrawn` olur: PC §3.6).
+**Grup penceresi (ada dokununca):** puan ver/düş, cevabı düzelt/sil (yalnız açılmadan önce), açık girişte "Grubu çıkar" (onaylı; geçmişi olan grup silinmez, `withdrawn` olur: PC §3.6). Açık giriş lobisinde grup başlığının yanındaki "Grupları çıkar…" çoklu seçim penceresini açar ("Tümünü seç", onaylı).
 
-**Soru bölgesi (sol):** soru, pasaj, şıklar ve şık başına cevap sayısı. Doğru şık **perdelidir**: "Doğru cevabı göster" ile açılır, yeni soruda yeniden perdelenir. Altında "Sırada": gelecek soru/slayt (doğru şık yazılmaz). Lobide açık girişte PIN. Etap sonucunda **Özet**: birinci ve soru başına doğru sayısı.
+**Soru bölgesi (sol):** soru, pasaj, şıklar ve şık başına cevap sayısı. Doğru şık **perdelidir**: "Doğru cevabı göster" ile açılır, yeni soruda yeniden perdelenir. Altında "Sırada": gelecek soru/slayt (doğru şık yazılmaz). Lobide açık girişte PIN ve altında "Katılımı kapat" / "Katılımı aç"; kapalıyken `warn` renginde "Katılım kapalı, yeni grup giremez." yazar. Etap sonucunda **Özet**: birinci ve soru başına doğru sayısı.
 
-**"Düzelt ve ayarlar" (M; PC'de sağdan çekmece, telefonda "Düzelt" sekmesi):** puan ver ya da düş (hazır farklar, neden boşsa "Elle düzeltme"), son puan hareketleri (tek dokunuşla "Geri al" = ters kayıt, satır silinmez), doğru cevabı değiştir (`rekey`; bir şıkka dokunmak yeter), soruyu iptal et (onaylı), yarışmacı ekranı ve içerik dili (`answering`/`paused`/`locked` iken yok), hazır gruplarda "Grup işlemleri ▾" (etap grupları, etaptan çekme, cihazlar, çıkarma), "Oturumu iptal et" (`ABORT` yazılır), bağlı cihazlar, stüdyoya dön, çıkış, arayüz dili. Çekmece yeni soru ve süre başlayınca kapanır.
+**"Düzelt ve ayarlar" (M; PC'de sağdan çekmece, telefonda "Düzelt" sekmesi):** puan ver ya da düş (hazır farklar, neden boşsa "Elle düzeltme"), son puan hareketleri (tek dokunuşla "Geri al" = ters kayıt, satır silinmez), doğru cevabı değiştir (`rekey`; bir şıkka dokunmak yeter), soruyu iptal et (onaylı), yarışmacı ekranı ve içerik dili (`answering`/`paused`/`locked` iken yok), hazır gruplarda "Grup işlemleri ▾" (etap grupları, etaptan çekme, cihazlar, çıkarma), açık girişte "Katılımı kapat/aç" ve "Grupları çıkar…", "Oturumu iptal et" (`ABORT` yazılır), bağlı cihazlar, stüdyoya dön, çıkış, arayüz dili. Çekmece yeni soru ve süre başlayınca kapanır.
 
 **"Yansıtma ekranı" (W):** üst çubuktaki düğme durumu da gösterir (`warn` "Ekranı aç" / `ok` "Ekran bağlı"). Pencerede:
 - "Bu bilgisayarda aç": eşzamanlı `window.open('about:blank', 'sorla-display')`, sonra bilet ve `location.replace` (PC §9.3). Engellenirse aynı pencerede bağlantı + QR çıkar.
@@ -899,7 +899,7 @@ Adresler: `/play` (PIN ya da kod girişi), `/play#p=<PIN>` (display lobisindeki 
 - **Etkileşim:** dokun = **damga** (seçilen düğmenin üstüne grubun pulu iner, `--dur-stamp`, titreşim 20 ms `navigator.vibrate`). Kazara dokunmaya karşı ikinci onay **yoktur** (süre baskısı). **Geri alma ve değiştirme yoktur:** ilk kabul edilen cevap kesindir (PC §4.7; ikinci gönderim 409 `already_answered`).
 - **Durumlar:**
   - **Giriş — PIN (açık giriş):** tek alan, 6 rakam (`inputmode="numeric"`, `autocomplete="off"`, üç haneden sonra görsel boşluk). "Devam" → `POST /play/pin`; geçerliyse quiz adı ve tema gelir, **grup adı** ekranına geçilir. QR'dan gelindiyse PIN dolu ve doğrulanmış gelir, doğrudan ad ekranı açılır.
-  - **Giriş — grup adı (açık giriş):** tek alan, 1–24 karakter, canlı sayaç ("12/24"); "Katıl" → `POST /play/join {pin, team_name}`. Hatalar satır içi: `team_name_taken` → "Bu ad alınmış, başka bir ad deneyin"; `game_full` → "Oyun dolu (20 grup)"; `game_not_joinable` → "Bu oyuna şu an katılınamıyor"; çok denemede 429 → "Çok fazla deneme, biraz bekleyin". Katılınca kimlik şeridinde otomatik atanmış pul görünür.
+  - **Giriş — grup adı (açık giriş):** tek alan, 1–24 karakter, canlı sayaç ("12/24"); "Katıl" → `POST /play/join {pin, team_name}`. Hatalar satır içi: `team_name_taken` → "Bu ad alınmış, başka bir ad deneyin"; `game_full` → "Oyun dolu"; `game_not_joinable` → "Bu oyuna şu an katılınamıyor"; çok denemede 429 → "Çok fazla deneme, biraz bekleyin". Katılınca kimlik şeridinde otomatik atanmış pul görünür.
   - **Giriş — kod (hazır gruplar):** 8 karakterli tek alan (`ABCD-EFGH`; tire görüntüde otomatik eklenir, girişte tire/boşluk yok sayılır, harfler büyütülür; `autocapitalize="characters"`, `autocomplete="off"`, `autocorrect="off"`). Kartın QR'ı `/play#c=<kod>` ile açar: alan dolu gelir ve katılım otomatik denenir. `/play` ekranı tek alanla başlar: 6 rakam yazılırsa PIN, harf içeren 8 karakter yazılırsa kod akışına geçer. Hata satır içi ve `errors.<kod>` ile çevrilir ("Kod bulunamadı", `no_open_game` → "Bu grubun şu an açık bir oyunu yok").
   - **`lobby`, `scoreboard`:** "Ekrana bakın" + durağan damga halkası; `scoreboard`'da sıran ve puanın kartı ("3. / 12", puan).
   - **`question_shown`:** düğmeler görünür fakat devre dışı (`aria-disabled`, soluk, kilit simgesi yok), üstte "Soruyu ekrandan okuyun · Süre başlamadı" çipi.

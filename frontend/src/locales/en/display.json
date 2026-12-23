@@ -24,7 +24,9 @@
     "pin_label": "Game PIN",
     "recent": "Latest to join",
     "waiting_one": "Waiting: {{count}} team",
-    "waiting_other": "Waiting: {{count}} teams"
+    "waiting_other": "Waiting: {{count}} teams",
+    "closed_title": "Joining is closed",
+    "closed_hint": "The competition is about to start."
   },
   "state": {
     "ready": "Ready",

@@ -198,6 +198,7 @@ type Game struct {
 	JoinMode       string        `gorm:"type:varchar(8);not null"`
 	Status         string        `gorm:"type:varchar(12);not null;default:open"`
 	PIN            *string       `gorm:"column:pin;type:char(6)" json:"-"`
+	JoinClosed     bool          `gorm:"not null;default:false"` // açık girişte yeni grup alınmaz (PC §3.6)
 	Title          LocalizedText `gorm:"type:jsonb;not null"`
 	ContentLocales StringArray   `gorm:"type:text[];not null"`
 	DefaultLocale  string        `gorm:"type:varchar(5);not null"`

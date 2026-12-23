@@ -252,7 +252,7 @@ func (r *Repo) VoidAnswer(id uuid.UUID, at time.Time, by *uuid.UUID, reason stri
 // ListValidAnswers sorunun geçerli cevaplarını döner.
 func (r *Repo) ListValidAnswers(sqID uuid.UUID) ([]models.Answer, error) {
 	var out []models.Answer
-	err := r.db.Where("sq_id = ? AND voided_at IS NULL", sqID).Order("accepted_at, id").Limit(100).Find(&out).Error
+	err := r.db.Where("sq_id = ? AND voided_at IS NULL", sqID).Order("accepted_at, id").Find(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("list valid answers: %w", err)
 	}
@@ -314,7 +314,7 @@ func (r *Repo) ListUnreversedAnswerEvents(sqID uuid.UUID) ([]models.ScoreEvent, 
 	var out []models.ScoreEvent
 	err := r.db.Where(`sq_id = ? AND kind = ? AND NOT EXISTS
 (SELECT 1 FROM score_events r WHERE r.reverses_event_id = score_events.id)`, sqID, models.ScoreKindAnswer).
-		Order("seq").Limit(100).Find(&out).Error
+		Order("seq").Find(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("list unreversed answer events: %w", err)
 	}
@@ -450,6 +450,11 @@ func (r *Repo) LockGame(id uuid.UUID) (*models.Game, error) {
 	return &g, nil
 }
 
+// SetJoinClosed açık girişte yeni grup katılımını kapatır ya da açar.
+func (r *Repo) SetJoinClosed(id uuid.UUID, closed bool, now time.Time) error {
+	return r.db.Model(&models.Game{}).Where("id = ?", id).Updates(map[string]any{"join_closed": closed, "updated_at": now}).Error
+}
+
 // FinishGame oyunu bitirir ve PIN'i serbest bırakır (PC §3.3).
 func (r *Repo) FinishGame(id uuid.UUID, now time.Time) error {
 	return r.db.Model(&models.Game{}).Where("id = ? AND status = ?", id, models.GameOpen).
@@ -494,7 +499,7 @@ func (r *Repo) ListStages(gameID uuid.UUID) ([]models.GameStage, error) {
 // ListGameTeams oyunun tüm gruplarını oluşturulma sırasıyla döner.
 func (r *Repo) ListGameTeams(gameID uuid.UUID) ([]models.GameTeam, error) {
 	var out []models.GameTeam
-	err := r.db.Where("game_id = ?", gameID).Order("created_at, id").Limit(100).Find(&out).Error
+	err := r.db.Where("game_id = ?", gameID).Order("created_at, id").Find(&out).Error
 	return out, err
 }
 
@@ -510,10 +515,11 @@ func (r *Repo) UpdateStage(id uuid.UUID, fields map[string]any) error {
 	return r.db.Model(&models.GameStage{}).Where("id = ?", id).Updates(fields).Error
 }
 
-// ListStageTeams etabın grup kayıtlarını konum sırasıyla döner.
+// ListStageTeams etabın grup kayıtlarını (çekilmişler dahil) konum sırasıyla döner. Sayıyı katılım
+// sınırlar (services maxOpenTeams, maxOpenStageRows); burada kesmek etkin grupları sessizce düşürürdü.
 func (r *Repo) ListStageTeams(stageID uuid.UUID) ([]models.StageTeam, error) {
 	var out []models.StageTeam
-	if err := r.db.Where("stage_id = ?", stageID).Order("position").Limit(100).Find(&out).Error; err != nil {
+	if err := r.db.Where("stage_id = ?", stageID).Order("position").Find(&out).Error; err != nil {
 		return nil, fmt.Errorf("list stage teams: %w", err)
 	}
 	return out, nil

@@ -12,6 +12,7 @@ import (
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/google/uuid"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 	"golang.org/x/text/unicode/norm"
@@ -26,6 +27,8 @@ const (
 	pinLen          = 6
 	maxTeamNameRune = 24
 	maxOpenTeams    = 100
+	// maxOpenStageRows çekilmiş gruplar dahil etap satırı sınırıdır: çıkarılıp yeniden katılmak satır biriktirir.
+	maxOpenStageRows = 500
 )
 
 // GeneratePIN 100000–999999 aralığında eşit dağılımlı 6 haneli PIN üretir (crypto/rand).
@@ -82,7 +85,7 @@ func CleanTeamName(in string) (name, key string, err error) {
 }
 
 // CheckPIN açık giriş PIN'ini doğrular (POST /play/pin). Biçimsiz, bilinmeyen ve bitmiş oyunun
-// PIN'i aynı ErrInvalidPIN yanıtını verir.
+// PIN'i aynı ErrInvalidPIN yanıtını verir; host katılımı kapattıysa ErrJoinClosed.
 func (a *Access) CheckPIN(ctx context.Context, pin string) (*models.Game, error) {
 	p, ok := NormalizePIN(pin)
 	if !ok {
@@ -95,7 +98,33 @@ func (a *Access) CheckPIN(ctx context.Context, pin string) (*models.Game, error)
 	if err != nil {
 		return nil, err
 	}
+	if g.JoinClosed {
+		return nil, ErrJoinClosed
+	}
 	return g, nil
+}
+
+// SetJoinClosed açık girişte yeni grup katılımını kapatır ya da açar (PUT /host/game/join; PC §3.6).
+// Katılmış gruplar ve cihazları etkilenmez.
+func (a *Access) SetJoinClosed(ctx context.Context, gameID uuid.UUID, closed bool) error {
+	err := a.store.InTx(ctx, func(r *repository.Repo) error {
+		g, err := r.LockGame(gameID)
+		if err != nil {
+			return mapRepoErr(err)
+		}
+		if g.JoinMode != models.JoinOpen {
+			return ErrValidation
+		}
+		if g.Status != models.GameOpen {
+			return ErrGameFinished
+		}
+		return r.SetJoinClosed(gameID, closed, a.clock.Now())
+	})
+	if err != nil {
+		return err
+	}
+	a.revoker.ContentChanged(gameID)
+	return nil
 }
 
 // joinableStatuses açık girişte katılımın izinli olduğu oturum durumlarıdır (E44).
@@ -103,7 +132,8 @@ var joinableStatuses = []string{models.StatusLobby, models.StatusQuestionShown, 
 	models.StatusPaused, models.StatusLocked, models.StatusRevealed, models.StatusScoreboard}
 
 // JoinOpen PIN ve grup adıyla açık giriş oyununa yeni grup olarak katılır (PC §3.6, §8.10). Grup
-// etabın sonuna 0 puanla eklenir ve sıradaki boş kimliği alır. Sıra: PIN (404 invalid_pin) → ad kuralı
+// etabın sonuna 0 puanla eklenir ve sıradaki boş kimliği alır. Sıra: PIN (404 invalid_pin) →
+// katılım açık mı (409 join_closed) → ad kuralı
 // (400 validation_failed) → oturum durumu (409 game_not_joinable) → grup sınırı (maxOpenTeams; 409 game_full) →
 // ad benzersizliği (409 team_name_taken; eşzamanlı aynı adı kısmi benzersiz indeks çözer).
 func (a *Access) JoinOpen(ctx context.Context, pin, teamName, label string) (*JoinResult, error) {
@@ -129,6 +159,9 @@ func (a *Access) JoinOpen(ctx context.Context, pin, teamName, label string) (*Jo
 		if g.Status != models.GameOpen || g.PIN == nil || *g.PIN != p {
 			return ErrInvalidPIN
 		}
+		if g.JoinClosed {
+			return ErrJoinClosed
+		}
 		if nameErr != nil {
 			return nameErr
 		}
@@ -152,7 +185,7 @@ func (a *Access) JoinOpen(ctx context.Context, pin, teamName, label string) (*Jo
 				present = append(present, m.Team)
 			}
 		}
-		if len(present) >= maxOpenTeams {
+		if len(present) >= maxOpenTeams || len(members) >= maxOpenStageRows {
 			return ErrGameFull
 		}
 		color, shape, fill := suggestIdentity(present)

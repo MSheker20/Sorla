@@ -24,7 +24,9 @@
     "pin_label": "Oyun PIN'i",
     "recent": "Son katılanlar",
     "waiting_one": "Bekleyen: {{count}} grup",
-    "waiting_other": "Bekleyen: {{count}} grup"
+    "waiting_other": "Bekleyen: {{count}} grup",
+    "closed_title": "Katılım kapandı",
+    "closed_hint": "Yarışma birazdan başlıyor."
   },
   "state": {
     "ready": "Hazır",

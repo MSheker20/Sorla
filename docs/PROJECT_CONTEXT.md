@@ -152,6 +152,7 @@ Genel kurallar:
 | `join_mode` | VARCHAR(8) | NOT NULL; CHECK ∈ (`open`,`teams`); kaynaktan belirlenir (quiz → `open`, yarışma → `teams`), sonra değişmez |
 | `status` | VARCHAR(12) | NOT NULL DEFAULT `open`; CHECK ∈ (`open`,`finished`) |
 | `pin` | CHAR(6) | NULL; yalnızca `join_mode = open` ve `status = open` iken dolu; 6 rakam (§9.4) |
+| `join_closed` | BOOLEAN | NOT NULL DEFAULT false; açık girişte host yeni grup katılımını kapattı (§3.6) |
 | `title` | LocalizedText | NOT NULL; açılıştaki quiz başlığının kopyası |
 | `content_locales`, `default_locale` | | açılıştaki quiz değerlerinin kopyası; oyun boyunca değişmez |
 | `answer_mode` | VARCHAR(8) | NOT NULL; açılıştaki quiz değeri (oyun içinde etap/soru düzeyi bunu ezer, §4.6) |
@@ -281,10 +282,11 @@ Etaplar oyuna aittir. Hızlı oyunun (açık giriş) tek etabı vardır; çok et
 | `logo_asset_id` | UUID | NULL; FK → `media_assets.id` ON DELETE RESTRICT; hazır modda kopya, açık girişte NULL |
 | `created_at`, `updated_at` | | |
 
-- Oyun başına en fazla 40 grup (hazır mod), açık girişte 100 (101. katılım 409 `game_full`). Hazır gruplu bir etapta ≤ 40 (`StageTeam`).
+- Oyun başına en fazla 40 grup (hazır mod), açık girişte 100 (101. katılım 409 `game_full`; çekilmiş gruplar sayılmaz, onlarla birlikte etapta en çok 500 satır). Hazır gruplu bir etapta ≤ 40 (`StageTeam`).
 - Açık girişte UNIQUE(`game_id`, `name_key`) WHERE `name_key IS NOT NULL` — grup adı oyun içinde benzersizdir (karar S29; çakışma 409 `team_name_taken`). Ad 1–24 rune; satır sonu, kontrol ve biçim karakteri içeremez (400 `validation_failed`). Küfür filtresi yoktur; host grubu çıkarabilir (karar S28).
 - Grup kimliği üç ipucudur (DESIGN.md §3.1.4): **numara** = etaptaki `StageTeam.position + 1` (saklanmaz), **şekil** = `shape` + `fill`, **renk** = `color`. Aynı etabın `StageTeam` satırlarında aynı `color` ve aynı (`shape`, `fill`) iki kez bulunamaz; denetim etap satırı `FOR NO KEY UPDATE` ile kilitliyken yapılır (§3.7). Açık girişte kimlik bu kurala göre seçildiği için çakışma oluşmaz.
-- **Grup çıkarma (host, `DELETE /host/game/teams/:teamId`):** grubun hiç `Answer` ya da `ScoreEvent` kaydı yoksa (tipik olarak lobide) `GameTeam` silinir, cihazlarına `revoked` gider ve açık girişte ad yeniden kullanılabilir. Geçmişi varsa satır silinmez; güncel etapta `withdrawn` yapılır (§3.7) ve cihazları iptal edilir.
+- **Grup çıkarma (host, `DELETE /host/game/teams/:teamId`):** grubun hiç `Answer` ya da `ScoreEvent` kaydı yoksa (tipik olarak lobide) `GameTeam` silinir, cihazlarına `revoked` gider ve açık girişte ad yeniden kullanılabilir. Geçmişi varsa satır silinmez; güncel etapta `withdrawn` yapılır (§3.7) ve cihazları iptal edilir. Açık girişte `POST /host/game/teams/remove` seçilen grupları aynı kuralla tek işlemde çıkarır.
+- **Katılımı kapatma (açık giriş, `PUT /host/game/join`):** host lobide ya da oyun sürerken yeni grup katılımını kapatır ve açar. Kapalıyken `/play/pin` ve `/play/join` 409 `join_closed` döner, display PIN ve QR adresini almaz. Katılmış gruplar ve cihazları etkilenmez; PIN değişmez.
 
 ### 3.7 `StageTeam`
 
@@ -1130,7 +1132,7 @@ Tek yönetici hesabı vardır (§3.2); yönetici ekleme, listeleme ve silme uçl
 - JWT: HS256, `JWT_SECRET` ≥ 32 bayt (daha kısaysa API başlamaz); claim'ler `sub`, `tv`, `iat`, `exp` (12 saat). Yenileme ucu yoktur; süre dolunca yeniden giriş.
 - Şifre kuralı: 10–128 karakter ve en çok 72 bayt (bcrypt girdi sınırı; sessiz kırpma yok, aşan 400 `weak_password`); yaygın şifre listesi kontrolü yoktur (S11).
 - Doğrulama: yalnızca HS256 kabul edilir (`none`/HS384/RS vb. 401); `exp` ve `iat` zorunlu; `tv` DB'deki kullanıcıyla eşleşmeli; silinmiş kullanıcı 401. `JWT_SECRET` tanımlıysa her ortamda ≥ 32 bayt (kısa olan API'yi başlatmaz); boşsa yalnızca geliştirmede süreç başına rastgele sır kullanılır.
-- Giriş sınırı: IP başına 20/dk, IP+e-posta başına 10/dk; e-posta başına 5 ardışık hata → 15 dk kilit (423 `account_locked`, `Retry-After`). Kilit kayıtlı olmayan e-postaya da aynı uygulanır (varlık sızmaz) ve süre boyunca doğru parola da 423 alır. Sayaç bellek içidir (`users.failed_login_count/locked_until` kullanılmaz). `PUT /me/password` dakikada 5.
+- Giriş sınırı: IP başına 20/dk, IP+e-posta başına 10/dk. **Kilit IP+e-posta başınadır:** 15 dk içinde 5 hata → yalnız o IP'ye 15 dk kilit (423 `account_locked`, `Retry-After`); hesap sahibi başka ağdan girer. Bir e-postaya bütün IP'lerden 15 dk içinde 100 hata → hesap 15 dk kilitlenir. Kilit kayıtlı olmayan e-postaya da aynı uygulanır (varlık sızmaz) ve süre boyunca doğru parola da 423 alır. Deneme parola denetiminden önce sayılır, başarılı girişte geri alınır; eşzamanlı istekler eşiği aşamaz. Sayaç bellek içidir (`users.failed_login_count/locked_until` kullanılmaz). `PUT /me/password` dakikada 5.
 - Başka rolün belirteci (host/player/display ya da admin JWT) yanlış uçta 403 `forbidden`; belirteçsiz/geçersiz 401 `unauthorized`.
 
 ### 8.3 Quiz ve oyun
@@ -1193,6 +1195,8 @@ Oyun grupları ve etap grupları (oyun, host; host token'ı yalnızca kendi oyun
 |---|---|---|---|---|
 | POST | `/host/game/teams` | host | `{competition_team_id}` → game_team, 201; yalnız yarışma oyununda, oyun açıldıktan sonra yarışmaya eklenen ya da açılışta seçilmeyen bir hazır grubu oyuna kopyalar ve güncel etabın sonuna ekler (oturum `lobby`, `revealed` ya da `scoreboard` iken; E14) | 400 `validation_failed` (hızlı oyun, başka yarışmanın grubu), 409 `team_already_in_game`, 409 `team_limit`, 409 `stage_team_limit`, 409 `stage_not_editable` |
 | DELETE | `/host/game/teams/:teamId` | host | `{reason?}` → `{deleted: bool}`; grubu çıkarır: geçmişi yoksa siler, varsa güncel etapta `withdrawn` yapar; cihazları iptal (§3.6) | 404 |
+| POST | `/host/game/teams/remove` | host | `{team_ids: [uuid]}` (1–500) → `{removed: n}`; yalnız açık giriş, seçilen grupları tek işlemde çıkarır; artık oyunda olmayanlar atlanır (§3.6) | 400 `validation_failed` |
+| PUT | `/host/game/join` | host | `{closed: bool}` → `{closed}`; yalnız açık giriş, yeni grup katılımını kapatır/açar (§3.6) | 400 `validation_failed`, 409 `game_finished` |
 | GET | `/host/game/teams/:teamId/devices` | host | → `[{id, label, last_seen_at}]` | 404 |
 | DELETE | `/host/game/teams/:teamId/devices/:deviceId` | host | → `{}` (`revoked`) | 404 |
 | GET | `/host/game/stages/:id/teams` | host | → `[stage_team (+ team)]` | 404 |
@@ -1303,7 +1307,7 @@ Grup ve etap grubu uçları §8.4'tedir.
 ```json
 {
   "server_now": "2026-…Z",
-  "game": { "id", "join_mode", "status", "pin", "join_url" },
+  "game": { "id", "join_mode", "status", "pin", "join_url", "join_closed" },
   "host_devices": [{ "id", "label", "origin", "connected", "is_self" }],
   "display_connected": true,
   "session": { "id", "stage_id", "status", "version", "rev", "content_locale", "default_locale", "content_locales": ["tr","en"], "players_enabled",
@@ -1333,8 +1337,8 @@ Host tüm içerik dillerini ham alır (`text` LocalizedText); display'in hangi d
 
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
-| POST | `/play/pin` | — | `{pin}` → `{game_id, title: {text,locale}, theme}`; açık girişte ad ekranından önce PIN'i doğrular (QR'dan gelen PIN de bu uçtan geçer) | 404 `invalid_pin` (biçimsiz, yok, oyun bitmiş — hepsi aynı yanıt), 429 |
-| POST | `/play/join` | — | Hazır grup: `{code, label?}`; açık giriş: `{pin, team_name}` → `{player_token, team: {id, name, color, shape, fill, logo_url}, game: {id, title}}`, 201 | 404 `invalid_code` (biçimsiz, yok, döndürülmüş kodlar aynı yanıt), 409 `no_open_game` (kodun quiz'inde açık hazır grup oyunu yok), 409 `team_not_in_game` (grup bu oyuna kopyalanmamış), 409 `team_device_limit`; açık girişte 404 `invalid_pin`, 400 `validation_failed` (ad kuralı, §3.6), 409 `team_name_taken`, 409 `game_full`, 409 `game_not_joinable` (§3.6, E44); 429 |
+| POST | `/play/pin` | — | `{pin}` → `{game_id, title: {text,locale}, theme}`; açık girişte ad ekranından önce PIN'i doğrular (QR'dan gelen PIN de bu uçtan geçer) | 404 `invalid_pin` (biçimsiz, yok, oyun bitmiş — hepsi aynı yanıt), 409 `join_closed`, 429 |
+| POST | `/play/join` | — | Hazır grup: `{code, label?}`; açık giriş: `{pin, team_name}` → `{player_token, team: {id, name, color, shape, fill, logo_url}, game: {id, title}}`, 201 | 404 `invalid_code` (biçimsiz, yok, döndürülmüş kodlar aynı yanıt), 409 `no_open_game` (kodun quiz'inde açık hazır grup oyunu yok), 409 `team_not_in_game` (grup bu oyuna kopyalanmamış), 409 `team_device_limit`; açık girişte 404 `invalid_pin`, 400 `validation_failed` (ad kuralı, §3.6), 409 `team_name_taken`, 409 `game_full`, 409 `game_not_joinable` (§3.6, E44), 409 `join_closed`; 429 |
 | GET | `/play/state` | player | `?lang=tr|en` → PlayState | 401 |
 | POST | `/play/answers` | player | `{sq_id, option_id, request_id}` → `{option_id, accepted_at}`, 201 (idempotent tekrar 200) | §4.7 kodları, 429 |
 | POST | `/play/vote` | player | `{match_id, entry_id, request_id}` → `{entry_id, accepted_at}`, 201 (idempotent tekrar 200) | §4.7 kodları, 429 (`/play/answers` ile ortak sınır) |
@@ -1473,7 +1477,7 @@ Bellek sınırı: kova ve başarısızlık haritalarının her biri en çok 100.
 
 | Uç | Sınır | Aşılınca |
 |---|---|---|
-| `POST /auth/login` | IP başına 20/dk; e-posta başına 5 ardışık hata → hesap 15 dk kilit | 429 / 423 |
+| `POST /auth/login` | IP başına 20/dk; IP+e-posta başına 5 hata → o IP'ye 15 dk kilit; e-posta başına toplam 100 hata → hesaba 15 dk kilit | 429 / 423 |
 | `POST /host/pair`, `POST /display/claim` | IP başına 10/dk | 429 |
 | `POST /host/pairing-tickets`, `POST /host/display-tickets` | Host token başına 10/dk | 429 |
 | `POST /play/pin`, `POST /play/join` | §9.4 (PIN ve kod için ayrı başarısızlık sayaçları) | 429 |
@@ -1608,8 +1612,8 @@ Tek istisna: `/theme-scene` (stüdyodaki tema tanıtımının sahnesi) `frame-an
 | E41 | Rekey/void, etap `stage_results` iken yapılıyor | İzinli; sıralama ve eşitlik yeniden hesaplanır, varsa `tie_resolution` geçersizleşir ve temizlenir. | Oturumda eşitlik turu sorusu varsa turun puanı geçerli kalır; yeni eşit küme oluşursa host yeni tur başlatır ya da elle karar verir.
 | E42 | Son soru reveal edilmeden `end_stage` | 409 `invalid_transition` (yalnızca `revealed`/`scoreboard`'dan). Host önce `skip` ya da `reveal` yapar. |
 | E43 | Etapta hiç soru oynanmadan bitirme | 409 `no_scored_questions`; host oturumu `abort` edebilir. |
-| E44 | Açık girişte oyun başladıktan sonra katılım | Oturum `lobby`, `question_shown`, `answering`, `paused`, `locked`, `revealed` ya da `scoreboard` iken izinli: grup etabın sonuna 0 puanla eklenir, geçerli soruya pencere açıksa cevap verebilir (karar S33). `stage_results`, `finished`, `aborted`, açık oturum yokken ya da oyun bitmişse 409 `game_not_joinable`. |
-| E45 | Açık girişte 21. grup katılmaya çalışıyor | 409 `game_full`; host bir grubu çıkarırsa yer açılır. |
+| E44 | Açık girişte oyun başladıktan sonra katılım | Oturum `lobby`, `question_shown`, `answering`, `paused`, `locked`, `revealed` ya da `scoreboard` iken izinli: grup etabın sonuna 0 puanla eklenir, geçerli soruya pencere açıksa cevap verebilir (karar S33). `stage_results`, `finished`, `aborted`, açık oturum yokken ya da oyun bitmişse 409 `game_not_joinable`; host katılımı kapattıysa 409 `join_closed` (§3.6). |
+| E45 | Açık girişte 101. grup katılmaya çalışıyor | 409 `game_full`; host bir grubu çıkarırsa yer açılır. |
 | E46 | Açık girişte uygunsuz grup adı | Küfür filtresi yoktur; host grubu lobide ya da oyunda çıkarır (§3.6). Geçmişi yoksa ad serbest kalır; oyuncu başka adla yeniden girebilir (karar S28). |
 | E47 | Açık girişte oyuncunun sekmesi kapandı, token kayboldu | Aynı adla yeniden giriş 409 `team_name_taken`. Oyuncu farklı adla girer (puanı sıfırdan) ya da host eski grubu çıkarır (geçmişi yoksa ad serbest kalır). Puanlı grubu yeni cihaza devretmek yoktur (karar S34). |
 | E48 | "Ekranı aç" penceresi açılır pencere engelleyicisine takıldı | Host paneli display bağlantısını ve "Bağlantıyı kopyala" düğmesini gösterir; kullanıcı bağlantıyı elle açar (bilet 5 dk geçerli, §9.3). |

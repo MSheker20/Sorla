@@ -45,6 +45,7 @@ type Directory struct {
 	JoinMode       string
 	Status         string // oyun durumu: open | finished
 	PIN            string // yalnız açık girişte ve oyun açıkken
+	JoinClosed     bool   // host yeni grup katılımını kapattı
 	DefaultLocale  string
 	ContentLocales []string
 	Teams          []TeamInfo // StageTeam sırasıyla
@@ -80,7 +81,7 @@ func (g *Game) Directory(ctx context.Context, gameID, stageID uuid.UUID, devices
 	if err != nil {
 		return nil, mapRepoErr(err)
 	}
-	d := &Directory{GameID: comp.ID, Title: comp.Title, JoinMode: comp.JoinMode, Status: comp.Status, DefaultLocale: comp.DefaultLocale,
+	d := &Directory{GameID: comp.ID, Title: comp.Title, JoinMode: comp.JoinMode, Status: comp.Status, JoinClosed: comp.JoinClosed, DefaultLocale: comp.DefaultLocale,
 		ContentLocales: []string(comp.ContentLocales)}
 	if comp.PIN != nil {
 		d.PIN = *comp.PIN

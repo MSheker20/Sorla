@@ -3,9 +3,11 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"go/parser"
 	"go/token"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -816,6 +818,94 @@ func TestJoinOpen(t *testing.T) {
 	require.NoError(t, se.game.AbortOpenSession(ctx, res.Game.ID, uuid.New(), "ABORT"))
 	_, err = se.access.JoinOpen(ctx, pin, "Geç", "")
 	require.ErrorIs(t, err, ErrGameNotJoinable)
+}
+
+// Çekilmiş gruplar etkin grupları listelerden düşürmez, sınırdan yer kaplamaz; toplam satır yine sınırlıdır.
+func TestJoinOpenWithdrawnRows(t *testing.T) {
+	se := newStudioEnv(t, 1, 0)
+	ctx := se.ctx
+	res := se.quick()
+	pin := *res.Game.PIN
+	r := testStore.Repo(ctx)
+	s, err := r.FindOpenSession(res.Game.ID)
+	require.NoError(t, err)
+	fill := func(prefix string, n int) {
+		t.Helper()
+		now := se.clock.Now()
+		require.NoError(t, testStore.InTx(ctx, func(r *repository.Repo) error {
+			for i := range n {
+				key := fmt.Sprintf("%s%d", prefix, i)
+				gt := &models.GameTeam{GameID: res.Game.ID, Name: models.LocalizedText{"tr": key}, NameKey: &key, Color: "team-1", Shape: "circle", Fill: "solid", CreatedAt: now, UpdatedAt: now}
+				if err := r.CreateGameTeam(gt); err != nil {
+					return err
+				}
+				if _, err := r.AddStageTeamIfAbsent(s.StageID, gt.ID, models.EntryManual, now); err != nil {
+					return err
+				}
+				st, err := r.FindStageTeam(s.StageID, gt.ID)
+				if err != nil {
+					return err
+				}
+				if err := r.UpdateStageTeam(st.ID, map[string]any{"status": models.StageTeamWithdrawn}); err != nil {
+					return err
+				}
+			}
+			return nil
+		}))
+	}
+	fill("a", 150)
+	j, err := se.access.JoinOpen(ctx, pin, "Yeni", "")
+	require.NoError(t, err)
+	d, err := se.game.Directory(ctx, res.Game.ID, s.StageID, false, nil)
+	require.NoError(t, err)
+	assert.True(t, slices.ContainsFunc(d.Teams, func(ti TeamInfo) bool { return ti.ID == j.Team.ID }), "etkin grup listede olmalı")
+
+	fill("b", maxOpenStageRows-151)
+	_, err = se.access.JoinOpen(ctx, pin, "Fazla", "")
+	require.ErrorIs(t, err, ErrGameFull)
+}
+
+// Host katılımı kapatınca PIN ve katılım reddedilir, var olan gruplar kalır; toplu çıkarma geçmişi olmayan
+// grubu siler, olanı çeker ve başka oyunun grubunu atlar.
+func TestJoinClosedAndBulkRemove(t *testing.T) {
+	se := newStudioEnv(t, 1, 0)
+	ctx := se.ctx
+	res := se.quick()
+	pin := *res.Game.PIN
+	join := func(name string) *JoinResult {
+		t.Helper()
+		j, err := se.access.JoinOpen(ctx, pin, name, "")
+		require.NoError(t, err)
+		return j
+	}
+	a, b, c := join("A"), join("B"), join("C")
+
+	require.NoError(t, se.access.SetJoinClosed(ctx, res.Game.ID, true))
+	_, err := se.access.CheckPIN(ctx, pin)
+	require.ErrorIs(t, err, ErrJoinClosed)
+	_, err = se.access.JoinOpen(ctx, pin, "D", "")
+	require.ErrorIs(t, err, ErrJoinClosed)
+	_, err = se.access.AuthenticatePlayer(ctx, a.Token)
+	require.NoError(t, err, "katılmış grup etkilenmez")
+
+	n, err := se.studio.RemoveGameTeams(ctx, res.Game.ID, []uuid.UUID{a.Team.ID, b.Team.ID, a.Team.ID, uuid.New()})
+	require.NoError(t, err)
+	assert.Equal(t, 2, n)
+	_, err = se.access.AuthenticatePlayer(ctx, a.Token)
+	require.ErrorIs(t, err, ErrUnauthorized)
+	_, err = se.access.AuthenticatePlayer(ctx, c.Token)
+	require.NoError(t, err)
+	_, err = se.studio.RemoveGameTeams(ctx, res.Game.ID, nil)
+	require.ErrorIs(t, err, ErrValidation)
+
+	se2 := newStudioEnv(t, 1, 0)
+	other := se2.quick()
+	n, err = se2.studio.RemoveGameTeams(ctx, other.Game.ID, []uuid.UUID{c.Team.ID})
+	require.NoError(t, err)
+	assert.Zero(t, n, "başka oyunun grubu çıkarılamaz")
+
+	require.NoError(t, se.access.SetJoinClosed(ctx, res.Game.ID, false))
+	join("D")
 }
 
 // TestJoinOpenConcurrentSameName: aynı adla eşzamanlı iki katılımdan yalnızca biri kazanır.

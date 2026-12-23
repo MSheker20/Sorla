@@ -133,7 +133,7 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
         },
         // PIN artık geçersiz (oyun bitti/PIN değişti): giriş alanına dön.
         (c) => {
-          if (c === 'invalid_pin' || c === 'game_not_joinable') setStep('entry')
+          if (c === 'invalid_pin' || c === 'game_not_joinable' || c === 'join_closed') setStep('entry')
         },
       )
     }

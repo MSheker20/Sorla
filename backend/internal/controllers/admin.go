@@ -16,7 +16,9 @@ import (
 const (
 	loginFailWindow = 15 * time.Minute
 	loginMaxFails   = 5
-	loginLockFor    = 15 * time.Minute
+	// loginMaxEmailFails tüm IP'lerin toplamıdır: dağıtık denemeyi durdurur, tek istemci hesabı kilitleyemez.
+	loginMaxEmailFails = 100
+	loginLockFor       = 15 * time.Minute
 )
 
 type adminController struct{ d Deps }
@@ -33,7 +35,7 @@ func registerAdmin(api *gin.RouterGroup, reg *registrar, d Deps) {
 		return
 	}
 	a := &adminController{d: d}
-	// Giriş: IP başına 20/dk; e-posta kilidi ve IP+e-posta sınırı işleyicide (PC §9.5).
+	// Giriş: IP başına 20/dk; kilitler ve IP+e-posta sınırı işleyicide (PC §9.5).
 	reg.add(api, http.MethodPost, "/auth/login", AuthPublic, middleware.NoStore(),
 		middleware.RateLimit(d.Limiter, middleware.ByIP("login"), 20.0/60.0, 20), a.login)
 
@@ -78,8 +80,9 @@ func respondLocked(c *gin.Context, wait time.Duration) {
 	RespondError(c, http.StatusLocked, "account_locked")
 }
 
-// login POST /auth/login. E-posta başına 5 ardışık hata → 15 dk kilit (kayıtlı olmayan e-posta için
-// de aynı: kilit durumu kullanıcı varlığını sızdırmaz); kilit sürerken doğru parola da 423 alır.
+// login POST /auth/login. IP+e-posta başına 5 hata → yalnız o IP'ye 15 dk kilit; e-posta başına bütün
+// IP'lerden 100 hata → hesaba 15 dk kilit (kayıtlı olmayan e-posta için de aynı: kilit durumu kullanıcı
+// varlığını sızdırmaz). Kilit sürerken doğru parola da 423 alır. Deneme parola denetiminden önce sayılır.
 func (a *adminController) login(c *gin.Context) {
 	var body struct {
 		Email    string `json:"email"`
@@ -98,25 +101,34 @@ func (a *adminController) login(c *gin.Context) {
 		return
 	}
 	lim := a.d.Limiter
-	lockKey := "login:email:" + email
-	if wait, blocked := lim.Blocked(lockKey); blocked {
+	ipKey, emailKey := "login:ipemail:"+middleware.ClientKey(c)+":"+email, "login:email:"+email
+	if wait, ok := lim.Reserve(ipKey, loginFailWindow, loginMaxFails, loginLockFor); !ok {
+		respondLocked(c, wait)
+		return
+	}
+	if wait, ok := lim.Reserve(emailKey, loginFailWindow, loginMaxEmailFails, loginLockFor); !ok {
+		lim.Refund(ipKey)
 		respondLocked(c, wait)
 		return
 	}
 	// IP+e-posta başına: aynı istemcinin tek hesaba art arda denemesi yavaşlatılır.
-	if ok, wait := lim.Allow("login:ipemail:"+middleware.ClientKey(c)+":"+email, 10.0/60.0, 10); !ok {
+	if ok, wait := lim.Allow(ipKey, 10.0/60.0, 10); !ok {
+		lim.Refund(ipKey)
+		lim.Refund(emailKey)
 		middleware.RespondRateLimited(c, wait)
 		return
 	}
 	res, err := a.d.Auth.Login(c.Request.Context(), email, body.Password)
 	if err != nil {
-		if errors.Is(err, services.ErrInvalidCredentials) {
-			lim.Failure(lockKey, loginFailWindow, loginMaxFails, loginLockFor)
+		if !errors.Is(err, services.ErrInvalidCredentials) {
+			lim.Refund(ipKey)
+			lim.Refund(emailKey)
 		}
 		Fail(c, err)
 		return
 	}
-	lim.Reset(lockKey)
+	lim.Reset(ipKey)
+	lim.Refund(emailKey) // yalnız bu deneme: başka IP'lerin hataları sayılmaya devam eder
 	Respond(c, http.StatusOK, gin.H{"token": res.Token, "expires_at": res.ExpiresAt, "user": toUserView(res.User)})
 }
 

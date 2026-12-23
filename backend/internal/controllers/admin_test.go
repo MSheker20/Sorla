@@ -1,13 +1,16 @@
 package controllers_test
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -136,6 +139,63 @@ func TestAdminLoginLockoutAndIPLimit(t *testing.T) {
 	require.NotNil(t, limited, "IP başına oran sınırı devreye girmedi")
 	assert.GreaterOrEqual(t, *limited, 15)
 	assert.LessOrEqual(t, *limited, 21)
+}
+
+// loginFrom verilen IP'den giriş dener ve durum kodunu döner.
+func (e *admEnv) loginFrom(ip, email, password string) int {
+	e.t.Helper()
+	raw, err := json.Marshal(obj{"email": email, "password": password})
+	require.NoError(e.t, err)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	req.RemoteAddr = ip + ":1234"
+	rec := httptest.NewRecorder()
+	e.r.ServeHTTP(rec, req)
+	return rec.Code
+}
+
+// Kilit IP+e-posta başınadır: bir istemcinin hataları hesap sahibini kilitlemez; bütün IP'lerin toplamı
+// 100'e varınca hesap kilitlenir. Başarılı giriş toplam sayacı sıfırlamaz.
+func TestAdminLoginLockIsPerIPAndEmail(t *testing.T) {
+	e := newAdm(t)
+	email := uniqueEmail("iplock")
+	makeAdmin(t, email, adminPass)
+
+	fails := 0
+	for ip := 0; fails < 100; ip++ {
+		if fails == 50 {
+			require.Equal(t, http.StatusOK, e.loginFrom("10.9.9.9", email, adminPass), "başkasının kilidi sahibi etkilemez")
+		}
+		addr := fmt.Sprintf("10.8.0.%d", ip)
+		for range 5 {
+			require.Equal(t, http.StatusUnauthorized, e.loginFrom(addr, email, "nope nope nope"))
+			fails++
+		}
+		require.Equal(t, http.StatusLocked, e.loginFrom(addr, email, adminPass), "beş hata o IP'yi kilitler")
+	}
+	require.Equal(t, http.StatusLocked, e.loginFrom("10.9.9.9", email, adminPass), "toplam eşik hesabı kilitler")
+	e.clock.Advance(15*time.Minute + time.Second)
+	require.Equal(t, http.StatusOK, e.loginFrom("10.9.9.9", email, adminPass))
+}
+
+// Eşzamanlı denemeler kilit denetimini aşamaz: en çok 5'i parola denetimine ulaşır.
+func TestAdminLoginLockHoldsUnderConcurrency(t *testing.T) {
+	e := newAdm(t)
+	email := uniqueEmail("race")
+	makeAdmin(t, email, adminPass)
+	codes := make([]int, 10)
+	var wg sync.WaitGroup
+	for i := range codes {
+		wg.Go(func() { codes[i] = e.loginFrom("10.7.0.1", email, "nope nope nope") })
+	}
+	wg.Wait()
+	tried := 0
+	for _, c := range codes {
+		if c == http.StatusUnauthorized {
+			tried++
+		}
+	}
+	assert.Equal(t, 5, tried, "%v", codes)
 }
 
 func TestAdminLoginPerIPEmailLimit(t *testing.T) {
@@ -329,7 +389,7 @@ func TestStudioErrorStatusMapping(t *testing.T) {
 		services.ErrUnsupportedLocale: 400, services.ErrStagesNotAllowed: 400, services.ErrStageLimit: 400,
 		services.ErrGameOpen: 409, services.ErrTeamLimit: 409, services.ErrGameFinished: 409,
 		services.ErrQuizNotReady: 422, services.ErrInvalidTicket: 401, services.ErrInvalidPIN: 404, services.ErrTeamNameTaken: 409,
-		services.ErrGameFull: 409, services.ErrGameNotJoinable: 409, services.ErrTeamIdentityTaken: 409, services.ErrStageNotEditable: 409,
+		services.ErrGameFull: 409, services.ErrGameNotJoinable: 409, services.ErrJoinClosed: 409, services.ErrTeamIdentityTaken: 409, services.ErrStageNotEditable: 409,
 		services.ErrQuestionLimit: 409, services.ErrQuestionAlreadyPlayed: 409, services.ErrStageNotPending: 409, services.ErrSessionOpen: 409,
 	}
 	for err, status := range want {
