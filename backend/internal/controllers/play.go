@@ -1,8 +1,10 @@
 package controllers
 
 import (
+	"hash/maphash"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/dto"
@@ -17,14 +19,14 @@ import (
 // /play/pin ve PIN'li /play/join PIN sayacını paylaşır.
 const (
 	joinFailWindow    = 10 * time.Minute
-	joinFailMax       = 20
-	joinBlockDuration = 30 * time.Minute
+	joinFailMax       = 100
+	joinBlockDuration = 2 * time.Minute
 	joinGlobalWindow  = time.Minute
 	joinGlobalWarnAt  = 500
 
 	pinFailWindow    = 10 * time.Minute
 	pinFailMax       = 50
-	pinBlockDuration = 10 * time.Minute
+	pinBlockDuration = 2 * time.Minute // tek cihazın hatası bütün okul ağını durdurur: kısa tutulur
 	pinGlobalWindow  = time.Minute
 	pinGlobalWarnAt  = 301 // PC: dakikada 300 hatanın "üstü"; limiter `>=` ile sayar
 
@@ -34,12 +36,14 @@ const (
 )
 
 type playController struct {
-	d  Deps
-	st *stateBuilder
+	d       Deps
+	st      *stateBuilder
+	seed    maphash.Seed
+	guessMu [64]sync.Mutex // adres anahtarının özetine göre
 }
 
 func registerPlay(api *gin.RouterGroup, reg *registrar, d Deps, st *stateBuilder) {
-	p := &playController{d: d, st: st}
+	p := &playController{d: d, st: st, seed: maphash.MakeSeed()}
 	g := api.Group("/play")
 	// Okul ağında tüm telefonlar tek dış IP'den gelir: 100 grupluk açık oyunda her cihaz bir PIN ve bir
 	// katılım isteği atar. Bu kovalar yalnız sel korumasıdır; PIN/kod tahminini başarısızlık engeli
@@ -77,34 +81,48 @@ var (
 		globalAt: pinGlobalWarnAt, gWindow: pinGlobalWindow, code: "invalid_pin"}
 )
 
-// blocked IP engelliyse 429 yazar ve true döner.
-func (p *playController) blocked(c *gin.Context, g failGuard) bool {
-	if wait, blocked := p.d.Limiter.Blocked(g.prefix + ":ip:" + middleware.ClientKey(c)); blocked {
+// guess adres engelli değilse lookup'ı çalıştırır; g'nin koduyla dönen hata başarısız tahmin sayılır. Denetim ve
+// sayma adres başına sıraya girer: eşzamanlı istekler sınırdan fazla tahmin yapamaz. Biçimsiz girdi tahmin
+// değildir, sayılmaz. false dönerse yanıt yazılmıştır. Eşikler loga yalnızca sayı olarak yazılır.
+func (p *playController) guess(c *gin.Context, g failGuard, wellFormed bool, lookup func() error) bool {
+	key := g.prefix + ":ip:" + middleware.ClientKey(c)
+	mu := &p.guessMu[maphash.String(p.seed, key)%uint64(len(p.guessMu))]
+	mu.Lock()
+	defer mu.Unlock()
+	if wait, blocked := p.d.Limiter.Blocked(key); blocked {
 		middleware.RespondRateLimited(c, wait)
+		return false
+	}
+	err := lookup()
+	if err == nil {
 		return true
 	}
+	if wellFormed && services.Code(err) == g.code {
+		if p.d.Limiter.Failure(key, g.window, g.max, g.block) {
+			slog.WarnContext(c.Request.Context(), "join attempts blocked", "kind", g.prefix)
+		}
+		if p.d.Limiter.Failure(g.prefix+":global", g.gWindow, g.globalAt, 0) {
+			slog.WarnContext(c.Request.Context(), "join failures above threshold", "kind", g.prefix, "per_minute", g.globalAt)
+		}
+	}
+	Fail(c, err)
 	return false
 }
 
-// count hatayı g'nin koduysa sayar; eşikler loga yalnızca sayı olarak yazılır.
-func (p *playController) count(c *gin.Context, g failGuard, err error) {
-	if services.Code(err) != g.code {
-		return
-	}
-	if p.d.Limiter.Failure(g.prefix+":ip:"+middleware.ClientKey(c), g.window, g.max, g.block) {
-		slog.WarnContext(c.Request.Context(), "join attempts blocked", "kind", g.prefix)
-	}
-	if p.d.Limiter.Failure(g.prefix+":global", g.gWindow, g.globalAt, 0) {
-		slog.WarnContext(c.Request.Context(), "join failures above threshold", "kind", g.prefix, "per_minute", g.globalAt)
-	}
+// checkPIN PIN'i guess ile doğrular; false dönerse yanıt yazılmıştır.
+func (p *playController) checkPIN(c *gin.Context, pin string) (*models.Game, bool) {
+	var g *models.Game
+	_, wellFormed := services.NormalizePIN(pin)
+	ok := p.guess(c, pinGuard, wellFormed, func() (err error) {
+		g, err = p.d.Access.CheckPIN(c.Request.Context(), pin)
+		return err
+	})
+	return g, ok
 }
 
 // pin POST /play/pin {pin} → {game_id, title, theme}. Biçimsiz, bilinmeyen ve bitmiş oyunun PIN'i
 // aynı 404 invalid_pin yanıtını verir.
 func (p *playController) pin(c *gin.Context) {
-	if p.blocked(c, pinGuard) {
-		return
-	}
 	var body struct {
 		PIN string `json:"pin"`
 	}
@@ -112,10 +130,8 @@ func (p *playController) pin(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	g, err := p.d.Access.CheckPIN(ctx, body.PIN)
-	if err != nil {
-		p.count(c, pinGuard, err)
-		Fail(c, err)
+	g, ok := p.checkPIN(c, body.PIN)
+	if !ok {
 		return
 	}
 	dir, err := p.d.Game.Directory(ctx, g.ID, uuid.Nil, false, nil)
@@ -171,24 +187,25 @@ func (p *playController) join(c *gin.Context) {
 		invalid(c)
 		return
 	}
-	guard := codeGuard
-	if byPIN {
-		guard = pinGuard
-	}
-	if p.blocked(c, guard) {
-		return
-	}
+	ctx := c.Request.Context()
 	var res *services.JoinResult
-	var err error
 	if byPIN {
-		res, err = p.d.Access.JoinOpen(c.Request.Context(), body.PIN, body.TeamName, body.Label)
+		if _, ok := p.checkPIN(c, body.PIN); !ok {
+			return
+		}
+		var err error
+		if res, err = p.d.Access.JoinOpen(ctx, body.PIN, body.TeamName, body.Label); err != nil {
+			Fail(c, err)
+			return
+		}
 	} else {
-		res, err = p.d.Access.Join(c.Request.Context(), body.Code, body.Label)
-	}
-	if err != nil {
-		p.count(c, guard, err)
-		Fail(c, err)
-		return
+		_, wellFormed := services.NormalizeJoinCode(body.Code)
+		if !p.guess(c, codeGuard, wellFormed, func() (err error) {
+			res, err = p.d.Access.Join(ctx, body.Code, body.Label)
+			return err
+		}) {
+			return
+		}
 	}
 	media, err := p.st.media(c.Request.Context(), logoIDs(res.Team))
 	if err != nil {
