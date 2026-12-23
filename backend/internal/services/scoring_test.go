@@ -113,6 +113,11 @@ func TestManualAndReverseIdempotent(t *testing.T) {
 	require.True(t, r2.Replayed)
 	require.Equal(t, r1.Event.ID, r2.Event.ID)
 
+	other := rreq // aynı request_id başka olayla: o olayın kaydı dönmez
+	other.EventID = m1.Event.ID
+	_, err = e.g.Reverse(e.ctx, other)
+	require.ErrorIs(t, err, ErrRequestIDReused)
+
 	rreq.RequestID = uuid.New() // başka istek
 	_, err = e.g.Reverse(e.ctx, rreq)
 	require.ErrorIs(t, err, ErrAlreadyReversed)
