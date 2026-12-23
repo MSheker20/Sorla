@@ -6,6 +6,10 @@
 
 ---
 
+## 2026-12-23 — Boş kalan tema önizlemesi
+
+**Yapılanlar:** tema düzenleyicideki sahne çerçevesi "hazırım" iletisini bir kez gönderiyordu. React sayfa geçişi sürerken effect'leri beklettiği için ileti dinleyici takılmadan gelip kayboluyordu; yenileyince geçiş olmadığından düzeliyordu. Çerçeve artık ilk mesajı alana dek iletiyi yineliyor, yenilenen çerçeve sahneyi yeniden alıyor. Stil paketi beklemesi de aynı boşluğa karşı `useSyncExternalStore` kullanıyor.
+
 ## 2026-12-23 — Oturum iptali ve katılım sınırında kalanlar
 
 **Yapılanlar:** "tüm oturumları iptal" şifre istiyor ve projeksiyon ekranlarını da kapatıyor (şifre değişimi ve seed ile sıfırlama da). Host oturumu kimin eşleştirdiğini tutuyor (`paired_by`, `started_at`, migration `0021`): çıkarılınca bağladığı telefonlar da düşüyor, eşleştirme 48 saati yeniden başlatmıyor. PIN/kod denemesinde denetim ve sayma tek sırada, biçimsiz girdi sayılmıyor. Üretimde örnek `JWT_SECRET` reddediliyor; puan geri almanın tekrarı yalnız kendi olayının kaydını döndürüyor.

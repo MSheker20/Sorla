@@ -1,4 +1,4 @@
-import { lazy, useEffect, useState, type ComponentType, type LazyExoticComponent } from 'react'
+import { lazy, useEffect, useSyncExternalStore, type ComponentType, type LazyExoticComponent } from 'react'
 
 /**
  * Tema stili motoru (DESIGN §4.1a). Stil paketi = `themes/<stil>/` klasörü: `style.css` (`[data-style='<stil>']` altında
@@ -42,11 +42,22 @@ export const BACKDROPS: Partial<Record<ThemeStyle, LazyExoticComponent<Component
 )
 
 const loaded = new Set<ThemeStyle>(['stamp'])
+const listeners = new Set<() => void>()
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
 
 async function loadStyle(style: ThemeStyle): Promise<void> {
   try {
     await PACKS[style]?.css()
     loaded.add(style)
+    listeners.forEach((l) => {
+      l()
+    })
   } catch {
     // Paket inemezse `stamp` kalır; sonraki istek yeniden dener.
   }
@@ -63,16 +74,10 @@ export function preloadStyles(): void {
 /** İstenen stilin paketini indirir; hazır olana dek `stamp` döner (inmiş pakette beklemez). */
 export function useThemeStyle(style: unknown): ThemeStyle {
   const wanted = isThemeStyle(style) ? style : 'stamp'
-  const [, rerender] = useState(0)
+  // Çizim ile effect arasında inen paket de görülür (sayfa geçişinde effect'ler gecikir).
+  const ready = useSyncExternalStore(subscribe, () => loaded.has(wanted))
   useEffect(() => {
-    if (loaded.has(wanted)) return
-    let live = true
-    void loadStyle(wanted).then(() => {
-      if (live) rerender((n) => n + 1)
-    })
-    return () => {
-      live = false
-    }
-  }, [wanted])
-  return loaded.has(wanted) ? wanted : 'stamp'
+    if (!ready) void loadStyle(wanted)
+  }, [wanted, ready])
+  return ready ? wanted : 'stamp'
 }

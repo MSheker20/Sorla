@@ -58,6 +58,9 @@ describe('ThemeStage', () => {
     expect(post).not.toHaveBeenCalled()
     send({ ready: true })
     expect(last()).toMatchObject({ kind: 'show', scene: 'question', loud: false })
+    const sent = post.mock.calls.length
+    send({ ready: true }) // yenilenen çerçeve sahneyi yeniden alır
+    expect(post.mock.calls.length).toBe(sent + 1)
 
     await user.click(screen.getByRole('button', { name: 'Cevap' }))
     expect(last()).toMatchObject({ kind: 'play', scene: 'reveal', loud: false })

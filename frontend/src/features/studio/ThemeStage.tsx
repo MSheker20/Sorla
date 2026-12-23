@@ -21,7 +21,8 @@ export function ThemeStage({ theme, compact = false }: { theme: Theme; compact?:
   const frame = useRef<HTMLIFrameElement>(null)
   const run = useRef(0)
   const [scale, setScale] = useState(0)
-  const [ready, setReady] = useState(false)
+  /** Çerçevenin hazır oluşu; yenilenen çerçeve yeniden bildirir ve sahneyi yeniden alır. */
+  const [ready, setReady] = useState(0)
   const [scene, setScene] = useState<Scene>('question')
   /** Oynatma; `n` aynı sahneyi yeniden başlatır. */
   const [play, setPlay] = useState<{ loud: boolean; n: number } | null>(null)
@@ -44,7 +45,7 @@ export function ThemeStage({ theme, compact = false }: { theme: Theme; compact?:
       if (e.source !== frame.current?.contentWindow || e.origin !== window.location.origin) return
       const d = e.data
       if ('ready' in d) {
-        setReady(true)
+        setReady((n) => n + 1)
         return
       }
       if (d.run !== run.current) return
@@ -61,7 +62,7 @@ export function ThemeStage({ theme, compact = false }: { theme: Theme; compact?:
   // Metin anahtar: aynı içerikli yeni tema nesnesi sahneyi yeniden başlatmaz.
   const themeKey = JSON.stringify(theme)
   useEffect(() => {
-    if (!ready) return
+    if (ready === 0) return
     run.current += 1
     const message: SceneMessage = { kind: play === null ? 'show' : 'play', loud, scene, theme: JSON.parse(themeKey) as Theme, run: run.current }
     frame.current?.contentWindow?.postMessage(message, window.location.origin)

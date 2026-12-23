@@ -35,11 +35,21 @@ export default function ThemeScene(): JSX.Element | null {
       if (e.data?.kind === 'show' || e.data?.kind === 'play') setMsg(e.data as SceneMessage)
     }
     window.addEventListener('message', onMessage)
-    reply({ ready: true })
     return () => {
       window.removeEventListener('message', onMessage)
     }
   }, [])
+
+  // Üst sayfa geç dinleyebilir (sayfa geçişi sürerken effect'leri bekler): ilk mesaj gelene dek yinelenir.
+  const waiting = msg === null
+  useEffect(() => {
+    if (!waiting) return
+    reply({ ready: true })
+    const id = window.setInterval(reply, 200, { ready: true })
+    return () => {
+      window.clearInterval(id)
+    }
+  }, [waiting])
 
   useEffect(() => {
     if (msg === null) return

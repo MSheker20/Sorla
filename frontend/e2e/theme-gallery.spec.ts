@@ -234,3 +234,23 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 
     }
   })
 }
+
+// Sayfa geçişi sürerken düzenleyicinin effect'leri bekler; sahnenin "hazırım" iletisi o sırada gelirse kaybolmamalı.
+test('düzenleyici önizlemesi sayfa geçişinden ve çerçeve yenilenmesinden sonra da dolar', async ({ browser, request }) => {
+  const ctx = await newScreen(browser, { viewport: { width: 1440, height: 900 } })
+  try {
+    const page = await ctx.newPage()
+    await openThemes(page, await adminToken(request))
+    await page.addStyleTag({ content: '::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 3s !important; }' })
+    await page.getByRole('link', { name: 'New theme' }).click()
+    const options = page.frameLocator('iframe[src="/theme-scene"]').locator('[data-option-id]')
+    await expect(options).toHaveCount(4)
+    await page.evaluate(() => {
+      document.querySelector('iframe')?.contentWindow?.location.reload()
+    })
+    await expect(options).toHaveCount(0)
+    await expect(options).toHaveCount(4)
+  } finally {
+    await ctx.close()
+  }
+})
