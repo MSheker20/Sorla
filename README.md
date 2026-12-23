@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>2026.12.7 “Cetvel” · Beta</b><br>
+  <b>2026.12.13 “Cetvel” · Beta</b><br>
   <a href="https://sorla.msheker.dev">sorla.msheker.dev</a> ·
   <a href="docs/PROJECT_CONTEXT.md">Şartname</a> ·
   <a href="docs/DESIGN.md">Tasarım</a> ·
@@ -102,11 +102,11 @@ Sorla, okulların, kulüplerin ve toplulukların canlı sunduğu çok gruplu bir
 - **Hızlı cevap girişi.** Sözlü yarışmada sunucu cevapları A–F tuşlarıyla art arda yazar; ekran sıradaki gruba kendiliğinden geçer.
 - **Excel ve yedek.** Sorular ve hazır gruplar Excel şablonuyla eklenir, sonuçlar tek Excel dosyasında iner; quiz medyasıyla birlikte .zip olarak yedeklenir.
 - **Zengin içerik.** Sorulara görsel, video ve ses; şıklara ses eklenebilir. Soru aralarına ara slaytlar konur, stüdyoda canlı önizleme vardır.
-- **Temalar ve ses paketleri.** Renk, logo ve ses paketi (ör. Gerilim, Kalem) quiz başına seçilir.
+- **Temalar.** Yedi hazır tema: Sorla, Minimal, Kara tahta, Cyberpunk, Retro arcade, TV stüdyosu ve Uzay; her birinin kendi görünümü, hareketleri ve sesleri var, logo eklenebilir. Tema quiz'e ya da tek tek sorulara seçilir.
 - **Değişmez puan kaydı.** Puan düzeltme ve geri alma yeni olay ekler; satır silinmez.
 - **Çok hesap.** Her okul, kulüp ya da kişi kendi hesabında çalışır; içerik hesaba özeldir. Hesapları yalnız platform sahibi açar ([docs/ACCOUNTS.md](docs/ACCOUNTS.md)).
 - **Türkçe ve İngilizce.** Arayüz tarayıcı dilinde açılır; soru içeriği iki dilde girilebilir.
-- **Özgün görsel kimlik.** Ayrıntı [docs/DESIGN.md](docs/DESIGN.md); sürüm notları uygulamadaki "Yenilikler" sayfasında.
+- **Özgün görsel kimlik.** Stüdyo, host, giriş ve katılım ekranları aynı sade görünümü paylaşır; oyun sahneleri seçilen temayla çizilir. Ayrıntı [docs/DESIGN.md](docs/DESIGN.md); sürüm notları uygulamadaki "Yenilikler" sayfasında.
 
 ## Mimari
 
