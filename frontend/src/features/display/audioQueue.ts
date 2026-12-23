@@ -1,66 +1,82 @@
 /**
  * Soru sesi + şık sesleri sırayla çalan basit kuyruk. Ses yalnız display'dedir (PC §5.1 not).
- * Tarayıcı otomatik oynatmayı engellerse `onBlocked` çağrılır; `resume` bir kullanıcı
- * hareketi içinden çağrılınca kaldığı yerden sürer. Diğer hatalar yumuşakça atlanır.
+ * Tarayıcı otomatik oynatmayı engellerse `onBlocked` çağrılır; `play` bir kullanıcı hareketi içinden
+ * yeniden çağrılınca kaldığı yerden sürer. Diğer hatalar yumuşakça atlanır.
  */
+export interface Track {
+  url: string
+  /** Çalma aralığı (saniye); yoksa baştan / sonuna kadar. */
+  start?: number | undefined
+  end?: number | undefined
+}
+
 export interface AudioQueue {
-  start(): void
-  resume(): void
+  /** Kaldığı yerden çalar; hepsi bittiyse baştan başlar. */
+  play(): void
+  pause(): void
   stop(): void
 }
 
-export function createAudioQueue(urls: readonly string[], onBlocked: () => void): AudioQueue {
+export function createAudioQueue(tracks: readonly Track[], onBlocked: () => void): AudioQueue {
   let index = 0
-  let stopped = false
+  let playing = false
   let current: HTMLAudioElement | null = null
 
+  function open({ url, start, end }: Track): HTMLAudioElement {
+    const audio = new Audio(url)
+    const next = (): void => {
+      advance(audio)
+    }
+    audio.addEventListener('ended', next, { once: true })
+    audio.addEventListener('error', next, { once: true })
+    if (start !== undefined) {
+      audio.addEventListener('loadedmetadata', () => { audio.currentTime = start }, { once: true })
+    }
+    if (end !== undefined) {
+      audio.addEventListener('timeupdate', () => {
+        if (audio.currentTime >= end) next()
+      })
+    }
+    return audio
+  }
+
   function playCurrent(): void {
-    if (stopped) return
-    const url = urls[index]
-    if (url === undefined) return
-    let audio: HTMLAudioElement
-    try {
-      audio = new Audio(url)
-    } catch {
-      advance()
-      return
-    }
+    const track = tracks[index]
+    if (!playing || track === undefined) return
+    const audio = current ?? open(track)
     current = audio
-    audio.addEventListener('ended', advance, { once: true })
-    audio.addEventListener('error', advance, { once: true })
-    let result: Promise<void>
-    try {
-      result = audio.play()
-    } catch {
-      advance()
-      return
-    }
     // Eski tarayıcılar/jsdom `undefined` döndürebilir; Promise.resolve her ikisini de karşılar.
-    void Promise.resolve(result).catch((err: unknown) => {
-      if (stopped) return
-      if (err instanceof DOMException && err.name === 'NotAllowedError') {
-        onBlocked()
-        return
-      }
-      advance()
+    void Promise.resolve(audio.play()).catch((err: unknown) => {
+      if (audio !== current) return
+      const name = err instanceof DOMException ? err.name : ''
+      if (name === 'NotAllowedError') onBlocked()
+      else if (name !== 'AbortError') advance(audio) // AbortError: çalma başlamadan duraklatıldı
     })
   }
 
-  function advance(): void {
-    if (stopped) return
+  /** Aynı parça için ikinci çağrı (hem `error` olayı hem reddedilen söz) yok sayılır. */
+  function advance(from: HTMLAudioElement): void {
+    if (from !== current) return
+    from.pause()
+    current = null
     index += 1
     playCurrent()
   }
 
   return {
-    start: playCurrent,
-    resume: playCurrent,
+    play(): void {
+      playing = true
+      if (index >= tracks.length) index = 0
+      playCurrent()
+    },
+    pause(): void {
+      playing = false
+      current?.pause()
+    },
     stop(): void {
-      stopped = true
-      if (current !== null) {
-        current.pause()
-        current = null
-      }
+      playing = false
+      current?.pause()
+      current = null
     },
   }
 }

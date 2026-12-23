@@ -84,6 +84,7 @@ var (
 	ErrInvalidVideoURL      = newErr("invalid_video_url")
 	ErrVideoWithImage       = newErr("video_with_image")
 	ErrNoVideo              = newErr("no_video")
+	ErrNoAudio              = newErr("no_audio")
 	ErrNoMedia              = newErr("no_media")
 	ErrSlideEmpty           = newErr("slide_empty")
 	ErrSlideLimit           = newErr("slide_limit")

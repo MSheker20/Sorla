@@ -89,7 +89,7 @@ function DisplayScene({
 
   const tracks = collectTracks(state.question)
   // Soru sesi tören perdesi kalkınca başlar (perde arkasında çalmaz).
-  const audio = useQuestionAudio(state.question?.sq_id, holdMedia ? '' : status, tracks)
+  const audio = useQuestionAudio(state.question?.sq_id, holdMedia ? '' : status, tracks, state.question?.audio?.playing === true)
 
   // Soru öncesi sıralar: puan tablosunda sıra değişimi çipi için (render sırasında türetilen durum).
   const [baseline, setBaseline] = useState<{ key: string; ranks: Map<string, number> }>({

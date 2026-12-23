@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-24 — Soru sesi videodaki gibi kontrol ediliyor
+
+**Yapılanlar:** host'ta "Sesi çal/durdur" (`set_audio_playing`, `audio_playing`), editörde soru sesinin başlangıç/bitişi ve sesi kimin başlatacağı (migration `0022`). Display kuyruğu duraklayınca yerini koruyor; host'a yalnız durum gider, ses adresi gitmez.
+**Kararlar (kullanıcı):** kapsam "tam video gibi". Bu yüzden ses artık süre başlayınca kesilmez; host durdurur ya da soru ekrandan kalkınca durur. Alan `audio_manual` (varsayılan false): eski sorular, eski yedekler ve alanı göndermeyen istemciler kendiliğinden çalmaya devam eder.
+**Açık konular:** ses bitince host düğmesi "durdur"da kalır (videoda da öyle); yeniden çalmak iki basış.
+
 ## 2026-12-23 — Yeni görünüm bütün uygulama ekranlarında, Minimal yenilendi
 
 **Yapılanlar:** stüdyonun görünümü (nötr zemin, ince kontur, turuncu düğme) host, eşleştirme, giriş sayfası, sürüm notları, hata sayfası, katılım ve lobi beklemesine geldi; tokenlar ortak (`data-screen` = `studio`/`host`/`home`), host düğmeleri stüdyonun sınıflarını kullanıyor. Minimal aynı kayıtta yenilendi: konturlu kart, köşe ışığı, turuncu vurgu, Archivo; sesleri aynı.

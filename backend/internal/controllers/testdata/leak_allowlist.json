@@ -1376,6 +1376,8 @@
   ],
   "tiebreak_question_shown": [
    "question",
+   "question.audio",
+   "question.audio.playing",
    "question.audio_url",
    "question.image_layout",
    "question.image_url",
@@ -1447,6 +1449,8 @@
   ],
   "tiebreak_answering": [
    "question",
+   "question.audio",
+   "question.audio.playing",
    "question.audio_url",
    "question.image_layout",
    "question.image_url",
@@ -1521,6 +1525,8 @@
    "option_counts",
    "option_counts.{id}",
    "question",
+   "question.audio",
+   "question.audio.playing",
    "question.audio_url",
    "question.correct_option_id",
    "question.correct_option_ids",
@@ -1659,6 +1665,8 @@
   ],
   "question_shown": [
    "question",
+   "question.audio",
+   "question.audio.playing",
    "question.audio_url",
    "question.image_url",
    "question.image_layout",
@@ -1727,6 +1735,8 @@
   ],
   "answering": [
    "question",
+   "question.audio",
+   "question.audio.playing",
    "question.audio_url",
    "question.image_url",
    "question.image_layout",
@@ -1796,6 +1806,8 @@
   ],
   "paused": [
    "question",
+   "question.audio",
+   "question.audio.playing",
    "question.audio_url",
    "question.image_url",
    "question.image_layout",
@@ -1865,6 +1877,8 @@
   ],
   "locked": [
    "question",
+   "question.audio",
+   "question.audio.playing",
    "question.audio_url",
    "question.image_url",
    "question.image_layout",
@@ -1936,6 +1950,8 @@
    "option_counts",
    "option_counts.{id}",
    "question",
+   "question.audio",
+   "question.audio.playing",
    "question.audio_url",
    "question.correct_option_id",
    "question.correct_option_ids",

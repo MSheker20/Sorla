@@ -5,6 +5,7 @@ import (
 	"github.com/google/uuid"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -52,6 +53,12 @@ func ParseYouTubeID(raw string) (string, bool) {
 	return id, true
 }
 
+// validRange isteğe bağlı oynatma aralığını (video ve ses) denetler.
+func validRange(start, end *int) bool {
+	return (start == nil || (*start >= 0 && *start <= maxVideoSec)) && (end == nil || (*end >= 1 && *end <= maxVideoSec)) &&
+		(start == nil || end == nil || *end > *start)
+}
+
 // videoInput stüdyo girdisindeki video alanlarını doğrular; boş adres = video yok.
 func videoInput(rawURL string, start, end *int, autoplay bool, hasImage bool) (id *string, s, e *int, ap bool, err error) {
 	if strings.TrimSpace(rawURL) == "" {
@@ -64,8 +71,7 @@ func videoInput(rawURL string, start, end *int, autoplay bool, hasImage bool) (i
 	if hasImage {
 		return nil, nil, nil, false, ErrVideoWithImage
 	}
-	if (start != nil && (*start < 0 || *start > maxVideoSec)) || (end != nil && (*end < 1 || *end > maxVideoSec)) ||
-		(start != nil && end != nil && *end <= *start) {
+	if !validRange(start, end) {
 		return nil, nil, nil, false, ErrValidation
 	}
 	return &v, start, end, autoplay, nil
@@ -88,6 +94,26 @@ func videoOf(q *models.GameQuestion, s *models.GameSession) *QuestionVideo {
 	// slide_shown'da oynatma durumu slaydındır; soru videosu duruyor sayılır.
 	return &QuestionVideo{ID: *q.VideoID, StartSec: q.VideoStartSec, EndSec: q.VideoEndSec, Autoplay: q.VideoAutoplay,
 		Playing: s.VideoPlaying && s.Status != models.StatusSlideShown}
+}
+
+// QuestionAudio sorunun ses durumu: display ve host'a gider, play'e hiç gitmez. Ses adresi burada yoktur;
+// yalnız display ayrıca alır (S25). Aralık yalnız soru sesinindir, Playing şık seslerini de kapsar.
+type QuestionAudio struct {
+	StartSec *int `json:"start_sec,omitempty"`
+	EndSec   *int `json:"end_sec,omitempty"`
+	Playing  bool `json:"playing"`
+}
+
+// hasAudio soruda ya da şıklarından birinde ses var mı.
+func hasAudio(q *models.GameQuestion, opts []models.GameOption) bool {
+	return q.AudioAssetID != nil || slices.ContainsFunc(opts, func(o models.GameOption) bool { return o.AudioAssetID != nil })
+}
+
+func audioOf(q *models.GameQuestion, opts []models.GameOption, s *models.GameSession) *QuestionAudio {
+	if !hasAudio(q, opts) {
+		return nil
+	}
+	return &QuestionAudio{StartSec: q.AudioStartSec, EndSec: q.AudioEndSec, Playing: s.AudioPlaying && s.Status != models.StatusSlideShown}
 }
 
 // SlideView ara slayt içeriğidir: display'e ekrandaki slayt, host'a ekrandaki ve sıradaki slayt.

@@ -171,7 +171,7 @@ export function canSetPlayersEnabled(status: string): boolean {
   return status === 'lobby' || status === 'slide_shown' || status === 'revealed' || status === 'scoreboard'
 }
 
-/** `set_video_playing`: soru (question_shown … revealed) ya da ara slayt ekrandayken. */
+/** `set_video_playing` ve (slayt dışında) `set_audio_playing`: soru (question_shown … revealed) ya da ara slayt ekrandayken. */
 export function canSetVideoPlaying(status: string): boolean {
   return ['question_shown', 'slide_shown', 'answering', 'paused', 'locked', 'revealed'].includes(status)
 }

@@ -54,11 +54,13 @@ type DisplayQuestion struct {
 	TextSize    string    `json:"text_size,omitempty"`
 	Font        string    `json:"font,omitempty"`
 	// Zoom host'un canlı büyütmesi: none | text | media.
-	Zoom            string          `json:"zoom,omitempty"`
-	Video           *DisplayVideo   `json:"video,omitempty"`
-	AudioURL        string          `json:"audio_url,omitempty"`
-	Options         []DisplayOption `json:"options"`
-	CorrectOptionID *uuid.UUID      `json:"correct_option_id,omitempty"`
+	Zoom     string        `json:"zoom,omitempty"`
+	Video    *DisplayVideo `json:"video,omitempty"`
+	AudioURL string        `json:"audio_url,omitempty"`
+	// Audio soru sesinin aralığı ve host'un çal/durdur durumu; soruda ya da şıklarda ses varsa dolu.
+	Audio           *services.QuestionAudio `json:"audio,omitempty"`
+	Options         []DisplayOption         `json:"options"`
+	CorrectOptionID *uuid.UUID              `json:"correct_option_id,omitempty"`
 	// CorrectOptionIDs tüm doğru şıklar (birden çok olabilir); yalnızca revealed.
 	CorrectOptionIDs []uuid.UUID `json:"correct_option_ids,omitempty"`
 	// CorrectValue değer tahmininin doğru değeri; yalnızca revealed.
@@ -289,7 +291,7 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 	q := v.Question
 	dq := &DisplayQuestion{SQID: q.SQID, Ordinal: v.Ordinal, Total: v.TotalQuestions, Type: q.Type, Text: fromResolved(q.Text),
 		Passage: fromResolvedPtr(q.Passage), ImageURL: mediaURL(in.Media, q.ImageAssetID),
-		AudioURL: mediaURL(in.Media, q.AudioAssetID), TextSize: q.TextSize, Font: q.Font, Zoom: q.Zoom, Options: []DisplayOption{}}
+		AudioURL: mediaURL(in.Media, q.AudioAssetID), Audio: q.Audio, TextSize: q.TextSize, Font: q.Font, Zoom: q.Zoom, Options: []DisplayOption{}}
 	if q.Video != nil {
 		dq.Video = &DisplayVideo{ID: q.Video.ID, StartSec: q.Video.StartSec, EndSec: q.Video.EndSec, Playing: q.Video.Playing}
 	}

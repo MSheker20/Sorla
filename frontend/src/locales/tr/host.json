@@ -363,6 +363,12 @@
     "playing": "Video ekranda oynuyor.",
     "paused": "Video duruyor."
   },
+  "audio": {
+    "play": "Sesi çal",
+    "pause": "Sesi durdur",
+    "playing": "Ses ekranda çalıyor.",
+    "paused": "Ses duruyor."
+  },
   "zoom": {
     "label": "Ekranda büyüt",
     "text": "Soruyu büyüt",

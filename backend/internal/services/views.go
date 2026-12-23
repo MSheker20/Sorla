@@ -87,6 +87,7 @@ type PublicQuestion struct {
 	Zoom           string         `json:"zoom,omitempty"`           // yalnızca display; oturumdan
 	Video          *QuestionVideo `json:"video,omitempty"`          // yalnızca display
 	AudioAssetID   *uuid.UUID     `json:"audio_asset_id,omitempty"` // yalnızca display (S25)
+	Audio          *QuestionAudio `json:"audio,omitempty"`          // yalnızca display
 	Options        []PublicOption `json:"options"`
 	Reveal         *PublicReveal  `json:"reveal,omitempty"`
 	Versus         *VersusView    `json:"versus,omitempty"` // versus; Options geçerli eşleşmenin iki girişidir
@@ -434,6 +435,7 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		pq.ImageAssetID, pq.AudioAssetID, pq.ImageLayout = q.ImageAssetID, q.AudioAssetID, q.ImageLayout
 		pq.TextSize, pq.Font, pq.Zoom = q.TextSize, q.Font, s.Zoom
 		pq.Video = videoOf(q, s)
+		pq.Audio = audioOf(q, opts, s)
 	}
 	for _, o := range opts {
 		po := PublicOption{ID: o.ID, Position: o.Position}
@@ -499,6 +501,7 @@ type HostQuestion struct {
 	ImageAssetID         *uuid.UUID
 	ImageLayout          string
 	Video                *QuestionVideo
+	Audio                *QuestionAudio
 	Options              []HostOption
 	CorrectOptionID      *uuid.UUID
 	CorrectValue         *float64
@@ -690,7 +693,7 @@ func hostQuestion(r *repository.Repo, s *models.GameSession, sq *models.SessionQ
 	}
 	hq := &HostQuestion{SQID: sq.ID, GameQuestionID: q.ID, Type: q.Type, Ordinal: sq.Ordinal, Status: sq.Status, AnswerMode: sq.AnswerMode,
 		Points: sq.Points, TimeLimitSec: q.TimeLimitSec, Text: q.Text, Passage: q.Passage, Explanation: q.Explanation,
-		ImageAssetID: q.ImageAssetID, ImageLayout: q.ImageLayout, Video: videoOf(q, s), CorrectOptionID: sq.CorrectOptionID, CorrectValue: q.CorrectValue,
+		ImageAssetID: q.ImageAssetID, ImageLayout: q.ImageLayout, Video: videoOf(q, s), Audio: audioOf(q, opts, s), CorrectOptionID: sq.CorrectOptionID, CorrectValue: q.CorrectValue,
 		ExtensionSecondsUsed: used}
 	for _, o := range opts {
 		hq.Options = append(hq.Options, HostOption{ID: o.ID, Position: o.Position, Text: o.Text, IsCorrect: o.IsCorrect})

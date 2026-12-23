@@ -139,6 +139,7 @@
   "theme_style_invalid": "This theme style isn’t recognized. Refresh the page and try again.",
   "invalid_video_url": "Enter a valid YouTube link.",
   "video_with_image": "A question cannot have both an image and a video.",
+  "no_audio": "This question has no audio.",
   "no_video": "This question has no video.",
   "no_media": "This question has no image or video.",
   "slide_empty": "Add a title, an image or a video to the slide.",

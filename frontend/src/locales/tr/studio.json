@@ -296,6 +296,8 @@
     "video_end_placeholder": "son",
     "video_range_help": "Saniye ya da dk:sn (ör. 90 ya da 1:30). Boş: baştan / sonuna kadar.",
     "video_playback": "Oynatma",
+    "audio_playback": "Sesi kim başlatsın?",
+    "audio_playback_auto": "Soru gösterilince otomatik çalar",
     "video_playback_host": "Host başlatır",
     "video_playback_auto": "Soru gösterilince otomatik oynar",
     "meta_video": "video",

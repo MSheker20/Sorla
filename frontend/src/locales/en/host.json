@@ -363,6 +363,12 @@
     "playing": "The video is playing on the display.",
     "paused": "The video is paused."
   },
+  "audio": {
+    "play": "Play audio",
+    "pause": "Pause audio",
+    "playing": "The audio is playing on the display.",
+    "paused": "The audio is paused."
+  },
   "zoom": {
     "label": "Enlarge on display",
     "text": "Enlarge question",

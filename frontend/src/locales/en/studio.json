@@ -296,6 +296,8 @@
     "video_end_placeholder": "end",
     "video_range_help": "Seconds or m:ss (e.g. 90 or 1:30). Empty: from the start / to the end.",
     "video_playback": "Playback",
+    "audio_playback": "Who starts the audio?",
+    "audio_playback_auto": "Plays automatically when the question is shown",
     "video_playback_host": "Host starts it",
     "video_playback_auto": "Plays automatically when the question is shown",
     "meta_video": "video",

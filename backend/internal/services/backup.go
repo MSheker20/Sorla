@@ -65,22 +65,25 @@ type backupVideo struct {
 }
 
 type backupQuestion struct {
-	Type         string               `json:"type"`
-	Text         models.LocalizedText `json:"text"`
-	Passage      models.LocalizedText `json:"passage,omitempty"`
-	Explanation  models.LocalizedText `json:"explanation,omitempty"`
-	TimeLimitSec int                  `json:"time_limit_sec"`
-	Points       int                  `json:"points"`
-	AnswerMode   *string              `json:"answer_mode,omitempty"`
-	CorrectValue *float64             `json:"correct_value,omitempty"`
-	Image        string               `json:"image,omitempty"`
-	Audio        string               `json:"audio,omitempty"`
-	ImageLayout  string               `json:"image_layout"`
-	TextSize     string               `json:"text_size"`
-	Font         string               `json:"font"`
-	Theme        string               `json:"theme,omitempty"` // sorunun kendi teması (adıyla)
-	Video        *backupVideo         `json:"video,omitempty"`
-	Options      []backupOption       `json:"options"`
+	Type          string               `json:"type"`
+	Text          models.LocalizedText `json:"text"`
+	Passage       models.LocalizedText `json:"passage,omitempty"`
+	Explanation   models.LocalizedText `json:"explanation,omitempty"`
+	TimeLimitSec  int                  `json:"time_limit_sec"`
+	Points        int                  `json:"points"`
+	AnswerMode    *string              `json:"answer_mode,omitempty"`
+	CorrectValue  *float64             `json:"correct_value,omitempty"`
+	Image         string               `json:"image,omitempty"`
+	Audio         string               `json:"audio,omitempty"`
+	AudioStartSec *int                 `json:"audio_start_sec,omitempty"`
+	AudioEndSec   *int                 `json:"audio_end_sec,omitempty"`
+	AudioManual   bool                 `json:"audio_manual,omitempty"`
+	ImageLayout   string               `json:"image_layout"`
+	TextSize      string               `json:"text_size"`
+	Font          string               `json:"font"`
+	Theme         string               `json:"theme,omitempty"` // sorunun kendi teması (adıyla)
+	Video         *backupVideo         `json:"video,omitempty"`
+	Options       []backupOption       `json:"options"`
 	// versus; alanlar isteğe bağlı olduğundan eski yedekler aynı sürümle açılır.
 	Entries        []backupEntry `json:"entries,omitempty"`
 	ShuffleEntries bool          `json:"shuffle_entries,omitempty"`
@@ -231,6 +234,7 @@ func (s *Studio) PrepareBackup(ctx context.Context, quizID uuid.UUID) (*Backup, 
 		order[qq.ID] = i + 1
 		bq := backupQuestion{Type: qq.Type, Text: qq.Text, Passage: qq.Passage, Explanation: qq.Explanation, TimeLimitSec: int(qq.TimeLimitSec),
 			Points: qq.Points, AnswerMode: qq.AnswerMode, CorrectValue: qq.CorrectValue, Image: path(qq.ImageAssetID), Audio: path(qq.AudioAssetID),
+			AudioStartSec: qq.AudioStartSec, AudioEndSec: qq.AudioEndSec, AudioManual: qq.AudioManual,
 			ImageLayout: qq.ImageLayout, TextSize: qq.TextSize, Font: qq.Font,
 			Video: video(qq.VideoID, qq.VideoStartSec, qq.VideoEndSec, qq.VideoAutoplay), Options: []backupOption{},
 			ShuffleEntries: qq.ShuffleEntries, LiveTally: qq.LiveTally}
@@ -548,8 +552,9 @@ func (v *backupVideo) input() (url string, start, end *int, auto bool) {
 
 func (q *backupQuestion) input(assets map[string]*uuid.UUID) QuestionInput {
 	in := QuestionInput{Type: q.Type, Text: q.Text, Passage: q.Passage, Explanation: q.Explanation, TimeLimitSec: &q.TimeLimitSec, Points: &q.Points,
-		AnswerMode: q.AnswerMode, CorrectValue: q.CorrectValue, AudioAssetID: assets[q.Audio], ImageAssetID: assets[q.Image],
-		ImageLayout: q.ImageLayout, TextSize: q.TextSize, Font: q.Font,
+		AnswerMode: q.AnswerMode, CorrectValue: q.CorrectValue, AudioAssetID: assets[q.Audio], AudioStartSec: q.AudioStartSec, AudioEndSec: q.AudioEndSec, AudioManual: q.AudioManual,
+		ImageAssetID: assets[q.Image],
+		ImageLayout:  q.ImageLayout, TextSize: q.TextSize, Font: q.Font,
 		ShuffleEntries: q.ShuffleEntries, LiveTally: q.LiveTally}
 	in.VideoURL, in.VideoStartSec, in.VideoEndSec, in.VideoAutoplay = q.Video.input()
 	for _, o := range q.Options {

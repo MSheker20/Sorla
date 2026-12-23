@@ -14,6 +14,7 @@ import { SlidePreview } from './SlidePreview'
 import type { HostRunner } from './useHostRunner'
 import { btnSecondary } from './ui'
 import { VersusPane } from './VersusPane'
+import { AudioControl } from './AudioControl'
 import { VideoControl } from './VideoControl'
 import { ZoomControl } from './ZoomControl'
 
@@ -103,6 +104,7 @@ function DisplayControls({ state, runner, connected }: Omit<PaneProps, 'locales'
   return (
     <>
       <VideoControl state={state} runner={runner} connected={connected} />
+      <AudioControl state={state} runner={runner} connected={connected} />
       <ZoomControl state={state} runner={runner} connected={connected} />
     </>
   )

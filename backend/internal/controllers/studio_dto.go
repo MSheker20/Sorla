@@ -208,6 +208,9 @@ type questionDTO struct {
 	VideoStartSec *int                 `json:"video_start_sec"`
 	VideoEndSec   *int                 `json:"video_end_sec"`
 	VideoAutoplay bool                 `json:"video_autoplay"`
+	AudioStartSec *int                 `json:"audio_start_sec"`
+	AudioEndSec   *int                 `json:"audio_end_sec"`
+	AudioManual   bool                 `json:"audio_manual"`
 	CorrectValue  *float64             `json:"correct_value,omitempty"`
 	Options       []optionDTO          `json:"options"`
 	// versus; girişler konum sırasıyladır.
@@ -231,7 +234,8 @@ func toQuestionDTO(v services.QuestionView) questionDTO {
 	return questionDTO{ID: q.ID, QuizID: q.QuizID, Position: q.Position, Type: q.Type, Text: q.Text, Passage: q.Passage,
 		Explanation: q.Explanation, TimeLimitSec: q.TimeLimitSec, Points: q.Points, AnswerMode: q.AnswerMode,
 		AudioAssetID: q.AudioAssetID, ImageAssetID: q.ImageAssetID, ImageLayout: q.ImageLayout, TextSize: q.TextSize, Font: q.Font, ThemeID: q.ThemeID,
-		VideoID: q.VideoID, VideoStartSec: q.VideoStartSec, VideoEndSec: q.VideoEndSec, VideoAutoplay: q.VideoAutoplay, CorrectValue: q.CorrectValue, Options: opts,
+		VideoID: q.VideoID, VideoStartSec: q.VideoStartSec, VideoEndSec: q.VideoEndSec, VideoAutoplay: q.VideoAutoplay,
+		AudioStartSec: q.AudioStartSec, AudioEndSec: q.AudioEndSec, AudioManual: q.AudioManual, CorrectValue: q.CorrectValue, Options: opts,
 		Entries: entries, ShuffleEntries: q.ShuffleEntries, LiveTally: q.LiveTally,
 		CreatedAt: q.CreatedAt.UTC(), UpdatedAt: q.UpdatedAt.UTC()}
 }

@@ -87,6 +87,15 @@ describe('soru doğrulama ve yük', () => {
   })
 })
 
+describe('soru sesi', () => {
+  it('aralık ve başlatma kipi yüke girer; ses yoksa düşer', () => {
+    const v = { ...questionValues(undefined), text: { tr: 'a' }, audioAssetId: 'aud', audioStart: '1:30', audioEnd: '', audioManual: true }
+    expect(questionPayload(v, ['tr'])).toMatchObject({ audio_start_sec: 90, audio_end_sec: null, audio_manual: true })
+    expect(questionPayload({ ...v, audioAssetId: null }, ['tr'])).toMatchObject({ audio_start_sec: null, audio_end_sec: null, audio_manual: false })
+    expect(validateQuestion({ ...v, audioEnd: '20' }, ['tr'], 'tr').audio_range).toBe('video_range')
+  })
+})
+
 describe('YouTube videosu', () => {
   const ID = 'dQw4w9WgXcQ'
   it('adres biçimlerinden kimlik çıkarır, başka alan adını reddeder', () => {
@@ -146,6 +155,7 @@ describe('hata kodu çevirileri (PC §8.4–8.5)', () => {
     'invalid_video_url',
     'video_with_image',
     'no_video',
+    'no_audio',
     'missing_default_locale',
     'asset_kind_mismatch',
     'unsupported_locale',
