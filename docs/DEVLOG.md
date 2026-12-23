@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-23 — Oturum iptali ve katılım sınırında kalanlar
+
+**Yapılanlar:** "tüm oturumları iptal" şifre istiyor ve projeksiyon ekranlarını da kapatıyor (şifre değişimi ve seed ile sıfırlama da). Host oturumu kimin eşleştirdiğini tutuyor (`paired_by`, `started_at`, migration `0021`): çıkarılınca bağladığı telefonlar da düşüyor, eşleştirme 48 saati yeniden başlatmıyor. PIN/kod denemesinde denetim ve sayma tek sırada, biçimsiz girdi sayılmıyor. Üretimde örnek `JWT_SECRET` reddediliyor; puan geri almanın tekrarı yalnız kendi olayının kaydını döndürüyor.
+**Kararlar:** katılım engeli 10 ve 30 dakikadan 2 dakikaya indi, çünkü okul ağında tek cihaz herkesi durdurabiliyordu; kod eşiği 20'den 100'e çıktı (kod 40 bit, tahmin yine olanaksız). PIN tahmini tek adresten saatte ≈ 1.500 denemeye çıkar; PIN zaten sır değil. Telefon kendisini bağlayan bilgisayarı çıkarırsa düşmez.
+**Açık konular:** engel hâlâ adres başına; cihaz başına ayrım yok.
+
 ## 2026-12-23 — Bağlantı sınırları, hafif quiz listesi, depolama kotası
 
 **Yapılanlar:** oyun başına 300 yarışmacı akışı ve host/display'e ayrılmış %10 pay; SSE'ye belirteç başına bağlanma hızı; nginx'te adres başına eşzamanlı istek sınırı ve kısa gövde süresi; edge Caddy'de başlık boyutu ve süresi. Quiz listesi yalnız ilk soruyu yüklüyor, tema ve eksik sayıları SQL'de sayılıyor. Hesap başına medya kotası (`MEDIA_QUOTA_MB`, 500 MiB, kullanıcı kararı) yüklemede ve yedekten yüklemede uygulanıyor.

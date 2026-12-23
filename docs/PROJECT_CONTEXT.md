@@ -557,7 +557,9 @@ Oturumda bir sorunun oynanış kaydı. Soru içeriği burada kopyalanmaz; oyunun
 | `token_hash` | CHAR(64) | NOT NULL, UNIQUE; ham token'ın SHA-256 hex özeti |
 | `label` | VARCHAR(60) | NULL; cihaz adı (istemci gönderir, ör. "Sahne bilgisayarı", "Telefon") |
 | `origin` | VARCHAR(8) | NOT NULL; CHECK ∈ (`admin`,`pairing`); admin JWT'siyle mi, telefon eşleştirme biletiyle mi açıldı |
-| `expires_at` | TIMESTAMPTZ | NOT NULL; oluşturma + 12 saat; her istekte kalan süre 1 saatin altındaysa +12 saat kayar, mutlak üst sınır oluşturma + 48 saat |
+| `expires_at` | TIMESTAMPTZ | NOT NULL; oluşturma + 12 saat; her istekte kalan süre 1 saatin altındaysa +12 saat kayar, mutlak üst sınır `started_at` + 48 saat |
+| `paired_by` | UUID | NULL; FK `host_sessions` ON DELETE SET NULL; telefonu eşleştiren host oturumu (admin açtıysa NULL) |
+| `started_at` | TIMESTAMPTZ | NOT NULL; eşleştirme zincirinin başı: telefon, kendisini eşleştirenin değerini alır, 48 saat yeniden başlamaz |
 | `last_seen_at` | TIMESTAMPTZ | NOT NULL; en fazla dakikada bir yazılır |
 | `revoked_at` | TIMESTAMPTZ | NULL |
 | `ip`, `user_agent` | VARCHAR(64), VARCHAR(200) | denetim için; UA kısaltılır |
@@ -566,7 +568,7 @@ Oturumda bir sorunun oynanış kaydı. Soru içeriği burada kopyalanmaz; oyunun
 - Host oturumu yalnızca iki yolla açılır (karar S01, S30): admin JWT'siyle (`POST /quizzes/:id/games` açılışta, ya da `POST /games/:id/host-sessions`) ya da geçerli bir host oturumunun ürettiği tek kullanımlık **telefon eşleştirme biletiyle** (§3.17, §9.3). Host PIN'i yoktur.
 - Oyun başına aynı anda en fazla 3 geçerli host oturumu. 4.'sü açılınca `last_seen_at`'i en eski olan iptal edilir ve ona SSE `revoked` olayı gider.
 - Birden çok host oturumu (ör. bilgisayar + telefon) aynı oyunu **eşit yetkiyle** ve aynı anda yönetir; çakışmalar §4.4'teki iyimser kilit ve idempotency ile çözülür. Oyun oturumu host oturumuna bağlı değildir.
-- Admin `DELETE /games/:id/host-sessions/:hsId` ile tek bir host oturumunu, `POST /me/sessions/revoke-all` ile (JWT'lerle birlikte) hesabın bütün oyunlarındaki (biten dahil) host oturumlarını iptal eder. Şifre değişimi ve seed ile şifre sıfırlama da aynısını yapar. O sırada süren telefon eşleştirmesi oyun kilidinde sıralanır ve oturum bırakmaz. Hesap dondurma host oturumlarına dokunmaz (ACCOUNTS A5). Oyun `finished` olduktan 24 saat sonra host token'ları geçersizdir.
+- Admin `DELETE /games/:id/host-sessions/:hsId` ile tek bir host oturumunu, `POST /me/sessions/revoke-all` ile (JWT'lerle birlikte) hesabın bütün oyunlarındaki (biten dahil) host ve display oturumlarını iptal eder. Bir host oturumu çıkarılınca onun eşleştirdiği telefonlar da (zincirleme) iptal edilir; tek istisna isteği yapan oturumdur (bilgisayarı çıkaran telefon düşmez). Kendi çıkışı (`current`) ve 3 oturum sınırı yalnız tek oturumu kapatır. Şifre değişimi ve seed ile şifre sıfırlama da aynısını yapar. O sırada süren telefon eşleştirmesi ve display açılışı oyun kilidinde sıralanır ve oturum bırakmaz. Hesap dondurma host oturumlarına dokunmaz (ACCOUNTS A5). Oyun `finished` olduktan 24 saat sonra host token'ları geçersizdir.
 
 ### 3.16 `PlayerDevice`
 
@@ -1125,11 +1127,11 @@ data: {"reason":"revoked"}
 | GET | `/me` | admin | → `{id, email, name, ui_locale}` | 401 |
 | PATCH | `/me` | admin | `{name?, ui_locale?}` → user | 400 |
 | PUT | `/me/password` | admin | `{current_password, new_password}` → `{token}` (yeni `tv` ile); hesabın tüm host oturumları da iptal edilir (`revoked`) | 400 `wrong_password`, 400 `weak_password` |
-| POST | `/me/sessions/revoke-all` | admin | → `{token}`; `tv` artar, hesabın tüm host oturumları da iptal edilir (`revoked`) | — |
+| POST | `/me/sessions/revoke-all` | admin | `{current_password}` → `{token}`; `tv` artar, hesabın tüm host ve display oturumları da iptal edilir (`revoked`); şifre değişimiyle aynı hız sınırı | 400 `wrong_password` |
 
 Tek yönetici hesabı vardır (§3.2); yönetici ekleme, listeleme ve silme uçları yoktur.
 
-- JWT: HS256, `JWT_SECRET` ≥ 32 bayt (daha kısaysa API başlamaz); claim'ler `sub`, `tv`, `iat`, `exp` (12 saat). Yenileme ucu yoktur; süre dolunca yeniden giriş.
+- JWT: HS256, `JWT_SECRET` ≥ 32 bayt (daha kısaysa API başlamaz); claim'ler `sub`, `tv`, `iat`, `exp` (12 saat). Üretimde `.env.example`'daki `CHANGE_ME…` değeri de reddedilir. Yenileme ucu yoktur; süre dolunca yeniden giriş.
 - Şifre kuralı: 10–128 karakter ve en çok 72 bayt (bcrypt girdi sınırı; sessiz kırpma yok, aşan 400 `weak_password`); yaygın şifre listesi kontrolü yoktur (S11).
 - Doğrulama: yalnızca HS256 kabul edilir (`none`/HS384/RS vb. 401); `exp` ve `iat` zorunlu; `tv` DB'deki kullanıcıyla eşleşmeli; silinmiş kullanıcı 401. `JWT_SECRET` tanımlıysa her ortamda ≥ 32 bayt (kısa olan API'yi başlatmaz); boşsa yalnızca geliştirmede süreç başına rastgele sır kullanılır.
 - Giriş sınırı: IP başına 20/dk, IP+e-posta başına 10/dk. **Kilit IP+e-posta başınadır:** 15 dk içinde 5 hata → yalnız o IP'ye 15 dk kilit (423 `account_locked`, `Retry-After`); hesap sahibi başka ağdan girer. Bir e-postaya bütün IP'lerden 15 dk içinde 100 hata → hesap 15 dk kilitlenir. Kilit kayıtlı olmayan e-postaya da aynı uygulanır (varlık sızmaz) ve süre boyunca doğru parola da 423 alır. Deneme parola denetiminden önce sayılır, başarılı girişte geri alınır; eşzamanlı istekler eşiği aşamaz. Sayaç bellek içidir (`users.failed_login_count/locked_until` kullanılmaz). `PUT /me/password` dakikada 5.
@@ -1274,7 +1276,7 @@ Host oturumunun admin tarafındaki uçları §8.3'tedir (`POST /quizzes/:id/game
 |---|---|---|---|---|
 | DELETE | `/host/sessions/current` | host | → `{}` (bu cihazın host oturumunu kapatır) | — |
 | GET | `/host/sessions` | host | → `[{id, label, origin, connected, is_self, last_seen_at}]` (oyunun geçerli host oturumları) | — |
-| DELETE | `/host/sessions/:hsId` | host | → `{}`; aynı oyunun başka bir host cihazını çıkarır (`revoked`); kendini çıkarmak için `current` | 404 |
+| DELETE | `/host/sessions/:hsId` | host | → `{}`; aynı oyunun başka bir host cihazını ve onun eşleştirdiği telefonları çıkarır (`revoked`); kendini çıkarmak için `current` | 404 |
 | POST | `/host/pairing-tickets` | host | → `{ticket, pair_url, expires_at}`, 201 (`pair_url = https://<host>/host/pair#t=<ticket>`; host ekranında QR olarak gösterilir; ömür 2 dk) | 409 `game_finished`, 429 |
 | POST | `/host/pair` | — | `{ticket, label?}` → `{host_token, expires_at, game_id}`, 201; bileti tüketir | 401 `invalid_ticket` (yok, süresi dolmuş, kullanılmış, üreten oturum iptal — hepsi aynı kod), 409 `game_finished`, 429 |
 | POST | `/host/display-tickets` | host | `{label?}` → `{ticket, display_url, expires_at}`, 201 (`display_url = https://<host>/display#t=<ticket>`; "Bu bilgisayarda aç" bunu `window.open` ile açar, "Başka cihaz için bağlantı oluştur" bağlantı ve QR olarak verir; ömür 5 dk) | 409 `game_finished`, 429 |
@@ -1453,19 +1455,19 @@ host token ──(Ekranı aç: display bileti, 5 dk, tek kullanım)──> displ
 **Hazır grup giriş kodu (`CompetitionTeam.join_code`):**
 - Alfabe: Crockford base32 (`0123456789ABCDEFGHJKMNPQRSTVWXYZ`, 32 karakter; `I L O U` yok). 8 karakter → 32⁸ = 2⁴⁰ ≈ 1,1 × 10¹² olasılık. Üretim `crypto/rand` ile, eşit dağılımlı (modulo yanlılığı olmadan). Benzersiz indeks çakışırsa yeniden üretilir.
 - Gösterim `ABCD-EFGH`; girişte tire/boşluk atılır, küçük harf büyütülür, `O→0`, `I→1`, `L→1`.
-- Düz metin saklanır: admin kodları istediği zaman görüp yazdırabilmelidir; kod yalnızca bir grubun cevap verme yetkisini verir ve döndürülebilir. Kod quiz'e aittir; basılı kart her oyunda yeniden kullanılır. Entropi + deneme sınırı tahmini pratik olarak imkânsız kılar: IP başına 10 dakikada 20 başarısız deneme ile tek IP'den bir kodu tahmin etmek için beklenen süre milyonlarca yıldır.
+- Düz metin saklanır: admin kodları istediği zaman görüp yazdırabilmelidir; kod yalnızca bir grubun cevap verme yetkisini verir ve döndürülebilir. Kod quiz'e aittir; basılı kart her oyunda yeniden kullanılır. Entropi + deneme sınırı tahmini pratik olarak imkânsız kılar: IP başına 10 dakikada 100 başarısız deneme ile tek IP'den bir kodu tahmin etmek için beklenen süre on binlerce yıldır.
 - QR içeriği: `https://sorla.msheker.dev/play#c=<KOD>`.
 
 **Oyun PIN'i (`Game.pin`, yalnız açık giriş):**
 - 6 rakam, `100000`–`999999` aralığında `crypto/rand` ile eşit dağılımlı üretilir (baştaki sıfır yok; okunurken karışmaz). Açık oyunlar arasında benzersizdir (kısmi benzersiz indeks; çakışmada yeniden üretilir). Oyun bitince silinir (NULL); PIN bir oyunun ömrüyle sınırlıdır.
 - PIN bir sır değil, odadaki herkese gösterilen bir "oda numarası"dır (display lobisi ve köşe kartı, §5.1). Doğru PIN'i bilmek yalnızca o oyuna **yeni bir grup olarak katılmayı** sağlar; mevcut bir grubun adına cevap vermeyi, soru/şık metnini (play'e hiç gitmez, K5) ya da doğru cevabı sağlamaz.
 - QR içeriği: `https://sorla.msheker.dev/play#p=<PIN>`; QR'dan gelen PIN de `POST /play/pin` ile doğrulanır.
-- **Kaba kuvvet koruması:** `POST /play/pin` ve PIN'li `POST /play/join` aynı başarısızlık sayacını paylaşır. İstek sınırı IP başına (IPv6'da /64) `/play/pin` ve `/play/join` için ayrı kovadır: 300 isteklik ani yük, sonra saniyede 5 (100 grupluk açık oyunda okul ağının tüm cihazları tek IP'den PIN + katılım gönderir; bu kova yalnız sel korumasıdır). 10 dakikada **50 başarısız** PIN denemesi → o IP'ye 10 dk boyunca PIN uçları 429 (`Retry-After`). Eşik grup kodundan cömerttir: PIN elle yazılır ve okul sınıfı tek NAT IP'sini paylaşır; 30 öğrencinin birer yazım hatası sınıfı kilitlememelidir. Sistem genelinde dakikada 300 başarısız PIN denemesi aşılırsa log'a `warn` yazılır (yalnız sayılar).
-- **Maliyet:** tahmin olasılığı deneme başına `açık_oyun_sayısı / 900.000`. Tek IP en çok 300 başarısız deneme/saat yapar; tek açık oyun varken beklenen süre ≈ 1.500 saat, 10 açık oyunda ≈ 150 saat. Çok IP'li saldırganın başarısı yalnızca istenmeyen bir grup adının lobide belirmesidir: oyun en çok 20 grup alır, host grubu tek dokunuşla çıkarır (§3.6) ve çıkarılan grubun cihazı `revoked` alır.
+- **Kaba kuvvet koruması:** `POST /play/pin` ve PIN'li `POST /play/join` aynı başarısızlık sayacını paylaşır. İstek sınırı IP başına (IPv6'da /64) `/play/pin` ve `/play/join` için ayrı kovadır: 300 isteklik ani yük, sonra saniyede 5 (100 grupluk açık oyunda okul ağının tüm cihazları tek IP'den PIN + katılım gönderir; bu kova yalnız sel korumasıdır). 10 dakikada **50 başarısız** PIN denemesi → o IP'ye 2 dk boyunca PIN uçları 429 (`Retry-After`), sonra sayım baştan başlar. Engel kısadır, çünkü tek cihaz bütün okul ağını durdurabilir. Biçimsiz PIN tahmin değildir, sayılmaz. Denetim ve sayma adres başına sıraya girer; eşzamanlı istekler sınırı aşamaz (grup kodunda da). PIN elle yazılır ve okul sınıfı tek NAT IP'sini paylaşır; 30 öğrencinin birer yazım hatası sınıfı kilitlememelidir. Sistem genelinde dakikada 300 başarısız PIN denemesi aşılırsa log'a `warn` yazılır (yalnız sayılar).
+- **Maliyet:** tahmin olasılığı deneme başına `açık_oyun_sayısı / 900.000`. Tek IP en çok ≈ 1.500 başarısız deneme/saat yapar; tek açık oyun varken beklenen süre ≈ 600 saat, 10 açık oyunda ≈ 60 saat. Çok IP'li saldırganın başarısı yalnızca istenmeyen bir grup adının lobide belirmesidir: oyun en çok 20 grup alır, host grubu tek dokunuşla çıkarır (§3.6) ve çıkarılan grubun cihazı `revoked` alır.
 - **Ad yarışı:** aynı adla iki eşzamanlı katılımı kısmi benzersiz indeks çözer; kaybeden 409 `team_name_taken` alır.
 
 **Ortak:**
-- Grup kodu deneme sınırı (`/play/join` kodlu): istek sınırı yukarıdaki `/play/join` kovasıdır; IP başına 10 dakikada 20 **başarısız** deneme → o IP'ye 30 dk boyunca kodlu katılım 429. Sistem genelinde dakikada 500 başarısız deneme aşılırsa log'a `warn` yazılır.
+- Grup kodu deneme sınırı (`/play/join` kodlu): istek sınırı yukarıdaki `/play/join` kovasıdır; IP başına 10 dakikada 100 **başarısız** deneme → o IP'ye 2 dk boyunca kodlu katılım 429; biçimsiz kod sayılmaz. Sistem genelinde dakikada 500 başarısız deneme aşılırsa log'a `warn` yazılır.
 - QR görselleri frontend'de üretilir (kütüphane önerisi §2.1; kesin seçim `search-first` ile).
 - Player token: 32 bayt, `spk_` öneki, `sessionStorage` anahtarı `sorla.session.play` (`{token, gameId}`). Hazır modda kapanınca grup kodu/QR ile yeniden girilir. Açık girişte sekme kapanırsa aynı adla yeniden girilemez (ad doludur); oyuncu farklı bir adla girer ya da host eski grubu çıkarır (karar S34).
 
