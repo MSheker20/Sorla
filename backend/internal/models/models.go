@@ -625,7 +625,11 @@ type HostSession struct {
 	RevokedAt  *time.Time `gorm:"type:timestamptz"`
 	IP         *string    `gorm:"column:ip;type:varchar(64)"`
 	UserAgent  *string    `gorm:"type:varchar(200)"`
-	CreatedAt  time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	// PairedBy bu telefonu eşleştiren host oturumudur; admin'in açtığında NULL.
+	PairedBy *uuid.UUID `gorm:"type:uuid"`
+	// StartedAt eşleştirme zincirinin başıdır: 48 saatlik mutlak süre buradan sayılır.
+	StartedAt time.Time `gorm:"type:timestamptz;not null;default:now()"`
+	CreatedAt time.Time `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 // PlayerDevice bir grubun bağlı cihazıdır (PC §3.16).

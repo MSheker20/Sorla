@@ -160,8 +160,9 @@ type HostSessionResult struct {
 
 // openHostSessionTx oyun satırı kilitliyken host oturumu açar. Oyun başına en çok 3 geçerli oturum
 // vardır; dördüncüsünde last_seen_at'i en eski olan iptal edilir (PC §3.15). İptal edilenler
-// evicted'a eklenir (commit sonrası `revoked`).
-func openHostSessionTx(r *repository.Repo, gameID uuid.UUID, label, origin string, cl Client, now time.Time, evicted *[]uuid.UUID) (*HostSessionResult, error) {
+// evicted'a eklenir (commit sonrası `revoked`). parent telefonu eşleştiren oturumdur (admin açarsa nil):
+// eşleştirme 48 saatlik mutlak süreyi yeniden başlatmaz.
+func openHostSessionTx(r *repository.Repo, gameID uuid.UUID, parent *models.HostSession, label string, cl Client, now time.Time, evicted *[]uuid.UUID) (*HostSessionResult, error) {
 	active, err := r.ListActiveHostSessions(gameID, now)
 	if err != nil {
 		return nil, err
@@ -177,8 +178,16 @@ func openHostSessionTx(r *repository.Repo, gameID uuid.UUID, label, origin strin
 	if err != nil {
 		return nil, err
 	}
-	h := &models.HostSession{GameID: gameID, TokenHash: hash, Label: optional(truncateRunes(label, maxLabelRunes)),
-		Origin: origin, ExpiresAt: now.Add(hostSessionTTL), LastSeenAt: now, IP: optional(truncateRunes(cl.IP, 64)),
+	origin, started, expires := models.OriginAdmin, now, now.Add(hostSessionTTL)
+	var pairedBy *uuid.UUID
+	if parent != nil {
+		origin, started, pairedBy = models.OriginPairing, parent.StartedAt, &parent.ID
+		if limit := started.Add(hostSessionMaxAge); expires.After(limit) {
+			expires = limit
+		}
+	}
+	h := &models.HostSession{GameID: gameID, PairedBy: pairedBy, StartedAt: started, TokenHash: hash, Label: optional(truncateRunes(label, maxLabelRunes)),
+		Origin: origin, ExpiresAt: expires, LastSeenAt: now, IP: optional(truncateRunes(cl.IP, 64)),
 		UserAgent: optional(truncateRunes(cl.UserAgent, 200)), CreatedAt: now}
 	if err := r.CreateHostSession(h); err != nil {
 		return nil, fmt.Errorf("create host session: %w", err)
@@ -205,7 +214,7 @@ func (a *Access) CreateHostSession(ctx context.Context, gameID uuid.UUID, label 
 		if g.Status != models.GameOpen {
 			return ErrGameFinished
 		}
-		res, err = openHostSessionTx(r, g.ID, label, models.OriginAdmin, cl, a.clock.Now(), &evicted)
+		res, err = openHostSessionTx(r, g.ID, nil, label, cl, a.clock.Now(), &evicted)
 		return err
 	})
 	if err != nil {
@@ -224,7 +233,7 @@ type HostPrincipal struct {
 }
 
 // AuthenticateHost host belirtecini doğrular; süresi 1 saatin altına inen oturumu kaydırır (mutlak
-// üst sınır oluşturma + 48 saat). Oyun bittikten 24 saat sonra belirteç geçersizdir.
+// üst sınır zincirin başı + 48 saat). Oyun bittikten 24 saat sonra belirteç geçersizdir.
 func (a *Access) AuthenticateHost(ctx context.Context, token string) (*HostPrincipal, error) {
 	if !strings.HasPrefix(token, PrefixHost) {
 		return nil, ErrUnauthorized
@@ -252,7 +261,7 @@ func (a *Access) AuthenticateHost(ctx context.Context, token string) (*HostPrinc
 		exp := h.ExpiresAt
 		if exp.Sub(now) < hostSessionSlideAt {
 			exp = now.Add(hostSessionTTL)
-			if limit := h.CreatedAt.Add(hostSessionMaxAge); exp.After(limit) {
+			if limit := h.StartedAt.Add(hostSessionMaxAge); exp.After(limit) {
 				exp = limit
 			}
 		}
@@ -302,16 +311,30 @@ func (a *Access) ListHostSessions(ctx context.Context, gameID uuid.UUID) ([]Host
 	return out, nil
 }
 
-// RevokeGameHostSession oyunun tek host oturumunu iptal eder; yoksa (ya da başka oyunda/zaten iptal) ErrNotFound.
-func (a *Access) RevokeGameHostSession(ctx context.Context, gameID, id uuid.UUID) error {
-	n, err := a.store.Repo(ctx).RevokeGameHostSessionByID(id, gameID, a.clock.Now())
+// RevokeGameHostSession oyunun host oturumunu ve onun eşleştirdiği telefonları iptal eder; yoksa (ya da başka
+// oyunda/zaten iptal) ErrNotFound. by isteği yapan host oturumudur (admin için uuid.Nil): kendisini eşleştiren
+// bilgisayarı çıkaran telefon düşmez. Oyun kilidi, süren eşleştirmeyi bekletir.
+func (a *Access) RevokeGameHostSession(ctx context.Context, gameID, id, by uuid.UUID) error {
+	var ids []uuid.UUID
+	err := a.store.InTx(ctx, func(r *repository.Repo) error {
+		if _, err := r.LockGame(gameID); err != nil {
+			return mapRepoErr(err)
+		}
+		now := a.clock.Now()
+		n, err := r.RevokeGameHostSessionByID(id, gameID, now)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrNotFound
+		}
+		ids, err = r.RevokePairedHostSessions(id, by, now)
+		return err
+	})
 	if err != nil {
 		return err
 	}
-	if n == 0 {
-		return ErrNotFound
-	}
-	a.revoker.RevokeHostSession(id)
+	a.revokeHosts(append(ids, id))
 	a.revoker.ContentChanged(gameID)
 	return nil
 }
@@ -376,6 +399,23 @@ func consumeTicket(r *repository.Repo, ticket, kind string, now time.Time) (*mod
 	return t, err
 }
 
+// lockTicketGame biletin oyununu kilitler ve bileti yeniden denetler: kilit beklenirken oyun bitmiş ya da
+// bileti üreten oturum iptal edilmiş olabilir.
+func lockTicketGame(r *repository.Repo, t *models.AccessTicket) error {
+	g, err := r.LockGame(t.GameID)
+	if err != nil {
+		return mapRepoErr(err)
+	}
+	h, err := r.FindHostSession(t.CreatedByHostSession)
+	if err != nil {
+		return mapRepoErr(err)
+	}
+	if g.Status != models.GameOpen || h.RevokedAt != nil {
+		return ErrInvalidTicket
+	}
+	return nil
+}
+
 // PairHost telefon eşleştirme biletini host oturumuna çevirir (POST /host/pair; origin pairing).
 func (a *Access) PairHost(ctx context.Context, ticket, label string, cl Client) (*HostSessionResult, error) {
 	var res *HostSessionResult
@@ -387,19 +427,14 @@ func (a *Access) PairHost(ctx context.Context, ticket, label string, cl Client) 
 		if err != nil {
 			return err
 		}
-		g, err := r.LockGame(t.GameID)
-		if err != nil {
-			return mapRepoErr(err)
+		if err := lockTicketGame(r, t); err != nil {
+			return err
 		}
-		// Kilit beklenirken oyun bitmiş ya da bileti üreten oturum iptal edilmiş olabilir (RevokeOwnerHostSessions).
 		parent, err := r.FindHostSession(t.CreatedByHostSession)
 		if err != nil {
 			return mapRepoErr(err)
 		}
-		if g.Status != models.GameOpen || parent.RevokedAt != nil {
-			return ErrInvalidTicket
-		}
-		res, err = openHostSessionTx(r, t.GameID, label, models.OriginPairing, cl, now, &evicted)
+		res, err = openHostSessionTx(r, t.GameID, parent, label, cl, now, &evicted)
 		return err
 	})
 	if err != nil {
@@ -429,8 +464,8 @@ func (a *Access) ClaimDisplay(ctx context.Context, ticket string) (*DisplayClaim
 		if err != nil {
 			return err
 		}
-		if _, err := r.LockGame(t.GameID); err != nil {
-			return mapRepoErr(err)
+		if err := lockTicketGame(r, t); err != nil {
+			return err
 		}
 		active, err := r.ListActiveDisplaySessions(t.GameID)
 		if err != nil {

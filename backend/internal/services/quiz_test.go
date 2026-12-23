@@ -1030,8 +1030,8 @@ func TestTicketsAndPairing(t *testing.T) {
 	// Admin başka bir host oturumunu kapatır.
 	extra, err := se.access.CreateHostSession(ctx, res.Game.ID, "ek", Client{})
 	require.NoError(t, err)
-	require.NoError(t, se.access.RevokeGameHostSession(ctx, res.Game.ID, extra.SessionID))
-	require.ErrorIs(t, se.access.RevokeGameHostSession(ctx, res.Game.ID, extra.SessionID), ErrNotFound)
+	require.NoError(t, se.access.RevokeGameHostSession(ctx, res.Game.ID, extra.SessionID, uuid.Nil))
+	require.ErrorIs(t, se.access.RevokeGameHostSession(ctx, res.Game.ID, extra.SessionID, uuid.Nil), ErrNotFound)
 
 	// Oyun bitince bilet üretilmez ve kalan biletler geçersizdir.
 	tk2, err := se.access.CreateTicket(ctx, hp, models.TicketHostPair, "")
@@ -1088,20 +1088,79 @@ func TestRevokeAllRevokesOpenGameHosts(t *testing.T) {
 	auth, err := NewAuth(AuthOptions{Store: testStore, Clock: se.clock, Secret: strings.Repeat("s", 32), BcryptCost: 4, Revoker: rev})
 	require.NoError(t, err)
 	// Başka hesabın "tüm oturumları kapat"ı bu oyunun host'una dokunmaz (S42).
-	other := models.User{Email: "rev-" + randHex(6) + "@x.test", Name: "a", PasswordHash: "x", TokenVersion: 1}
+	hash, err := bcrypt.GenerateFromPassword([]byte("parola-2026"), 4)
+	require.NoError(t, err)
+	other := models.User{Email: "rev-" + randHex(6) + "@x.test", Name: "a", PasswordHash: string(hash), TokenVersion: 1}
 	require.NoError(t, testStore.DB().Create(&other).Error)
-	_, err = auth.RevokeAll(se.ctx, other.ID)
+	require.NoError(t, testStore.DB().Model(&models.User{}).Where("id = ?", testOwner).Update("password_hash", string(hash)).Error)
+	_, err = auth.RevokeAll(se.ctx, other.ID, "parola-2026")
 	require.NoError(t, err)
 	_, err = se.access.AuthenticateHost(se.ctx, *res.HostToken)
 	require.NoError(t, err)
 
-	tok, err := auth.RevokeAll(se.ctx, testOwner) // quiz'in sahibi
+	tk, err := se.access.CreateTicket(se.ctx, se.hostPrincipal(*res.HostToken), models.TicketDisplay, "")
+	require.NoError(t, err)
+	screen, err := se.access.ClaimDisplay(se.ctx, tk.Ticket)
+	require.NoError(t, err)
+
+	// Yanlış şifre hiçbir şeyi iptal etmez.
+	_, err = auth.RevokeAll(se.ctx, testOwner, "yanlis")
+	require.ErrorIs(t, err, ErrWrongPassword)
+	_, err = se.access.AuthenticateHost(se.ctx, *res.HostToken)
+	require.NoError(t, err)
+
+	tok, err := auth.RevokeAll(se.ctx, testOwner, "parola-2026") // quiz'in sahibi
 	require.NoError(t, err)
 	assert.NotEmpty(t, tok.Token)
 	_, err = se.access.AuthenticateHost(se.ctx, *res.HostToken)
 	require.ErrorIs(t, err, ErrUnauthorized)
 	hosts := rev.snapshot(&rev.hosts)
 	assert.NotEmpty(t, hosts)
+	_, err = se.access.AuthenticateDisplay(se.ctx, screen.Token)
+	require.ErrorIs(t, err, ErrUnauthorized)
+	assert.Contains(t, rev.snapshot(&rev.displays), screen.SessionID)
+}
+
+// TestPairedHostFollowsParent: telefon, onu bağlayan bilgisayarla birlikte iptal edilir ve 48 saatlik mutlak
+// süreyi yeniden başlatmaz.
+func TestPairedHostFollowsParent(t *testing.T) {
+	se := newStudioEnv(t, 1, 0)
+	res := se.quick()
+	pair := func(tok string) string {
+		tk, err := se.access.CreateTicket(se.ctx, se.hostPrincipal(tok), models.TicketHostPair, "")
+		require.NoError(t, err)
+		p, err := se.access.PairHost(se.ctx, tk.Ticket, "", Client{})
+		require.NoError(t, err)
+		return p.Token
+	}
+	pc := *res.HostToken
+	phone := pair(pc)
+	second := pair(phone)
+	pcID, phoneID, secondID := se.hostPrincipal(pc).SessionID, se.hostPrincipal(phone).SessionID, se.hostPrincipal(second).SessionID
+
+	// Kendisini bağlayan bilgisayarı çıkaran telefon düşmez.
+	require.NoError(t, se.access.RevokeGameHostSession(se.ctx, res.Game.ID, pcID, phoneID))
+	_, err := se.access.AuthenticateHost(se.ctx, pc)
+	require.ErrorIs(t, err, ErrUnauthorized)
+	se.hostPrincipal(phone)
+	se.hostPrincipal(second)
+
+	require.NoError(t, se.access.RevokeGameHostSession(se.ctx, res.Game.ID, phoneID, uuid.Nil))
+	_, err = se.access.AuthenticateHost(se.ctx, second)
+	require.ErrorIs(t, err, ErrUnauthorized)
+	assert.Subset(t, se.rev.snapshot(&se.rev.hosts), []uuid.UUID{pcID, phoneID, secondID})
+
+	// Zincir 47 saat boyunca her 11 saatte bir yenilense de 48. saatte biter.
+	fresh, err := se.access.CreateHostSession(se.ctx, res.Game.ID, "", Client{})
+	require.NoError(t, err)
+	tok := fresh.Token
+	for range 4 {
+		se.clock.Advance(11*time.Hour + 30*time.Minute)
+		tok = pair(tok)
+	}
+	se.clock.Advance(2*time.Hour + time.Second)
+	_, err = se.access.AuthenticateHost(se.ctx, tok)
+	require.ErrorIs(t, err, ErrUnauthorized)
 }
 
 // TestPasswordChangeRevokesAllHosts: şifre değişince hesabın bütün host oturumları düşer, biten oyununkiler de.
@@ -1131,28 +1190,37 @@ func TestPasswordChangeRevokesAllHosts(t *testing.T) {
 	assert.ElementsMatch(t, hosts, se.rev.snapshot(&se.rev.hosts))
 }
 
-// TestRevokeAllVsPairHost: iptal ile aynı anda yapılan telefon eşleştirmesi açık oturum bırakmaz.
+// TestRevokeAllVsPairHost: iptal ile aynı anda yapılan telefon eşleştirmesi ve display açılışı açık oturum bırakmaz.
 func TestRevokeAllVsPairHost(t *testing.T) {
 	se := newStudioEnv(t, 1, 0)
 	auth, err := NewAuth(AuthOptions{Store: testStore, Clock: se.clock, Secret: strings.Repeat("s", 32), BcryptCost: 4})
 	require.NoError(t, err)
-	owner := models.User{Email: "race-" + randHex(6) + "@x.test", Name: "a", PasswordHash: "x", TokenVersion: 1}
+	hash, err := bcrypt.GenerateFromPassword([]byte("parola-2026"), 4)
+	require.NoError(t, err)
+	owner := models.User{Email: "race-" + randHex(6) + "@x.test", Name: "a", PasswordHash: string(hash), TokenVersion: 1}
 	require.NoError(t, testStore.DB().Create(&owner).Error)
 	require.NoError(t, testStore.DB().Model(&models.Quiz{}).Where("id = ?", se.quiz).Update("owner_id", owner.ID).Error)
 	for range lockRaceRounds {
 		res := se.quick()
 		tk, err := se.access.CreateTicket(se.ctx, se.hostPrincipal(*res.HostToken), models.TicketHostPair, "")
 		require.NoError(t, err)
+		dt, err := se.access.CreateTicket(se.ctx, se.hostPrincipal(*res.HostToken), models.TicketDisplay, "")
+		require.NoError(t, err)
 		var wg sync.WaitGroup
-		var pairErr, revErr error
+		var pairErr, claimErr, revErr error
+		wg.Go(func() { _, claimErr = se.access.ClaimDisplay(se.ctx, dt.Ticket) })
 		wg.Go(func() { _, pairErr = se.access.PairHost(se.ctx, tk.Ticket, "", Client{}) })
-		wg.Go(func() { _, revErr = auth.RevokeAll(se.ctx, owner.ID) })
+		wg.Go(func() { _, revErr = auth.RevokeAll(se.ctx, owner.ID, "parola-2026") })
 		wg.Wait()
 		require.NoError(t, revErr)
 		require.True(t, allowedCode(pairErr, ErrInvalidTicket.Code), "%v", pairErr)
 		active, err := testStore.Repo(se.ctx).ListActiveHostSessions(res.Game.ID, se.clock.Now())
 		require.NoError(t, err)
 		require.Empty(t, active)
+		require.True(t, allowedCode(claimErr, ErrInvalidTicket.Code), "%v", claimErr)
+		screens, err := testStore.Repo(se.ctx).ListActiveDisplaySessions(res.Game.ID)
+		require.NoError(t, err)
+		require.Empty(t, screens)
 		require.NoError(t, testStore.Repo(se.ctx).FinishGame(res.Game.ID, se.clock.Now()))
 	}
 }

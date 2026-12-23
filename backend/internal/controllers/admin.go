@@ -45,7 +45,7 @@ func registerAdmin(api *gin.RouterGroup, reg *registrar, d Deps) {
 	pw := middleware.RateLimit(d.Limiter, middleware.ByPrincipal("admpw"), 5.0/60.0, 5)
 	reg.add(g, http.MethodGet, "/me", AuthAdmin, lim, a.me)
 	reg.add(g, http.MethodPut, "/me/password", AuthAdmin, lim, pw, a.changePassword)
-	reg.add(g, http.MethodPost, "/me/sessions/revoke-all", AuthAdmin, lim, a.revokeAll)
+	reg.add(g, http.MethodPost, "/me/sessions/revoke-all", AuthAdmin, lim, pw, a.revokeAll)
 	registerStudio(g, reg, d, lim)
 }
 
@@ -163,7 +163,17 @@ func (a *adminController) changePassword(c *gin.Context) {
 }
 
 func (a *adminController) revokeAll(c *gin.Context) {
-	tok, err := a.d.Auth.RevokeAll(c.Request.Context(), middleware.AdminFrom(c).UserID)
+	var body struct {
+		CurrentPassword string `json:"current_password"`
+	}
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	if body.CurrentPassword == "" || len(body.CurrentPassword) > 1024 {
+		invalid(c)
+		return
+	}
+	tok, err := a.d.Auth.RevokeAll(c.Request.Context(), middleware.AdminFrom(c).UserID, body.CurrentPassword)
 	if err != nil {
 		Fail(c, err)
 		return

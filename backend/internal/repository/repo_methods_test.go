@@ -86,7 +86,7 @@ func TestRepoAccessQueries(t *testing.T) {
 	active, err = r.ListActiveHostSessions(f.game.ID, now)
 	require.NoError(t, err)
 	assert.Len(t, active, 1)
-	revoked, err := r.RevokeOwnerHostSessions(testOwner, now)
+	revoked, _, err := r.RevokeOwnerSessions(testOwner, now)
 	require.NoError(t, err)
 	assert.NotEmpty(t, revoked)
 	n0, err := r.RevokeGameHostSessionByID(h2.ID, missing, now)

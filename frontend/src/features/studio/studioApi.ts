@@ -85,8 +85,12 @@ export async function changePassword(currentPassword: string, newPassword: strin
 }
 
 /** Tüm oturumları iptal eder; bu cihaz dönen yeni token ile açık kalır. */
-export async function revokeAllSessions(): Promise<void> {
-  const res = await apiRequest<AdminTokenResponse>('/me/sessions/revoke-all', { method: 'POST', auth: 'admin' })
+export async function revokeAllSessions(currentPassword: string): Promise<void> {
+  const res = await apiRequest<AdminTokenResponse>('/me/sessions/revoke-all', {
+    method: 'POST',
+    auth: 'admin',
+    body: { current_password: currentPassword },
+  })
   setSession('admin', res.token)
 }
 

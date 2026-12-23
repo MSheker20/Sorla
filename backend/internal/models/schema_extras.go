@@ -360,6 +360,7 @@ END $$`,
 		// --- host_sessions
 		fk("host_sessions", "game_id", "games", "CASCADE"),
 		check("host_sessions", "origin", inList("origin", OriginAdmin, OriginPairing)),
+		fk("host_sessions", "paired_by", "host_sessions", "SET NULL"),
 		`CREATE INDEX IF NOT EXISTS host_sessions_game_idx ON host_sessions (game_id)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS host_sessions_token_hash_key ON host_sessions (token_hash)`,
 

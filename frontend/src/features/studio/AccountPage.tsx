@@ -28,6 +28,8 @@ export default function AccountPage(): JSX.Element {
   const [repeat, setRepeat] = useState('')
   const [fieldError, setFieldError] = useState<'weak' | 'mismatch' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [revokePassword, setRevokePassword] = useState('')
+  const [revokeError, setRevokeError] = useState<string | null>(null)
   const [done, setDone] = useState<'password' | 'revoked' | null>(null)
   const [pending, setPending] = useState(false)
   const busy = useRef(false)
@@ -65,14 +67,15 @@ export default function AccountPage(): JSX.Element {
   const onRevoke = async (): Promise<void> => {
     if (busy.current) return
     busy.current = true
-    setError(null)
+    setRevokeError(null)
     setDone(null)
     try {
-      await revokeAllSessions()
+      await revokeAllSessions(revokePassword)
       setDone('revoked')
     } catch (err) {
-      setError(isApiError(err) ? err.code : 'unknown')
+      setRevokeError(isApiError(err) ? err.code : 'unknown')
     } finally {
+      setRevokePassword('')
       busy.current = false
     }
   }
@@ -179,8 +182,23 @@ export default function AccountPage(): JSX.Element {
           {t('account.sessions_title')}
         </h2>
         <p className={helpCls}>{t('account.revoke_help')}</p>
+        <label htmlFor="revoke-password" className={labelCls}>
+          {t('account.revoke_password')}
+        </label>
+        <input
+          id="revoke-password"
+          type="password"
+          autoComplete="current-password"
+          value={revokePassword}
+          aria-invalid={revokeError === 'wrong_password'}
+          className={`${inputCls} max-w-sm`}
+          onChange={(e) => {
+            setRevokePassword(e.target.value)
+          }}
+        />
         <div>
           <ConfirmInline
+            disabled={revokePassword === ''}
             label={t('account.revoke')}
             message={t('account.revoke_confirm')}
             confirmLabel={t('account.revoke_yes')}
@@ -190,6 +208,11 @@ export default function AccountPage(): JSX.Element {
           />
         </div>
         <div aria-live="polite">
+          {revokeError !== null && (
+            <p role="alert" className={errorCls}>
+              {errorText(i18n, revokeError)}
+            </p>
+          )}
           {done === 'revoked' && (
             <p role="status" className="text-sm font-semibold text-ok">
               {t('account.revoked')}

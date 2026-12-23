@@ -225,7 +225,7 @@ func (a *Auth) Me(ctx context.Context, id uuid.UUID) (*models.User, error) {
 }
 
 // ChangePassword eski parolayı doğrular, yenisini yazar ve token_version'ı artırır (eski tokenlar
-// geçersiz); hesabın tüm host oturumlarını iptal eder; yeni sürümle taze bir belirteç döner.
+// geçersiz); hesabın tüm host ve display oturumlarını iptal eder; yeni sürümle taze bir belirteç döner.
 func (a *Auth) ChangePassword(ctx context.Context, id uuid.UUID, current, next string) (AdminToken, error) {
 	if err := ValidatePassword(next); err != nil {
 		return AdminToken{}, err
@@ -235,7 +235,7 @@ func (a *Auth) ChangePassword(ctx context.Context, id uuid.UUID, current, next s
 		return AdminToken{}, fmt.Errorf("hash password: %w", err)
 	}
 	var tv int
-	var hosts []models.HostSession
+	var hosts, displays []uuid.UUID
 	err = a.store.InTx(ctx, func(r *repository.Repo) error {
 		u, err := r.LockUserByID(id)
 		if err != nil {
@@ -251,43 +251,53 @@ func (a *Auth) ChangePassword(ctx context.Context, id uuid.UUID, current, next s
 		if tv, err = r.SetPasswordAndBumpVersion(id, string(hash), now); err != nil {
 			return err
 		}
-		hosts, err = r.RevokeOwnerHostSessions(id, now)
+		hosts, displays, err = r.RevokeOwnerSessions(id, now)
 		return err
 	})
 	if err != nil {
 		return AdminToken{}, err
 	}
-	a.revokeHosts(hosts)
+	a.notifyRevoked(hosts, displays)
 	return a.issue(id, tv)
 }
 
 // RevokeAll token_version'ı artırır (tüm eski belirteçler geçersiz) ve hesabın tüm host
-// oturumlarını iptal eder (PC §8.2); taze belirteç döner.
-func (a *Auth) RevokeAll(ctx context.Context, id uuid.UUID) (AdminToken, error) {
+// ve display oturumlarını iptal eder (PC §8.2); taze belirteç döner. Parola istenir: çalınan belirteç
+// kendini süresiz yenileyemez.
+func (a *Auth) RevokeAll(ctx context.Context, id uuid.UUID, password string) (AdminToken, error) {
 	var tv int
-	var hosts []models.HostSession
+	var hosts, displays []uuid.UUID
 	err := a.store.InTx(ctx, func(r *repository.Repo) error {
-		now := a.clock.Now()
-		var err error
-		if tv, err = r.BumpTokenVersion(id, now); err != nil {
+		u, err := r.LockUserByID(id)
+		if err != nil {
 			if errors.Is(err, repository.ErrNotFound) {
 				return ErrUnauthorized
 			}
+			return fmt.Errorf("lock user: %w", err)
+		}
+		if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password)) != nil {
+			return ErrWrongPassword
+		}
+		now := a.clock.Now()
+		if tv, err = r.BumpTokenVersion(id, now); err != nil {
 			return err
 		}
-		hosts, err = r.RevokeOwnerHostSessions(id, now)
+		hosts, displays, err = r.RevokeOwnerSessions(id, now)
 		return err
 	})
 	if err != nil {
 		return AdminToken{}, err
 	}
-	a.revokeHosts(hosts)
+	a.notifyRevoked(hosts, displays)
 	return a.issue(id, tv)
 }
 
-// revokeHosts iptal edilen oturumların canlı akışlarını kapatır (commit'ten sonra).
-func (a *Auth) revokeHosts(hosts []models.HostSession) {
-	for _, h := range hosts {
-		a.revoker.RevokeHostSession(h.ID)
+// notifyRevoked iptal edilen oturumların canlı akışlarını kapatır (commit'ten sonra).
+func (a *Auth) notifyRevoked(hosts, displays []uuid.UUID) {
+	for _, id := range hosts {
+		a.revoker.RevokeHostSession(id)
+	}
+	for _, id := range displays {
+		a.revoker.RevokeDisplaySession(id)
 	}
 }

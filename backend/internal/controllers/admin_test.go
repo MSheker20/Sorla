@@ -333,7 +333,10 @@ func TestAdminRevokeAll(t *testing.T) {
 	makeAdmin(t, email, adminPass)
 	a, _ := e.login(email, adminPass)
 	b, _ := e.login(email, adminPass)
-	d := data(t, e.do(http.MethodPost, "/me/sessions/revoke-all", a, nil), http.StatusOK)
+	errCode(t, e.do(http.MethodPost, "/me/sessions/revoke-all", a, obj{}), http.StatusBadRequest, "validation_failed")
+	errCode(t, e.do(http.MethodPost, "/me/sessions/revoke-all", a, obj{"current_password": "yanlis"}), http.StatusBadRequest, "wrong_password")
+	require.Equal(t, http.StatusOK, e.do(http.MethodGet, "/me", b, nil).Code)
+	d := data(t, e.do(http.MethodPost, "/me/sessions/revoke-all", a, obj{"current_password": adminPass}), http.StatusOK)
 	fresh, _ := d["token"].(string)
 	errCode(t, e.do(http.MethodGet, "/me", a, nil), http.StatusUnauthorized, "unauthorized")
 	errCode(t, e.do(http.MethodGet, "/me", b, nil), http.StatusUnauthorized, "unauthorized")
@@ -418,7 +421,7 @@ func TestAdminLogsLeakNothing(t *testing.T) {
 	pwTok := data(t, e.do(http.MethodPut, "/me/password", tok, obj{"current_password": pw1, "new_password": pw2}), http.StatusOK)["token"].(string)
 	errCode(t, e.do(http.MethodPut, "/me/password", pwTok, obj{"current_password": wrongPW, "new_password": newPW}), http.StatusBadRequest, "wrong_password")
 	errCode(t, e.do(http.MethodPost, "/auth/login", "", obj{"email": email, "password": newPW}), http.StatusUnauthorized, "invalid_credentials")
-	revTok := data(t, e.do(http.MethodPost, "/me/sessions/revoke-all", pwTok, nil), http.StatusOK)["token"].(string)
+	revTok := data(t, e.do(http.MethodPost, "/me/sessions/revoke-all", pwTok, obj{"current_password": pw2}), http.StatusOK)["token"].(string)
 	// Bozuk gövde: ayrıştırma hatasında gövde loglanmamalı.
 	errCode(t, e.do(http.MethodPost, "/auth/login", "", `{"email":"x","password":"`+wrongPW+`"`), http.StatusBadRequest, "validation_failed")
 

@@ -55,24 +55,41 @@ func (r *Repo) RevokeHostSession(id uuid.UUID, now time.Time) error {
 		Update("revoked_at", now).Error
 }
 
-// RevokeOwnerHostSessions owner hesabının bütün oyunlarındaki (biten dahil) host oturumlarını iptal eder ve
-// kimliklerini döner (PC §3.15; S42: başka hesabın oyunlarına dokunmaz). Transaction içinde çağrılır: açık
-// oyunlar önce kilitlenir ki o sırada süren telefon eşleştirmesi ya görülsün ya da iptali görsün.
-func (r *Repo) RevokeOwnerHostSessions(owner uuid.UUID, now time.Time) ([]models.HostSession, error) {
-	var locked []uuid.UUID
-	err := r.db.Raw(`SELECT g.id FROM games g LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id = g.competition_id
-WHERE g.status = 'open' AND COALESCE(q.owner_id,c.owner_id) = ? ORDER BY g.id FOR NO KEY UPDATE OF g`, owner).Scan(&locked).Error
+// RevokePairedHostSessions root'un doğrudan ya da dolaylı eşleştirdiği geçerli host oturumlarını iptal eder ve
+// kimliklerini döner; except ve onun eşleştirdikleri kalır.
+func (r *Repo) RevokePairedHostSessions(root, except uuid.UUID, now time.Time) ([]uuid.UUID, error) {
+	var out []uuid.UUID
+	err := r.db.Raw(`WITH RECURSIVE tree AS (
+  SELECT id FROM host_sessions WHERE paired_by = @root AND id <> @except
+  UNION SELECT h.id FROM host_sessions h JOIN tree ON h.paired_by = tree.id WHERE h.id <> @except
+)
+UPDATE host_sessions SET revoked_at = @now WHERE id IN (SELECT id FROM tree) AND revoked_at IS NULL RETURNING id`,
+		map[string]any{"root": root, "except": except, "now": now}).Scan(&out).Error
 	if err != nil {
-		return nil, fmt.Errorf("lock owner games: %w", err)
-	}
-	var out []models.HostSession
-	err = r.db.Raw(`UPDATE host_sessions SET revoked_at = ? WHERE revoked_at IS NULL
-AND game_id IN (SELECT g.id FROM games g LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id = g.competition_id WHERE COALESCE(q.owner_id,c.owner_id) = ?)
-RETURNING *`, now, owner).Scan(&out).Error
-	if err != nil {
-		return nil, fmt.Errorf("revoke owner host sessions: %w", err)
+		return nil, fmt.Errorf("revoke paired host sessions: %w", err)
 	}
 	return out, nil
+}
+
+// RevokeOwnerSessions owner hesabının bütün oyunlarındaki (biten dahil) host ve display oturumlarını iptal eder ve
+// kimliklerini döner (PC §3.15; S42: başka hesabın oyunlarına dokunmaz). Transaction içinde çağrılır: açık
+// oyunlar önce kilitlenir ki o sırada süren telefon eşleştirmesi ya da display açılışı ya görülsün ya da iptali görsün.
+func (r *Repo) RevokeOwnerSessions(owner uuid.UUID, now time.Time) (hosts, displays []uuid.UUID, err error) {
+	var locked []uuid.UUID
+	err = r.db.Raw(`SELECT g.id FROM games g LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id = g.competition_id
+WHERE g.status = 'open' AND COALESCE(q.owner_id,c.owner_id) = ? ORDER BY g.id FOR NO KEY UPDATE OF g`, owner).Scan(&locked).Error
+	if err != nil {
+		return nil, nil, fmt.Errorf("lock owner games: %w", err)
+	}
+	for table, out := range map[string]*[]uuid.UUID{"host_sessions": &hosts, "display_sessions": &displays} {
+		err = r.db.Raw(`UPDATE `+table+` SET revoked_at = ? WHERE revoked_at IS NULL
+AND game_id IN (SELECT g.id FROM games g LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id = g.competition_id WHERE COALESCE(q.owner_id,c.owner_id) = ?)
+RETURNING id`, now, owner).Scan(out).Error
+		if err != nil {
+			return nil, nil, fmt.Errorf("revoke owner %s: %w", table, err)
+		}
+	}
+	return hosts, displays, nil
 }
 
 // TouchHostSession last_seen_at ve (kayan pencerede) expires_at değerlerini yazar.

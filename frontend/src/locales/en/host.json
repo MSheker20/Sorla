@@ -283,7 +283,7 @@
     "self": "This device",
     "remove": "Remove",
     "remove_yes": "Yes, remove",
-    "remove_host_confirm": "Remove this controller?",
+    "remove_host_confirm": "Remove this controller? Phones it connected are removed too.",
     "remove_display_confirm": "Remove this display?",
     "no_displays": "No display connected."
   },
