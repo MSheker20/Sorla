@@ -56,7 +56,7 @@ Matbaa/dizgi dili de pula eşlik eder: yazı karakterleri dizgi baskısı gibi d
 1. **Uzaktan okunur önce.** Display'de en küçük yazı 40 px (1920 genişlik tabanında, bölüm 8.5). Küçük bilgi büyük bilgiyi hiçbir zaman gölgelemez.
 2. **Her durum tek bakışta bellidir.** Aynı anda ekranda tek ana mesaj: soru, süre, sonuç. İkincil bilgi şeritte.
 3. **Renk asla tek başına anlam taşımaz.** Grup = renk + şekil + numara; doğru/yanlış = renk + simge + desen + metin; süre = halka + sayı + (son 5 sn) tik işaretleri.
-4. **Düz, sert, baskı.** Bulanık gölge, parıltı, gradyan, cam efekti yok. Gölge = sert ofset. Yüzeyler düz. Stüdyo bundan ayrılır: nötr zemin, ince kontur ve kartın sol üst köşesinden sönen hafif ışık (bölüm 5.4).
+4. **Düz, sert, baskı.** Bulanık gölge, parıltı, gradyan, cam efekti yok. Gölge = sert ofset. Yüzeyler düz. Uygulama ekranları (stüdyo, host, giriş sayfası, sürüm notları, katılım, lobi beklemesi) bundan ayrılır: nötr zemin, ince kontur ve kartın sol üst köşesinden sönen hafif ışık (bölüm 5.4).
 5. **Tek hareket cümlesi: damga.** Bir şey ya damgalanır (iner, oturur) ya da kâğıt gibi kayar. Başka efekt türü eklenmez.
 6. **Sürpriz gizlidir.** Doğru cevap görsel olarak da cevap açılana dek ima edilmez: şıkların doğru/yanlış stil sınıfları DOM'a ancak durum `revealed` olarak çekilince girer (`CLAUDE.md` anti-spoiler kuralı; tasarım karşılığı).
 7. **Tema = token.** Yönetici yalnızca altı renk anahtarını (`background`, `surface`, `text`, `primary`, `on_primary`, `accent`), yazı tipi anahtarını ve tema varlıklarını değiştirir; kontrast eşikleri sağlanmazsa sunucu kaydı 400 `theme_contrast_too_low` ile reddeder (otomatik düzeltme yok; bölüm 4.3).
@@ -72,7 +72,7 @@ Tüm tokenlar `frontend/src/index.css` içinde yaşar (`:root`, `[data-theme]`, 
 
 ### 3.1 Renk
 
-İki tema: **Kâğıt** (açık; `data-theme="paper"`) ve **Mürekkep** (koyu; `data-theme="ink"`). Varsayılanlar: display = Kâğıt (aydınlık sınıfta projeksiyon ışığı koyu zemini yıkar; mürekkep-kâğıt kontrastı en güvenlisi), host = Mürekkep (loş salonda göz yormaz), play = sistem tercihi, studio = Kâğıt (onaylı prototip; koyu sistemde de açık kalır, 2026-12-06). Özel temada tek palet vardır; `data-theme` seçimi bölüm 4.2'dedir.
+İki tema: **Kâğıt** (açık; `data-theme="paper"`) ve **Mürekkep** (koyu; `data-theme="ink"`). Varsayılanlar: display = Kâğıt (aydınlık sınıfta projeksiyon ışığı koyu zemini yıkar; mürekkep-kâğıt kontrastı en güvenlisi), host = Mürekkep (loş salonda göz yormaz), play, giriş sayfası ve sürüm notları = sistem tercihi, studio = Kâğıt (onaylı prototip; koyu sistemde de açık kalır, 2026-12-06). Özel temada tek palet vardır; `data-theme` seçimi bölüm 4.2'dedir.
 
 Tüm değerler OKLCH + hesaplanan sRGB karşılığıdır (sRGB'ye gamut kırpmasıyla dönüştürüldü).
 
@@ -467,7 +467,7 @@ Kayıt verisi değişmez: galeri ve "birkaç ayar" yalnız arayüz katmanıdır,
 | Odak halkası rengi ve kalınlığı | erişilebilirlik |
 | Yerleşim ve bileşen yapısı | frontend sözleşmesi |
 
-**Tema stili muafiyeti (karar 2026-12-22, "Görünüm sürümü"):** yeni tema stilleri bölüm 6 ve 11'deki **görsel yasaklardan** (gradyan, parıltı, doku, yumuşak gölge, konfeti vb.) ve yukarıdaki "yarıçap, gölge, kontur" ile "hareket" sabitlerinden muaftır. Muafiyet yalnız o temanın stilinde geçerlidir; Sorla'nın kendi görünümü (yerleşik tema, stüdyo, host, giriş sayfası) aynı kalır. **Erişilebilirlik ve sistem kuralları hiçbir temada gevşemez:** kontrast (4.3), odak, renk dışı işaret, projeksiyonda en küçük punto, azaltılmış hareket, saniyede en çok 3 parlaklık değişimi, cevap sızıntısı yasağı.
+**Tema stili muafiyeti (karar 2026-12-22, "Görünüm sürümü"):** yeni tema stilleri bölüm 6 ve 11'deki **görsel yasaklardan** (gradyan, parıltı, doku, yumuşak gölge, konfeti vb.) ve yukarıdaki "yarıçap, gölge, kontur" ile "hareket" sabitlerinden muaftır. Muafiyet yalnız o temanın stilinde geçerlidir; Sorla'nın kendi teması aynı kalır; uygulama ekranları 5.4'teki görünümü kullanır. **Erişilebilirlik ve sistem kuralları hiçbir temada gevşemez:** kontrast (4.3), odak, renk dışı işaret, projeksiyonda en küçük punto, azaltılmış hareket, saniyede en çok 3 parlaklık değişimi, cevap sızıntısı yasağı.
 
 ### 4.1a Tema stilleri
 
@@ -480,12 +480,13 @@ Stil (`theme.style`, PC §3.4) renkten bağımsız görünüm katmanıdır: kö�
 - **Ezilemeyenler:** şık harfi, grup pulu (basılı kartlarla aynı kalır), doğru/yanlış/uyarı ve odak renkleri, yerleşim, güvenli alan.
 - **Sınırlar:** yalnız `transform`, `opacity`, `stroke-dashoffset` animasyonlanır; hareket `prefers-reduced-motion: no-preference` içinde yazılır; cevap açılmadan doğru şıkkı ele veren sınıf ya da sıra yoktur. `themes.test.tsx` ilk ikisini ve kapsamı her pakette denetler.
 - **Güçlü stiller bütündür (karar 2026-12-22):** `stamp` dışındaki stilin rengi, yazısı ve sesi hazır temanınkidir ve değişmez; hesap yalnız ad, logo ve kapak görseli ekler. Stil kayıttan sonra değişmez. Kural sunucudadır (PC §3.4, `theme_locked`).
-- **Kapsam:** play stilin köşe, kontur, yazı ve sayfa geçişini alır, arka planını almaz. Host ve stüdyo Sorla görünümünde kalır.
+- **Kapsam:** play ilk soruyla birlikte stilin köşe, kontur, yazı ve sayfa geçişini alır, arka planını almaz. Uygulama ekranları (5.4) stil almaz.
+- **Güncelleme:** stilin rengi ya da yazısı `cmd/seed/sounds.go`'da değişirse `seed sound-packs` kurulu sistem temasını ve hesap kopyalarını eşitler.
 - **Stüdyo:** stil düzenleyicide seçilmez; galerideki karttan gelir (5.4).
 
 | Stil | Kart ve çizgi | Yazı | Hareket | Zemin |
 |---|---|---|---|---|
-| `minimal` | gölgesiz; soru kartsız, altında tek çizgi; şık çerçevesiz gri satır, harf solda boydan boya renk şeridi | temanın yazısı | yalnız solma ve 8 px kayma, 180 ms | düz |
+| `minimal` | uygulama ekranlarının görünümü (5.4) sahnede: ince konturlu, geniş köşeli kart, köşeden sönen ışık (soruda turuncu), yumuşak gölge | temanın yazısı | yalnız solma ve 8 px kayma, 180 ms | düz |
 | `chalk` | soru ahşap çerçeveli tahta; şık elle çekilmiş çift tebeşir çizgisi, harf tebeşir lekesi (`d-letter`) | başlık ve soru numarası Caveat | soru soldan sağa yazılır, geçişte silgi, doğru şık tebeşirle çevrilir (`d-mark`) | silinmiş tebeşir izi (tek SVG, durağan) |
 | `cyberpunk` | köşesi kesik kart; soru macenta, şık camgöbeği çizgi; harf eğik levha | başlık ve soru numarası Chakra Petch | şık soldan çizgi gibi gelir; numara bir kez iki kısa kayma yapar (parlaklık değişmez) | tarama çizgisi, iki köşede ışık (durağan) |
 | `arcade` | köşesinden bir piksel eksik kutu; soru çift çerçeve; harf kabarık düğme | başlık, rakam, etiket Jersey 15 | bütün eğriler `steps()`; şık 8 karede düşer; final başlığı `podium.title_arcade` | seyrek piksel yıldız (durağan) |
@@ -509,7 +510,7 @@ Tema belgesi PC §3.4'teki `Theme` ve `ThemeAsset` kayıtlarıdır: `colors` (al
 
 - **Türetmeler (istemci, CSS):** özel temada `--c-ink-muted: color-mix(in oklab, var(--c-ink) 70%, var(--c-paper))` ve `--c-line: color-mix(in oklab, var(--c-ink) 25%, var(--c-paper))`. Yerleşik temalar bölüm 3.1.1 değerlerini aynen kullanır.
 - **Sabit anlamsal renkler:** `--c-ok/--c-bad/--c-warn/--c-focus` temadan gelmez. `data-theme` (`paper`/`ink`) tema `background` göreli parlaklığı ≥ 0.4 ise `paper`, değilse `ink` olur; bu seçim sabit anlamsal renklerin ve grup paletinin hangi setini kullanacağını belirler. Özel temada bunu `color-scheme` ile `--lightningcss-light/dark` yazar: derleme `light-dark()`'ı bu iki değişkene çevirir.
-- **Kapsam:** özel tema yalnız **display ve play**'e uygulanır. Host ve studio kromu yerleşik temada kalır (host Mürekkep, studio sistem tercihi); `HostState.theme` yalnızca host önizleme bölgesi içindir.
+- **Kapsam:** özel tema yalnız **display ve play**'e uygulanır; play temayı ilk soruyla alır, katılım ve lobi beklemesi uygulama görünümündedir (5.4). Host ve studio kromu yerleşik temada kalır (host Mürekkep, studio sistem tercihi); `HostState.theme` yalnızca host önizleme bölgesi içindir.
 - Yazı tipi, logo, arka plan görseli ve ses varlıkları `theme.assets` URL'leriyle gelir (bölüm 3.2, 7, 9.4).
 
 ### 4.3 Kontrast kuralları
@@ -801,7 +802,7 @@ Sıralama hesaplanmış, etap henüz kesinleşmemiştir.
 
 ### 5.2 HOST (sunucu/yönetmen masası; bilgisayar klavye öncelikli ≥ 1024 px, telefon dikey ≥ 360 px)
 
-Adres `/host/:gameId`. **PIN yoktur:** host oturumu yönetici girişinden türetilir (studio "Oyna" ya da "Devam"; PC §3.15) ya da bilgisayardaki host ekranının "Telefonu bağla" QR'ıyla (`/host/pair#t=<bilet>`) telefonda açılır (PC §9.3). Bilgisayar ve telefon **aynı anda** bağlı olabilir ve eşit yetkilidir (karar K4). Mürekkep teması (yerleşik) sabit. **Host'ta ses yoktur** (ses yalnız display'de, bölüm 7).
+Adres `/host/:gameId`. **PIN yoktur:** host oturumu yönetici girişinden türetilir (studio "Oyna" ya da "Devam"; PC §3.15) ya da bilgisayardaki host ekranının "Telefonu bağla" QR'ıyla (`/host/pair#t=<bilet>`) telefonda açılır (PC §9.3). Bilgisayar ve telefon **aynı anda** bağlı olabilir ve eşit yetkilidir (karar K4). Uygulama görünümünün (5.4) koyu hâli sabit; düğme ve alan sınıfları stüdyonunkidir, kontur bir ton açıktır. **Host'ta ses yoktur** (ses yalnız display'de, bölüm 7).
 
 ```
 ┌ Sorla · Yarışma adı  Soru 7/12            [Ekranı aç W] [Telefonu bağla] [Düzelt ve ayarlar M] [?] ┐
@@ -875,7 +876,7 @@ Sırada ara slayt varsa birincil "Ara slaytı göster" olur, soru ikincile iner.
 
 ### 5.3 PLAY (grubun telefon/tablet cevap ekranı; dikey, 360×640'tan itibaren)
 
-Adresler: `/play` (PIN ya da kod girişi), `/play#p=<PIN>` (display lobisindeki QR), `/play#c=<kod>` (grup kartı QR'ı); PIN ve kod fragment'tadır, sunucuya gitmez. Düz, büyük hedefli. **Soru metni ve şık metinleri telefonda yoktur** (PC §5, karar K5): oyuncu soruyu ve şıkları display'de okur, telefonda yalnız şık kimliği düğmelerine (harf + renk + şekil, bölüm 3.1.5) basar. **Hangi şıkkın doğru olduğu cevap açılana dek gösterilmez; hata durumlarında bile.** `data-theme` sistem tercihi (özel tema varsa tema). **Play'de ses yoktur**; yalnızca isteğe bağlı titreşim.
+Adresler: `/play` (PIN ya da kod girişi), `/play#p=<PIN>` (display lobisindeki QR), `/play#c=<kod>` (grup kartı QR'ı); PIN ve kod fragment'tadır, sunucuya gitmez. Düz, büyük hedefli. **Soru metni ve şık metinleri telefonda yoktur** (PC §5, karar K5): oyuncu soruyu ve şıkları display'de okur, telefonda yalnız şık kimliği düğmelerine (harf + renk + şekil, bölüm 3.1.5) basar. **Hangi şıkkın doğru olduğu cevap açılana dek gösterilmez; hata durumlarında bile.** Katılım ve oyun başlayana dek bekleme uygulama görünümündedir (5.4, `data-screen="home"`, sistem tercihi); tema ilk soruyla gelir. **Play'de ses yoktur**; yalnızca isteğe bağlı titreşim.
 
 ```
 ┌───────────────────────┐
@@ -898,7 +899,7 @@ Adresler: `/play` (PIN ya da kod girişi), `/play#p=<PIN>` (display lobisindeki 
 - **Kimlik şeridindeki numara** `StageTeam.position + 1`'dir.
 - **Etkileşim:** dokun = **damga** (seçilen düğmenin üstüne grubun pulu iner, `--dur-stamp`, titreşim 20 ms `navigator.vibrate`). Kazara dokunmaya karşı ikinci onay **yoktur** (süre baskısı). **Geri alma ve değiştirme yoktur:** ilk kabul edilen cevap kesindir (PC §4.7; ikinci gönderim 409 `already_answered`).
 - **Durumlar:**
-  - **Giriş — PIN (açık giriş):** tek alan, 6 rakam (`inputmode="numeric"`, `autocomplete="off"`, üç haneden sonra görsel boşluk). "Devam" → `POST /play/pin`; geçerliyse quiz adı ve tema gelir, **grup adı** ekranına geçilir. QR'dan gelindiyse PIN dolu ve doğrulanmış gelir, doğrudan ad ekranı açılır.
+  - **Giriş — PIN (açık giriş):** tek alan, 6 rakam (`inputmode="numeric"`, `autocomplete="off"`, üç haneden sonra görsel boşluk). "Devam" → `POST /play/pin`; geçerliyse quiz adı gelir, **grup adı** ekranına geçilir. QR'dan gelindiyse PIN dolu ve doğrulanmış gelir, doğrudan ad ekranı açılır.
   - **Giriş — grup adı (açık giriş):** tek alan, 1–24 karakter, canlı sayaç ("12/24"); "Katıl" → `POST /play/join {pin, team_name}`. Hatalar satır içi: `team_name_taken` → "Bu ad alınmış, başka bir ad deneyin"; `game_full` → "Oyun dolu"; `game_not_joinable` → "Bu oyuna şu an katılınamıyor"; çok denemede 429 → "Çok fazla deneme, biraz bekleyin". Katılınca kimlik şeridinde otomatik atanmış pul görünür.
   - **Giriş — kod (hazır gruplar):** 8 karakterli tek alan (`ABCD-EFGH`; tire görüntüde otomatik eklenir, girişte tire/boşluk yok sayılır, harfler büyütülür; `autocapitalize="characters"`, `autocomplete="off"`, `autocorrect="off"`). Kartın QR'ı `/play#c=<kod>` ile açar: alan dolu gelir ve katılım otomatik denenir. `/play` ekranı tek alanla başlar: 6 rakam yazılırsa PIN, harf içeren 8 karakter yazılırsa kod akışına geçer. Hata satır içi ve `errors.<kod>` ile çevrilir ("Kod bulunamadı", `no_open_game` → "Bu grubun şu an açık bir oyunu yok").
   - **`lobby`, `scoreboard`:** "Ekrana bakın" + durağan damga halkası; `scoreboard`'da sıran ve puanın kartı ("3. / 12", puan).
@@ -923,7 +924,7 @@ Adresler: `/play` (PIN ya da kod girişi), `/play#p=<PIN>` (display lobisindeki 
 
 Sol menü + kart kütüphanesi + soru editörü. Yoğun ama sakin, `--t-sm`/`--t-md`. Kaynak: onaylı prototip `docs/prototypes/studio-redesign.html` (2026-12-22). Quiz teması yalnız önizlemelerde ve kart ışığında görünür.
 
-**Görünüm:** açık temada beyaz, koyu temada siyah nötr zemin; ince kontur (`--c-edge`), damga gölgesi yok. Ana düğmeler turuncu (`--c-accent`), seçili sekme ve çip mürekkep zeminli. Kart (`card-fade`) sol üst köşeden sönen ışık taşır; quiz ve yarışma kartında ışık temanın rengine hafifçe çalar (`--tint`). Açık / koyu / cihaza göre seçimi hesap menüsündedir, ilk açılışta cihaza uyar.
+**Görünüm (karar 2026-12-23: bütün uygulama ekranlarında ortak; `index.css`'te `data-screen` = `studio`, `host`, `home`):** açık temada beyaz, koyu temada siyah nötr zemin; ince kontur (`--c-edge`), damga gölgesi yok. Ana düğmeler turuncu (`--c-accent`), seçili sekme ve çip mürekkep zeminli. Kart (`card-fade`) sol üst köşeden sönen ışık taşır; quiz ve yarışma kartında ışık temanın rengine hafifçe çalar (`--tint`). Açık / koyu / cihaza göre seçimi hesap menüsündedir, ilk açılışta cihaza uyar.
 
 **Kabuk:** sol menü (228 px, küçültülünce 72 px simge şeridi; tercih cihazda saklanır): logo, **Quizler**, **Yarışmalar**, **Temalar**, **Medya**; altta menüyü küçült ve hesap. Telefonda menü alta iner (simge + yazı), soru editöründe gizlenir. Alt sayfaların başlığı ortaktır (`PageHeader`): yuvarlak geri oku, ad, özet satırı, sağda simge düğmeler ve "Oyna".
 
@@ -1210,7 +1211,7 @@ Varsayım: sınıf/salon projeksiyonu, görüntü genişliği **2.4 m** (1920 pi
 - Ince çizgi: ≥ 4 px (0.25 rem); ince (≤ 2 px) çizgi ve açık gri metin projeksiyonda kaybolur, kullanılmaz.
 - Çözünürlük bağımsızlığı: kök yazı `100vw / 120` olduğundan 1280×720'de değerler orantılı küçülür (60 px → 40 px). 1280 genişlikten düşük projeksiyonlar için "büyük" yoğunluk ayarı, "Görüntü genişliği" / "En uzak izleyici" alanları ve asgari punto önerisi **ileride** (PC'de karşılığı yok; ilk sürümde yok).
 - Güvenli alan: kenardan %4.2 yatay, %5.2 dikey; kritik bilgi dışarıda olmaz.
-- Işık: display'de büyük tam beyaz alan yoktur (`paper` krem, L 0.955) gözü yormaz; Mürekkep temasında saf siyah yok (L 0.19).
+- Işık: Sorla temasında display'de büyük tam beyaz alan yoktur (`paper` krem, L 0.955) gözü yormaz; Mürekkep renginde saf siyah yok (L 0.19). Uygulama ekranları ve Minimal nötr beyaz/siyah kullanır (5.4).
 - Foto duyarlılık: hiçbir parlaklık/renk değişimi saniyede 3 kez ve üstü olmaz; ekranın %25'inden büyük alan hızla değişmez.
 
 ### 8.6 Metin uzunluğuna dayanıklılık (TR/EN)
