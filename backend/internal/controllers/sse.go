@@ -24,7 +24,7 @@ const (
 	// yazılmadan kapatılır: istemci yeniden bağlanır ve belirteç bağlanırken yeniden doğrulanır.
 	defaultSSEMaxVerifyFails = 3
 	// sseVerifyLogEvery DB kesintisinde denetim hatası uyarısının en sık yazılma aralığıdır
-	// (2000 akış × her ping yerine handler başına ilk hata + aralık başına bir özet).
+	// (1000 akış × her ping yerine handler başına ilk hata + aralık başına bir özet).
 	sseVerifyLogEvery = time.Minute
 
 	sseWriteTimeout   = 10 * time.Second
@@ -43,9 +43,11 @@ type sseStream struct {
 func RegisterSSE(api *gin.RouterGroup, d Deps, hub *realtime.Hub) []RouteInfo {
 	reg := &registrar{}
 	h := newSSEHandler(d, hub)
+	// Akış açıp kapamak host'a her seferinde olay yollar; istemcinin geri çekilmesi (0,5–8 sn) bu sınıra takılmaz.
+	lim := middleware.RateLimit(d.Limiter, middleware.ByPrincipal("sse"), 1, 10)
 
 	host := api.Group("/host", middleware.RequireHost(d.Access))
-	reg.add(host, http.MethodGet, "/game/events", AuthHost, h.serve(func(c *gin.Context, token string) sseStream {
+	reg.add(host, http.MethodGet, "/game/events", AuthHost, lim, h.serve(func(c *gin.Context, token string) sseStream {
 		p := middleware.HostFrom(c)
 		return sseStream{
 			req: realtime.SubscribeRequest{GameID: p.GameID, Role: realtime.RoleHost, Key: realtime.HostKey(p.SessionID)},
@@ -57,7 +59,7 @@ func RegisterSSE(api *gin.RouterGroup, d Deps, hub *realtime.Hub) []RouteInfo {
 	}))
 
 	display := api.Group("/display", middleware.RequireDisplay(d.Access))
-	reg.add(display, http.MethodGet, "/events", AuthDisplay, h.serve(func(c *gin.Context, token string) sseStream {
+	reg.add(display, http.MethodGet, "/events", AuthDisplay, lim, h.serve(func(c *gin.Context, token string) sseStream {
 		p := middleware.DisplayFrom(c)
 		return sseStream{
 			req: realtime.SubscribeRequest{GameID: p.GameID, Role: realtime.RoleDisplay, Key: realtime.DisplayKey(p.SessionID)},
@@ -69,7 +71,7 @@ func RegisterSSE(api *gin.RouterGroup, d Deps, hub *realtime.Hub) []RouteInfo {
 	}))
 
 	play := api.Group("/play", middleware.RequirePlayer(d.Access))
-	reg.add(play, http.MethodGet, "/events", AuthPlayer, h.serve(func(c *gin.Context, token string) sseStream {
+	reg.add(play, http.MethodGet, "/events", AuthPlayer, lim, h.serve(func(c *gin.Context, token string) sseStream {
 		p := middleware.PlayerFrom(c)
 		return sseStream{
 			req: realtime.SubscribeRequest{GameID: p.GameID, Role: realtime.RolePlayer,

@@ -12,13 +12,16 @@ import (
 
 // Varsayılan değerler PC §7.3, §7.4 ve §4.9'dan gelir.
 const (
-	DefaultCoalesce    = 150 * time.Millisecond
-	DefaultPing        = 20 * time.Second
-	DefaultLifetime    = 10 * time.Minute
-	DefaultMaxStreams  = 2000
+	DefaultCoalesce = 150 * time.Millisecond
+	DefaultPing     = 20 * time.Second
+	DefaultLifetime = 10 * time.Minute
+	// DefaultMaxStreams 64 MB'lık web konteynerinin taşıyabildiği kadardır (1000 akışta ~34 MB, 2000'de sınırda).
+	DefaultMaxStreams  = 1000
 	DefaultMaxPerToken = 3
-	DefaultBuffer      = 16
-	DefaultHostGrace   = 15 * time.Second
+	// DefaultMaxPerGame oyun başına yarışmacı akışıdır: 100 grup ya da 40 grup × 5 cihaz rahat sığar.
+	DefaultMaxPerGame = 300
+	DefaultBuffer     = 16
+	DefaultHostGrace  = 15 * time.Second
 )
 
 // Olay türleri.
@@ -38,7 +41,7 @@ const (
 )
 
 var (
-	// ErrStreamLimit genel akış sınırı aşıldı (503 stream_limit).
+	// ErrStreamLimit genel ya da oyun başına akış sınırı aşıldı (503 stream_limit).
 	ErrStreamLimit = errors.New("realtime: stream limit")
 	// ErrClosed hub kapandı (graceful shutdown).
 	ErrClosed = errors.New("realtime: hub closed")
@@ -57,6 +60,7 @@ type Config struct {
 	Lifetime    time.Duration // akış ömrü; sonunda sunucu kapatır
 	MaxStreams  int           // tüm API'de eşzamanlı akış
 	MaxPerToken int           // belirteç başına eşzamanlı akış; aşılınca en eski kapanır
+	MaxPerGame  int           // oyun başına eşzamanlı yarışmacı akışı
 	Buffer      int           // abone kanal arabelleği; dolarsa akış kapanır
 	HostGrace   time.Duration // host akışı 0'a düştükten sonra host_connected=false için bekleme
 	Now         func() time.Time
@@ -77,6 +81,9 @@ func (c Config) withDefaults() Config {
 	}
 	if c.MaxPerToken <= 0 {
 		c.MaxPerToken = DefaultMaxPerToken
+	}
+	if c.MaxPerGame <= 0 {
+		c.MaxPerGame = DefaultMaxPerGame
 	}
 	if c.Buffer <= 0 {
 		c.Buffer = DefaultBuffer
@@ -120,6 +127,7 @@ type channel struct {
 	pending   bool
 	flush     *time.Timer
 	hosts     int
+	players   int
 	hostLost  time.Time // host sayısı 0'a düştüğü an (sıfırsa hub açılışı esas alınır)
 	hostTimer *time.Timer
 	// flushGen/hostGen etkin zamanlayıcının kuşağıdır. time.Timer.Stop, tetiklenip mutex'i bekleyen
@@ -144,6 +152,7 @@ type Hub struct {
 	seq      uint64
 	gen      uint64 // zamanlayıcı kuşağı sayacı
 	total    int
+	players  int // yarışmacı akışları (total içinde)
 	channels map[uuid.UUID]*channel
 	// sessions oturum → yarışma ve son görülen version (birleştirme kararı için). Yalnızca kanalı
 	// (abonesi, bekleyen penceresi ya da host toleransı) olan yarışmaların oturumlarını tutar; kanal
@@ -230,12 +239,25 @@ func (h *Hub) Subscribe(req SubscribeRequest) (*Subscriber, int64, error) {
 	if h.total >= h.cfg.MaxStreams {
 		return nil, 0, ErrStreamLimit
 	}
+	if req.Role == RolePlayer {
+		// Son %10 host ve display'e ayrılır: yarışmacı akışları havuzu doldurup sahneyi düşüremez.
+		if h.players >= h.cfg.MaxStreams-h.cfg.MaxStreams/10 {
+			return nil, 0, ErrStreamLimit
+		}
+		if c := h.channels[req.GameID]; c != nil && c.players >= h.cfg.MaxPerGame {
+			return nil, 0, ErrStreamLimit
+		}
+	}
 	c := h.channelLocked(req.GameID)
 	h.seq++
 	s := &Subscriber{seq: h.seq, comp: req.GameID, role: req.Role, key: req.Key, team: req.TeamID,
 		ch: make(chan Event, h.cfg.Buffer)}
 	c.subs[s] = struct{}{}
 	h.total++
+	if s.role == RolePlayer {
+		c.players++
+		h.players++
+	}
 	if req.V > c.lastV {
 		c.lastV = req.V
 	}
@@ -271,11 +293,17 @@ func (h *Hub) dropLocked(s *Subscriber) {
 	s.closed = true
 	close(s.ch)
 	h.total--
+	if s.role == RolePlayer {
+		h.players--
+	}
 	c := h.channels[s.comp]
 	if c == nil {
 		return
 	}
 	delete(c.subs, s)
+	if s.role == RolePlayer {
+		c.players--
+	}
 	if !h.closed {
 		h.notifyHostsLocked(c, s)
 	}
@@ -554,5 +582,5 @@ func (h *Hub) Close() {
 		delete(h.channels, comp)
 	}
 	h.sessions = map[uuid.UUID]sessionInfo{}
-	h.total = 0
+	h.total, h.players = 0, 0
 }

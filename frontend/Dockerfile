@@ -12,6 +12,10 @@ RUN npm run build
 
 # NGINX'in AWS'de kendi yayımladığı imaj.
 FROM public.ecr.aws/nginx/nginx-unprivileged:1.31-alpine
+# Her SSE akışı iki bağlantı tutar (istemci + API): varsayılan 1024 ile nginx, API'nin 1000 akış sınırından önce tıkanır.
+USER root
+RUN sed -i 's/worker_connections .*/worker_connections 4096;/' /etc/nginx/nginx.conf && grep -q 'worker_connections 4096;' /etc/nginx/nginx.conf
+USER 101
 # Şablon açılışta API_UPSTREAM ile doldurulur ve varsayılan siteyi değiştirir.
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
