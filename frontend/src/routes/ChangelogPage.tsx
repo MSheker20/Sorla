@@ -5,10 +5,12 @@ import { Link } from 'react-router'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { BetaBadge } from '@/components/ReleaseInfo'
 import { Signature, Wordmark } from '@/components/Wordmark'
+import { useScreenChrome } from '@/hooks/useScreenChrome'
 import { RELEASES, releaseName } from '@/lib/changelog'
 
 /** Rota: /changelog — herkese açık sürüm notları, en yeni üstte. */
 export default function ChangelogPage(): JSX.Element {
+  useScreenChrome('home', 'system')
   const { t, i18n } = useTranslation()
   const lang = i18n.resolvedLanguage === 'tr' ? 'tr' : 'en'
   const dateFmt = new Intl.DateTimeFormat(lang, { dateStyle: 'long' })

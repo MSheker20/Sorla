@@ -99,7 +99,7 @@ export function StageTeamsDialog({ state, locales, onClose }: DialogProps): JSX.
             const locked = withdrawn || (r !== undefined && (mode === 'append' || r.entry === 'advanced'))
             const on = isChecked(g.id)
             return (
-              <label key={g.id} className="flex min-h-[2.75rem] items-center gap-3 rounded-1 px-2 hover:bg-paper-2">
+              <label key={g.id} className="flex min-h-[2.75rem] items-center gap-3 rounded-1 px-2 hover:bg-hover">
                 <input
                   type="checkbox"
                   className="size-5 accent-accent"
@@ -308,7 +308,7 @@ export function RemoveTeamsDialog({ state, locales, onClose }: DialogProps): JSX
       onClose()
     },
   })
-  const row = 'flex min-h-11 items-center gap-3 rounded-1 px-2 hover:bg-paper-2'
+  const row = 'flex min-h-11 items-center gap-3 rounded-1 px-2 hover:bg-hover'
   return (
     <Dialog title={t('remove_teams.title')} onClose={onClose} className="max-w-md">
       <p className="text-sm text-ink-muted">{t(state.session?.status === 'lobby' ? 'remove_teams.body' : 'remove_teams.body_live')}</p>

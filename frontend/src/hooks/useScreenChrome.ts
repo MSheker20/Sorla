@@ -1,11 +1,12 @@
 import { useLayoutEffect } from 'react'
 
-export type Screen = 'display' | 'host' | 'play' | 'studio'
+export type Screen = 'display' | 'host' | 'play' | 'studio' | 'home'
 export type ThemeName = 'paper' | 'ink' | 'system'
 
 /**
- * Ekranın <html> özniteliklerini ayarlar: data-screen (display ölçeği) ve data-theme.
- * Varsayılanlar DESIGN §3.1: display = Kâğıt, studio = kullanıcının seçimi (yoksa sistem), host = Mürekkep, play = sistem.
+ * Ekranın <html> özniteliklerini ayarlar: data-screen (display ölçeği, uygulama görünümü) ve data-theme.
+ * `home`: oyun dışı herkese açık ekranlar (giriş sayfası, sürüm notları, katılım, lobi beklemesi).
+ * Varsayılanlar DESIGN §3.1: display = Kâğıt, studio = kullanıcının seçimi (yoksa sistem), host = Mürekkep, play ve home = sistem.
  * Bileşen sökülünce öznitelikler kaldırılır. Layout effect: sayfa geçişinin ilk karesi eski temayla çizilmesin.
  */
 export function useScreenChrome(screen: Screen, theme: ThemeName): void {

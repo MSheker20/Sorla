@@ -10,8 +10,7 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import { ApiError, isApiError, playJoin, playPin } from '@/api/client'
-import type { Theme } from '@/api/types'
-import { useThemeOverride } from '@/lib/theme'
+import { useScreenChrome } from '@/hooks/useScreenChrome'
 
 import { CODE_LENGTH, formatCode, normalizeCode } from './code'
 import { errorText } from '@/lib/errorText'
@@ -42,7 +41,7 @@ const isPin = (v: string): boolean => v.length === PIN_LENGTH && /^\d+$/.test(v)
 
 /**
  * Katılım ekranı (DESIGN §5.3 "Katılım"): tek alan; 6 rakam PIN → grup adı (açık giriş), 8 karakter grup kodu (hazır gruplar).
- * Başarıda token oturuma yazılır; üst bileşen oturumu izler.
+ * Uygulama görünümündedir; oyunun teması ilk soruyla gelir. Başarıda token oturuma yazılır; üst bileşen oturumu izler.
  */
 export function JoinScreen({ initialCode = null, initialPin = null, revoked = false, onJoined }: JoinScreenProps): JSX.Element {
   const { t, i18n } = useTranslation(['play', 'errors'])
@@ -51,14 +50,13 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
   const [step, setStep] = useState<Step>('entry')
   const [entry, setEntry] = useState(startCode !== '' ? startCode : startPin)
   const [pinOk, setPinOk] = useState<{ pin: string; title: string } | null>(null)
-  const [theme, setTheme] = useState<Theme | undefined>(undefined)
   const [teamName, setTeamName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<{ code: string; retryAfter: number | null } | null>(null)
   const inFlight = useRef(false)
   const autoTried = useRef(false)
   const inputRef = useRef<HTMLInputElement>(null)
-  useThemeOverride(theme)
+  useScreenChrome('home', 'system')
 
   // Adım değişince odak yeni alana gider (ekran okuyucu ve klavye için).
   useEffect(() => {
@@ -99,7 +97,6 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
       run(async () => {
         const res = await playPin(value)
         setPinOk({ pin: value, title: typeof res.title === 'string' ? res.title : res.title.text })
-        setTheme(res.theme)
         setStep('name')
         setBusy(false)
       }),
@@ -167,7 +164,7 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
     <main className="mx-auto flex min-h-dvh w-full max-w-[37.5rem] flex-col justify-center overflow-x-clip gap-5 bg-paper px-4 py-6 text-ink">
       <h1 className="text-2xl font-extrabold">{t('play:title')}</h1>
       {revoked && (
-        <div role="status" className="border-warn bg-paper-2 p-3" style={{ borderWidth: 'var(--bw-2)' }}>
+        <div role="status" className="rounded-1 border-(length:--bw-2) border-warn bg-paper-2 p-3">
           <p className="font-bold">{t('play:revoked.title')}</p>
           <p>{t('play:revoked.body')}</p>
         </div>
@@ -196,10 +193,9 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
           value={step === 'entry' ? (/^\d*$/.test(entry) && entry.length <= PIN_LENGTH ? entry : formatCode(entry)) : teamName}
           onChange={onChange}
           disabled={busy}
-          className={`min-h-[4.5rem] w-full rounded-2 border-ink bg-paper px-4 text-center text-3xl font-bold text-ink shadow-(--shadow-press) ${
+          className={`min-h-[4.5rem] w-full rounded-2 border-(length:--bw-2) border-field-edge bg-field px-4 text-center text-3xl font-bold text-ink aria-[invalid=true]:border-bad ${
             monoInput ? 'font-mono tracking-widest' : ''
           }`}
-          style={{ borderWidth: 'var(--bw-3)' }}
         />
         <p id="play-input-hint" className="text-sm text-ink-muted">
           {hint}
@@ -210,7 +206,7 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
           </p>
         )}
         {error !== null && (
-          <div role="alert" className="border-bad bg-paper-2 p-3" style={{ borderWidth: 'var(--bw-2)' }}>
+          <div role="alert" className="rounded-1 border-(length:--bw-2) border-bad bg-paper-2 p-3">
             <p className="font-bold">{errorText(i18n, error.code)}</p>
             {error.code === 'invalid_code' && <p>{t('play:join.invalid_hint')}</p>}
             {error.retryAfter !== null && <p>{t('play:join.retry_after', { count: error.retryAfter })}</p>}
@@ -219,8 +215,7 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
         <button
           type="submit"
           disabled={submitDisabled}
-          className="min-h-[3.5rem] rounded-2 border-ink bg-accent px-4 text-lg font-bold text-on-accent shadow-(--shadow-stamp) active:enabled:translate-x-0.5 active:enabled:translate-y-0.5 active:enabled:shadow-(--shadow-press) disabled:opacity-50 disabled:shadow-none"
-          style={{ borderWidth: 'var(--bw-3)' }}
+          className="min-h-[3.5rem] rounded-pill bg-accent px-4 text-lg font-bold text-on-accent transition-[filter,scale] duration-(--dur-fast) ease-(--ease-out) hover:enabled:brightness-110 active:enabled:scale-97 disabled:opacity-50"
         >
           {submitLabel}
         </button>

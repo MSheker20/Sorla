@@ -257,7 +257,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
   return (
     <section
       aria-label={t('controls.label')}
-      className="relative flex shrink-0 flex-col gap-2 border-t-(length:--bw-2) border-ink bg-paper-2 px-4 pt-3 pb-[max(var(--s-4),env(safe-area-inset-bottom))] lg:flex-row lg:items-center lg:gap-6 lg:px-5"
+      className="relative flex shrink-0 flex-col gap-2 border-t-(length:--bw-2) border-edge bg-paper-2 px-4 pt-3 pb-[max(var(--s-4),env(safe-area-inset-bottom))] lg:flex-row lg:items-center lg:gap-6 lg:px-5"
     >
       <div className="flex min-h-12 items-center gap-3 lg:contents">
         <div className="whitespace-nowrap">

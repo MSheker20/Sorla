@@ -4,10 +4,8 @@ import { ShortcutHelp } from '@/components/ShortcutHelp'
 import { getToken, consumeHashParam, subscribeSession } from '@/api/session'
 import { JoinScreen } from '@/features/play/JoinScreen'
 import { PlayLive } from '@/features/play/PlayLive'
-import { useScreenChrome } from '@/hooks/useScreenChrome'
 
 export default function PlayPage(): JSX.Element {
-  useScreenChrome('play', 'system')
   const hasToken = useSyncExternalStore(
     (onChange) => subscribeSession(onChange),
     () => getToken('play') !== null,

@@ -44,7 +44,9 @@ test('sorunun teması ekran ve telefonda soruyla değişir; arada Sorla görünm
     const ticket = await readEnvelope<{ display_url: string }>(await request.post(`${API}/host/display-tickets`, { headers: bearer(game.hostToken), data: {} }))
     await display.goto(ticket.body.data?.display_url ?? '')
     await expect(display.getByTestId('game-pin')).toBeVisible()
-    for (const page of screens) await expect(page.locator('html')).toHaveAttribute('data-style', 'chalk')
+    await expect(display.locator('html')).toHaveAttribute('data-style', 'chalk')
+    // Telefon oyun başlayana dek uygulama görünümündedir.
+    await expect(phone.locator('html')).not.toHaveAttribute('data-style')
     const logs = await Promise.all(screens.map(watchStyle))
 
     for (const style of ['chalk', 'space', 'arcade']) {
@@ -67,7 +69,8 @@ test('sorunun teması ekran ve telefonda soruyla değişir; arada Sorla görünm
     expect(closed.length).toBeGreaterThanOrEqual(3)
     for (const b of closed) expect(b).not.toMatch(/correct/i)
     for (const b of rec.bodies()) expect(b).not.toMatch(/quokka|walrus/i)
-    for (const log of logs) expect(await log()).toEqual(['chalk', 'space', 'arcade'])
+    expect(await logs[0]?.()).toEqual(['chalk', 'space', 'arcade'])
+    expect(await logs[1]?.()).toEqual([null, 'chalk', 'space', 'arcade'])
   } finally {
     await Promise.all([wide.close(), narrow.close()])
   }

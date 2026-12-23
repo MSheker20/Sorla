@@ -77,7 +77,9 @@ for (const { style, theme } of STYLES) {
       const ticket = await readEnvelope<{ display_url: string }>(await request.post(`${API}/host/display-tickets`, { headers: bearer(game.hostToken), data: {} }))
       await display.goto(ticket.body.data?.display_url ?? '')
       await expect(display.getByTestId('game-pin')).toBeVisible()
-      for (const page of [display, phone]) await expect(page.locator('html')).toHaveAttribute('data-style', style)
+      await expect(display.locator('html')).toHaveAttribute('data-style', style)
+      // Telefon oyun başlayana dek uygulama görünümündedir.
+      await expect(phone.locator('html')).not.toHaveAttribute('data-style')
       await axe(display, 'lobi')
       await sizes('lobi')
 
@@ -85,6 +87,7 @@ for (const { style, theme } of STYLES) {
       await expect(display.getByTestId('question-intro')).toHaveCount(0)
       await expect(display.locator('[data-option-id]')).toHaveCount(4)
       await expect(optionButton(phone, 'A')).toBeVisible()
+      await expect(phone.locator('html')).toHaveAttribute('data-style', style)
       // Aynı harf, iki ekranda aynı şekil ve renk.
       for (const pos of ['0', '1', '2', '3']) {
         const look = (page: Page): Promise<[string | null, string]> =>

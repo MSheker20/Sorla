@@ -17,6 +17,21 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.13',
+    codename: 'Cetvel',
+    date: '2026-12-23',
+    items: {
+      tr: [
+        'Stüdyonun sade görünümü artık sunucu ekranında, giriş sayfasında ve telefonda katılırken de var. Telefon, oyunun temasına ilk soruyla geçer.',
+        'Minimal tema yenilendi: ince çizgili yumuşak kartlar ve turuncu vurgu. Minimal kullanan quizleriniz kendiliğinden yeni görünüme geçer, sesleri aynı kalır.',
+      ],
+      en: [
+        'The studio’s clean look now also covers the host screen, the home page and joining on a phone. Phones switch to the game’s theme with the first question.',
+        'The Minimal theme has a new look: soft cards with thin lines and an orange accent. Quizzes that use Minimal switch to it automatically and keep their sounds.',
+      ],
+    },
+  },
+  {
     version: '2026.12.12',
     codename: 'Cetvel',
     date: '2026-12-23',

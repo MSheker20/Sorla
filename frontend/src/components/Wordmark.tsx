@@ -14,6 +14,7 @@ export const REPO_URL = 'https://github.com/MSheker20/Sorla'
 export function Wordmark({ className = '' }: { className?: string }): JSX.Element {
   return (
     <span
+      data-logo=""
       className={`inline-flex shrink-0 items-baseline whitespace-nowrap rounded-full bg-accent px-[0.43em] pt-[0.14em] pb-[0.24em] font-logo leading-none font-bold tracking-[-0.01em] text-on-accent shadow-[0_0.1em_0_var(--c-ink)] ${className}`}
     >
       <span className="sr-only">Sorla</span>

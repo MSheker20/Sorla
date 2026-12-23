@@ -5,10 +5,12 @@ import { clearSession } from '@/api/session'
 import { isApiError } from '@/api/client'
 import type { PlayState } from '@/api/types'
 import { usePlayState } from '@/hooks/useLiveState'
+import { useScreenChrome } from '@/hooks/useScreenChrome'
 import { currentLanguage } from '@/i18n'
 import { useThemeOverride } from '@/lib/theme'
 import { OptionStyleContext } from '@/themes/optionShapes'
 
+import { isWaiting } from './own'
 import { PlayScreen } from './PlayScreen'
 
 /** SSE kopması bu süreyi aşarsa "bağlantı koptu" bandı çıkar (ilk bağlanma sırasında yanıp sönmesin). */
@@ -37,7 +39,10 @@ export function PlayLive({ onRevoked }: PlayLiveProps): JSX.Element {
   const data = live.data ?? last?.data
   const receivedAt = live.data === undefined ? (last?.receivedAt ?? live.receivedAt) : live.receivedAt
   const [offline, setOffline] = useState(false)
-  useThemeOverride(live.data?.theme)
+  // Oyun başlayana dek uygulama görünümü; temayı ilk soru getirir (DESIGN §5.3).
+  const waiting = data === undefined || isWaiting(data)
+  useScreenChrome(waiting ? 'home' : 'play', 'system')
+  useThemeOverride(waiting ? undefined : data.theme)
 
   const unauthorized = isApiError(live.error) && live.error.status === 401
   const dropped = live.revoked || unauthorized

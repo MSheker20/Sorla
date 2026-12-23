@@ -6,10 +6,13 @@ import { Dialog } from '@/components/Dialog'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { BetaBadge, VersionLine } from '@/components/ReleaseInfo'
 import { Signature, Wordmark } from '@/components/Wordmark'
+import { useScreenChrome } from '@/hooks/useScreenChrome'
 
-// Bağlantı düğmeleri: prototip konturu ve pul gölgesi (THEME_AUDIT K-A3/K-A4); <a> üzerinde :enabled olmadığından düz hover.
+// Stüdyo düğmesinin (DESIGN §5.4) büyük hâli.
 const LINK_BTN =
-  'inline-flex min-h-12 items-center justify-center rounded-1 border-(length:--bw-3) border-ink px-6 text-lg font-bold transition-[box-shadow,translate] duration-(--dur-fast) ease-(--ease-out) hover:shadow-(--shadow-lift) active:translate-x-0.5 active:translate-y-0.5 active:shadow-(--shadow-press)'
+  'inline-flex min-h-12 items-center justify-center rounded-pill border-(length:--bw-2) px-6 text-lg font-bold transition-[background-color,filter,scale] duration-(--dur-fast) ease-(--ease-out) active:scale-97'
+const LINK_PRIMARY = `${LINK_BTN} border-transparent bg-accent text-on-accent hover:brightness-110`
+const LINK_SECONDARY = `${LINK_BTN} border-edge text-ink hover:bg-hover`
 
 /** Hesap açma (kayıt yok, hesapları platform sahibi açar) ve iletişim adresi. */
 const CONTACT_EMAIL = 'sorla@msheker.dev'
@@ -26,8 +29,8 @@ function PromoDialog({ onClose }: { onClose: () => void }): JSX.Element {
   const [{ src, portrait }] = useState(() => promoSrc(i18n.language))
   return (
     <Dialog title={t('landing.promo.video_title')} onClose={onClose} className={portrait ? 'max-w-md' : 'max-w-5xl'}>
-      <video src={src} controls autoPlay playsInline className="max-h-[68dvh] w-full rounded-1 border-(length:--bw-2) border-ink bg-ink" />
-      <button type="button" data-autofocus onClick={onClose} className={`${LINK_BTN} self-end bg-paper text-ink shadow-(--shadow-stamp)`}>
+      <video src={src} controls autoPlay playsInline className="max-h-[68dvh] w-full rounded-1 border-(length:--bw-2) border-edge bg-ink" />
+      <button type="button" data-autofocus onClick={onClose} className={`${LINK_SECONDARY} self-end`}>
         {t('landing.promo.close')}
       </button>
     </Dialog>
@@ -35,6 +38,7 @@ function PromoDialog({ onClose }: { onClose: () => void }): JSX.Element {
 }
 
 export default function LandingPage(): JSX.Element {
+  useScreenChrome('home', 'system')
   const { t } = useTranslation()
   const [promoOpen, setPromoOpen] = useState(false)
 
@@ -50,13 +54,13 @@ export default function LandingPage(): JSX.Element {
         <p className="text-xl font-bold">{t('landing.tagline')}</p>
         <p className="text-lg text-ink-muted">{t('landing.description')}</p>
         <nav className="mt-3 flex flex-wrap gap-4">
-          <Link to="/play" className={`${LINK_BTN} bg-accent text-on-accent shadow-(--shadow-stamp)`}>
+          <Link to="/play" className={LINK_PRIMARY}>
             {t('landing.play')}
           </Link>
-          <Link to="/studio" className={`${LINK_BTN} bg-paper text-ink shadow-(--shadow-stamp)`}>
+          <Link to="/studio" className={LINK_SECONDARY}>
             {t('landing.studio')}
           </Link>
-          <button type="button" onClick={() => { setPromoOpen(true); }} className={`${LINK_BTN} bg-paper text-ink shadow-(--shadow-stamp)`}>
+          <button type="button" onClick={() => { setPromoOpen(true); }} className={LINK_SECONDARY}>
             <span aria-hidden="true" className="mr-2">▶</span>
             {t('landing.promo.watch')}
           </button>

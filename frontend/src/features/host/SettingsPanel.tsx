@@ -46,7 +46,7 @@ export function SettingsPanel({
             aria-checked={session.players_enabled}
             aria-describedby="players-enabled-hint"
             disabled={disabled}
-            className="inline-flex min-h-[2.75rem] items-center gap-3 rounded-1 border-(length:--bw-1) border-ink px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-[2.75rem] items-center gap-3 rounded-1 border-(length:--bw-1) border-edge px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
             onClick={() => {
               void runner.runAction(session.id, 'set_players_enabled', session.version, { enabled: !session.players_enabled })
             }}
