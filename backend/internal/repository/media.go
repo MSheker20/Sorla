@@ -23,6 +23,15 @@ func (r *Repo) CreateMedia(m *models.MediaAsset) error {
 	return nil
 }
 
+// MediaBytes sahibin medyasının toplam boyutudur.
+func (r *Repo) MediaBytes(owner uuid.UUID) (int64, error) {
+	var n int64
+	if err := r.db.Model(&models.MediaAsset{}).Select("coalesce(sum(size_bytes), 0)").Where("owner_id = ?", owner).Scan(&n).Error; err != nil {
+		return 0, fmt.Errorf("media bytes: %w", err)
+	}
+	return n, nil
+}
+
 // FindMedia medya kaydını döner; yoksa ErrNotFound.
 func (r *Repo) FindMedia(id uuid.UUID) (*models.MediaAsset, error) {
 	var m models.MediaAsset

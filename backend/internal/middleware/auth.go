@@ -290,6 +290,7 @@ var statusByCode = map[string]int{
 	"corrupt_file":                 http.StatusBadRequest,
 	"media_in_use":                 http.StatusConflict,
 	"storage_full":                 http.StatusInsufficientStorage,
+	"storage_quota":                http.StatusConflict,
 	"import_invalid":               http.StatusUnprocessableEntity,
 	"backup_invalid":               http.StatusUnprocessableEntity,
 	"backup_version":               http.StatusUnprocessableEntity,

@@ -36,6 +36,8 @@ type Config struct {
 	PublicOrigin string
 	// MediaDecodeConcurrency aynı anda çözülen görsel sayısıdır (bellek koruması; PC §9.6). Varsayılan 1.
 	MediaDecodeConcurrency int
+	// MediaQuotaMB hesap başına toplam medya sınırıdır (MiB). Varsayılan 500.
+	MediaQuotaMB int
 	// Warnings başlangıçta loglanması gereken kurtarılabilir uyarılardır.
 	Warnings []string
 }
@@ -131,6 +133,7 @@ func Load(getenv func(string) string) (Config, error) {
 		return n
 	}
 	cfg.MediaDecodeConcurrency = intIn("MEDIA_DECODE_CONCURRENCY", "1", 1, 8)
+	cfg.MediaQuotaMB = intIn("MEDIA_QUOTA_MB", "500", 10, 1_000_000)
 	cfg.PublicOrigin = strings.TrimRight(get("PUBLIC_ORIGIN", ""), "/")
 	if o := cfg.PublicOrigin; o != "" && !strings.HasPrefix(o, "https://") && !strings.HasPrefix(o, "http://") {
 		errs = append(errs, fmt.Errorf("PUBLIC_ORIGIN %q geçersiz (http:// ya da https:// ile başlamalı)", o))

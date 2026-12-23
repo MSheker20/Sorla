@@ -22,6 +22,8 @@ var (
 	ErrCorruptFile             = newErr("corrupt_file")
 	ErrMediaInUse              = newErr("media_in_use")
 	ErrStorageFull             = newErr("storage_full")
+	// ErrStorageQuota hesabın depolama kotası doldu.
+	ErrStorageQuota = newErr("storage_quota")
 )
 
 // MediaInUseError silinmek istenen medyanın referans sayısını taşır (409 media_in_use + usage_count).
@@ -54,7 +56,9 @@ type MediaOptions struct {
 	// Processor nil ise DecodeSlots (boşsa DefaultMediaDecodeSlots) eşzamanlı çözmeli işlemci kullanılır.
 	Processor   *mediaproc.Processor
 	DecodeSlots int
-	Clock       Clock
+	// QuotaBytes hesap başına toplam medya sınırıdır; 0 sınırsız (seed).
+	QuotaBytes int64
+	Clock      Clock
 }
 
 // Media medya kütüphanesi servisidir (PC §3.10, §8.6, §9.6).
@@ -64,6 +68,7 @@ type Media struct {
 	proc    *mediaproc.Processor
 	heavy   chan struct{}
 	clock   Clock
+	quota   int64
 }
 
 // NewMedia Media üretir.
@@ -78,7 +83,7 @@ func NewMedia(o MediaOptions) *Media {
 	if o.Clock == nil {
 		o.Clock = RealClock{}
 	}
-	return &Media{store: o.Store, storage: o.Storage, proc: o.Processor, heavy: make(chan struct{}, o.Processor.Capacity()), clock: o.Clock}
+	return &Media{store: o.Store, storage: o.Storage, proc: o.Processor, heavy: make(chan struct{}, o.Processor.Capacity()), clock: o.Clock, quota: o.QuotaBytes}
 }
 
 // AcquireSlot dosyayı belleğe alan işler (yükleme, geri yükleme, içe aktarma) için ortak yuva alır; sıra
@@ -155,13 +160,34 @@ func (m *Media) Upload(ctx context.Context, in UploadInput) (*MediaItem, error) 
 		w, h := res.Width, res.Height
 		asset.Width, asset.Height = &w, &h
 	}
-	if err := m.store.Repo(ctx).CreateMedia(&asset); err != nil {
+	if err := m.createWithinQuota(ctx, &asset); err != nil {
 		if rerr := m.storage.Remove(key); rerr != nil {
 			slog.WarnContext(ctx, "media cleanup after failed insert", "err", rerr)
 		}
 		return nil, err
 	}
 	return &MediaItem{Asset: asset}, nil
+}
+
+// createWithinQuota kaydı hesabın kotası içinde açar. Hesap satırı kilitlenir: eşzamanlı yüklemeler aynı
+// boş yeri iki kez sayamaz.
+func (m *Media) createWithinQuota(ctx context.Context, asset *models.MediaAsset) error {
+	if m.quota <= 0 || asset.OwnerID == nil {
+		return m.store.Repo(ctx).CreateMedia(asset)
+	}
+	return m.store.InTx(ctx, func(r *repository.Repo) error {
+		if _, err := r.LockUserByID(*asset.OwnerID); err != nil {
+			return err
+		}
+		used, err := r.MediaBytes(*asset.OwnerID)
+		if err != nil {
+			return err
+		}
+		if used+int64(asset.SizeBytes) > m.quota {
+			return ErrStorageQuota
+		}
+		return r.CreateMedia(asset)
+	})
 }
 
 func mapProcessError(err error) error {

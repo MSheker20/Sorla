@@ -6,6 +6,8 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"io/fs"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -89,4 +91,47 @@ func TestMediaServiceLifecycle(t *testing.T) {
 	rep, err := m.CleanupOrphans(ctx)
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, rep.MissingOnDisk, 0)
+}
+
+// Eşzamanlı yüklemeler de kotayı aşamaz; reddedilen dosya diskte kalmaz, silinen dosyanın yeri açılır.
+func TestMediaQuota(t *testing.T) {
+	ctx := context.Background()
+	st, err := mediaproc.NewStorage(t.TempDir())
+	require.NoError(t, err)
+	owner := models.User{Email: uuid.NewString() + "@test.local", PasswordHash: "x"}
+	require.NoError(t, testStore.Repo(ctx).CreateUser(&owner))
+	probe := NewMedia(MediaOptions{Store: testStore, Storage: st, DecodeSlots: 4})
+	up := func(m *Media) (*MediaItem, error) {
+		return m.Upload(ctx, UploadInput{OwnerID: owner.ID, Data: pngBytes(t, 64, 64)})
+	}
+	first, err := up(probe)
+	require.NoError(t, err)
+	size := int64(first.Asset.SizeBytes)
+	m := NewMedia(MediaOptions{Store: testStore, Storage: st, DecodeSlots: 4, QuotaBytes: 3 * size})
+
+	errs := make(chan error, 8)
+	for range 8 {
+		go func() { _, err := up(m); errs <- err }()
+	}
+	ok := 0
+	for range 8 {
+		if err := <-errs; err == nil {
+			ok++
+		} else {
+			assert.ErrorIs(t, err, ErrStorageQuota)
+		}
+	}
+	assert.Equal(t, 2, ok)
+	files := 0
+	require.NoError(t, filepath.WalkDir(st.Root(), func(_ string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			files++
+		}
+		return err
+	}))
+	assert.Equal(t, 3, files)
+
+	require.NoError(t, m.DeleteMedia(ctx, first.Asset.ID))
+	_, err = up(m)
+	require.NoError(t, err)
 }

@@ -175,7 +175,7 @@ func run() error {
 		}
 		access := services.NewAccess(store, nil).WithRevoker(notifier)
 		studio := services.NewStudio(services.StudioOptions{Store: store, Access: access, Game: game, Revoker: notifier})
-		media := newMedia(store, cfg.IsProduction(), cfg.MediaDecodeConcurrency)
+		media := newMedia(store, cfg)
 		deps = &controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio, Media: media,
 			ServeUploads: media != nil && !cfg.IsProduction(), Limiter: middleware.NewLimiter(nil),
 			Presence: notifier, PublicOrigin: cfg.PublicOrigin}
@@ -234,11 +234,11 @@ func run() error {
 
 // newMedia UPLOAD_DIR kökünde medya servisini kurar (varsayılan: üretimde /uploads, geliştirmede
 // ./uploads). Kök oluşturulamazsa medya uçları kapalı kalır (404) ve hata loglanır; API yine açılır.
-func newMedia(store *repository.Store, production bool, decodeSlots int) *services.Media {
+func newMedia(store *repository.Store, cfg config.Config) *services.Media {
 	dir := os.Getenv("UPLOAD_DIR")
 	if dir == "" {
 		dir = "./uploads"
-		if production {
+		if cfg.IsProduction() {
 			dir = "/uploads"
 		}
 	}
@@ -247,7 +247,8 @@ func newMedia(store *repository.Store, production bool, decodeSlots int) *servic
 		slog.Error("upload storage unavailable; media endpoints disabled", "err", err)
 		return nil
 	}
-	return services.NewMedia(services.MediaOptions{Store: store, Storage: st, DecodeSlots: decodeSlots})
+	return services.NewMedia(services.MediaOptions{Store: store, Storage: st, DecodeSlots: cfg.MediaDecodeConcurrency,
+		QuotaBytes: int64(cfg.MediaQuotaMB) << 20})
 }
 
 // schemaGate /health/ready'yi şema kurulana dek 503 tutar: migration başarısızsa dağıtım

@@ -200,6 +200,13 @@ func TestRestoreRejectsBadBackups(t *testing.T) {
 			m.Slides = []backupSlide{{Image: key2}}
 		}), key: pngBytes(t, 64, 64), key2: []byte("x")}), ErrUnsupportedMediaType},
 	}
+	// Birinci görsel kotaya sığar, ikincisi sığmaz: birincisi de geri alınır.
+	small := NewMedia(MediaOptions{Store: testStore, Storage: st, Clock: se.clock, QuotaBytes: int64(len(pngBytes(t, 64, 64))) * 3 / 2})
+	full := zipOf(t, map[string][]byte{"quiz.json": manifest(func(m *backupManifest) {
+		m.Slides = []backupSlide{{Image: key2}}
+	}), key: pngBytes(t, 64, 64), key2: pngBytes(t, 65, 65)})
+	_, err = se.studio.RestoreBackup(context.Background(), small, owner.ID, bytes.NewReader(full), int64(len(full)))
+	require.ErrorIs(t, err, ErrStorageQuota)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := se.studio.RestoreBackup(context.Background(), media, owner.ID, bytes.NewReader(tc.data), int64(len(tc.data)))
