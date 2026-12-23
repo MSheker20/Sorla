@@ -1094,7 +1094,7 @@ data: {"reason":"revoked"}
 - İstemci 45 sn boyunca hiçbir bayt (ping dahil) almazsa bağlantıyı kendisi kapatıp yeniden kurar.
 - Yeniden bağlanma gecikmesi: 0,5 sn, sonra 1, 2, 4, 8 sn (üst sınır 8 sn, ±%20 rastgele sapma).
 - **Güvenlik ağı:** SSE bağlı değilken (bağlanma denemesi sürüyorken) display ve play durum ucunu 5 sn'de bir çeker.
-- Akış sınırı: tüm API'de en fazla 2000 eşzamanlı akış (aşılırsa 503 `stream_limit`); cihaz/display/host token başına en fazla 3 eşzamanlı akış (4.'sü en eskisini kapatır).
+- Akış sınırı: tüm API'de en fazla 1000 eşzamanlı akış; son %10'u host ve display'e ayrılır. Oyun başına en fazla 300 yarışmacı akışı (aşılırsa 503 `stream_limit`; ekran 5 sn'lik yoklamayla sürer). Belirteç başına bağlanma hızı 1/sn, patlama 10 (429 `rate_limited`); cihaz/display/host token başına en fazla 3 eşzamanlı akış (4.'sü en eskisini kapatır).
 
 ### 7.5 Tek replica kısıtı
 
@@ -1114,7 +1114,7 @@ data: {"reason":"revoked"}
 - Her yanıtta `X-Request-ID` başlığı (istemci gönderdiyse ve UUID ise o, değilse yeni).
 - Kimlik başlığı: `Authorization: Bearer <token>`. Token türü önekle ayrılır: admin JWT (önek yok, üç parçalı), `shk_` host, `spk_` player, `sdk_` display. Başka rolün token'ı 403 `forbidden` alır (kimlik geçerli, yetki yok); SSE istemcisi 401 ve 403'te yeniden bağlanmaz.
 - Gövde sınırı: yükleme uçları hariç 64 KiB; soru içe aktarma ucunda 1 MiB + 64 KiB, quiz yedeği yükleme ucunda 100 MiB + 64 KiB (aşarsa 413 `body_too_large`).
-- Ortak kodlar: 401 `unauthorized`, 403 `forbidden`, 404 `not_found`, 409 (aşağıda belirtilen kodlar), 413, 415, 422 `quiz_not_ready`, 429 `rate_limited` (+ `Retry-After`), 503 `stream_limit` / `db_unavailable`, 507 `storage_full` (yalnızca `POST /media`, E37).
+- Ortak kodlar: 401 `unauthorized`, 403 `forbidden`, 404 `not_found`, 409 (aşağıda belirtilen kodlar), 413, 415, 422 `quiz_not_ready`, 429 `rate_limited` (+ `Retry-After`), 503 `stream_limit` / `db_unavailable`, 409 `storage_quota` (hesabın medya kotası doldu; `POST /media` ve yedekten yükleme, §9.6), 507 `storage_full` (disk dolu, E37).
 - Sayfalama: liste uçları `?limit=` (1–200, varsayılan 50) ve `?cursor=` (opak); yanıt `{items, next_cursor}`. Quiz ve oyun içi listeler (sorular, gruplar, etaplar) sayfalanmaz (üst sınırlar küçüktür).
 
 ### 8.2 Kimlik (admin)
@@ -1500,6 +1500,7 @@ Bellek sınırı: kova ve başarısızlık haritalarının her biri en çok 100.
 - Olduğu gibi saklanan ses ve yazı tipi dosyalarında biçimlendirme/betik imzası (`<script`, `<html`, `<svg`, `<?php`, `<!doctype`, `<iframe`, `<body`, `javascript:`; büyük/küçük harf duyarsız) bulunursa 415 (polyglot savunması; asıl savunma nginx `nosniff` + CSP `sandbox`). Görsellerde yeniden kodlama dosya sonuna eklenmiş içeriği zaten atar.
 - Görsel sınırları: uzun kenar ≤ 4096, toplam piksel ≤ 16.000.000, kısa kenar ≥ 16, çözme belleği ≤ 128 MB (başlıktan hesaplanır: 16 bit PNG ve kademeli JPEG piksel başına daha çok yer tutar; aşan 400 `image_too_large_dimensions`); yeniden kodlanmış çıktı ≤ 20 MiB (WebP → PNG büyümesi), aşan 413 `file_too_large`. Çözücü paniği 400 `corrupt_file`'dır.
 - Dosya adı `crypto/rand` ile üretilen 32 hex + imzadan türetilen uzantı (`jpg`, `png`, `mp3`, `ogg`, `wav`, `m4a`, `woff2`; WebP PNG'ye dönüştüğü için `webp` yazılmaz); kullanıcı dosya adı yolda hiç kullanılmaz (yol gezinmesi imkânsız). Orijinal ad son yol bileşenine indirgenir, kontrol/biçim karakterleri (NUL, CR/LF, yön geçersiz kılma) ve geçersiz UTF-8 atılır, 120 rune'a kısaltılır (boşsa `upload`). Yazma: önce aynı dizinde `.tmp-*` geçici dosya, `fsync`, sonra `rename`; her hata yolunda geçici dosya silinir, kayıt yazılamazsa son dosya da silinir. Anahtar `^[0-9a-f]{32}\.(uzantı)$` dışında reddedilir, alt dizin sembolik bağsa yazılmaz, kök `EvalSymlinks` ile sabitlenir. İzinler: dosya 0640, dizin 0750 (nginx grup üzerinden okur; DEPLOY §6 `user: 65532:101`).
+- Hesap kotası: hesabın `media_assets.size_bytes` toplamı `MEDIA_QUOTA_MB` (varsayılan 500 MiB) sınırını aşamaz; aşan dosya 409 `storage_quota` alır ve diske bırakılmaz. Denetim hesap satırı kilitliyken yapılır (eşzamanlı yüklemeler sınırı aşamaz), saklanan (yeniden kodlanmış) boyut sayılır. Yedekten yükleme aynı yoldan geçer; sığmayan yedek bütünüyle geri alınır. Sistem medyası sayılmaz.
 - Multipart okuma `http.MaxBytesReader` ile 12 MiB + 64 KiB sınırlı; aşan istek gövdesi okunmadan 413.
 - Aynı anda çözülen görsel sayısı semaforla sınırlıdır (bellek koruması): varsayılan **1**, `MEDIA_DECODE_CONCURRENCY` ile 1–8 ayarlanır (görsel başına ≤ 128 MB; 256 MiB'lık API'de 1'de kalmalıdır). Medya yükleme, geri yükleme ve soru/grup içe aktarma da gövdeyi belleğe almadan önce aynı sayıda ortak yuvadan birini bekler.
 - `/uploads` volume'ü nginx tarafından `X-Content-Type-Options: nosniff`, uzantıya göre sabit `Content-Type` ve `Content-Security-Policy: default-src 'none'; sandbox` başlıklarıyla sunulur; `autoindex off`.

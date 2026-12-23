@@ -56,3 +56,29 @@ func TestSubscribeAtGlobalLimitSameKeyBelowPerTokenRejected(t *testing.T) {
 	assert.Equal(t, 2, h.Streams())
 	none(t, a, 20*time.Millisecond)
 }
+
+// Yarışmacı akışları oyun payını ve host/display'e ayrılan yeri aşamaz; kapanan akış yeri geri verir.
+func TestPlayerStreamShares(t *testing.T) {
+	t.Parallel()
+	h := realtime.NewHub(realtime.Config{MaxStreams: 10, MaxPerGame: 5})
+	defer h.Close()
+	a, b := uuid.New(), uuid.New()
+	player := func(game uuid.UUID) error {
+		_, _, err := h.Subscribe(realtime.SubscribeRequest{GameID: game, Role: realtime.RolePlayer, Key: uuid.NewString()})
+		return err
+	}
+	first := sub(t, h, a, realtime.RolePlayer, "p:first")
+	for range 4 {
+		require.NoError(t, player(a))
+	}
+	require.ErrorIs(t, player(a), realtime.ErrStreamLimit, "oyun payı doldu")
+	h.Unsubscribe(first)
+	require.NoError(t, player(a), "kapanan akışın yeri açılmalı")
+
+	for range 4 {
+		require.NoError(t, player(b))
+	}
+	require.ErrorIs(t, player(b), realtime.ErrStreamLimit, "son yer host ve display'e ayrılı")
+	sub(t, h, b, realtime.RoleHost, "h:b")
+	assert.Equal(t, 10, h.Streams())
+}

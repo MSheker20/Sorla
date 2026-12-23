@@ -29,6 +29,12 @@ upstream sorla_api {
     keepalive 16;
 }
 
+# Adres başına eşzamanlı istek. Bir okulun bütün cihazları tek adresten gelir; sınırlar ona göre geniştir.
+limit_conn_zone $binary_remote_addr zone=api_ip:2m;
+limit_conn_zone $binary_remote_addr zone=upload_ip:2m;
+limit_conn_zone $binary_remote_addr zone=sse_ip:2m;
+limit_conn_status 429;
+
 server {
     listen 5173;
     server_name _;
@@ -78,6 +84,7 @@ server {
     # Yükleme: yalnızca bu rota 12 MiB (API sınırı 12 MiB + 64 KiB multipart zarfı kendi içinde uygulanır). Timeout SSE'den ayrı.
     location ~ ^/api/v1/media$ {
         client_max_body_size 12m;
+        limit_conn upload_ip 10;
         proxy_pass http://sorla_api;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
@@ -96,6 +103,7 @@ server {
     # TAMPONLANMAZ; API dosyayı uploads diskine akıtır ve okuma süresini kendisi uzatır.
     location ~ ^/api/v1/quizzes/(restore|[^/]+/backup\.zip)$ {
         client_max_body_size 101m;
+        limit_conn upload_ip 10;
         proxy_pass http://sorla_api;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
@@ -112,6 +120,7 @@ server {
     # Soru ve grup dosyası (Excel/CSV): 1 MiB + multipart zarfı; kesin sınırı API uygular.
     location ~ ^/api/v1/(quizzes/[^/]+/questions|competitions/[^/]+/teams)/import$ {
         client_max_body_size 2m;
+        limit_conn upload_ip 10;
         proxy_pass http://sorla_api;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
@@ -124,6 +133,8 @@ server {
     # SSE: tamponlama ve gzip kapalı, uzun okuma zaman aşımı (sunucu 20 sn'de bir ping yollar, akış en çok ~10 dk).
     # Regex, `host/game` gibi iki segmentli yolları da eşler.
     location ~ ^/api/v1/(host/game|display|play)/events$ {
+        # Aynı adresten iki büyük oyun (oyun başına 300 yarışmacı akışı) sığar.
+        limit_conn sse_ip 600;
         proxy_pass http://sorla_api;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -147,6 +158,9 @@ server {
 
     # Kalan API: kısa zaman aşımı, 64 KiB gövde (sunucu düzeyi). Başlıklar sunucudan miras alınır.
     location /api/ {
+        limit_conn api_ip 400;
+        # Yarım gövdeyle bekleyen istek bağlantıyı tutamaz.
+        client_body_timeout 15s;
         proxy_pass http://sorla_api;
         proxy_http_version 1.1;
         proxy_set_header Connection "";

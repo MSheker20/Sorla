@@ -154,72 +154,55 @@ type ResumeCard struct {
 	Game repository.OpenGameRow
 }
 
-// quizCards satırlara içerik özetini ekler (sayfa başına üç sorgu).
+// quizCards satırlara içerik özetini ekler (sayfa başına dört sorgu; soru içeriğinden yalnız ilk soru yüklenir).
 func quizCards(r *repository.Repo, rows []repository.QuizListRow) ([]QuizCard, error) {
 	ids := make([]uuid.UUID, len(rows))
 	for i, q := range rows {
 		ids[i] = q.ID
 	}
-	all, err := r.ListQuestionsOfQuizzes(ids)
+	sums, err := r.QuizSummaries(ids)
 	if err != nil {
 		return nil, err
 	}
-	if err := r.LoadEntries(all); err != nil {
+	firsts, err := r.FirstQuestions(ids)
+	if err != nil {
 		return nil, err
 	}
-	qids := make([]uuid.UUID, len(all))
-	byQuiz := map[uuid.UUID][]models.Question{}
-	for i, q := range all {
+	if err := r.LoadEntries(firsts); err != nil {
+		return nil, err
+	}
+	qids := make([]uuid.UUID, len(firsts))
+	byQuiz := make(map[uuid.UUID]models.Question, len(firsts))
+	for i, q := range firsts {
 		qids[i] = q.ID
-		byQuiz[q.QuizID] = append(byQuiz[q.QuizID], q)
+		byQuiz[q.QuizID] = q
 	}
 	opts, err := r.ListOptionsByQuestions(qids)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]QuizCard, len(rows))
-	for i := range rows {
-		out[i] = quizCard(rows[i], &quizContent{questions: byQuiz[rows[i].ID], options: opts})
-	}
-	return out, nil
-}
-
-func quizCard(row repository.QuizListRow, c *quizContent) QuizCard {
-	card := QuizCard{QuizListRow: row}
-	owner := map[uuid.UUID]uuid.UUID{} // sorun kaydı (soru ya da şık) → soru
-	themes := map[uuid.UUID]bool{}
-	for i, q := range c.questions {
+	for i, row := range rows {
+		sum := sums[row.ID]
+		out[i] = QuizCard{QuizListRow: row, ThemeCount: sum.Themes, IncompleteCount: sum.Incomplete}
+		q, ok := byQuiz[row.ID]
+		if !ok {
+			continue
+		}
 		theme := q.ThemeID
 		if theme == nil {
 			theme = row.ThemeID
 		}
-		key := uuid.Nil // yerleşik tema
-		if theme != nil {
-			key = *theme
-		}
-		themes[key] = true
-		owner[q.ID] = q.ID
 		texts := []models.LocalizedText{}
-		for _, o := range c.options[q.ID] {
-			owner[o.ID] = q.ID
+		for _, o := range opts[q.ID] {
 			texts = append(texts, o.Text)
 		}
 		for _, e := range q.Entries {
 			texts = append(texts, e.Text)
 		}
-		if i == 0 {
-			card.First = &CardQuestion{ThemeID: theme, Text: q.Text, Options: texts[:min(4, len(texts))]}
-		}
+		out[i].First = &CardQuestion{ThemeID: theme, Text: q.Text, Options: texts[:min(4, len(texts))]}
 	}
-	card.ThemeCount = len(themes)
-	bad := map[uuid.UUID]bool{}
-	for _, p := range readiness(&row.Quiz, c).Problems {
-		if id, ok := owner[p.RefID]; ok {
-			bad[id] = true
-		}
-	}
-	card.IncompleteCount = len(bad)
-	return card
+	return out, nil
 }
 
 func loadQuizResult(r *repository.Repo, id uuid.UUID) (*QuizResult, error) {

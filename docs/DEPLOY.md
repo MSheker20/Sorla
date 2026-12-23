@@ -107,6 +107,7 @@ sorla.msheker.dev {
 | `PUBLIC_ORIGIN` | api | Üretimde evet | `https://sorla.msheker.dev` | Açık giriş (`/play#p=<PIN>`), telefon eşleştirme (`/host/pair#t=…`) ve display (`/display#t=…`) bağlantılarının kökü; boşsa geliştirmede tarayıcının `Origin` başlığından türetilir; **üretimde zorunlu** (yoksa API başlamaz) |
 | `TRUSTED_PROXIES` | api | Hayır (ama üretimde **boş bırakılmaz**) | `172.16.0.0/12` | Gin'in güvendiği proxy ağı; gerçek istemci IP'si (oran sınırı, PIN/katılım kilidi, log) için gerekir. **UYARI:** `APP_ENV=production` iken boşsa API reddetmez, başlangıçta belirgin `warn` loglar: tüm istemciler vekilin IP'siyle görünür ve IP başına sınırlar herkesi birlikte vurur (PC §9.5) |
 | `MEDIA_DECODE_CONCURRENCY` | api | Hayır | `1` | Aynı anda çözülen görsel ve belleğe alınan yükleme/içe aktarma sayısı (1–8; PC §9.6). 256 MiB bellekte 1'de kalmalı |
+| `MEDIA_QUOTA_MB` | api | Hayır | `500` | Hesap başına toplam medya (MiB, 10–1000000). Dolunca yeni yükleme 409 `storage_quota` alır, var olan dosyalar kalır (PC §9.6) |
 | `WEB_BIND` | compose | Hayır | `127.0.0.1:8080` | Host proxy kullanılırsa web'in bağlandığı adres |
 | `API_UPSTREAM` | web | Hayır | `api:8080` | nginx `upstream` sunucusu (`ana_makine:port`, şemasız; keepalive) |
 | `API_TAG`, `WEB_TAG` | compose | Evet | `<kısa-commit>` | Dağıtılan imaj etiketleri (`latest` kullanılmaz) |
@@ -207,7 +208,7 @@ Referans: CovertGift `frontend/nginx.conf.template`. Sorla'da bu noktalar korunu
 8. **Gerçek istemci IP'si:** TLS sonlandıran proxy `X-Forwarded-For`/`X-Forwarded-Proto` iletir; `web` konteyneri `real_ip` ayarıyla yalnızca güvenilen proxy ağından gelen başlığa güvenir; API `TRUSTED_PROXIES` ile aynı mantığı uygular (PIN/giriş/katılım oran sınırı gerçek IP'ye dayanır).
 9. **Loglar:** Grup kodu ve display anahtarı URL'de **yoktur**: `/play#c=<KOD>` ve `/display#k=<anahtar>` biçimindeki parça (fragment) tarayıcıdan sunucuya hiç gönderilmez, erişim logunda görünmez. Kod yalnızca `POST /api/v1/play/join` **gövdesinde** gider; nginx gövdeleri loglamaz, yine de bu gövde ve `POST /api/v1/host/sessions` (PIN) gövdesi hiçbir yerde loglanmaz (hata ayıklama için `$request_body` log biçimine eklenmez). `Authorization` başlığı (`shk_`/`spk_`/`sdk_`/JWT) loglanmaz. İstenirse CovertGift'teki `map $request_uri $loggable` kalıbıyla `/api/v1/play/join` ve `/api/v1/host/sessions` istekleri erişim logundan tümüyle çıkarılır (örnek: `map $request_uri $loggable { ~^/api/v1/(play/join|host/sessions)$ 0; default 1; }`, `access_log ... if=$loggable;`).
 10. **Zaman aşımı ayrımı:** uzun ömürlü SSE ile kısa API istekleri **ayrı** `location`'lara ayrılır ki yükleme/işlem istekleri uzun zaman aşımı almasın (genel API için örn. `proxy_read_timeout 30s`).
-11. SSE kimlik/rol kontrolü API'dedir; nginx yalnızca yönlendirir. Akış sınırları (en fazla 2000 eşzamanlı akış; token başına 3) API tarafında uygulanır, nginx `limit_conn` ile ayrıca kısıtlanmaz.
+11. SSE kimlik/rol kontrolü API'dedir; nginx yalnızca yönlendirir. Akış sınırları (en fazla 1000 eşzamanlı akış, oyun başına 300 yarışmacı, token başına 3) API tarafında uygulanır. nginx istemci adresi başına `limit_conn` koyar: SSE 600, yükleme/geri yükleme/içe aktarma 10, kalan API 400 (aşan 429). Sınırlar bir okulun tek adresten çıkmasına göre geniştir. Akış başına iki bağlantı gittiği için imaj `worker_connections`'ı 4096'ya çıkarır; 64 MB'lık konteynerde 1000 akış ~34 MB, 2000 akış ~62 MB ölçüldü (2026-12-23), bu yüzden API sınırı bellek artırılmadan yükseltilmez.
 
 SSE doğrulaması (kurulumdan sonra; display anahtarı gerçek değerle, `<...>` yer tutucudur, komut geçmişine/loga yazılmamasına dikkat):
 ```sh
@@ -413,4 +414,10 @@ Sunucu AlterF1'in `setup-server.sh`'ı ile kuruludur (Docker, ufw 22/80/443, swa
 6. **İlk dağıtım:** Actions → Deploy → Run workflow. İmajlar GHCR'de (özel paket) oluşur, sunucu iş token'ıyla çeker.
 7. **İlk yönetici:** Bölüm 6 "Seed" komutu (`/opt/sorla`'da, `deploy` kullanıcısıyla).
 8. **Kontrol:** Bölüm 11 madde 6; ayrıca `ss -ltnp` ile dışarıda yalnız 22/80/443, `docker ps` ile Sorla web'in yalnız `127.0.0.1:8081`'de olduğu; AlterF1 link önizlemesinde URL'ler `https://` (`curl -A Twitterbot https://alterf1.msheker.dev/ | grep og:url`).
+
+**Edge ayarı değişince:** `ops/edge/Caddyfile` otomatik dağıtılmaz. Dosya sunucuya kopyalanır ve yeniden yüklenir (açık SSE akışları bir kez yeniden bağlanabilir; yarışma sırasında yapılmaz). İçerik yerinde yazılır, çünkü tek dosyalık bağlamada `mv` konteynerin eski dosyayı görmesine yol açar:
+```sh
+ssh deploy@<sunucu> 'cat > /opt/edge/Caddyfile' < ops/edge/Caddyfile
+ssh deploy@<sunucu> 'cd /opt/edge && docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile && docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile'
+```
 

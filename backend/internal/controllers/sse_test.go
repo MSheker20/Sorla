@@ -644,3 +644,18 @@ func TestSSEHostConnectedFollowsHostStream(t *testing.T) {
 	assert.Equal(t, false, hc())
 	_ = g
 }
+
+// Akışı durmadan açıp kapatan istemci sınırlanır (her açılış host'a olay yollar).
+func TestSSEReconnectRateLimited(t *testing.T) {
+	e := newSSEEnv(t, realtime.Config{})
+	tok := e.join(0)
+	codes := map[int]int{}
+	for range 20 {
+		resp, cancel := e.request("/play/events", tok)
+		codes[resp.StatusCode]++
+		cancel()
+		_ = resp.Body.Close()
+	}
+	assert.GreaterOrEqual(t, codes[http.StatusOK], 10)
+	assert.Positive(t, codes[http.StatusTooManyRequests])
+}

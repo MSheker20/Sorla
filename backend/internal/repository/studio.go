@@ -173,14 +173,48 @@ func (r *Repo) ListQuizQuestions(quizID uuid.UUID) ([]models.Question, error) {
 	return out, nil
 }
 
-// ListQuestionsOfQuizzes verilen quiz'lerin sorularını quiz'e göre gruplu, konum sırasıyla döner.
-func (r *Repo) ListQuestionsOfQuizzes(ids []uuid.UUID) ([]models.Question, error) {
+// FirstQuestions verilen quiz'lerin yalnız ilk sorularını döner (kart çizimi için gereken sütunlar).
+func (r *Repo) FirstQuestions(ids []uuid.UUID) ([]models.Question, error) {
 	var out []models.Question
 	if len(ids) == 0 {
 		return out, nil
 	}
-	if err := r.db.Where("quiz_id IN ?", ids).Order("quiz_id, position").Find(&out).Error; err != nil {
-		return nil, fmt.Errorf("list questions of quizzes: %w", err)
+	first := r.db.Model(&models.Question{}).Select("DISTINCT ON (quiz_id) id").Where("quiz_id IN ?", ids).Order("quiz_id, position")
+	if err := r.db.Select("id, quiz_id, theme_id, text").Where("id IN (?)", first).Find(&out).Error; err != nil {
+		return nil, fmt.Errorf("first questions: %w", err)
+	}
+	return out, nil
+}
+
+// QuizSummaryRow quiz'in soru içeriğinden sayılan özetidir.
+type QuizSummaryRow struct {
+	QuizID     uuid.UUID
+	Themes     int
+	Incomplete int
+}
+
+// QuizSummaries farklı tema ve eksik soru sayılarını veritabanında sayar; soru içeriği belleğe alınmaz.
+// Eksik koşulu services.readiness'in soru sorunlarıyla aynı olmalıdır. Sorusu olmayan quiz haritada yoktur.
+func (r *Repo) QuizSummaries(ids []uuid.UUID) (map[uuid.UUID]QuizSummaryRow, error) {
+	out := map[uuid.UUID]QuizSummaryRow{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	var rows []QuizSummaryRow
+	err := r.db.Raw(`SELECT z.id AS quiz_id,
+  count(DISTINCT coalesce(q.theme_id, z.theme_id, '00000000-0000-0000-0000-000000000000'::uuid)) AS themes,
+  count(*) FILTER (WHERE coalesce(q.text ->> z.default_locale::text, '') !~ '\S'
+    OR (jsonb_typeof(q.passage) = 'object' AND q.passage <> '{}' AND coalesce(q.passage ->> z.default_locale::text, '') !~ '\S')
+    OR (jsonb_typeof(q.explanation) = 'object' AND q.explanation <> '{}' AND coalesce(q.explanation ->> z.default_locale::text, '') !~ '\S')
+    OR EXISTS (SELECT 1 FROM options o WHERE o.question_id = q.id AND coalesce(o.text ->> z.default_locale::text, '') !~ '\S')
+    OR EXISTS (SELECT 1 FROM question_entries e WHERE e.question_id = q.id AND coalesce(e.text ->> z.default_locale::text, '') !~ '\S')
+  ) AS incomplete
+FROM quizzes z JOIN questions q ON q.quiz_id = z.id WHERE z.id IN ? GROUP BY z.id`, ids).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("quiz summaries: %w", err)
+	}
+	for _, row := range rows {
+		out[row.QuizID] = row
 	}
 	return out, nil
 }

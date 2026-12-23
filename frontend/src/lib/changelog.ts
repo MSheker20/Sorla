@@ -33,6 +33,7 @@ export const RELEASES: readonly Release[] = [
         'Şifrenizi değiştirdiğinizde ya da tüm oturumları iptal ettiğinizde bütün host ekranları da kapanır; oyuna “Oyuna dön” ile devam edersiniz.',
         'Lobide “Katılımı kapat” ile yeni grup girişini durdurun, “Grupları çıkar” ile istemediğiniz grupları tek seferde çıkarın.',
         'Başkası e-postanızla yanlış şifre denediğinde hesabınız artık hemen kilitlenmez; siz kendi ağınızdan girmeye devam edersiniz.',
+        'Her hesabın 500 MB medya alanı var. Alan dolunca yalnız yeni yükleme durur; medya kütüphanesinden kullanmadığınız dosyaları silerek yer açarsınız.',
       ],
       en: [
         'Each question can now have its own theme: pick it with the “Theme” button in the question editor, or apply it to a range of questions at once. The big screen and phones change along with the question.',
@@ -46,6 +47,7 @@ export const RELEASES: readonly Release[] = [
         'Changing your password or revoking all sessions now closes every host screen too; continue the game with “Back to the game”.',
         'In the lobby, stop new teams from entering with “Close joining” and remove unwanted teams in one go with “Remove teams”.',
         'Your account no longer locks right away when someone else tries wrong passwords with your email; you can still sign in from your own network.',
+        'Each account has 500 MB of media storage. When it is full only new uploads stop; free up space by deleting files you don’t use from the media library.',
       ],
     },
   },

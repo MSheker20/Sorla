@@ -116,6 +116,7 @@
   "theme_name_taken": "Bu tema adı zaten kullanılıyor.",
   "media_in_use": "Bu dosya kullanımda olduğu için silinemez.",
   "storage_full": "Depolama alanı dolu.",
+  "storage_quota": "Hesabınızın depolama alanı doldu. Medya kütüphanesinden kullanmadığınız dosyaları silip yeniden deneyin.",
   "image_too_large_dimensions": "Görsel boyutları izin verilen sınırı aşıyor ya da çok küçük.",
   "corrupt_file": "Dosya bozuk ya da okunamıyor.",
   "quiz_in_competition": "Bu quiz bir yarışmada kullanılıyor.",

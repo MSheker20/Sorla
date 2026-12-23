@@ -19,6 +19,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 )
 
 // revRecorder Revoker çağrılarını kaydeder.
@@ -1344,4 +1345,31 @@ func TestQuizCards(t *testing.T) {
 	assert.Zero(t, p.Resume.Game.Question)
 	p, _ = card(title)
 	assert.Nil(t, p.Resume, "aramada şerit gelmez")
+}
+
+// TestQuizCardsMatchReadiness: listedeki eksik sayısı SQL'de sayılır; readiness'in kuralıyla aynı kalmalıdır.
+func TestQuizCardsMatchReadiness(t *testing.T) {
+	se := newStudioEnv(t, 7, 0)
+	db := testStore.DB()
+	set := func(i int, col string, v any) {
+		t.Helper()
+		require.NoError(t, db.Model(&models.Question{}).Where("id = ?", se.qs[i].Question.ID).Update(col, v).Error)
+	}
+	onlyEN := models.LocalizedText{"en": "x"}
+	set(1, "text", gorm.Expr("?::jsonb", `{"tr":" \t"}`))
+	set(2, "passage", onlyEN)
+	set(3, "explanation", onlyEN)
+	set(4, "passage", gorm.Expr("'{}'::jsonb")) // boş metin eksik sayılmaz
+	require.NoError(t, db.Model(&models.Option{}).Where("question_id = ? AND position = 1", se.qs[5].Question.ID).Update("text", onlyEN).Error)
+	require.NoError(t, db.Create(&models.QuestionEntry{QuestionID: se.qs[6].Question.ID, EntryContent: models.EntryContent{Text: onlyEN}}).Error)
+
+	rd, err := se.studio.Readiness(se.ctx, se.quiz)
+	require.NoError(t, err)
+	assert.Len(t, rd.Problems, 5)
+	row, err := testStore.Repo(se.ctx).FindQuizRow(se.quiz)
+	require.NoError(t, err)
+	cards, err := quizCards(testStore.Repo(se.ctx), []repository.QuizListRow{*row})
+	require.NoError(t, err)
+	assert.Equal(t, 5, cards[0].IncompleteCount)
+	assert.Equal(t, 1, cards[0].ThemeCount)
 }

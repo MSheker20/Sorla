@@ -27,6 +27,7 @@ func TestLoad(t *testing.T) {
 				assert.Equal(t, "8080", c.Port)
 				assert.Equal(t, EnvDevelopment, c.AppEnv)
 				assert.Equal(t, 250, c.AnswerGraceMS)
+				assert.Equal(t, 500, c.MediaQuotaMB)
 				assert.Equal(t, 1, c.MediaDecodeConcurrency, "güvenli varsayılan: tek eşzamanlı görsel çözme")
 				assert.Equal(t, "text", c.LogFormat)
 				assert.Equal(t, "info", c.LogLevel)
