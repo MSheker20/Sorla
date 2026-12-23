@@ -51,8 +51,8 @@ var soundPacks = []soundPack{
 	{dir: "kalem", name: "Sorla Kalem", colors: services.ThemeColors{Background: "#f4f8fc", Surface: "#e4edf7",
 		Text: "#14202e", Primary: "#1f5fae", OnPrimary: "#f4f8fc", Accent: "#b4400a"}},
 	// Stil temaları (DESIGN §4.1a): stilin kendi ses paketi + stilin görünümü; tek kaynak burasıdır.
-	{dir: "minimal", name: "Sorla Minimal", style: "minimal", font: "system_ui", colors: services.ThemeColors{Background: "#ffffff",
-		Surface: "#f3f4f6", Text: "#16181d", Primary: "#2f4fb5", OnPrimary: "#ffffff", Accent: "#2f4fb5"}},
+	{dir: "minimal", name: "Sorla Minimal", style: "minimal", font: "system", colors: services.ThemeColors{Background: "#ffffff",
+		Surface: "#f2f2f0", Text: "#0f1113", Primary: "#c23c0b", OnPrimary: "#ffffff", Accent: "#c23c0b"}},
 	{dir: "chalk", name: "Sorla Kara Tahta", style: "chalk", font: "nunito", colors: services.ThemeColors{Background: "#131c18",
 		Surface: "#1f2c26", Text: "#f1f3ee", Primary: "#e9c46a", OnPrimary: "#131c18", Accent: "#9ccfb0"}},
 	{dir: "cyberpunk", refresh: true, name: "Sorla Cyberpunk", style: "cyberpunk", font: "system", colors: services.ThemeColors{Background: "#100c18",
@@ -114,7 +114,8 @@ func uploadDir(getenv func(string) string, production bool) string {
 	return "./uploads"
 }
 
-// ensureSoundPacks eksik ses paketi sistem temalarını açar; yenileme etkinse değişen yuvaları günceller.
+// ensureSoundPacks eksik ses paketi sistem temalarını açar, stil temalarının rengini ve yazısını eşitler; yenileme
+// etkinse değişen ses yuvalarını da günceller.
 // Yarıda kalan bir çalıştırmanın yüklediği sistem medyası sha256 ile yeniden kullanılır.
 func ensureSoundPacks(ctx context.Context, db *gorm.DB, dir string) (created, refreshed []string, err error) {
 	st, err := mediaproc.NewStorage(dir)
@@ -127,7 +128,16 @@ func ensureSoundPacks(ctx context.Context, db *gorm.DB, dir string) (created, re
 		if err := db.WithContext(ctx).Where("owner_id IS NULL AND name = ?", p.name).Limit(1).Find(&themes).Error; err != nil {
 			return created, refreshed, fmt.Errorf("find theme %s: %w", p.name, err)
 		}
+		look := false
+		if len(themes) > 0 {
+			if look, err = refreshLook(ctx, db, p); err != nil {
+				return created, refreshed, fmt.Errorf("refresh look %s: %w", p.name, err)
+			}
+		}
 		if len(themes) > 0 && !p.refresh {
+			if look {
+				refreshed = append(refreshed, p.name)
+			}
 			continue
 		}
 		assets, err := uploadPack(ctx, db, media, p.dir)
@@ -145,11 +155,28 @@ func ensureSoundPacks(ctx context.Context, db *gorm.DB, dir string) (created, re
 		if err != nil {
 			return created, refreshed, fmt.Errorf("refresh pack %s: %w", p.name, err)
 		}
-		if changed {
+		if changed || look {
 			refreshed = append(refreshed, p.name)
 		}
 	}
 	return created, refreshed, nil
+}
+
+// refreshLook stilin rengini ve yazısını soundPacks'teki değere getirir. Hesap kopyaları da güncellenir: güçlü stilin
+// görünümü kilitlidir (theme_locked), eski renkte kalan kopya bir daha kaydedilemezdi. Stamp temaları hesabındır, dokunulmaz.
+func refreshLook(ctx context.Context, db *gorm.DB, p soundPack) (bool, error) {
+	if p.style == "" {
+		return false, nil
+	}
+	raw, err := json.Marshal(p.colors)
+	if err != nil {
+		return false, fmt.Errorf("marshal colors: %w", err)
+	}
+	font := cmp.Or(p.font, "system")
+	res := db.WithContext(ctx).Model(&models.Theme{}).
+		Where("style = ? AND (colors <> ?::jsonb OR font_family <> ?)", p.style, string(raw), font).
+		Updates(map[string]any{"colors": models.JSON(raw), "font_family": font})
+	return res.RowsAffected > 0, res.Error
 }
 
 // refreshPack aynı stilde eski sistem sesini kullanan hesap temalarını da günceller.
