@@ -6,6 +6,26 @@
 
 ---
 
+## 2026-12-24 — Ses oynatıcı ve kesme barı, sesleri tek tek çalma, şıklar süreyle
+
+**Yapılanlar:** stüdyoda tarayıcının ses denetimi yerine kendi oynatıcımız (`AudioPlayer`); kesme barı videodan ayrıldı (`TrimBar`), soru ve şık sesinde de var. Host her sesi ayrı çalar (`set_audio_playing` + `track`), display çalan sesi gösterir. Yeni ayar `options_with_timer` (quiz/yarışma varsayılanı + host anahtarı `set_options_with_timer`). Migration `0024`.
+**Kararlar (kullanıcı):** her sesin kendi düğmesi, "Hepsi" yanında; ayar quizde seçilir, host oyunda değiştirir. Kesme ilk hâliyle büyük ve karışık bulundu: oynatma ve kesme tek barda birleşti, "buraya al" düğmeleri ve yardım yazıları kalktı. Gizli şıklar arayüzde saklanmaz, sunucu göndermez.
+**Neden kuyruk listesi değişebiliyor:** şıklar süreyle gelince sesleri de sonradan eklenir; kuyruk yeniden kurulsaydı çalan soru sesi baştan başlardı.
+**Açık konular:** ses kendiliğinden bitince host düğmesi "durdur"da kalır, aynı sesi yeniden çalmak iki basış (display'den geri kanal yok).
+
+## 2026-12-24 — Kopan telefon, oyunu bitirme, slayt teması, video kesme, anasayfa
+
+**Yapılanlar:** telefon 10 sn'de bir yokluyor (`/play/ping`); 30 sn susan grup "bağlantı yok" oluyor ve beklenmiyor, lobide 2 dk sonra çıkıyor. Başka telefondan dönüş host onayıyla (`/play/rejoin`). "Oyunu bitir" sonuçlu ya da sonuçsuz (`finish_game`); 12 saat işlemsiz oyun kapanıyor. `skip` artık `discard` alıyor. Slayta tema (migration `0023`) ve canlı önizleme. Videoya kesme barı, süreye `1.30`. `/studio` artık anasayfa (`GET /games`).
+**Kararlar (kullanıcı):** süreler, host onayı, iki bitirme ve iki iptal seçeneği. Stüdyodaki "Bitir" açılmış soru varsa sonuçları saklar. Slayt önceki sorunun temasını artık taşımaz: kendi teması yoksa quiz'inki.
+**Neden yoklama:** sessizce ölen telefonun SSE akışı dakikalarca açık görünüyor, akış sayısı kopmayı göstermiyor.
+**Açık konular:** yoklama ve dönüş istekleri bellekte; API yeniden başlarsa silinir. İlk dağıtımda 12 saatten eski bütün açık oyunlar kapanır. YouTube'da ilk sürükleme oynatıcıyı kısa süre sessiz başlatır (yoksa `seekTo` takılıyor).
+
+## 2026-12-24 — Telefonda kalıcı kimlik, çıkış ve daha hızlı güncellenen ekran
+
+**Yapılanlar:** yarışmacı oturumu `localStorage`'a taşındı, aynı PIN'in QR'ı gruba döndürüyor. Açık sekmeye düşen QR (`hashchange`) artık okunuyor; önce yok sayılıp PIN soruluyordu. "Oyundan çık" eklendi. Durum çekimi olay geldikçe kendini iptal etmiyor, takılan istek 4 sn'de kesilip hemen yineleniyor, geri sayım ağ gecikmesini düşüyor. Puan tablosunda ş/g kuyrukları kesilmiyor.
+**Kararlar (kullanıcı):** açık girişte çıkan grup sıralamadan düşer ve ona dönülmez, kopan aynı telefonla döner; hazır grupta kodla aynı puanla dönülür. Başka telefondan dönüş host onayıyla olacak. Aynı tarayıcının sekmeleri artık tek gruptur; iki grubu tek bilgisayarda denemek için gizli pencere gerekir.
+**Açık konular:** iPhone'daki 2-3 sn gecikme gerçek cihazda ölçülmedi; sürerse sıradaki şüpheli edge Caddy'nin HTTP/3'ü. Kalan üç madde yukarıdaki girdide yapıldı.
+
 ## 2026-12-24 — Soru sesi videodaki gibi kontrol ediliyor
 
 **Yapılanlar:** host'ta "Sesi çal/durdur" (`set_audio_playing`, `audio_playing`), editörde soru sesinin başlangıç/bitişi ve sesi kimin başlatacağı (migration `0022`). Display kuyruğu duraklayınca yerini koruyor; host'a yalnız durum gider, ses adresi gitmez.
