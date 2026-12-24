@@ -1,7 +1,7 @@
-import type { DisplayQuestion, DisplayState, Theme, VersusMatch } from '@/api/types'
+import type { DisplayQuestion, DisplaySlide, DisplayState, DisplayVideo, Theme, VersusMatch } from '@/api/types'
 import { parseDecimal } from '@/lib/decimal'
 
-import { DEFAULT_TIME, filledEntries, parseSeconds, parseYouTubeId, toInt, type QuestionFormValues } from './contentLogic'
+import { DEFAULT_TIME, filledEntries, parseYouTubeId, toInt, type QuestionFormValues, type SlideFormValues, type VideoValues } from './contentLogic'
 
 export interface PreviewInput {
   values: QuestionFormValues
@@ -43,6 +43,23 @@ export function previewBracket(ids: readonly string[]): VersusMatch[] {
   return out
 }
 
+/** Önizlemede video oynamaz: aralık verilmez, kesme barı oynatıldıkça oynatıcı yeniden yüklenmesin. */
+function previewVideo(values: VideoValues): DisplayVideo | undefined {
+  const id = parseYouTubeId(values.videoUrl)
+  return id === null ? undefined : { id, playing: false }
+}
+
+export function previewSlide(values: SlideFormValues, locale: string, imageUrl: string | null): DisplaySlide {
+  const title = values.title[locale]?.trim() ?? ''
+  const video = values.imageAssetId === null ? previewVideo(values) : undefined
+  return {
+    id: 'preview',
+    ...(title === '' ? {} : { title: { text: title, locale } }),
+    ...(imageUrl === null ? {} : { image_url: imageUrl }),
+    ...(video === undefined ? {} : { video }),
+  }
+}
+
 export function previewState({ values, lang, defaultLocale, ordinal, total, imageUrl, mediaUrl, revealed, theme }: PreviewInput): DisplayState {
   const text = (map: Record<string, string>) => {
     const locale = map[lang]?.trim() ? lang : defaultLocale
@@ -81,17 +98,8 @@ export function previewState({ values, lang, defaultLocale, ordinal, total, imag
       matches,
     }
   }
-  const videoId = imageUrl || versus ? null : parseYouTubeId(values.videoUrl)
-  if (videoId !== null) {
-    const start = parseSeconds(values.videoStart)
-    const end = parseSeconds(values.videoEnd)
-    question.video = {
-      id: videoId,
-      playing: false,
-      ...(start !== null && Number.isFinite(start) ? { start_sec: start } : {}),
-      ...(end !== null && Number.isFinite(end) ? { end_sec: end } : {}),
-    }
-  }
+  const video = imageUrl || versus ? undefined : previewVideo(values)
+  if (video !== undefined) question.video = video
   if (revealed && values.type !== 'versus') {
     if (explanation.text.trim()) question.explanation = explanation
     if (values.type === 'numeric') {

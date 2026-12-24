@@ -53,6 +53,7 @@ export function makeQuiz(over: Partial<Quiz> = {}): Quiz {
     default_locale: 'tr',
     answer_mode: 'players',
     players_enabled: true,
+    options_with_timer: false,
     theme_id: null,
     cover_asset_id: null,
     question_count: 0,
@@ -129,8 +130,8 @@ export function makeQuestion(id: string, text: string, over: Partial<Question> =
     audio_end_sec: null,
     audio_manual: false,
     options: [
-      { id: 'o1', position: 0, text: { tr: 'İstanbul' }, is_correct: false, audio_asset_id: null },
-      { id: 'o2', position: 1, text: { tr: 'Edirne' }, is_correct: true, audio_asset_id: 'aud-1' },
+      { id: 'o1', position: 0, text: { tr: 'İstanbul' }, is_correct: false, audio_asset_id: null, audio_start_sec: null, audio_end_sec: null },
+      { id: 'o2', position: 1, text: { tr: 'Edirne' }, is_correct: true, audio_asset_id: 'aud-1', audio_start_sec: null, audio_end_sec: null },
     ],
     created_at: '2026-11-30T10:00:00Z',
     updated_at: '2026-11-30T10:00:00Z',

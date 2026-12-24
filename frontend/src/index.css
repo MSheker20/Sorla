@@ -474,6 +474,101 @@
     --safe-x: 5rem;
     --safe-y: 3.5rem;
   }
+  /* Kesme barının üst üste duran iki tutamağı: yalnız tutamaklar tıklanır (TrimBar THUMB ile aynı genişlik). */
+  .trim-range {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    appearance: none;
+    background: transparent;
+    pointer-events: none;
+  }
+  /* Görünen tutamak 8 px'tir; saydam kenar dokunma alanını 20 px'e tamamlar. */
+  .trim-range::-webkit-slider-thumb {
+    appearance: none;
+    box-sizing: border-box;
+    pointer-events: auto;
+    width: 20px;
+    height: 24px;
+    border: 0 solid transparent;
+    border-width: 0 6px;
+    border-radius: 10px / 4px;
+    background: var(--c-ink) padding-box;
+    cursor: ew-resize;
+  }
+  .trim-range::-moz-range-thumb {
+    appearance: none;
+    box-sizing: border-box;
+    pointer-events: auto;
+    width: 20px;
+    height: 24px;
+    border: 0 solid transparent;
+    border-width: 0 6px;
+    border-radius: 10px / 4px;
+    background: var(--c-ink) padding-box;
+    cursor: ew-resize;
+  }
+  .trim-range:disabled {
+    opacity: 0.5;
+  }
+  /* Kesme barının altındaki oynatma çizgisi: bara tıklayınca oraya gider. 9 px pay, 2 px'lik çizgiyi tutamakların ortasıyla hizalar. */
+  .trim-seek {
+    position: absolute;
+    inset: 0 9px;
+    width: calc(100% - 18px);
+    height: 100%;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+  .trim-seek::-webkit-slider-thumb {
+    appearance: none;
+    width: 2px;
+    height: 16px;
+    border: 0;
+    border-radius: 0;
+    background: var(--c-ink);
+  }
+  .trim-seek::-moz-range-thumb {
+    appearance: none;
+    width: 2px;
+    height: 16px;
+    border: 0;
+    border-radius: 0;
+    background: var(--c-ink);
+  }
+  .trim-seek:disabled {
+    opacity: 0;
+  }
+  /* Ses oynatıcının ilerleme barı (AudioPlayer): dolan kısım vurgu rengindedir. */
+  .seek-range {
+    appearance: none;
+    height: 38px;
+    background: linear-gradient(to right, var(--c-accent) var(--seek), var(--c-line) var(--seek)) center / 100% 4px no-repeat;
+    cursor: pointer;
+  }
+  .seek-range::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--c-accent);
+  }
+  .seek-range::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--c-accent);
+  }
+  .seek-range:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  /* Slayt videosu ekran yüksekliğine göre sınırlanır; önizlemede ekran 1080 px'lik kutudur. */
+  [data-display-preview] {
+    --d-slide-h: 47.25rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

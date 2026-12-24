@@ -435,7 +435,7 @@ describe('durum ekranları', () => {
 
   it('Message canlı bölge değildir: finished/aborted ekranında role=status ve aria-live metni yok (tek bölge LiveAnnouncer)', () => {
     renderScreen(makeState({ status: 'aborted', question: undefined }))
-    const title = screen.getByText('Session ended')
+    const title = screen.getByText('The game is over')
     expect(title.closest('[role="status"]')).toBeNull()
     expect(title.closest('[aria-live]')).toBeNull()
   })
@@ -461,7 +461,7 @@ describe('durum ekranları', () => {
 
   it('aborted: puan gösterilmez', () => {
     renderScreen(makeState({ status: 'aborted', question: undefined }))
-    expect(screen.getByText('Session ended')).toBeInTheDocument()
+    expect(screen.getByText('The game is over')).toBeInTheDocument()
     expect(screen.queryByText('Standings')).not.toBeInTheDocument()
   })
 

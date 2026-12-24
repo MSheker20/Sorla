@@ -93,7 +93,7 @@ describe('display duyuruları (aria-live)', () => {
   it('iptal edilen oturumu duyurur', () => {
     const a = setup(state({ status: 'lobby' }))
     a.update(state({ status: 'aborted' }))
-    expect(a.say()).toBe('Oturum sonlandırıldı')
+    expect(a.say()).toBe('Oyun bitti')
   })
 
   it('süre eşiklerinde (10, 5) ve süre dolunca birer kez duyurur; saniye saniye değil', () => {

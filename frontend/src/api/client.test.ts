@@ -78,7 +78,7 @@ describe('apiRequest', () => {
     expect(getToken('host')).toBeNull()
   })
 
-  it('playJoin tokenı sessionStorage içine yazar (localStorage değil)', async () => {
+  it('playJoin tokenı localStorage içine yazar (sekme kapanınca oturum sürer)', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -91,8 +91,8 @@ describe('apiRequest', () => {
     await playJoin({ code: 'ab12-cd34' })
     expect(getToken('play')).toBe('spk_t')
     expect(getSession('play')?.gameId).toBe('c9')
-    expect(sessionStorage.getItem('sorla.session.play')).toContain('spk_t')
-    expect(Object.keys(localStorage).filter((k) => k.startsWith('sorla.session'))).toEqual([])
+    expect(localStorage.getItem('sorla.session.play')).toContain('spk_t')
+    expect(Object.keys(sessionStorage).filter((k) => k.startsWith('sorla.session'))).toEqual([])
   })
 })
 

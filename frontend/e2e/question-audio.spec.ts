@@ -31,10 +31,28 @@ test('soru sesi: editörde aralık ve başlatma, host çalar/durdurur, display a
   )
   expect(up.body.success).toBe(true)
 
+  // Quiz'de "şıklar süreyle gelsin" açık.
+  const patch = await studio.request.patch(`${API}/quizzes/${quizId}`, { headers: bearer(token), data: { options_with_timer: true } })
+  expect(patch.ok()).toBe(true)
+
   // Editör: ses seç, aralığı yaz, başlatmayı host'a bırak.
   await studio.goto('/')
   await studio.evaluate((t) => { sessionStorage.setItem('sorla.session.admin', JSON.stringify({ token: t, gameId: null })) }, token)
   await studio.goto(`/studio/quizzes/${quizId}`)
+  // B şıkkına da ses ve aralık.
+  const optionAudio = studio.getByRole('button', { name: 'Audio for option B', exact: true })
+  await optionAudio.click()
+  await studio.getByRole('button', { name: 'Choose: Audio for option B' }).click()
+  await studio.getByRole('button', { name: 'Select file: Song' }).click()
+  await studio.getByRole('textbox', { name: 'Start', exact: true }).fill('20')
+  await studio.getByRole('textbox', { name: 'End', exact: true }).fill('0:22')
+  // Stüdyodaki oynatıcı seçilen aralığı çalar, bitişte başa döner.
+  await studio.getByRole('button', { name: 'Play: Song' }).click()
+  await expect(studio.getByRole('button', { name: 'Pause: Song' })).toBeVisible()
+  await expect(studio.getByRole('slider', { name: 'Playback position' })).toHaveAttribute('aria-valuetext', '21')
+  await expect(studio.getByRole('button', { name: 'Play: Song' })).toBeVisible()
+  await expect(studio.getByRole('slider', { name: 'Playback position' })).toHaveAttribute('aria-valuetext', '20')
+  await optionAudio.click()
   await studio.getByRole('button', { name: 'Media', exact: true }).click()
   await studio.getByRole('button', { name: /^Question audio/ }).click()
   await studio.getByRole('button', { name: 'Choose: Question audio' }).click()
@@ -80,23 +98,35 @@ test('soru sesi: editörde aralık ve başlatma, host çalar/durdurur, display a
   }))
   await expect(host.getByText('Foxes')).toBeVisible()
   await host.getByRole('button', { name: 'Show first question' }).click()
-  const play = host.getByRole('button', { name: /Play audio/ })
+  const play = host.getByRole('button', { name: /^Question: Play audio/ })
   await expect(play).toBeVisible()
   await expect(display.getByText('Quokka riddle 1')).toBeVisible()
   await display.waitForTimeout(1500)
   expect(await audio()).toEqual([])
+  // Süre başlayana dek ekranda şık yoktur, sesi de çalınamaz.
+  await expect(display.locator('[data-option-id]')).toHaveCount(0)
+  await expect(host.getByRole('button', { name: /^B: Play audio/ })).toBeDisabled()
 
   await play.click()
   await expect.poll(async () => (await audio())[0]?.at ?? 0).toBeGreaterThan(10)
-  await host.getByRole('button', { name: /Pause audio/ }).click()
+  await expect(display.getByTestId('sound-wave')).toBeVisible()
+  await host.getByRole('button', { name: /^Question: Pause audio/ }).click()
   await expect.poll(async () => (await audio())[0]?.paused).toBe(true)
+  await expect(display.getByTestId('sound-wave')).toHaveCount(0)
   const held = (await audio())[0]?.at ?? 0
 
-  await host.getByRole('button', { name: /Play audio/ }).click()
+  await play.click()
   await expect.poll(async () => (await audio())[0]?.at ?? 0).toBeGreaterThan(Math.max(held, 12.9))
   await expect.poll(async () => (await audio())[0]?.paused).toBe(true)
   const end = await audio()
   expect(end).toHaveLength(1)
   expect(end[0]?.at).toBeLessThan(14)
+
+  await host.getByRole('button', { name: 'Show options and start the timer' }).click()
+  await expect(display.locator('[data-option-id]')).not.toHaveCount(0)
+  await host.getByRole('button', { name: /^B: Play audio/ }).click()
+  await expect(display.locator('[data-option-id]').nth(1).getByTestId('sound-wave')).toBeVisible()
+  await expect.poll(async () => (await audio()).at(-1)?.at ?? 0).toBeGreaterThan(21.9)
+  await expect.poll(async () => (await audio()).at(-1)?.paused).toBe(true)
   await Promise.all([studio, host, display, ...players].map((p) => p.context().close()))
 })

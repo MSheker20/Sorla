@@ -7,36 +7,30 @@ import type { MediaAsset, MediaKind } from '@/api/types'
 import { Icon } from '@/components/Icon'
 import { safeAssetUrl } from '@/lib/theme'
 
+import { AudioPlayer } from './AudioPlayer'
 import { CropDialog } from './CropDialog'
 import { errorText, studioText } from './errorText'
 import { ACCEPT, MAX_LABEL, checkUpload, formatBytes } from './mediaLogic'
 import { assetName, useMediaPages } from './mediaHooks'
 import { studioKeys, uploadMedia } from './studioApi'
 import { useToast } from './toastContext'
+import { TrimBar, type Trim } from './TrimBar'
 import { btnPrimary, btnSecondary, errorCls, helpCls, inputCls, labelCls } from './ui'
 
-/** Küçük önizleme: görsel `<img>`, ses denetimli `<audio>`. URL yalnız `safeAssetUrl` allowlist'inden geçerse kullanılır. */
-export function MediaPreview({ asset }: { asset: MediaAsset }): JSX.Element {
+/** Küçük önizleme: görsel `<img>`, ses `AudioPlayer`. URL yalnız `safeAssetUrl` allowlist'inden geçerse kullanılır. */
+export function MediaPreview({ asset, trim }: { asset: MediaAsset; trim?: Trim | undefined }): JSX.Element {
   const { t } = useTranslation('studio')
   const url = safeAssetUrl(asset.url)
   if (url === null) return <span className={helpCls}>{t('media.no_preview')}</span>
   if (asset.kind === 'image') {
     return <img src={url} alt="" loading="lazy" className="size-16 shrink-0 rounded-1 border-(length:--bw-1) border-line bg-paper object-contain" />
   }
-  if (asset.kind === 'audio') return <AudioPlayer url={url} label={assetName(asset)} />
+  if (asset.kind === 'audio') return <AudioPlayer url={url} label={assetName(asset)} trim={trim} />
   return (
     <span className="grid size-16 shrink-0 place-items-center rounded-1 border-(length:--bw-1) border-line font-mono text-lg font-bold" aria-hidden="true">
       Aa
     </span>
   )
-}
-
-/** Denetimli ses oynatıcı. Yalnız stüdyo önizlemesidir; host/play ses çalmaz. */
-export function AudioPlayer({ url, label, className = 'min-w-48 max-w-72' }: { url: string; label: string; className?: string }): JSX.Element {
-  const safe = safeAssetUrl(url)
-  const { t } = useTranslation('studio')
-  if (safe === null) return <span className={helpCls}>{t('media.no_preview')}</span>
-  return <audio controls preload="none" src={safe} aria-label={t('media.listen', { name: label })} className={`h-10 w-full ${className}`} />
 }
 
 interface UploaderProps {
@@ -189,6 +183,9 @@ export function MediaUploader({ only, onUploaded }: UploaderProps): JSX.Element 
   )
 }
 
+/** Kesme satırının altındaki ikincil işler. */
+const QUIET = 'min-h-9.5 rounded-pill px-3 text-sm font-semibold text-ink hover:bg-hover'
+
 interface PickerProps {
   kind: MediaKind
   value: string | null
@@ -200,10 +197,12 @@ interface PickerProps {
   removeLabel?: string
   /** Seçili dosya kütüphanede yoksa (sistem ses paketi) önizleme adresi. */
   fallbackUrl?: string | undefined
+  /** Ses seçicide: seçili ses kesme satırıyla, ad ve düğmeler tek satırda gösterilir. */
+  trim?: Trim
 }
 
 /** Kütüphaneden seç ya da yükle; seçili dosya önizlenir, kaldırılabilir. Tema yuvaları ve soru medyası için ortak. */
-export function MediaPicker({ kind, value, onChange, label, removeLabel, fallbackUrl }: PickerProps): JSX.Element {
+export function MediaPicker({ kind, value, onChange, label, removeLabel, fallbackUrl, trim }: PickerProps): JSX.Element {
   const { t } = useTranslation('studio')
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -251,6 +250,8 @@ export function MediaPicker({ kind, value, onChange, label, removeLabel, fallbac
     }
   }, [open])
 
+  const compact = trim !== undefined && value !== null
+
   const close = (): void => {
     restore.current = true
     setOpen(false)
@@ -284,15 +285,15 @@ export function MediaPicker({ kind, value, onChange, label, removeLabel, fallbac
         }
       }}
     >
-      <p className="text-sm font-semibold">{label}</p>
+      {!compact && <p className="text-sm font-semibold">{label}</p>}
       {drop.isPending ? (
         <p role="status">{t('media.uploading')}</p>
       ) : value === null ? (
         <p className={helpCls}>{t('media.drop_hint')}</p>
       ) : selected !== undefined ? (
         <div className="flex flex-wrap items-center gap-3">
-          <MediaPreview asset={selected} />
-          <span className="text-sm">{assetName(selected)}</span>
+          <MediaPreview asset={selected} trim={trim} />
+          {!compact && <span className="text-sm">{assetName(selected)}</span>}
         </div>
       ) : kind === 'audio' && fallbackUrl !== undefined && fallbackUrl !== '' ? (
         <div className="flex flex-wrap items-center gap-3">
@@ -300,13 +301,17 @@ export function MediaPicker({ kind, value, onChange, label, removeLabel, fallbac
           <span className="text-sm">{t('media.system_asset')}</span>
         </div>
       ) : (
-        <p className={helpCls}>{pages.isPending ? t('status.loading') : t('media.selected_unknown')}</p>
+        <>
+          <p className={helpCls}>{pages.isPending ? t('status.loading') : t('media.selected_unknown')}</p>
+          {trim !== undefined && <TrimBar trim={trim} duration={0} time={0} onSeek={() => undefined} />}
+        </>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className={`flex flex-wrap items-center ${compact ? 'gap-1' : 'gap-2'}`}>
+        {compact && <span className="mr-auto min-w-0 truncate text-sm text-ink-muted">{selected === undefined ? '' : assetName(selected)}</span>}
         <button
           ref={triggerRef}
           type="button"
-          className={btnSecondary}
+          className={compact ? QUIET : btnSecondary}
           aria-expanded={open}
           aria-label={`${value === null ? t('media.choose') : t('media.change')}: ${label}`}
           onClick={() => {
@@ -331,7 +336,7 @@ export function MediaPicker({ kind, value, onChange, label, removeLabel, fallbac
         {value !== null && (
           <button
             type="button"
-            className={btnSecondary}
+            className={compact ? QUIET : btnSecondary}
             aria-label={`${removeLabel ?? t('media.remove')}: ${label}`}
             onClick={() => {
               onChange(null)

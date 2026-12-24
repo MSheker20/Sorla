@@ -9,7 +9,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { ApiError, isApiError, playJoin, playPin } from '@/api/client'
+import { ApiError, isApiError, playClaimRejoin, playJoin, playPin, playRejoin } from '@/api/client'
 import { useScreenChrome } from '@/hooks/useScreenChrome'
 
 import { CODE_LENGTH, formatCode, normalizeCode } from './code'
@@ -37,6 +37,9 @@ function normalizePin(raw: string): string {
   return raw.replace(/\D/g, '').slice(0, PIN_LENGTH)
 }
 
+/** Host onayı beklenirken sorma aralığı. */
+export const REJOIN_POLL_MS = 2_000
+
 const isPin = (v: string): boolean => v.length === PIN_LENGTH && /^\d+$/.test(v)
 
 /**
@@ -49,7 +52,10 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
   const startPin = normalizePin(initialPin ?? '')
   const [step, setStep] = useState<Step>('entry')
   const [entry, setEntry] = useState(startCode !== '' ? startCode : startPin)
-  const [pinOk, setPinOk] = useState<{ pin: string; title: string } | null>(null)
+  const [pinOk, setPinOk] = useState<{ pin: string; title: string | null } | null>(null)
+  // Katılım kapalıyken ad adımı yalnız var olan gruba dönmek içindir.
+  const [returning, setReturning] = useState(false)
+  const [waiting, setWaiting] = useState<string | null>(null)
   const [teamName, setTeamName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<{ code: string; retryAfter: number | null } | null>(null)
@@ -97,6 +103,7 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
       run(async () => {
         const res = await playPin(value)
         setPinOk({ pin: value, title: typeof res.title === 'string' ? res.title : res.title.text })
+        setReturning(false)
         setStep('name')
         setBusy(false)
       }),
@@ -118,10 +125,47 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
     }
   }, [startCode, startPin, joinWithCode, checkPin])
 
+  const askRejoin = (pin: string): void => {
+    void run(async () => {
+      setWaiting(await playRejoin(pin, teamName.trim()))
+      setBusy(false)
+    })
+  }
+
+  // Host kararı sorulur; ağ hatası beklemeyi bitirmez, yalnız sunucunun ret yanıtı bitirir.
+  const rejoinPin = pinOk?.pin
+  useEffect(() => {
+    if (waiting === null || rejoinPin === undefined) return undefined
+    const ctl = new AbortController()
+    let timer: ReturnType<typeof setTimeout>
+    const ask = async (): Promise<void> => {
+      try {
+        if (await playClaimRejoin(waiting, rejoinPin, ctl.signal)) {
+          onJoined?.()
+          return
+        }
+      } catch (err) {
+        if (ctl.signal.aborted) return
+        if (isApiError(err) && err.status >= 400 && err.status < 500 && err.status !== 429) {
+          setWaiting(null)
+          setError({ code: err.code, retryAfter: null })
+          return
+        }
+      }
+      timer = setTimeout(() => void ask(), REJOIN_POLL_MS)
+    }
+    timer = setTimeout(() => void ask(), REJOIN_POLL_MS)
+    return () => {
+      ctl.abort()
+      clearTimeout(timer)
+    }
+  }, [waiting, rejoinPin, onJoined])
+
   function onSubmit(e: SyntheticEvent<HTMLFormElement>): void {
     e.preventDefault()
     if (step === 'entry' && isPin(entry)) void checkPin(entry)
     else if (step === 'entry' && entry.length === CODE_LENGTH) void joinWithCode(entry)
+    else if (step === 'name' && pinOk !== null && teamName.trim() !== '' && returning) askRejoin(pinOk.pin)
     else if (step === 'name' && pinOk !== null && teamName.trim() !== '') {
       void run(
         async () => {
@@ -137,7 +181,7 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
   }
 
   const entryIsPin = isPin(entry)
-  const heading = step === 'entry' ? t('play:join.entry_heading') : t('play:join.name_heading')
+  const heading = step === 'entry' ? t('play:join.entry_heading') : t(returning ? 'play:rejoin.heading' : 'play:join.name_heading')
   const submitDisabled =
     busy ||
     (step === 'entry' && !entryIsPin && entry.length !== CODE_LENGTH) ||
@@ -146,8 +190,8 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
     ? t('play:join.submitting')
     : step === 'entry' && entryIsPin
       ? t('play:join.pin_submit')
-      : t('play:join.submit')
-  const hint = step === 'entry' ? t('play:join.entry_hint') : t('play:join.name_hint')
+      : t(returning ? 'play:rejoin.ask' : 'play:join.submit')
+  const hint = step === 'entry' ? t('play:join.entry_hint') : t(returning ? 'play:rejoin.hint' : 'play:join.name_hint')
   const label = step === 'entry' ? t('play:join.entry_label') : t('play:join.name_label')
   const nameLength = Array.from(teamName).length
 
@@ -160,6 +204,26 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
   }
 
   const monoInput = step === 'entry'
+  if (waiting !== null) {
+    return (
+      <main className="mx-auto flex min-h-dvh w-full max-w-[37.5rem] flex-col justify-center gap-5 bg-paper px-4 py-6 text-ink">
+        <h1 className="text-2xl font-extrabold">{teamName.trim()}</h1>
+        <div role="status">
+          <p className="text-lg font-bold">{t('play:rejoin.waiting')}</p>
+          <p className="text-ink-muted">{t('play:rejoin.waiting_hint')}</p>
+        </div>
+        <button
+          type="button"
+          className="min-h-[3.5rem] rounded-2 border-(length:--bw-2) border-ink bg-paper px-4 text-lg font-bold text-ink"
+          onClick={() => {
+            setWaiting(null)
+          }}
+        >
+          {t('play:rejoin.cancel')}
+        </button>
+      </main>
+    )
+  }
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[37.5rem] flex-col justify-center overflow-x-clip gap-5 bg-paper px-4 py-6 text-ink">
       <h1 className="text-2xl font-extrabold">{t('play:title')}</h1>
@@ -173,7 +237,7 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
         <label htmlFor="play-input" className="text-lg font-bold">
           {heading}
         </label>
-        {step === 'name' && pinOk !== null && (
+        {step === 'name' && pinOk !== null && pinOk.title !== null && (
           <p className="text-ink-muted">{t('play:join.name_title', { title: pinOk.title })}</p>
         )}
         <input
@@ -209,6 +273,31 @@ export function JoinScreen({ initialCode = null, initialPin = null, revoked = fa
           <div role="alert" className="rounded-1 border-(length:--bw-2) border-bad bg-paper-2 p-3">
             <p className="font-bold">{errorText(i18n, error.code)}</p>
             {error.code === 'invalid_code' && <p>{t('play:join.invalid_hint')}</p>}
+            {error.code === 'team_name_taken' && pinOk !== null && (
+              <button
+                type="button"
+                className="mt-1 min-h-11 text-left font-bold underline underline-offset-4"
+                onClick={() => {
+                  askRejoin(pinOk.pin)
+                }}
+              >
+                {t('play:rejoin.mine')}
+              </button>
+            )}
+            {error.code === 'join_closed' && entryIsPin && (
+              <button
+                type="button"
+                className="mt-1 min-h-11 text-left font-bold underline underline-offset-4"
+                onClick={() => {
+                  setPinOk({ pin: entry, title: null })
+                  setReturning(true)
+                  setError(null)
+                  setStep('name')
+                }}
+              >
+                {t('play:rejoin.had_team')}
+              </button>
+            )}
             {error.retryAfter !== null && <p>{t('play:join.retry_after', { count: error.retryAfter })}</p>}
           </div>
         )}

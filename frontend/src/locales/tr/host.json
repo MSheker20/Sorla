@@ -31,6 +31,7 @@
     "extension": "+{{used}}/{{max}} sn eklendi",
     "show_question": "Sonraki soruyu göster",
     "start_timer": "Süreyi başlat",
+    "start_with_options": "Şıkları göster ve süreyi başlat",
     "pause": "Duraklat",
     "resume": "Süreyi sürdür",
     "close": "Cevapları kilitle",
@@ -39,9 +40,7 @@
     "end_stage": "Etabı bitir",
     "reopen_stage": "Etabı yeniden aç",
     "finalize": "Etabı kesinleştir",
-    "skip": "Soruyu atla",
     "reopen": "30 sn daha ver",
-    "abort": "Oturumu iptal et",
     "show_slide": "Ara slaytı göster",
     "start_tiebreak": "Eşitlik turu başlat",
     "more": "Diğer eylemler",
@@ -61,8 +60,6 @@
     "extension_limit": "Ek süre sınırı aşılır."
   },
   "confirm": {
-    "skip_title": "Soru atlansın mı?",
-    "skip_body": "Cevaplar geçersiz sayılır, doğru cevap gösterilmez.",
     "finalize_title": "Etap kesinleşsin mi?",
     "finalize_body": "Kesinleşen etap yeniden açılamaz ve puanı değiştirilemez.",
     "cancel": "Vazgeç",
@@ -72,10 +69,14 @@
     "reveal_body_other": "{{count}} grup henüz cevaplamadı. Açılan cevap geri alınamaz.",
     "reveal_body_all": "Herkes cevapladı. Açılan cevap geri alınamaz."
   },
-  "abort": {
-    "summary": "Oturumu iptal et",
-    "prompt": "Onaylamak için {{word}} yazın.",
-    "submit": "Oturumu iptal et"
+  "end": {
+    "label": "Oyunu bitir",
+    "title": "Oyun nasıl bitsin?",
+    "results": "Sonuçları göster",
+    "results_hint": "Son sıralama ekranda ve telefonlarda kalır. Cevabı açılmamış soru sayılmaz.",
+    "close": "Sonuçsuz kapat",
+    "close_hint": "Oyun hemen kapanır, sıralama gösterilmez.",
+    "done": "Oyun bitti."
   },
   "question": {
     "label": "Şu anki soru",
@@ -101,7 +102,8 @@
     "explanation": "Açıklama:",
     "image": "Soru görseli",
     "option_count_one": "{{count}} cevap",
-    "option_count_other": "{{count}} cevap"
+    "option_count_other": "{{count}} cevap",
+    "options_hidden": "Şıklar ekranda gizli; süre başlayınca gelecek."
   },
   "teams": {
     "label": "Gruplar",
@@ -128,7 +130,8 @@
     "remove_title": "{{name}} çıkarılsın mı?",
     "remove_body": "Grup oyundan çıkar, isterse PIN ile yeniden katılabilir.",
     "remove_body_live": "Puanı silinmez ama sıralamaya girmez. Geri alınamaz.",
-    "remove_confirm": "{{name}} oyundan çıkarılsın mı?"
+    "remove_confirm": "{{name}} oyundan çıkarılsın mı?",
+    "offline": "bağlantı yok"
   },
   "score": {
     "events": "Son puan hareketleri",
@@ -192,6 +195,8 @@
     "label": "Oyun ayarları",
     "players_enabled": "Yarışmacı ekranı açık",
     "players_hint": "Sonraki gösterilen sorudan itibaren etkili.",
+    "options_with_timer": "Şıklar süreyle birlikte gelsin",
+    "options_with_timer_hint": "Süre başlayana dek ekranda yalnız soru görünür.",
     "locale": "İçerik dili"
   },
   "corrections": {
@@ -206,6 +211,13 @@
     "rekey_done": "Cevap anahtarı değişti, puanlar yeniden hesaplandı.",
     "void_reason": "Soru iptal edildi",
     "void_done": "Soru iptal edildi."
+  },
+  "cancel_question": {
+    "discard": "Puansız iptal et",
+    "discard_hint": "Cevaplar silinir, soru bu oyunda bir daha sorulmaz.",
+    "later": "Sonra tekrar sor",
+    "later_hint": "Cevaplar silinir, soru diğerleri bitince yeniden önerilir.",
+    "vote_title": "Oylama iptal edilsin mi?"
   },
   "announce": {
     "state": "Durum: {{state}}",
@@ -367,7 +379,13 @@
     "play": "Sesi çal",
     "pause": "Sesi durdur",
     "playing": "Ses ekranda çalıyor.",
-    "paused": "Ses duruyor."
+    "paused": "Ses duruyor.",
+    "label": "Ses",
+    "all": "Hepsi",
+    "all_name": "soru ve şıklar sırayla",
+    "question": "Soru",
+    "question_name": "sorunun sesi",
+    "option": "{{letter}} şıkkının sesi"
   },
   "zoom": {
     "label": "Ekranda büyüt",
@@ -488,9 +506,6 @@
     "reveal": "Kazananı göster",
     "reveal_final": "Şampiyonu göster",
     "next_match": "Sonraki eşleşme",
-    "skip": "Oylamayı bırak",
-    "skip_title": "Oylama yarıda bırakılsın mı?",
-    "skip_body": "Şampiyon belli olmaz. Bu oylama, sırada başka soru kalmayınca yeniden önerilir.",
     "hint_table": "Tablo ekranda, oylama başlamadı",
     "hint_tie": "Diğer seçenekler soru bölümünde",
     "hint_winner": "Kazanan ekranda",
@@ -524,5 +539,12 @@
     "next_info": "{{entries}} giriş · {{matches}} eşleşme",
     "champion": "Şampiyon",
     "announce_winner": "Kazanan: {{name}}"
+  },
+  "rejoin": {
+    "request": "{{name}} başka telefondan dönmek istiyor.",
+    "old_offline": "Eski telefonu bağlı değil.",
+    "old_online": "Eski telefonu hâlâ bağlı; gerçekten onlar mı, sorun.",
+    "approve": "Onayla",
+    "deny": "Reddet"
   }
 }

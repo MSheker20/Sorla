@@ -127,7 +127,8 @@ describe('DisplayPage bağlantısı', () => {
     installFetch(mock)
     window.history.replaceState(null, '', '/display#t=t1')
     renderPage()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Bir sorun oluştu' })).toBeInTheDocument()
+    // Hata ekranı, iki kısa yineleme de (en çok ~1,1 sn) düşünce çıkar.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bir sorun oluştu' }, { timeout: 3_000 })).toBeInTheDocument()
     expect(screen.queryByText(/internal_error/)).not.toBeInTheDocument()
     // Geçici hatada token saklanır: F5 sonrası adres çubuğunda bilet olmasa da ekran bağlanabilir.
     expect(getToken('display')).toBe('sdk_new')
@@ -140,7 +141,7 @@ describe('DisplayPage bağlantısı', () => {
       installFetch(mock)
       setSession('display', 'old-key')
       renderPage()
-      expect(await screen.findByRole('heading', { level: 1, name: 'Bir sorun oluştu' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { level: 1, name: 'Bir sorun oluştu' }, { timeout: 3_000 })).toBeInTheDocument()
       mock.stateStatus = 200
       await vi.advanceTimersByTimeAsync(FALLBACK_POLL_MS)
       expect(await screen.findByRole('heading', { level: 1, name: 'Katılmak için' })).toBeInTheDocument()

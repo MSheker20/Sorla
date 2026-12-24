@@ -143,6 +143,27 @@ describe('quiz editörü', () => {
     expect(screen.getByLabelText(/^Başlık \(Türkçe\)/)).toHaveValue('Mola')
   })
 
+  it('ara slayt yazarken önizlenir; seçilen tema slaytla kaydedilir, geri alınabilir', async () => {
+    const calls = setup({
+      'GET /themes': () => [makeTheme('s-uzay', 'Sorla Uzay', { system: true, style: 'space' })],
+      [`POST /quizzes/${QUIZ_ID}/slides`]: () => ({ id: 's1', quiz_id: QUIZ_ID, after_question_id: 'q1', position: 0 }),
+    })
+    const user = userEvent.setup()
+    renderStudio(URL)
+    await screen.findByLabelText('Soru metni (Türkçe) (zorunlu)')
+    await user.click(screen.getByRole('button', { name: 'Slayt ekle' }))
+    await user.type(await screen.findByLabelText(/^Başlık \(Türkçe\)/), 'Mola')
+    expect(within(screen.getByRole('region', { name: 'Önizleme' })).getByText('Mola')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Bu slaydın teması/ }))
+    await user.click(await screen.findByRole('button', { name: /^Uzay$/, pressed: false }))
+    await user.click(await screen.findByRole('button', { name: 'Quiz’in temasına dön' }))
+    await user.click(await screen.findByRole('button', { name: /^Uzay$/, pressed: false }))
+    await user.click(screen.getByRole('button', { name: 'Slaytı kaydet' }))
+    await waitFor(() => {
+      expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ title: { tr: 'Mola' }, theme_id: 's-uzay' })
+    })
+  })
+
   it('kayıt hatası "Kaydedilemedi" ve yeniden dene gösterir', async () => {
     setup({
       'PUT /questions/q1': () => {

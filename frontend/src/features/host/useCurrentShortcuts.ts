@@ -22,7 +22,7 @@ export function useCurrentShortcuts(state: HostState | undefined): CurrentShortc
     }
     for (const a of secondaryActions(state)) {
       const key = a.id === 'add_time' ? (a.seconds === SHORTCUT_ADD_SECONDS ? '+' : undefined) : CONTROL_KEYS[a.id]
-      if (key !== undefined) rows.push({ keys: [key], label: secondaryLabel(a, state) })
+      if (key !== undefined) rows.push({ keys: [key], label: secondaryLabel(a) })
     }
     const question = state.question
     if (question !== undefined && question.answer_mode !== 'players' && canEditAnswers(status)) {

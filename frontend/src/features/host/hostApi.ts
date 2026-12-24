@@ -103,6 +103,16 @@ export function hostSetJoinClosed(closed: boolean): Promise<{ closed: boolean }>
   return apiRequest<{ closed: boolean }>('/host/game/join', { method: 'PUT', auth: 'host', body: { closed } })
 }
 
+/** Oyunu bitirir; `results` doğruysa ekranda son sıralama kalır. */
+export function hostFinishGame(results: boolean): Promise<unknown> {
+  return apiRequest<unknown>('/host/game/finish', { method: 'POST', auth: 'host', body: { results } })
+}
+
+/** Başka telefondan dönüş isteğini onaylar ya da reddeder. */
+export function hostDecideRejoin(id: string, approve: boolean): Promise<unknown> {
+  return apiRequest<unknown>(`/host/game/rejoins/${enc(id)}`, { method: 'POST', auth: 'host', body: { approve } })
+}
+
 export function getStageTeams(stageId: string, signal?: AbortSignal): Promise<StageTeam[]> {
   return apiRequest<StageTeam[]>(`/host/game/stages/${enc(stageId)}/teams`, signal ? { auth: 'host', signal } : { auth: 'host' })
 }

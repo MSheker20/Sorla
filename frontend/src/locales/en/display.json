@@ -78,7 +78,8 @@
     "more_below_other": "+{{count}} more teams · your rank is on your phone"
   },
   "audio": {
-    "unlock": "Enable sound"
+    "unlock": "Enable sound",
+    "playing": "Audio is playing"
   },
   "image_failed": "image failed to load",
   "offline": {
@@ -87,8 +88,8 @@
   },
   "host_waiting": "Waiting for the host connection",
   "aborted": {
-    "title": "Session ended",
-    "hint": "The competition is waiting for the host to continue"
+    "title": "The game is over",
+    "hint": "Thanks for playing"
   },
   "lost": {
     "title": "No session found for this screen",

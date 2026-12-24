@@ -2,6 +2,7 @@ import type { JSX, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { playLeave } from '@/api/client'
+import { clearSession } from '@/api/session'
 import type { PlayState } from '@/api/types'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { LiveAnnouncer } from '@/components/LiveAnnouncer'
@@ -13,6 +14,7 @@ import { currentLanguage } from '@/i18n'
 import { themeLogoUrl } from '@/lib/theme'
 
 import { QUESTION_STATUSES, usePlayAnnouncement } from './announce'
+import { ExitButton } from './ExitButton'
 import { QuestionPanel } from './QuestionPanel'
 import { findOwnRow, isVoteOnly } from './own'
 import { RankCard, StandingsList } from './Standings'
@@ -48,8 +50,10 @@ function LeaveButton(): JSX.Element {
       className="min-h-[3.5rem] rounded-2 border-ink bg-accent px-4 text-lg font-bold text-on-accent shadow-(--shadow-stamp) active:translate-x-0.5 active:translate-y-0.5 active:shadow-(--shadow-press)"
       style={{ borderWidth: 'var(--bw-3)' }}
       onClick={() => {
-        // Sunucuda cihaz belirteci iptal edilir; ağ hatasında da yerel oturum kapanır (playLeave finally).
-        void playLeave().catch(() => undefined)
+        // Oyun bitti: sunucuya ulaşılamasa da yerel oturum kapanır.
+        void playLeave().catch(() => {
+          clearSession('play')
+        })
       }}
     >
       {t('leave')}
@@ -240,8 +244,10 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
         </div>
       </main>
       {/* Dil seçici şıklardan sonra gelir: odak ve okuma sırasında şıklar önce (play'de ana iş cevaptır). */}
-      <footer className="flex justify-center px-4" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+      <footer className="flex flex-wrap items-center justify-center gap-x-4 px-4" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
         <LanguageSwitch />
+        {/* Sonuçlar ekrandayken çıkış yok: grup, sıralama kesinleşmeden yanlışlıkla düşmesin. */}
+        {status !== 'stage_results' && status !== 'finished' && status !== 'aborted' && <ExitButton state={state} />}
       </footer>
     </div>
   )

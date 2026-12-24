@@ -13,8 +13,8 @@ function input(values: Partial<QuestionFormValues> = {}, extra: Partial<PreviewI
       passage: { tr: 'Pasaj', en: 'Passage' },
       explanation: { tr: 'Açıklama', en: 'Explanation' },
       options: [
-        { key: 'saved-key', id: 'saved-id', text: { tr: 'Bir', en: 'One' }, audioAssetId: 'option-audio' },
-        { key: 'new-key', text: { tr: 'İki', en: 'Two' }, audioAssetId: null },
+        { key: 'saved-key', id: 'saved-id', text: { tr: 'Bir', en: 'One' }, audioAssetId: 'option-audio', audioStart: '', audioEnd: '' },
+        { key: 'new-key', text: { tr: 'İki', en: 'Two' }, audioAssetId: null, audioStart: '', audioEnd: '' },
       ],
       correctKeys: ['saved-key', 'new-key'],
       correctValue: '3,5',
@@ -99,8 +99,8 @@ describe('previewState', () => {
       passage: { tr: 'Pasaj' },
       explanation: { en: '  ', tr: 'Açıklama' },
       options: [
-        { key: 'a', text: { en: '', tr: 'Bir' }, audioAssetId: null },
-        { key: 'b', text: { en: 'Two', tr: 'İki' }, audioAssetId: null },
+        { key: 'a', text: { en: '', tr: 'Bir' }, audioAssetId: null, audioStart: '', audioEnd: '' },
+        { key: 'b', text: { en: 'Two', tr: 'İki' }, audioAssetId: null, audioStart: '', audioEnd: '' },
       ],
     }, { revealed: true }))
 
@@ -141,7 +141,7 @@ describe('previewState', () => {
     expect(previewState(input({ timeLimit })).session).toMatchObject({ remaining_ms: 20000, time_limit_ms: 20000 })
   })
 
-  it('builds a stopped YouTube clip using seconds and minute timestamps', () => {
+  it('builds a stopped YouTube clip without its range (the preview never plays)', () => {
     const question = previewState(input({
       videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
       videoStart: '90',
@@ -149,13 +149,8 @@ describe('previewState', () => {
       videoAutoplay: true,
     })).question
 
-    expect(question?.video).toEqual({ id: 'dQw4w9WgXcQ', start_sec: 90, end_sec: 150, playing: false })
+    expect(question?.video).toEqual({ id: 'dQw4w9WgXcQ', playing: false })
     expect(question?.image_url).toBeUndefined()
-  })
-
-  it.each(['', 'bad'])('omits empty or invalid clip bounds (%s)', (bound) => {
-    expect(previewState(input({ videoUrl: 'dQw4w9WgXcQ', videoStart: bound, videoEnd: bound })).question?.video)
-      .toEqual({ id: 'dQw4w9WgXcQ', playing: false })
   })
 
   it('gives the resolved image priority over video', () => {

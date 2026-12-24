@@ -446,7 +446,7 @@ describe('sıralama görünümleri', () => {
 describe('aborted ve host bağlantısı', () => {
   it('aborted: puan ve sıralama göstermez', () => {
     renderView(state({ status: 'aborted', teams: [team(1, { total: 99 })] }))
-    expect(screen.getByRole('heading', { level: 1, name: 'Oturum sonlandırıldı' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Oyun bitti' })).toBeInTheDocument()
     expect(screen.queryByText('99')).not.toBeInTheDocument()
     expect(screen.queryByTestId('board')).not.toBeInTheDocument()
   })
@@ -473,7 +473,10 @@ describe('ses', () => {
     constructor(src: string) {
       this.src = src
     }
+    currentTime = 0
+    duration = 10
     addEventListener(): void {}
+    removeEventListener(): void {}
     pause(): void {
       pauses += 1
     }
@@ -523,6 +526,37 @@ describe('ses', () => {
     expect(pauses).toBe(1)
     view.update(at('answering', true))
     expect(plays).toHaveLength(2)
+  })
+
+  it('çalan sesi soru kartında ya da şıkkında gösterir; host durdurunca gösterge gider', async () => {
+    blockFirst = false
+    const at = (audio: { playing: boolean; track?: number }): DisplayState =>
+      state({
+        status: 'question_shown',
+        question: question({ audio_url: '/uploads/q.mp3', audio, options: [option(0), { ...option(1), audio_url: '/uploads/b.mp3' }] }),
+      })
+    const view = renderView(at({ playing: true, track: 0 }))
+    expect(await screen.findByText('Ses çalıyor')).toBeInTheDocument()
+    view.update(at({ playing: true, track: 2 }))
+    await waitFor(() => {
+      expect(plays).toEqual(['/uploads/q.mp3', '/uploads/b.mp3'])
+      expect(screen.queryByText('Ses çalıyor')).toBeNull()
+      expect(screen.getByTestId('sound-wave')).toBeInTheDocument()
+    })
+    view.update(at({ playing: false, track: 2 }))
+    expect(screen.queryByTestId('sound-wave')).toBeNull()
+  })
+
+  it('şıklar süreyle gelirse önce yalnız soru görünür; soru sesi baştan başlamaz', () => {
+    blockFirst = false
+    const base = { audio_url: '/uploads/q.mp3', audio: { playing: true } }
+    const view = renderView(state({ status: 'question_shown', question: question({ ...base, options: [], options_hidden: true }) }))
+    expect(document.querySelectorAll('[data-option-id]')).toHaveLength(0)
+    const shown = question(base)
+    view.update(state({ status: 'answering', remaining_ms: 5_000, question: shown }))
+    expect(document.querySelectorAll('[data-option-id]')).toHaveLength(shown.options.length)
+    expect(plays).toEqual(['/uploads/q.mp3'])
+    expect(pauses).toBe(0)
   })
 
   it('ses yoksa düğme çıkmaz; süre akarken açılan sayfa geriye dönük çalmaz', () => {

@@ -83,6 +83,8 @@
     "counter": "{{current}} / {{max}}",
     "answer_mode": "Cevap modu",
     "players_enabled": "Yarışmacı ekranı açık",
+    "options_with_timer": "Şıklar süreyle birlikte gelsin",
+    "options_with_timer_help": "Açıksa ekranda önce yalnız soru görünür; şıklar süre başlayınca gelir. Host oyun sırasında değiştirebilir.",
     "saving": "Kaydediliyor…",
     "error": {
       "required": "Bu alan zorunlu.",
@@ -294,7 +296,9 @@
     "video_start": "Başlangıç",
     "video_end": "Bitiş",
     "video_end_placeholder": "son",
-    "video_range_help": "Saniye ya da dk:sn (ör. 90 ya da 1:30). Boş: baştan / sonuna kadar.",
+    "video_range_help": "Saniye ya da dakika ve saniye (ör. 90, 1:30 ya da 1.30). Boş: baştan / sonuna kadar.",
+    "video_trim": "Videoyu kes",
+    "trim_position": "Oynatma konumu",
     "video_playback": "Oynatma",
     "audio_playback": "Sesi kim başlatsın?",
     "audio_playback_auto": "Soru gösterilince otomatik çalar",
@@ -496,6 +500,10 @@
     "usage": "Kullanım: {{count}}",
     "no_preview": "Önizleme yok",
     "listen": "Dinle: {{name}}",
+    "play_named": "Çal: {{name}}",
+    "pause_named": "Durdur: {{name}}",
+    "position": "{{name}}: çalma konumu",
+    "play_failed": "Ses çalınamadı. Dosyayı kontrol edin.",
     "edit_label": "Etiketi düzenle",
     "label_saved": "Etiket kaydedildi.",
     "delete": "Sil",
@@ -727,6 +735,15 @@
       "created": "“{{name}}” Temalarım’a eklendi."
     }
   },
+  "home": {
+    "title": "Anasayfa",
+    "open": "Açık oyunlar",
+    "opened": "{{when}} açıldı",
+    "quizzes": "Son quizler",
+    "all_quizzes": "Bütün quizler",
+    "results": "Son sonuçlar",
+    "see_results": "Sonuçları gör"
+  },
   "quizzes": {
     "title": "Quizler",
     "create": "Yeni quiz",
@@ -833,7 +850,7 @@
     "results": "Sonuçlar ve indirmeler ({{date}})",
     "go_host": "Host paneline git",
     "finish": "Bitir",
-    "finish_confirm": "Oyun bitirilir; PIN ve grup girişi kapanır. Süren bir oturum varsa o da sonlandırılır.",
+    "finish_confirm": "Oyun bitirilir; PIN ve grup girişi kapanır. Oynanan soruların sonuçları saklanır.",
     "finish_yes": "Evet, bitir",
     "delete": "Sil",
     "delete_confirm": "Oyun ve sonuçları kalıcı olarak silinir. Bu geri alınamaz.",
@@ -884,6 +901,8 @@
     "delete_confirm": "Bu ara slayt silinsin mi?",
     "delete_yes": "Evet, sil",
     "image": "Görsel",
+    "theme": "Bu slaydın teması",
+    "theme_help": "Slaytla birlikte kaydedilir; açılmış oyunlar değişmez. Yarışmada slayt temaları kullanılmaz.",
     "move_up": "Slaytı yukarı taşı: {{title}}",
     "move_down": "Slaytı aşağı taşı: {{title}}"
   },

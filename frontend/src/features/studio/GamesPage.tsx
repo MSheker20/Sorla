@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
+import { useSearchParams } from 'react-router'
 
 import { isApiError, saveBlob } from '@/api/client'
 import type { GameListItem, GameSummary, Locale, TeamFinding } from '@/api/types'
@@ -13,14 +13,14 @@ import { ErrorAlert } from './ErrorAlert'
 import { GameSummaryPanel } from './GameSummaryPanel'
 import { errorText, studioText } from './errorText'
 import { formatDateTime } from './formatDate'
+import { OpenGameActions } from './OpenGameActions'
 import { QuizFrame } from './QuizFrame'
 import {
   deleteGame,
   downloadResults,
-  finishGame,
   getResults,
   getSummary,
-  handOffToHost,
+  invalidateGames,
   listGames,
   listHostSessions,
   listSessions,
@@ -29,7 +29,7 @@ import {
 } from './studioApi'
 import { isVoteOnly, resolveText } from './studioLogic'
 import { useToast } from './toastContext'
-import { btnPrimary, btnSecondary, errorCls, headingCls, helpCls, panelCls } from './ui'
+import { btnSecondary, errorCls, headingCls, helpCls, panelCls } from './ui'
 
 /** Rota: /studio/quizzes/:quizId/games — oyun geçmişi, sonuçlar ve Excel indirme (DESIGN §5.4). */
 export default function GamesPage(): JSX.Element {
@@ -47,7 +47,9 @@ export interface GamesOwner {
 export function GamesView({ quiz }: { quiz: GamesOwner }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const query = useQuery({ queryKey: quiz.gamesKey, queryFn: quiz.load, retry: false })
-  const [openId, setOpenId] = useState<string | null>(null)
+  // Anasayfadaki sonuç bağlantısı oyunu açık getirir.
+  const [params] = useSearchParams()
+  const [openId, setOpenId] = useState<string | null>(() => params.get('oyun'))
 
   if (query.isPending) {
     return (
@@ -94,32 +96,15 @@ export function GamesView({ quiz }: { quiz: GamesOwner }): JSX.Element {
 function GameRow({ game: g, quiz, expanded, onToggle }: { game: GameListItem; quiz: GamesOwner; expanded: boolean; onToggle: () => void }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const qc = useQueryClient()
-  const navigate = useNavigate()
   const notify = useToast()
   const panelId = useId()
   const when = formatDateTime(i18n.language, g.started_at)
   const winner = g.winner === null ? null : resolveText(g.winner.name, [i18n.language, quiz.default_locale])
-  const refresh = async (): Promise<void> => {
-    await Promise.all([qc.invalidateQueries({ queryKey: quiz.gamesKey }), qc.invalidateQueries({ queryKey: ['studio', 'quizzes'] }), qc.invalidateQueries({ queryKey: ['studio', 'competitions'] })])
-  }
-  const finish = useMutation({
-    mutationFn: () => finishGame(g.id),
-    onSuccess: async () => {
-      notify(t('games.finished_toast'))
-      await refresh()
-    },
-  })
   const remove = useMutation({
     mutationFn: () => deleteGame(g.id),
     onSuccess: async () => {
       notify(t('games.deleted'))
-      await refresh()
-    },
-  })
-  const resume = useMutation({
-    mutationFn: async () => handOffToHost(g.id, null),
-    onSuccess: (path) => {
-      void navigate(path)
+      await invalidateGames(qc)
     },
   })
 
@@ -136,35 +121,12 @@ function GameRow({ game: g, quiz, expanded, onToggle }: { game: GameListItem; qu
         <p className="text-sm">{winner !== null && winner !== '' ? t('games.winner', { name: winner }) : ''}</p>
         <span className="rounded-1 border-(length:--bw-1) border-edge px-2 text-xs font-bold uppercase">{studioText(i18n, `games.status.${g.status}`)}</span>
       </div>
-      <ErrorAlert error={finish.error ?? remove.error ?? resume.error} />
+      <ErrorAlert error={remove.error} />
       <div className="flex flex-wrap gap-2">
         <button type="button" className={btnSecondary} aria-expanded={expanded} aria-controls={panelId} onClick={onToggle}>
           {t('games.results', { date: when })}
         </button>
-        {g.status === 'open' && (
-          <>
-            <button
-              type="button"
-              className={btnPrimary}
-              disabled={resume.isPending}
-              onClick={() => {
-                resume.mutate()
-              }}
-            >
-              {t('games.go_host')}
-            </button>
-            <ConfirmInline
-              label={t('games.finish')}
-              variant="secondary"
-              message={t('games.finish_confirm')}
-              confirmLabel={t('games.finish_yes')}
-              pending={finish.isPending}
-              onConfirm={() => {
-                finish.mutate()
-              }}
-            />
-          </>
-        )}
+        {g.status === 'open' && <OpenGameActions gameId={g.id} resumeLabel={t('games.go_host')} />}
         {g.status === 'finished' && (
           <ConfirmInline
             label={t('games.delete')}

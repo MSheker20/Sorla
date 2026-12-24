@@ -17,6 +17,7 @@ import { useHostAnnouncement } from './announce'
 import { ControlBar } from './ControlBar'
 import { ControllerList } from './Controllers'
 import { DisplayDialog } from './DisplayDialog'
+import { EndGame } from './EndGame'
 import { FinalPanel } from './FinalPanel'
 import { getHostGame, hostKeys } from './hostApi'
 import { hasLiveSession, isTerminalStatus, ownsLetterKeys, resolveTitle, pickText } from './hostLogic'
@@ -223,7 +224,13 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
     body = (
       <main id="host-main" tabIndex={-1} className="relative min-h-0 flex-1 overflow-y-auto focus:outline-none">
         <div className="mx-auto flex max-w-3xl flex-col gap-6 p-5">
-          {state !== undefined && <StageStart runner={runner} connected={live.connected} locales={locales} lastStatus={last} />}
+          {state?.game.status === 'finished' && <p className="text-xl font-bold">{t('end.done')}</p>}
+          {state?.game.status === 'open' && (
+            <>
+              <StageStart runner={runner} connected={live.connected} locales={locales} lastStatus={last} />
+              <EndGame state={state} runner={runner} connected={live.connected} />
+            </>
+          )}
           {state === undefined && live.error !== null && (
             <p role="alert" className="text-bad">
               {errorText(i18n, isApiError(live.error) ? live.error.code : 'unknown')}

@@ -1,8 +1,6 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { liveKeys } from '@/api/queryKeys'
 import type { HostState } from '@/api/types'
 import { useIsWide } from '@/hooks/useIsWide'
 import { useCountdown } from '@/hooks/useLiveState'
@@ -47,12 +45,11 @@ interface ControlBarProps {
   unsaved: number
 }
 
-type Confirm = 'skip' | 'finalize' | 'reveal'
+type Confirm = 'finalize' | 'reveal'
 
 /** Sabit kumanda çubuğu: durum ve süre solda, ikincil eylemler ve hep aynı yerdeki tek birincil düğme sağda (DESIGN §5.2). */
 export function ControlBar({ state, receivedAt, runner, connected, tieSelection, tieSlots, unsaved }: ControlBarProps): JSX.Element | null {
   const { t } = useTranslation('host')
-  const qc = useQueryClient()
   const wide = useIsWide()
   const primaryLabelOf = usePrimaryLabel()
   const secondaryLabel = useSecondaryLabel()
@@ -105,19 +102,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
     if (id === 'set_final_view') params.view = nextFinalView(state)
     if (id === 'resolve_tie') params.mode = 'coin'
     if (id === 'finalize' && tieSlots !== null) params.tie_resolution = { advancing_team_ids: tieSelection ?? [] }
-    void runner.runAction(session.id, id, session.version, params).then((ok) => {
-      if (ok && id === 'skip') showNextAfterSkip()
-    })
-  }
-  // Atlanan sorudan sonra puan tablosunda beklenmez. Sırada yalnız atlanan soru kaldıysa durulur (sunucu onu yeniden önerir).
-  const showNextAfterSkip = (): void => {
-    const next = qc.getQueryData<HostState>(liveKeys.host())
-    if (next?.session?.status !== 'scoreboard') return
-    const id = availableControls(next).find((c) => c.primary)?.id
-    const sameAgain = next.next_question?.game_question_id === state.question?.game_question_id
-    if (id === 'show_slide' || (id === 'show_question' && !sameAgain)) {
-      void runner.runAction(next.session.id, id, next.session.version)
-    }
+    void runner.runAction(session.id, id, session.version, params)
   }
   const addTime = (seconds: number): void => {
     if (session !== null && extension + seconds <= MAX_EXTENSION_SEC) {
@@ -126,7 +111,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
   }
   const choose = (a: SecondaryAction): void => {
     if (a.id === 'add_time') addTime(a.seconds ?? 0)
-    else if (a.id === 'skip' || a.id === 'finalize' || a.id === 'reveal') setConfirming(a.id)
+    else if (a.id === 'finalize' || a.id === 'reveal') setConfirming(a.id)
     else fire(a.id)
   }
   const activatePrimary = (): void => {
@@ -220,7 +205,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
       const shortcut = wide ? keyOf(a) : undefined
       return {
         id: `${a.id}${String(a.seconds ?? '')}`,
-        label: secondaryLabel(a, state),
+        label: secondaryLabel(a),
         ...(shortcut === undefined ? {} : { shortcut }),
         onSelect: () => {
           choose(a)
@@ -245,7 +230,6 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
   }
 
   const confirmTexts = {
-    skip: versus !== null ? { title: t('versus.skip_title'), body: t('versus.skip_body'), yes: t('versus.skip') } : { title: t('confirm.skip_title'), body: t('confirm.skip_body'), yes: t('controls.skip') },
     finalize: { title: t('confirm.finalize_title'), body: t('confirm.finalize_body'), yes: t('confirm.finalize_yes') },
     reveal: {
       title: t('confirm.reveal_title'),
@@ -295,7 +279,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
                   choose(a)
                 }}
               >
-                {secondaryLabel(a, state)}
+                {secondaryLabel(a)}
                 {shortcut !== undefined && (
                   <kbd aria-hidden="true" className={`${kbdCls} max-lg:hidden`}>
                     {shortcut}

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { HostState } from '@/api/types'
 
-import { nextFinalView, versusOf, type ControlId, type SecondaryAction } from './hostLogic'
+import { nextFinalView, optionsHidden, versusOf, type ControlId, type SecondaryAction } from './hostLogic'
 
 /** Birincil düğmenin adı; lobide "İlk soruyu göster", oyun bitince sıradaki özet adımı. */
 export function usePrimaryLabel(): (id: ControlId, state: HostState) => string {
@@ -18,6 +18,7 @@ export function usePrimaryLabel(): (id: ControlId, state: HostState) => string {
       if (id === 'reveal') return t(versus.final ? 'versus.reveal_final' : 'versus.reveal')
       if (id === 'next_match') return t('versus.next_match')
     }
+    if (id === 'start_timer' && optionsHidden(state)) return t('controls.start_with_options')
     if (id === 'resolve_tie') return t('versus.coin')
     if (id === 'next_match') return t('versus.next_match')
     if (id === 'show_question' && state.next_question?.type === 'versus') return t('versus.show_table')
@@ -26,14 +27,13 @@ export function usePrimaryLabel(): (id: ControlId, state: HostState) => string {
 }
 
 /** İkincil eylemlerin kısa adları; birincildekinden farklı olanlar burada. */
-export function useSecondaryLabel(): (a: SecondaryAction, state: HostState) => string {
+export function useSecondaryLabel(): (a: SecondaryAction) => string {
   const { t } = useTranslation('host')
-  return (a, state) => {
+  return (a) => {
     if (a.id === 'add_time') return t('controls.add_seconds', { n: a.seconds })
     if (a.id === 'show_question') return t('controls.next_question')
     if (a.id === 'resolve_tie') return t('versus.coin')
     if (a.id === 'next_match') return t('versus.next_match')
-    if (a.id === 'skip' && versusOf(state) !== null) return t('versus.skip')
     if (a.id === 'reveal') return t('controls.reveal_now')
     if (a.id === 'close') return t('controls.close_short')
     if (a.id === 'set_final_view') return t('controls.final_next')

@@ -91,11 +91,15 @@ describe('oturum ayarları', () => {
     expect(api.hostAction).toHaveBeenCalledWith('sess-1', 'set_players_enabled', 7, { enabled: false }, expect.any(String))
   })
 
-  it('cevaplama sürerken anahtar ve dil seçimi çizilmez', async () => {
+  it('cevaplama sürerken yalnız şık anahtarı kalır; set_options_with_timer gönderir', async () => {
     signIn(makeState('answering'))
     renderHost()
     await openPanel()
-    expect(screen.queryByRole('switch')).toBeNull()
+    api.hostAction.mockResolvedValue({ applied: true, state: makeState('answering') })
+    const sw = screen.getByRole('switch')
+    expect(sw).toHaveAccessibleName(/Şıklar süreyle birlikte gelsin/)
+    fireEvent.click(sw)
+    expect(api.hostAction).toHaveBeenCalledWith('sess-1', 'set_options_with_timer', 7, { enabled: true }, expect.any(String))
     expect(screen.queryByLabelText('İçerik dili')).toBeNull()
   })
 
@@ -162,7 +166,7 @@ describe('klavye kısayolları', () => {
     api.hostAction.mockResolvedValue({ applied: true, state: makeState('answering') })
     renderHost()
     await screen.findByRole('button', { name: 'Süreyi başlat' })
-    key(' ', {}, screen.getByRole('button', { name: 'Soruyu atla' }))
+    key(' ', {}, screen.getByRole('button', { name: 'Klavye kısayolları' }))
     expect(api.hostAction).not.toHaveBeenCalled()
     key(' ')
     expect(api.hostAction).toHaveBeenCalledWith('sess-1', 'start_timer', 7, {}, expect.any(String))
@@ -237,28 +241,30 @@ describe('klavye kısayolları', () => {
 })
 
 describe('kumanda çubuğu', () => {
-  it('atlama onay ister; ardından sıradaki soru kendiliğinden gösterilir', async () => {
+  it('soru iptali seçenek sorar; ardından sıradaki soru kendiliğinden gösterilir', async () => {
     const user = userEvent.setup()
     signIn(makeState('question_shown'))
     api.hostAction.mockResolvedValue({ applied: true, state: makeState('scoreboard') })
     renderHost()
-    await user.click(await screen.findByRole('button', { name: 'Soruyu atla' }))
+    await openPanel()
+    await user.click(screen.getByRole('button', { name: 'Soruyu iptal et' }))
     expect(api.hostAction).not.toHaveBeenCalled()
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Soruyu atla' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Puansız iptal et/ }))
     await waitFor(() => {
-      expect(api.hostAction.mock.calls.map((c) => c[1])).toEqual(['skip', 'show_question'])
+      expect(api.hostAction.mock.calls.map((c) => [c[1], c[3]])).toEqual([['skip', { discard: true }], ['show_question', {}]])
     })
   })
 
-  it('sırada yalnız atlanan soru kaldıysa kendiliğinden açılmaz', async () => {
+  it('sırada yalnız ertelenen soru kaldıysa kendiliğinden açılmaz', async () => {
     const user = userEvent.setup()
     signIn(makeState('question_shown'))
     const after = makeState('scoreboard')
     if (after.next_question) after.next_question.game_question_id = 'q-1'
     api.hostAction.mockResolvedValue({ applied: true, state: after })
     renderHost()
-    await user.click(await screen.findByRole('button', { name: 'Soruyu atla' }))
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Soruyu atla' }))
+    await openPanel()
+    await user.click(screen.getByRole('button', { name: 'Soruyu iptal et' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Sonra tekrar sor/ }))
     expect(await screen.findByRole('button', { name: 'Sonraki soruyu göster' })).toBeInTheDocument()
     expect(api.hostAction).toHaveBeenCalledTimes(1)
   })

@@ -45,6 +45,11 @@ export function sortByRank(teams: readonly DisplayTeam[]): DisplayTeam[] {
   return [...teams].sort((a, b) => a.rank - b.rank || a.number - b.number)
 }
 
+/** Cevabı beklenen gruplar: telefonu kopan ve cevap vermemiş grup sayılmaz. */
+export function expectedTeams(teams: readonly DisplayTeam[]): DisplayTeam[] {
+  return teams.filter((team) => team.offline !== true || team.answered === true)
+}
+
 export function sortByNumber(teams: readonly DisplayTeam[]): DisplayTeam[] {
   return [...teams].sort((a, b) => a.number - b.number)
 }

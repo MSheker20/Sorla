@@ -20,6 +20,16 @@
     "title": "Bu cihazın oturumu sonlandırıldı.",
     "body": "Yeni kodu girin."
   },
+  "exit": {
+    "open": "Oyundan çık",
+    "title": "Oyundan çıkılsın mı?",
+    "body_lobby": "{{name}} silinir. İstersen yeni bir adla yeniden katılırsın.",
+    "body_open": "{{name}} sıralamadan çıkar ve bu gruba geri dönemezsin. Yeni bir adla, 0 puandan yeniden katılabilirsin.",
+    "body_closed": "{{name}} oyundan çıkar. Katılım kapalı olduğu için yeniden giremezsin.",
+    "body_teams": "{{name}} grubunun puanı durur. Karttaki kodla aynı gruba dönebilirsin.",
+    "cancel": "Oyunda kal",
+    "confirm": "Çık"
+  },
   "identity": {
     "points": "puan"
   },
@@ -81,7 +91,7 @@
     "tie_pending": "Eşitlik var. Sunucu bir eşitlik turu başlatabilir."
   },
   "aborted": {
-    "title": "Oturum sonlandırıldı"
+    "title": "Oyun bitti"
   },
   "disabled": {
     "title": "Cevap girişi kapalı. Cevapları host alıyor."
@@ -146,5 +156,15 @@
     "winner": "Kazanan: {{letter}}",
     "tie": "Berabere",
     "tie_hint": "Karar bekleniyor"
+  },
+  "rejoin": {
+    "mine": "Bu grup benim, telefonum değişti",
+    "had_team": "Oyunda grubum vardı, geri dönmek istiyorum",
+    "heading": "Dönmek istediğin grubun adını yaz",
+    "hint": "Ekranda göründüğü gibi yaz; host onaylayınca puanınla devam edersin.",
+    "ask": "Onay iste",
+    "waiting": "Host'un onayı bekleniyor",
+    "waiting_hint": "Host onaylayınca oyun burada açılır, eski telefon oyundan düşer.",
+    "cancel": "Vazgeç"
   }
 }

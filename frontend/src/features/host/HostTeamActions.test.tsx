@@ -37,6 +37,7 @@ vi.mock('./hostApi', async (importOriginal) => {
     revokeTeamDevice: vi.fn(),
     hostRemoveTeams: vi.fn(),
     hostSetJoinClosed: vi.fn(),
+    hostDecideRejoin: vi.fn(),
   }
 })
 vi.mock('@/lib/sse', () => ({
@@ -263,6 +264,26 @@ describe('açık girişte katılım ve toplu çıkarma', () => {
     expect(hostApi.hostSetJoinClosed).toHaveBeenCalledWith(true)
     expect(await screen.findByRole('button', { name: 'Katılımı aç' })).toBeInTheDocument()
     expect(screen.getByText('Katılım kapalı, yeni grup giremez.')).toBeInTheDocument()
+  })
+
+  it('başka telefondan dönüş isteği görünür ve onaylanır; kopan grup "bağlantı yok" yazar', async () => {
+    const user = userEvent.setup()
+    hostApi.hostDecideRejoin.mockResolvedValue({})
+    const base = openGame(false)
+    const [first, ...rest] = base.teams
+    if (first === undefined) throw new Error('grup yok')
+    const state = { ...base, teams: [{ ...first, offline: true }, ...rest], rejoins: [{ id: 'r1', team_id: first.id }] }
+    signIn(state)
+    renderHost()
+    expect(await screen.findByText(/başka telefondan dönmek istiyor/)).toBeInTheDocument()
+    expect(screen.getByText('Eski telefonu bağlı değil.')).toBeInTheDocument()
+    expect(screen.getByText('bağlantı yok')).toBeInTheDocument()
+    api.getHostState.mockResolvedValue({ ...state, rejoins: [] })
+    await user.click(screen.getByRole('button', { name: 'Onayla' }))
+    expect(hostApi.hostDecideRejoin).toHaveBeenCalledWith('r1', true)
+    await waitFor(() => {
+      expect(screen.queryByText(/başka telefondan dönmek istiyor/)).not.toBeInTheDocument()
+    })
   })
 
   it('tümünü seçip onayla çıkarır; onaysız istek atılmaz', async () => {

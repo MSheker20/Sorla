@@ -160,6 +160,9 @@ export interface OptionValues {
   id?: string
   text: Record<string, string>
   audioAssetId: string | null
+  /** Şık sesinin aralığı (soru sesiyle aynı biçim). */
+  audioStart: string
+  audioEnd: string
 }
 
 /** "O mu bu mu" girişi; sunucu listeyi bütün olarak değiştirir, kimlik geri gönderilmez. */
@@ -236,11 +239,12 @@ export function parseYouTubeId(raw: string): string | null {
   return YOUTUBE_ID.test(id) ? id : null
 }
 
-/** "90" ya da "1:30" → saniye; boş → null; geçersiz → NaN. */
+/** "90", "1:30" ya da "1.30" (telefonda "1,30") → saniye; boş → null; geçersiz → NaN. */
 export function parseSeconds(raw: string): number | null {
   const s = raw.trim()
   if (s === '') return null
-  const m = /^(?:(\d{1,4}):)?(\d{1,5})$/.exec(s)
+  // Noktalı yazımda iki hane aranır: "1.5" bir buçuk saniye mi dakika mı belli değildir.
+  const m = /^(?:(\d{1,4}):)?(\d{1,5})$/.exec(s.replace(/^(\d{1,4})[.,](\d{2})$/, '$1:$2'))
   if (m === null) return Number.NaN
   const min = m[1] === undefined ? 0 : Number(m[1])
   const sec = Number(m[2])
@@ -255,13 +259,40 @@ export function formatSeconds(n: number | null): string {
   return `${String(Math.floor(n / 60))}:${String(n % 60).padStart(2, '0')}`
 }
 
+/** Form alanlarındaki ham aralık metinleri. */
+export interface TrimRange {
+  start: string
+  end: string
+}
+
+/** Ham aralığı saniyeye çevirir; boş ya da geçersiz uç baş/son sayılır. */
+export function trimSeconds(range: TrimRange, max: number): { start: number; end: number } {
+  const bound = (raw: string, fallback: number): number => {
+    const n = parseSeconds(raw)
+    return n === null || Number.isNaN(n) ? fallback : Math.min(n, max)
+  }
+  return { start: bound(range.start, 0), end: bound(range.end, max) }
+}
+
+/** Aralığın bir ucunu taşır; videonun başı ve sonu boş yazılır, geride kalan öteki uç açılır. */
+export function setRangeEdge(range: TrimRange, edge: 'start' | 'end', sec: number, duration: number): TrimRange {
+  if (edge === 'start') {
+    const s = Math.min(Math.max(sec, 0), duration - 1)
+    const end = parseSeconds(range.end)
+    return { start: s === 0 ? '' : formatSeconds(s), end: end !== null && end <= s ? '' : range.end }
+  }
+  const e = Math.min(Math.max(sec, 1), duration)
+  const start = parseSeconds(range.start)
+  return { start: start !== null && start >= e ? '' : range.start, end: e === duration ? '' : formatSeconds(e) }
+}
+
 const VIDEO_MAX_SEC = 86400
 
 let optionSeq = 0
 
 export function newOption(): OptionValues {
   optionSeq += 1
-  return { key: `new-${String(optionSeq)}`, text: {}, audioAssetId: null }
+  return { key: `new-${String(optionSeq)}`, text: {}, audioAssetId: null, audioStart: '', audioEnd: '' }
 }
 
 export function newEntry(): EntryValues {
@@ -319,7 +350,7 @@ export function questionValues(q: Question | undefined): QuestionFormValues {
     timeLimit: String(q.time_limit_sec),
     points: String(q.points),
     answerMode: q.answer_mode ?? '',
-    options: options.map((o) => ({ key: o.id, id: o.id, text: { ...o.text }, audioAssetId: o.audio_asset_id })),
+    options: options.map((o) => ({ key: o.id, id: o.id, text: { ...o.text }, audioAssetId: o.audio_asset_id, audioStart: formatSeconds(o.audio_start_sec), audioEnd: formatSeconds(o.audio_end_sec) })),
     correctKeys: options.filter((o) => o.is_correct).map((o) => o.id),
     correctValue: q.correct_value !== undefined ? String(q.correct_value) : '',
     entries: (q.entries ?? []).map((e) => ({ key: e.id, text: { ...e.text }, imageAssetId: e.image_asset_id })),
@@ -359,6 +390,7 @@ export function validateQuestion(v: QuestionFormValues, locales: readonly Locale
       if (v.correctKeys.length !== 1) errors.correct = 'correct_required'
     } else for (const o of v.options) textErrors(errors, `option.${o.key}`, o.text, locales, def, MAX_OPTION, true)
     if (!v.options.some((o) => v.correctKeys.includes(o.key))) errors.correct = 'correct_required'
+    for (const o of v.options) if (o.audioAssetId !== null && badRange(o.audioStart, o.audioEnd)) errors[`option_audio.${o.key}`] = 'video_range'
   }
   timeErrors(errors, v.timeLimit, TIME_MAX)
   const pts = toInt(v.points)
@@ -406,11 +438,13 @@ export const MAX_SLIDE_TITLE = 120
 export interface SlideFormValues extends VideoValues {
   title: Record<string, string>
   imageAssetId: string | null
+  /** null: quiz'in teması. */
+  themeId: string | null
 }
 
 export function slideValues(s: QuizSlide | undefined): SlideFormValues {
-  if (s === undefined) return { title: {}, imageAssetId: null, videoUrl: '', videoStart: '', videoEnd: '', videoAutoplay: false }
-  return { title: { ...s.title }, imageAssetId: s.image_asset_id, ...videoValues(s) }
+  if (s === undefined) return { title: {}, imageAssetId: null, themeId: null, videoUrl: '', videoStart: '', videoEnd: '', videoAutoplay: false }
+  return { title: { ...s.title }, imageAssetId: s.image_asset_id, themeId: s.theme_id, ...videoValues(s) }
 }
 
 /** Başlık isteğe bağlı; başlık, görsel ya da videodan biri gerekir (sunucu: slide_empty). */
@@ -423,7 +457,7 @@ export function validateSlide(v: SlideFormValues, locales: readonly Locale[], de
 }
 
 export function slidePayload(v: SlideFormValues, locales: readonly Locale[], afterQuestionId: string | null): SlideInput {
-  return { after_question_id: afterQuestionId, title: pick(v.title, locales), image_asset_id: v.imageAssetId, ...videoPayload(v) }
+  return { after_question_id: afterQuestionId, title: pick(v.title, locales), image_asset_id: v.imageAssetId, theme_id: v.themeId, ...videoPayload(v) }
 }
 
 /**
@@ -469,6 +503,8 @@ export function questionPayload(v: QuestionFormValues, locales: readonly Locale[
         text: pick(o.text, locales),
         is_correct: v.correctKeys.includes(o.key),
         audio_asset_id: o.audioAssetId,
+        audio_start_sec: o.audioAssetId === null ? null : secondsOrNull(o.audioStart),
+        audio_end_sec: o.audioAssetId === null ? null : secondsOrNull(o.audioEnd),
       }
       if (o.id !== undefined) opt.id = o.id
       return opt
@@ -580,7 +616,7 @@ export function withType(v: QuestionFormValues, type: QuestionType): QuestionFor
     return { ...v, type, options, correctKeys: options.slice(0, 1).map((o) => o.key) }
   }
   if (type !== 'true_false') return { ...v, type }
-  const options = [0, 1].map((i) => ({ ...(v.options[i] ?? newOption()), text: { ...TRUE_FALSE_LABELS[i] }, audioAssetId: v.options[i]?.audioAssetId ?? null }))
+  const options = [0, 1].map((i) => ({ ...(v.options[i] ?? newOption()), text: { ...TRUE_FALSE_LABELS[i] } }))
   const first = options.find((o) => v.correctKeys.includes(o.key)) ?? options[0]
   return { ...v, type, options, correctKeys: first !== undefined ? [first.key] : [] }
 }

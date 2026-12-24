@@ -10,7 +10,7 @@ import { errorCls } from './ui'
 import { plainSorlaTheme, useThemeId } from './useThemeId'
 
 interface Props {
-  /** Sorunun etkin teması (kendi teması ya da quiz'inki); null = yerleşik Sorla. */
+  /** Sorunun ya da slaydın etkin teması (kendi teması ya da quiz'inki); null = yerleşik Sorla. */
   themeId: string | null
   /** Küçük resimlerde görünen soru metni ve şıklar. */
   text: string
