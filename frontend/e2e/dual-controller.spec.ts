@@ -80,8 +80,9 @@ test('bilgisayar + telefon: çakışan eylem, tek kullanımlık biletler, cihaz 
     // Bilgisayar telefonu çıkarır; telefon yetkisini kaybeder.
     await desktop.keyboard.press('m')
     await desktop.getByRole('button', { name: 'Other controllers: 1' }).click()
-    const dialog = desktop.getByRole('dialog')
-    await dialog.getByRole('button', { name: 'Remove' }).first().click()
+    // Kumandalar ve ekranlar ayrı yüklenir; yalnız kumandalar bölümünden çıkarılır.
+    const dialog = desktop.getByRole('dialog').getByRole('region', { name: 'Controllers' })
+    await dialog.getByRole('button', { name: 'Remove' }).click()
     await dialog.getByRole('button', { name: 'Yes, remove' }).click()
     await expect(phone.getByRole('heading', { name: 'This device has no control access' })).toBeVisible()
     await expect(desktop.getByRole('heading', { name: 'Question on screen' })).toBeVisible()
