@@ -127,6 +127,15 @@ func (r *Repo) FindGameTeamBySource(gameID, competitionTeamID uuid.UUID) (*model
 	return &t, nil
 }
 
+// FindGameTeamByNameKey açık giriş oyunundaki grubu karşılaştırma anahtarıyla bulur.
+func (r *Repo) FindGameTeamByNameKey(gameID uuid.UUID, key string) (*models.GameTeam, error) {
+	var t models.GameTeam
+	if err := r.db.Where("game_id = ? AND name_key = ?", gameID, key).Take(&t).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &t, nil
+}
+
 // LockTeam grup satırını FOR UPDATE ile kilitler (cihaz sınırı serileştirmesi).
 func (r *Repo) LockTeam(id uuid.UUID) (*models.GameTeam, error) {
 	var t models.GameTeam

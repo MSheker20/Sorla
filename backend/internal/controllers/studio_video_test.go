@@ -59,4 +59,20 @@ func TestQuestionAudioPlaybackHTTP(t *testing.T) {
 	upd := s.ok(http.MethodPut, "/questions/"+q["id"].(string), body(obj{"audio_start_sec": 10}), http.StatusOK)
 	assert.Nil(t, upd["audio_start_sec"])
 	assert.Equal(t, false, upd["audio_manual"])
+
+	// Şık sesinin aralığı aynı kurallarla: saklanır, ses yoksa düşer, geçersizse reddedilir; çoğaltınca taşınır.
+	opts := func(first obj) obj {
+		b := qBody("Sesli şık", 0, 2)
+		for k, v := range first {
+			b["options"].([]obj)[0][k] = v
+		}
+		return b
+	}
+	optionOf := func(q obj) obj { return q["options"].([]any)[0].(obj) }
+	q = s.ok(http.MethodPost, path, opts(obj{"audio_asset_id": audio, "audio_start_sec": 3, "audio_end_sec": 8}), http.StatusCreated)
+	assert.EqualValues(t, 3, optionOf(q)["audio_start_sec"])
+	assert.EqualValues(t, 8, optionOf(q)["audio_end_sec"])
+	s.fail(http.MethodPost, path, opts(obj{"audio_asset_id": audio, "audio_start_sec": 8, "audio_end_sec": 3}), http.StatusBadRequest, "validation_failed")
+	q = s.ok(http.MethodPost, path, opts(obj{"audio_start_sec": 3}), http.StatusCreated)
+	assert.Nil(t, optionOf(q)["audio_start_sec"])
 }

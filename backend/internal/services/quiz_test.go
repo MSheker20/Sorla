@@ -24,8 +24,8 @@ import (
 
 // revRecorder Revoker çağrılarını kaydeder.
 type revRecorder struct {
-	mu                                       sync.Mutex
-	hosts, devices, displays, teams, content []uuid.UUID
+	mu                                                 sync.Mutex
+	hosts, devices, displays, teams, content, presence []uuid.UUID
 }
 
 func (r *revRecorder) add(dst *[]uuid.UUID, id uuid.UUID) {
@@ -38,6 +38,7 @@ func (r *revRecorder) RevokeDevice(id uuid.UUID)         { r.add(&r.devices, id)
 func (r *revRecorder) RevokeDisplaySession(id uuid.UUID) { r.add(&r.displays, id) }
 func (r *revRecorder) RevokeTeam(id uuid.UUID)           { r.add(&r.teams, id) }
 func (r *revRecorder) ContentChanged(id uuid.UUID)       { r.add(&r.content, id) }
+func (r *revRecorder) PresenceChanged(id uuid.UUID)      { r.add(&r.presence, id) }
 
 func (r *revRecorder) snapshot(dst *[]uuid.UUID) []uuid.UUID {
 	r.mu.Lock()
@@ -907,6 +908,78 @@ func TestJoinClosedAndBulkRemove(t *testing.T) {
 
 	require.NoError(t, se.access.SetJoinClosed(ctx, res.Game.ID, false))
 	join("D")
+}
+
+// Oyun sürerken çıkan grup sıralamadan düşer, eski adına dönemez ama yeni adla girer; oyun bitince çıkış sıralamayı bozmaz.
+func TestLeaveOpenGame(t *testing.T) {
+	se := newStudioEnv(t, 1, 0)
+	ctx := se.ctx
+	res := se.quick()
+	pin := *res.Game.PIN
+	hp := se.hostPrincipal(*res.HostToken)
+	r := testStore.Repo(ctx)
+	sess, err := r.FindOpenSession(res.Game.ID)
+	require.NoError(t, err)
+	act := func(action string) {
+		t.Helper()
+		s, err := r.FindSession(sess.ID)
+		require.NoError(t, err)
+		_, err = se.game.Act(ctx, ActionRequest{SessionID: sess.ID, Action: action, FromVersion: s.Version, RequestID: uuid.New(),
+			Actor: HostActor(hp.SessionID)})
+		require.NoError(t, err, action)
+	}
+	leave := func(j *JoinResult) {
+		t.Helper()
+		p, err := se.access.AuthenticatePlayer(ctx, j.Token)
+		require.NoError(t, err)
+		require.NoError(t, se.access.RevokePlayerDevice(ctx, p))
+		_, err = se.access.AuthenticatePlayer(ctx, j.Token)
+		require.ErrorIs(t, err, ErrUnauthorized)
+	}
+	ranked := func() []uuid.UUID {
+		t.Helper()
+		gr, err := se.studio.GameResults(ctx, res.Game.ID)
+		require.NoError(t, err)
+		var ids []uuid.UUID
+		for _, row := range gr.Stages[0].Ranking {
+			if row.Status != models.StageTeamWithdrawn {
+				ids = append(ids, row.TeamID)
+			}
+		}
+		return ids
+	}
+	a, err := se.access.JoinOpen(ctx, pin, "A", "")
+	require.NoError(t, err)
+	b, err := se.access.JoinOpen(ctx, pin, "B", "")
+	require.NoError(t, err)
+	act(ActionShowQuestion)
+	act(ActionStartTimer)
+	s, err := r.FindSession(sess.ID)
+	require.NoError(t, err)
+	sq, err := r.FindSQ(*s.CurrentSQID)
+	require.NoError(t, err)
+	for _, j := range []*JoinResult{a, b} {
+		_, err = se.game.SubmitPlayerAnswer(ctx, PlayerAnswerRequest{SessionID: sess.ID, TeamID: j.Team.ID, DeviceID: j.DeviceID,
+			SQID: sq.ID, OptionID: *sq.CorrectOptionID, RequestID: uuid.New()})
+		require.NoError(t, err)
+	}
+	act(ActionReveal)
+
+	leave(a)
+	assert.Equal(t, []uuid.UUID{b.Team.ID}, ranked())
+	st, err := r.FindStageTeam(sess.StageID, a.Team.ID)
+	require.NoError(t, err)
+	assert.Equal(t, models.StageTeamWithdrawn, st.Status)
+	assert.Nil(t, st.WithdrawnBy, "host çıkarmadı")
+	_, err = se.access.JoinOpen(ctx, pin, "a", "")
+	require.ErrorIs(t, err, ErrTeamNameTaken)
+	_, err = se.access.JoinOpen(ctx, pin, "A2", "")
+	require.NoError(t, err)
+
+	act(ActionEndStage)
+	act(ActionFinalize)
+	leave(b)
+	assert.Contains(t, ranked(), b.Team.ID)
 }
 
 // TestJoinOpenConcurrentSameName: aynı adla eşzamanlı iki katılımdan yalnızca biri kazanır.

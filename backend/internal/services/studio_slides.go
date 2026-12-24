@@ -30,6 +30,7 @@ type SlideInput struct {
 	VideoStartSec   *int                 `json:"video_start_sec"`
 	VideoEndSec     *int                 `json:"video_end_sec"`
 	VideoAutoplay   bool                 `json:"video_autoplay"`
+	ThemeID         *uuid.UUID           `json:"theme_id"` // null = quiz'in teması
 }
 
 // buildSlideContent başlığı ve medyayı doğrular; başlık, görsel ya da videodan en az biri gerekir.
@@ -48,8 +49,13 @@ func buildSlideContent(r *repository.Repo, quiz *models.Quiz, in SlideInput) (mo
 	if err := checkAssets(r, quiz.OwnerID, assetCheck{in.ImageAssetID, "image"}); err != nil {
 		return models.SlideContent{}, err
 	}
+	if in.ThemeID != nil {
+		if err := themeMustExist(r, quiz.OwnerID, *in.ThemeID); err != nil {
+			return models.SlideContent{}, err
+		}
+	}
 	return models.SlideContent{Title: title, ImageAssetID: in.ImageAssetID, VideoID: vid, VideoStartSec: start,
-		VideoEndSec: end, VideoAutoplay: auto}, nil
+		VideoEndSec: end, VideoAutoplay: auto, ThemeID: in.ThemeID}, nil
 }
 
 // checkAnchor bağlanılan sorunun aynı quiz'de olduğunu doğrular.
@@ -165,7 +171,7 @@ func (s *Studio) UpdateSlide(ctx context.Context, id uuid.UUID, in SlideInput) (
 		now := s.clock.Now()
 		if err := r.UpdateQuizSlide(id, map[string]any{"title": content.Title, "image_asset_id": content.ImageAssetID,
 			"video_id": content.VideoID, "video_start_sec": content.VideoStartSec, "video_end_sec": content.VideoEndSec,
-			"video_autoplay": content.VideoAutoplay, "updated_at": now}); err != nil {
+			"video_autoplay": content.VideoAutoplay, "theme_id": content.ThemeID, "updated_at": now}); err != nil {
 			return fmt.Errorf("update slide: %w", err)
 		}
 		if !sameAnchor(cur.AfterQuestionID, in.AfterQuestionID) || in.Position != nil {

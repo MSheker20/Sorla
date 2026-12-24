@@ -107,26 +107,27 @@ func (s *studioController) deleteCompetition(c *gin.Context) {
 }
 
 type competitionDTO struct {
-	TiebreakQuizID *uuid.UUID           `json:"tiebreak_quiz_id"`
-	ID             uuid.UUID            `json:"id"`
-	Title          models.LocalizedText `json:"title"`
-	Description    models.LocalizedText `json:"description"`
-	ContentLocales []string             `json:"content_locales"`
-	DefaultLocale  string               `json:"default_locale"`
-	AnswerMode     string               `json:"answer_mode"`
-	PlayersEnabled bool                 `json:"players_enabled"`
-	ThemeID        *uuid.UUID           `json:"theme_id"`
-	CoverAssetID   *uuid.UUID           `json:"cover_asset_id"`
-	StageCount     int                  `json:"stage_count"`
-	OpenGameID     *uuid.UUID           `json:"open_game_id"`
-	LastPlayedAt   *time.Time           `json:"last_played_at"`
-	CreatedAt      time.Time            `json:"created_at"`
-	UpdatedAt      time.Time            `json:"updated_at"`
+	TiebreakQuizID   *uuid.UUID           `json:"tiebreak_quiz_id"`
+	ID               uuid.UUID            `json:"id"`
+	Title            models.LocalizedText `json:"title"`
+	Description      models.LocalizedText `json:"description"`
+	ContentLocales   []string             `json:"content_locales"`
+	DefaultLocale    string               `json:"default_locale"`
+	AnswerMode       string               `json:"answer_mode"`
+	PlayersEnabled   bool                 `json:"players_enabled"`
+	OptionsWithTimer bool                 `json:"options_with_timer"`
+	ThemeID          *uuid.UUID           `json:"theme_id"`
+	CoverAssetID     *uuid.UUID           `json:"cover_asset_id"`
+	StageCount       int                  `json:"stage_count"`
+	OpenGameID       *uuid.UUID           `json:"open_game_id"`
+	LastPlayedAt     *time.Time           `json:"last_played_at"`
+	CreatedAt        time.Time            `json:"created_at"`
+	UpdatedAt        time.Time            `json:"updated_at"`
 }
 
 func toCompetitionDTO(q repository.CompetitionRow) competitionDTO {
 	return competitionDTO{ID: q.ID, Title: q.Title, Description: q.Description, ContentLocales: []string(q.ContentLocales),
-		DefaultLocale: q.DefaultLocale, AnswerMode: q.AnswerMode, PlayersEnabled: q.PlayersEnabled,
+		DefaultLocale: q.DefaultLocale, AnswerMode: q.AnswerMode, PlayersEnabled: q.PlayersEnabled, OptionsWithTimer: q.OptionsWithTimer,
 		TiebreakQuizID: q.TiebreakQuizID, ThemeID: q.ThemeID, CoverAssetID: q.CoverAssetID, StageCount: q.StageCount,
 		OpenGameID: q.OpenGameID, LastPlayedAt: utcPtr(q.LastPlayedAt),
 		CreatedAt: q.CreatedAt.UTC(), UpdatedAt: q.UpdatedAt.UTC()}

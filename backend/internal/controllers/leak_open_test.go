@@ -97,7 +97,21 @@ func TestLeakEntryBodies(t *testing.T) {
 	late := rw.call(http.MethodPost, "/play/join", "", obj{"pin": pin, "team_name": "Geç Kalanlar"})
 	scan("play/join", late, http.StatusCreated)
 	scan("play/answers", rw.answer(cl.players[0], g.sqID(st), rw.correctID(0), uuid.NewString()), http.StatusCreated)
-	scan("play/session", rw.call(http.MethodDelete, "/play/session", decode(t, late)["data"].(obj)["player_token"].(string), nil), http.StatusOK)
+	lateToken := decode(t, late)["data"].(obj)["player_token"].(string)
+	scan("play/ping", rw.call(http.MethodPost, "/play/ping", lateToken, nil), http.StatusOK)
+
+	// Başka telefondan dönüş: istek → host onayı → yeni belirteç; eskisi düşer.
+	req := rw.call(http.MethodPost, "/play/rejoin", "", obj{"pin": pin, "team_name": "GEÇ kalanlar"})
+	scan("play/rejoin", req, http.StatusCreated)
+	rt := obj{"rejoin_token": decode(t, req)["data"].(obj)["rejoin_token"]}
+	scan("play/rejoin/claim bekliyor", rw.call(http.MethodPost, "/play/rejoin/claim", "", rt), http.StatusOK)
+	pending := data(t, rw.call(http.MethodGet, "/host/game/state", cl.host, nil), http.StatusOK)["rejoins"].([]any)
+	require.Len(t, pending, 1)
+	data(t, rw.call(http.MethodPost, "/host/game/rejoins/"+pending[0].(obj)["id"].(string), cl.host, obj{"approve": true}), http.StatusOK)
+	back := rw.call(http.MethodPost, "/play/rejoin/claim", "", rt)
+	scan("play/rejoin/claim", back, http.StatusCreated)
+	errCode(t, rw.call(http.MethodGet, "/play/state", lateToken, nil), http.StatusUnauthorized, "unauthorized")
+	scan("play/session", rw.call(http.MethodDelete, "/play/session", decode(t, back)["data"].(obj)["player_token"].(string), nil), http.StatusOK)
 
 	tk := data(t, rw.call(http.MethodPost, "/host/display-tickets", cl.host, nil), http.StatusCreated)["ticket"].(string)
 	claim := rw.call(http.MethodPost, "/display/claim", "", obj{"ticket": tk})

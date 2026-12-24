@@ -374,6 +374,26 @@ func (h *Hub) broadcastLocked(c *channel, ev Event, skip *Subscriber) {
 	}
 }
 
+// PublishStaff oyunun yalnız host ve display akışlarına `changed` gönderir.
+func (h *Hub) PublishStaff(comp uuid.UUID) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	c := h.channels[comp]
+	if h.closed || c == nil {
+		return
+	}
+	for s := range c.subs {
+		if s.role == RolePlayer {
+			continue
+		}
+		select {
+		case s.ch <- Event{Kind: KindChanged, V: c.lastV}:
+		default:
+			h.dropLocked(s)
+		}
+	}
+}
+
 // Publish yarışma kanalına `changed` gönderir. immediate=false ise olay birleştirme penceresine
 // girer ve pencere sonunda son v ile tek olay gider; true ise bekleyen pencere iptal edilip anında gider.
 func (h *Hub) Publish(comp uuid.UUID, v int64, immediate bool) {

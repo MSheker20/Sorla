@@ -19,32 +19,34 @@ import (
 
 // Host eylem adları (PC §4.3).
 const (
-	ActionShowQuestion      = "show_question"
-	ActionShowSlide         = "show_slide"
-	ActionStartTimer        = "start_timer"
-	ActionPause             = "pause"
-	ActionResume            = "resume"
-	ActionAddTime           = "add_time"
-	ActionClose             = "close"
-	ActionReopen            = "reopen"
-	ActionReveal            = "reveal"
-	ActionShowScoreboard    = "show_scoreboard"
-	ActionSkip              = "skip"
-	ActionVoidQuestion      = "void_question"
-	ActionRekey             = "rekey"
-	ActionSetLocale         = "set_locale"
-	ActionSetPlayersEnabled = "set_players_enabled"
-	ActionSetVideoPlaying   = "set_video_playing"
-	ActionSetAudioPlaying   = "set_audio_playing"
-	ActionSetZoom           = "set_zoom"
-	ActionSetFinalView      = "set_final_view"
-	ActionEndStage          = "end_stage"
-	ActionReopenStage       = "reopen_stage"
-	ActionFinalize          = "finalize"
-	ActionAbort             = "abort"
-	ActionStartTiebreak     = "start_tiebreak"
-	ActionNextMatch         = "next_match"
-	ActionResolveTie        = "resolve_tie"
+	ActionShowQuestion        = "show_question"
+	ActionShowSlide           = "show_slide"
+	ActionStartTimer          = "start_timer"
+	ActionPause               = "pause"
+	ActionResume              = "resume"
+	ActionAddTime             = "add_time"
+	ActionClose               = "close"
+	ActionReopen              = "reopen"
+	ActionReveal              = "reveal"
+	ActionShowScoreboard      = "show_scoreboard"
+	ActionSkip                = "skip"
+	ActionVoidQuestion        = "void_question"
+	ActionRekey               = "rekey"
+	ActionSetLocale           = "set_locale"
+	ActionSetPlayersEnabled   = "set_players_enabled"
+	ActionSetOptionsWithTimer = "set_options_with_timer"
+	ActionSetVideoPlaying     = "set_video_playing"
+	ActionSetAudioPlaying     = "set_audio_playing"
+	ActionSetZoom             = "set_zoom"
+	ActionSetFinalView        = "set_final_view"
+	ActionEndStage            = "end_stage"
+	ActionReopenStage         = "reopen_stage"
+	ActionFinalize            = "finalize"
+	ActionAbort               = "abort"
+	ActionFinishGame          = "finish_game"
+	ActionStartTiebreak       = "start_tiebreak"
+	ActionNextMatch           = "next_match"
+	ActionResolveTie          = "resolve_tie"
 )
 
 const (
@@ -70,13 +72,16 @@ type ActionRequest struct {
 	CorrectOptionID *uuid.UUID // rekey
 	Reason          string     // void_question, rekey
 	Locale          string     // set_locale
-	Enabled         *bool      // set_players_enabled
+	Enabled         *bool      // set_players_enabled, set_options_with_timer
 	Playing         *bool      // set_video_playing, set_audio_playing
+	Track           *int16     // set_audio_playing: nil hepsi sırayla, 0 soru, 1-6 şık (konum + 1)
 	Zoom            string     // set_zoom: none | text | media
 	View            string     // set_final_view: podium | hardest | fastest | streak
 	Mode            string     // resolve_tie: coin | host | revote
 	EntryID         *uuid.UUID // resolve_tie host: kazanan giriş
 	Confirm         string     // abort: "ABORT"
+	Results         bool       // finish_game: sonuçlar gösterilsin mi
+	Discard         bool       // skip: soru yeniden önerilmesin
 	// TieResolution finalize'da elle eşitlik kararıdır (ilerleyen grup kimlikleri); nil = verilmedi.
 	TieResolution []uuid.UUID
 }
@@ -104,30 +109,32 @@ var nonTerminal = []string{models.StatusLobby, models.StatusQuestionShown, model
 
 // actionSpecs PC §4.3 geçiş tablosudur.
 var actionSpecs = map[string]actionSpec{
-	ActionShowQuestion:      {from: []string{models.StatusLobby, models.StatusRevealed, models.StatusScoreboard, models.StatusSlideShown}, target: models.StatusQuestionShown, run: runShowQuestion},
-	ActionShowSlide:         {from: []string{models.StatusLobby, models.StatusRevealed, models.StatusScoreboard, models.StatusSlideShown}, target: models.StatusSlideShown, run: runShowSlide},
-	ActionStartTimer:        {from: []string{models.StatusQuestionShown}, target: models.StatusAnswering, run: runStartTimer},
-	ActionPause:             {from: []string{models.StatusAnswering}, target: models.StatusPaused, run: runPause},
-	ActionResume:            {from: []string{models.StatusPaused}, target: models.StatusAnswering, run: runResume},
-	ActionAddTime:           {from: []string{models.StatusAnswering, models.StatusPaused}, run: runAddTime},
-	ActionClose:             {from: []string{models.StatusAnswering, models.StatusPaused}, target: models.StatusLocked, run: runClose},
-	ActionReopen:            {from: []string{models.StatusLocked}, target: models.StatusAnswering, run: runReopen},
-	ActionReveal:            {from: []string{models.StatusAnswering, models.StatusPaused, models.StatusLocked}, target: models.StatusRevealed, run: runReveal},
-	ActionShowScoreboard:    {from: []string{models.StatusRevealed}, target: models.StatusScoreboard, run: runShowScoreboard},
-	ActionSkip:              {from: []string{models.StatusQuestionShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, target: models.StatusScoreboard, run: runSkip},
-	ActionVoidQuestion:      {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runVoidQuestion},
-	ActionRekey:             {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runRekey},
-	ActionSetLocale:         {from: []string{models.StatusLobby, models.StatusQuestionShown, models.StatusSlideShown, models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runSetLocale},
-	ActionSetPlayersEnabled: {from: []string{models.StatusLobby, models.StatusSlideShown, models.StatusRevealed, models.StatusScoreboard}, run: runSetPlayersEnabled},
-	ActionSetVideoPlaying:   {from: []string{models.StatusQuestionShown, models.StatusSlideShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetVideoPlaying},
-	ActionSetAudioPlaying:   {from: []string{models.StatusQuestionShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetAudioPlaying},
-	ActionSetZoom:           {from: []string{models.StatusQuestionShown, models.StatusSlideShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetZoom},
-	ActionSetFinalView:      {from: []string{models.StatusFinished}, run: runSetFinalView},
-	ActionEndStage:          {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusSlideShown}, target: models.StatusStageResults, run: runEndStage},
-	ActionReopenStage:       {from: []string{models.StatusStageResults}, target: models.StatusScoreboard, run: runReopenStage},
-	ActionFinalize:          {from: []string{models.StatusStageResults}, target: models.StatusFinished, run: runFinalize, lockParents: true},
-	ActionAbort:             {from: nonTerminal, target: models.StatusAborted, run: runAbort, lockParents: true},
-	ActionStartTiebreak:     {from: []string{models.StatusStageResults}, target: models.StatusQuestionShown, run: runStartTiebreak},
+	ActionShowQuestion:        {from: []string{models.StatusLobby, models.StatusRevealed, models.StatusScoreboard, models.StatusSlideShown}, target: models.StatusQuestionShown, run: runShowQuestion},
+	ActionShowSlide:           {from: []string{models.StatusLobby, models.StatusRevealed, models.StatusScoreboard, models.StatusSlideShown}, target: models.StatusSlideShown, run: runShowSlide},
+	ActionStartTimer:          {from: []string{models.StatusQuestionShown}, target: models.StatusAnswering, run: runStartTimer},
+	ActionPause:               {from: []string{models.StatusAnswering}, target: models.StatusPaused, run: runPause},
+	ActionResume:              {from: []string{models.StatusPaused}, target: models.StatusAnswering, run: runResume},
+	ActionAddTime:             {from: []string{models.StatusAnswering, models.StatusPaused}, run: runAddTime},
+	ActionClose:               {from: []string{models.StatusAnswering, models.StatusPaused}, target: models.StatusLocked, run: runClose},
+	ActionReopen:              {from: []string{models.StatusLocked}, target: models.StatusAnswering, run: runReopen},
+	ActionReveal:              {from: []string{models.StatusAnswering, models.StatusPaused, models.StatusLocked}, target: models.StatusRevealed, run: runReveal},
+	ActionShowScoreboard:      {from: []string{models.StatusRevealed}, target: models.StatusScoreboard, run: runShowScoreboard},
+	ActionSkip:                {from: []string{models.StatusQuestionShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, target: models.StatusScoreboard, run: runSkip},
+	ActionVoidQuestion:        {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runVoidQuestion},
+	ActionRekey:               {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runRekey},
+	ActionSetLocale:           {from: []string{models.StatusLobby, models.StatusQuestionShown, models.StatusSlideShown, models.StatusRevealed, models.StatusScoreboard, models.StatusStageResults}, run: runSetLocale},
+	ActionSetPlayersEnabled:   {from: []string{models.StatusLobby, models.StatusSlideShown, models.StatusRevealed, models.StatusScoreboard}, run: runSetPlayersEnabled},
+	ActionSetOptionsWithTimer: {from: nonTerminal, run: runSetOptionsWithTimer},
+	ActionSetVideoPlaying:     {from: []string{models.StatusQuestionShown, models.StatusSlideShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetVideoPlaying},
+	ActionSetAudioPlaying:     {from: []string{models.StatusQuestionShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetAudioPlaying},
+	ActionSetZoom:             {from: []string{models.StatusQuestionShown, models.StatusSlideShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetZoom},
+	ActionSetFinalView:        {from: []string{models.StatusFinished}, run: runSetFinalView},
+	ActionEndStage:            {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusSlideShown}, target: models.StatusStageResults, run: runEndStage},
+	ActionReopenStage:         {from: []string{models.StatusStageResults}, target: models.StatusScoreboard, run: runReopenStage},
+	ActionFinalize:            {from: []string{models.StatusStageResults}, target: models.StatusFinished, run: runFinalize, lockParents: true},
+	ActionAbort:               {from: nonTerminal, target: models.StatusAborted, run: runAbort, lockParents: true},
+	ActionFinishGame:          {from: nonTerminal, run: runFinishGame, lockParents: true},
+	ActionStartTiebreak:       {from: []string{models.StatusStageResults}, target: models.StatusQuestionShown, run: runStartTiebreak},
 	// "O mu bu mu" (PC §4.3). resolve_tie hedefsizdir: sürüm eşleşmesi zorunlu olsun diye.
 	ActionNextMatch:  {from: []string{models.StatusRevealed}, target: models.StatusQuestionShown, run: runNextMatch},
 	ActionResolveTie: {from: []string{models.StatusRevealed}, run: runResolveTie},
@@ -154,7 +161,7 @@ func contains(list []string, s string) bool {
 // errScoreReplay aynı reveal'ın puan olayları zaten yazılmışsa döner (PC §6.3 adım 4).
 var errScoreReplay = errors.New("score events already written")
 
-// Act bir host (ya da admin: yalnızca abort, S01) eylemini uygular. Sıra (PC §4.4):
+// Act bir host (ya da admin ve sistem: yalnızca oturumu kapatma, S01) eylemini uygular. Sıra (PC §4.4):
 // tembel kontrol → [lockParents: yarışma, etap FOR NO KEY UPDATE] → oturum FOR UPDATE →
 // request_id tekrarı → from_version → kaynak durum → eylem.
 func (g *Game) Act(ctx context.Context, req ActionRequest) (*ActionResult, error) {
@@ -168,8 +175,12 @@ func (g *Game) Act(ctx context.Context, req ActionRequest) (*ActionResult, error
 	switch req.Actor.Type {
 	case models.ActorHost:
 	case models.ActorAdmin:
-		// AÇIK SORU: S01 — admin JWT ile yalnızca abort.
-		if req.Action != ActionAbort {
+		// AÇIK SORU: S01 — admin JWT ile yalnızca oturumu kapatan eylemler.
+		if req.Action != ActionAbort && req.Action != ActionFinishGame {
+			return nil, ErrForbidden
+		}
+	case models.ActorSystem:
+		if req.Action != ActionFinishGame { // 12 saat işlemsiz oyun (PC §4.10)
 			return nil, ErrForbidden
 		}
 	default:
@@ -407,7 +418,7 @@ func showGameQuestion(t *txn, action string, q *models.GameQuestion, stage *mode
 	}
 	t.s.AnswersOpenAt, t.s.DeadlineAt, t.s.PausedRemainingMS = nil, nil, nil
 	t.s.VideoPlaying = q.VideoID != nil && q.VideoAutoplay
-	t.s.AudioPlaying = !q.AudioManual && hasAudio(q, opts)
+	t.s.AudioPlaying, t.s.AudioTrack = !q.AudioManual && hasAudio(q, opts), nil
 	t.s.Zoom = models.ZoomNone
 	return t.record(action, models.StatusQuestionShown, map[string]any{"question_id": q.ID}, true)
 }
@@ -769,6 +780,9 @@ func runSkip(t *txn) error {
 		return err
 	}
 	sq.Status = models.SQSkipped
+	if t.req.Discard {
+		sq.Status = models.SQVoided
+	}
 	if sq.ClosedAt == nil && sq.FirstOpenedAt != nil {
 		now := t.now
 		sq.ClosedAt = &now
@@ -785,9 +799,9 @@ func runSkip(t *txn) error {
 		if t.results, err = computeResults(t.r, t.s, stage); err != nil {
 			return err
 		}
-		return t.record(ActionSkip, models.StatusStageResults, map[string]any{"sq_id": sq.ID}, true)
+		return t.record(ActionSkip, models.StatusStageResults, map[string]any{"sq_id": sq.ID, "discard": t.req.Discard}, true)
 	}
-	return t.record(ActionSkip, models.StatusScoreboard, map[string]any{"sq_id": sq.ID}, true)
+	return t.record(ActionSkip, models.StatusScoreboard, map[string]any{"sq_id": sq.ID, "discard": t.req.Discard}, true)
 }
 
 // revealedSQ parametredeki sq_id'nin bu oturumda revealed bir soru olduğunu doğrular.
@@ -885,6 +899,18 @@ func runSetLocale(t *txn) error {
 	return t.record(ActionSetLocale, t.s.Status, map[string]any{"locale": t.req.Locale}, true)
 }
 
+// runSetOptionsWithTimer şıkların display'e süreyle birlikte gelmesini açar/kapatır; soru ekrandaysa hemen uygulanır.
+func runSetOptionsWithTimer(t *txn) error {
+	if t.req.Enabled == nil {
+		return ErrValidation
+	}
+	t.s.OptionsWithTimer = *t.req.Enabled
+	if t.s.OptionsWithTimer && t.s.Status == models.StatusQuestionShown && t.s.AudioTrack != nil && *t.s.AudioTrack > 0 {
+		t.s.AudioPlaying, t.s.AudioTrack = false, nil // gizlenen şıkkın sesi süre başlayınca kendiliğinden çalmasın
+	}
+	return t.record(ActionSetOptionsWithTimer, t.s.Status, map[string]any{"enabled": *t.req.Enabled}, true)
+}
+
 func runSetPlayersEnabled(t *txn) error {
 	if t.req.Enabled == nil {
 		return ErrValidation
@@ -897,30 +923,28 @@ func runEndStage(t *txn) error {
 	if err := blockMidVersus(t); err != nil {
 		return err
 	}
-	sqs, err := t.r.ListSQs(t.s.ID)
-	if err != nil {
-		return err
-	}
-	scored := false
-	for _, sq := range sqs {
-		if sq.Status == models.SQRevealed {
-			scored = true
-			break
-		}
-	}
-	if !scored {
-		return ErrNoScoredQuestions
-	}
-	stage, err := t.r.FindStage(t.s.StageID)
-	if err != nil {
-		return err
-	}
-	res, err := computeResults(t.r, t.s, stage)
+	res, err := scoredResults(t)
 	if err != nil {
 		return err
 	}
 	t.results = res
 	return t.record(ActionEndStage, models.StatusStageResults, nil, true)
+}
+
+// scoredResults etabın o anki sıralamasıdır; hiç soru açılmadıysa sonuç yoktur (E43).
+func scoredResults(t *txn) (*StageResults, error) {
+	sqs, err := t.r.ListSQs(t.s.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.ContainsFunc(sqs, func(sq models.SessionQuestion) bool { return sq.Status == models.SQRevealed }) {
+		return nil, ErrNoScoredQuestions
+	}
+	stage, err := t.r.FindStage(t.s.StageID)
+	if err != nil {
+		return nil, err
+	}
+	return computeResults(t.r, t.s, stage)
 }
 
 func runReopenStage(t *txn) error {
@@ -1051,7 +1075,7 @@ func runSetVideoPlaying(t *txn) error {
 	return t.record(ActionSetVideoPlaying, t.s.Status, map[string]any{"playing": *t.req.Playing}, true)
 }
 
-// runSetAudioPlaying geçerli sorunun sesini (soru, sonra şıklar) display'de çalar/durdurur; ses yoksa no_audio.
+// runSetAudioPlaying geçerli sorunun seçilen sesini display'de çalar/durdurur; o ses yoksa ya da şık henüz gizliyse no_audio.
 func runSetAudioPlaying(t *txn) error {
 	if t.req.Playing == nil {
 		return ErrValidation
@@ -1068,11 +1092,18 @@ func runSetAudioPlaying(t *txn) error {
 	if err != nil {
 		return err
 	}
-	if !hasAudio(q, opts) {
+	if !*t.req.Playing {
+		if !hasAudio(q, opts) {
+			return ErrNoAudio
+		}
+		t.s.AudioPlaying = false // AudioTrack kalır: aynı ses kaldığı yerden sürebilir
+		return t.record(ActionSetAudioPlaying, t.s.Status, map[string]any{"playing": false}, true)
+	}
+	if !trackHasAudio(q, opts, t.req.Track, optionsHidden(q, t.s)) {
 		return ErrNoAudio
 	}
-	t.s.AudioPlaying = *t.req.Playing
-	return t.record(ActionSetAudioPlaying, t.s.Status, map[string]any{"playing": *t.req.Playing}, true)
+	t.s.AudioPlaying, t.s.AudioTrack = true, t.req.Track
+	return t.record(ActionSetAudioPlaying, t.s.Status, map[string]any{"playing": true, "track": t.req.Track}, true)
 }
 
 // runSetZoom display'de geçerli sorunun metnini ya da medyasını büyütür; medyasız soruda media no_media.

@@ -28,6 +28,7 @@ type TeamInfo struct {
 	LogoAssetID      *uuid.UUID
 	Status           string
 	ConnectedDevices int
+	Offline          bool // telefonundan bir süredir haber yok (yalnız host ve display doldurur)
 }
 
 // ThemeInfo tema renkleri, yazı tipi ve varlık kimlikleridir (kind → medya kimliği).

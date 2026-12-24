@@ -45,6 +45,8 @@ func registerHost(api *gin.RouterGroup, reg *registrar, d Deps, st *stateBuilder
 	reg.add(auth, http.MethodPost, "/game/sessions", AuthHost, act, h.createSession)
 
 	reg.add(auth, http.MethodPut, "/game/join", AuthHost, act, h.setJoin)
+	reg.add(auth, http.MethodPost, "/game/rejoins/:id", AuthHost, act, h.decideRejoin)
+	reg.add(auth, http.MethodPost, "/game/finish", AuthHost, act, h.finishGame)
 	reg.add(auth, http.MethodPost, "/game/teams", AuthHost, act, h.addTeam)
 	reg.add(auth, http.MethodPost, "/game/teams/remove", AuthHost, act, h.removeTeams)
 	reg.add(auth, http.MethodDelete, "/game/teams/:teamId", AuthHost, act, h.removeTeam)
@@ -370,11 +372,13 @@ type actionBody struct {
 	Locale          string     `json:"locale"`
 	Enabled         *bool      `json:"enabled"`
 	Playing         *bool      `json:"playing"`
+	Track           *int16     `json:"track"`
 	Zoom            string     `json:"zoom"`
 	View            string     `json:"view"`
 	Mode            string     `json:"mode"`
 	EntryID         *uuid.UUID `json:"entry_id"`
 	Confirm         string     `json:"confirm"`
+	Discard         bool       `json:"discard"`
 	TieResolution   *tieBody   `json:"tie_resolution"`
 }
 
@@ -423,7 +427,7 @@ func (h *hostController) action(c *gin.Context) {
 	res, err := h.d.Game.Act(c.Request.Context(), services.ActionRequest{SessionID: sid, Action: name,
 		FromVersion: *body.FromVersion, RequestID: rid, Actor: services.HostActor(middleware.HostFrom(c).SessionID),
 		QuestionID: body.QuestionID, SlideID: body.SlideID, Seconds: body.Seconds, SQID: body.SQID, CorrectOptionID: body.CorrectOptionID,
-		Reason: body.Reason, Locale: body.Locale, Enabled: body.Enabled, Playing: body.Playing, Zoom: body.Zoom, View: body.View, Mode: body.Mode, EntryID: body.EntryID, Confirm: body.Confirm, TieResolution: body.tieIDs()})
+		Reason: body.Reason, Locale: body.Locale, Enabled: body.Enabled, Playing: body.Playing, Track: body.Track, Zoom: body.Zoom, View: body.View, Mode: body.Mode, EntryID: body.EntryID, Confirm: body.Confirm, Discard: body.Discard, TieResolution: body.tieIDs()})
 	if err != nil {
 		Fail(c, err)
 		return
@@ -724,6 +728,49 @@ func (h *hostController) setJoin(c *gin.Context) {
 		return
 	}
 	Respond(c, http.StatusOK, gin.H{"closed": *body.Closed})
+}
+
+// finishGame POST /host/game/finish {results}: oyunu bitirir; results doğruysa ekranda son sıralama kalır.
+func (h *hostController) finishGame(c *gin.Context) {
+	var body struct {
+		Results *bool `json:"results"`
+	}
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	if body.Results == nil {
+		invalid(c)
+		return
+	}
+	p := middleware.HostFrom(c)
+	if err := h.d.Studio.EndGame(c.Request.Context(), p.GameID, services.HostActor(p.SessionID), *body.Results); err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{})
+}
+
+// decideRejoin POST /host/game/rejoins/:id {approve}: başka telefondan dönüş isteğini onaylar ya da reddeder.
+func (h *hostController) decideRejoin(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	var body struct {
+		Approve *bool `json:"approve"`
+	}
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	if body.Approve == nil {
+		invalid(c)
+		return
+	}
+	if err := h.d.Access.DecideRejoin(middleware.HostFrom(c).GameID, id, *body.Approve); err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{"approved": *body.Approve})
 }
 
 type deviceDTO struct {

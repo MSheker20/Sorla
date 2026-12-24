@@ -88,6 +88,8 @@ type ScoreRow struct {
 type PlayGame struct {
 	Title    Text   `json:"title"`
 	JoinMode string `json:"join_mode"`
+	// JoinClosed host yeni katılımı kapattı: çıkan grup yeniden giremez.
+	JoinClosed bool `json:"join_closed,omitempty"`
 }
 
 // PlayState GET /play/state yanıtı (PC §8.10, §5.1 Play sütunları).
@@ -156,7 +158,7 @@ func NewPlayState(in PlayInput) *PlayState {
 		Theme: buildTheme(in.Dir, in.Media, false)}
 	st.Team = PlayTeam{ID: in.Self.ID, Number: in.Self.Number, Name: ResolveText(in.Self.Name, locale, in.Dir.DefaultLocale),
 		Color: in.Self.Color, Shape: in.Self.Shape, Fill: in.Self.Fill, LogoURL: mediaURL(in.Media, in.Self.LogoAssetID)}
-	st.Game = PlayGame{Title: ResolveText(in.Dir.Title, locale, in.Dir.DefaultLocale), JoinMode: in.Dir.JoinMode}
+	st.Game = PlayGame{Title: ResolveText(in.Dir.Title, locale, in.Dir.DefaultLocale), JoinMode: in.Dir.JoinMode, JoinClosed: in.Dir.JoinClosed}
 	if in.View == nil {
 		return st
 	}

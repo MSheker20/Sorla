@@ -16,18 +16,19 @@ import (
 // grubu, çekilme) giriş kodu içermez.
 
 type quizDTO struct {
-	ID             uuid.UUID            `json:"id"`
-	Title          models.LocalizedText `json:"title"`
-	Description    models.LocalizedText `json:"description"`
-	ContentLocales []string             `json:"content_locales"`
-	DefaultLocale  string               `json:"default_locale"`
-	AnswerMode     string               `json:"answer_mode"`
-	PlayersEnabled bool                 `json:"players_enabled"`
-	ThemeID        *uuid.UUID           `json:"theme_id"`
-	CoverAssetID   *uuid.UUID           `json:"cover_asset_id"`
-	QuestionCount  int                  `json:"question_count"`
-	OpenGameID     *uuid.UUID           `json:"open_game_id"`
-	LastPlayedAt   *time.Time           `json:"last_played_at"`
+	ID               uuid.UUID            `json:"id"`
+	Title            models.LocalizedText `json:"title"`
+	Description      models.LocalizedText `json:"description"`
+	ContentLocales   []string             `json:"content_locales"`
+	DefaultLocale    string               `json:"default_locale"`
+	AnswerMode       string               `json:"answer_mode"`
+	PlayersEnabled   bool                 `json:"players_enabled"`
+	OptionsWithTimer bool                 `json:"options_with_timer"`
+	ThemeID          *uuid.UUID           `json:"theme_id"`
+	CoverAssetID     *uuid.UUID           `json:"cover_asset_id"`
+	QuestionCount    int                  `json:"question_count"`
+	OpenGameID       *uuid.UUID           `json:"open_game_id"`
+	LastPlayedAt     *time.Time           `json:"last_played_at"`
 	// MissingDefaultCount varsayılan dilde eksik zorunlu metin sayısıdır (PC §3.1).
 	MissingDefaultCount int       `json:"missing_default_count"`
 	CreatedAt           time.Time `json:"created_at"`
@@ -37,7 +38,7 @@ type quizDTO struct {
 func toQuizDTO(r services.QuizResult) quizDTO {
 	q := r.Row
 	return quizDTO{ID: q.ID, Title: q.Title, Description: q.Description, ContentLocales: []string(q.ContentLocales),
-		DefaultLocale: q.DefaultLocale, AnswerMode: q.AnswerMode, PlayersEnabled: q.PlayersEnabled,
+		DefaultLocale: q.DefaultLocale, AnswerMode: q.AnswerMode, PlayersEnabled: q.PlayersEnabled, OptionsWithTimer: q.OptionsWithTimer,
 		ThemeID: q.ThemeID, CoverAssetID: q.CoverAssetID, QuestionCount: q.QuestionCount,
 		OpenGameID: q.OpenGameID, LastPlayedAt: utcPtr(q.LastPlayedAt),
 		MissingDefaultCount: r.MissingDefaultCount, CreatedAt: q.CreatedAt.UTC(), UpdatedAt: q.UpdatedAt.UTC()}
@@ -174,11 +175,13 @@ func toWithdrawnDTO(st models.StageTeam) withdrawnDTO {
 }
 
 type optionDTO struct {
-	ID           uuid.UUID            `json:"id"`
-	Position     int16                `json:"position"`
-	Text         models.LocalizedText `json:"text"`
-	IsCorrect    bool                 `json:"is_correct"`
-	AudioAssetID *uuid.UUID           `json:"audio_asset_id"`
+	ID            uuid.UUID            `json:"id"`
+	Position      int16                `json:"position"`
+	Text          models.LocalizedText `json:"text"`
+	IsCorrect     bool                 `json:"is_correct"`
+	AudioAssetID  *uuid.UUID           `json:"audio_asset_id"`
+	AudioStartSec *int                 `json:"audio_start_sec"`
+	AudioEndSec   *int                 `json:"audio_end_sec"`
 }
 
 type entryDTO struct {
@@ -225,7 +228,8 @@ func toQuestionDTO(v services.QuestionView) questionDTO {
 	q := v.Question
 	opts := make([]optionDTO, len(v.Options))
 	for i, o := range v.Options {
-		opts[i] = optionDTO{ID: o.ID, Position: o.Position, Text: o.Text, IsCorrect: o.IsCorrect, AudioAssetID: o.AudioAssetID}
+		opts[i] = optionDTO{ID: o.ID, Position: o.Position, Text: o.Text, IsCorrect: o.IsCorrect,
+			AudioAssetID: o.AudioAssetID, AudioStartSec: o.AudioStartSec, AudioEndSec: o.AudioEndSec}
 	}
 	var entries []entryDTO
 	for _, e := range q.Entries {
@@ -315,20 +319,23 @@ type gameWinnerDTO struct {
 }
 
 type gameListItemDTO struct {
-	ID         uuid.UUID      `json:"id"`
-	JoinMode   string         `json:"join_mode"`
-	Status     string         `json:"status"`
-	StartedAt  time.Time      `json:"started_at"`
-	FinishedAt *time.Time     `json:"finished_at"`
-	TeamCount  int            `json:"team_count"`
-	StageCount int            `json:"stage_count"`
-	Winner     *gameWinnerDTO `json:"winner"`
+	ID            uuid.UUID            `json:"id"`
+	QuizID        *uuid.UUID           `json:"quiz_id"`
+	CompetitionID *uuid.UUID           `json:"competition_id"`
+	Title         models.LocalizedText `json:"title"`
+	JoinMode      string               `json:"join_mode"`
+	Status        string               `json:"status"`
+	StartedAt     time.Time            `json:"started_at"`
+	FinishedAt    *time.Time           `json:"finished_at"`
+	TeamCount     int                  `json:"team_count"`
+	StageCount    int                  `json:"stage_count"`
+	Winner        *gameWinnerDTO       `json:"winner"`
 }
 
 func toGameListDTO(rows []repository.GameListRow) []gameListItemDTO {
 	out := make([]gameListItemDTO, len(rows))
 	for i, r := range rows {
-		out[i] = gameListItemDTO{ID: r.ID, JoinMode: r.JoinMode, Status: r.Status, StartedAt: r.StartedAt.UTC(),
+		out[i] = gameListItemDTO{ID: r.ID, QuizID: r.QuizID, CompetitionID: r.CompetitionID, Title: r.Title, JoinMode: r.JoinMode, Status: r.Status, StartedAt: r.StartedAt.UTC(),
 			FinishedAt: utcPtr(r.FinishedAt), TeamCount: r.TeamCount, StageCount: r.StageCount}
 		if len(r.WinnerName) > 0 {
 			out[i].Winner = &gameWinnerDTO{Name: r.WinnerName}
@@ -348,6 +355,7 @@ type slideDTO struct {
 	VideoStartSec   *int                 `json:"video_start_sec"`
 	VideoEndSec     *int                 `json:"video_end_sec"`
 	VideoAutoplay   bool                 `json:"video_autoplay"`
+	ThemeID         *uuid.UUID           `json:"theme_id"`
 	CreatedAt       time.Time            `json:"created_at"`
 	UpdatedAt       time.Time            `json:"updated_at"`
 }
@@ -359,5 +367,5 @@ func toSlideDTO(v models.QuizSlide) slideDTO {
 	}
 	return slideDTO{ID: v.ID, QuizID: v.QuizID, AfterQuestionID: v.AfterQuestionID, Position: v.Position, Title: title,
 		ImageAssetID: v.ImageAssetID, VideoID: v.VideoID, VideoStartSec: v.VideoStartSec, VideoEndSec: v.VideoEndSec,
-		VideoAutoplay: v.VideoAutoplay, CreatedAt: v.CreatedAt.UTC(), UpdatedAt: v.UpdatedAt.UTC()}
+		VideoAutoplay: v.VideoAutoplay, ThemeID: v.ThemeID, CreatedAt: v.CreatedAt.UTC(), UpdatedAt: v.UpdatedAt.UTC()}
 }

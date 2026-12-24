@@ -34,6 +34,9 @@ type OptionInput struct {
 	Text         models.LocalizedText `json:"text"`
 	IsCorrect    bool                 `json:"is_correct"`
 	AudioAssetID *uuid.UUID           `json:"audio_asset_id"`
+	// AudioStartSec/AudioEndSec şık sesinin aralığı (ses yoksa yok sayılır).
+	AudioStartSec *int `json:"audio_start_sec"`
+	AudioEndSec   *int `json:"audio_end_sec"`
 }
 
 // EntryInput "O mu bu mu" girişidir; liste her yazımda tam değiştirilir.
@@ -209,7 +212,14 @@ func buildQuestion(r *repository.Repo, c *models.Quiz, in QuestionInput, existin
 			}
 			seen[*o.ID] = true
 		}
-		opts[i] = OptionInput{ID: o.ID, Text: ot, IsCorrect: o.IsCorrect, AudioAssetID: o.AudioAssetID}
+		if o.AudioAssetID == nil {
+			o.AudioStartSec, o.AudioEndSec = nil, nil
+		}
+		if !validRange(o.AudioStartSec, o.AudioEndSec) {
+			return nil, ErrValidation
+		}
+		o.Text = ot
+		opts[i] = o
 		checks = append(checks, assetCheck{o.AudioAssetID, "audio"})
 	}
 	entries := make([]models.EntryContent, len(in.Entries))
@@ -394,7 +404,7 @@ func optionRows(questionID uuid.UUID, opts []OptionInput, prior map[uuid.UUID]mo
 	rows := make([]models.Option, len(opts))
 	for i, o := range opts {
 		row := models.Option{ID: uuid.New(), QuestionID: questionID, Position: int16(i), Text: o.Text, IsCorrect: o.IsCorrect,
-			AudioAssetID: o.AudioAssetID, CreatedAt: now, UpdatedAt: now}
+			AudioAssetID: o.AudioAssetID, AudioStartSec: o.AudioStartSec, AudioEndSec: o.AudioEndSec, CreatedAt: now, UpdatedAt: now}
 		if o.ID != nil {
 			row.ID, row.CreatedAt = *o.ID, prior[*o.ID].CreatedAt
 		}
@@ -671,7 +681,7 @@ func (s *Studio) DuplicateQuestion(ctx context.Context, id uuid.UUID) (*Question
 		rows := make([]models.Option, len(srcOpts))
 		for i, o := range srcOpts {
 			rows[i] = models.Option{ID: uuid.New(), QuestionID: cp.ID, Position: o.Position, Text: o.Text, IsCorrect: o.IsCorrect,
-				AudioAssetID: o.AudioAssetID, CreatedAt: now, UpdatedAt: now}
+				AudioAssetID: o.AudioAssetID, AudioStartSec: o.AudioStartSec, AudioEndSec: o.AudioEndSec, CreatedAt: now, UpdatedAt: now}
 		}
 		if err := r.ReplaceOptions(cp.ID, rows); err != nil {
 			return err

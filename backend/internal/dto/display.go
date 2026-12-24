@@ -35,10 +35,12 @@ type DisplayStage struct {
 
 // DisplayOption display şıkkı: doğruluk alanı YOK; ses yalnızca display'dedir (S25).
 type DisplayOption struct {
-	ID       uuid.UUID `json:"id"`
-	Label    string    `json:"label"`
-	Text     Text      `json:"text"`
-	AudioURL string    `json:"audio_url,omitempty"`
+	ID            uuid.UUID `json:"id"`
+	Label         string    `json:"label"`
+	Text          Text      `json:"text"`
+	AudioURL      string    `json:"audio_url,omitempty"`
+	AudioStartSec *int      `json:"audio_start_sec,omitempty"`
+	AudioEndSec   *int      `json:"audio_end_sec,omitempty"`
 }
 
 // DisplayQuestion display soru içeriği. CorrectOptionID ve Explanation yalnızca revealed iken dolar.
@@ -58,9 +60,11 @@ type DisplayQuestion struct {
 	Video    *DisplayVideo `json:"video,omitempty"`
 	AudioURL string        `json:"audio_url,omitempty"`
 	// Audio soru sesinin aralığı ve host'un çal/durdur durumu; soruda ya da şıklarda ses varsa dolu.
-	Audio           *services.QuestionAudio `json:"audio,omitempty"`
-	Options         []DisplayOption         `json:"options"`
-	CorrectOptionID *uuid.UUID              `json:"correct_option_id,omitempty"`
+	Audio   *services.QuestionAudio `json:"audio,omitempty"`
+	Options []DisplayOption         `json:"options"`
+	// OptionsHidden: şıklar süre başlayınca gelecek (Options boş).
+	OptionsHidden   bool       `json:"options_hidden,omitempty"`
+	CorrectOptionID *uuid.UUID `json:"correct_option_id,omitempty"`
 	// CorrectOptionIDs tüm doğru şıklar (birden çok olabilir); yalnızca revealed.
 	CorrectOptionIDs []uuid.UUID `json:"correct_option_ids,omitempty"`
 	// CorrectValue değer tahmininin doğru değeri; yalnızca revealed.
@@ -101,6 +105,7 @@ type DisplayTeam struct {
 	Rank          int        `json:"rank"`
 	Connected     *bool      `json:"connected,omitempty"`
 	Answered      *bool      `json:"answered,omitempty"`
+	Offline       bool       `json:"offline,omitempty"`      // telefonundan haber yok: beklenen cevaplara girmez
 	AnswerOrder   int        `json:"answer_order,omitempty"` // kaçıncı cevap verdi (1…); yalnızca revealed
 	OptionID      *uuid.UUID `json:"option_id,omitempty"`
 	Value         *float64   `json:"value,omitempty"` // değer tahmini; yalnızca revealed
@@ -241,7 +246,7 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 			continue
 		}
 		dt := DisplayTeam{ID: t.ID, Number: t.Number, Name: ResolveText(t.Name, v.ContentLocale, in.Dir.DefaultLocale),
-			Color: t.Color, Shape: t.Shape, Fill: t.Fill, LogoURL: mediaURL(in.Media, t.LogoAssetID), Total: s.Total, Rank: s.Rank}
+			Color: t.Color, Shape: t.Shape, Fill: t.Fill, LogoURL: mediaURL(in.Media, t.LogoAssetID), Total: s.Total, Rank: s.Rank, Offline: t.Offline}
 		if v.Status == models.StatusLobby {
 			c := t.ConnectedDevices > 0
 			dt.Connected = &c
@@ -291,7 +296,7 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 	q := v.Question
 	dq := &DisplayQuestion{SQID: q.SQID, Ordinal: v.Ordinal, Total: v.TotalQuestions, Type: q.Type, Text: fromResolved(q.Text),
 		Passage: fromResolvedPtr(q.Passage), ImageURL: mediaURL(in.Media, q.ImageAssetID),
-		AudioURL: mediaURL(in.Media, q.AudioAssetID), Audio: q.Audio, TextSize: q.TextSize, Font: q.Font, Zoom: q.Zoom, Options: []DisplayOption{}}
+		AudioURL: mediaURL(in.Media, q.AudioAssetID), Audio: q.Audio, TextSize: q.TextSize, Font: q.Font, Zoom: q.Zoom, Options: []DisplayOption{}, OptionsHidden: q.OptionsHidden}
 	if q.Video != nil {
 		dq.Video = &DisplayVideo{ID: q.Video.ID, StartSec: q.Video.StartSec, EndSec: q.Video.EndSec, Playing: q.Video.Playing}
 	}
@@ -300,7 +305,7 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 	}
 	for _, o := range q.Options {
 		dq.Options = append(dq.Options, DisplayOption{ID: o.ID, Label: optionLabel(o.Position), Text: fromResolved(o.Text),
-			AudioURL: mediaURL(in.Media, o.AudioAssetID)})
+			AudioURL: mediaURL(in.Media, o.AudioAssetID), AudioStartSec: o.AudioStartSec, AudioEndSec: o.AudioEndSec})
 	}
 	if q.Reveal != nil && revealed {
 		dq.CorrectOptionID = q.Reveal.CorrectOptionID

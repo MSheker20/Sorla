@@ -99,6 +99,20 @@ func retryInitDB(ctx context.Context, gdb *gorm.DB, production bool, game *servi
 	}
 }
 
+// every fn'i ctx bitene kadar d aralıkla çalıştırır.
+func every(ctx context.Context, d time.Duration, fn func(context.Context)) {
+	t := time.NewTicker(d)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			fn(ctx)
+		}
+	}
+}
+
 func run() error {
 	cfg, err := config.Load(os.Getenv)
 	if err != nil {
@@ -179,6 +193,8 @@ func run() error {
 		deps = &controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio, Media: media,
 			ServeUploads: media != nil && !cfg.IsProduction(), Limiter: middleware.NewLimiter(nil),
 			Presence: notifier, PublicOrigin: cfg.PublicOrigin}
+		go every(ctx, services.PresenceSweepEvery, access.SweepPresence)
+		go every(ctx, services.IdleGameSweepEvery, studio.SweepIdleGames)
 		if initDB(ctx, gdb, cfg.IsProduction(), game, media) {
 			gate.ready.Store(true)
 		} else {

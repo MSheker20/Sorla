@@ -7,6 +7,7 @@ import (
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -96,13 +97,23 @@ type GameListRow struct {
 // ListGameRows quiz veya yarışmanın oyunlarını started_at azalan sırada (en çok 500) grup/etap sayısı ve
 // (son etapta final_rank = 1 olan) kazanan adıyla döner.
 func (r *Repo) ListGameRows(source models.Game) ([]GameListRow, error) {
+	return gameRows(r.db.Where(&source), 500)
+}
+
+// ListAccountGameRows hesabın quiz ve yarışma oyunlarından verilen durumdakileri aynı biçimde döner.
+func (r *Repo) ListAccountGameRows(owner uuid.UUID, status string, limit int) ([]GameListRow, error) {
+	return gameRows(r.db.Where(`games.status = ? AND (games.quiz_id IN (SELECT id FROM quizzes WHERE owner_id = ?)
+  OR games.competition_id IN (SELECT id FROM competitions WHERE owner_id = ?))`, status, owner, owner), limit)
+}
+
+func gameRows(db *gorm.DB, limit int) ([]GameListRow, error) {
 	var out []GameListRow
-	err := r.db.Model(&models.Game{}).Select(`games.*,
+	err := db.Model(&models.Game{}).Select(`games.*,
 (SELECT count(*) FROM game_teams t WHERE t.game_id = games.id) AS team_count,
 (SELECT count(*) FROM game_stages s WHERE s.game_id = games.id) AS stage_count,
 (SELECT t.name FROM stage_teams st JOIN game_stages s ON s.id = st.stage_id JOIN game_teams t ON t.id = st.team_id
   WHERE s.game_id = games.id AND st.final_rank = 1 ORDER BY s.position DESC, st.position LIMIT 1) AS winner_name`).
-		Where(&source).Order("games.started_at DESC, games.id DESC").Limit(500).Scan(&out).Error
+		Order("games.started_at DESC, games.id DESC").Limit(limit).Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("list games: %w", err)
 	}

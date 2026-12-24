@@ -616,7 +616,7 @@ func (s *Studio) RemoveGameTeam(ctx context.Context, gameID, teamID uuid.UUID, r
 			return mapRepoErr(err)
 		}
 		var err error
-		deleted, err = removeGameTeam(r, gameID, teamID, reason, s.clock.Now())
+		deleted, err = removeGameTeam(r, gameID, teamID, reason, optional(models.ActorHost), s.clock.Now())
 		return err
 	})
 	if err != nil {
@@ -645,7 +645,7 @@ func (s *Studio) RemoveGameTeams(ctx context.Context, gameID uuid.UUID, teamIDs 
 		}
 		now := s.clock.Now()
 		for _, id := range teamIDs {
-			if _, err := removeGameTeam(r, gameID, id, "", now); errors.Is(err, ErrNotFound) {
+			if _, err := removeGameTeam(r, gameID, id, "", optional(models.ActorHost), now); errors.Is(err, ErrNotFound) {
 				continue
 			} else if err != nil {
 				return err
@@ -665,7 +665,8 @@ func (s *Studio) RemoveGameTeams(ctx context.Context, gameID uuid.UUID, teamIDs 
 }
 
 // removeGameTeam tek grubu çıkarır; çağıran oyun satırını kilitlemiştir. true ise grup silinmiştir.
-func removeGameTeam(r *repository.Repo, gameID, teamID uuid.UUID, reason string, now time.Time) (bool, error) {
+// by çıkaran roldür; nil: oyuncu kendisi çıktı.
+func removeGameTeam(r *repository.Repo, gameID, teamID uuid.UUID, reason string, by *string, now time.Time) (bool, error) {
 	if _, err := teamInGame(r, gameID, teamID); err != nil {
 		return false, err
 	}
@@ -699,7 +700,7 @@ func removeGameTeam(r *repository.Repo, gameID, teamID uuid.UUID, reason string,
 			continue
 		}
 		if err := r.UpdateStageTeam(row.ID, map[string]any{"status": models.StageTeamWithdrawn, "withdrawn_at": now,
-			"withdraw_reason": optional(reason), "withdrawn_by": models.ActorHost, "updated_at": now}); err != nil {
+			"withdraw_reason": optional(reason), "withdrawn_by": by, "updated_at": now}); err != nil {
 			return false, fmt.Errorf("withdraw stage team: %w", err)
 		}
 	}

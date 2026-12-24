@@ -85,6 +85,7 @@ func (b *stateBuilder) display(ctx context.Context, p *services.DisplayPrincipal
 		}
 		in.HostConnected = b.presence.HostConnected(s.ID)
 	}
+	b.markOffline(in.Dir)
 	var viewMedia []uuid.UUID
 	if in.View != nil {
 		viewMedia = in.View.MediaIDs()
@@ -115,7 +116,9 @@ func (b *stateBuilder) host(ctx context.Context, p *services.HostPrincipal, sess
 	if err != nil {
 		return nil, err
 	}
+	b.markOffline(dir)
 	in.Dir = dir
+	in.Rejoins = b.access.PendingRejoins(p.GameID)
 	hs, err := b.access.ListHostSessions(ctx, p.GameID)
 	if err != nil {
 		return nil, err
@@ -136,4 +139,10 @@ func (b *stateBuilder) host(ctx context.Context, p *services.HostPrincipal, sess
 		return nil, err
 	}
 	return dto.NewHostState(in), nil
+}
+
+func (b *stateBuilder) markOffline(d *services.Directory) {
+	for i := range d.Teams {
+		d.Teams[i].Offline = b.access.TeamOffline(d.Teams[i].ID)
+	}
 }

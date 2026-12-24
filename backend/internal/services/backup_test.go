@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 
@@ -77,7 +78,7 @@ func TestBackupRoundTrip(t *testing.T) {
 	_, err = se.studio.CreateQuestion(ctx, se.quiz, QuestionInput{Type: "versus", Text: models.LocalizedText{"tr": "Hangisi"}, ShuffleEntries: true, LiveTally: true,
 		Entries: []EntryInput{{Text: models.LocalizedText{"tr": "Çay"}, ImageAssetID: &entryImg.Asset.ID}, {Text: models.LocalizedText{"tr": "Kahve"}}}})
 	require.NoError(t, err)
-	for _, in := range []SlideInput{{Title: models.LocalizedText{"tr": "Giriş"}}, {AfterQuestionID: &q1.Question.ID, Title: models.LocalizedText{"tr": "Bir"}},
+	for _, in := range []SlideInput{{Title: models.LocalizedText{"tr": "Giriş"}, ThemeID: &sys.ID}, {AfterQuestionID: &q1.Question.ID, Title: models.LocalizedText{"tr": "Bir"}},
 		{AfterQuestionID: &q1.Question.ID, Title: models.LocalizedText{"tr": "İki"}}, {AfterQuestionID: &q1.Question.ID, ImageAssetID: &lone.Asset.ID}} {
 		_, err := se.studio.CreateSlide(ctx, se.quiz, in)
 		require.NoError(t, err)
@@ -87,7 +88,7 @@ func TestBackupRoundTrip(t *testing.T) {
 	require.NoError(t, testStore.DB().Model(&models.Question{}).Where("id = ?", q1.Question.ID).
 		Update("text", models.LocalizedText{"tr": "Görselli", "en": "With image"}).Error)
 	require.NoError(t, testStore.DB().Model(&models.Quiz{}).Where("id = ?", se.quiz).
-		Updates(map[string]any{"content_locales": models.StringArray{"en"}, "default_locale": "en", "title": models.LocalizedText{"tr": "Yalnız TR"}}).Error)
+		Updates(map[string]any{"content_locales": models.StringArray{"en"}, "default_locale": "en", "title": models.LocalizedText{"tr": "Yalnız TR"}, "options_with_timer": true}).Error)
 
 	write := func(quiz uuid.UUID) []byte {
 		b, err := se.studio.PrepareBackup(ctx, quiz)
@@ -115,6 +116,7 @@ func TestBackupRoundTrip(t *testing.T) {
 	require.Equal(t, other.ID, res.Quiz.Row.OwnerID)
 	require.Zero(t, res.MissingMedia)
 	require.EqualValues(t, 3, countMedia(other.ID))
+	require.True(t, res.Quiz.Row.OptionsWithTimer)
 
 	// Yeni yedek eskisiyle aynı içeriği taşır (medya yolları ve tarih dışında).
 	norm := func(data []byte) backupManifest {
@@ -153,6 +155,7 @@ func TestBackupRoundTrip(t *testing.T) {
 	slides, err := se.studio.ListSlides(ctx, bare.Quiz.Row.ID)
 	require.NoError(t, err)
 	require.Len(t, slides, 3)
+	require.True(t, slices.ContainsFunc(slides, func(s models.QuizSlide) bool { return s.ThemeID != nil && *s.ThemeID == sys.ID }), "slayt teması adıyla döner")
 }
 
 // TestRestoreRejectsBadBackups: bozuk ya da kötü niyetli zip hiçbir kayıt ve dosya bırakmaz.
@@ -230,7 +233,7 @@ func TestBackupTokenLimitFitsLargestQuiz(t *testing.T) {
 		q := backupQuestion{Text: text, Passage: text, Explanation: text, AnswerMode: &mode, CorrectValue: &value, Image: "i", Audio: "a",
 			Theme: "t", Video: video, ShuffleEntries: true, LiveTally: true}
 		for j := range importMaxOptions {
-			q.Options = append(q.Options, backupOption{Text: text, Audio: "a"})
+			q.Options = append(q.Options, backupOption{Text: text, Audio: "a", AudioStartSec: &n, AudioEndSec: &n})
 			m.Labels[fmt.Sprintf("o%d-%d", i, j)] = "x"
 		}
 		for j := range questiontypes.MaxEntries {

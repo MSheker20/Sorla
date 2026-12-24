@@ -1,7 +1,6 @@
 package controllers
 
 import (
-	"errors"
 	"net/http"
 	"strconv"
 	"sync"
@@ -48,6 +47,7 @@ func registerStudio(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.HandlerF
 	add(http.MethodGet, "/quizzes/:id/games", s.listGames)
 	add(http.MethodPost, "/quizzes/:id/games", s.openGame)
 
+	add(http.MethodGet, "/games", s.accountGames)
 	add(http.MethodGet, "/games/:id", s.getGame)
 	add(http.MethodPost, "/games/:id/host-sessions", s.createHostSession)
 	add(http.MethodGet, "/games/:id/host-sessions", s.listHostSessions)
@@ -229,6 +229,15 @@ func (s *studioController) listGames(c *gin.Context) {
 	Respond(c, http.StatusOK, toGameListDTO(rows))
 }
 
+func (s *studioController) accountGames(c *gin.Context) {
+	open, finished, err := s.d.Studio.AccountGames(c.Request.Context(), middleware.AdminFrom(c).UserID)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{"open": toGameListDTO(open), "finished": toGameListDTO(finished)})
+}
+
 func (s *studioController) competitionReadiness(c *gin.Context) {
 	id, ok := pathUUID(c, "id")
 	if !ok {
@@ -380,7 +389,7 @@ func (s *studioController) revokeHostSession(c *gin.Context) {
 	Respond(c, http.StatusOK, gin.H{})
 }
 
-// Gövde isteğe bağlıdır: {"abort_session": true} açık oturumu önce iptal eder (tek adımda kapatma).
+// Gövde isteğe bağlıdır: {"abort_session": true} açık oturumu da kapatır; açılmış soru varsa sonuçlar saklanır.
 func (s *studioController) finishGame(c *gin.Context) {
 	id, ok := pathUUID(c, "id")
 	if !ok {
@@ -392,16 +401,21 @@ func (s *studioController) finishGame(c *gin.Context) {
 	if !bindJSON(c, &body, true) {
 		return
 	}
-	g, err := s.d.Studio.FinishGame(c.Request.Context(), id)
-	// İptal ile bitirme ayrı işlemlerdir: arada yeni oturum açılırsa (host) birkaç kez yeniden denenir.
-	for try := 0; body.AbortSession && errors.Is(err, services.ErrSessionOpen) && try < 3; try++ {
-		aerr := s.d.Game.AbortOpenSession(c.Request.Context(), id, middleware.AdminFrom(c).UserID, "ABORT")
-		if aerr != nil && !errors.Is(aerr, services.ErrNoOpenSession) {
-			Fail(c, aerr)
+	if body.AbortSession {
+		err := s.d.Studio.EndGameKeepingResults(c.Request.Context(), id, services.AdminActor(middleware.AdminFrom(c).UserID))
+		if err != nil {
+			Fail(c, err)
 			return
 		}
-		g, err = s.d.Studio.FinishGame(c.Request.Context(), id)
+		o, err := s.d.Studio.GetGame(c.Request.Context(), id)
+		if err != nil {
+			Fail(c, err)
+			return
+		}
+		Respond(c, http.StatusOK, toGameDTO(o.Game))
+		return
 	}
+	g, err := s.d.Studio.FinishGame(c.Request.Context(), id)
 	if err != nil {
 		Fail(c, err)
 		return

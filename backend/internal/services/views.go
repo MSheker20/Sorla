@@ -58,10 +58,12 @@ type PublicViewRequest struct {
 
 // PublicOption şık: doğruluk alanı YOK.
 type PublicOption struct {
-	ID           uuid.UUID    `json:"id"`
-	Position     int16        `json:"position"`
-	Text         ResolvedText `json:"text"`
-	AudioAssetID *uuid.UUID   `json:"audio_asset_id,omitempty"` // yalnızca display (S25)
+	ID            uuid.UUID    `json:"id"`
+	Position      int16        `json:"position"`
+	Text          ResolvedText `json:"text"`
+	AudioAssetID  *uuid.UUID   `json:"audio_asset_id,omitempty"`  // yalnızca display (S25)
+	AudioStartSec *int         `json:"audio_start_sec,omitempty"` // yalnızca display
+	AudioEndSec   *int         `json:"audio_end_sec,omitempty"`   // yalnızca display
 }
 
 // PublicReveal reveal sonrası açılan alanlar.
@@ -89,6 +91,7 @@ type PublicQuestion struct {
 	AudioAssetID   *uuid.UUID     `json:"audio_asset_id,omitempty"` // yalnızca display (S25)
 	Audio          *QuestionAudio `json:"audio,omitempty"`          // yalnızca display
 	Options        []PublicOption `json:"options"`
+	OptionsHidden  bool           `json:"options_hidden,omitempty"` // yalnızca display: şıklar süreyle gelecek, Options boştur
 	Reveal         *PublicReveal  `json:"reveal,omitempty"`
 	Versus         *VersusView    `json:"versus,omitempty"` // versus; Options geçerli eşleşmenin iki girişidir
 }
@@ -306,6 +309,13 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 			v.ThemeID = q.ThemeID
 		}
 	}
+	var slide *models.GameSlide
+	if s.Status == models.StatusSlideShown && s.CurrentSlideID != nil {
+		if slide, err = r.FindGameSlide(*s.CurrentSlideID); err != nil {
+			return nil, mapRepoErr(err)
+		}
+		v.ThemeID = slide.ThemeID // önceki sorunun teması slayda taşınmaz
+	}
 	tiebreakSQ := sq != nil && sq.TiebreakTeamIDs != nil && contains(questionStates, s.Status)
 	if tiebreakSQ || (s.Status == models.StatusStageResults && res.Tie != nil) {
 		rounds, err := r.CountTiebreakSQs(s.ID)
@@ -333,12 +343,8 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		}
 	}
 	if sq == nil || !contains(questionStates, s.Status) || sq.Status == models.SQSkipped || sq.Status == models.SQVoided {
-		if req.Audience == AudienceDisplay && s.Status == models.StatusSlideShown && s.CurrentSlideID != nil {
-			sl, err := r.FindGameSlide(*s.CurrentSlideID)
-			if err != nil {
-				return nil, mapRepoErr(err)
-			}
-			v.Slide = slideView(sl, s.VideoPlaying)
+		if req.Audience == AudienceDisplay && slide != nil {
+			v.Slide = slideView(slide, s.VideoPlaying)
 			v.Slide.Zoom = s.Zoom
 		}
 		// Soru dışı durumlar: display son revealed sorunun puanlarını görebilir (§5.1 "son soru").
@@ -436,12 +442,15 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		pq.TextSize, pq.Font, pq.Zoom = q.TextSize, q.Font, s.Zoom
 		pq.Video = videoOf(q, s)
 		pq.Audio = audioOf(q, opts, s)
+		if pq.OptionsHidden = optionsHidden(q, s); pq.OptionsHidden {
+			opts = nil
+		}
 	}
 	for _, o := range opts {
 		po := PublicOption{ID: o.ID, Position: o.Position}
 		if display {
 			po.Text = resolve(o.Text, locale, comp.DefaultLocale)
-			po.AudioAssetID = o.AudioAssetID
+			po.AudioAssetID, po.AudioStartSec, po.AudioEndSec = o.AudioAssetID, o.AudioStartSec, o.AudioEndSec
 		}
 		pq.Options = append(pq.Options, po)
 	}
@@ -483,6 +492,7 @@ type HostOption struct {
 	Position  int16
 	Text      models.LocalizedText
 	IsCorrect bool
+	HasAudio  bool // ses adresi verilmez (S25)
 }
 
 // HostQuestion host'un gördüğü soru (ham çok dilli metin, doğru şık, açıklama).
@@ -502,6 +512,7 @@ type HostQuestion struct {
 	ImageLayout          string
 	Video                *QuestionVideo
 	Audio                *QuestionAudio
+	HasAudio             bool // sorunun kendi sesi var mı (yalnız şıklarda ses olabilir)
 	Options              []HostOption
 	CorrectOptionID      *uuid.UUID
 	CorrectValue         *float64
@@ -693,10 +704,10 @@ func hostQuestion(r *repository.Repo, s *models.GameSession, sq *models.SessionQ
 	}
 	hq := &HostQuestion{SQID: sq.ID, GameQuestionID: q.ID, Type: q.Type, Ordinal: sq.Ordinal, Status: sq.Status, AnswerMode: sq.AnswerMode,
 		Points: sq.Points, TimeLimitSec: q.TimeLimitSec, Text: q.Text, Passage: q.Passage, Explanation: q.Explanation,
-		ImageAssetID: q.ImageAssetID, ImageLayout: q.ImageLayout, Video: videoOf(q, s), Audio: audioOf(q, opts, s), CorrectOptionID: sq.CorrectOptionID, CorrectValue: q.CorrectValue,
+		ImageAssetID: q.ImageAssetID, ImageLayout: q.ImageLayout, Video: videoOf(q, s), Audio: audioOf(q, opts, s), HasAudio: q.AudioAssetID != nil, CorrectOptionID: sq.CorrectOptionID, CorrectValue: q.CorrectValue,
 		ExtensionSecondsUsed: used}
 	for _, o := range opts {
-		hq.Options = append(hq.Options, HostOption{ID: o.ID, Position: o.Position, Text: o.Text, IsCorrect: o.IsCorrect})
+		hq.Options = append(hq.Options, HostOption{ID: o.ID, Position: o.Position, Text: o.Text, IsCorrect: o.IsCorrect, HasAudio: o.AudioAssetID != nil})
 	}
 	if hq.Versus, err = versusView(r, s, sq); err != nil {
 		return nil, err

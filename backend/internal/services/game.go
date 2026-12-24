@@ -367,6 +367,7 @@ func (g *Game) createSessionTx(r *repository.Repo, game *models.Game, stageID, r
 		Rev:                  1,
 		ContentLocale:        game.DefaultLocale,
 		PlayersEnabled:       game.PlayersEnabled,
+		OptionsWithTimer:     game.OptionsWithTimer,
 		StartedAt:            now,
 		CreatedByHostSession: hostSessionID,
 		CreatedAt:            now,

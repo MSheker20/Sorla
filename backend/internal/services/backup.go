@@ -47,9 +47,11 @@ const (
 var backupMediaPath = regexp.MustCompile(`^media/[0-9a-f]{32}\.[a-z0-9]{2,5}$`)
 
 type backupOption struct {
-	Text      models.LocalizedText `json:"text"`
-	IsCorrect bool                 `json:"is_correct"`
-	Audio     string               `json:"audio,omitempty"`
+	Text          models.LocalizedText `json:"text"`
+	IsCorrect     bool                 `json:"is_correct"`
+	Audio         string               `json:"audio,omitempty"`
+	AudioStartSec *int                 `json:"audio_start_sec,omitempty"`
+	AudioEndSec   *int                 `json:"audio_end_sec,omitempty"`
 }
 
 type backupEntry struct {
@@ -95,18 +97,20 @@ type backupSlide struct {
 	AfterQuestion int                  `json:"after_question"`
 	Title         models.LocalizedText `json:"title,omitempty"`
 	Image         string               `json:"image,omitempty"`
+	Theme         string               `json:"theme,omitempty"` // slaydın kendi teması (adıyla)
 	Video         *backupVideo         `json:"video,omitempty"`
 }
 
 type backupQuiz struct {
-	Title          models.LocalizedText `json:"title"`
-	Description    models.LocalizedText `json:"description,omitempty"`
-	ContentLocales []string             `json:"content_locales"`
-	DefaultLocale  string               `json:"default_locale"`
-	AnswerMode     string               `json:"answer_mode"`
-	PlayersEnabled bool                 `json:"players_enabled"`
-	Theme          string               `json:"theme,omitempty"`
-	Cover          string               `json:"cover,omitempty"`
+	Title            models.LocalizedText `json:"title"`
+	Description      models.LocalizedText `json:"description,omitempty"`
+	ContentLocales   []string             `json:"content_locales"`
+	DefaultLocale    string               `json:"default_locale"`
+	AnswerMode       string               `json:"answer_mode"`
+	PlayersEnabled   bool                 `json:"players_enabled"`
+	OptionsWithTimer bool                 `json:"options_with_timer,omitempty"`
+	Theme            string               `json:"theme,omitempty"`
+	Cover            string               `json:"cover,omitempty"`
 }
 
 type backupManifest struct {
@@ -222,7 +226,7 @@ func (s *Studio) PrepareBackup(ctx context.Context, quizID uuid.UUID) (*Backup, 
 
 	m.Format, m.Version, m.ExportedAt = backupFormat, backupVersion, s.clock.Now().UTC()
 	m.Quiz = backupQuiz{Title: q.Title, Description: q.Description, ContentLocales: []string(q.ContentLocales), DefaultLocale: q.DefaultLocale,
-		AnswerMode: q.AnswerMode, PlayersEnabled: q.PlayersEnabled, Cover: path(q.CoverAssetID)}
+		AnswerMode: q.AnswerMode, PlayersEnabled: q.PlayersEnabled, OptionsWithTimer: q.OptionsWithTimer, Cover: path(q.CoverAssetID)}
 	if q.ThemeID != nil {
 		if m.Quiz.Theme, err = r.ThemeName(*q.ThemeID); err != nil {
 			return nil, err
@@ -244,7 +248,8 @@ func (s *Studio) PrepareBackup(ctx context.Context, quizID uuid.UUID) (*Backup, 
 			}
 		}
 		for _, o := range c.options[qq.ID] {
-			bq.Options = append(bq.Options, backupOption{Text: o.Text, IsCorrect: o.IsCorrect, Audio: path(o.AudioAssetID)})
+			bq.Options = append(bq.Options, backupOption{Text: o.Text, IsCorrect: o.IsCorrect, Audio: path(o.AudioAssetID),
+				AudioStartSec: o.AudioStartSec, AudioEndSec: o.AudioEndSec})
 		}
 		for _, e := range qq.Entries {
 			bq.Entries = append(bq.Entries, backupEntry{Text: e.Text, Image: path(e.ImageAssetID)})
@@ -257,8 +262,14 @@ func (s *Studio) PrepareBackup(ctx context.Context, quizID uuid.UUID) (*Backup, 
 		if sl.AfterQuestionID != nil {
 			after = order[*sl.AfterQuestionID]
 		}
-		m.Slides = append(m.Slides, backupSlide{AfterQuestion: after, Title: sl.Title, Image: path(sl.ImageAssetID),
-			Video: video(sl.VideoID, sl.VideoStartSec, sl.VideoEndSec, sl.VideoAutoplay)})
+		bs := backupSlide{AfterQuestion: after, Title: sl.Title, Image: path(sl.ImageAssetID),
+			Video: video(sl.VideoID, sl.VideoStartSec, sl.VideoEndSec, sl.VideoAutoplay)}
+		if sl.ThemeID != nil {
+			if bs.Theme, err = r.ThemeName(*sl.ThemeID); err != nil {
+				return nil, err
+			}
+		}
+		m.Slides = append(m.Slides, bs)
 	}
 	slices.SortStableFunc(m.Slides, func(a, b backupSlide) int { return a.AfterQuestion - b.AfterQuestion })
 	return b, nil
@@ -533,7 +544,7 @@ func (m *backupManifest) quiz(owner uuid.UUID, now time.Time) (*models.Quiz, err
 	var q *models.Quiz
 	err = anyLocale(&models.Quiz{DefaultLocale: m.Quiz.DefaultLocale}, func(view *models.Quiz) (err error) {
 		q, err = buildQuiz(owner, QuizInput{Title: m.Quiz.Title, Description: m.Quiz.Description, ContentLocales: view.ContentLocales,
-			DefaultLocale: view.DefaultLocale, AnswerMode: m.Quiz.AnswerMode, PlayersEnabled: &m.Quiz.PlayersEnabled}, now)
+			DefaultLocale: view.DefaultLocale, AnswerMode: m.Quiz.AnswerMode, PlayersEnabled: &m.Quiz.PlayersEnabled, OptionsWithTimer: m.Quiz.OptionsWithTimer}, now)
 		return err
 	})
 	if err != nil {
@@ -558,7 +569,8 @@ func (q *backupQuestion) input(assets map[string]*uuid.UUID) QuestionInput {
 		ShuffleEntries: q.ShuffleEntries, LiveTally: q.LiveTally}
 	in.VideoURL, in.VideoStartSec, in.VideoEndSec, in.VideoAutoplay = q.Video.input()
 	for _, o := range q.Options {
-		in.Options = append(in.Options, OptionInput{Text: o.Text, IsCorrect: o.IsCorrect, AudioAssetID: assets[o.Audio]})
+		in.Options = append(in.Options, OptionInput{Text: o.Text, IsCorrect: o.IsCorrect, AudioAssetID: assets[o.Audio],
+			AudioStartSec: o.AudioStartSec, AudioEndSec: o.AudioEndSec})
 	}
 	for _, e := range q.Entries {
 		in.Entries = append(in.Entries, EntryInput{Text: e.Text, ImageAssetID: assets[e.Image]})
@@ -642,6 +654,7 @@ func (s *Studio) restoreContent(r *repository.Repo, quiz *models.Quiz, m *backup
 		if err != nil {
 			return err
 		}
+		content.ThemeID = theme(sl.Theme)
 		row := models.QuizSlide{ID: uuid.New(), QuizID: quiz.ID, Position: next[sl.AfterQuestion], SlideContent: content, CreatedAt: now, UpdatedAt: now}
 		if sl.AfterQuestion > 0 {
 			row.AfterQuestionID = &ids[sl.AfterQuestion-1]
