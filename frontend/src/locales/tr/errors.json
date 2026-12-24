@@ -144,5 +144,8 @@
   "no_media": "Bu soruda görsel ya da video yok.",
   "slide_empty": "Ara slayta başlık, görsel ya da video ekleyin.",
   "slide_limit": "Bu quiz için ara slayt sınırına ulaşıldı.",
-  "no_slides_left": "Gösterilecek ara slayt kalmadı."
+  "no_slides_left": "Gösterilecek ara slayt kalmadı.",
+  "rejoin_unavailable": "Bu adla dönülebilecek bir grup yok. Adı ekrandaki gibi yazın.",
+  "rejoin_pending": "Bu grup için zaten onay bekleyen bir istek var.",
+  "rejoin_denied": "Host onaylamadı ya da süre doldu."
 }

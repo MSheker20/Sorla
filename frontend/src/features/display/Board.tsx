@@ -185,7 +185,7 @@ function Row({ team, podium, tied, moved, lang, cutAbove, outcome, reduced, inTi
       </span>
       <TeamMark team={team} size={compact ? '2.5rem' : '3.5rem'} />
       <span className="shrink-0 font-mono text-d-meta font-semibold tabular-nums">{team.number}</span>
-      <span className={`min-w-0 flex-1 truncate ${compact ? 'text-[2.5rem]' : 'text-d-score'} leading-none font-bold`} title={team.name.text}>
+      <span className={`min-w-0 flex-1 truncate ${compact ? 'text-[2.5rem]' : 'text-d-score'} leading-tight font-bold`} title={team.name.text}>
         {team.name.text}
       </span>
       {outcome === 'advance' && <span className="d-chip shrink-0" data-tone="ok"><span aria-hidden="true">✓ </span>{t('board.advances')}</span>}

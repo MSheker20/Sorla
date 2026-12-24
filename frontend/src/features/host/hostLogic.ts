@@ -15,9 +15,7 @@ export type ControlId =
   | 'end_stage'
   | 'reopen_stage'
   | 'finalize'
-  | 'skip'
   | 'reopen'
-  | 'abort'
   | 'start_tiebreak'
   | 'set_final_view'
   | 'resolve_tie'
@@ -56,56 +54,62 @@ export function availableControls(state: HostState): ControlSpec[] {
   const versus = versusOf(state)
   if (versus !== null) {
     // Kilitleme ara adımı önerilmez: birincil düğme oylamadan doğrudan kazanana geçer.
-    if (session.status === 'answering') return [c('reveal', true), c('close'), c('pause'), c('skip'), c('abort')]
+    if (session.status === 'answering') return [c('reveal', true), c('close'), c('pause')]
     if (session.status === 'revealed') {
-      if (versus.tie) return [c('resolve_tie', true), c('skip'), c('abort')]
-      if (!versus.final) return [c('next_match', true), c('skip'), c('abort')]
+      if (versus.tie) return [c('resolve_tie', true)]
+      if (!versus.final) return [c('next_match', true)]
       // Oylama puansızdır: puan tablosu birincil adım değildir.
-      const rest = [c('show_scoreboard'), c('end_stage', !hasSlide && !hasNext), c('abort')]
+      const rest = [c('show_scoreboard'), c('end_stage', !hasSlide && !hasNext)]
       return [...slide, ...(hasNext ? [c('show_question', !hasSlide)] : []), ...rest]
     }
   }
   switch (session.status) {
     case 'lobby':
-      return hasSlide ? [...slide, c('show_question'), c('abort')] : [c('show_question', true), c('abort')]
+      return hasSlide ? [...slide, c('show_question')] : [c('show_question', true)]
     case 'question_shown':
-      return [c('start_timer', true), c('skip'), c('abort')]
+      return [c('start_timer', true)]
     case 'answering':
-      return [c('close', true), c('pause'), c('reveal'), c('skip'), c('abort')]
+      return [c('close', true), c('pause'), c('reveal')]
     case 'paused':
-      return [c('resume', true), c('close'), c('reveal'), c('skip'), c('abort')]
+      return [c('resume', true), c('close'), c('reveal')]
     case 'locked':
-      return [c('reveal', true), c('reopen'), c('skip'), c('abort')]
+      return [c('reveal', true), c('reopen')]
     case 'revealed':
       // Eşitlik turu sorusundan yalnız sonuçlara dönülür (PC §4.3).
-      if (inTiebreakRound(state)) return [c('end_stage', true), c('abort')]
+      if (inTiebreakRound(state)) return [c('end_stage', true)]
       return [
         c('show_scoreboard', true),
         ...(hasSlide ? [c('show_slide')] : []),
         ...(hasNext ? [c('show_question')] : []),
         c('end_stage'),
-        c('abort'),
       ]
     case 'scoreboard':
     case 'slide_shown':
-      if (hasSlide) return [...slide, ...(hasNext ? [c('show_question')] : []), c('end_stage'), c('abort')]
+      if (hasSlide) return [...slide, ...(hasNext ? [c('show_question')] : []), c('end_stage')]
       return hasNext
-        ? [c('show_question', true), c('end_stage'), c('abort')]
-        : [c('end_stage', true), c('abort')]
+        ? [c('show_question', true), c('end_stage')]
+        : [c('end_stage', true)]
     case 'stage_results': {
       const results = state.results
       const canTiebreak = results?.tie != null && (results.tiebreak?.questions_left ?? 0) > 0
       // Tur oynandıysa etap yeniden açılamaz (tiebreak_started); elle karar her zaman geri düşüştür.
       const reopen = (results?.tiebreak?.rounds_played ?? 0) > 0 ? [] : [c('reopen_stage')]
       return canTiebreak
-        ? [c('start_tiebreak', true), c('finalize'), ...reopen, c('abort')]
-        : [c('finalize', true), ...reopen, c('abort')]
+        ? [c('start_tiebreak', true), c('finalize'), ...reopen]
+        : [c('finalize', true), ...reopen]
     }
     case 'finished':
       return (state.summary?.views.length ?? 0) > 0 ? [c('set_final_view', true)] : []
     default:
       return []
   }
+}
+
+/** `skip`: cevabı açılmamış soru ya da yarıdaki oylama bırakılabilir. */
+export function canCancelQuestion(state: HostState): boolean {
+  const status = state.session?.status ?? ''
+  const versus = versusOf(state)
+  return ['question_shown', 'answering', 'paused', 'locked'].includes(status) || (status === 'revealed' && versus !== null && (versus.tie || !versus.final))
 }
 
 /** Oyun bitince sıradaki display görünümü: podyum → bulgular → yine podyum. */
@@ -176,6 +180,12 @@ export function canSetVideoPlaying(status: string): boolean {
   return ['question_shown', 'slide_shown', 'answering', 'paused', 'locked', 'revealed'].includes(status)
 }
 
+/** Şıklar display'de henüz gizli mi: "şıklar süreyle gelsin" açık, süre başlamadı ve sorunun şıkkı var. */
+export function optionsHidden(state: HostState): boolean {
+  const type = state.question?.type
+  return state.session?.options_with_timer === true && state.session.status === 'question_shown' && (type === 'multiple_choice' || type === 'true_false')
+}
+
 /** `set_zoom`: soru (question_shown … revealed) ya da ara slayt ekrandayken. */
 export function canSetZoom(status: string): boolean {
   return ['question_shown', 'slide_shown', 'answering', 'paused', 'locked', 'revealed'].includes(status)
@@ -242,7 +252,6 @@ export interface SecondaryAction {
 
 const PROMINENT: Record<string, readonly ControlId[]> = {
   lobby: ['show_question'],
-  question_shown: ['skip'],
   answering: ['pause'],
   paused: ['close'],
   locked: ['reopen'],
@@ -252,11 +261,11 @@ const PROMINENT: Record<string, readonly ControlId[]> = {
   stage_results: ['finalize', 'reopen_stage'],
 }
 
-/** Birincil dışındaki geçerli eylemler, görünme sırasıyla. `abort` yalnız Düzelt panelindedir. */
+/** Birincil dışındaki geçerli eylemler, görünme sırasıyla. */
 export function secondaryActions(state: HostState): SecondaryAction[] {
   const status = state.session?.status ?? ''
   const list: SecondaryAction[] = availableControls(state)
-    .filter((c) => !c.primary && c.id !== 'abort')
+    .filter((c) => !c.primary)
     .map((c) => ({ id: c.id, prominent: PROMINENT[status]?.includes(c.id) === true }))
   if (canAddTime(status)) list.splice(1, 0, ...[10, 30, 60].map((seconds) => ({ id: 'add_time' as const, seconds, prominent: seconds === 10 })))
   return list
@@ -271,7 +280,9 @@ export function canTeamAnswer(state: HostState, team: HostTeam): boolean {
 }
 
 export function answerProgress(state: HostState): { answered: number; total: number } {
-  const teams = state.teams.filter((tm) => canTeamAnswer(state, tm))
+  // Telefonu kopan grup beklenmez; cevabı host giriyorsa telefonun önemi yok.
+  const byPhone = state.question?.answer_mode !== 'host'
+  const teams = state.teams.filter((tm) => canTeamAnswer(state, tm) && !(byPhone && tm.offline === true && tm.answer === null))
   return { answered: teams.filter((tm) => tm.answer !== null).length, total: teams.length }
 }
 

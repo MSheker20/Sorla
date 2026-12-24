@@ -144,5 +144,8 @@
   "no_media": "This question has no image or video.",
   "slide_empty": "Add a title, an image or a video to the slide.",
   "slide_limit": "This quiz has reached its slide limit.",
-  "no_slides_left": "There are no slides left to show."
+  "no_slides_left": "There are no slides left to show.",
+  "rejoin_unavailable": "There is no team to return to with that name. Type it as shown on the screen.",
+  "rejoin_pending": "There is already a request waiting for this team.",
+  "rejoin_denied": "The host declined or the request timed out."
 }

@@ -83,6 +83,8 @@
     "counter": "{{current}} / {{max}}",
     "answer_mode": "Answer mode",
     "players_enabled": "Team screens enabled",
+    "options_with_timer": "Show the options with the timer",
+    "options_with_timer_help": "When on, the screen shows only the question first; the options appear when the timer starts. The host can change this during the game.",
     "saving": "Saving…",
     "error": {
       "required": "This field is required.",
@@ -294,7 +296,9 @@
     "video_start": "Start",
     "video_end": "End",
     "video_end_placeholder": "end",
-    "video_range_help": "Seconds or m:ss (e.g. 90 or 1:30). Empty: from the start / to the end.",
+    "video_range_help": "Seconds, or minutes and seconds (e.g. 90, 1:30 or 1.30). Empty: from the start / to the end.",
+    "video_trim": "Trim the video",
+    "trim_position": "Playback position",
     "video_playback": "Playback",
     "audio_playback": "Who starts the audio?",
     "audio_playback_auto": "Plays automatically when the question is shown",
@@ -496,6 +500,10 @@
     "usage": "Used: {{count}}",
     "no_preview": "No preview",
     "listen": "Listen: {{name}}",
+    "play_named": "Play: {{name}}",
+    "pause_named": "Pause: {{name}}",
+    "position": "{{name}}: playback position",
+    "play_failed": "The audio couldn't be played. Check the file.",
     "edit_label": "Edit label",
     "label_saved": "Label saved.",
     "delete": "Delete",
@@ -727,6 +735,15 @@
       "created": "“{{name}}” was added to My themes."
     }
   },
+  "home": {
+    "title": "Home",
+    "open": "Open games",
+    "opened": "opened {{when}}",
+    "quizzes": "Recent quizzes",
+    "all_quizzes": "All quizzes",
+    "results": "Latest results",
+    "see_results": "See results"
+  },
   "quizzes": {
     "title": "Quizzes",
     "create": "New quiz",
@@ -833,7 +850,7 @@
     "results": "Results and downloads ({{date}})",
     "go_host": "Go to host panel",
     "finish": "Finish",
-    "finish_confirm": "The game ends; the PIN and team join close. A running session is ended too.",
+    "finish_confirm": "The game ends; the PIN and team join close. Results of the questions played are kept.",
     "finish_yes": "Yes, finish",
     "delete": "Delete",
     "delete_confirm": "The game and its results are permanently deleted. This cannot be undone.",
@@ -884,6 +901,8 @@
     "delete_confirm": "Delete this slide?",
     "delete_yes": "Yes, delete",
     "image": "Image",
+    "theme": "Theme for this slide",
+    "theme_help": "Saved together with the slide; games already opened do not change. Competitions ignore slide themes.",
     "move_up": "Move slide up: {{title}}",
     "move_down": "Move slide down: {{title}}"
   },

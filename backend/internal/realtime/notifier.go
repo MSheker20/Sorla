@@ -55,6 +55,9 @@ func (n *Notifier) SessionChanged(sessionID uuid.UUID, rev int64) {
 	n.hub.SessionChanged(s.GameID, sessionID, v, s.Version)
 }
 
+// PresenceChanged grup kopunca/dönünce yalnız host ve display'e `changed` gönderir; telefonlar boşuna çekmez.
+func (n *Notifier) PresenceChanged(gameID uuid.UUID) { n.hub.PublishStaff(gameID) }
+
 // ContentChanged canlı içerik/tema değişikliğinde yarışma kanalına anında `changed` gönderir (PC §7.3).
 func (n *Notifier) ContentChanged(gameID uuid.UUID) {
 	n.hub.Publish(gameID, 0, true)

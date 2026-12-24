@@ -103,6 +103,8 @@ export interface PlayQuestion {
 export interface PlayGame {
   title: Text
   join_mode: JoinMode
+  /** Host yeni katılımı kapattı: çıkan grup yeniden giremez. */
+  join_closed?: boolean
 }
 
 export interface PlayAnswer {
@@ -215,6 +217,8 @@ export interface DisplayOption {
   label: string
   text: Text
   audio_url?: string
+  audio_start_sec?: number
+  audio_end_sec?: number
 }
 
 export interface DisplayQuestion {
@@ -239,6 +243,8 @@ export interface DisplayQuestion {
   /** Soruda ya da şıklarda ses varsa: soru sesinin aralığı ve host'un çal/durdur durumu. */
   audio?: QuestionAudio
   options: DisplayOption[]
+  /** Şıklar süre başlayınca gelecek (`options` boş). */
+  options_hidden?: boolean
   /** Yalnızca revealed. */
   correct_option_id?: Uuid
   /** Yalnızca revealed: tüm doğru şıklar (birden çok olabilir; herhangi biri doğrudur). */
@@ -312,6 +318,8 @@ export interface DisplayTeam {
   connected?: boolean
   /** Yalnızca answering/paused/locked/revealed. */
   answered?: boolean
+  /** Telefonundan bir süredir haber yok: beklenen cevaplara girmez. */
+  offline?: boolean
   /** Yalnızca revealed: kaçıncı cevap verdi (1…). */
   answer_order?: number
   /** Yalnızca revealed. */
@@ -392,6 +400,8 @@ export interface HostSession {
   /** Yarışmanın izinli içerik dilleri; `set_locale` seçenekleri buradan gelir. */
   content_locales?: Locale[]
   players_enabled: boolean
+  /** Şıklar display'e süreyle birlikte gelir (`set_options_with_timer`). */
+  options_with_timer: boolean
   /** Display'de büyütülen parça; eski fikstürler için isteğe bağlı. */
   zoom?: Zoom
   /** Oyun bitince display görünümü; eski fikstürler için isteğe bağlı. */
@@ -407,6 +417,8 @@ export interface HostOption {
   label: string
   text: LocalizedText
   is_correct: boolean
+  /** Şıkkın sesi var; host display'de çalabilir. */
+  has_audio?: boolean
 }
 
 export interface HostQuestion {
@@ -425,6 +437,8 @@ export interface HostQuestion {
   video?: HostVideo
   /** Ses adresi gelmez (S25); yalnız durum. */
   audio?: QuestionAudio
+  /** Sorunun kendi sesi var (`audio` yalnız şık sesleriyle de dolar). */
+  has_audio?: boolean
   explanation: LocalizedText
   options: HostOption[]
   /** Değer tahmininde null. */
@@ -448,6 +462,8 @@ export interface QuestionAudio {
   start_sec?: number
   end_sec?: number
   playing: boolean
+  /** Çalan ses: yok = soru, sonra şıklar sırayla; 0 = soru; 1-6 = şık. */
+  track?: number
 }
 
 export interface HostVideo {
@@ -493,6 +509,8 @@ export interface HostTeam {
   logo_url?: string
   status: string
   connected_devices: number
+  /** Telefonundan bir süredir haber yok. */
+  offline?: boolean
   answer: HostAnswer | null
   total: number
   question_delta: number
@@ -551,6 +569,8 @@ export interface HostState {
   server_now: Timestamp
   game: HostGame
   host_devices: HostDevice[]
+  /** Başka telefondan gruba dönmek için onay bekleyenler. */
+  rejoins?: { id: Uuid; team_id: Uuid }[]
   display_connected: boolean
   session: HostSession | null
   question?: HostQuestion
@@ -758,6 +778,7 @@ export interface Quiz {
   default_locale: Locale
   answer_mode: AnswerMode
   players_enabled: boolean
+  options_with_timer: boolean
   theme_id: Uuid | null
   cover_asset_id: Uuid | null
   question_count: number
@@ -775,6 +796,7 @@ export interface QuizInput {
   default_locale: Locale
   answer_mode?: AnswerMode
   players_enabled?: boolean
+  options_with_timer?: boolean
   /** PATCH'te `null` temayı (yerleşik), `cover_asset_id: null` kapağı temizler. */
   theme_id?: Uuid | null
   cover_asset_id?: Uuid | null
@@ -831,6 +853,8 @@ export interface QuestionOption {
   /** Yalnız yönetici ucunda görünür; play/display/host tiplerinde yoktur. */
   is_correct: boolean
   audio_asset_id: Uuid | null
+  audio_start_sec: number | null
+  audio_end_sec: number | null
 }
 
 /** "O mu bu mu" girişi. */
@@ -889,6 +913,8 @@ export interface QuestionOptionInput {
   text: LocalizedText
   is_correct: boolean
   audio_asset_id?: Uuid | null
+  audio_start_sec?: number | null
+  audio_end_sec?: number | null
 }
 
 /** Sorular arasındaki ara slayt; `after_question_id` null ise ilk sorudan önce. */
@@ -903,6 +929,8 @@ export interface QuizSlide {
   video_start_sec: number | null
   video_end_sec: number | null
   video_autoplay: boolean
+  /** null: quiz'in teması. */
+  theme_id: Uuid | null
   created_at: string
   updated_at: string
 }
@@ -917,6 +945,8 @@ export interface SlideInput {
   video_start_sec: number | null
   video_end_sec: number | null
   video_autoplay: boolean
+  /** null: quiz'in teması. */
+  theme_id: Uuid | null
 }
 
 /** PUT tam değiştirmedir: medya kimlikleri gönderilmezse temizlenir. */
@@ -965,6 +995,10 @@ export type GameStatus = 'open' | 'finished'
 
 export interface GameListItem {
   id: Uuid
+  /** Kaynak: ikisinden biri doludur. */
+  quiz_id: Uuid | null
+  competition_id: Uuid | null
+  title: LocalizedText
   join_mode: JoinMode
   status: GameStatus
   started_at: Timestamp
@@ -972,6 +1006,12 @@ export interface GameListItem {
   team_count: number
   stage_count: number
   winner: { name: LocalizedText } | null
+}
+
+/** GET /games (stüdyo anasayfası). */
+export interface AccountGames {
+  open: GameListItem[]
+  finished: GameListItem[]
 }
 
 export interface Game {

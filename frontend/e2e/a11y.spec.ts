@@ -101,11 +101,11 @@ test('axe: stüdyo sayfaları ve "Oyna" diyaloğu', async ({ browser, request })
     await page.getByLabel('Email').fill(E2E_ADMIN_EMAIL)
     await page.getByLabel('Password').fill(E2E_ADMIN_PASSWORD)
     await page.getByRole('button', { name: 'Sign in' }).click()
-    await expect(page.getByRole('heading', { name: 'Quizzes' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
     const quiz = `/studio/quizzes/${quizId}`
     const competition = `/studio/competitions/${competitionId}`
     for (const path of [
-      '/studio/quizzes', '/studio/quizzes/new', quiz, `${quiz}/games`, `${quiz}/settings`,
+      '/studio', '/studio/quizzes', '/studio/quizzes/new', quiz, `${quiz}/games`, `${quiz}/settings`,
       '/studio/competitions', '/studio/competitions/new', competition, `${competition}/teams/cards`, `${competition}/games`,
       '/studio/media', '/studio/themes', '/studio/account',
     ]) {

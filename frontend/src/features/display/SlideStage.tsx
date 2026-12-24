@@ -17,7 +17,7 @@ export function SlideStage({ slide }: { slide: DisplaySlide }): JSX.Element {
         </h1>
       )}
       {slide.video !== undefined ? (
-        <QuestionVideo key={slide.id} video={slide.video} sizeClass={`aspect-video ${zoomed ? 'h-full min-h-0 max-w-full' : 'w-full max-w-[min(100%,calc(70dvh*16/9))]'}`} />
+        <QuestionVideo key={slide.id} video={slide.video} sizeClass={`aspect-video ${zoomed ? 'h-full min-h-0 max-w-full' : 'w-full max-w-[min(100%,calc(var(--d-slide-h,70dvh)*16/9))]'}`} />
       ) : (
         slide.image_url !== undefined && (
           <img

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, ViewTransition, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 
 import { Icon, type IconName } from '@/components/Icon'
 import { LogoMark, Wordmark } from '@/components/Wordmark'
@@ -108,16 +108,15 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
           className={`z-(--z-sticky) flex shrink-0 bg-paper max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:h-16 max-md:gap-1 max-md:border-t-(length:--bw-2) max-md:p-1 md:sticky md:top-0 md:h-dvh md:flex-col md:gap-1 md:overflow-y-auto md:border-r-(length:--bw-2) md:p-3 md:transition-[width] md:duration-(--dur-fast) border-edge print:hidden ${small ? 'md:w-18' : 'md:w-57'} ${inEditor ? 'max-md:hidden' : ''}`}
         >
           <div className={`mb-3 flex h-14 shrink-0 items-center gap-3 max-md:hidden ${small ? 'justify-center' : 'px-1'}`}>
-            {small ? (
-              <LogoMark className="h-11 w-12" />
-            ) : (
-              <>
-                <Wordmark className="text-[2.5rem]" />
-                <span className="flex flex-col items-start gap-1 text-sm leading-none text-ink-muted">
-                  {t('section_name')}
-                  <BetaBadge />
-                </span>
-              </>
+            <Link to="/studio" title={t('home.title')} className="shrink-0 rounded-pill">
+              {small ? <LogoMark className="h-11 w-12" /> : <Wordmark className="text-[2.5rem]" />}
+              <span className="sr-only">{t('home.title')}</span>
+            </Link>
+            {!small && (
+              <span className="flex flex-col items-start gap-1 text-sm leading-none text-ink-muted">
+                {t('section_name')}
+                <BetaBadge />
+              </span>
             )}
           </div>
           <nav aria-label={t('nav.label')} className="contents">

@@ -12,9 +12,11 @@ import { RichText } from '@/components/RichText'
 import { TeamMark } from '@/components/team/TeamMark'
 
 import { FitToHeight } from './FitToHeight'
+import type { NowPlaying } from './audioQueue'
 import { QuestionVideo } from './QuestionVideo'
 import { groupByOption, isClosing, textTier, timeLimitOf } from './derive'
 import { formatDelta, formatNumber } from './format'
+import { SoundProgress, SoundWave } from './SoundWave'
 import { AnswerStrip, PickedNames } from './TeamRows'
 import { TimerRing } from './TimerRing'
 import { VoidedQuestion } from './Notices'
@@ -52,10 +54,12 @@ interface QuestionStageProps {
   enterDelayMs?: number
   /** Tören perdesi ekrandayken video oynatılmaz; perde kalkınca sunucunun oynat durumu uygulanır. */
   holdMedia?: boolean
+  /** O an duyulan ses: soru kartında ya da şıkta gösterilir. */
+  sound?: NowPlaying | null
 }
 
 /** Soru sayfası: question_shown, answering, paused, locked, revealed (DESIGN §5.1.2–5.1.5). */
-export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, enterDelayMs = 0, holdMedia = false }: QuestionStageProps): JSX.Element {
+export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, enterDelayMs = 0, holdMedia = false, sound = null }: QuestionStageProps): JSX.Element {
   const { t, i18n } = useTranslation('display')
   const session = state.session
   const question = state.question
@@ -64,6 +68,10 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
   const [enter, setEnter] = useState({ sqId, delay: enterDelayMs })
   if (enter.sqId !== sqId) setEnter({ sqId, delay: enterDelayMs })
   const enterDelay = enter.sqId === sqId ? enter.delay : enterDelayMs
+  // Şıklar süreyle geldiyse tören çoktan bitmiştir: gecikmeden dağıtılırlar.
+  const optionsHidden = question?.options_hidden === true
+  const [lateSq, setLateSq] = useState<string>()
+  if (optionsHidden && lateSq !== sqId) setLateSq(sqId)
   if (session === null || question === undefined) return <VoidedQuestion />
   if (question.versus !== undefined) return <VersusStage state={state} question={question} versus={question.versus} receivedAt={receivedAt} />
 
@@ -125,8 +133,8 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
   const numeric = question.type === 'numeric'
   // Açılışta şeridin yeri korunur (açıklama oraya yazılır), yoksa sahne yeniden ölçeklenir. Eksi boşluk şık ızgarasının alt payını karşılar.
   const footer = (
-    <div className={`grid shrink-0 *:[grid-area:1/1]${hasPassage ? ' min-w-0 flex-1 items-center' : numeric ? '' : ' -mt-[2.25rem]'}`}>
-      {!(revealed && numeric) && (
+    <div className={`grid shrink-0 *:[grid-area:1/1]${hasPassage ? ' min-w-0 flex-1 items-center' : numeric || optionsHidden ? '' : ' -mt-[2.25rem]'}`}>
+      {!(revealed && numeric) && !optionsHidden && (
         <div className={revealed ? 'invisible' : undefined}>
           <AnswerStrip teams={stripTeams} answered={answeredCount} enabled={status !== 'question_shown'} />
         </div>
@@ -174,6 +182,14 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
                 >
                   <RichText text={question.text.text} />
                 </h1>
+                {/* Çalan soru sesi kartın alt kenarına biner: yer kaplamaz, soru yeniden boyutlanmaz. */}
+                {sound?.track.key === 'question' && (
+                  <span className="absolute -bottom-[1.375rem] left-6 z-1 flex h-[2.75rem] items-center gap-4 rounded-1 border-[length:var(--bw-2)] border-ink bg-paper px-4 text-accent">
+                    <SoundWave />
+                    <span className="sr-only">{t('audio.playing')}</span>
+                    <SoundProgress now={sound} className="h-[0.5rem] w-[16rem] rounded-pill bg-line" />
+                  </span>
+                )}
               </div>
               {hasImage && !imageBelow && media(false)}
               {beside && <SmallRing status={status} closing={closing} stamp={stamp} sqId={question.sq_id} remainingMs={session.remaining_ms} timeLimitMs={timeLimitOf(state)} receivedAt={receivedAt} />}
@@ -227,7 +243,7 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
               <div className={beside ? 'flex items-start gap-6' : 'contents'}>
               {beside && media(true)}
               <div className={(beside ? 'min-w-0 flex-1' : 'contents') + hideIn('text', 'media')}>
-              <OptionGrid
+              {!optionsHidden && <OptionGrid
                 options={question.options}
                 locked={status === 'locked'}
                 correctIds={correctIds}
@@ -239,8 +255,9 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
                 hasImage={hasImage}
                 rowMin={beside || hasPassage ? '6.5rem' : undefined}
                 lang={i18n.language}
-                enterDelay={enterDelay}
-              />
+                enterDelay={lateSq === sqId ? 1 : enterDelay}
+                sound={sound}
+              />}
               </div>
               </div>
             )}
@@ -353,6 +370,7 @@ interface OptionGridProps {
   lang: string
   /** Şık dağıtma başlangıcı (ms); soru geçişi töreni sürerken onun sonuna kayar. */
   enterDelay: number
+  sound: NowPlaying | null
 }
 
 function OptionGrid(props: OptionGridProps): JSX.Element {
@@ -400,6 +418,7 @@ function OptionCard({
   totalPicks,
   lang,
   enterDelay,
+  sound,
 }: OptionGridProps & {
   option: DisplayOption
   index: number
@@ -407,6 +426,7 @@ function OptionCard({
 }): JSX.Element {
   const { t } = useTranslation('display')
   const text = option.text.text
+  const speaking = sound?.track.key === option.id
   const size = OPTION_TIER[textTier(plainText(text).length, [45, 90, 200])]
   // `correctIds` yalnız revealed iken dolu gelir; yoksa ne doğru ne yanlış işareti taşırız.
   const verdict = revealed && correctIds !== undefined ? (correctIds.includes(option.id) ? 'correct' : 'wrong') : undefined
@@ -464,7 +484,7 @@ function OptionCard({
         {verdict === 'correct' && <span className="sr-only">{t('state.correct')}</span>}
         {/* Kilit simgesi ve sayı aynı ayrılmış yere gelir; açılışta harfin yanından kalkan şeklin 3rem'i de buraya eklenir: metnin genişliği (satır sayısı) durumdan duruma değişmez. */}
         <span className={`flex shrink-0 justify-end ${revealed ? 'min-w-[6rem]' : 'min-w-[3rem]'}`}>
-          {locked && <LockIcon />}
+          {speaking ? <SoundWave /> : locked && <LockIcon />}
           {revealed && (
             <span className="font-mono text-d-meta font-semibold tabular-nums" aria-label={t('reveal.count', { count })}>
               {formatNumber(count, lang)}
@@ -472,6 +492,7 @@ function OptionCard({
           )}
         </span>
       </div>
+      {speaking && !revealed && <SoundProgress now={sound} className="absolute inset-x-0 bottom-0 h-[0.5rem]" />}
       {verdict === 'correct' && (
         <svg aria-hidden="true" viewBox="0 0 860 180" preserveAspectRatio="none" className="d-mark" focusable="false">
           <path pathLength={1} d="M90 9C300 2 640 3 800 7c40 2 54 20 55 76 1 62-6 88-48 91-240 7-520 6-756 2C8 173 3 150 4 92 5 30 14 10 62 7 200 0 420 4 560 12" />

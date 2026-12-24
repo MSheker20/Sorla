@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -9,10 +9,14 @@ import { MAX_SLIDE_TITLE, slidePayload, slideValues, validateSlide, type SlideFo
 import { ErrorAlert } from './ErrorAlert'
 import { LocalizedFields } from './LocalizedFields'
 import { MediaPicker } from './MediaParts'
-import { createSlide, deleteSlide, invalidateContent, studioKeys, updateSlide } from './studioApi'
+import { QuestionThemePanel } from './QuestionThemePanel'
+import { SettingRow } from './QuestionToolbar'
+import { SlideLivePreview } from './SlideLivePreview'
+import { createSlide, deleteSlide, invalidateContent, listThemes, studioKeys, updateSlide } from './studioApi'
+import { themeLook } from './themeCatalog'
 import { useToast } from './toastContext'
 import { useDirty } from './useUnsavedChanges'
-import { btnPrimary, errorCls, helpCls, panelCls } from './ui'
+import { btnPrimary, btnSecondary, errorCls, helpCls, panelCls } from './ui'
 import { VideoFields } from './VideoFields'
 
 interface SlideEditorProps {
@@ -31,13 +35,17 @@ interface SlideEditorProps {
  * gösterilir; soru numarasını etkilemez. Soru editöründen farklı olarak açık "Kaydet" ile yazılır.
  */
 export function SlideEditor({ quiz, slide, afterId, onSaved, onDeleted, onUnsafeChange }: SlideEditorProps): JSX.Element {
-  const { t } = useTranslation('studio')
+  const { t, i18n } = useTranslation('studio')
   const qc = useQueryClient()
   const notify = useToast()
   const locales = quiz.content_locales
   const def = quiz.default_locale
   const [values, setValues] = useState<SlideFormValues>(() => slideValues(slide))
   const [attempted, setAttempted] = useState(false)
+  const [themeOpen, setThemeOpen] = useState(false)
+  const themeId = values.themeId ?? quiz.theme_id
+  const themes = useQuery({ queryKey: studioKeys.themes(), queryFn: listThemes, retry: false })
+  const themeName = themeLook(i18n, themes.data?.find((th) => th.id === themeId)).name
   const patch = (p: Partial<SlideFormValues>): void => {
     setValues((v) => ({ ...v, ...p }))
   }
@@ -74,72 +82,106 @@ export function SlideEditor({ quiz, slide, afterId, onSaved, onDeleted, onUnsafe
   })
 
   return (
-    <form
-      aria-label={slide === undefined ? t('slide.new') : t('slide.edit')}
-      className={`${panelCls} flex max-w-3xl flex-col gap-5`}
-      onSubmit={(e) => {
-        e.preventDefault()
-        setAttempted(true)
-        if (Object.keys(errors).length === 0) save.mutate()
-      }}
-    >
-      <div className="flex flex-col gap-1">
-        <span className="font-mono text-xs font-semibold uppercase tracking-wide text-ink-muted">{t('slide.label')}</span>
-        <p className={helpCls}>{t('slide.help')}</p>
-      </div>
-      <LocalizedFields
-        labelKey="slide.title_in"
-        locales={locales}
-        defaultLocale={def}
-        values={values.title}
-        onChange={(title) => {
-          patch({ title })
+    <div className="grid items-start gap-4 min-[66.25rem]:grid-cols-[minmax(0,1fr)_minmax(18rem,42%)]">
+      <form
+        aria-label={slide === undefined ? t('slide.new') : t('slide.edit')}
+        className={`${panelCls} flex min-w-0 flex-col gap-5`}
+        onSubmit={(e) => {
+          e.preventDefault()
+          setAttempted(true)
+          if (Object.keys(errors).length === 0) save.mutate()
         }}
-        max={MAX_SLIDE_TITLE}
-        errorPrefix="title"
-        errors={shown}
-      />
-      <div className="flex flex-col gap-3">
-        {hasVideo ? (
-          <p className={helpCls}>{t('question.image_or_video')}</p>
-        ) : (
-          <MediaPicker
-            kind="image"
-            label={t('slide.image')}
-            value={values.imageAssetId}
-            onChange={(id) => {
-              patch({ imageAssetId: id })
+      >
+        <div className="flex flex-col gap-1">
+          <span className="font-mono text-xs font-semibold uppercase tracking-wide text-ink-muted">{t('slide.label')}</span>
+          <p className={helpCls}>{t('slide.help')}</p>
+        </div>
+        <LocalizedFields
+          labelKey="slide.title_in"
+          locales={locales}
+          defaultLocale={def}
+          values={values.title}
+          onChange={(title) => {
+            patch({ title })
+          }}
+          max={MAX_SLIDE_TITLE}
+          errorPrefix="title"
+          errors={shown}
+        />
+        <div className="flex flex-col gap-3">
+          {hasVideo ? (
+            <p className={helpCls}>{t('question.image_or_video')}</p>
+          ) : (
+            <MediaPicker
+              kind="image"
+              label={t('slide.image')}
+              value={values.imageAssetId}
+              onChange={(id) => {
+                patch({ imageAssetId: id })
+              }}
+            />
+          )}
+          {values.imageAssetId === null && (
+            <div className="flex flex-col gap-2">
+              <VideoFields values={values} errors={shown} onChange={patch} />
+            </div>
+          )}
+        </div>
+        <SettingRow
+          icon="palette"
+          label={t('slide.theme')}
+          value={values.themeId === null ? t('question_theme.inherited') : themeName}
+          open={themeOpen}
+          onToggle={() => {
+            setThemeOpen((v) => !v)
+          }}
+        >
+          <QuestionThemePanel
+            themeId={themeId}
+            text={values.title[def] ?? ''}
+            options={[]}
+            onPick={(id) => {
+              patch({ themeId: id })
+              return Promise.resolve()
             }}
           />
+          {values.themeId !== null && (
+            <button
+              type="button"
+              className={`${btnSecondary} self-start`}
+              onClick={() => {
+                patch({ themeId: null })
+              }}
+            >
+              {t('question_theme.reset')}
+            </button>
+          )}
+          <p className={helpCls}>{t('slide.theme_help')}</p>
+        </SettingRow>
+        {shown.slide !== undefined && (
+          <p role="alert" className={errorCls}>
+            {t('form.error.slide_empty')}
+          </p>
         )}
-        {values.imageAssetId === null && (
-          <div className="flex flex-col gap-2">
-            <VideoFields values={values} errors={shown} onChange={patch} />
-          </div>
-        )}
-      </div>
-      {shown.slide !== undefined && (
-        <p role="alert" className={errorCls}>
-          {t('form.error.slide_empty')}
-        </p>
-      )}
-      <ErrorAlert error={save.error ?? remove.error} />
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" className={btnPrimary} disabled={save.isPending}>
-          {t('slide.save')}
-        </button>
-        {slide !== undefined && (
-          <ConfirmInline
-            label={t('editor.delete')}
-            message={t('slide.delete_confirm')}
-            confirmLabel={t('slide.delete_yes')}
-            pending={remove.isPending}
-            onConfirm={() => {
-              remove.mutate()
-            }}
-          />
-        )}
-      </div>
-    </form>
+        <ErrorAlert error={save.error ?? remove.error} />
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" className={btnPrimary} disabled={save.isPending}>
+            {t('slide.save')}
+          </button>
+          {slide !== undefined && (
+            <ConfirmInline
+              label={t('editor.delete')}
+              message={t('slide.delete_confirm')}
+              confirmLabel={t('slide.delete_yes')}
+              pending={remove.isPending}
+              onConfirm={() => {
+                remove.mutate()
+              }}
+            />
+          )}
+        </div>
+      </form>
+      <SlideLivePreview values={values} themeId={themeId} themeName={themeName} locale={def} />
+    </div>
   )
 }

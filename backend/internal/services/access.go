@@ -62,6 +62,8 @@ type Revoker interface {
 	RevokeDisplaySession(id uuid.UUID)
 	RevokeTeam(teamID uuid.UUID)
 	ContentChanged(gameID uuid.UUID)
+	// PresenceChanged yalnız host ve display'i tazeler (grup koptu/döndü).
+	PresenceChanged(gameID uuid.UUID)
 }
 
 type nopRevoker struct{}
@@ -71,12 +73,15 @@ func (nopRevoker) RevokeDevice(uuid.UUID)         {}
 func (nopRevoker) RevokeDisplaySession(uuid.UUID) {}
 func (nopRevoker) RevokeTeam(uuid.UUID)           {}
 func (nopRevoker) ContentChanged(uuid.UUID)       {}
+func (nopRevoker) PresenceChanged(uuid.UUID)      {}
 
 // Access kimlik, katılım ve cihaz servisidir.
 type Access struct {
-	store   *repository.Store
-	clock   Clock
-	revoker Revoker
+	store    *repository.Store
+	clock    Clock
+	revoker  Revoker
+	presence teamPresence
+	rejoins  rejoinBook
 }
 
 // NewAccess Access üretir; clock nil ise gerçek saat kullanılır.
@@ -84,7 +89,8 @@ func NewAccess(store *repository.Store, clock Clock) *Access {
 	if clock == nil {
 		clock = RealClock{}
 	}
-	return &Access{store: store, clock: clock, revoker: nopRevoker{}}
+	return &Access{store: store, clock: clock, revoker: nopRevoker{},
+		presence: teamPresence{teams: map[uuid.UUID]*teamSeen{}}, rejoins: rejoinBook{byHash: map[string]*rejoin{}}}
 }
 
 // WithRevoker iptal bildirimlerini r'ye bağlar ve a'yı döner.
@@ -748,8 +754,9 @@ func (a *Access) AuthenticatePlayer(ctx context.Context, token string) (*PlayerP
 	return &PlayerPrincipal{DeviceID: d.ID, TeamID: d.TeamID, GameID: d.GameID}, nil
 }
 
-// RevokePlayerDevice player cihazını kendi isteğiyle iptal eder (DELETE /play/session). Açık girişte
-// grubun cevap/puan geçmişi yoksa grup da silinir ve ad serbest kalır (PC §8.10).
+// RevokePlayerDevice player cihazını kendi isteğiyle iptal eder (DELETE /play/session). Açık girişte grup da
+// çıkar: cevap/puan geçmişi yoksa silinir ve ad serbest kalır, varsa süren etaptan çekilir (PC §8.10, E47).
+// Biten oyunun sıralaması değişmez.
 func (a *Access) RevokePlayerDevice(ctx context.Context, p *PlayerPrincipal) error {
 	err := a.store.InTx(ctx, func(r *repository.Repo) error {
 		g, err := r.LockGame(p.GameID)
@@ -763,7 +770,11 @@ func (a *Access) RevokePlayerDevice(ctx context.Context, p *PlayerPrincipal) err
 		if g.JoinMode != models.JoinOpen {
 			return nil
 		}
-		_, err = deleteTeamIfNoHistory(r, p.TeamID)
+		if g.Status != models.GameOpen {
+			_, err = deleteTeamIfNoHistory(r, p.TeamID)
+			return err
+		}
+		_, err = removeGameTeam(r, p.GameID, p.TeamID, "", nil, now)
 		return err
 	})
 	if err != nil {

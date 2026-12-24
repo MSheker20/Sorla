@@ -2,6 +2,7 @@ package services
 
 import (
 	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/services/questiontypes"
 	"github.com/google/uuid"
 	"net/url"
 	"regexp"
@@ -97,11 +98,30 @@ func videoOf(q *models.GameQuestion, s *models.GameSession) *QuestionVideo {
 }
 
 // QuestionAudio sorunun ses durumu: display ve host'a gider, play'e hiç gitmez. Ses adresi burada yoktur;
-// yalnız display ayrıca alır (S25). Aralık yalnız soru sesinindir, Playing şık seslerini de kapsar.
+// yalnız display ayrıca alır (S25). Aralık soru sesinindir (şıklarınki şıktadır); Playing şık seslerini de kapsar.
 type QuestionAudio struct {
 	StartSec *int `json:"start_sec,omitempty"`
 	EndSec   *int `json:"end_sec,omitempty"`
 	Playing  bool `json:"playing"`
+	// Track çalan ses: yok = soru, sonra şıklar sırayla; 0 = soru; 1-6 = şık (konum + 1).
+	Track *int16 `json:"track,omitempty"`
+}
+
+// optionsHidden şıklar display'e henüz gitmiyor mu: "şıklar süreyle gelsin" açık ve süre başlamadı.
+func optionsHidden(q *models.GameQuestion, s *models.GameSession) bool {
+	return s.OptionsWithTimer && s.Status == models.StatusQuestionShown &&
+		(q.Type == questiontypes.MultipleChoice || q.Type == questiontypes.TrueFalse)
+}
+
+// trackHasAudio istenen sesin çalınabilir olup olmadığını döner (track: QuestionAudio.Track); gizli şıkkın sesi çalınmaz.
+func trackHasAudio(q *models.GameQuestion, opts []models.GameOption, track *int16, hidden bool) bool {
+	switch {
+	case track == nil:
+		return hasAudio(q, opts)
+	case *track == 0:
+		return q.AudioAssetID != nil
+	}
+	return !hidden && slices.ContainsFunc(opts, func(o models.GameOption) bool { return o.Position == *track-1 && o.AudioAssetID != nil })
 }
 
 // hasAudio soruda ya da şıklarından birinde ses var mı.
@@ -113,7 +133,8 @@ func audioOf(q *models.GameQuestion, opts []models.GameOption, s *models.GameSes
 	if !hasAudio(q, opts) {
 		return nil
 	}
-	return &QuestionAudio{StartSec: q.AudioStartSec, EndSec: q.AudioEndSec, Playing: s.AudioPlaying && s.Status != models.StatusSlideShown}
+	return &QuestionAudio{StartSec: q.AudioStartSec, EndSec: q.AudioEndSec,
+		Playing: s.AudioPlaying && s.Status != models.StatusSlideShown, Track: s.AudioTrack}
 }
 
 // SlideView ara slayt içeriğidir: display'e ekrandaki slayt, host'a ekrandaki ve sıradaki slayt.

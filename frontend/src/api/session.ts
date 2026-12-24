@@ -1,5 +1,5 @@
-// Oturum tokenları sessionStorage'dadır (localStorage değil); URL'de token tutulmaz.
-// Sapma: PC §9.3/§9.4 localStorage der; görev gereği sessionStorage ve rol başına tek kayıt.
+// Oturum tokenları sessionStorage'dadır, rol başına tek kayıt; URL'de token tutulmaz. Yalnız yarışmacı (play)
+// localStorage'dadır: sekmesi kapanan ya da QR'ı yeniden okutan telefon aynı gruba döner (PC §9.4).
 
 export type SessionRole = 'play' | 'host' | 'display'
 /** Yönetici (stüdyo) oturumu: canlı akış yoktur, bu yüzden SSE rol tablosuna girmez. */
@@ -10,6 +10,8 @@ export interface StoredSession {
   token: string
   /** Oyun kimliği (play/host); display'de boş. */
   gameId: string | null
+  /** Açık girişte katılınan oyunun PIN'i: aynı QR yeniden okutulunca oturum sürer. */
+  pin?: string
 }
 
 const KEY_PREFIX = 'sorla.session.'
@@ -18,6 +20,10 @@ const listeners = new Set<(role: AnyRole) => void>()
 
 function storageKey(role: AnyRole): string {
   return `${KEY_PREFIX}${role}`
+}
+
+function storageOf(role: AnyRole): Storage {
+  return role === 'play' ? localStorage : sessionStorage
 }
 
 function isStored(value: unknown): value is StoredSession {
@@ -30,7 +36,7 @@ export function getSession(role: AnyRole): StoredSession | null {
   const cached = memory.get(role)
   if (cached) return cached
   try {
-    const raw = sessionStorage.getItem(storageKey(role))
+    const raw = getStorageRaw(role)
     if (raw === null) return null
     const parsed: unknown = JSON.parse(raw)
     if (isStored(parsed)) {
@@ -38,7 +44,7 @@ export function getSession(role: AnyRole): StoredSession | null {
       return parsed
     }
   } catch {
-    // sessionStorage kapalı ya da bozuk kayıt: oturum yok say.
+    // bozuk kayıt: oturum yok say.
   }
   return null
 }
@@ -47,11 +53,11 @@ export function getToken(role: AnyRole): string | null {
   return getSession(role)?.token ?? null
 }
 
-export function setSession(role: AnyRole, token: string, gameId: string | null = null): void {
-  const value: StoredSession = { token, gameId }
+export function setSession(role: AnyRole, token: string, gameId: string | null = null, pin?: string): void {
+  const value: StoredSession = { token, gameId, ...(pin === undefined ? {} : { pin }) }
   memory.set(role, value)
   try {
-    sessionStorage.setItem(storageKey(role), JSON.stringify(value))
+    storageOf(role).setItem(storageKey(role), JSON.stringify(value))
   } catch {
     // Depolama yazılamadı: oturum yalnızca bellekte yaşar.
   }
@@ -69,18 +75,21 @@ export function purgeSessions(storage: Storage): void {
 }
 
 export function clearSession(role: AnyRole): void {
-  const had = memory.delete(role) || getSessionStorageRaw(role) !== null
+  const own = memory.get(role)
+  const raw = getStorageRaw(role)
+  const had = memory.delete(role) || raw !== null
   try {
-    sessionStorage.removeItem(storageKey(role))
+    // Başka sekme bu arada yeni bir oturum yazmış olabilir (localStorage ortaktır): o kayıt silinmez.
+    if (own === undefined || raw === JSON.stringify(own)) storageOf(role).removeItem(storageKey(role))
   } catch {
     // yok say
   }
   if (had) notify(role)
 }
 
-function getSessionStorageRaw(role: AnyRole): string | null {
+function getStorageRaw(role: AnyRole): string | null {
   try {
-    return sessionStorage.getItem(storageKey(role))
+    return storageOf(role).getItem(storageKey(role))
   } catch {
     return null
   }

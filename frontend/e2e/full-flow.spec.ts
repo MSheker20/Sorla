@@ -38,7 +38,7 @@ test('hazır gruplar: stüdyoda kurulum, 2 etaplı plan, baştan sona oyun', asy
     await host.getByLabel('Email').fill(E2E_ADMIN_EMAIL)
     await host.getByLabel('Password').fill(E2E_ADMIN_PASSWORD)
     await host.getByRole('button', { name: 'Sign in' }).click()
-    await expect(host.getByRole('heading', { name: 'Quizzes' })).toBeVisible()
+    await expect(host.getByRole('heading', { name: 'Home' })).toBeVisible()
     await host.getByRole('link', { name: 'New quiz' }).first().click()
     await host.getByLabel(/^Title \(English\)/).fill(title)
     await host.getByRole('button', { name: 'Create', exact: true }).click()

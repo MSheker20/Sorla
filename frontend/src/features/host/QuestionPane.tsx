@@ -9,7 +9,7 @@ import { RichText } from '@/components/RichText'
 import { formatDecimal } from '@/lib/decimal'
 
 import { hostSetJoinClosed } from './hostApi'
-import { pickText } from './hostLogic'
+import { optionsHidden, pickText } from './hostLogic'
 import { SlidePreview } from './SlidePreview'
 import type { HostRunner } from './useHostRunner'
 import { btnSecondary } from './ui'
@@ -181,6 +181,11 @@ function CurrentQuestion({ state, question, locales, runner, connected }: PanePr
             </p>
           )}
         </div>
+      )}
+      {optionsHidden(state) && (
+        <p role="status" className="text-ink-muted">
+          {t('question.options_hidden')}
+        </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
         {!revealed && (

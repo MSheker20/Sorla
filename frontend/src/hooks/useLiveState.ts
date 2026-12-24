@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
-import { getDisplayState, getHostState, getPlayState } from '@/api/client'
+import { getDisplayState, getHostState, getPlayState, isApiError } from '@/api/client'
 import { liveKeys } from '@/api/queryKeys'
 import { getToken, subscribeSession, type SessionRole } from '@/api/session'
 import type { DisplayState, HostState, PlayState } from '@/api/types'
@@ -9,6 +9,11 @@ import { startSse } from '@/lib/sse'
 
 /** SSE bağlı değilken display/play durum ucunu çekme aralığı (PC §7.4 güvenlik ağı). */
 export const FALLBACK_POLL_MS = 5_000
+/** Yanıtsız kalan durum isteği kesilip yinelenir: telefon ölü bağlantıda süresiz beklemesin. */
+export const STATE_TIMEOUT_MS = 4_000
+const STATE_RETRIES = 2
+/** Verinin varış anı ile ölçümün aynı isteğe ait sayıldığı en büyük fark. */
+const SAME_FETCH_MS = 100
 
 export interface LiveStateOptions<T> {
   role: SessionRole
@@ -45,6 +50,32 @@ export function computeRemaining(anchorMs: number, remainingMs: number, nowMs: n
   return Math.max(0, anchorMs + remainingMs - Math.max(nowMs, anchorMs))
 }
 
+/** Ağ hatası, zaman aşımı ve 5xx hemen yinelenir; diğer 4xx yanıtları kesindir. */
+export function shouldRetryState(failures: number, err: Error): boolean {
+  return failures < STATE_RETRIES && (!isApiError(err) || err.status === 0 || err.status >= 500)
+}
+
+/**
+ * Arka arkaya gelen olayları tek sıraya dizer: süren istek iptal edilmez, bitince bir kez daha çekilir.
+ * İptal edilseydi, her cevapta olay gelirken gidiş dönüşü olay aralığından uzun telefon hiç yanıt alamazdı.
+ */
+export function createRefresher(fetchOnce: () => Promise<unknown>): () => void {
+  let running = false
+  let again = false
+  return () => {
+    again = true
+    if (running) return
+    running = true
+    void (async () => {
+      while (again) {
+        again = false
+        await fetchOnce().catch(() => undefined)
+      }
+      running = false
+    })()
+  }
+}
+
 function hasServerNow(v: unknown): v is { server_now: string } {
   return typeof v === 'object' && v !== null && 'server_now' in v && typeof v.server_now === 'string'
 }
@@ -70,25 +101,44 @@ export function useLiveState<T>(opts: LiveStateOptions<T>): LiveState<T> {
   const enabled = (opts.enabled ?? true) && hasToken && !revoked
   const poll = opts.pollWhenDisconnected ?? role !== 'host'
 
+  const [timing, setTiming] = useState({ at: 0, rtt: 0 })
+
   const query = useQuery({
     queryKey,
-    queryFn: ({ signal }) => queryFn(signal),
+    queryFn: async ({ signal }) => {
+      const ctl = new AbortController()
+      const abort = (): void => {
+        ctl.abort()
+      }
+      signal.addEventListener('abort', abort)
+      const timer = setTimeout(abort, STATE_TIMEOUT_MS)
+      const sentAt = Date.now()
+      try {
+        const data = await queryFn(ctl.signal)
+        const at = Date.now()
+        setTiming({ at, rtt: at - sentAt })
+        return data
+      } finally {
+        clearTimeout(timer)
+        signal.removeEventListener('abort', abort)
+      }
+    },
     enabled,
-    // Akış açıkken de son çekim hatalıysa yoklanır: retry yok, yeni olay gelmezse ekran eski/hata durumunda kalırdı.
+    // Akış açıkken de son çekim hatalıysa yoklanır: yeni olay gelmezse ekran eski/hata durumunda kalırdı.
     refetchInterval: (q) => (poll && (!connected || q.state.status === 'error') ? FALLBACK_POLL_MS : false),
-    retry: false,
+    retry: shouldRetryState,
+    retryDelay: (n) => 300 * 2 ** n * (0.8 + Math.random() * 0.4),
   })
 
   useEffect(() => {
     if (!enabled) return undefined
+    const refresh = createRefresher(() => queryClient.invalidateQueries({ queryKey: keyRef.current }))
     const stop = startSse({
       role,
-      onChanged: () => {
-        void queryClient.invalidateQueries({ queryKey: keyRef.current })
-      },
+      onChanged: refresh,
       onOpen: () => {
         setConnected(true)
-        void queryClient.invalidateQueries({ queryKey: keyRef.current })
+        refresh()
       },
       onDisconnect: () => {
         setConnected(false)
@@ -104,7 +154,9 @@ export function useLiveState<T>(opts: LiveStateOptions<T>): LiveState<T> {
     }
   }, [enabled, role, queryClient])
 
-  const receivedAt = query.dataUpdatedAt
+  // `remaining_ms` yanıt yola çıkarken doğruydu: çapa, gidiş dönüşün yarısı kadar geriye alınır.
+  const lag = Math.abs(query.dataUpdatedAt - timing.at) < SAME_FETCH_MS ? timing.rtt / 2 : 0
+  const receivedAt = query.dataUpdatedAt - lag
   const serverOffsetMs = hasServerNow(query.data) ? estimateServerOffset(query.data.server_now, receivedAt) : null
 
   return {

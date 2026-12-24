@@ -15,6 +15,7 @@ import { StyleBackdrop } from '@/themes/StyleBackdrop'
 
 import {
   deriveView,
+  expectedTeams,
   isScoreStatus,
   displayScreenOf,
   PRE_REVEAL_STATUSES,
@@ -89,7 +90,7 @@ function DisplayScene({
 
   const tracks = collectTracks(state.question)
   // Soru sesi tören perdesi kalkınca başlar (perde arkasında çalmaz).
-  const audio = useQuestionAudio(state.question?.sq_id, holdMedia ? '' : status, tracks, state.question?.audio?.playing === true)
+  const audio = useQuestionAudio(state.question?.sq_id, holdMedia ? '' : status, tracks, state.question?.audio?.playing === true, state.question?.audio?.track)
 
   // Soru öncesi sıralar: puan tablosunda sıra değişimi çipi için (render sırasında türetilen durum).
   const [baseline, setBaseline] = useState<{ key: string; ranks: Map<string, number> }>({
@@ -177,7 +178,7 @@ function DisplayScene({
               )}
               {showProgress && (
                 <span className="font-mono text-d-meta font-semibold tabular-nums">
-                  {t('answers.count', { answered, total: state.teams.length })}
+                  {t('answers.count', { answered, total: expectedTeams(state.teams).length })}
                 </span>
               )}
             </>
@@ -191,6 +192,7 @@ function DisplayScene({
             onUnlockAudio={audio.unlock}
             enterDelayMs={enterDelayMs}
             holdMedia={holdMedia}
+            sound={audio.now}
           />
         )}
         {view === 'slide' && state.slide !== undefined && <SlideStage slide={state.slide} />}

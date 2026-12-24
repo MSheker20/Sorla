@@ -36,37 +36,45 @@ type HostDevice struct {
 	IsSelf    bool      `json:"is_self"`
 }
 
-// HostSession host oturum özeti (PC §8.9).
-type HostSession struct {
-	ID             uuid.UUID       `json:"id"`
-	StageID        uuid.UUID       `json:"stage_id"`
-	Status         string          `json:"status"`
-	Version        int64           `json:"version"`
-	Rev            int64           `json:"rev"`
-	ContentLocale  string          `json:"content_locale"`
-	DefaultLocale  string          `json:"default_locale"`
-	ContentLocales []string        `json:"content_locales"`
-	PlayersEnabled bool            `json:"players_enabled"`
-	Zoom           string          `json:"zoom"`
-	FinalView      string          `json:"final_view"`
-	DeadlineAt     *time.Time      `json:"deadline_at"`
-	RemainingMS    *int            `json:"remaining_ms"`
-	HostConnected  bool            `json:"host_connected"`
-	LastTransition *HostTransition `json:"last_transition"`
+// HostRejoin başka telefondan gruba dönmek isteyen oyuncunun bekleyen isteği (PC §3.16a).
+type HostRejoin struct {
+	ID     uuid.UUID `json:"id"`
+	TeamID uuid.UUID `json:"team_id"`
 }
 
-// HostOption host şıkkı: ham çok dilli metin ve doğruluk; ses YOK (K4).
+// HostSession host oturum özeti (PC §8.9).
+type HostSession struct {
+	ID               uuid.UUID       `json:"id"`
+	StageID          uuid.UUID       `json:"stage_id"`
+	Status           string          `json:"status"`
+	Version          int64           `json:"version"`
+	Rev              int64           `json:"rev"`
+	ContentLocale    string          `json:"content_locale"`
+	DefaultLocale    string          `json:"default_locale"`
+	ContentLocales   []string        `json:"content_locales"`
+	PlayersEnabled   bool            `json:"players_enabled"`
+	OptionsWithTimer bool            `json:"options_with_timer"`
+	Zoom             string          `json:"zoom"`
+	FinalView        string          `json:"final_view"`
+	DeadlineAt       *time.Time      `json:"deadline_at"`
+	RemainingMS      *int            `json:"remaining_ms"`
+	HostConnected    bool            `json:"host_connected"`
+	LastTransition   *HostTransition `json:"last_transition"`
+}
+
+// HostOption host şıkkı: ham çok dilli metin ve doğruluk; ses adresi YOK (K4).
 type HostOption struct {
 	ID        uuid.UUID            `json:"id"`
 	Label     string               `json:"label"`
 	Text      models.LocalizedText `json:"text"`
 	IsCorrect bool                 `json:"is_correct"`
+	HasAudio  bool                 `json:"has_audio,omitempty"` // host şıkkın sesini display'de çalabilir
 }
 
 func hostOptions(opts []services.HostOption) []HostOption {
 	out := make([]HostOption, 0, len(opts))
 	for _, o := range opts {
-		out = append(out, HostOption{ID: o.ID, Label: optionLabel(o.Position), Text: o.Text, IsCorrect: o.IsCorrect})
+		out = append(out, HostOption{ID: o.ID, Label: optionLabel(o.Position), Text: o.Text, IsCorrect: o.IsCorrect, HasAudio: o.HasAudio})
 	}
 	return out
 }
@@ -86,7 +94,8 @@ type HostQuestion struct {
 	Passage              models.LocalizedText    `json:"passage"`
 	ImageURL             string                  `json:"image_url,omitempty"`
 	Video                *services.QuestionVideo `json:"video,omitempty"`
-	Audio                *services.QuestionAudio `json:"audio,omitempty"` // ses adresi yoktur (S25)
+	Audio                *services.QuestionAudio `json:"audio,omitempty"`     // ses adresi yoktur (S25)
+	HasAudio             bool                    `json:"has_audio,omitempty"` // sorunun kendi sesi var (Audio yalnız şık sesleriyle de dolar)
 	Explanation          models.LocalizedText    `json:"explanation"`
 	Options              []HostOption            `json:"options"`
 	CorrectOptionID      *uuid.UUID              `json:"correct_option_id"`
@@ -126,10 +135,12 @@ type HostTeam struct {
 	LogoURL          string               `json:"logo_url,omitempty"`
 	Status           string               `json:"status"`
 	ConnectedDevices int                  `json:"connected_devices"`
-	Answer           *HostAnswer          `json:"answer"`
-	Total            int                  `json:"total"`
-	QuestionDelta    int                  `json:"question_delta"`
-	Rank             int                  `json:"rank"`
+	// Offline grubun telefonundan bir süredir haber yok (PC §3.16a).
+	Offline       bool        `json:"offline"`
+	Answer        *HostAnswer `json:"answer"`
+	Total         int         `json:"total"`
+	QuestionDelta int         `json:"question_delta"`
+	Rank          int         `json:"rank"`
 }
 
 // HostRank sıralama satırı.
@@ -174,6 +185,7 @@ type HostState struct {
 	ServerNow        time.Time     `json:"server_now"`
 	Game             HostGame      `json:"game"`
 	HostDevices      []HostDevice  `json:"host_devices"`
+	Rejoins          []HostRejoin  `json:"rejoins,omitempty"`
 	DisplayConnected bool          `json:"display_connected"`
 	Session          *HostSession  `json:"session"`
 	Question         *HostQuestion `json:"question,omitempty"`
@@ -203,6 +215,7 @@ type HostInput struct {
 	DisplayConnected bool
 	// PublicOrigin katılım adresinin kökü (ör. https://sorla.msheker.dev).
 	PublicOrigin string
+	Rejoins      []services.RejoinInfo
 }
 
 // NewHostState HostView'i host DTO'suna çevirir. Host'a ses URL'si verilmez (K4/S25).
@@ -211,6 +224,9 @@ func NewHostState(in HostInput) *HostState {
 		Theme: buildTheme(in.Dir, in.Media, false), HostDevices: in.Devices, DisplayConnected: in.DisplayConnected,
 		Game: HostGame{ID: in.Dir.GameID, JoinMode: in.Dir.JoinMode, Status: in.Dir.Status, PIN: in.Dir.PIN,
 			JoinURL: JoinURL(in.PublicOrigin, in.Dir.PIN), JoinClosed: in.Dir.JoinClosed}}
+	for _, rj := range in.Rejoins {
+		st.Rejoins = append(st.Rejoins, HostRejoin{ID: rj.ID, TeamID: rj.TeamID})
+	}
 	if st.HostDevices == nil {
 		st.HostDevices = []HostDevice{}
 	}
@@ -222,7 +238,7 @@ func NewHostState(in HostInput) *HostState {
 	s := v.Session
 	hs := &HostSession{ID: s.ID, StageID: s.StageID, Status: s.Status, Version: s.Version, Rev: s.Rev,
 		ContentLocale: s.ContentLocale, DefaultLocale: in.Dir.DefaultLocale, ContentLocales: contentLocales(in.Dir.ContentLocales),
-		PlayersEnabled: s.PlayersEnabled, Zoom: s.Zoom, FinalView: s.FinalView, DeadlineAt: s.DeadlineAt,
+		PlayersEnabled: s.PlayersEnabled, OptionsWithTimer: s.OptionsWithTimer, Zoom: s.Zoom, FinalView: s.FinalView, DeadlineAt: s.DeadlineAt,
 		RemainingMS: v.RemainingMS, HostConnected: in.HostConnected}
 	if lt := v.LastTransition; lt != nil {
 		t := &HostTransition{Action: lt.Action, At: lt.CreatedAt, HostSessionLabel: v.LastTransitionLabel}
@@ -236,7 +252,7 @@ func NewHostState(in HostInput) *HostState {
 	if q := v.Question; q != nil {
 		hq := &HostQuestion{SQID: q.SQID, GameQuestionID: q.GameQuestionID, Type: q.Type, CorrectValue: q.CorrectValue, Ordinal: q.Ordinal, Total: in.Total, Status: q.Status,
 			AnswerMode: q.AnswerMode, Points: q.Points, TimeLimitSec: q.TimeLimitSec, Text: q.Text, Passage: q.Passage,
-			Explanation: q.Explanation, ImageURL: mediaURL(in.Media, q.ImageAssetID), Video: q.Video, Audio: q.Audio,
+			Explanation: q.Explanation, ImageURL: mediaURL(in.Media, q.ImageAssetID), Video: q.Video, Audio: q.Audio, HasAudio: q.HasAudio,
 			CorrectOptionID: q.CorrectOptionID, ExtensionSecondsUsed: q.ExtensionSecondsUsed, TiebreakTeamIDs: q.TiebreakTeamIDs}
 		hq.Options = hostOptions(q.Options)
 		hq.Versus = newHostVersus(q.Versus, in.Media)
@@ -255,7 +271,7 @@ func NewHostState(in HostInput) *HostState {
 	for _, t := range in.Dir.Teams {
 		row := byTeam[t.ID]
 		ht := HostTeam{ID: t.ID, Number: t.Number, Name: t.Name, Color: t.Color, Shape: t.Shape, Fill: t.Fill,
-			LogoURL: mediaURL(in.Media, t.LogoAssetID), Status: t.Status, ConnectedDevices: t.ConnectedDevices,
+			LogoURL: mediaURL(in.Media, t.LogoAssetID), Status: t.Status, ConnectedDevices: t.ConnectedDevices, Offline: t.Offline,
 			Total: row.Total, QuestionDelta: row.QuestionDelta, Rank: row.Rank}
 		if a := row.Answer; a != nil {
 			ht.Answer = &HostAnswer{OptionID: a.OptionID, Value: a.NumericValue, Source: a.Source, AcceptedAt: a.AcceptedAt, ResponseMS: a.ResponseMS}

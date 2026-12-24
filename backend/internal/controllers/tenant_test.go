@@ -182,6 +182,9 @@ func TestTenantListsAndReferences(t *testing.T) {
 	}
 	assert.Contains(t, ids("/quizzes", e.tokA), e.quiz.ID.String())
 	assert.Empty(t, ids("/quizzes", e.tokB))
+	games := func(tok string) string { return e.do(http.MethodGet, "/games", tok, nil).Body.String() }
+	assert.Contains(t, games(e.tokA), e.rw().gm.ID.String())
+	assert.NotContains(t, games(e.tokB), e.rw().gm.ID.String(), "A'nın oyunu B'nin anasayfasında")
 	assert.Empty(t, ids("/media", e.tokB))
 	assert.Contains(t, ids("/media", e.tokA), e.ids[repository.OwnedMedia].String())
 

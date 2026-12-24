@@ -56,10 +56,13 @@ func (r *Repo) ThemeUsageCounts(themeIDs []uuid.UUID) (map[uuid.UUID]int, error)
 	}
 	err := r.db.Raw(`SELECT id, count(*) AS n FROM (SELECT theme_id AS id, id AS holder FROM quizzes WHERE theme_id IN @ids
   UNION SELECT theme_id, quiz_id FROM questions WHERE theme_id IN @ids
+  UNION SELECT theme_id, quiz_id FROM quiz_slides WHERE theme_id IN @ids
   UNION SELECT theme_id, id FROM competitions WHERE theme_id IN @ids
   UNION SELECT theme_id, id FROM games WHERE status = 'open' AND theme_id IN @ids
   UNION SELECT gq.theme_id, gq.game_id FROM game_questions gq JOIN games g ON g.id = gq.game_id
-    WHERE g.status = 'open' AND gq.theme_id IN @ids) u GROUP BY id`, map[string]any{"ids": themeIDs}).
+    WHERE g.status = 'open' AND gq.theme_id IN @ids
+  UNION SELECT gs.theme_id, gs.game_id FROM game_slides gs JOIN games g ON g.id = gs.game_id
+    WHERE g.status = 'open' AND gs.theme_id IN @ids) u GROUP BY id`, map[string]any{"ids": themeIDs}).
 		Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("theme usage counts: %w", err)
@@ -118,10 +121,11 @@ func (r *Repo) DeleteTheme(id uuid.UUID) error {
 	return nil
 }
 
-// OpenGamesUsingTheme temayı (kendisi ya da bir sorusu) kullanan açık oyunların kimliklerini döner.
+// OpenGamesUsingTheme temayı (kendisi, bir sorusu ya da bir slaydı) kullanan açık oyunların kimliklerini döner.
 func (r *Repo) OpenGamesUsingTheme(themeID uuid.UUID) ([]uuid.UUID, error) {
 	var ids []uuid.UUID
-	err := r.db.Model(&models.Game{}).Where("status = ? AND (theme_id = ? OR id IN (SELECT game_id FROM game_questions WHERE theme_id = ?))", models.GameOpen, themeID, themeID).
+	err := r.db.Model(&models.Game{}).Where("status = ? AND (theme_id = ? OR id IN (SELECT game_id FROM game_questions WHERE theme_id = ? UNION SELECT game_id FROM game_slides WHERE theme_id = ?))",
+		models.GameOpen, themeID, themeID, themeID).
 		Pluck("id", &ids).Error
 	if err != nil {
 		return nil, fmt.Errorf("open games using theme: %w", err)

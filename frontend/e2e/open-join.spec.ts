@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
-import { API, control, enterHost, holdReveal, joinWithPin, newScreen, optionButton, readEnvelope, setupGame, showQuestion } from './helpers.ts'
+import { API, control, enterHost, holdReveal, hostAct, joinWithPin, newScreen, optionButton, readEnvelope, setupGame, showQuestion } from './helpers.ts'
 
 // ROADMAP Faz 4.5 kabul: açık giriş + "Ekranı aç" (bilet, sessionStorage'da host token'ı yok) + tek etapta bitiş.
 
@@ -85,6 +85,74 @@ test('açık giriş: ekranı aç, PIN ile katılım, ad çakışması, grup çı
     const { page: late } = await screen()
     await late.goto(`/play#p=${pin}`)
     await expect(late.getByRole('alert')).toContainText('Incorrect PIN.')
+  } finally {
+    await Promise.all(ctxs.map((c) => c.close()))
+  }
+})
+
+test('açık giriş: sekmesi kapanan telefon grubuna döner, çıkan yalnız yeni adla girer', async ({ browser, request }) => {
+  const game = await setupGame(request, { questions: 2, mode: 'open' })
+  const pin = game.pin ?? ''
+  const ctx = await newScreen(browser)
+  try {
+    const first = await ctx.newPage()
+    await joinWithPin(first, pin, 'Alpha Team')
+    await expect(first.getByText('Waiting for a question')).toBeVisible()
+    await first.close()
+
+    // Aynı telefon QR'ı yeniden okutur: ad sorulmaz.
+    const phone = await ctx.newPage()
+    await phone.goto(`/play#p=${pin}`)
+    await expect(phone.getByText('Alpha Team')).toBeVisible()
+
+    await hostAct(request, game.hostToken, 'show_question')
+    await hostAct(request, game.hostToken, 'start_timer')
+    await optionButton(phone, 'A').click()
+    await expect(phone.getByText('Your answer is received and locked')).toBeVisible()
+
+    await phone.getByRole('button', { name: 'Leave game' }).click()
+    await phone.getByRole('button', { name: 'Leave', exact: true }).click()
+    const name = phone.getByRole('textbox', { name: 'Team name' })
+    await name.fill('Alpha Team')
+    await name.press('Enter')
+    await expect(phone.getByRole('alert')).toContainText('That team name is taken.')
+    await name.fill('Omega Team')
+    await name.press('Enter')
+    await expect(phone.getByText('Omega Team')).toBeVisible()
+    await expect(phone.getByRole('group', { name: 'Answer options' })).toBeVisible()
+  } finally {
+    await ctx.close()
+  }
+})
+
+test('açık giriş: başka telefon host onayıyla gruba döner; host oyunu sonuçlarla bitirir', async ({ browser, request }) => {
+  const game = await setupGame(request, { questions: 2, mode: 'open' })
+  const pin = game.pin ?? ''
+  const ctxs = await Promise.all([newScreen(browser), newScreen(browser), newScreen(browser)])
+  try {
+    const [host, old, fresh] = (await Promise.all(ctxs.map((c) => c.newPage()))) as [Page, Page, Page]
+    await enterHost(host, game)
+    await joinWithPin(old, pin, 'Alpha Team')
+    await expect(old.getByText('Waiting for a question')).toBeVisible()
+    await showQuestion(host)
+    await control(host, 'Start timer')
+    await optionButton(old, 'A').click()
+    await expect(old.getByText('Your answer is received and locked')).toBeVisible()
+
+    // Yeni telefon aynı adı yazar; host onaylayana kadar giremez, sonra grubun durumunu görür ve eski telefon düşer.
+    await joinWithPin(fresh, pin, 'Alpha Team')
+    await fresh.getByRole('button', { name: 'This is my team, I changed phones' }).click()
+    await expect(fresh.getByText('Waiting for the host to approve')).toBeVisible()
+    await host.getByRole('button', { name: /^Approve/ }).click()
+    await expect(fresh.getByText('Your answer is received and locked')).toBeVisible()
+    await expect(old.getByText('Your answer is received and locked')).toBeHidden()
+
+    await control(host, 'Lock answers')
+    await holdReveal(host)
+    await host.getByRole('button', { name: 'Fix and settings' }).click()
+    await host.getByRole('button', { name: 'End game' }).click()
+    await host.getByRole('button', { name: /^Show the results/ }).click()
+    await expect(fresh.getByText('Competition complete')).toBeVisible()
   } finally {
     await Promise.all(ctxs.map((c) => c.close()))
   }

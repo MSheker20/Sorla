@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/api/client'
 import { clearSession, getToken, setSession } from '@/api/session'
+import type { GameListItem } from '@/api/types'
 
 import { makeListItem, mockApi, renderStudio } from './studioTestUtils'
 
@@ -100,12 +101,38 @@ describe('stüdyo girişi', () => {
 })
 
 describe('oturum ve yönlendirme', () => {
-  it('oturumla /studio quizlere yönlenir', async () => {
-    mockApi({ 'GET /me': () => ME, 'GET /quizzes': () => LIST })
+  it('/studio anasayfadır: açık oyuna dönülür ya da bitirilir, son sonuç bağlantısı oyunu açar; logo anasayfaya götürür', async () => {
+    const game = (id: string, over: Partial<GameListItem>): GameListItem => ({
+      id, quiz_id: 'q-1', competition_id: null, title: { tr: 'Bilgi yarışı' }, join_mode: 'open', status: 'open', started_at: '2026-12-24T10:00:00Z',
+      finished_at: null, team_count: 3, stage_count: 1, winner: null, ...over,
+    })
+    let open = [game('g-1', {})]
+    const calls = mockApi({
+      'GET /me': () => ME,
+      'GET /quizzes': () => LIST,
+      'GET /games': () => ({ open, finished: [game('g-2', { quiz_id: null, competition_id: 'c-1', title: { tr: 'Final' }, status: 'finished', winner: { name: { tr: 'Edirne' } } })] }),
+      'POST /games/g-1/finish': () => {
+        open = []
+        return {}
+      },
+    })
     setSession('admin', 'tok')
+    const user = userEvent.setup()
     const { router } = renderStudio('/studio')
+    expect(await screen.findByRole('button', { name: 'Devam: Bilgi yarışı' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sonuçları gör: Final' })).toHaveAttribute('href', '/studio/competitions/c-1/games?oyun=g-2')
+    expect(screen.getByText(/Kazanan: Edirne/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Bitir: Bilgi yarışı' }))
+    await user.click(screen.getByRole('button', { name: 'Evet, bitir' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Açık oyunlar' })).not.toBeInTheDocument()
+    })
+    expect(calls.some((c) => c.path === '/games/g-1/finish')).toBe(true)
+    await user.click(screen.getByRole('link', { name: 'Bütün quizler' }))
     expect(await screen.findByRole('heading', { name: 'Quizler' })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/studio/quizzes')
+    await user.click(screen.getAllByRole('link', { name: /Anasayfa/ })[0] as HTMLElement)
+    expect(await screen.findByRole('heading', { name: 'Anasayfa' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/studio')
   })
 
   it('oturum kendiliğinden kapanınca (401) giriş ve "oturum sona erdi" bildirimi çıkar', async () => {

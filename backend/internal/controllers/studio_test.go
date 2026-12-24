@@ -116,7 +116,7 @@ func TestStudioRoutesRegisteredAsAdmin(t *testing.T) {
 		"PATCH /api/v1/competitions/:id", "DELETE /api/v1/competitions/:id", "GET /api/v1/competitions/:id/stages", "PUT /api/v1/competitions/:id/stages",
 		"GET /api/v1/quizzes", "POST /api/v1/quizzes", "GET /api/v1/quizzes/:id", "PATCH /api/v1/quizzes/:id", "DELETE /api/v1/quizzes/:id",
 		"GET /api/v1/quizzes/:id/readiness", "GET /api/v1/quizzes/:id/games", "POST /api/v1/quizzes/:id/games",
-		"GET /api/v1/games/:id", "POST /api/v1/games/:id/host-sessions", "GET /api/v1/games/:id/host-sessions",
+		"GET /api/v1/games", "GET /api/v1/games/:id", "POST /api/v1/games/:id/host-sessions", "GET /api/v1/games/:id/host-sessions",
 		"DELETE /api/v1/games/:id/host-sessions/:hsId", "POST /api/v1/games/:id/finish", "POST /api/v1/games/:id/sessions/current/abort",
 		"DELETE /api/v1/games/:id", "GET /api/v1/games/:id/sessions", "GET /api/v1/scoring-rules",
 		"GET /api/v1/competitions/:id/readiness", "GET /api/v1/competitions/:id/games", "POST /api/v1/competitions/:id/games",
@@ -228,7 +228,7 @@ func TestStudioQuizToGameHTTP(t *testing.T) {
 	// Quiz düzenlenebilir kalır; açık oturum varken oyun bitirilemez.
 	s.ok(http.MethodPatch, "/quizzes/"+qid, obj{"title": obj{"tr": "Yeni ad"}}, http.StatusOK)
 	s.fail(http.MethodPost, "/games/"+gid+"/finish", nil, http.StatusConflict, "session_open")
-	// abort_session: açık oturum iptal edilir ve oyun aynı istekte biter.
+	// abort_session: açık oturum kapanır ve oyun aynı istekte biter.
 	fin := s.ok(http.MethodPost, "/games/"+gid+"/finish", obj{"abort_session": true}, http.StatusOK)
 	assert.Equal(t, "finished", fin["status"])
 	// Host token'ı bitişten sonra 24 saat okunabilir kalır (PC §4.9); yeni bilet/oturum açılamaz.
@@ -237,6 +237,10 @@ func TestStudioQuizToGameHTTP(t *testing.T) {
 	s.fail(http.MethodPost, "/games/"+gid+"/host-sessions", nil, http.StatusConflict, "game_finished")
 	games := listData(t, s.do(http.MethodGet, "/competitions/"+cid+"/games", nil))
 	require.Len(t, games, 1)
+	// Anasayfa: hesabın açık ve biten oyunları (hesap yalıtımı: tenant_test).
+	home := s.ok(http.MethodGet, "/games", nil, http.StatusOK)
+	assert.Contains(t, ids(home["finished"], "id"), gid)
+	assert.NotContains(t, ids(home["open"], "id"), gid)
 	// Bitince yeni oyun açılabilir.
 	s.ok("POST", "/competitions/"+cid+"/games", obj{"request_id": uuid.NewString()}, 201)
 }
@@ -281,10 +285,14 @@ func TestOpenJoinByPINHTTP(t *testing.T) {
 	// Oyun açıkken de katılım sürer (soru gösterilirken).
 	data(t, s.call(http.MethodPost, "/play/join", "", obj{"pin": pin, "team_name": "Bursa"}), http.StatusCreated)
 
-	// Oturum açıkken oyun bitirilemez; önce oturum iptal edilir.
+	// Oturum açıkken stüdyo oyunu onaysız bitiremez; host sonuçsuz kapatabilir, açılmış soru yokken sonuç gösteremez.
 	s.fail(http.MethodPost, "/games/"+game["id"].(string)+"/finish", nil, http.StatusConflict, "session_open")
+	errCode(t, s.call(http.MethodPost, "/host/game/finish", host, obj{}), http.StatusBadRequest, "validation_failed")
+	errCode(t, s.call(http.MethodPost, "/host/game/finish", host, obj{"results": true}), http.StatusConflict, "no_scored_questions")
+	assert.Contains(t, ids(s.ok(http.MethodGet, "/games", nil, http.StatusOK)["open"], "id"), game["id"])
 	s.ok(http.MethodPost, "/games/"+game["id"].(string)+"/sessions/current/abort", obj{"confirm": "ABORT"}, http.StatusOK)
-	s.ok(http.MethodPost, "/games/"+game["id"].(string)+"/finish", nil, http.StatusOK)
+	data(t, s.call(http.MethodPost, "/host/game/finish", host, obj{"results": false}), http.StatusOK)
+	errCode(t, s.call(http.MethodPost, "/host/game/finish", host, obj{"results": false}), http.StatusConflict, "invalid_status")
 	errCode(t, s.call(http.MethodPost, "/play/pin", "", obj{"pin": pin}), http.StatusNotFound, "invalid_pin")
 	// Player token'ı bitişten sonra 24 saat sonuç görmek için geçerlidir (PC §4.10).
 	assert.Equal(t, "aborted", data(t, s.call(http.MethodGet, "/play/state", tok, nil), http.StatusOK)["session"].(obj)["status"])

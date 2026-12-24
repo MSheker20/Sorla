@@ -17,6 +17,7 @@ export interface Competition {
   default_locale: Locale
   answer_mode: AnswerMode
   players_enabled: boolean
+  options_with_timer: boolean
   theme_id: Uuid | null
   cover_asset_id: Uuid | null
   tiebreak_quiz_id: Uuid | null
@@ -104,6 +105,7 @@ export function toCompetitionPayload(values: QuizFormValues): CompetitionInput {
     default_locale: p.default_locale,
     answer_mode: p.answer_mode,
     players_enabled: p.players_enabled,
+    options_with_timer: p.options_with_timer,
     theme_id: p.theme_id,
     cover_asset_id: p.cover_asset_id,
   }
@@ -118,6 +120,7 @@ export function valuesFromCompetition(c: Competition): QuizFormValues {
     defaultLocale: c.default_locale,
     answerMode: c.answer_mode,
     playersEnabled: c.players_enabled,
+    optionsWithTimer: c.options_with_timer,
     themeId: c.theme_id ?? '',
     coverAssetId: c.cover_asset_id,
   }

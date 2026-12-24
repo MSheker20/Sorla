@@ -13,7 +13,7 @@ const PROBE_HEADER = 'x-e2e-probe'
  */
 async function evictPlayStream(play: Page): Promise<void> {
   await play.evaluate(async (header) => {
-    const raw = sessionStorage.getItem('sorla.session.play')
+    const raw = localStorage.getItem('sorla.session.play')
     if (raw === null) throw new Error('play oturumu yok')
     const { token } = JSON.parse(raw) as { token: string }
     const ctl = new AbortController()

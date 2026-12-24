@@ -34,6 +34,7 @@ import {
   validateQuestion,
   withType,
   type Errors,
+  type OptionValues,
   type QuestionFormValues,
 } from './contentLogic'
 import { emphasisKeys } from './emphasis'
@@ -52,7 +53,7 @@ import { themeLook } from './themeCatalog'
 import { previewTheme, themeValues } from './themeLogic'
 import { btnIcon, btnSecondary, errorCls, helpCls, inputCls, labelCls, panelCls } from './ui'
 import { VersusFields } from './VersusFields'
-import { RangeFields, VideoFields } from './VideoFields'
+import { VideoFields } from './VideoFields'
 
 const AUTOSAVE_MS = 800
 
@@ -100,7 +101,7 @@ interface QuestionEditorProps {
 /** Kayıt imzası: şık kimlikleri hariç yük; kimlik dolunca "değişti" sayılmaz. */
 function signature(v: QuestionFormValues, locales: readonly string[]): string {
   const p = questionPayload(v, locales)
-  return JSON.stringify({ ...p, options: p.options.map((o) => [o.text, o.is_correct, o.audio_asset_id]) })
+  return JSON.stringify({ ...p, options: p.options.map((o) => [o.text, o.is_correct, o.audio_asset_id, o.audio_start_sec, o.audio_end_sec]) })
 }
 
 /**
@@ -235,6 +236,9 @@ export function QuestionEditor({ quiz, question, afterId, number, questions, onS
   }
 
   const missingIn = new Set(missing.map((m) => m.locale))
+  const patchOption = (key: string, p: Partial<OptionValues>): void => {
+    patch({ options: values.options.map((x) => (x.key === key ? { ...x, ...p } : x)) })
+  }
   const toggleAudio = (key: string): void => {
     setAudioOpen((cur) => (cur === key ? null : key))
   }
@@ -598,13 +602,20 @@ export function QuestionEditor({ quiz, question, afterId, number, questions, onS
                         {dyn(`form.error.${code}`, { max: MAX_OPTION })}
                       </p>
                     )}
-                    {audioOpen === o.key && (
+                    {(audioOpen === o.key || shown[`option_audio.${o.key}`] !== undefined) && (
                       <MediaPicker
                         kind="audio"
                         label={t('question.option_audio', { letter })}
                         value={o.audioAssetId}
                         onChange={(id) => {
-                          patch({ options: values.options.map((x) => (x.key === o.key ? { ...x, audioAssetId: id } : x)) })
+                          patchOption(o.key, { audioAssetId: id, audioStart: '', audioEnd: '' })
+                        }}
+                        trim={{
+                          range: { start: o.audioStart, end: o.audioEnd },
+                          invalid: shown[`option_audio.${o.key}`] !== undefined,
+                          onChange: ({ start, end }) => {
+                            patchOption(o.key, { audioStart: start, audioEnd: end })
+                          },
                         }}
                       />
                     )}
@@ -741,22 +752,16 @@ export function QuestionEditor({ quiz, question, afterId, number, questions, onS
                 label={t('question.audio')}
                 value={values.audioAssetId}
                 onChange={(id) => {
-                  patch({ audioAssetId: id })
+                  patch({ audioAssetId: id, audioStart: '', audioEnd: '' })
+                }}
+                trim={{
+                  range: { start: values.audioStart, end: values.audioEnd },
+                  invalid: shown.audio_range !== undefined,
+                  onChange: ({ start, end }) => {
+                    patch({ audioStart: start, audioEnd: end })
+                  },
                 }}
               />
-              {values.audioAssetId !== null && (
-                <RangeFields
-                  start={values.audioStart}
-                  end={values.audioEnd}
-                  invalid={shown.audio_range !== undefined}
-                  onStart={(audioStart) => {
-                    patch({ audioStart })
-                  }}
-                  onEnd={(audioEnd) => {
-                    patch({ audioEnd })
-                  }}
-                />
-              )}
             </SettingRow>
             {hasAudio(values) && (
               <SettingRow icon="player-play" label={t('question.audio_playback')} value={nameOf(audioStartNames, values.audioManual ? 'host' : 'auto')} {...rowProps('audio-start')}>

@@ -10,7 +10,7 @@ import { plainText } from '@/lib/richText'
 import { safeAssetUrl } from '@/lib/theme'
 import { currentMatch, isFinalMatch, matchOrdinal, roundCount } from '@/lib/versus'
 
-import { groupByOption, isClosing, textTier, timeLimitOf } from './derive'
+import { expectedTeams, groupByOption, isClosing, textTier, timeLimitOf } from './derive'
 import { FitToHeight } from './FitToHeight'
 import { AnswerStrip, PickedNames } from './TeamRows'
 import { TimerRing } from './TimerRing'
@@ -255,7 +255,7 @@ function MatchView({ state, question, versus, match, status, receivedAt }: Match
           {!revealed && <span className="text-[5rem] leading-none font-extrabold">{t('versus.or')}</span>}
         </div>
       </div>
-      {!revealed && <AnswerStrip teams={state.teams} answered={answered} enabled label={t('versus.voted', { count: answered, total: state.teams.length })} />}
+      {!revealed && <AnswerStrip teams={state.teams} answered={answered} enabled label={t('versus.voted', { count: answered, total: expectedTeams(state.teams).length })} />}
     </>
   )
 }

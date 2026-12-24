@@ -28,6 +28,7 @@ export interface QuizFormValues {
   defaultLocale: Locale
   answerMode: AnswerMode
   playersEnabled: boolean
+  optionsWithTimer: boolean
   /** Boş = yerleşik tema. */
   themeId: string
   coverAssetId: string | null
@@ -42,6 +43,7 @@ export function emptyFormValues(uiLocale: string): QuizFormValues {
     defaultLocale: loc,
     answerMode: 'players',
     playersEnabled: true,
+    optionsWithTimer: false,
     themeId: '',
     coverAssetId: null,
   }
@@ -55,6 +57,7 @@ export function valuesFromQuiz(q: Quiz): QuizFormValues {
     defaultLocale: q.default_locale,
     answerMode: q.answer_mode,
     playersEnabled: q.players_enabled,
+    optionsWithTimer: q.options_with_timer,
     themeId: q.theme_id ?? '',
     coverAssetId: q.cover_asset_id,
   }
@@ -104,6 +107,7 @@ export function toPayload(values: QuizFormValues): QuizInput {
     default_locale: effectiveDefault(values),
     answer_mode: values.answerMode,
     players_enabled: values.playersEnabled,
+    options_with_timer: values.optionsWithTimer,
     theme_id: values.themeId === '' ? null : values.themeId,
     cover_asset_id: values.coverAssetId,
   }

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { DisplayTeam } from '@/api/types'
 import { TeamMark } from '@/components/team/TeamMark'
 
-import { sortByNumber } from './derive'
+import { expectedTeams, sortByNumber } from './derive'
 
 const MAX_NAMES = 5
 
@@ -99,7 +99,7 @@ export function AnswerStrip({ teams, answered, enabled, label }: AnswerStripProp
         })}
       </ul>
       <p className="shrink-0 font-mono text-d-meta font-semibold tabular-nums">
-        {label ?? t('answers.count', { answered, total: teams.length })}
+        {label ?? t('answers.count', { answered, total: expectedTeams(teams).length })}
       </p>
     </div>
   )

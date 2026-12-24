@@ -130,7 +130,7 @@ describe('PlayLive', () => {
     usePlayStateMock.mockReturnValue(live({ data: playState('aborted', 2) }))
     view.rerender(ui(vi.fn()))
     expect(screen.queryByText('Waiting for a question')).not.toBeInTheDocument()
-    expect(screen.getByText('Session ended')).toBeInTheDocument()
+    expect(screen.getByText('The game is over')).toBeInTheDocument()
   })
 
   it('revoked: oturumu siler ve onRevoked çağırır', () => {

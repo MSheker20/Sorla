@@ -152,11 +152,13 @@ type Quiz struct {
 	AnswerMode     string        `gorm:"type:varchar(8);not null;default:players"`
 	// PlayersEnabled DB varsayılanı (true) schema_extras'ta kurulur; GORM default etiketi
 	// konmaz, aksi hâlde false değeri yazılamaz (GORM sıfır değeri atlar).
-	PlayersEnabled bool       `gorm:"not null"`
-	ThemeID        *uuid.UUID `gorm:"type:uuid"`
-	CoverAssetID   *uuid.UUID `gorm:"type:uuid"`
-	CreatedAt      time.Time  `gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedAt      time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	PlayersEnabled bool `gorm:"not null"`
+	// OptionsWithTimer açıksa display'de şıklar süre başlayınca gelir; oyunun oturumlarına varsayılan olur.
+	OptionsWithTimer bool       `gorm:"not null;default:false"`
+	ThemeID          *uuid.UUID `gorm:"type:uuid"`
+	CoverAssetID     *uuid.UUID `gorm:"type:uuid"`
+	CreatedAt        time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt        time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 type Competition struct {
@@ -169,12 +171,14 @@ type Competition struct {
 	AnswerMode     string        `gorm:"type:varchar(8);not null;default:players"`
 	// PlayersEnabled DB varsayılanı (true) schema_extras'ta kurulur; GORM default etiketi
 	// konmaz, aksi hâlde false değeri yazılamaz (GORM sıfır değeri atlar).
-	PlayersEnabled bool       `gorm:"not null"`
-	ThemeID        *uuid.UUID `gorm:"type:uuid"`
-	CoverAssetID   *uuid.UUID `gorm:"type:uuid"`
-	TiebreakQuizID *uuid.UUID `gorm:"type:uuid"`
-	CreatedAt      time.Time  `gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedAt      time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	PlayersEnabled bool `gorm:"not null"`
+	// OptionsWithTimer açıksa display'de şıklar süre başlayınca gelir; oyunun oturumlarına varsayılan olur.
+	OptionsWithTimer bool       `gorm:"not null;default:false"`
+	ThemeID          *uuid.UUID `gorm:"type:uuid"`
+	CoverAssetID     *uuid.UUID `gorm:"type:uuid"`
+	TiebreakQuizID   *uuid.UUID `gorm:"type:uuid"`
+	CreatedAt        time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt        time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 type CompetitionStage struct {
@@ -192,23 +196,24 @@ type CompetitionStage struct {
 
 // Game bir quiz veya yarışmanın bir oynatmasıdır (PC §3.3). İçerik açılışta kopyalanır.
 type Game struct {
-	ID             uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	QuizID         *uuid.UUID    `gorm:"type:uuid"`
-	CompetitionID  *uuid.UUID    `gorm:"type:uuid"`
-	JoinMode       string        `gorm:"type:varchar(8);not null"`
-	Status         string        `gorm:"type:varchar(12);not null;default:open"`
-	PIN            *string       `gorm:"column:pin;type:char(6)" json:"-"`
-	JoinClosed     bool          `gorm:"not null;default:false"` // açık girişte yeni grup alınmaz (PC §3.6)
-	Title          LocalizedText `gorm:"type:jsonb;not null"`
-	ContentLocales StringArray   `gorm:"type:text[];not null"`
-	DefaultLocale  string        `gorm:"type:varchar(5);not null"`
-	AnswerMode     string        `gorm:"type:varchar(8);not null"`
-	PlayersEnabled bool          `gorm:"not null"`
-	ThemeID        *uuid.UUID    `gorm:"type:uuid"`
-	StartedAt      time.Time     `gorm:"type:timestamptz;not null"`
-	FinishedAt     *time.Time    `gorm:"type:timestamptz"`
-	CreatedAt      time.Time     `gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedAt      time.Time     `gorm:"type:timestamptz;not null;default:now()"`
+	ID               uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	QuizID           *uuid.UUID    `gorm:"type:uuid"`
+	CompetitionID    *uuid.UUID    `gorm:"type:uuid"`
+	JoinMode         string        `gorm:"type:varchar(8);not null"`
+	Status           string        `gorm:"type:varchar(12);not null;default:open"`
+	PIN              *string       `gorm:"column:pin;type:char(6)" json:"-"`
+	JoinClosed       bool          `gorm:"not null;default:false"` // açık girişte yeni grup alınmaz (PC §3.6)
+	Title            LocalizedText `gorm:"type:jsonb;not null"`
+	ContentLocales   StringArray   `gorm:"type:text[];not null"`
+	DefaultLocale    string        `gorm:"type:varchar(5);not null"`
+	AnswerMode       string        `gorm:"type:varchar(8);not null"`
+	PlayersEnabled   bool          `gorm:"not null"`
+	OptionsWithTimer bool          `gorm:"not null;default:false"`
+	ThemeID          *uuid.UUID    `gorm:"type:uuid"`
+	StartedAt        time.Time     `gorm:"type:timestamptz;not null"`
+	FinishedAt       *time.Time    `gorm:"type:timestamptz"`
+	CreatedAt        time.Time     `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt        time.Time     `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 // ThemeStyleStamp Sorla'nın kendi görünümüdür (varsayılan tema stili).
@@ -417,14 +422,16 @@ type VersusVote struct {
 
 // Option şıktır (PC §3.9). IsCorrect JSON'a asla doğrudan çıkmaz (PC §5).
 type Option struct {
-	ID           uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	QuestionID   uuid.UUID     `gorm:"type:uuid;not null"`
-	Position     int16         `gorm:"type:smallint;not null"`
-	Text         LocalizedText `gorm:"type:jsonb;not null"`
-	IsCorrect    bool          `gorm:"not null;default:false" json:"-"`
-	AudioAssetID *uuid.UUID    `gorm:"type:uuid"`
-	CreatedAt    time.Time     `gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedAt    time.Time     `gorm:"type:timestamptz;not null;default:now()"`
+	ID            uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	QuestionID    uuid.UUID     `gorm:"type:uuid;not null"`
+	Position      int16         `gorm:"type:smallint;not null"`
+	Text          LocalizedText `gorm:"type:jsonb;not null"`
+	IsCorrect     bool          `gorm:"not null;default:false" json:"-"`
+	AudioAssetID  *uuid.UUID    `gorm:"type:uuid"`
+	AudioStartSec *int          `gorm:"type:integer"`
+	AudioEndSec   *int          `gorm:"type:integer"`
+	CreatedAt     time.Time     `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt     time.Time     `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 // GameQuestion oyundaki soru kopyasıdır (PC §3.8); açılıştan sonra içerik değişmez.
@@ -468,6 +475,8 @@ type GameOption struct {
 	Text           LocalizedText `gorm:"type:jsonb;not null"`
 	IsCorrect      bool          `gorm:"not null;default:false" json:"-"`
 	AudioAssetID   *uuid.UUID    `gorm:"type:uuid"`
+	AudioStartSec  *int          `gorm:"type:integer"`
+	AudioEndSec    *int          `gorm:"type:integer"`
 	CreatedAt      time.Time     `gorm:"type:timestamptz;not null;default:now()"`
 	UpdatedAt      time.Time     `gorm:"type:timestamptz;not null;default:now()"`
 }
@@ -491,11 +500,15 @@ type GameSession struct {
 	CurrentSlideID *uuid.UUID `gorm:"column:current_slide_id;type:uuid"`
 	ContentLocale  string     `gorm:"type:varchar(5);not null"`
 	PlayersEnabled bool       `gorm:"not null"`
+	// OptionsWithTimer: question_shown'da şıklar display'e gitmez, süre başlayınca gelir; host set_options_with_timer ile değiştirir.
+	OptionsWithTimer bool `gorm:"not null;default:false"`
 	// VideoPlaying ekrandaki sorunun ya da ara slaydın videosu oynuyor mu; show_question/show_slide
 	// öğenin otomatik oynatma ayarıyla kurar, host set_video_playing ile değiştirir.
 	VideoPlaying bool `gorm:"not null;default:false"`
 	// AudioPlaying ekrandaki sorunun sesi çalıyor mu; show_question kurar, host set_audio_playing ile değiştirir.
 	AudioPlaying bool `gorm:"not null;default:false"`
+	// AudioTrack çalan ses: NULL = soru, sonra şıklar sırayla; 0 = soru; 1-6 = şık (konum + 1).
+	AudioTrack *int16 `gorm:"type:smallint"`
 	// Zoom display'de büyütülen parça: none | text | media; soru/slayt açılınca none, host set_zoom ile değiştirir.
 	Zoom string `gorm:"type:varchar(8);not null;default:none"`
 	// FinalView oyun bitince display'deki görünüm: podium ya da özet bulgusu; host set_final_view ile değiştirir.
@@ -525,6 +538,7 @@ type SlideContent struct {
 	VideoStartSec *int          `gorm:"type:integer"`
 	VideoEndSec   *int          `gorm:"type:integer"`
 	VideoAutoplay bool          `gorm:"not null;default:false"`
+	ThemeID       *uuid.UUID    `gorm:"type:uuid"` // nil: quiz'in/oyunun teması
 }
 
 // QuizSlide sorular arasına giren ara slayttır. AfterQuestionID NULL: ilk sorudan önce.

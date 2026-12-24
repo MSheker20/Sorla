@@ -4,12 +4,14 @@ import { useTranslation } from 'react-i18next'
 import type { HostState } from '@/api/types'
 import { useIsWide } from '@/hooks/useIsWide'
 
-import { AbortConfirm } from './AbortConfirm'
 import { ActionsMenu } from './ActionsMenu'
+import { CancelQuestion } from './CancelQuestion'
 import { ControlBar } from './ControlBar'
 import { CorrectionPanel } from './CorrectionPanel'
+import { EndGame } from './EndGame'
 import { answerProgress, canCorrectQuestion, canEditAnswers } from './hostLogic'
 import { QuestionPane } from './QuestionPane'
+import { RejoinRequests } from './RejoinRequests'
 import { ScorePanel } from './ScorePanel'
 import { SettingsPanel } from './SettingsPanel'
 import { StageSummary } from './StageResults'
@@ -111,6 +113,7 @@ export function SessionView(props: SessionViewProps): JSX.Element | null {
           ))}
         </div>
       )}
+      <RejoinRequests state={state} locales={locales} runner={runner} connected={connected} />
       <main id="host-main" tabIndex={-1} className="relative grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] focus:[box-shadow:none] focus:outline-none lg:grid-cols-[minmax(0,1fr)_33.75rem] lg:px-5">
         {(wide || tab === 'question') && (
           <div className="flex min-h-0 flex-col gap-5 overflow-y-auto px-4 py-5 lg:pr-5 lg:pl-0">
@@ -174,9 +177,10 @@ export function SessionView(props: SessionViewProps): JSX.Element | null {
                 notify={notify}
               />
             )}
+            <CancelQuestion state={state} runner={runner} connected={connected} />
             <SettingsPanel state={state} runner={runner} connected={connected} />
             <ActionsMenu state={state} locales={locales} connected={connected} runner={runner} />
-            <AbortConfirm state={state} runner={runner} connected={connected} />
+            <EndGame state={state} runner={runner} connected={connected} />
             {links}
           </section>
         )}

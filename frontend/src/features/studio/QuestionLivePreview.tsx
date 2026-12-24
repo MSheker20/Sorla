@@ -1,19 +1,15 @@
-import { useQuery } from '@tanstack/react-query'
-import { useMemo, useState, type JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { Quiz } from '@/api/types'
 import { Icon } from '@/components/Icon'
 import { QuestionStage } from '@/features/display/QuestionStage'
-import { safeAssetUrl } from '@/lib/theme'
 
 import type { QuestionFormValues } from './contentLogic'
 import { DisplayFrame } from './DisplayFrame'
-import { useMediaPages } from './mediaHooks'
 import { previewState } from './previewLogic'
-import { listThemes, studioKeys } from './studioApi'
-import { previewTheme, themeValues } from './themeLogic'
 import { btnSecondary, errorCls, helpCls, panelCls } from './ui'
+import { usePreviewSources } from './usePreviewSources'
 
 const noop = (): void => undefined
 
@@ -34,15 +30,7 @@ function Stage({ quiz, themeId, values, lang, ordinal, total, revealed }: Omit<P
   // FitToHeight en küçük ölçekte bile sığdıramazsa `data-clipped` yazar: projeksiyonda içerik kesilir.
   const [clipped, setClipped] = useState(false)
   const [receivedAt] = useState(() => Date.now())
-  const themes = useQuery({ queryKey: studioKeys.themes(), queryFn: listThemes, retry: false })
-  // shortcut: yalnız yüklenmiş medya sayfalarındaki görsel çözülür (MediaPicker ile aynı); eski sayfadaki görsel önizlemede görünmez.
-  const media = useMediaPages('image')
-  const mediaUrl = (id: string | null): string | null => {
-    const asset = id === null ? undefined : media.data?.pages.flatMap((p) => p.items).find((a) => a.id === id)
-    return asset === undefined ? null : safeAssetUrl(asset.url)
-  }
-  const studioTheme = themes.data?.find((th) => th.id === themeId)
-  const theme = useMemo(() => (studioTheme === undefined ? undefined : previewTheme(themeValues(studioTheme))), [studioTheme])
+  const { theme, mediaUrl } = usePreviewSources(themeId)
   const state = previewState({ values, lang, defaultLocale: quiz.default_locale, ordinal, total, imageUrl: mediaUrl(values.imageAssetId), mediaUrl, revealed, theme })
 
   return (

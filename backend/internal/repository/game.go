@@ -12,7 +12,7 @@ import (
 
 // sessionStateColumns oyun durumu yazımında güncellenen sütunlardır.
 var sessionStateColumns = []string{
-	"status", "version", "rev", "current_sq_id", "current_match_id", "current_slide_id", "content_locale", "players_enabled", "video_playing", "audio_playing", "zoom", "final_view", "answers_open_at",
+	"status", "version", "rev", "current_sq_id", "current_match_id", "current_slide_id", "content_locale", "players_enabled", "options_with_timer", "video_playing", "audio_playing", "audio_track", "zoom", "final_view", "answers_open_at",
 	"deadline_at", "paused_remaining_ms", "tie_resolution", "ended_at", "updated_at",
 }
 
@@ -455,10 +455,27 @@ func (r *Repo) SetJoinClosed(id uuid.UUID, closed bool, now time.Time) error {
 	return r.db.Model(&models.Game{}).Where("id = ?", id).Updates(map[string]any{"join_closed": closed, "updated_at": now}).Error
 }
 
-// FinishGame oyunu bitirir ve PIN'i serbest bırakır (PC §3.3).
+// FinishGame oyunu bitirir ve PIN'i siler (PC §3.3). Hiç oynanmamış son etaplar oyunun kopyasından
+// düşer: böylece oynanan son etap oyunun son etabı, sıralaması da oyunun sonucu olur.
 func (r *Repo) FinishGame(id uuid.UUID, now time.Time) error {
+	if err := r.db.Exec(`DELETE FROM game_stages g WHERE g.game_id = ? AND g.status = ?
+		AND NOT EXISTS (SELECT 1 FROM game_sessions s WHERE s.stage_id = g.id)
+		AND EXISTS (SELECT 1 FROM game_stages c WHERE c.game_id = g.game_id AND c.status = ? AND c.position < g.position)`,
+		id, models.StagePending, models.StageCompleted).Error; err != nil {
+		return err
+	}
 	return r.db.Model(&models.Game{}).Where("id = ? AND status = ?", id, models.GameOpen).
 		Updates(map[string]any{"status": models.GameFinished, "pin": nil, "finished_at": now, "updated_at": now}).Error
+}
+
+// ListIdleOpenGames cutoff'tan beri oturumunda, ayarında ya da gruplarında değişiklik olmayan açık oyunlardır.
+func (r *Repo) ListIdleOpenGames(cutoff time.Time) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	err := r.db.Raw(`SELECT g.id FROM games g WHERE g.status = ? AND g.updated_at < ?
+		AND NOT EXISTS (SELECT 1 FROM game_sessions s WHERE s.game_id = g.id AND s.updated_at >= ?)
+		AND NOT EXISTS (SELECT 1 FROM game_teams t WHERE t.game_id = g.id AND t.created_at >= ?)
+		ORDER BY g.updated_at`, models.GameOpen, cutoff, cutoff, cutoff).Scan(&ids).Error
+	return ids, err
 }
 
 // FindStage etabı döner.

@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { apiDownload, apiRequest, apiUpload, saveBlob } from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
 import type {
+  AccountGames,
   AdminLoginResponse,
   AdminTokenResponse,
   AdminUser,
@@ -43,6 +44,7 @@ export const studioKeys = {
   readiness: (id: string) => ['studio', 'quizzes', 'readiness', id] as const,
   games: (quizId: string) => ['studio', 'games', quizId] as const,
   game: (id: string) => ['studio', 'game', id] as const,
+  accountGames: () => ['studio', 'games', 'account'] as const,
   sessions: (gameId: string) => ['studio', 'sessions', gameId] as const,
   hostSessions: (gameId: string) => ['studio', 'host-sessions', gameId] as const,
   results: (gameId: string) => ['studio', 'results', gameId] as const,
@@ -134,6 +136,16 @@ export function listGames(quizId: string): Promise<GameListItem[]> {
   return apiRequest<GameListItem[]>(`/quizzes/${enc(quizId)}/games`, { auth: 'admin' })
 }
 
+/** Anasayfa: hesabın açık oyunları ve son biten oyunları. */
+export function listAccountGames(): Promise<AccountGames> {
+  return apiRequest<AccountGames>('/games', { auth: 'admin' })
+}
+
+/** Oyun bitince ya da silinince: geçmiş, anasayfa ve kartlardaki "Açık oyun" yenilenir. */
+export async function invalidateGames(qc: QueryClient): Promise<void> {
+  await Promise.all(['games', 'quizzes', 'competitions'].map((k) => qc.invalidateQueries({ queryKey: ['studio', k] })))
+}
+
 /** `host_token` yalnız ilk yanıtta döner; çağıran onu host oturumuna yazar, başka yere yazmaz. */
 export function openGame(quizId: string, input: OpenGameInput): Promise<OpenGameResult> {
   return apiRequest<OpenGameResult>(`/quizzes/${enc(quizId)}/games`, { method: 'POST', auth: 'admin', body: input })
@@ -165,7 +177,7 @@ export function revokeHostSession(gameId: string, hostSessionId: string): Promis
   return apiRequest<Empty>(`/games/${enc(gameId)}/host-sessions/${enc(hostSessionId)}`, { method: 'DELETE', auth: 'admin' })
 }
 
-/** Oyunu bitirir; açık oturum (lobi ya da oyun ortası) varsa sunucu önce onu iptal eder (`abort_session`). */
+/** Oyunu bitirir; açık oturum varsa o da kapanır, açılmış soru varsa sonuçlar saklanır (`abort_session`). */
 export function finishGame(gameId: string): Promise<Game> {
   return apiRequest<Game>(`/games/${enc(gameId)}/finish`, { method: 'POST', auth: 'admin', body: { abort_session: true } })
 }

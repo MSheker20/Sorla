@@ -20,16 +20,34 @@ export function embedUrl(video: Pick<DisplayVideo, 'id' | 'start_sec' | 'end_sec
   return `${YOUTUBE_ORIGIN}/embed/${encodeURIComponent(video.id)}?${p.toString()}`
 }
 
-/** YouTube oynatıcı mesajından olay adı ve (varsa) oynatıcı durumu; çözülemezse null. */
-export function parsePlayerMessage(data: unknown): { event: string; state?: number } | null {
+/** Stüdyodaki kesme oynatıcısı: videonun tamamı, YouTube'un kendi denetimleriyle. */
+export function trimmerUrl(id: string, origin: string): string {
+  return `${YOUTUBE_ORIGIN}/embed/${encodeURIComponent(id)}?${new URLSearchParams({ enablejsapi: '1', rel: '0', playsinline: '1', fs: '0', origin }).toString()}`
+}
+
+export interface PlayerMessage {
+  event: string
+  state?: number
+  /** Saniye (kesirli). */
+  time?: number
+  duration?: number
+}
+
+/** YouTube oynatıcı mesajından olay adı ve (varsa) durum, o anki yer ve süre; çözülemezse null. */
+export function parsePlayerMessage(data: unknown): PlayerMessage | null {
   if (typeof data !== 'string') return null
   try {
     const parsed: unknown = JSON.parse(data)
     if (typeof parsed !== 'object' || parsed === null) return null
     const { event, info } = parsed as { event?: unknown; info?: unknown }
     if (typeof event !== 'string') return null
-    const state = typeof info === 'object' && info !== null ? (info as { playerState?: unknown }).playerState : undefined
-    return typeof state === 'number' ? { event, state } : { event }
+    const { playerState, currentTime, duration } = (typeof info === 'object' && info !== null ? info : {}) as Record<string, unknown>
+    return {
+      event,
+      ...(typeof playerState === 'number' ? { state: playerState } : {}),
+      ...(typeof currentTime === 'number' ? { time: currentTime } : {}),
+      ...(typeof duration === 'number' ? { duration } : {}),
+    }
   } catch {
     return null
   }

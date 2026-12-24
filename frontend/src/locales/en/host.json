@@ -31,6 +31,7 @@
     "extension": "+{{used}}/{{max}} s added",
     "show_question": "Show next question",
     "start_timer": "Start timer",
+    "start_with_options": "Show options and start the timer",
     "pause": "Pause",
     "resume": "Resume timer",
     "close": "Lock answers",
@@ -39,9 +40,7 @@
     "end_stage": "End stage",
     "reopen_stage": "Reopen stage",
     "finalize": "Finalize stage",
-    "skip": "Skip question",
     "reopen": "Give 30 s more",
-    "abort": "Abort session",
     "show_slide": "Show slide",
     "start_tiebreak": "Start tiebreak round",
     "more": "More actions",
@@ -61,8 +60,6 @@
     "extension_limit": "Extra time limit would be exceeded."
   },
   "confirm": {
-    "skip_title": "Skip this question?",
-    "skip_body": "Answers are voided and the correct answer is not shown.",
     "finalize_title": "Finalize this stage?",
     "finalize_body": "A finalized stage cannot be reopened and its scores cannot be changed.",
     "cancel": "Cancel",
@@ -72,10 +69,14 @@
     "reveal_body_other": "{{count}} teams have not answered yet. A revealed answer cannot be hidden again.",
     "reveal_body_all": "Everyone answered. A revealed answer cannot be hidden again."
   },
-  "abort": {
-    "summary": "Abort session",
-    "prompt": "Type {{word}} to confirm.",
-    "submit": "Abort session"
+  "end": {
+    "label": "End game",
+    "title": "How should the game end?",
+    "results": "Show the results",
+    "results_hint": "The final ranking stays on the screen and phones. A question whose answer was not revealed does not count.",
+    "close": "Close without results",
+    "close_hint": "The game closes right away and no ranking is shown.",
+    "done": "The game is over."
   },
   "question": {
     "label": "Current question",
@@ -101,7 +102,8 @@
     "explanation": "Explanation:",
     "image": "Question image",
     "option_count_one": "{{count}} answer",
-    "option_count_other": "{{count}} answers"
+    "option_count_other": "{{count}} answers",
+    "options_hidden": "The options are hidden on the screen; they appear when the timer starts."
   },
   "teams": {
     "label": "Teams",
@@ -128,7 +130,8 @@
     "remove_title": "Remove {{name}}?",
     "remove_body": "The team leaves the game and can join again with the PIN.",
     "remove_body_live": "Its score stays but no longer counts in the ranking. This cannot be undone.",
-    "remove_confirm": "Remove {{name}} from the game?"
+    "remove_confirm": "Remove {{name}} from the game?",
+    "offline": "no connection"
   },
   "score": {
     "events": "Recent score changes",
@@ -192,6 +195,8 @@
     "label": "Game settings",
     "players_enabled": "Player screens enabled",
     "players_hint": "Takes effect from the next shown question.",
+    "options_with_timer": "Show the options with the timer",
+    "options_with_timer_hint": "The screen shows only the question until the timer starts.",
     "locale": "Content language"
   },
   "corrections": {
@@ -206,6 +211,13 @@
     "rekey_done": "Answer key changed, scores recalculated.",
     "void_reason": "Question voided",
     "void_done": "Question voided."
+  },
+  "cancel_question": {
+    "discard": "Cancel without points",
+    "discard_hint": "Answers are deleted and the question is not asked again in this game.",
+    "later": "Ask again later",
+    "later_hint": "Answers are deleted and the question is offered again after the others.",
+    "vote_title": "Cancel this vote?"
   },
   "announce": {
     "state": "Status: {{state}}",
@@ -367,7 +379,13 @@
     "play": "Play audio",
     "pause": "Pause audio",
     "playing": "The audio is playing on the display.",
-    "paused": "The audio is paused."
+    "paused": "The audio is paused.",
+    "label": "Audio",
+    "all": "All",
+    "all_name": "question, then options",
+    "question": "Question",
+    "question_name": "question audio",
+    "option": "audio of option {{letter}}"
   },
   "zoom": {
     "label": "Enlarge on display",
@@ -488,9 +506,6 @@
     "reveal": "Show winner",
     "reveal_final": "Show champion",
     "next_match": "Next match",
-    "skip": "Stop the vote",
-    "skip_title": "Stop this vote halfway?",
-    "skip_body": "There will be no champion. This vote is offered again once no other questions are left.",
     "hint_table": "Bracket on screen, voting not started",
     "hint_tie": "Other choices are in the question area",
     "hint_winner": "Winner on screen",
@@ -524,5 +539,12 @@
     "next_info": "Entries: {{entries}} · Matches: {{matches}}",
     "champion": "Champion",
     "announce_winner": "Winner: {{name}}"
+  },
+  "rejoin": {
+    "request": "{{name}} wants to return on another phone.",
+    "old_offline": "Their old phone is not connected.",
+    "old_online": "Their old phone is still connected; check that it is really them.",
+    "approve": "Approve",
+    "deny": "Decline"
   }
 }

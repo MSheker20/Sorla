@@ -88,6 +88,17 @@ func TestQuestionThemesCopiedToQuickGameOnly(t *testing.T) {
 	th := se.newTheme()
 	err := se.setThemes([]uuid.UUID{se.qs[1].Question.ID}, &th)
 	require.NoError(t, err)
+	missing := uuid.New()
+	_, err = se.studio.CreateSlide(se.ctx, se.quiz, SlideInput{Title: tx("Ara", "Break"), ThemeID: &missing})
+	require.ErrorIs(t, err, ErrValidation)
+	sl, err := se.studio.CreateSlide(se.ctx, se.quiz, SlideInput{Title: tx("Ara", "Break"), ThemeID: &th})
+	require.NoError(t, err)
+	assert.Equal(t, &th, sl.ThemeID)
+	slideTheme := func(game uuid.UUID) *uuid.UUID {
+		var gs models.GameSlide
+		require.NoError(t, testStore.DB().Where("game_id = ?", game).Take(&gs).Error)
+		return gs.ThemeID
+	}
 	copied := func(game uuid.UUID) []*uuid.UUID {
 		var gqs []models.GameQuestion
 		require.NoError(t, testStore.DB().Where("game_id = ?", game).Order("position").Find(&gqs).Error)
@@ -96,7 +107,10 @@ func TestQuestionThemesCopiedToQuickGameOnly(t *testing.T) {
 	}
 	quick := se.quick().Game.ID
 	assert.Equal(t, []*uuid.UUID{nil, &th}, copied(quick))
-	assert.Equal(t, []*uuid.UUID{nil, nil}, copied(se.open(OpenGameInput{}).Game.ID), "yarışmada soru temaları yok sayılır")
+	assert.Equal(t, &th, slideTheme(quick))
+	contest := se.open(OpenGameInput{}).Game.ID
+	assert.Equal(t, []*uuid.UUID{nil, nil}, copied(contest), "yarışmada soru temaları yok sayılır")
+	assert.Nil(t, slideTheme(contest), "slayt temaları da")
 
 	// Tema düzenlenince onu yalnız bir sorusunda kullanan açık oyun da haber alır.
 	name := newThemeName()
@@ -118,13 +132,20 @@ func TestQuestionThemeInStates(t *testing.T) {
 			v, err := e.g.PublicState(e.ctx, PublicViewRequest{SessionID: e.sid, Audience: aud, TeamID: e.teams[0].ID, Locale: "tr"})
 			require.NoError(t, err)
 			switch status {
-			case models.StatusLobby, models.StatusStageResults, models.StatusFinished, models.StatusAborted:
+			case models.StatusLobby, models.StatusStageResults, models.StatusFinished, models.StatusAborted, models.StatusSlideShown:
 				assert.Nil(t, v.ThemeID, status)
 			default:
 				require.NotNil(t, v.ThemeID, status)
 				d, err := e.g.Directory(e.ctx, e.game.ID, uuid.Nil, false, v.ThemeID)
 				require.NoError(t, err)
 				require.NotNil(t, d.Theme, status)
+			}
+			if status == models.StatusSlideShown { // slaytta önceki sorunun değil, slaydın kendi teması
+				require.NoError(t, e.db.Model(&models.GameSlide{}).Where("game_id = ?", e.game.ID).Update("theme_id", th.ID).Error)
+				v, err = e.g.PublicState(e.ctx, PublicViewRequest{SessionID: e.sid, Audience: aud, TeamID: e.teams[0].ID, Locale: "tr"})
+				require.NoError(t, err)
+				assert.Equal(t, &th.ID, v.ThemeID)
+				require.NoError(t, e.db.Model(&models.GameSlide{}).Where("game_id = ?", e.game.ID).Update("theme_id", nil).Error)
 			}
 		}
 	}

@@ -59,6 +59,7 @@ export function makeState(status: string, over: Partial<HostState> = {}): HostSt
       rev: 9,
       content_locale: 'tr',
       players_enabled: true,
+      options_with_timer: false,
       deadline_at: null,
       remaining_ms: status === 'answering' ? 20_000 : null,
       host_connected: true,

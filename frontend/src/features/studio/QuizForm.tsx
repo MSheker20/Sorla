@@ -141,6 +141,24 @@ export function QuizForm({ initial, submitLabel, onSubmit, successText, collapse
           />
           {t('form.players_enabled')}
         </label>
+
+        <div className="flex flex-col gap-1">
+          <label className="flex min-h-10 items-center gap-2 text-md">
+            <input
+              type="checkbox"
+              className="size-5 accent-accent"
+              checked={values.optionsWithTimer}
+              aria-describedby={`${uid}-timer-help`}
+              onChange={(e) => {
+                update({ optionsWithTimer: e.target.checked })
+              }}
+            />
+            {t('form.options_with_timer')}
+          </label>
+          <p id={`${uid}-timer-help`} className={helpCls}>
+            {t('form.options_with_timer_help')}
+          </p>
+        </div>
     </>
   )
 

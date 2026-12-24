@@ -280,8 +280,26 @@ export async function playJoin(input: PlayJoinInput, signal?: AbortSignal): Prom
   const opts: RequestOptions = { method: 'POST', body }
   if (signal) opts.signal = signal
   const res = await apiRequest<PlayJoinResponse>('/play/join', opts)
-  setSession('play', res.player_token, res.game.id)
+  setSession('play', res.player_token, res.game.id, 'pin' in input ? input.pin : undefined)
   return res
+}
+
+/** Başka telefondan gruba dönüş ister; dönen belirteçle `playClaimRejoin` sorulur. */
+export async function playRejoin(pin: string, teamName: string): Promise<string> {
+  return (await apiRequest<{ rejoin_token: string }>('/play/rejoin', { method: 'POST', body: { pin, team_name: teamName } })).rejoin_token
+}
+
+/** Host onayladıysa oturumu yazar ve `true` döner; hâlâ bekliyorsa `false`. Ret ve süre dolması `rejoin_denied`. */
+export async function playClaimRejoin(token: string, pin: string, signal: AbortSignal): Promise<boolean> {
+  const res = await apiRequest<PlayJoinResponse | { pending: true }>('/play/rejoin/claim', { method: 'POST', body: { rejoin_token: token }, signal })
+  if ('pending' in res) return false
+  setSession('play', res.player_token, res.game.id, pin)
+  return true
+}
+
+/** Telefonun açık olduğunu bildirir; kesilince host "bağlantı yok" görür (PC §3.18). */
+export function playPing(): Promise<unknown> {
+  return apiRequest<unknown>('/play/ping', { method: 'POST', auth: 'play' })
 }
 
 /** Açık giriş PIN'ini doğrular (ad sormadan önce); yanıt oyun başlığı ve temasıdır. */
@@ -322,13 +340,10 @@ export async function postPlayVote(matchId: string, entryId: string, requestId: 
   return { option_id: v.entry_id, accepted_at: v.accepted_at }
 }
 
-/** Cihazı iptal eder ve yerel oturumu siler (sunucu hatası olsa da yerel oturum kapanır). */
+/** Cihazı iptal eder ve yerel oturumu siler. Sunucuya ulaşılamazsa oturum durur: grup sıralamada sahipsiz kalmasın. */
 export async function playLeave(): Promise<void> {
-  try {
-    await apiRequest<Record<string, never>>('/play/session', { method: 'DELETE', auth: 'play' })
-  } finally {
-    clearSession('play')
-  }
+  await apiRequest<Record<string, never>>('/play/session', { method: 'DELETE', auth: 'play' })
+  clearSession('play')
 }
 
 // ---- Display (PC §8.11) ----

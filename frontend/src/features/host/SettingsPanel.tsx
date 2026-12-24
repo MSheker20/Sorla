@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { HostState } from '@/api/types'
 
-import { canSetLocale, canSetPlayersEnabled, localeOptions } from './hostLogic'
+import { canSetLocale, canSetPlayersEnabled, isTerminalStatus, localeOptions } from './hostLogic'
 import type { HostRunner } from './useHostRunner'
 import { inputCls, sectionHeadCls } from './ui'
 
@@ -15,7 +15,7 @@ function languageName(code: string, ui: string): string {
   }
 }
 
-/** Oturum ayarları: yarışmacı ekranı anahtarı (`set_players_enabled`) ve içerik dili (`set_locale`). */
+/** Oturum ayarları: yarışmacı ekranı (`set_players_enabled`), şıkların süreyle gelmesi (`set_options_with_timer`) ve içerik dili (`set_locale`). */
 export function SettingsPanel({
   state,
   runner,
@@ -32,34 +32,36 @@ export function SettingsPanel({
   const showLocale = session !== null && canSetLocale(session.status) && locales.length > 1
   if (session === null) return null
   const showPlayers = canSetPlayersEnabled(session.status)
-  if (!showPlayers && !showLocale) return null
+  const showOptions = !isTerminalStatus(session.status)
+  if (!showPlayers && !showLocale && !showOptions) return null
   const disabled = !connected || runner.pending !== null
 
   return (
     <section aria-label={t('settings.label')} className="flex flex-col gap-3">
       <h3 className={sectionHeadCls}>{t('settings.label')}</h3>
       {showPlayers && (
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={session.players_enabled}
-            aria-describedby="players-enabled-hint"
-            disabled={disabled}
-            className="inline-flex min-h-[2.75rem] items-center gap-3 rounded-1 border-(length:--bw-1) border-edge px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-            onClick={() => {
-              void runner.runAction(session.id, 'set_players_enabled', session.version, { enabled: !session.players_enabled })
-            }}
-          >
-            <span aria-hidden="true" className="font-mono">
-              {session.players_enabled ? '[■]' : '[ ]'}
-            </span>
-            {t('settings.players_enabled')}
-          </button>
-          <span id="players-enabled-hint" className="text-sm text-ink-muted">
-            {t('settings.players_hint')}
-          </span>
-        </div>
+        <SettingSwitch
+          id="players-enabled"
+          on={session.players_enabled}
+          disabled={disabled}
+          label={t('settings.players_enabled')}
+          hint={t('settings.players_hint')}
+          onToggle={(enabled) => {
+            void runner.runAction(session.id, 'set_players_enabled', session.version, { enabled })
+          }}
+        />
+      )}
+      {showOptions && (
+        <SettingSwitch
+          id="options-with-timer"
+          on={session.options_with_timer}
+          disabled={disabled}
+          label={t('settings.options_with_timer')}
+          hint={t('settings.options_with_timer_hint')}
+          onToggle={(enabled) => {
+            void runner.runAction(session.id, 'set_options_with_timer', session.version, { enabled })
+          }}
+        />
       )}
       {showLocale && (
         <div className="flex flex-wrap items-center gap-3">
@@ -84,5 +86,31 @@ export function SettingsPanel({
         </div>
       )}
     </section>
+  )
+}
+
+function SettingSwitch({ id, on, disabled, label, hint, onToggle }: { id: string; on: boolean; disabled: boolean; label: string; hint: string; onToggle: (on: boolean) => void }): JSX.Element {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-describedby={`${id}-hint`}
+        disabled={disabled}
+        className="inline-flex min-h-[2.75rem] items-center gap-3 rounded-1 border-(length:--bw-1) border-edge px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+        onClick={() => {
+          onToggle(!on)
+        }}
+      >
+        <span aria-hidden="true" className="font-mono">
+          {on ? '[■]' : '[ ]'}
+        </span>
+        {label}
+      </button>
+      <span id={`${id}-hint`} className="text-sm text-ink-muted">
+        {hint}
+      </span>
+    </div>
   )
 }

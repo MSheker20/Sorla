@@ -1,7 +1,9 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { computeRemaining, estimateServerOffset, useCountdown } from './useLiveState'
+import { ApiError } from '@/api/client'
+
+import { computeRemaining, createRefresher, estimateServerOffset, shouldRetryState, useCountdown } from './useLiveState'
 
 describe('saf yardımcılar', () => {
   it('sunucu saati farkını hesaplar', () => {
@@ -42,5 +44,39 @@ describe('useCountdown', () => {
   it('remaining_ms null ise null döner', () => {
     const { result } = renderHook(() => useCountdown(null, Date.now()))
     expect(result.current).toBeNull()
+  })
+})
+
+describe('createRefresher', () => {
+  it('süren isteği beklerken gelen olaylar tek bir ek çekime iner; hata sırayı kilitlemez', async () => {
+    const waiting: { ok: () => void; fail: (e: Error) => void }[] = []
+    const fetchOnce = vi.fn(() => new Promise<void>((ok, fail) => waiting.push({ ok, fail })))
+    const refresh = createRefresher(fetchOnce)
+    refresh()
+    refresh()
+    refresh()
+    expect(fetchOnce).toHaveBeenCalledTimes(1)
+    waiting[0]?.fail(new Error('ağ'))
+    await vi.waitFor(() => {
+      expect(fetchOnce).toHaveBeenCalledTimes(2)
+    })
+    waiting[1]?.ok()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(fetchOnce).toHaveBeenCalledTimes(2)
+    await new Promise((r) => setTimeout(r, 0))
+    refresh()
+    expect(fetchOnce).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe('shouldRetryState', () => {
+  it('ağ hatası, zaman aşımı ve 5xx iki kez yinelenir; 401 ve 429 yinelenmez', () => {
+    expect(shouldRetryState(0, new ApiError('network_error', 0))).toBe(true)
+    expect(shouldRetryState(1, new DOMException('x', 'AbortError'))).toBe(true)
+    expect(shouldRetryState(1, new ApiError('internal_error', 500))).toBe(true)
+    expect(shouldRetryState(2, new ApiError('network_error', 0))).toBe(false)
+    expect(shouldRetryState(0, new ApiError('unauthorized', 401))).toBe(false)
+    expect(shouldRetryState(0, new ApiError('rate_limited', 429))).toBe(false)
   })
 })

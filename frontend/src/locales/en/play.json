@@ -20,6 +20,16 @@
     "title": "This device's session has ended.",
     "body": "Enter the new code."
   },
+  "exit": {
+    "open": "Leave game",
+    "title": "Leave the game?",
+    "body_lobby": "{{name}} will be removed. You can join again with a new name.",
+    "body_open": "{{name}} will leave the standings and you can’t return to this team. You can join again with a new name, starting from 0 points.",
+    "body_closed": "{{name}} will leave the game. Joining is closed, so you can’t get back in.",
+    "body_teams": "{{name}} keeps its points. You can return to the same team with the code on your card.",
+    "cancel": "Stay in the game",
+    "confirm": "Leave"
+  },
   "identity": {
     "points": "pts"
   },
@@ -81,7 +91,7 @@
     "tie_pending": "There is a tie. The host may start a tiebreak round."
   },
   "aborted": {
-    "title": "Session ended"
+    "title": "The game is over"
   },
   "disabled": {
     "title": "Answer entry is off. The host takes the answers."
@@ -146,5 +156,15 @@
     "winner": "Winner: {{letter}}",
     "tie": "It's a tie",
     "tie_hint": "Waiting for the decision"
+  },
+  "rejoin": {
+    "mine": "This is my team, I changed phones",
+    "had_team": "I had a team in this game and want to return",
+    "heading": "Enter the name of your team",
+    "hint": "Type it as shown on the screen. Once the host approves, you keep your points.",
+    "ask": "Ask for approval",
+    "waiting": "Waiting for the host to approve",
+    "waiting_hint": "The game opens here once the host approves, and the old phone leaves the game.",
+    "cancel": "Cancel"
   }
 }

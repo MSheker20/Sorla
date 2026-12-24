@@ -34,7 +34,7 @@ async function ok<T>(res: Awaited<ReturnType<APIRequestContext['get']>>, what: s
 
 export async function sessionToken(page: Page, role: 'admin' | 'host' | 'play' | 'display'): Promise<string> {
   const token = await page.evaluate((r) => {
-    const raw = sessionStorage.getItem(`sorla.session.${r}`)
+    const raw = (r === 'play' ? localStorage : sessionStorage).getItem(`sorla.session.${r}`)
     return raw === null ? null : (JSON.parse(raw) as { token: string }).token
   }, role)
   if (token === null) throw new Error(`${role} oturumu yok`)

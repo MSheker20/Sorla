@@ -53,7 +53,15 @@ func registerPlay(api *gin.RouterGroup, reg *registrar, d Deps, st *stateBuilder
 	reg.add(g, http.MethodPost, "/join", AuthPublic, middleware.NoStore(),
 		middleware.RateLimit(d.Limiter, middleware.ByIP("join"), joinRate, joinBurst), p.join)
 
+	// Başka telefondan gruba dönüş (PC §3.16a): istek PIN sayacını paylaşır; sonuç 2 sn'de bir sorulur.
+	reg.add(g, http.MethodPost, "/rejoin", AuthPublic, middleware.NoStore(),
+		middleware.RateLimit(d.Limiter, middleware.ByIP("join"), joinRate, joinBurst), p.rejoin)
+	reg.add(g, http.MethodPost, "/rejoin/claim", AuthPublic, middleware.NoStore(),
+		middleware.RateLimit(d.Limiter, middleware.ByIP("rejoin"), 10, joinBurst), p.claimRejoin)
+
 	auth := g.Group("", middleware.NoStore(), middleware.RequirePlayer(d.Access))
+	reg.add(auth, http.MethodPost, "/ping", AuthPlayer,
+		middleware.RateLimit(d.Limiter, middleware.ByPrincipal("ping"), 1, 5), p.ping)
 	reg.add(auth, http.MethodGet, "/state", AuthPlayer,
 		middleware.RateLimit(d.Limiter, middleware.ByPrincipal("state"), 20, 20), p.state)
 	perSecond := middleware.RateLimit(d.Limiter, middleware.ByPrincipal("ans-s"), 5, 5)
@@ -207,6 +215,10 @@ func (p *playController) join(c *gin.Context) {
 			return
 		}
 	}
+	p.respondJoin(c, res)
+}
+
+func (p *playController) respondJoin(c *gin.Context, res *services.JoinResult) {
 	media, err := p.st.media(c.Request.Context(), logoIDs(res.Team))
 	if err != nil {
 		Fail(c, err)
@@ -336,4 +348,58 @@ func (p *playController) leave(c *gin.Context) {
 		return
 	}
 	Respond(c, http.StatusOK, gin.H{})
+}
+
+// ping POST /play/ping: telefon açık olduğunu bildirir (PC §3.16a).
+func (p *playController) ping(c *gin.Context) {
+	p.d.Access.PlayerPing(middleware.PlayerFrom(c))
+	Respond(c, http.StatusOK, gin.H{})
+}
+
+// rejoin POST /play/rejoin {pin, team_name} → {rejoin_token}: host onayı bekleyen dönüş isteği açar.
+func (p *playController) rejoin(c *gin.Context) {
+	var body struct {
+		PIN      string `json:"pin"`
+		TeamName string `json:"team_name"`
+	}
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	if len(body.PIN) > 32 || len(body.TeamName) > 256 {
+		invalid(c)
+		return
+	}
+	var token string
+	_, wellFormed := services.NormalizePIN(body.PIN)
+	if !p.guess(c, pinGuard, wellFormed, func() (err error) {
+		token, err = p.d.Access.RequestRejoin(c.Request.Context(), body.PIN, body.TeamName)
+		return err
+	}) {
+		return
+	}
+	Respond(c, http.StatusCreated, gin.H{"rejoin_token": token})
+}
+
+// claimRejoin POST /play/rejoin/claim {rejoin_token}: bekliyorsa 200 {pending:true}, onaylandıysa 201 katılım yanıtı.
+func (p *playController) claimRejoin(c *gin.Context) {
+	var body struct {
+		Token string `json:"rejoin_token"`
+	}
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	if len(body.Token) > 128 {
+		invalid(c)
+		return
+	}
+	res, err := p.d.Access.ClaimRejoin(c.Request.Context(), body.Token)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	if res == nil {
+		Respond(c, http.StatusOK, gin.H{"pending": true})
+		return
+	}
+	p.respondJoin(c, res)
 }

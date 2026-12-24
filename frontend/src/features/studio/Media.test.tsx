@@ -36,7 +36,8 @@ describe('Medya kütüphanesi', () => {
     const list = await screen.findByRole('list', { name: 'Kütüphane' })
     expect(within(list).getByText('Okul logosu')).toBeInTheDocument()
     expect(list.querySelector('img')).toHaveAttribute('src', items[0]?.url)
-    expect(list.querySelector('audio')).toHaveAttribute('controls')
+    expect(list.querySelector('audio')).not.toHaveAttribute('controls')
+    expect(within(list).getAllByRole('button', { name: /^Çal: / })).not.toHaveLength(0)
     await u.selectOptions(screen.getByLabelText('Tür'), 'audio')
     await waitFor(() => {
       expect(calls.some((c) => c.path === '/media' && c.query?.kind === 'audio')).toBe(true)

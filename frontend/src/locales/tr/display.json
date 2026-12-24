@@ -78,7 +78,8 @@
     "more_below_other": "+{{count}} grup daha · sıranız telefonunuzda"
   },
   "audio": {
-    "unlock": "Sesi aç"
+    "unlock": "Sesi aç",
+    "playing": "Ses çalıyor"
   },
   "image_failed": "görsel yüklenemedi",
   "offline": {
@@ -87,8 +88,8 @@
   },
   "host_waiting": "Sunucu bağlantısı bekleniyor",
   "aborted": {
-    "title": "Oturum sonlandırıldı",
-    "hint": "Yarışma devam etmek için sunucuyu bekliyor"
+    "title": "Oyun bitti",
+    "hint": "Katıldığınız için teşekkürler"
   },
   "lost": {
     "title": "Bu ekran için oturum bulunamadı",

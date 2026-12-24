@@ -41,7 +41,7 @@ test('giriş sayfasından ileri ve geri geçiş animasyonlu, yönü doğru', asy
   const shots = await recordTransitions(page)
   await page.goto('/')
   await page.getByRole('link', { name: 'Studio' }).click()
-  await expect(page).toHaveURL(/\/studio\/quizzes$/)
+  await expect(page).toHaveURL(/\/studio$/)
   await expect.poll(async () => (await shots()).length).toBe(1) // yönlendirme ikinci geçiş üretmez
   expect((await shots())[0]).toMatchObject({ nav: 'forward' })
   expect(has((await shots())[0], /new\(.+ page-in$/)).toBe(true)
@@ -61,7 +61,7 @@ test('giriş sayfasından ileri ve geri geçiş animasyonlu, yönü doğru', asy
 test('/studio doğrudan açılınca geri tuşu önceki sayfaya döner', async ({ page }) => {
   await page.goto('/changelog')
   await page.goto('/studio')
-  await expect(page).toHaveURL(/\/studio\/quizzes$/)
+  await expect(page).toHaveURL(/\/studio$/)
   await page.goBack()
   await expect(page).toHaveURL(/\/changelog$/)
 })
@@ -97,7 +97,7 @@ test('hareketi azalt açıkken geçiş animasyonu yok', async ({ page }) => {
   const shots = await recordTransitions(page)
   await page.goto('/')
   await page.getByRole('link', { name: 'Studio' }).click()
-  await expect(page).toHaveURL(/\/studio\/quizzes$/)
+  await expect(page).toHaveURL(/\/studio$/)
   await page.goBack()
   await page.locator('a[href="/play"]').click()
   await expect(page.locator('#play-input')).toBeVisible()

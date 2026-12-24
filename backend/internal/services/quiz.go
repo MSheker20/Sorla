@@ -95,26 +95,28 @@ func themeMustExist(r *repository.Repo, owner, id uuid.UUID) error {
 
 // QuizInput POST /quizzes gövdesidir.
 type QuizInput struct {
-	Title          models.LocalizedText `json:"title"`
-	Description    models.LocalizedText `json:"description"`
-	ContentLocales []string             `json:"content_locales"`
-	DefaultLocale  string               `json:"default_locale"`
-	AnswerMode     string               `json:"answer_mode"`
-	PlayersEnabled *bool                `json:"players_enabled"`
-	ThemeID        *uuid.UUID           `json:"theme_id"`
-	CoverAssetID   *uuid.UUID           `json:"cover_asset_id"`
+	Title            models.LocalizedText `json:"title"`
+	Description      models.LocalizedText `json:"description"`
+	ContentLocales   []string             `json:"content_locales"`
+	DefaultLocale    string               `json:"default_locale"`
+	AnswerMode       string               `json:"answer_mode"`
+	PlayersEnabled   *bool                `json:"players_enabled"`
+	OptionsWithTimer bool                 `json:"options_with_timer"`
+	ThemeID          *uuid.UUID           `json:"theme_id"`
+	CoverAssetID     *uuid.UUID           `json:"cover_asset_id"`
 }
 
 // QuizPatch PATCH /quizzes/:id gövdesidir; gönderilmeyen alan değişmez.
 type QuizPatch struct {
-	Title          *models.LocalizedText `json:"title"`
-	Description    *models.LocalizedText `json:"description"`
-	ContentLocales *[]string             `json:"content_locales"`
-	DefaultLocale  *string               `json:"default_locale"`
-	AnswerMode     *string               `json:"answer_mode"`
-	PlayersEnabled *bool                 `json:"players_enabled"`
-	ThemeID        Opt[*uuid.UUID]       `json:"theme_id"`
-	CoverAssetID   Opt[*uuid.UUID]       `json:"cover_asset_id"`
+	Title            *models.LocalizedText `json:"title"`
+	Description      *models.LocalizedText `json:"description"`
+	ContentLocales   *[]string             `json:"content_locales"`
+	DefaultLocale    *string               `json:"default_locale"`
+	AnswerMode       *string               `json:"answer_mode"`
+	PlayersEnabled   *bool                 `json:"players_enabled"`
+	OptionsWithTimer *bool                 `json:"options_with_timer"`
+	ThemeID          Opt[*uuid.UUID]       `json:"theme_id"`
+	CoverAssetID     Opt[*uuid.UUID]       `json:"cover_asset_id"`
 }
 
 // QuizResult quiz liste satırı alanları ve varsayılan dilde eksik kayıt sayısıdır.
@@ -341,7 +343,7 @@ func buildQuiz(owner uuid.UUID, in QuizInput, now time.Time) (*models.Quiz, erro
 		players = *in.PlayersEnabled
 	}
 	return &models.Quiz{ID: uuid.New(), OwnerID: owner, Title: title, Description: desc, ContentLocales: locales, DefaultLocale: in.DefaultLocale,
-		AnswerMode: mode, PlayersEnabled: players, ThemeID: in.ThemeID, CoverAssetID: in.CoverAssetID,
+		AnswerMode: mode, PlayersEnabled: players, OptionsWithTimer: in.OptionsWithTimer, ThemeID: in.ThemeID, CoverAssetID: in.CoverAssetID,
 		CreatedAt: now, UpdatedAt: now}, nil
 }
 
@@ -390,6 +392,9 @@ func (s *Studio) PatchQuiz(ctx context.Context, id uuid.UUID, in QuizPatch) (*Qu
 		}
 		if in.PlayersEnabled != nil {
 			fields["players_enabled"] = *in.PlayersEnabled
+		}
+		if in.OptionsWithTimer != nil {
+			fields["options_with_timer"] = *in.OptionsWithTimer
 		}
 		if in.ThemeID.Set {
 			if in.ThemeID.Val != nil {
@@ -561,6 +566,21 @@ func (s *Studio) ListGames(ctx context.Context, quizID uuid.UUID) ([]repository.
 		return nil, mapRepoErr(err)
 	}
 	return r.ListGameRows(models.Game{QuizID: &quizID})
+}
+
+const (
+	homeOpenGames = 20
+	homeResults   = 5
+)
+
+// AccountGames stüdyo anasayfası için hesabın açık oyunlarını ve son biten oyunlarını döner.
+func (s *Studio) AccountGames(ctx context.Context, owner uuid.UUID) (open, finished []repository.GameListRow, err error) {
+	r := s.store.Repo(ctx)
+	if open, err = r.ListAccountGameRows(owner, models.GameOpen, homeOpenGames); err != nil {
+		return nil, nil, err
+	}
+	finished, err = r.ListAccountGameRows(owner, models.GameFinished, homeResults)
+	return open, finished, err
 }
 
 // GetGame oyunun etap/grup/açık oturum özetini döner.
@@ -820,7 +840,7 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 			gqs = append(gqs, gq)
 			for _, o := range options[q.ID] {
 				gos = append(gos, models.GameOption{ID: uuid.New(), GameQuestionID: gq.ID, Position: o.Position, Text: o.Text,
-					IsCorrect: o.IsCorrect, AudioAssetID: o.AudioAssetID, CreatedAt: now, UpdatedAt: now})
+					IsCorrect: o.IsCorrect, AudioAssetID: o.AudioAssetID, AudioStartSec: o.AudioStartSec, AudioEndSec: o.AudioEndSec, CreatedAt: now, UpdatedAt: now})
 			}
 			entries, err := copyEntries(gq.ID, q)
 			if err != nil {
@@ -868,6 +888,11 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 	var slides []models.GameSlide
 	for i, src := range plan.slides {
 		slides = append(slides, copyGameSlides(src, g.ID, stages[i].ID, byQuestion, now)...)
+	}
+	if g.QuizID == nil { // yarışmada tek görünüm: slayt temaları da yok sayılır
+		for i := range slides {
+			slides[i].ThemeID = nil
+		}
 	}
 	if err := repository.CreateRows(r, slides); err != nil {
 		return nil, nil, err

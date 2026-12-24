@@ -2,7 +2,7 @@ import { useEffect, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { clearSession } from '@/api/session'
-import { isApiError } from '@/api/client'
+import { isApiError, playPing } from '@/api/client'
 import type { PlayState } from '@/api/types'
 import { usePlayState } from '@/hooks/useLiveState'
 import { useScreenChrome } from '@/hooks/useScreenChrome'
@@ -16,9 +16,12 @@ import { PlayScreen } from './PlayScreen'
 /** SSE kopması bu süreyi aşarsa "bağlantı koptu" bandı çıkar (ilk bağlanma sırasında yanıp sönmesin). */
 export const OFFLINE_GRACE_MS = 1_500
 
+/** Yoklama aralığı; sunucu 30 sn haber alamazsa grubu "bağlantı yok" gösterir. */
+export const PING_MS = 10_000
+
 interface PlayLiveProps {
-  /** Oturum düşünce (revoked/401) katılım ekranına dönmek için. */
-  onRevoked: () => void
+  /** Oturum düşünce (revoked/401) katılım ekranına dönmek için; `true`: oyun ekrandaydı (telefonda kalmış eski kayıt değil). */
+  onRevoked: (live: boolean) => void
 }
 
 /** Canlı durum bağlantısı: `usePlayState` + bağlantı/oturum yaşam döngüsü. */
@@ -46,11 +49,26 @@ export function PlayLive({ onRevoked }: PlayLiveProps): JSX.Element {
 
   const unauthorized = isApiError(live.error) && live.error.status === 401
   const dropped = live.revoked || unauthorized
+  const shown = data !== undefined
   useEffect(() => {
     if (!dropped) return
     clearSession('play')
-    onRevoked()
-  }, [dropped, onRevoked])
+    onRevoked(shown)
+  }, [dropped, shown, onRevoked])
+
+  useEffect(() => {
+    if (dropped) return undefined
+    const ping = (): void => {
+      if (document.visibilityState === 'visible') playPing().catch(() => undefined)
+    }
+    ping()
+    const id = setInterval(ping, PING_MS)
+    document.addEventListener('visibilitychange', ping)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', ping)
+    }
+  }, [dropped])
 
   const lost = !live.connected && data !== undefined
   useEffect(() => {

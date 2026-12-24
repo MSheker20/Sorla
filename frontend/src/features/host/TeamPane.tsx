@@ -8,7 +8,6 @@ import { TeamMark } from '@/components/team/TeamMark'
 import { formatDecimal, parseDecimal } from '@/lib/decimal'
 
 import {
-  answerProgress,
   answerScope,
   canEditAnswers,
   canTeamAnswer,
@@ -166,7 +165,6 @@ export function TeamPane(props: TeamPaneProps): JSX.Element {
     return question === undefined || option === undefined ? '?' : shortOptionLabel(question.type, option, contentLocales)
   }
 
-  const progress = answerProgress(state)
   const lastLabel = question?.options[question.options.length - 1]?.label ?? ''
   const title = status === 'stage_results' || ranking ? t('teams.ranking') : entry ? t(versus ? 'versus.entry' : 'teams.entry') : t('teams.label')
   const team = state.teams.find((tm) => tm.id === openTeam)
@@ -213,7 +211,7 @@ export function TeamPane(props: TeamPaneProps): JSX.Element {
                 setPointer(null)
               }}
             >
-              {t('teams.waiting_filter', { count: progress.total - progress.answered })}
+              {t('teams.waiting_filter', { count: waitingIds.length })}
             </button>
           </>
         )}
@@ -263,7 +261,10 @@ export function TeamPane(props: TeamPaneProps): JSX.Element {
                 </button>
                 {withdrawn && <span className="shrink-0 text-sm text-ink-muted">{t('teams.withdrawn')}</span>}
                 {!withdrawn && !canAnswer && question !== undefined && <span className="shrink-0 text-sm text-ink-muted">{t('teams.watching')}</span>}
-                {status === 'lobby' && !withdrawn && (
+                {tm.offline === true && !withdrawn && status !== 'stage_results' && tm.answer === null && (
+                  <span className="shrink-0 text-sm font-semibold text-warn">{t('teams.offline')}</span>
+                )}
+                {status === 'lobby' && !withdrawn && tm.offline !== true && (
                   <span className="shrink-0 text-sm text-ink-muted">
                     {tm.connected_devices > 0 ? t('teams.devices', { count: tm.connected_devices }) : t('teams.no_device')}
                   </span>

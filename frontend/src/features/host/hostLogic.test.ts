@@ -13,14 +13,14 @@ const ids = (status: string, withNext = true): string[] => {
 
 describe('availableControls (PC §4.3)', () => {
   it('her durumda yalnız tablodaki geçişleri verir', () => {
-    expect(ids('lobby')).toEqual(['show_question', 'abort'])
-    expect(ids('question_shown')).toEqual(['start_timer', 'skip', 'abort'])
-    expect(ids('answering')).toEqual(['close', 'pause', 'reveal', 'skip', 'abort'])
-    expect(ids('paused')).toEqual(['resume', 'close', 'reveal', 'skip', 'abort'])
-    expect(ids('locked')).toEqual(['reveal', 'reopen', 'skip', 'abort'])
-    expect(ids('revealed')).toEqual(['show_scoreboard', 'show_question', 'end_stage', 'abort'])
-    expect(ids('scoreboard')).toEqual(['show_question', 'end_stage', 'abort'])
-    expect(ids('stage_results')).toEqual(['finalize', 'reopen_stage', 'abort'])
+    expect(ids('lobby')).toEqual(['show_question'])
+    expect(ids('question_shown')).toEqual(['start_timer'])
+    expect(ids('answering')).toEqual(['close', 'pause', 'reveal'])
+    expect(ids('paused')).toEqual(['resume', 'close', 'reveal'])
+    expect(ids('locked')).toEqual(['reveal', 'reopen'])
+    expect(ids('revealed')).toEqual(['show_scoreboard', 'show_question', 'end_stage'])
+    expect(ids('scoreboard')).toEqual(['show_question', 'end_stage'])
+    expect(ids('stage_results')).toEqual(['finalize', 'reopen_stage'])
   })
 
   it('eşitlik turu (PC §4.3): havuz varsa start_tiebreak birincil, tur oynandıysa reopen_stage yok, tur sorusundan yalnız sonuçlara', () => {
@@ -28,16 +28,16 @@ describe('availableControls (PC §4.3)', () => {
       availableControls(
         makeState('stage_results', { results: { ranking: [], tie: { rank: 2, team_ids: ['a', 'b'], slots: 1 }, tiebreak, questions: [] } }),
       ).map((c) => `${c.id}${c.primary ? '*' : ''}`)
-    expect(tied({ rounds_played: 0, questions_left: 2 })).toEqual(['start_tiebreak*', 'finalize', 'reopen_stage', 'abort'])
-    expect(tied({ rounds_played: 1, questions_left: 0 })).toEqual(['finalize*', 'abort'])
-    expect(tied(null)).toEqual(['finalize*', 'reopen_stage', 'abort'])
+    expect(tied({ rounds_played: 0, questions_left: 2 })).toEqual(['start_tiebreak*', 'finalize', 'reopen_stage'])
+    expect(tied({ rounds_played: 1, questions_left: 0 })).toEqual(['finalize*'])
+    expect(tied(null)).toEqual(['finalize*', 'reopen_stage'])
     const round = makeState('revealed')
     if (round.question) round.question.tiebreak_team_ids = ['a', 'b']
-    expect(availableControls(round).map((c) => c.id)).toEqual(['end_stage', 'abort'])
+    expect(availableControls(round).map((c) => c.id)).toEqual(['end_stage'])
   })
 
   it('sonraki soru yoksa show_question sunulmaz ve etabı bitir birincil olur', () => {
-    expect(ids('scoreboard', false)).toEqual(['end_stage', 'abort'])
+    expect(ids('scoreboard', false)).toEqual(['end_stage'])
     expect(ids('revealed', false)).not.toContain('show_question')
   })
 
@@ -88,11 +88,11 @@ describe('ara slayt', () => {
   const next_slide = { id: 'sl', title: { tr: 'Ara' } }
   const slideIds = (status: string): string[] => availableControls(makeState(status, { next_slide })).map((c) => c.id)
   it('sıradaki slayt varsa İleri önce slaytı açar, soruya geçiş atlama olarak kalır', () => {
-    expect(slideIds('lobby')).toEqual(['show_slide', 'show_question', 'abort'])
-    expect(slideIds('revealed')).toEqual(['show_scoreboard', 'show_slide', 'show_question', 'end_stage', 'abort'])
-    expect(slideIds('scoreboard')).toEqual(['show_slide', 'show_question', 'end_stage', 'abort'])
-    expect(slideIds('slide_shown')).toEqual(['show_slide', 'show_question', 'end_stage', 'abort'])
-    expect(ids('slide_shown')).toEqual(['show_question', 'end_stage', 'abort'])
+    expect(slideIds('lobby')).toEqual(['show_slide', 'show_question'])
+    expect(slideIds('revealed')).toEqual(['show_scoreboard', 'show_slide', 'show_question', 'end_stage'])
+    expect(slideIds('scoreboard')).toEqual(['show_slide', 'show_question', 'end_stage'])
+    expect(slideIds('slide_shown')).toEqual(['show_slide', 'show_question', 'end_stage'])
+    expect(ids('slide_shown')).toEqual(['show_question', 'end_stage'])
     expect(availableControls(makeState('scoreboard', { next_slide })).find((c) => c.primary)?.id).toBe('show_slide')
     expect(shortcutFor(makeState('slide_shown', { next_slide }), 'n')).toEqual({ kind: 'control', id: 'show_question' })
   })
@@ -120,8 +120,8 @@ describe('kısayollar ve ikincil eylemler', () => {
   })
   it('birincil ve iptal ikinciller arasında yoktur; çubuğa çıkacaklar işaretlidir', () => {
     const list = (status: string): string[] => secondaryActions(makeState(status)).map((a) => `${a.id}${String(a.seconds ?? '')}${a.prominent ? '*' : ''}`)
-    expect(list('answering')).toEqual(['pause*', 'add_time10*', 'add_time30', 'add_time60', 'reveal', 'skip'])
-    expect(list('locked')).toEqual(['reopen*', 'skip'])
+    expect(list('answering')).toEqual(['pause*', 'add_time10*', 'add_time30', 'add_time60', 'reveal'])
+    expect(list('locked')).toEqual(['reopen*'])
     expect(list('lobby')).toEqual([])
   })
 })
@@ -134,6 +134,11 @@ describe('cevap durumu', () => {
     const tie = makeState('answering', { teams, question: makeQuestion({ tiebreak_team_ids: ['team-id-2'] }) })
     expect(answerProgress(tie)).toEqual({ answered: 0, total: 1 })
     expect(canTeamAnswer(tie, teams[0] as (typeof teams)[number])).toBe(false)
+  })
+  it('telefonu kopan grup beklenmez; cevap verdiyse ya da cevabı host giriyorsa sayılır', () => {
+    const teams = [answered(1), makeTeam(2, { offline: true }), { ...answered(3), offline: true }]
+    expect(answerProgress(makeState('answering', { teams, question: makeQuestion({ answer_mode: 'both' }) }))).toEqual({ answered: 2, total: 2 })
+    expect(answerProgress(makeState('answering', { teams, question: makeQuestion({ answer_mode: 'host' }) }))).toEqual({ answered: 2, total: 3 })
   })
   it('şıklı soruda doğru şık, değer tahmininde puan alan cevap doğrudur', () => {
     expect(isAnswerCorrect(makeQuestion(), answered(1))).toBe(true)

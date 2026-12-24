@@ -7,6 +7,7 @@ import { NAMESPACES, resources } from '@/i18n'
 import {
   formatSeconds,
   parseSeconds,
+  setRangeEdge,
   parseYouTubeId,
   missingTranslations,
   moveId,
@@ -79,8 +80,8 @@ describe('soru doğrulama ve yük', () => {
     const v = questionValues(undefined)
     v.text = { tr: 'a' }
     v.options = [
-      { key: 'a', text: { tr: 'x', en: 'x' }, audioAssetId: null },
-      { key: 'b', text: { tr: 'y' }, audioAssetId: null },
+      { key: 'a', text: { tr: 'x', en: 'x' }, audioAssetId: null, audioStart: '', audioEnd: '' },
+      { key: 'b', text: { tr: 'y' }, audioAssetId: null, audioStart: '', audioEnd: '' },
     ]
     expect(missingTranslations(v, ['tr', 'en'], 'tr')).toEqual([{ locale: 'en', parts: ['text', 'options'] }])
     expect(missingTranslations(v, ['tr'], 'tr')).toEqual([])
@@ -91,7 +92,7 @@ describe('soru sesi', () => {
   it('aralık ve başlatma kipi yüke girer; ses yoksa düşer', () => {
     const v = { ...questionValues(undefined), text: { tr: 'a' }, audioAssetId: 'aud', audioStart: '1:30', audioEnd: '', audioManual: true }
     expect(questionPayload(v, ['tr'])).toMatchObject({ audio_start_sec: 90, audio_end_sec: null, audio_manual: true })
-    expect(questionPayload({ ...v, audioAssetId: null }, ['tr'])).toMatchObject({ audio_start_sec: null, audio_end_sec: null, audio_manual: false })
+    expect(questionPayload({ ...v, audioAssetId: null, audioStart: '', audioEnd: '' }, ['tr'])).toMatchObject({ audio_start_sec: null, audio_end_sec: null, audio_manual: false })
     expect(validateQuestion({ ...v, audioEnd: '20' }, ['tr'], 'tr').audio_range).toBe('video_range')
   })
 })
@@ -111,7 +112,11 @@ describe('YouTube videosu', () => {
     expect(parseSeconds('')).toBeNull()
     expect(parseSeconds('90')).toBe(90)
     expect(parseSeconds('1:30')).toBe(90)
+    expect(parseSeconds('1.30')).toBe(90)
+    expect(parseSeconds('1,30')).toBe(90)
     expect(parseSeconds('1:75')).toBeNaN()
+    expect(parseSeconds('1.75')).toBeNaN()
+    expect(parseSeconds('1.5')).toBeNaN()
     expect(parseSeconds('abc')).toBeNaN()
     expect(formatSeconds(90)).toBe('1:30')
     expect(formatSeconds(5)).toBe('5')
@@ -188,6 +193,7 @@ describe('ara slayt', () => {
       after_question_id: 'q1',
       title: { tr: 'Ara' },
       image_asset_id: null,
+      theme_id: null,
       video_url: 'dQw4w9WgXcQ',
       video_start_sec: 90,
       video_end_sec: null,
@@ -216,7 +222,7 @@ describe('slideMove', () => {
 describe('doğru/yanlış tipi', () => {
   it('geçişte iki sabit şık kalır, kimlikler korunur, tek doğru seçilir', () => {
     const base = questionValues(undefined)
-    const three = { ...base, options: [...base.options, { key: 'k3', text: { tr: 'C' }, audioAssetId: null }] }
+    const three = { ...base, options: [...base.options, { key: 'k3', text: { tr: 'C' }, audioAssetId: null, audioStart: '', audioEnd: '' }] }
     const tf = withType(three, 'true_false')
     expect(tf.options.map((o) => o.text)).toEqual([{ tr: 'Doğru', en: 'True' }, { tr: 'Yanlış', en: 'False' }])
     expect(tf.options[0]?.key).toBe(base.options[0]?.key)
@@ -235,5 +241,39 @@ describe('değer tahmini tipi', () => {
     const body = questionPayload(ok, ['tr'])
     expect(body.correct_value).toBe(3.5)
     expect(body.options).toEqual([])
+  })
+})
+
+describe('şık sesi aralığı', () => {
+  const v = questionValues(undefined)
+  const [a, b] = v.options
+  if (a === undefined || b === undefined) throw new Error('şık yok')
+  const withRange = (audioAssetId: string | null, audioStart: string, audioEnd: string) => ({
+    ...v,
+    text: { tr: 'S' },
+    options: [{ ...a, text: { tr: 'A' }, audioAssetId, audioStart, audioEnd }, { ...b, text: { tr: 'B' } }],
+  })
+
+  it('aralığı saniyeye çevirir; ses kaldırılınca göndermez', () => {
+    expect(questionPayload(withRange('snd', '1.30', '2:00'), ['tr']).options[0]).toMatchObject({ audio_start_sec: 90, audio_end_sec: 120 })
+    expect(questionPayload(withRange(null, '1.30', '2:00'), ['tr']).options[0]).toMatchObject({ audio_start_sec: null, audio_end_sec: null })
+  })
+
+  it('bitişi başlangıçtan önce olan aralık kaydedilmez', () => {
+    expect(validateQuestion(withRange('snd', '20', '10'), ['tr'], 'tr')).toEqual({ [`option_audio.${a.key}`]: 'video_range' })
+    expect(validateQuestion(withRange('snd', '10', '20'), ['tr'], 'tr')).toEqual({})
+  })
+})
+
+describe('setRangeEdge', () => {
+  const r = { start: '10', end: '1:00' }
+  it('ucu taşır; videonun başı ve sonu boş yazılır', () => {
+    expect(setRangeEdge(r, 'start', 75 - 30, 120)).toEqual({ start: '45', end: '1:00' })
+    expect(setRangeEdge(r, 'start', 0, 120)).toEqual({ start: '', end: '1:00' })
+    expect(setRangeEdge(r, 'end', 130, 120)).toEqual({ start: '10', end: '' })
+  })
+  it('öteki ucu geçince o uç açılır', () => {
+    expect(setRangeEdge(r, 'start', 90, 120)).toEqual({ start: '1:30', end: '' })
+    expect(setRangeEdge(r, 'end', 5, 120)).toEqual({ start: '', end: '5' })
   })
 })
