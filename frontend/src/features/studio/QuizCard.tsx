@@ -52,6 +52,7 @@ export function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
             card?.querySelector<HTMLButtonElement>('button[data-play]')?.click()
           },
         },
+        { icon: 'bulb', label: t('demo.try'), onSelect: go(`/studio/demo?quiz=${item.id}`) },
         { icon: 'edit', label: t('quizzes.edit'), onSelect: go(base) },
         {
           icon: 'external-link',

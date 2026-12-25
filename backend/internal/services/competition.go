@@ -177,23 +177,23 @@ func (s *Studio) PatchCompetition(ctx context.Context, id uuid.UUID, in Competit
 }
 
 func (s *Studio) DeleteCompetition(ctx context.Context, id uuid.UUID, confirm string) error {
-	return s.store.InTx(ctx, func(r *repository.Repo) error {
+	return s.deleteSource(ctx, id, func(r *repository.Repo) (uuid.UUID, error) {
 		c, err := r.LockCompetition(id)
 		if err != nil {
-			return mapRepoErr(err)
+			return uuid.Nil, mapRepoErr(err)
 		}
 		if strings.TrimSpace(confirm) != c.Title[c.DefaultLocale] {
-			return ErrConfirmationMismatch
+			return uuid.Nil, ErrConfirmationMismatch
 		}
 		row, err := r.FindCompetition(id)
 		if err != nil {
-			return mapRepoErr(err)
+			return uuid.Nil, mapRepoErr(err)
 		}
 		if row.OpenGameID != nil {
-			return &GameOpenError{GameID: *row.OpenGameID}
+			return uuid.Nil, &GameOpenError{GameID: *row.OpenGameID}
 		}
-		return r.PurgeCompetition(id)
-	})
+		return c.OwnerID, nil
+	}, (*repository.Repo).PurgeCompetition)
 }
 
 type CompetitionStageInput struct {

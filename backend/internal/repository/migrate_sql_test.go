@@ -25,7 +25,7 @@ func TestMigrateSQLMatchesAutoMigrate(t *testing.T) {
 
 	var n int64
 	require.NoError(t, sqlDB.Raw(`SELECT count(*) FROM schema_migrations`).Scan(&n).Error)
-	require.EqualValues(t, 28, n)
+	require.EqualValues(t, 29, n)
 }
 
 // schemaShape şemanın sütun, indeks, kısıt, fonksiyon ve tetikleyici tanımlarını şema adından bağımsız döker.
@@ -101,6 +101,11 @@ INSERT INTO media_assets (kind, mime, storage_key, size_bytes, sha256, original_
 			var grandFinal bool
 			require.NoError(t, db.Raw(`SELECT grand_final FROM quizzes`).Row().Scan(&grandFinal))
 			require.True(t, grandFinal, "var olan quizde büyük final açık gelir")
+			for _, index := range []string{models.ConstraintGameOpenPerQuiz, models.ConstraintGameOpenPerCompetition} {
+				var def string
+				require.NoError(t, db.Raw(`SELECT pg_get_indexdef(?::regclass)`, index).Row().Scan(&def))
+				require.Contains(t, def, "is_demo", "eski indeks yenilenir")
+			}
 			// Tek satır kuralı kalktı: ikinci hesap açılabilir.
 			require.NoError(t, db.Exec(`INSERT INTO users (email, name, password_hash) VALUES ('b@x.test','B','h')`).Error)
 		})

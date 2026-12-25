@@ -262,7 +262,13 @@ FOR EACH STATEMENT EXECUTE FUNCTION sorla_platform_events_immutable()`,
 		fk("games", "competition_id", "competitions", "CASCADE"),
 		check("games", "source_mode", "(quiz_id IS NOT NULL AND join_mode = 'open') OR (competition_id IS NOT NULL AND join_mode = 'teams')"),
 		check("games", "source", "(quiz_id IS NULL) <> (competition_id IS NULL)"),
-		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintGameOpenPerCompetition + ` ON games (competition_id) WHERE status = 'open'`,
+		// Eski geliştirme veritabanındaki indeksler demoyu ayırmaz: yeniden kurulmak üzere silinir.
+		`DO $$ BEGIN
+IF pg_get_indexdef(to_regclass('` + ConstraintGameOpenPerQuiz + `')) NOT LIKE '%is_demo%' THEN
+  DROP INDEX ` + ConstraintGameOpenPerQuiz + `, ` + ConstraintGameOpenPerCompetition + `;
+END IF;
+END $$`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintGameOpenPerCompetition + ` ON games (competition_id) WHERE status = 'open' AND NOT is_demo`,
 		`CREATE INDEX IF NOT EXISTS games_competition_started_idx ON games (competition_id, started_at DESC)`,
 		fk("games", "quiz_id", "quizzes", "CASCADE"),
 		fk("games", "theme_id", "themes", "SET NULL"),
@@ -270,7 +276,7 @@ FOR EACH STATEMENT EXECUTE FUNCTION sorla_platform_events_immutable()`,
 		check("games", "status", inList("status", GameOpen, GameFinished)),
 		check("games", "pin", "(join_mode = 'teams' AND pin IS NULL) OR (join_mode = 'open' AND (status <> 'open' OR pin ~ '^[0-9]{6}$'))"),
 		check("games", "answer_mode", inList("answer_mode", modes...)),
-		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintGameOpenPerQuiz + ` ON games (quiz_id) WHERE status = 'open'`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintGameOpenPerQuiz + ` ON games (quiz_id) WHERE status = 'open' AND NOT is_demo`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintGamePIN + ` ON games (pin) WHERE status = 'open'`,
 		`CREATE INDEX IF NOT EXISTS games_quiz_started_idx ON games (quiz_id, started_at DESC)`,
 

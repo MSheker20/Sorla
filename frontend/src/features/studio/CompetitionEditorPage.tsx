@@ -27,21 +27,9 @@ import { QuizForm } from './QuizForm'
 import { SectionTabs } from './SectionTabs'
 import { TeamsSection } from './TeamsPage'
 import { checkStagePlan, emptyRow, MAX_STAGES, moveRow, rowFromStage, toStageInputs, type StageRow } from './stageLogic'
-import { listQuizzes, studioKeys } from './studioApi'
+import { listAllQuizzes, studioKeys } from './studioApi'
 import { MAX_TITLE, resolveText } from './studioLogic'
 import { btnDanger, btnIcon, btnPrimary, btnSecondary, errorCls, headingCls, helpCls, inputCls, labelCls, panelCls } from './ui'
-
-/** Hesabın tüm quiz'leri (etap seçici için); sayfa sayfa toplanır. */
-async function listAllQuizzes(): Promise<QuizListItem[]> {
-  const out: QuizListItem[] = []
-  let cursor: string | null = null
-  do {
-    const page = await listQuizzes({ cursor, limit: 100 })
-    out.push(...page.items)
-    cursor = page.next_cursor
-  } while (cursor !== null)
-  return out
-}
 
 /** Rota: /studio/competitions/:competitionId — genel ayarlar, etap planı, silme (DESIGN §5.4). */
 export default function CompetitionEditorPage(): JSX.Element {
@@ -136,7 +124,7 @@ function GeneralSection({ competition: c }: { competition: Competition }): JSX.E
 function TiebreakSection({ competition: c }: { competition: Competition }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const qc = useQueryClient()
-  const quizzes = useQuery({ queryKey: [...studioKeys.quizzes(), 'all'], queryFn: listAllQuizzes, retry: false })
+  const quizzes = useQuery({ queryKey: studioKeys.allQuizzes(), queryFn: listAllQuizzes, retry: false })
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [pending, setPending] = useState(false)
@@ -196,7 +184,7 @@ function TiebreakSection({ competition: c }: { competition: Competition }): JSX.
 function StagesSection({ competition: c, stages }: { competition: Competition; stages: CompetitionStage[] }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const qc = useQueryClient()
-  const quizzes = useQuery({ queryKey: [...studioKeys.quizzes(), 'all'], queryFn: listAllQuizzes, retry: false })
+  const quizzes = useQuery({ queryKey: studioKeys.allQuizzes(), queryFn: listAllQuizzes, retry: false })
   const [rows, setRows] = useState<StageRow[]>(() => stages.map(rowFromStage))
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)

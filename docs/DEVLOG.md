@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-25 — Demo kendi quiz ve yarışmalarla
+
+**Yapılanlar:** demo sayfasında kaynak seçimi, quiz ve yarışma kartında ve "Oyna" penceresinde "Demo olarak dene"; sahte gruplar sayı tahmini, karşılaştırma, eşitlik turu ve etapları oynuyor. `games.is_demo`, migration `0029`; şartname §3.3, §8.4, S53.
+**Kararlar (kullanıcı):** iki yerden de başlatılır; yarışmalar da kapsamda; gerçek telefonlar katılabilir. S24'ün "bot istemci yoktur" hükmü değişti.
+**Neden kopya quiz değil, işaretli oyun:** oyun soruları açılışta zaten donduruyor. Kopya, yarışmada etapları, grupları ve kart kodlarını da çoğaltmayı gerektirirdi. Bedeli: `games` okuyan her sorgu demoyu bilerek içerir ya da dışlar.
+**Neden belirteçleri sunucu veriyor:** sahte grup kartla girseydi, aynı yarışmanın açık gerçek oyununa girip onun yerine cevap verebilirdi.
+**Geri alma güvenli mi:** önce açık demolar kapatılırsa evet. Eski sürüm `games.is_demo`'yu bilmez; aynı kaynağın demosu ve gerçek oyunu birlikte açıksa o hesabın quiz ya da yarışma listesi hata verir. Geri almadan önce: `UPDATE games SET status='finished', pin=NULL, finished_at=now() WHERE is_demo AND status='open'`. Kapatılan demolar eski sürümde geçmişte görünür.
+
 ## 2026-12-25 — Öğrenme yolu: canlı demo, ilk giriş rehberi, yardım sayfası ve videolar
 
 **Yapılanlar:** `/studio/demo` (`POST`/`DELETE /demo`, `quizzes.is_demo`, migration `0028`), stüdyoda bir kez açılan dört adımlı rehber, herkese açık `/help` ve `/studio/help`, 17 konunun TR/EN seslendirmeli videosu (`video/yardim`). Şartname §3.3, §8.4, §9.8, S52; plan `docs/OGRENME_PLANI.md`.

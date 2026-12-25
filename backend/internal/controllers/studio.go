@@ -311,14 +311,22 @@ func (s *studioController) startGame(c *gin.Context, body openGameBody, in servi
 	Respond(c, status, gin.H{"game": toGameDTO(res.Game), "host_token": res.HostToken, "host_expires_at": res.HostExpiresAt})
 }
 
-// startDemo POST /demo?lang=: hesabın önceki demosunu silip yenisini açar (PC §8.4).
+// startDemo POST /demo?lang= {quiz_id? | competition_id?}: hesabın önceki demosunu silip yenisini açar (PC §8.4).
 func (s *studioController) startDemo(c *gin.Context) {
-	res, err := s.d.Studio.StartDemo(c.Request.Context(), middleware.AdminFrom(c).UserID, c.Query("lang"), clientOf(c))
+	var body struct {
+		QuizID        *uuid.UUID `json:"quiz_id"`
+		CompetitionID *uuid.UUID `json:"competition_id"`
+	}
+	if !bindJSON(c, &body, true) {
+		return
+	}
+	res, err := s.d.Studio.StartDemo(c.Request.Context(), middleware.AdminFrom(c).UserID,
+		services.DemoInput{Lang: c.Query("lang"), QuizID: body.QuizID, CompetitionID: body.CompetitionID}, clientOf(c))
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	Respond(c, http.StatusCreated, gin.H{"game": toGameDTO(res.Game), "host_token": res.HostToken, "host_expires_at": res.HostExpiresAt})
+	Respond(c, http.StatusCreated, gin.H{"game": toGameDTO(res.Game), "host_token": res.HostToken, "host_expires_at": res.HostExpiresAt, "bots": res.Bots})
 }
 
 // endDemo DELETE /demo: demoyu iz bırakmadan siler; demo yoksa da başarılıdır.

@@ -75,6 +75,7 @@ export type CompetitionInput = ReturnType<typeof toPayload> & { tiebreak_quiz_id
 export const competitionKeys = {
   all: () => ['studio', 'competitions'] as const,
   list: (q: string) => ['studio', 'competitions', 'list', q] as const,
+  listAll: () => ['studio', 'competitions', 'all'] as const,
   detail: (id: string) => ['studio', 'competitions', 'detail', id] as const,
   stages: (id: string) => ['studio', 'competitions', 'stages', id] as const,
   readiness: (id: string) => ['studio', 'competitions', 'readiness', id] as const,
@@ -135,6 +136,18 @@ export function listCompetitions(opts: { q?: string; cursor?: string | null }): 
   if (opts.q !== undefined && opts.q.trim() !== '') query.q = opts.q.trim()
   if (opts.cursor !== undefined && opts.cursor !== null) query.cursor = opts.cursor
   return apiRequest<CompetitionPage>('/competitions', { auth: 'admin', query })
+}
+
+/** Hesabın bütün yarışmaları (seçim listesi için); sayfa sayfa toplanır. */
+export async function listAllCompetitions(): Promise<CompetitionListItem[]> {
+  const out: CompetitionListItem[] = []
+  let cursor: string | null = null
+  do {
+    const page = await listCompetitions({ cursor })
+    out.push(...page.items)
+    cursor = page.next_cursor
+  } while (cursor !== null)
+  return out
 }
 
 export function getCompetition(id: string): Promise<Competition> {

@@ -221,6 +221,9 @@ export function PlayDialog({ quizId, onClose }: { quizId: string; onClose: () =>
           <Icon name="player-play" className="size-5.5" />
           {pending ? t('play.starting') : t('play.start')}
         </button>
+        <Link to={`/studio/demo?quiz=${quizId}`} className={`${btnSecondary} w-full`} onClick={onClose}>
+          {t('demo.try')}
+        </Link>
       </form>
     </Dialog>
   )

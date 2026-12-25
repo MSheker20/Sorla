@@ -84,6 +84,7 @@ function CompetitionCard({ item }: { item: CompetitionListItem }): JSX.Element {
           title,
           [
             { icon: item.open_game_id === null ? 'player-play' : 'player-track-next', tone: 'main', label: playLabel, onSelect: play },
+            { icon: 'bulb', label: t('demo.try'), onSelect: () => void navigate(`/studio/demo?competition=${item.id}`) },
             { icon: 'edit', label: t('quizzes.edit'), onSelect: () => void navigate(base) },
             {
               icon: 'external-link',
