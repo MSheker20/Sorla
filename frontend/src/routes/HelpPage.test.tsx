@@ -9,10 +9,11 @@ import { createI18n, LANGUAGE_STORAGE_KEY, loadNamespaces, resources } from '@/i
 import { helpResources } from '@/i18n/help'
 import { hostResources } from '@/i18n/host'
 import { studioResources } from '@/i18n/studio'
+import { HELP_GROUPS } from '@/lib/helpTopics'
 
 import { routes } from './routes'
 
-const IDS = ['quiz', 'start', 'join', 'host', 'final', 'competition']
+const IDS = HELP_GROUPS.flatMap(([, topics]) => topics)
 
 async function renderHelp(lang: 'tr' | 'en') {
   localStorage.setItem(LANGUAGE_STORAGE_KEY, lang)
@@ -34,13 +35,14 @@ afterEach(() => {
 })
 
 describe('/help', () => {
-  it('girişsiz açılır; içindekiler altı başlığa sırayla bağlanır', async () => {
+  it('girişsiz açılır; içindekiler her konuya sırayla bağlanır', async () => {
     await renderHelp('tr')
     expect(screen.getByRole('heading', { level: 1, name: 'Sorla nasıl kullanılır?' })).toBeInTheDocument()
 
     const links = within(screen.getByRole('navigation', { name: 'Konular' })).getAllByRole('link')
     expect(links.map((a) => a.getAttribute('href'))).toEqual(IDS.map((id) => `#${id}`))
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(links.map((a) => a.textContent))
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(links.map((a) => a.textContent))
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(HELP_GROUPS.length)
     for (const [i, id] of IDS.entries()) {
       expect(document.getElementById(id)).toBe(screen.getByRole('region', { name: links[i]?.textContent ?? '' }))
     }
@@ -50,7 +52,8 @@ describe('/help', () => {
     await renderHelp('tr')
     await userEvent.setup().click(screen.getByRole('button', { name: 'English' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'How to use Sorla' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Preparing a quiz' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Preparing a quiz' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Video: Preparing a quiz')).toHaveAttribute('src', '/yardim/en/quiz.mp4')
   })
 
   it('adresteki başlığa kayar', async () => {
@@ -61,6 +64,11 @@ describe('/help', () => {
     expect(scroll.mock.contexts).toEqual([document.getElementById('host')])
     Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   })
+})
+
+it.each(['tr', 'en'])('%s: her konunun videosu ve kapağı vardır', (lang) => {
+  const files = Object.keys(import.meta.glob('/public/yardim/*/*')).filter((path) => path.includes(`/${lang}/`))
+  expect(files.sort()).toEqual(IDS.flatMap((id) => ['mp4', 'webp'].map((ext) => `/public/yardim/${lang}/${id}.${ext}`)).sort())
 })
 
 // Bir düğmenin adı değişirse yardım metni eskimesin.

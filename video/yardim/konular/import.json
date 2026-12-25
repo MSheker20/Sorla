@@ -1,0 +1,15 @@
+{
+  "poster": "import",
+  "scenes": [
+    {
+      "shot": "import",
+      "tr": "Sorularınız Word'de ya da PDF'te hazırsa metni yapıştırın. Sorular kendiliğinden ayrılır, siz kontrol edip eklersiniz.",
+      "en": "If your questions are already in Word or a PDF, paste the text. Sorla splits it into questions; you check them and add them."
+    },
+    {
+      "shot": "import-excel",
+      "tr": "Excel şablonunu doldurup yüklemek de mümkün.",
+      "en": "You can also fill in the Excel template and upload it."
+    }
+  ]
+}

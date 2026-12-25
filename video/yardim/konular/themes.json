@@ -1,0 +1,15 @@
+{
+  "poster": "themes",
+  "scenes": [
+    {
+      "shot": "themes",
+      "tr": "\"Temalar\" sayfasında hazır bir tema seçin. Her birinin kendi renkleri, hareketleri ve sesleri var.",
+      "en": "Pick a ready-made theme on the \"Themes\" page. Each has its own colors, motion and sounds."
+    },
+    {
+      "shot": "themes-preview",
+      "tr": "Karta basıp izleyin, sonra quizinizde kullanın. İsterseniz kendi renginizle yeni bir tema yaparsınız.",
+      "en": "Press a card to watch it, then use it in your quiz. You can also make a new theme in your own color."
+    }
+  ]
+}

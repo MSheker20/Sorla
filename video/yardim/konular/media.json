@@ -1,0 +1,15 @@
+{
+  "poster": "media",
+  "scenes": [
+    {
+      "shot": "media",
+      "tr": "Soruya görsel, ses ya da YouTube videosu eklemek için \"Medya\" düğmesine basın.",
+      "en": "To add an image, a sound or a YouTube video to a question, press \"Media\"."
+    },
+    {
+      "shot": "media-library",
+      "tr": "Yüklediğiniz dosyalar \"Medya\" sayfasında durur, başka sorularda da kullanırsınız. Ses yalnız yarışma ekranından çalar.",
+      "en": "Your uploads stay on the \"Media\" page, ready for other questions. Sound plays only on the big screen."
+    }
+  ]
+}

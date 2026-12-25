@@ -3,6 +3,14 @@
   "intro": "Sorla ile sınıfta ya da salonda canlı bilgi yarışması yaparsınız. Sorular büyük ekranda görünür, gruplar telefonlarından cevap verir, siz de oyunu kendi bilgisayarınızdan yönetirsiniz.",
   "account": "Quiz hazırlamak ve oyun başlatmak için stüdyo hesabı gerekir; hesap istemek için ana sayfadaki iletişim adresine yazın. Yarışan gruplar hesap açmaz.",
   "contents": "Konular",
+  "video": "Video: {{title}}",
+  "groups": {
+    "prepare": "Hazırlık",
+    "play": "Oyun günü",
+    "after": "Final ve sonuçlar",
+    "tournament": "Yarışma",
+    "studio": "Stüdyo hesabı"
+  },
   "sections": {
     "quiz": {
       "title": "Quiz hazırlama",
@@ -14,8 +22,90 @@
         "Kalan soruları aynı yolla ekleyin. Değişiklikler kendiliğinden kaydedilir; çıkmadan önce “Kaydedildi” yazısını görmeniz yeterlidir."
       ],
       "notes": [
-        "Sorularınız Word'de ya da Excel'de hazırsa tek tek yazmayın: “Slayt ekle” düğmesinin yanındaki üç noktaya basıp “Metin yapıştır” ya da “Excel'den içe aktar” seçeneğini kullanın.",
-        "Çoktan seçmeli dışında doğru/yanlış, değer tahmini ve oylama da sorabilirsiniz. Bunun için soruda “Daha fazla” düğmesine basıp “Soru tipi” ayarını değiştirin."
+        "Quizi hazırlarken sağdaki önizleme, sorunun yarışma ekranında nasıl görüneceğini gösterir."
+      ]
+    },
+    "types": {
+      "title": "Soru tipleri",
+      "lead": "Dört soru tipi vardır ve aynı quizde karıştırılabilir. Yeni soru çoktan seçmeli gelir.",
+      "steps": [
+        "Soruda “Daha fazla” düğmesine basın, “Soru tipi” satırını açıp tipi seçin.",
+        "“Çoktan seçmeli”: Şıkları yazın, doğru olanı işaretleyin.",
+        "“Doğru / Yanlış”: Cümleyi yazın, doğru mu yanlış mı olduğunu seçin.",
+        "“Değer tahmini”: Cevabı sayı olan bir soru yazın ve doğru değeri girin. En yakın tahmini yapan grup puan alır.",
+        "“O mu bu mu (oylama)”: 2 ile 16 arasında giriş yazın. Girişler ikişer ikişer oylanır, çok oy alan sonraki tura geçer."
+      ],
+      "notes": [
+        "Oylama puan vermez; ısınma ya da mola için uygundur.",
+        "Aynı “Daha fazla” panelinde “Pasaj” ile soruya uzun metin, “Açıklama” ile cevap açılınca görünen bir bilgi ekleyebilir, “Soru boyutu” ile yazıyı büyütebilirsiniz."
+      ]
+    },
+    "media": {
+      "title": "Görsel, ses ve video",
+      "lead": "Soruya görsel, ses ya da YouTube videosu eklersiniz. Hepsi yalnız yarışma ekranında görünür ve duyulur, telefonlara gitmez.",
+      "steps": [
+        "Soruda “Medya” düğmesine basın.",
+        "“Görsel”, “YouTube videosu” ya da “Soru sesi” satırını açın. Dosyayı seçin ya da videonun adresini yapıştırın.",
+        "Videonun ya da sesin yalnız bir bölümü çalacaksa başını ve sonunu çubuktan ayarlayın.",
+        "Yüklediğiniz dosyalar “Medya” sayfasında durur; başka sorularda yeniden seçebilirsiniz."
+      ],
+      "notes": [
+        "Görsel PNG, JPEG ya da WebP olmalı ve 5 MB’ı geçmemelidir. Ses MP3, OGG, WAV ya da M4A olabilir, sınırı 10 MB’tır. Hesabın toplam alanı 500 MB’tır.",
+        "Bir soruda görsel ve video birlikte kullanılamaz."
+      ]
+    },
+    "slides": {
+      "title": "Ara slaytlar",
+      "lead": "Ara slayt iki soru arasında gösterilen bir ekrandır: bölüm başlığı, duyuru ya da kısa bir video olabilir. Soru sayılmaz, puanı etkilemez.",
+      "steps": [
+        "Slaydın hangi sorudan sonra gelmesini istiyorsanız o soruyu seçin ve “Slayt ekle” düğmesine basın.",
+        "Başlık yazın, görsel seçin ya da video adresi yapıştırın. En az biri gerekir.",
+        "“Slaytı kaydet” düğmesine basın."
+      ],
+      "notes": [
+        "Slaydı listede yukarı ya da aşağı taşıyabilirsiniz."
+      ]
+    },
+    "themes": {
+      "title": "Temalar",
+      "lead": "Tema; yarışma ekranının ve telefonların rengini, yazı tipini, hareketlerini ve seslerini belirler.",
+      "steps": [
+        "“Temalar” sayfasını açın. Hazır temalardan birinin kartına basın; Sorla, Minimal, Kara tahta, Cyberpunk, Retro arcade, TV stüdyosu ve Uzay arasından seçebilirsiniz.",
+        "Lobi, soru, cevap ve final ekranlarının nasıl görüneceğini izleyin. “Sesli oynat” ile seslerini dinleyin.",
+        "“Quiz’de kullan” düğmesine basıp quizi ya da yarışmayı seçin, sonra “Temayı uygula” deyin."
+      ],
+      "notes": [
+        "Kendi renginiz ve logonuz için “Yeni tema” düğmesini kullanın. Hazır bir temaya yalnız logo eklemek isterseniz “Logo ekle” yeterlidir.",
+        "Tek bir soruya ayrı tema vermek için soruda “Tema” düğmesine basın. Yarışmada soru ve slayt temaları kullanılmaz.",
+        "Açık bir oyunun teması değişmez; yeni tema sonraki oyunda görünür."
+      ]
+    },
+    "settings": {
+      "title": "Quiz ayarları ve yedek",
+      "lead": "Quizin sayfasındaki dişli düğmesi ayarları açar. Buradaki seçimler o quizden açılan yeni oyunlarda geçerlidir.",
+      "steps": [
+        "“İçerik dilleri”: Quizi Türkçe, İngilizce ya da iki dilde birden hazırlayın.",
+        "“Cevap modu”: Cevabı grupların mı, sunucunun mu, ikisinin de mi gireceğini seçin. Telefon kullanılmayan bir salonda cevapları siz girersiniz.",
+        "“Yarışmacı ekranı açık”: Kapatırsanız gruplar telefonla katılmaz.",
+        "“Şıklar süreyle birlikte gelsin”: Önce yalnız soru görünür, şıklar süre başlayınca gelir.",
+        "“Büyük final”: Son sorularda puanlar gizlenir, kazanan adım adım açılır."
+      ],
+      "notes": [
+        "Quizin yedeğini almak için aynı sayfadaki “Yedeği indir (.zip)” düğmesini kullanın. Geri yüklemek için “Quizler” sayfasında “Yedekten yükle” deyin."
+      ]
+    },
+    "import": {
+      "title": "Hazır soruları aktarma",
+      "lead": "Sorularınız başka bir yerde yazılıysa tek tek girmeniz gerekmez.",
+      "steps": [
+        "Quizin sayfasında “Slayt ekle” düğmesinin yanındaki üç noktaya basın.",
+        "Word, WhatsApp ya da PDF’teki sorular için “Metin yapıştır” seçeneğini açın ve metni yapıştırın.",
+        "Sorular yanda ayrılmış olarak görünür. Doğru şıkkı eksik olanları işaretleyin, sonra soruları ekleyin.",
+        "Tablo için “Excel'den içe aktar” seçeneğini açın. “Excel şablonunu indir” ile şablonu alın, doldurup yükleyin ve “Önizle” deyin."
+      ],
+      "notes": [
+        "Her şık kendi satırında harfiyle, A) ya da A. biçiminde başlamalıdır.",
+        "Excel’de çoktan seçmeli, doğru/yanlış ve değer tahmini soruları aktarılır. Tek bir hata varsa hiçbir soru eklenmez; hatalı satırlar gösterilir."
       ]
     },
     "start": {
@@ -59,41 +149,103 @@
         "“Puan tablosunu göster”: Sıralama ekrana gelir. Ardından “Sonraki soruyu göster” ile devam edin."
       ],
       "notes": [
-        "Süreyi durdurma ve uzatma: Süre akarken “Duraklat” ile durdurabilir ya da 10 saniye ekleyebilirsiniz. Süre bittiyse, cevabı açmadan önce “30 sn daha ver” diyebilirsiniz.",
-        "Yanlış basan grup: Cevap açılmadan önce “Gruplar” bölümünde grubun cevabını düzeltebilirsiniz.",
-        "Yanlış cevap anahtarı: Cevabı açtıktan sonra “Düzelt ve ayarlar” panelinde doğru şıkka dokunun; puanlar yeniden hesaplanır. Aynı panelde “Soruyu iptal et” ile soruyu geçersiz sayabilir, “Puan ver ya da düş” ile puanı elle değiştirebilirsiniz.",
-        "Telefonu kumanda yapma: “Telefonu bağla” düğmesine basın ve çıkan QR kodunu kendi telefonunuzla okutun. Telefon ve bilgisayar aynı anda çalışır. Bu kodu salona yansıtmayın; okutan kişi oyunu yönetebilir. Telefonda düzeltmeler “Düzelt” sekmesindedir."
+        "Süreyi durdurma ve uzatma: Süre akarken “Duraklat” ile durdurabilir ya da 10 saniye ekleyebilirsiniz. Süre bittiyse, cevabı açmadan önce “30 sn daha ver” diyebilirsiniz."
+      ]
+    },
+    "fix": {
+      "title": "Hata düzeltme",
+      "lead": "Yanlış cevap anahtarı, yanlış basan grup ya da geçersiz soru oyunu durdurmaz. Hepsi sunucu masasından düzeltilir.",
+      "steps": [
+        "Yanlış basan grup: Cevap açılmadan önce “Gruplar” bölümünde grubun cevabını düzeltin.",
+        "Yanlış cevap anahtarı: Cevabı açtıktan sonra “Düzelt ve ayarlar” panelinde doğru şıkka dokunun; puanlar yeniden hesaplanır.",
+        "Geçersiz soru: Aynı panelde “Soruyu iptal et” deyin. Sorudan gelen puanlar geri alınır.",
+        "Elle puan: “Puan ver ya da düş” bölümünde grubu ve miktarı seçin."
+      ],
+      "notes": [
+        "Cevap henüz açılmadıysa soruyu “Puansız iptal et” ile geçebilir ya da “Sonra tekrar sor” ile sona bırakabilirsiniz.",
+        "Oyunu erken bitirmek için aynı paneldeki “Oyunu bitir” düğmesini kullanın.",
+        "Etap kesinleştikten sonra puanlar değiştirilemez."
+      ]
+    },
+    "phone": {
+      "title": "Telefonu kumanda yapma",
+      "lead": "Oyunu telefonunuzdan yönetip salonda dolaşabilirsiniz. Bilgisayar da aynı anda çalışmaya devam eder.",
+      "steps": [
+        "Sunucu masasında “Telefonu bağla” düğmesine basın.",
+        "Çıkan QR kodunu kendi telefonunuzun kamerasıyla okutun.",
+        "Telefonda aynı büyük düğme görünür. Düzeltmeler “Düzelt” sekmesindedir."
+      ],
+      "notes": [
+        "Bu kodu salona yansıtmayın; okutan kişi oyunu yönetebilir.",
+        "Kod tek kullanımlıktır ve süresi kısadır. Süresi dolarsa yeni kod isteyin."
       ]
     },
     "final": {
-      "title": "Büyük final ve sonuçlar",
+      "title": "Büyük final",
       "lead": "Büyük final açıksa son 3 soruda, 10 sorudan kısa oyunda yalnız son soruda puanlar gizlenir. Kazanan en sonda adım adım açılır. Yeni quizlerde bu ayar açık gelir.",
       "steps": [
         "Son sorudan sonra “Etabı bitir” düğmesine basın. Düzeltecek puan varsa şimdi düzeltin.",
         "“Etabı kesinleştir” deyin ve onaylayın. Bundan sonra puanlar değiştirilemez.",
         "Büyük düğmeyle ilerleyin: “Puan yarışını başlat”, “3. sırayı aç”, “2. sırayı aç”, “Birinciyi aç” ve “Podyumu göster”.",
-        "“Özeti göster” ile en zor soru ve en hızlı grup gibi bilgileri ekrana getirin.",
-        "Sonuçlar stüdyoda saklanır. Quizin “Oyunlar” sayfasında oyunun sonuçlarını açın; “Sonuçlar (Excel)” ile dosya olarak indirin."
+        "“Özeti göster” ile en zor soru ve en hızlı grup gibi bilgileri ekrana getirin."
       ],
       "notes": [
         "Birincilik eşitse kesinleştirmeden önce sunucu masasında birinciyi siz seçersiniz ya da “Ortak birincilik” dersiniz.",
-        "Büyük finali istemiyorsanız quizin “Ayarlar” sayfasından ya da oyun sırasında “Düzelt ve ayarlar” panelinden kapatın. Kapalıyken etap kesinleşince podyum hemen görünür.",
-        "Oyunu erken bitirmek için “Düzelt ve ayarlar” panelindeki “Oyunu bitir” düğmesini kullanın."
+        "Büyük finali istemiyorsanız quizin “Ayarlar” sayfasından ya da oyun sırasında “Düzelt ve ayarlar” panelinden kapatın. Kapalıyken etap kesinleşince podyum hemen görünür."
+      ]
+    },
+    "results": {
+      "title": "Sonuçlar ve indirmeler",
+      "lead": "Biten her oyunun sonuçları stüdyoda saklanır.",
+      "steps": [
+        "Quizin sayfasında saat simgesine basıp “Oyunlar” sayfasını açın.",
+        "Oyunun sonuçlar düğmesine basın. “Özet” bölümünde en zor soruyu, en hızlı grubu ve genel başarıyı görürsünüz.",
+        "“Sonuçlar (Excel)” ile bütün cevapları dosya olarak indirin.",
+        "Paylaşmak için “Oyun kartını indir” ile oyunun, grubun satırındaki “Kart” ile o grubun görselini alın."
+      ],
+      "notes": [
+        "Bir oyunu silerseniz sonuçları da kalıcı olarak silinir."
       ]
     },
     "competition": {
-      "title": "Yarışma ile quizin farkı",
+      "title": "Etaplı yarışma",
       "lead": "Quizi tek başına oynatırsanız oyun tek etaptır; gruplar PIN ile katılır ve adını kendi yazar. Yarışma ise quizleri etaplara dizer: gruplar önceden bellidir, kartlarındaki kodla katılır ve her etaptan yalnız ilk sıradakiler sonrakine geçebilir. Bir ders için quiz, elemeli bir turnuva için yarışma uygundur.",
       "steps": [
         "Önce etaplarda soracağınız quizleri hazırlayın.",
         "“Yarışmalar” sayfasında “Yeni yarışma” düğmesine basın, başlığı yazıp “Oluştur” deyin.",
         "“Etaplar” bölümünde “Etap ekle” deyip quizi seçin. “İlk kaç grup geçer” alanını doldurun, puanların taşınıp taşınmayacağını seçin ve “Etapları kaydet” deyin.",
-        "“Hazır gruplar” bölümünde “Grup ekle” ile grupları girin. “Kartları yazdır” ile kartları basıp her gruba kendi kartını verin.",
+        "“Hazır gruplar” bölümünde grupları girin ve kartlarını yazdırın.",
         "“Oyna” düğmesine basın, katılacak grupları seçip “Başlat” deyin. Etap, tek bir quiz gibi yönetilir.",
         "Etap kesinleşince sunucu masasında sıradaki etabın yanındaki “Oturum aç” düğmesine basın."
       ],
       "notes": [
         "Geçme sınırında eşitlik olursa kimin geçeceğini siz seçersiniz. “Eşitlik soruları” bölümünde bir quiz seçtiyseniz, yalnız eşit grupların cevapladığı bir eşitlik turu da yapabilirsiniz."
+      ]
+    },
+    "teams": {
+      "title": "Hazır gruplar ve kartlar",
+      "lead": "Hazır gruplar yarışmaya aittir. Bir kez girersiniz, o yarışmanın her oyununda kullanırsınız.",
+      "steps": [
+        "Yarışmanın “Hazır gruplar” bölümünü açın.",
+        "“Grup ekle” ile grupları girin ya da “Excel'den içe aktar” ile listeyi yükleyin. Renk, şekil ve kod kendiliğinden verilir.",
+        "“Kartları yazdır” ile kartları basın ve her gruba kendi kartını verin.",
+        "Grup, kartındaki QR kodunu okutunca kendi adıyla oyuna girer."
+      ],
+      "notes": [
+        "Kart kaybolursa ya da başkasının eline geçerse “Kodu yenile” deyin ve kartı yeniden basın. Eski kod geçersiz olur."
+      ]
+    },
+    "account": {
+      "title": "Hesap ve görünüm",
+      "lead": "Hesap menüsü, stüdyoda soldaki menünün en altındadır.",
+      "steps": [
+        "Görünümü seçin: “Açık”, “Koyu” ya da “Cihaza göre”.",
+        "Sunucu masasını tuşlarla yönetmek için “Klavye kısayolları” listesine bakın.",
+        "“Hesap ayarları” sayfasında “Şifreyi değiştir” bölümünden şifrenizi yenileyin.",
+        "Başka bir cihazda oturumunuz açık kaldıysa aynı sayfada “Tüm oturumları iptal et” deyin."
+      ],
+      "notes": [
+        "Oturumları iptal ederseniz ya da şifreyi değiştirirseniz, açık oyunların sunucu ve yarışma ekranları da kapanır. Oyun sırasında yapmayın."
       ]
     }
   }

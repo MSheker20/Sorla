@@ -1,0 +1,30 @@
+{
+  "poster": "host",
+  "scenes": [
+    {
+      "shot": "host-first",
+      "tr": "Oyunu yönetirken alttaki büyük düğmeyi izleyin; hep sıradaki adımı gösterir.",
+      "en": "While you host, follow the big button at the bottom; it always shows the next step."
+    },
+    {
+      "shot": "host-question",
+      "tr": "Soruyu ekrana getirin, okuyun ve süreyi başlatın.",
+      "en": "Show the question, read it aloud, and start the timer."
+    },
+    {
+      "shot": "host",
+      "tr": "Kaç grubun cevapladığını masada görürsünüz.",
+      "en": "The desk tells you how many teams have answered."
+    },
+    {
+      "shot": "host-reveal",
+      "tr": "Cevabı açmak için düğmeyi basılı tutun; puanlar kendiliğinden verilir.",
+      "en": "Hold the button to reveal the answer; points are added automatically."
+    },
+    {
+      "shot": "host-scores",
+      "tr": "Ardından puan tablosunu gösterin ve sonraki soruya geçin.",
+      "en": "Then show the scoreboard and move on to the next question."
+    }
+  ]
+}

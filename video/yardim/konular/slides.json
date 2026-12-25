@@ -1,0 +1,15 @@
+{
+  "poster": "slides",
+  "scenes": [
+    {
+      "shot": "slides-add",
+      "tr": "Soruların arasına bilgi ya da duyuru koymak için \"Slayt ekle\" düğmesine basın.",
+      "en": "To put information or an announcement between questions, press \"Add slide\"."
+    },
+    {
+      "shot": "slides",
+      "tr": "Başlık, görsel ya da video ekleyin. Slayt soru sayılmaz, puanı etkilemez.",
+      "en": "Add a title, an image or a video. A slide is not a question and does not affect the score."
+    }
+  ]
+}

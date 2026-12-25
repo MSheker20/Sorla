@@ -1,0 +1,15 @@
+{
+  "poster": "start",
+  "scenes": [
+    {
+      "shot": "start-play",
+      "tr": "Hazırsanız \"Oyna\"ya, sonra \"Başlat\"a basın.",
+      "en": "When you're ready, press \"Play\", then \"Start\"."
+    },
+    {
+      "shot": "start",
+      "tr": "Karşınıza sunucu masası gelir. \"Ekranı aç\" deyin ve açılan pencereyi projeksiyona taşıyın. Masayı salona yansıtmayın; doğru cevaplar orada görünür.",
+      "en": "This opens the host desk. Choose \"Open display\" and move the new window to your projector. Don't project the desk itself; it shows the correct answers."
+    }
+  ]
+}
