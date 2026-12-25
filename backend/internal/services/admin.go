@@ -47,6 +47,8 @@ const (
 type AdminPrincipal struct {
 	UserID uuid.UUID
 	Email  string
+	// PlatformOwner site sahibi işaretidir; her istekte kullanıcı satırından okunur, JWT'de yoktur (S50).
+	PlatformOwner bool
 }
 
 // AdminToken yeni oturum belirteci ve bitiş zamanıdır.
@@ -209,7 +211,7 @@ func (a *Auth) AuthenticateAdmin(ctx context.Context, token string) (*AdminPrinc
 	if u.TokenVersion != claims.TV || u.DisabledAt != nil {
 		return nil, ErrUnauthorized
 	}
-	return &AdminPrincipal{UserID: u.ID, Email: u.Email}, nil
+	return &AdminPrincipal{UserID: u.ID, Email: u.Email, PlatformOwner: u.IsPlatformOwner}, nil
 }
 
 // Me yöneticinin kendi kaydını döner.
@@ -257,7 +259,7 @@ func (a *Auth) ChangePassword(ctx context.Context, id uuid.UUID, current, next s
 	if err != nil {
 		return AdminToken{}, err
 	}
-	a.notifyRevoked(hosts, displays)
+	notifyRevoked(a.revoker, hosts, displays)
 	return a.issue(id, tv)
 }
 
@@ -288,16 +290,28 @@ func (a *Auth) RevokeAll(ctx context.Context, id uuid.UUID, password string) (Ad
 	if err != nil {
 		return AdminToken{}, err
 	}
-	a.notifyRevoked(hosts, displays)
+	notifyRevoked(a.revoker, hosts, displays)
 	return a.issue(id, tv)
 }
 
+// CheckPassword hesabın kendi şifresini doğrular (panelde hesap değiştiren işlemler, S50).
+func (a *Auth) CheckPassword(ctx context.Context, id uuid.UUID, password string) error {
+	u, err := a.Me(ctx, id)
+	if err != nil {
+		return err
+	}
+	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password)) != nil {
+		return ErrWrongPassword
+	}
+	return nil
+}
+
 // notifyRevoked iptal edilen oturumların canlı akışlarını kapatır (commit'ten sonra).
-func (a *Auth) notifyRevoked(hosts, displays []uuid.UUID) {
+func notifyRevoked(r Revoker, hosts, displays []uuid.UUID) {
 	for _, id := range hosts {
-		a.revoker.RevokeHostSession(id)
+		r.RevokeHostSession(id)
 	}
 	for _, id := range displays {
-		a.revoker.RevokeDisplaySession(id)
+		r.RevokeDisplaySession(id)
 	}
 }

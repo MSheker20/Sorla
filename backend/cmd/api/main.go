@@ -191,6 +191,7 @@ func run() error {
 		studio := services.NewStudio(services.StudioOptions{Store: store, Access: access, Game: game, Revoker: notifier})
 		media := newMedia(store, cfg)
 		deps = &controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio, Media: media,
+			Accounts:     services.NewAccounts(store, nil).WithRevoker(notifier),
 			ServeUploads: media != nil && !cfg.IsProduction(), Limiter: middleware.NewLimiter(nil),
 			Presence: notifier, PublicOrigin: cfg.PublicOrigin}
 		go every(ctx, services.PresenceSweepEvery, access.SweepPresence)

@@ -21,6 +21,8 @@ const (
 	AuthHost    = "host"
 	AuthPlayer  = "player"
 	AuthDisplay = "display"
+	// AuthOwner site sahibidir (S50): admin JWT + users.is_platform_owner.
+	AuthOwner = "owner"
 )
 
 // Deps HTTP katmanının bağımlılıklarıdır (yapıcıyla enjekte; global durum yok).
@@ -29,6 +31,8 @@ type Deps struct {
 	Access *services.Access
 	// Auth yönetici kimlik servisi; nil ise admin uçları kaydedilmez.
 	Auth *services.Auth
+	// Accounts hesap yönetimi servisi; nil ise Yönetim ve şifre bağlantısı uçları kaydedilmez.
+	Accounts *services.Accounts
 	// Studio içerik CRUD servisi; nil ise stüdyo uçları kaydedilmez.
 	Studio *services.Studio
 	// Media medya kütüphanesi servisi; nil ise medya uçları kaydedilmez.
@@ -123,7 +127,7 @@ func Register(api *gin.RouterGroup, d Deps) []RouteInfo {
 // yanıtlar (sistem uçları etkilenmez).
 func RegisterUnavailable(api *gin.RouterGroup) {
 	h := func(c *gin.Context) { RespondError(c, http.StatusServiceUnavailable, "db_unavailable") }
-	for _, p := range []string{"/host", "/play", "/display", "/auth", "/me", "/competitions", "/quizzes", "/competition-teams", "/games", "/sessions", "/questions", "/slides", "/scoring-rules", "/media", "/themes"} {
+	for _, p := range []string{"/host", "/play", "/display", "/auth", "/me", "/admin", "/competitions", "/quizzes", "/competition-teams", "/games", "/sessions", "/questions", "/slides", "/scoring-rules", "/media", "/themes"} {
 		api.Any(p+"/*path", h)
 	}
 }

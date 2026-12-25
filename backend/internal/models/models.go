@@ -135,6 +135,8 @@ const (
 	PlatformAccountDisabled = "account_disabled"
 	PlatformAccountEnabled  = "account_enabled"
 	PlatformOwnerSet        = "owner_set"
+	PlatformLinkCreated     = "password_link_created"
+	PlatformPasswordSet     = "password_set"
 )
 
 // User yöneticidir (PC §3.2).
@@ -151,9 +153,18 @@ type User struct {
 	// DisabledAt doluysa hesap dondurulmuştur: giriş ve JWT reddedilir (S42).
 	DisabledAt *time.Time `gorm:"type:timestamptz" json:"-"`
 	// IsPlatformOwner site sahibidir; en çok bir hesapta doğrudur, yalnız `seed account set-owner` yazar (S50).
-	IsPlatformOwner bool      `gorm:"not null;default:false" json:"-"`
+	IsPlatformOwner bool `gorm:"not null;default:false" json:"-"`
+	// PasswordPending panelden açılan hesabın sahibi şifresini henüz belirlemedi (S50).
+	PasswordPending bool      `gorm:"not null;default:false" json:"-"`
 	CreatedAt       time.Time `gorm:"type:timestamptz;not null;default:now()" json:"created_at"`
 	UpdatedAt       time.Time `gorm:"type:timestamptz;not null;default:now()" json:"updated_at"`
+}
+
+// AccountLink hesabın bekleyen tek şifre belirleme bağlantısıdır (PC §3.2b); kullanılınca satır silinir.
+type AccountLink struct {
+	UserID    uuid.UUID `gorm:"type:uuid;primaryKey"`
+	LinkHash  string    `gorm:"type:varchar(64);not null"`
+	ExpiresAt time.Time `gorm:"type:timestamptz;not null"`
 }
 
 // PlatformEvent hesap işlemlerinin değişmez kaydıdır (PC §3.2a). Şifre ve bağlantı yazılmaz.
@@ -743,6 +754,6 @@ func All() []any {
 		&HostSession{}, &GameSession{}, &SessionQuestion{}, &Answer{}, &ScoreEvent{}, &PlayerDevice{},
 		&AccessTicket{}, &DisplaySession{}, &SessionTransition{}, &QuizSlide{}, &GameSlide{}, &SessionSlide{},
 		&QuestionEntry{}, &GameEntry{}, &VersusMatch{}, &VersusVote{},
-		&PlatformEvent{},
+		&PlatformEvent{}, &AccountLink{},
 	}
 }

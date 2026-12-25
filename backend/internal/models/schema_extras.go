@@ -188,6 +188,10 @@ FOR EACH ROW EXECUTE FUNCTION sorla_platform_events_immutable()`,
 		`CREATE OR REPLACE TRIGGER platform_events_no_truncate BEFORE TRUNCATE ON platform_events
 FOR EACH STATEMENT EXECUTE FUNCTION sorla_platform_events_immutable()`,
 
+		// --- account_links
+		fk("account_links", "user_id", "users", "CASCADE"),
+		`CREATE UNIQUE INDEX IF NOT EXISTS account_links_link_hash_key ON account_links (link_hash)`,
+
 		// --- media_assets
 		check("media_assets", "kind", inList("kind", "image", "audio", "font")),
 		`CREATE UNIQUE INDEX IF NOT EXISTS media_assets_storage_key_key ON media_assets (storage_key)`,

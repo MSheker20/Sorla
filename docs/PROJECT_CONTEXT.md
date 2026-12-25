@@ -111,10 +111,11 @@ Genel kurallar:
 | `last_login_at` | TIMESTAMPTZ | NULL |
 | `disabled_at` | TIMESTAMPTZ | NULL; doluysa hesap dondurulmuştur: giriş ve JWT reddedilir, açık oyunlar sürer |
 | `is_platform_owner` | BOOLEAN | NOT NULL DEFAULT false; en çok bir satırda doğru (S50) |
+| `password_pending` | BOOLEAN | NOT NULL DEFAULT false; panelden açılan hesabın sahibi şifresini henüz belirlemedi. Şifre hangi yolla yazılırsa yazılsın kapanır |
 | `created_at`, `updated_at` | | |
 
 - **Çok hesap (S42):** hesap = kullanıcı; her hesabın tek girişi vardır, içerik `owner_id` ile hesaba özeldir (`docs/ACCOUNTS.md`). Açık kayıt ve hesap silme yoktur.
-- **Hesap işlemleri** tek serviste (`services.Accounts`) toplanır ve sunucuda `cmd/seed account create|list|reset-password|disable|enable|set-owner` ile yapılır. İlk hesap `cmd/seed` ile `SEED_ADMIN_EMAIL` + `SEED_ADMIN_PASSWORD`'den açılır; herhangi bir hesap varsa dokunulmaz.
+- **Hesap işlemleri** tek serviste (`services.Accounts`) toplanır; site sahibinin panel uçları (§8.2a) ve sunucuda `cmd/seed account create|list|reset-password|disable|enable|set-owner` aynı servisi kullanır. İlk hesap `cmd/seed` ile `SEED_ADMIN_EMAIL` + `SEED_ADMIN_PASSWORD`'den açılır; herhangi bir hesap varsa dokunulmaz.
 - **Şifre** stüdyodaki "Hesap" ekranından değişir (`PUT /me/password`). `seed account reset-password` (ve `seed -reset-admin-password`) şifreyi değiştirir, `token_version`'ı artırır (tüm JWT'ler geçersiz), hesabın host ve display oturumlarını iptal eder. Seed ayrı süreçtir: açık host akışı en geç yenilenirken (~10 dk) kapanır, host istekleri hemen reddedilir.
 - **Site sahibi (S50):** işareti yalnız `seed account set-owner --email …` verir ya da taşır; hiçbir uç yazamaz. Kısmi benzersiz indeks (`users_one_platform_owner`) ikinci sahibi veritabanında da engeller.
 
@@ -125,12 +126,24 @@ Genel kurallar:
 | `id` | BIGSERIAL | PK; ekleme sırası |
 | `source` | VARCHAR(8) | NOT NULL; CHECK ∈ (`panel`,`command`,`link`) |
 | `actor_id` | UUID | FK → `users.id` RESTRICT; yalnız ve her zaman `panel`'de dolu |
-| `action` | VARCHAR(24) | NOT NULL; `account_created`, `password_reset`, `account_disabled`, `account_enabled`, `owner_set` |
+| `action` | VARCHAR(24) | NOT NULL; `account_created`, `password_link_created`, `password_set` (bağlantı kullanıldı), `password_reset`, `account_disabled`, `account_enabled`, `owner_set` |
 | `account_id` | UUID | NOT NULL; FK → `users.id` RESTRICT; işlemin yapıldığı hesap |
 | `created_at` | TIMESTAMPTZ | NOT NULL |
 
 - İşlemle aynı transaction'da yazılır; şifre ve bağlantı yazılmaz. Durumu değiştirmeyen istek (zaten dondurulmuş hesabı dondurmak) kayıt üretmez.
 - **Yalnız eklenir:** `UPDATE`, `DELETE` ve `TRUNCATE` tetikleyiciyle her koşulda reddedilir (puan olaylarındaki silme istisnası yoktur).
+
+#### 3.2b `AccountLink` (şifre belirleme bağlantısı)
+
+| Alan | Tip | Kural |
+|---|---|---|
+| `user_id` | UUID | PK; FK → `users.id` CASCADE. Hesap başına tek satır: yeni bağlantı eskisinin üstüne yazar |
+| `link_hash` | VARCHAR(64) | NOT NULL, UNIQUE; kodun SHA-256 özeti. Ham kod yalnız üretim yanıtında bir kez döner |
+| `expires_at` | TIMESTAMPTZ | NOT NULL; üretimden 48 saat sonra |
+
+- Satır kullanılınca, hesap dondurulunca ya da şifre başka yolla (stüdyo, `cmd/seed`) değişince silinir. Kilit sırası her yerde önce `users`, sonra `account_links`.
+- Kullanım: şifre yazılır, `tv` artar, hesabın bütün stüdyo, host ve display oturumları kapanır, giriş kilidi kalkar (bellek içi kilit: bağlantıyı kullanan IP için ve hesabın toplam sayacı). O ana kadar eski şifre çalışır.
+- Panelden açılan hesapta bağlantı kullanılana dek rastgele bir şifrenin özeti durur; `password_hash` hiç boş kalmaz, giriş yanıtı ve süresi değişmez.
 
 ### 3.3 `Quiz` ve `Game`
 
@@ -1168,18 +1181,36 @@ data: {"reason":"revoked"}
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
 | POST | `/auth/login` | — | `{email, password}` → `{token, expires_at, user}` | 401 `invalid_credentials` (e-posta yok ve şifre yanlış aynı kod), 423 `account_locked`, 429 |
-| GET | `/me` | admin | → `{id, email, name, ui_locale}` | 401 |
+| POST | `/auth/password-link` | — | `{token, password}` → `{}`; kişi şifresini bağlantıyla belirler (§3.2b), oturum açılmaz | 401 `invalid_ticket` (yok, kullanılmış, yenilenmiş, süresi dolmuş, hesap dondurulmuş: hepsi aynı), 400 `weak_password` (bağlantı tükenmez), 429 |
+| GET | `/me` | admin | → `{id, email, name, ui_locale, is_platform_owner}` | 401 |
 | PATCH | `/me` | admin | `{name?, ui_locale?}` → user | 400 |
 | PUT | `/me/password` | admin | `{current_password, new_password}` → `{token}` (yeni `tv` ile); hesabın tüm host oturumları da iptal edilir (`revoked`) | 400 `wrong_password`, 400 `weak_password` |
 | POST | `/me/sessions/revoke-all` | admin | `{current_password}` → `{token}`; `tv` artar, hesabın tüm host ve display oturumları da iptal edilir (`revoked`); şifre değişimiyle aynı hız sınırı | 400 `wrong_password` |
 
-Tek yönetici hesabı vardır (§3.2); yönetici ekleme, listeleme ve silme uçları yoktur.
+Açık kayıt ve hesap silme ucu yoktur. Hesapları yalnız site sahibi yönetir (§8.2a).
 
 - JWT: HS256, `JWT_SECRET` ≥ 32 bayt (daha kısaysa API başlamaz); claim'ler `sub`, `tv`, `iat`, `exp` (12 saat). Üretimde `.env.example`'daki `CHANGE_ME…` değeri de reddedilir. Yenileme ucu yoktur; süre dolunca yeniden giriş.
 - Şifre kuralı: 10–128 karakter ve en çok 72 bayt (bcrypt girdi sınırı; sessiz kırpma yok, aşan 400 `weak_password`); yaygın şifre listesi kontrolü yoktur (S11).
 - Doğrulama: yalnızca HS256 kabul edilir (`none`/HS384/RS vb. 401); `exp` ve `iat` zorunlu; `tv` DB'deki kullanıcıyla eşleşmeli; silinmiş kullanıcı 401. `JWT_SECRET` tanımlıysa her ortamda ≥ 32 bayt (kısa olan API'yi başlatmaz); boşsa yalnızca geliştirmede süreç başına rastgele sır kullanılır.
 - Giriş sınırı: IP başına 20/dk, IP+e-posta başına 10/dk. **Kilit IP+e-posta başınadır:** 15 dk içinde 5 hata → yalnız o IP'ye 15 dk kilit (423 `account_locked`, `Retry-After`); hesap sahibi başka ağdan girer. Bir e-postaya bütün IP'lerden 15 dk içinde 100 hata → hesap 15 dk kilitlenir. Kilit kayıtlı olmayan e-postaya da aynı uygulanır (varlık sızmaz) ve süre boyunca doğru parola da 423 alır. Deneme parola denetiminden önce sayılır, başarılı girişte geri alınır; eşzamanlı istekler eşiği aşamaz. Sayaç bellek içidir (`users.failed_login_count/locked_until` kullanılmaz). `PUT /me/password` dakikada 5.
 - Başka rolün belirteci (host/player/display ya da admin JWT) yanlış uçta 403 `forbidden`; belirteçsiz/geçersiz 401 `unauthorized`.
+
+### 8.2a Yönetim paneli (site sahibi, S50)
+
+| Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
+|---|---|---|---|---|
+| GET | `/admin/accounts` | owner | → `[{id, name, email, status, created_at, last_login_at, quiz_count, media_bytes, open_game_count}]`; `status` ∈ `active`, `password_pending`, `disabled` | — |
+| POST | `/admin/accounts` | owner | `{email, name, current_password}` → `{account_id, url, expires_at}`, 201 | 400 `invalid_email`, `invalid_name`, 409 `email_taken` |
+| POST | `/admin/accounts/:id/password-link` | owner | `{current_password}` → `{account_id, url, expires_at}`, 201; eski bağlantı geçersiz olur | 409 `account_frozen` |
+| POST | `/admin/accounts/:id/disable` | owner | `{current_password}` → `{}`; stüdyo oturumları düşer, açık oyunlar sürer | 409 `own_account` |
+| POST | `/admin/accounts/:id/enable` | owner | `{current_password}` → `{}` | — |
+| GET | `/admin/events` | owner | → son 50 kayıt, yeniden eskiye: `[{id, source, action, account_name, account_email, created_at}]` | — |
+
+- **Yetki:** admin JWT + `users.is_platform_owner`. İşaret her istekte kullanıcı satırından okunur, JWT'de rol yoktur. Başka hesap 404 `not_found` alır; belirteçsiz 401; host, play ve display belirteci 403.
+- Hesap değiştiren her uç site sahibinin kendi şifresini ister (400 `wrong_password`) ve `PUT /me/password` ile aynı dakikada 5 sayacını kullanır.
+- Hedef hesabın durumu hiçbir zaman 401 döndürmez: istemci 401'de kendi oturumunu siler.
+- `url` = `<origin>/set-password#t=<kod>`; kod sorguya, loga ve kayda yazılmaz.
+- Yanıtlar hiçbir oyun ya da quiz içeriği taşımaz, yalnız sayılar.
 
 ### 8.3 Quiz ve oyun
 
@@ -1474,7 +1505,7 @@ Oyun bitince (son etap `finished`) `final_view` ve podyum dışında ekrandaki b
 
 ### 9.1 Uç → kimlik eşlemesi
 
-- Middleware zinciri: `RequireAdmin`, `RequireHost(gameScope)`, `RequirePlayer`, `RequireDisplay`. Her rota grubu tam olarak birini kullanır; kimliksiz uçlar (`/auth/login`, `/play/pin`, `/play/join`, `/play/rejoin`, `/play/rejoin/claim`, `/host/pair`, `/display/claim`, sistem uçları) açık `Public()` işareti taşır ve kendi hız sınırına tabidir (§9.5).
+- Middleware zinciri: `RequireAdmin` (site sahibi uçlarında ardından `RequirePlatformOwner`), `RequireHost(gameScope)`, `RequirePlayer`, `RequireDisplay`. Her rota grubu tam olarak birini kullanır; kimliksiz uçlar (`/auth/login`, `/auth/password-link`, `/play/pin`, `/play/join`, `/play/rejoin`, `/play/rejoin/claim`, `/host/pair`, `/display/claim`, sistem uçları) açık `Public()` işareti taşır ve kendi hız sınırına tabidir (§9.5).
 - Router testi (`TestEveryRouteDeclaresAuth`): kayıtlı her rota bir kimlik middleware'i ya da açık `Public()` işareti taşımalıdır; yoksa test kırılır.
 - Host ve display token'ı yalnızca kendi oyununda geçerlidir; başka oyunun kaynağına erişim 404.
 - Player token yalnızca kendi grubu adına cevap verir; istek gövdesinde `team_id` alanı **yoktur** (grup token'dan türetilir).
@@ -1533,6 +1564,8 @@ Bellek sınırı: kova ve başarısızlık haritalarının her biri en çok 100.
 |---|---|---|
 | `POST /auth/login` | IP başına 20/dk; IP+e-posta başına 5 hata → o IP'ye 15 dk kilit; e-posta başına toplam 100 hata → hesaba 15 dk kilit | 429 / 423 |
 | `POST /host/pair`, `POST /display/claim` | IP başına 10/dk | 429 |
+| `POST /auth/password-link` | IP başına 10/dk; geçersiz kod bcrypt'ten önce reddedilir | 429 |
+| `POST /admin/accounts…` (hesap değiştiren uçlar) | `PUT /me/password` ile ortak: hesap başına 5/dk | 429 |
 | `POST /host/pairing-tickets`, `POST /host/display-tickets` | Host token başına 10/dk | 429 |
 | `POST /play/pin`, `POST /play/join` | §9.4 (PIN ve kod için ayrı başarısızlık sayaçları) | 429 |
 | `POST /play/rejoin` | `/play/join` ile aynı kova ve PIN sayacı | 429 |

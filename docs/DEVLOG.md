@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-25 — Yönetim paneli 2/5: hesap uçları ve şifre bağlantısı
+
+**Yapılanlar:** `/admin/accounts…` ve `/admin/events` (yeni `owner` kimlik türü), `POST /auth/password-link`, `/me`'de `is_platform_owner`. Migration `0026`: `account_links` ve `users.password_pending`.
+**Kararlar (kullanıcı):** bağlantı ön denetimi yok, bütün geçersizlikler tek 401 `invalid_ticket`; kullanınca oturum açılmaz; şifre başka yolla değişince bağlantı düşer; dondurulmuş hesaba bağlantı üretilmez.
+**Neden hesap başına tek satır:** yenileme, dondurma ve kullanım aynı satırı siler ya da ezer; süresi dolanlar için temizlik işi gerekmez.
+**Neden `account_frozen`:** var olan `account_disabled` 401'dir ve arayüz 401'de site sahibinin kendi oturumunu siler.
+**Açık konular:** `/set-password` sayfası ve yeni hata kodlarının TR/EN metinleri 3/5'te gelir; o zamana dek uçların arayüzü yoktur.
+
 ## 2026-12-25 — Yönetim paneli 1/5: site sahibi işareti, hesap kaydı, ortak hesap servisi
 
 **Yapılanlar:** `users.is_platform_owner` ve `seed account set-owner`; değişmez `platform_events` kaydı; hesap kodu `cmd/seed`'den `services.Accounts`'a taşındı. Migration `0025`.
