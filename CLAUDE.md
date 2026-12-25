@@ -71,13 +71,16 @@ Token'ın çoğu alt ajanlara ve yeniden yazılan işe gider (bkz. 2026-12-05 ö
   - **haiku:** mekanik ve küçük işler (dosya taşıma, boilerplate, liste/çeviri doldurma, DEVLOG girdisi).
 - **Pahalı araçlar:** `graphify --update` dokümanlar değiştiyse anlam çıkarma ajanları açar; yalnız istenince çalıştır. agy/dış denetim, prototip tuvali gibi işler önce kapsamıyla onaylatılır.
 - Yalnızca Claude kullanılır. `antigravity` ve genel `ecc` eklentileri bu projede kapalıdır (`.claude/settings.json`); gerekli skill/agent/komutlar `.claude/` altında projeye özeldir.
-- MCP: `.mcp.json` içinde `context7` (güncel kütüphane dokümanı). Tarayıcıda doğrulama için uygulamanın yerleşik tarayıcısı kullanılır.
+- MCP: `.mcp.json` içinde `context7` (güncel kütüphane dokümanı), `motion` (animasyon dokümanı ve skill'leri) ve `chrome-devtools` (kare hızı/performans izi; CrUX ve kullanım istatistiği kapalı). Tarayıcıda doğrulama için uygulamanın yerleşik tarayıcısı kullanılır.
 
 ## Skill'ler (yalnız işin gerçekten ihtiyaç duyduğu 1–2 tanesini çağır; küçük düzeltmede çağırma, aynı oturumda tekrar yükleme)
 - **Frontend bileşen/sayfa:** `react-patterns`, `frontend-patterns`; görsel/UX için `design-taste-frontend`, `frontend-design-direction`, `design-system`
+- **Yeni tema stiline tasarım yönü seçerken** (tema başına bir kez, kod yazmadan önce): `frontend-design` (eklenti). `docs/DESIGN.md` ve onaylı prototip ondan üstündür; aynı işte `frontend-design-direction` ile birlikte yüklenmez
+- **Animasyon ve geçiş yazarken/düzeltirken:** `motion` (`/motion`; `motion` MCP'sini kullanır). Ücretli Motion+ isteyenler çağrılmaz: `css-spring` üreteci, `performance-audit`, `motion-reviewer` ajanı
 - **Form, modal, klavye/odak:** `frontend-a11y`, `accessibility`
-- **Render/performans:** `react-performance`; **build/proxy:** `vite-patterns`
+- **Render/performans:** `react-performance`; animasyonda takılma/kare hızı ölçümü `chrome-devtools` MCP (`performance_start_trace`); sıradan ekran doğrulaması yerleşik tarayıcıda kalır; **build/proxy:** `vite-patterns`
 - **Frontend testleri:** `react-testing`, `e2e-testing`; canlı doğrulama `browser-qa`
+- **Ekran bitince, PR'dan önce arayüz kural denetimi** (`dosya:satır` bulguları): `web-design-guidelines`
 - **Backend (Go):** `golang-patterns`, `backend-patterns`, `error-handling`, `api-design`, `golang-testing`
 - **Şema/sorgu/index:** `postgres-patterns`, `database-migrations`
 - **Güvenlik yüzeyleri (auth, yükleme, oyun PIN'i, kod girişi, biletler):** `security-review`
