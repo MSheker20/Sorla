@@ -1080,6 +1080,47 @@
       "command": "Sunucu komutu",
       "link": "Şifre bağlantısı"
     },
+    "games": {
+      "title": "Canlı oyunlar",
+      "empty": "Şu an açık oyun yok.",
+      "playing": "Şu an oynanıyor",
+      "quiet": "Açık ama sessiz (30 dakikadır işlem yok)",
+      "stage": "Etap {{n}}/{{total}}",
+      "question": "Soru {{n}}/{{total}}",
+      "tiebreak": "Eşitlik turu",
+      "started": "Başladı: {{date}}",
+      "activity": "Son işlem: {{when}}",
+      "host_on": "Sunucu bağlı",
+      "host_off": "Sunucu bağlı değil",
+      "state": {
+        "not_started": "Etap başlamadı",
+        "lobby": "Lobi",
+        "question_shown": "Soru ekranda",
+        "slide_shown": "Ara slayt",
+        "answering": "Süre akıyor",
+        "paused": "Duraklatıldı",
+        "locked": "Kilitli",
+        "revealed": "Cevap açıldı",
+        "scoreboard": "Puan tablosu",
+        "stage_results": "Etap sonucu",
+        "finished": "Etap bitti",
+        "aborted": "Etap iptal edildi"
+      }
+    },
+    "site": {
+      "title": "Durum",
+      "version": "Çalışan sürüm",
+      "built": "Derlenme",
+      "disk": "Boş disk",
+      "disk_value": "{{free}} / {{total}}",
+      "backup": "Son gece yedeği",
+      "verified": "Doğrulandı",
+      "offsite": "Dışarı kopyalandı",
+      "yes": "Evet",
+      "no": "Hayır",
+      "backup_none": "Başarılı bir gece yedeği kaydı yok.",
+      "backup_old": "Son başarılı gece yedeği 26 saatten eski: {{date}}"
+    },
     "set_password": {
       "title": "Şifrenizi belirleyin",
       "submit": "Şifreyi kaydet",

@@ -3,17 +3,31 @@ import { useId, useRef, useState, type JSX, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isApiError, type ApiError } from '@/api/client'
-import type { AdminAccount, PasswordLink } from '@/api/types'
+import type { AdminAccount, LiveGame, PasswordLink } from '@/api/types'
 import { Dialog } from '@/components/Dialog'
 import { Icon } from '@/components/Icon'
+import { RELEASES } from '@/lib/changelog'
 
 import { ErrorAlert } from './ErrorAlert'
-import { formatDateTime } from './formatDate'
+import { formatDateTime, formatRelative } from './formatDate'
 import { formatBytes } from './mediaLogic'
 import { PageTitle } from './PageTitle'
-import { createAccount, createPasswordLink, getMe, listAccounts, listPlatformEvents, setAccountDisabled, studioKeys } from './studioApi'
+import {
+  createAccount,
+  createPasswordLink,
+  getMe,
+  getSiteStatus,
+  listAccounts,
+  listLiveGames,
+  listPlatformEvents,
+  setAccountDisabled,
+  studioKeys,
+} from './studioApi'
 import { useToast } from './toastContext'
 import { btnDanger, btnPrimary, btnSecondary, errorCls, headingCls, helpCls, inputCls, labelCls, panelCls } from './ui'
+
+/** Canlı oyun listesi bu aralıkla tazelenir. */
+const GAMES_POLL_MS = 15_000
 
 /** Açık diyalog. Hesap kimlikle tutulur: diyalog açıkken tazelenen satırı (açık oyun sayısı) gösterir. */
 type Action = { kind: 'create' } | { kind: 'link' | 'disable' | 'enable'; id: string }
@@ -64,6 +78,8 @@ export default function AdminPage(): JSX.Element {
               ))}
             </ul>
           </section>
+          <LiveGames />
+          <Status />
           <Events />
         </>
       )}
@@ -128,6 +144,112 @@ function AccountRow({ account: a, onAction }: { account: AdminAccount; onAction:
         {a.status === 'disabled' ? button('enable', btnSecondary) : me.data !== undefined && me.data.id !== a.id && button('disable', btnDanger)}
       </div>
     </li>
+  )
+}
+
+function LiveGames(): JSX.Element {
+  const { t } = useTranslation('studio')
+  const games = useQuery({ queryKey: studioKeys.adminGames(), queryFn: ({ signal }) => listLiveGames(signal), retry: false, refetchInterval: GAMES_POLL_MS })
+  return (
+    <section aria-labelledby="admin-games" className={`${panelCls} flex flex-col gap-4`}>
+      <h2 id="admin-games" className={headingCls}>
+        {t('admin.games.title')}
+      </h2>
+      {games.isPending && (
+        <p role="status" className="text-ink-muted">
+          {t('status.loading')}
+        </p>
+      )}
+      {games.isError && <Failed error={games.error} retry={() => void games.refetch()} />}
+      {games.data?.length === 0 && <p className={helpCls}>{t('admin.games.empty')}</p>}
+      {(['playing', 'quiet'] as const).map((group) => {
+        const rows = (games.data ?? []).filter((g) => g.playing === (group === 'playing'))
+        return (
+          rows.length > 0 && (
+            <div key={group} className="flex flex-col gap-1">
+              <h3 id={`admin-games-${group}`} className="text-sm font-bold">
+                {t(`admin.games.${group}`)}
+              </h3>
+              <ul aria-labelledby={`admin-games-${group}`} className="flex flex-col divide-y divide-line">
+                {rows.map((g) => (
+                  <GameRow key={g.id} game={g} />
+                ))}
+              </ul>
+            </div>
+          )
+        )
+      })}
+    </section>
+  )
+}
+
+function GameRow({ game: g }: { game: LiveGame }): JSX.Element {
+  const { t, i18n } = useTranslation('studio')
+  const phase = [t(`admin.games.state.${g.status === '' ? 'not_started' : g.status}`)]
+  if (g.stage > 0) phase.push(t('admin.games.stage', { n: g.stage, total: g.stage_count }))
+  // Eşitlik turunun sorusu etabın sayısına girmez.
+  if (g.tiebreak) phase.push(t('admin.games.tiebreak'))
+  else if (g.question > 0) phase.push(t('admin.games.question', { n: g.question, total: g.question_count }))
+  return (
+    <li className="flex flex-col gap-1 py-2 text-sm">
+      <p className="flex flex-wrap gap-x-4 gap-y-1">
+        <strong className="min-w-0 wrap-anywhere">{g.account_name}</strong>
+        <span>{phase.join(' · ')}</span>
+        <span className={g.host_connected ? 'font-semibold text-ok' : 'font-semibold text-warn'}>{t(g.host_connected ? 'admin.games.host_on' : 'admin.games.host_off')}</span>
+      </p>
+      <p className="text-ink-muted">
+        {t('quizzes.teams', { count: g.team_count })}
+        {' · '}
+        {t('admin.games.started', { date: formatDateTime(i18n.language, g.started_at) })}
+        {' · '}
+        {t('admin.games.activity', { when: formatRelative(i18n.language, g.last_activity_at) })}
+      </p>
+    </li>
+  )
+}
+
+function Status(): JSX.Element {
+  const { t, i18n } = useTranslation('studio')
+  const status = useQuery({ queryKey: studioKeys.adminStatus(), queryFn: ({ signal }) => getSiteStatus(signal), retry: false })
+  const s = status.data
+  const yesNo = (v: boolean): string => t(v ? 'admin.site.yes' : 'admin.site.no')
+  const rows: [string, string][] = []
+  if (s !== undefined) {
+    rows.push(
+      [t('admin.site.version'), `${RELEASES[0]?.version ?? ''} (${s.version.slice(0, 7)})`],
+      [t('admin.site.built'), formatDateTime(i18n.language, s.built_at)],
+      [t('admin.site.disk'), s.disk === null ? '–' : t('admin.site.disk_value', { free: formatBytes(s.disk.free_bytes), total: formatBytes(s.disk.total_bytes) })],
+      [t('admin.site.backup'), formatDateTime(i18n.language, s.last_backup?.finished_at)],
+    )
+    if (s.last_backup !== null) rows.push([t('admin.site.verified'), yesNo(s.last_backup.verified)], [t('admin.site.offsite'), yesNo(s.last_backup.offsite)])
+  }
+  return (
+    <section aria-labelledby="admin-status" className={`${panelCls} flex flex-col gap-3`}>
+      <h2 id="admin-status" className={headingCls}>
+        {t('admin.site.title')}
+      </h2>
+      {status.isPending && (
+        <p role="status" className="text-ink-muted">
+          {t('status.loading')}
+        </p>
+      )}
+      {status.isError && <Failed error={status.error} retry={() => void status.refetch()} />}
+      {s?.backup_stale === true && (
+        <p role="alert" className="font-semibold text-warn">
+          {s.last_backup_success_at === null
+            ? t('admin.site.backup_none')
+            : t('admin.site.backup_old', { date: formatDateTime(i18n.language, s.last_backup_success_at) })}
+        </p>
+      )}
+      <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
+        {rows.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-ink-muted">{label}</dt>
+            <dd className="font-semibold max-sm:mb-1">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   )
 }
 

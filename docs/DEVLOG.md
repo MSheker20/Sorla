@@ -6,6 +6,15 @@
 
 ---
 
+## 2026-12-25 — Yönetim paneli 4/5: canlı oyunlar ve durum
+
+**Yapılanlar:** `GET /admin/games`, `GET /admin/status` ve panelde iki bölüm. `backup.sh daily` sonucunu `status/` altına yazar, api klasörü salt okunur bağlar (`STATUS_DIR`), `deploy.sh` klasörü önceden açar. CI'da `ops/backup_test.sh`.
+**Kararlar (kullanıcı):** son 30 dakikada işlem = "oynanıyor"; aşama durum + etap + soru numarası; yedek kaydı yoksa uyarı.
+**Neden iki dosya:** başarısız gece, son başarılı yedeğin saatini silmemeli.
+**Neden dosya değil klasör bağlanır:** yeniden adlandırarak yazılan dosyanın tek başına bağlanan kopyası eskide kalır.
+**Geri alma güvenli mi:** evet, migration yok. Yayından sonraki ilk gece yedeğine kadar panel "kayıt yok" uyarısı verir.
+**Açık konular:** API yeniden başlayınca ilk 15 saniye bütün sunucular "bağlı" görünür (kopma toleransı).
+
 ## 2026-12-25 — Yönetim paneli 3/5: Yönetim ve şifre belirleme sayfaları
 
 **Yapılanlar:** `/studio/admin` (Hesaplar, Son işlemler), hesap menüsünde yalnız site sahibine görünen bağlantı, `/set-password`, TR/EN metinler, sürüm notu 2026.12.15, e2e (`admin.spec.ts`). Sunucu kodu değişmedi.

@@ -33,6 +33,8 @@ type Deps struct {
 	Auth *services.Auth
 	// Accounts hesap yönetimi servisi; nil ise Yönetim ve şifre bağlantısı uçları kaydedilmez.
 	Accounts *services.Accounts
+	// Site panelin Durum bölümünün kaynağıdır (sürüm, disk, gece yedeği).
+	Site services.Site
 	// Studio içerik CRUD servisi; nil ise stüdyo uçları kaydedilmez.
 	Studio *services.Studio
 	// Media medya kütüphanesi servisi; nil ise medya uçları kaydedilmez.
@@ -54,6 +56,8 @@ type Deps struct {
 type Presence interface {
 	// HostConnected oturumun oyununda bağlı bir host akışı (ya da kopma toleransı) var mı.
 	HostConnected(sessionID uuid.UUID) bool
+	// GameHostConnected aynı soruyu oyun kimliğiyle sorar (etaplar arasında açık oturum olmayabilir).
+	GameHostConnected(gameID uuid.UUID) bool
 	HostSessionConnected(id uuid.UUID) bool
 	DisplayConnected(gameID uuid.UUID) bool
 	DisplaySessionConnected(id uuid.UUID) bool
@@ -62,6 +66,7 @@ type Presence interface {
 type defaultPresence struct{}
 
 func (defaultPresence) HostConnected(uuid.UUID) bool           { return true }
+func (defaultPresence) GameHostConnected(uuid.UUID) bool       { return true }
 func (defaultPresence) HostSessionConnected(uuid.UUID) bool    { return false }
 func (defaultPresence) DisplayConnected(uuid.UUID) bool        { return false }
 func (defaultPresence) DisplaySessionConnected(uuid.UUID) bool { return false }

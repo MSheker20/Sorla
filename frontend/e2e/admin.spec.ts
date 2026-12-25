@@ -24,6 +24,8 @@ test('site sahibi hesap açar, kişi bağlantıyla şifresini belirler, dondurul
     await expect(owner.getByRole('heading', { name: 'Home' })).toBeVisible()
     await owner.getByRole('button', { name: 'Account', exact: true }).click()
     await owner.getByRole('link', { name: 'Administration' }).click()
+    await expect(owner.getByRole('region', { name: 'Live games' }).getByText(/No games are open|Being played now|Open but quiet/).first()).toBeVisible()
+    await expect(owner.getByRole('region', { name: 'Status' }).getByRole('alert')).toContainText('no record of a successful nightly backup')
     await owner.getByRole('button', { name: 'Create account' }).click()
     const dialog = owner.getByRole('dialog')
     await dialog.getByLabel('Name').fill(name)

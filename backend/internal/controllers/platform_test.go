@@ -1,9 +1,11 @@
 package controllers_test
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -255,4 +257,46 @@ func TestPanelLogsLeakNothing(t *testing.T) {
 	var row string
 	require.NoError(t, testDB.Raw(`SELECT string_agg(e::text, ' ') FROM platform_events e`).Scan(&row).Error)
 	assert.Empty(t, containsAny(row, []string{first, second, pw, "stk_"}))
+}
+
+// Canlı oyun satırı yalnız izinli alanları taşır: quiz ve etap adı, soru, sonuç, grup adı ve PIN girmez.
+func TestPanelLiveGamesLeakNothing(t *testing.T) {
+	owner := makeOwner(t)
+	for _, mode := range []string{models.JoinTeams, models.JoinOpen} {
+		rw := buildRich(t, worldCfg{joinMode: mode})
+		title, stage := "QUIZ-ADI-"+randHex(6), "ETAP-ADI-"+randHex(6)
+		require.NoError(t, testDB.Model(&rw.gm).Update("title", models.LocalizedText{"tr": title}).Error)
+		require.NoError(t, testDB.Model(&rw.stage).Update("title", models.LocalizedText{"tr": stage}).Error)
+		g := rw.session(rw.clients().host)
+		g.act("show_question", nil)
+		res, err := rw.auth.Login(t.Context(), owner.Email, adminPass)
+		require.NoError(t, err)
+		rec := rw.call(http.MethodGet, "/admin/games", res.Token, nil)
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+
+		var row obj
+		for _, x := range decode(t, rec)["data"].([]any) {
+			if x.(obj)["id"] == rw.gm.ID.String() {
+				row = x.(obj)
+			}
+		}
+		require.NotNil(t, row, "açık oyun listede yok")
+		var keys []string
+		for k, v := range row {
+			keys = append(keys, k)
+			if rw.gm.PIN != nil {
+				assert.NotEqual(t, *rw.gm.PIN, fmt.Sprint(v), k)
+			}
+		}
+		assert.ElementsMatch(t, []string{"id", "account_name", "started_at", "playing", "status", "stage", "stage_count", "question",
+			"question_count", "tiebreak", "team_count", "last_activity_at", "host_connected"}, keys)
+		assert.Equal(t, []any{models.StatusQuestionShown, 1.0, 1.0, 1.0, 3.0, true},
+			[]any{row["status"], row["stage"], row["stage_count"], row["question"], row["question_count"], row["playing"]})
+
+		forbidden := []string{title, stage}
+		for _, q := range rw.qs {
+			forbidden = slices.Concat(forbidden, rw.texts[q.ID], rw.secret[q.ID], rw.optIDs[q.ID], rw.urls[q.ID])
+		}
+		assert.Empty(t, containsAny(rec.Body.String(), append(forbidden, rw.codes...)))
+	}
 }

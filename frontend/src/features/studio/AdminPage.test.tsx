@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
-import type { AdminAccount, PlatformEvent } from '@/api/types'
+import type { AdminAccount, LiveGame, PlatformEvent, SiteStatus } from '@/api/types'
 
 import { ME, mockApi, renderStudio, type Handler } from './studioTestUtils'
 
@@ -22,11 +22,22 @@ const EVENTS: PlatformEvent[] = [
   { id: 1, source: 'command', action: 'account_disabled', account_name: 'Okul', account_email: 'okul@example.test', created_at: '2026-12-24T10:00:00Z' },
 ]
 
+const game = (over: Partial<LiveGame>): LiveGame => ({
+  id: 'g1', account_name: 'Okul', started_at: '2026-12-25T10:00:00Z', playing: true, status: 'answering', stage: 2, stage_count: 3, question: 7, question_count: 20,
+  tiebreak: false, team_count: 5, last_activity_at: '2026-12-25T10:30:00Z', host_connected: true, ...over,
+})
+const STATUS: SiteStatus = {
+  version: 'abcdef1234567', built_at: '2026-12-25T09:00:00Z', disk: { free_bytes: 12 * 1024 ** 3, total_bytes: 40 * 1024 ** 3 },
+  last_backup: { finished_at: '2026-12-25T00:16:00Z', verified: true, offsite: false }, last_backup_success_at: '2026-12-24T00:16:00Z', backup_stale: false,
+}
+
 function setup(accounts: AdminAccount[], more: Record<string, Handler> = {}): ReturnType<typeof mockApi> {
   return mockApi({
     'GET /me': () => ({ ...ME, is_platform_owner: true }),
     'GET /admin/accounts': () => accounts,
     'GET /admin/events': () => EVENTS,
+    'GET /admin/games': () => [],
+    'GET /admin/status': () => STATUS,
     ...more,
   })
 }
@@ -115,5 +126,45 @@ describe('Yönetim sayfası', () => {
     await screen.findByRole('button', { name: 'Hesap aç' })
     await userEvent.click(screen.getByRole('button', { name: 'Hesap' }))
     expect(screen.getByRole('link', { name: 'Yönetim' })).toHaveAttribute('href', '/studio/admin')
+  })
+
+  it('canlı oyunları oynanan ve sessiz diye ayırır; eşitlik turunda soru sayısı yerine tur yazar', async () => {
+    setup([account({})], {
+      'GET /admin/games': () => [
+        game({}),
+        game({ id: 'g2', account_name: 'Kulüp', tiebreak: true, question: 21 }),
+        game({ id: 'g3', account_name: 'Dernek', playing: false, status: '', stage: 0, question: 0, host_connected: false }),
+      ],
+    })
+    renderStudio('/studio/admin')
+    const playing = within(await screen.findByRole('list', { name: 'Şu an oynanıyor' })).getAllByRole('listitem')
+    expect(playing).toHaveLength(2)
+    expect(playing[0]).toHaveTextContent('OkulSüre akıyor · Etap 2/3 · Soru 7/20Sunucu bağlı5 grup')
+    expect(playing[1]).toHaveTextContent('Süre akıyor · Etap 2/3 · Eşitlik turu')
+    expect(playing[1]).not.toHaveTextContent('21')
+    const quiet = screen.getByRole('list', { name: /Açık ama sessiz/ })
+    expect(quiet).toHaveTextContent('DernekEtap başlamadıSunucu bağlı değil')
+  })
+
+  it('Durum sürümü, diski ve yedeğin sonucunu gösterir; uyarı yalnız yedek eskiyince ya da hiç yokken çıkar', async () => {
+    let status = STATUS
+    setup([account({})], { 'GET /admin/status': () => status })
+    const { qc } = renderStudio('/studio/admin')
+    const region = await screen.findByRole('region', { name: 'Durum' })
+    expect(await within(region).findByText(/\(abcdef1\)/)).toBeInTheDocument()
+    expect(within(region).getByText('12.0 GiB / 40.0 GiB')).toBeInTheDocument()
+    expect(within(region).getByText('Doğrulandı').nextSibling).toHaveTextContent('Evet')
+    expect(within(region).getByText('Dışarı kopyalandı').nextSibling).toHaveTextContent('Hayır')
+    expect(within(region).queryByRole('alert')).not.toBeInTheDocument()
+
+    status = { ...STATUS, backup_stale: true }
+    await qc.invalidateQueries({ queryKey: ['studio', 'admin'] })
+    expect(await within(region).findByRole('alert')).toHaveTextContent('26 saatten eski')
+    status = { ...STATUS, disk: null, last_backup: null, last_backup_success_at: null, backup_stale: true }
+    await qc.invalidateQueries({ queryKey: ['studio', 'admin'] })
+    await waitFor(() => {
+      expect(within(region).getByRole('alert')).toHaveTextContent('Başarılı bir gece yedeği kaydı yok.')
+    })
+    expect(within(region).queryByText('Doğrulandı')).not.toBeInTheDocument()
   })
 })

@@ -1205,12 +1205,16 @@ Açık kayıt ve hesap silme ucu yoktur. Hesapları yalnız site sahibi yönetir
 | POST | `/admin/accounts/:id/disable` | owner | `{current_password}` → `{}`; stüdyo oturumları düşer, açık oyunlar sürer | 409 `own_account` |
 | POST | `/admin/accounts/:id/enable` | owner | `{current_password}` → `{}` | — |
 | GET | `/admin/events` | owner | → son 50 kayıt, yeniden eskiye: `[{id, source, action, account_name, account_email, created_at}]` | — |
+| GET | `/admin/games` | owner | → açık oyunlar, son işleme göre: `[{id, account_name, started_at, playing, status, stage, stage_count, question, question_count, tiebreak, team_count, last_activity_at, host_connected}]` | — |
+| GET | `/admin/status` | owner | → `{version, built_at, disk: {free_bytes, total_bytes}, last_backup: {finished_at, verified, offsite}, last_backup_success_at, backup_stale}`; okunamayan parça `null` | — |
 
 - **Yetki:** admin JWT + `users.is_platform_owner`. İşaret her istekte kullanıcı satırından okunur, JWT'de rol yoktur. Başka hesap 404 `not_found` alır; belirteçsiz 401; host, play ve display belirteci 403.
 - Hesap değiştiren her uç site sahibinin kendi şifresini ister (400 `wrong_password`) ve `PUT /me/password` ile aynı dakikada 5 sayacını kullanır.
 - Hedef hesabın durumu hiçbir zaman 401 döndürmez: istemci 401'de kendi oturumunu siler.
 - `url` = `<origin>/set-password#t=<kod>`; kod sorguya, loga ve kayda yazılmaz. Sayfa kodu okur okumaz adresten siler ve isteği kimliksiz gönderir: 401 `invalid_ticket` aynı sekmedeki stüdyo oturumunu düşürmez. Kayıttan sonra giriş sayfasına gider; sekmede başka bir hesabın oturumu açıksa (`GET /me` hâlâ geçerli) gitmez, uyarıyla kalır.
-- Yanıtlar hiçbir oyun ya da quiz içeriği taşımaz, yalnız sayılar.
+- Yanıtlar hiçbir oyun ya da quiz içeriği taşımaz, yalnız sayılar ve durum. Quiz ve etap adı, soru, sonuç, grup adı ve PIN girmez (izin listesi testi). Panelden oyuna müdahale yoktur.
+- **Canlı oyun:** son işlem, unutulan oyunun kapanmasındaki tanımdır (oyun, oturum, katılan grup). Son 30 dakikada işlem varsa `playing`. `status` en son açılan etabın oturum durumudur, hiç etap başlamadıysa boştur. `team_count` çekilenleri saymaz. `host_connected` hub'dan oyun kimliğiyle okunur (15 sn tolerans, §4.9).
+- **Gece yedeği:** `STATUS_DIR` klasöründeki iki dosyadan okunur; `ops/backup.sh daily` başarısızlıkta da yazar (DEPLOY §10). Başarılı = doğrulandı ve sunucu dışına kopyalandı. Son başarı 26 saatten eski ya da hiç yoksa `backup_stale`.
 
 ### 8.3 Quiz ve oyun
 

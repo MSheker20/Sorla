@@ -18,6 +18,7 @@ import type {
   RestoreReport,
   MediaAsset,
   MediaKind,
+  LiveGame,
   MediaPage,
   PasswordLink,
   PlatformEvent,
@@ -34,6 +35,7 @@ import type {
   QuizPatchInput,
   ReadinessReport,
   SessionSummary,
+  SiteStatus,
   StudioTheme,
   ThemeInput,
 } from '@/api/types'
@@ -61,6 +63,8 @@ export const studioKeys = {
   admin: () => ['studio', 'admin'] as const,
   adminAccounts: () => ['studio', 'admin', 'accounts'] as const,
   adminEvents: () => ['studio', 'admin', 'events'] as const,
+  adminGames: () => ['studio', 'admin', 'games'] as const,
+  adminStatus: () => ['studio', 'admin', 'status'] as const,
 }
 
 // ---- Kimlik (PC §8.2) ----
@@ -95,6 +99,14 @@ export function listAccounts(signal: AbortSignal): Promise<AdminAccount[]> {
 
 export function listPlatformEvents(signal: AbortSignal): Promise<PlatformEvent[]> {
   return apiRequest<PlatformEvent[]>('/admin/events', { auth: 'admin', signal })
+}
+
+export function listLiveGames(signal: AbortSignal): Promise<LiveGame[]> {
+  return apiRequest<LiveGame[]>('/admin/games', { auth: 'admin', signal })
+}
+
+export function getSiteStatus(signal: AbortSignal): Promise<SiteStatus> {
+  return apiRequest<SiteStatus>('/admin/status', { auth: 'admin', signal })
 }
 
 export function createAccount(input: { email: string; name: string }, currentPassword: string): Promise<PasswordLink> {
