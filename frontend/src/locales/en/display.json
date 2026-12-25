@@ -5,7 +5,8 @@
   "top": {
     "question": "Question {{ordinal}} / {{total}}",
     "stage": "Stage {{ordinal}}/{{count}}",
-    "tiebreak": "Tiebreak round {{round}}"
+    "tiebreak": "Tiebreak round {{round}}",
+    "tiebreak_first": "Tiebreak round {{round}} for first place"
   },
   "answers": {
     "count": "{{answered}} / {{total}} answered",
@@ -208,5 +209,20 @@
     "by_coin": "By coin toss",
     "by_host": "Host's pick",
     "champion": "Champion"
+  },
+  "closed": {
+    "title": "Scores are closed",
+    "hint": "The ranking is revealed at the end of the game"
+  },
+  "ceremony": {
+    "curtain": "The winner is about to be revealed",
+    "third": "Third place",
+    "second": "Second place",
+    "first_one": "First place",
+    "first_other": "Shared first place",
+    "points_one": "{{total}} point",
+    "points_other": "{{total}} points",
+    "place": "Place {{place}}: {{names}}",
+    "race": "Score race"
   }
 }

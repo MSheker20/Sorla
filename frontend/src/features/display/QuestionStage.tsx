@@ -542,7 +542,7 @@ function NumericReveal({ correct, teams, lang }: { correct: number | undefined; 
       <p className="text-[6rem] leading-none font-extrabold tabular-nums">{formatDecimal(correct, lang)}</p>
       <ol className="flex list-none flex-wrap gap-3 p-0" aria-label={t('numeric.guesses')}>
         {guesses.slice(0, MAX_GUESSES).map((team) => {
-          const won = (team.question_delta ?? 0) > 0
+          const won = team.correct ?? (team.question_delta ?? 0) > 0
           return (
             <li
               key={team.id}
@@ -556,9 +556,9 @@ function NumericReveal({ correct, teams, lang }: { correct: number | undefined; 
                 {team.name.text}
               </span>
               <span className="font-mono text-d-meta font-bold tabular-nums">{formatDecimal(team.value, lang)}</span>
-              {won && (
+              {won && team.question_delta !== undefined && (
                 <span className="d-chip-in font-mono text-d-meta font-semibold">
-                  {t('reveal.points', { delta: formatDelta(team.question_delta ?? 0, lang) })}
+                  {t('reveal.points', { delta: formatDelta(team.question_delta, lang) })}
                 </span>
               )}
             </li>

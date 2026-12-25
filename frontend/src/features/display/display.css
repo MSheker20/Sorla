@@ -488,8 +488,23 @@
 .d-stage-turn {
   animation: d-stage-turn var(--dur-stage) var(--ease-out) both;
 }
+/* Büyük final perdesi yukarıdan iner; ilk adımda yukarı kalkar (son hal: sahnenin dışında). */
+@keyframes d-curtain {
+  from {
+    transform: translateY(-100%);
+  }
+}
+.d-curtain {
+  animation: d-curtain var(--dur-stage) var(--ease-in-out) both;
+}
+.d-curtain-up {
+  transform: translateY(-100%);
+  animation: d-curtain var(--dur-stage) var(--ease-in-out) reverse both;
+}
 @media (prefers-reduced-motion: reduce) {
-  .d-stage-turn {
+  .d-stage-turn,
+  .d-curtain,
+  .d-curtain-up {
     animation: none;
   }
 }

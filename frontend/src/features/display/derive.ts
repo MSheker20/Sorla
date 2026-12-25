@@ -40,9 +40,12 @@ export function isClosing(status: string, remainingMs: number | null | undefined
   return status === 'answering' && remainingMs !== null && remainingMs !== undefined && remainingMs <= CLOSING_MS
 }
 
-/** Sıra (artan), eşitte grup numarası (artan). Girdiyi değiştirmez. */
-export function sortByRank(teams: readonly DisplayTeam[]): DisplayTeam[] {
-  return [...teams].sort((a, b) => a.rank - b.rank || a.number - b.number)
+/** Puanı ve sırası salona açık grup; büyük finalde kapalıyken ikisi de gelmez. */
+export type RankedTeam = DisplayTeam & { rank: number; total: number }
+
+/** Sıra (artan), eşitte grup numarası (artan). Sırası kapalı grup listeye girmez; girdiyi değiştirmez. */
+export function sortByRank(teams: readonly DisplayTeam[]): RankedTeam[] {
+  return teams.filter((team): team is RankedTeam => team.rank !== undefined && team.total !== undefined).sort((a, b) => a.rank - b.rank || a.number - b.number)
 }
 
 /** Cevabı beklenen gruplar: telefonu kopan ve cevap vermemiş grup sayılmaz. */
@@ -140,7 +143,7 @@ export interface CutInfo {
   tie: { start: number; end: number; slots: number } | null
 }
 
-export function cutInfo(sorted: readonly DisplayTeam[], advance: number | null, tiePending: boolean): CutInfo | null {
+export function cutInfo(sorted: readonly RankedTeam[], advance: number | null, tiePending: boolean): CutInfo | null {
   if (advance === null || advance <= 0 || advance >= sorted.length) return null
   const edge = sorted[advance - 1]
   const next = sorted[advance]

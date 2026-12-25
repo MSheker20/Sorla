@@ -5,7 +5,8 @@
   "top": {
     "question": "Soru {{ordinal}} / {{total}}",
     "stage": "Etap {{ordinal}}/{{count}}",
-    "tiebreak": "Eşitlik turu {{round}}"
+    "tiebreak": "Eşitlik turu {{round}}",
+    "tiebreak_first": "Birincilik için eşitlik turu {{round}}"
   },
   "answers": {
     "count": "{{answered}} / {{total}} yanıt",
@@ -208,5 +209,20 @@
     "by_coin": "Kura ile",
     "by_host": "Sunucunun seçimi",
     "champion": "Şampiyon"
+  },
+  "closed": {
+    "title": "Puanlar kapandı",
+    "hint": "Sıralama oyunun sonunda açılacak"
+  },
+  "ceremony": {
+    "curtain": "Kazanan birazdan açıklanıyor",
+    "third": "Üçüncü",
+    "second": "İkinci",
+    "first_one": "Birinci",
+    "first_other": "Birinciler",
+    "points_one": "{{total}} puan",
+    "points_other": "{{total}} puan",
+    "place": "{{place}}. sıra: {{names}}",
+    "race": "Puan yarışı"
   }
 }

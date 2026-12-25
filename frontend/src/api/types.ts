@@ -318,8 +318,9 @@ export interface DisplayTeam {
   shape: string
   fill: string
   logo_url?: string
-  total: number
-  rank: number
+  /** Puan ve sıra büyük finalde kapalıyken gelmez (`session.scores_closed`). */
+  total?: number
+  rank?: number
   /** Yalnızca lobby. */
   connected?: boolean
   /** Yalnızca answering/paused/locked/revealed. */
