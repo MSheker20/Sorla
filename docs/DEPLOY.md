@@ -287,7 +287,15 @@ docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB
 
 ## 11. Sürüm yükseltme ve geri alma
 
-**Otomatik yol (2026-12-06):** `.github/workflows/deploy.yml` main'de CI geçince (yalnız bu deponun PR olmayan CI koşusu) imajları derleyip GHCR'ye gönderir, compose ve `ops/*.sh` dosyalarını `/opt/sorla`'ya kopyalar, sunucuda `deploy.sh <sha>` çalıştırır (yedek → `IMAGE_TAG` → `pull` → `up --wait` → `seed sound-packs`: eksik ses paketi sistem temalarını açar, yönetici bilgisi istemez) ve sunucunun kendisinde `https://sorla.msheker.dev/health/ready` + `/api/v1/version` (beklenen sha) kontrolü yapar. Repo değişkeni `DEPLOY_ENABLED=true` ve `SITE_URL` olmadan dağıtmaz. Gereken sırlar (`production` ortamı): `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (yalnız `deploy` kullanıcısı), `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan` çıktısı, elle doğrulanmış). Geri alma: `./deploy.sh <önceki-sha>` (şema geriye uyumluysa).
+**Otomatik yol (2026-12-06):** `.github/workflows/deploy.yml` main'de CI geçince (yalnız bu deponun PR olmayan CI koşusu) imajları derleyip GHCR'ye gönderir, compose ve `ops/` dosyalarını `/opt/sorla/incoming/`'e kopyalar, sunucuda `incoming/deploy.sh <sha>` çalıştırır (oyun denetimi → dosyaları yerine alma → yedek → `IMAGE_TAG` → `pull` → `up --wait` → `seed sound-packs`: eksik ses paketi sistem temalarını açar, yönetici bilgisi istemez) ve sunucunun kendisinde `https://sorla.msheker.dev/health/ready` + `/api/v1/version` (beklenen sha) kontrolü yapar. Repo değişkeni `DEPLOY_ENABLED=true` ve `SITE_URL` olmadan dağıtmaz. Gereken sırlar (`production` ortamı): `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (yalnız `deploy` kullanıcısı), `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan` çıktısı, elle doğrulanmış). Geri alma: `./deploy.sh <önceki-sha>` (şema geriye uyumluysa).
+
+**Yayın koruması (2026-12-25):** `deploy.sh` ilk iş olarak `ops/active-games.sql`'i çalıştırır. Son 30 dakikada işlem görmüş açık oyun ya da son 10 dakikada işlem görmüş biten oyun (ödül töreni) varsa durur ve iş kırmızı biter.
+- **İşlem (kullanıcı kararı):** açık oyunda Yönetim panelindeki tanımın aynısıdır: oyunun kendisi, oturumları ya da katılan gruplar. Panelde "Şu an oynanıyor" görünen her oyun yayını durdurur; yeni açılıp hiç başlatılmamış oyun da buna girer. Biten oyunda yalnız `game_sessions.updated_at` sayılır.
+- Duran yayında `.env`, compose dosyası ve betikler değişmez, yedek alınmaz; yeni dosyalar yalnız `incoming/`'dedir. Site eski sürümle çalışır.
+- Kendiliğinden yeniden denenmez: oyun bitince Actions → Deploy → Run workflow. Beklemeden yayınlamak için aynı yerde `force` (varsayılanı kapalı), sunucuda `./deploy.sh <sha> --force`. **Geri alma da korumaya takılır;** oyun sürerken geri almak için `--force` gerekir.
+- Veritabanı okunamazsa (ilk kurulum, db kapalı) yayın durmaz, kayda "DENETLENMEDİ" uyarısı düşer.
+- İletide yalnız sayılar ve geçen dakika vardır; hesap, quiz adı ve PIN yazılmaz.
+- Testler: `ops/deploy_test.sh` (sahte docker) ve `TestDeployGuardQuery` (gerçek Postgres; panelle aynı oyunları saydığını da sınar).
 
 **Elle yükseltme (aynı sunucu, kesinti dakikalar mertebesinde):**
 1. Açık oyun oturumu **yok** (yarışma `live` değil, host panelinde açık oturum yok); yarışma günü yükseltme yapılmaz.

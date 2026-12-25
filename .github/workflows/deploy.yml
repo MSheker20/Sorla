@@ -4,6 +4,7 @@ name: Deploy
 # - main'de CI başarılı olunca ya da Actions sekmesinden elle. `branches: [main]` fork'un main dalıyla da
 #   eşleştiğinden PR ve başka depo CI'si ayrıca elenir.
 # - İmajlara dokunan PR'larda yalnızca derler (bozuk Dockerfile birleşmeden görünür).
+# - Oynanan oyun varsa deploy.sh durur ve iş kırmızı biter; elle, gerekirse `force` ile yeniden başlatılır.
 # Repo değişkeni DEPLOY_ENABLED "true" olana ve DEPLOY §11'deki sırlar tanımlanana dek dağıtım yapılmaz.
 
 on:
@@ -12,6 +13,11 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      force:
+        description: 'Oynanan oyun olsa da yayınla (oyun kısa süre kesilir)'
+        type: boolean
+        default: false
   pull_request:
     paths:
       - frontend/**
@@ -118,18 +124,22 @@ jobs:
         env:
           TARGET: deploy@${{ secrets.DEPLOY_HOST }}
         run: |
+          # Kurulu dosyaların üstüne yazılmaz: deploy.sh oyun denetiminden geçince incoming/'dekileri yerine alır.
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes "$TARGET" mkdir -p /opt/sorla/incoming
           scp -i ~/.ssh/deploy_key -o BatchMode=yes \
-            docker-compose.prod.yml ops/deploy.sh ops/backup.sh ops/verify-backup.sh ops/restore.sh "$TARGET:/opt/sorla/"
+            docker-compose.prod.yml ops/deploy.sh ops/active-games.sql ops/backup.sh ops/verify-backup.sh ops/restore.sh "$TARGET:/opt/sorla/incoming/"
       - name: Pull and restart on the server
         env:
           TARGET: deploy@${{ secrets.DEPLOY_HOST }}
           TAG: ${{ needs.images.outputs.sha }}
+          # Girdi komuta gömülmez; yalnız iki sabit değerden biri geçer.
+          FORCE: ${{ inputs.force && '--force' || '' }}
           # Kısa ömürlü iş token'ı: sunucu şimdi çeker, registry sırrı saklamaz.
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_USER: ${{ github.actor }}
         run: |
           printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_key -o BatchMode=yes "$TARGET" \
-            "docker login ghcr.io -u '$GHCR_USER' --password-stdin >/dev/null && chmod +x /opt/sorla/*.sh && /opt/sorla/deploy.sh '$TAG'; status=\$?; docker logout ghcr.io >/dev/null; exit \$status"
+            "docker login ghcr.io -u '$GHCR_USER' --password-stdin >/dev/null && chmod +x /opt/sorla/incoming/*.sh && /opt/sorla/incoming/deploy.sh '$TAG' $FORCE; status=\$?; docker logout ghcr.io >/dev/null; exit \$status"
       # Karar sunucunun kendisinde verilir; --resolve gerçek host adını korur, TLS ve edge Caddy yönlendirmesi de denenir.
       - name: Smoke check (on the server)
         if: vars.SITE_URL != ''
