@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-import type { SoundSlot } from './soundSlots'
+import type { DisplaySound } from './soundSlots'
 import { synthesize } from './synth'
 
 /** Aynı anda en çok bu kadar ses; yenisi en eskiyi 30 ms'de keser (DESIGN §7.2). */
@@ -12,7 +12,7 @@ const MASTER_GAIN = 0.8
 interface Voice {
   gain: GainNode
   endsAt: number
-  slot: SoundSlot
+  slot: DisplaySound
 }
 
 type ContextCtor = new () => AudioContext
@@ -72,7 +72,7 @@ class AudioEngine {
   }
 
   /** Yuvayı sentezler. Başlatılmadıysa sessizdir. */
-  play(slot: SoundSlot, reduced: boolean): void {
+  play(slot: DisplaySound, reduced: boolean): void {
     const ctx = this.ctx
     const master = this.master
     if (!this.started || ctx === null || master === null) return

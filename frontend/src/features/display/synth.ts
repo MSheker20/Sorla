@@ -1,4 +1,4 @@
-import type { SoundSlot } from './soundSlots'
+import type { DisplaySound } from './soundSlots'
 
 /**
  * "Damga" varsayılan ses paketi (DESIGN §7.1): dosya yok, Web Audio ile sentezlenir.
@@ -77,7 +77,7 @@ function stamp(ctx: AudioContext, out: AudioNode, freq: number, at: number, dur:
 
 type Design = (ctx: AudioContext, out: AudioNode, t: number, o: SynthOptions) => number
 
-const DESIGNS: Record<SoundSlot, Design> = {
+const DESIGNS: Record<DisplaySound, Design> = {
   join(ctx, out, t) {
     noise(ctx, out, 'bandpass', 3000, t, 0.015, 0.45, 2)
     tone(ctx, out, 'square', 220, t, 0.04, 0.12)
@@ -138,6 +138,25 @@ const DESIGNS: Record<SoundSlot, Design> = {
     tone(ctx, out, 'sine', 783.99, t + 1.05, total - 1.05, 0.3)
     return total
   },
+  // Büyük final: perde iner ve yere oturur; yarış sıklaşan tıklarla kalkar; sıra açılışı tek ağır damgadır.
+  curtain(ctx, out, t, o) {
+    const drop = o.reduced ? 0.2 : 1
+    noise(ctx, out, 'lowpass', 1400, t, drop, 0.3, 1, 250)
+    stamp(ctx, out, 82.41, t + drop, 0.45, 0.8)
+    return drop + 0.5
+  },
+  race(ctx, out, t, o) {
+    const ticks = o.reduced ? [0] : [0, 0.3, 0.55, 0.75, 0.9, 1]
+    for (const [i, at] of ticks.entries()) tone(ctx, out, 'triangle', 330 + i * 66, t + at, 0.06, 0.35)
+    const end = ticks.at(-1) ?? 0
+    stamp(ctx, out, 130.81, t + end + 0.15, 0.3, 0.7)
+    return end + 0.5
+  },
+  place(ctx, out, t) {
+    stamp(ctx, out, 110, t, 0.3, 0.8)
+    tone(ctx, out, 'sine', 392, t + 0.12, 0.45, 0.35)
+    return 0.6
+  },
   offline(ctx, out, t) {
     tone(ctx, out, 'sine', 440, t, 0.1, 0.35)
     tone(ctx, out, 'sine', 330, t + 0.15, 0.1, 0.35)
@@ -146,6 +165,6 @@ const DESIGNS: Record<SoundSlot, Design> = {
 }
 
 /** `slot` sesini `at` anından başlatır; toplam süreyi (sn) verir. */
-export function synthesize(ctx: AudioContext, out: AudioNode, slot: SoundSlot, at: number, options: SynthOptions): number {
+export function synthesize(ctx: AudioContext, out: AudioNode, slot: DisplaySound, at: number, options: SynthOptions): number {
   return DESIGNS[slot](ctx, out, at, options)
 }

@@ -85,6 +85,8 @@
     "players_enabled": "Yarışmacı ekranı açık",
     "options_with_timer": "Şıklar süreyle birlikte gelsin",
     "options_with_timer_help": "Açıksa ekranda önce yalnız soru görünür; şıklar süre başlayınca gelir. Host oyun sırasında değiştirebilir.",
+    "grand_final": "Büyük final",
+    "grand_final_help": "Son 3 soruda (10 sorudan kısa oyunda son soruda) puanlar gizlenir; oyun bitince kazanan adım adım açılır. Host oyun sırasında kapatabilir.",
     "saving": "Kaydediliyor…",
     "error": {
       "required": "Bu alan zorunlu.",

@@ -54,6 +54,7 @@ export function makeQuiz(over: Partial<Quiz> = {}): Quiz {
     answer_mode: 'players',
     players_enabled: true,
     options_with_timer: false,
+    grand_final: true,
     theme_id: null,
     cover_asset_id: null,
     question_count: 0,

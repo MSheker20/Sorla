@@ -159,6 +159,24 @@ export function QuizForm({ initial, submitLabel, onSubmit, successText, collapse
             {t('form.options_with_timer_help')}
           </p>
         </div>
+
+        <div className="flex flex-col gap-1">
+          <label className="flex min-h-10 items-center gap-2 text-md">
+            <input
+              type="checkbox"
+              className="size-5 accent-accent"
+              checked={values.grandFinal}
+              aria-describedby={`${uid}-final-help`}
+              onChange={(e) => {
+                update({ grandFinal: e.target.checked })
+              }}
+            />
+            {t('form.grand_final')}
+          </label>
+          <p id={`${uid}-final-help`} className={helpCls}>
+            {t('form.grand_final_help')}
+          </p>
+        </div>
     </>
   )
 

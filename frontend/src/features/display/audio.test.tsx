@@ -8,7 +8,7 @@ import { createI18n } from '@/i18n'
 import { audioEngine, MAX_VOICES } from './audioEngine'
 import { DisplayView } from './DisplayView'
 import { state } from './fixtures'
-import { SOUND_SLOTS } from './soundSlots'
+import { CEREMONY_SOUNDS, SOUND_SLOTS } from './soundSlots'
 import { StartOverlay } from './StartOverlay'
 import { synthesize } from './synth'
 
@@ -88,7 +88,7 @@ describe('Damga sentezi', () => {
   it('13 yuvanın hepsi bir süre döndürür; final ve stage azaltılmış harekette kısalır', () => {
     const ctx = new FakeContext() as unknown as AudioContext
     const out = node() as unknown as AudioNode
-    for (const slot of SOUND_SLOTS) {
+    for (const slot of [...SOUND_SLOTS, ...CEREMONY_SOUNDS]) {
       const d = synthesize(ctx, out, slot, 0, { reduced: false })
       expect(d).toBeGreaterThan(0)
       expect(d).toBeLessThanOrEqual(3.8)

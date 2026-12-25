@@ -810,6 +810,7 @@ export interface Quiz {
   answer_mode: AnswerMode
   players_enabled: boolean
   options_with_timer: boolean
+  grand_final: boolean
   theme_id: Uuid | null
   cover_asset_id: Uuid | null
   question_count: number
@@ -828,6 +829,7 @@ export interface QuizInput {
   answer_mode?: AnswerMode
   players_enabled?: boolean
   options_with_timer?: boolean
+  grand_final?: boolean
   /** PATCH'te `null` temayı (yerleşik), `cover_asset_id: null` kapağı temizler. */
   theme_id?: Uuid | null
   cover_asset_id?: Uuid | null

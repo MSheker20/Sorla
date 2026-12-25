@@ -18,6 +18,7 @@ export interface Competition {
   answer_mode: AnswerMode
   players_enabled: boolean
   options_with_timer: boolean
+  grand_final: boolean
   theme_id: Uuid | null
   cover_asset_id: Uuid | null
   tiebreak_quiz_id: Uuid | null
@@ -106,6 +107,7 @@ export function toCompetitionPayload(values: QuizFormValues): CompetitionInput {
     answer_mode: p.answer_mode,
     players_enabled: p.players_enabled,
     options_with_timer: p.options_with_timer,
+    grand_final: p.grand_final,
     theme_id: p.theme_id,
     cover_asset_id: p.cover_asset_id,
   }
@@ -121,6 +123,7 @@ export function valuesFromCompetition(c: Competition): QuizFormValues {
     answerMode: c.answer_mode,
     playersEnabled: c.players_enabled,
     optionsWithTimer: c.options_with_timer,
+    grandFinal: c.grand_final,
     themeId: c.theme_id ?? '',
     coverAssetId: c.cover_asset_id,
   }

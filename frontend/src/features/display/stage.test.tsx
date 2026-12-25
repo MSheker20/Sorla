@@ -289,6 +289,24 @@ describe('ses yuvaları', () => {
     expect(detectSlots(good, snap({ status: 'finished', stage: { is_last: false } }, 11))).toEqual(['stage'])
   })
 
+  it('büyük final: perde, yarış ve sıralar ortak ses; birinci temanın final sesi, podyum sessiz', () => {
+    const at = (view: NonNullable<DisplayState['final_view']>, version: number) => {
+      const s = state({ status: 'finished', stage: { is_last: true } })
+      if (s.session !== null) s.session.version = version
+      return snapshotOf({ ...s, final_view: view })
+    }
+    const results = snap({ status: 'stage_results', stage: { is_last: true } }, 10)
+    expect(detectSlots(results, at('curtain', 11))).toEqual(['curtain'])
+    expect(detectSlots(at('curtain', 11), at('race', 12))).toEqual(['race'])
+    expect(detectSlots(at('race', 12), at('race', 13))).toEqual([])
+    expect(detectSlots(at('race', 12), at('third', 13))).toEqual(['place'])
+    expect(detectSlots(at('third', 13), at('second', 14))).toEqual(['place'])
+    expect(detectSlots(at('second', 14), at('first', 15))).toEqual(['final'])
+    expect(detectSlots(at('first', 15), at('podium', 16))).toEqual([])
+    expect(detectSlots(at('curtain', 11), at('podium', 12))).toEqual(['final'])
+    expect(detectSlots(at('podium', 16), at('hardest', 17))).toEqual([])
+  })
+
   it('ilk durum, paused, geriye dönük sürüm ve aynı durum sessiz', () => {
     const a = snap({ status: 'answering', question: question() }, 8)
     expect(detectSlots(null, a)).toEqual([])
