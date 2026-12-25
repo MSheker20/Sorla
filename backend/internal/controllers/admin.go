@@ -46,6 +46,7 @@ func registerAdmin(api *gin.RouterGroup, reg *registrar, d Deps) {
 	reg.add(g, http.MethodGet, "/me", AuthAdmin, lim, a.me)
 	reg.add(g, http.MethodPut, "/me/password", AuthAdmin, lim, pw, a.changePassword)
 	reg.add(g, http.MethodPost, "/me/sessions/revoke-all", AuthAdmin, lim, pw, a.revokeAll)
+	registerPlatform(api, g, reg, d, lim, pw)
 	registerStudio(g, reg, d, lim)
 }
 
@@ -80,6 +81,11 @@ func respondLocked(c *gin.Context, wait time.Duration) {
 	RespondError(c, http.StatusLocked, "account_locked")
 }
 
+// loginKeys giriş kilidinin IP+e-posta ve e-posta anahtarlarıdır.
+func loginKeys(c *gin.Context, email string) (ipKey, emailKey string) {
+	return "login:ipemail:" + middleware.ClientKey(c) + ":" + email, "login:email:" + email
+}
+
 // login POST /auth/login. IP+e-posta başına 5 hata → yalnız o IP'ye 15 dk kilit; e-posta başına bütün
 // IP'lerden 100 hata → hesaba 15 dk kilit (kayıtlı olmayan e-posta için de aynı: kilit durumu kullanıcı
 // varlığını sızdırmaz). Kilit sürerken doğru parola da 423 alır. Deneme parola denetiminden önce sayılır.
@@ -101,7 +107,7 @@ func (a *adminController) login(c *gin.Context) {
 		return
 	}
 	lim := a.d.Limiter
-	ipKey, emailKey := "login:ipemail:"+middleware.ClientKey(c)+":"+email, "login:email:"+email
+	ipKey, emailKey := loginKeys(c, email)
 	if wait, ok := lim.Reserve(ipKey, loginFailWindow, loginMaxFails, loginLockFor); !ok {
 		respondLocked(c, wait)
 		return
@@ -139,7 +145,8 @@ func (a *adminController) me(c *gin.Context) {
 		return
 	}
 	v := toUserView(*u)
-	Respond(c, http.StatusOK, gin.H{"id": v.ID, "email": v.Email, "name": v.Name, "ui_locale": v.UILocale})
+	Respond(c, http.StatusOK, gin.H{"id": v.ID, "email": v.Email, "name": v.Name, "ui_locale": v.UILocale,
+		"is_platform_owner": u.IsPlatformOwner})
 }
 
 func (a *adminController) changePassword(c *gin.Context) {

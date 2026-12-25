@@ -60,7 +60,8 @@ func newAdm(t *testing.T) *admEnv {
 	r := gin.New()
 	r.Use(middleware.RequestID(), middleware.RequestLog(), middleware.Recovery(), middleware.BodyLimit(middleware.DefaultBodyLimit))
 	r.NoRoute(func(c *gin.Context) { controllers.RespondError(c, http.StatusNotFound, "not_found") })
-	controllers.RegisterAdmin(r.Group("/api/v1"), controllers.Deps{Auth: auth, Limiter: lim})
+	controllers.RegisterAdmin(r.Group("/api/v1"), controllers.Deps{Auth: auth, Limiter: lim,
+		Accounts: services.NewAccounts(repository.New(testDB), clock), PublicOrigin: "https://sorla.test"})
 	return &admEnv{t: t, r: r, auth: auth, clock: clock, lim: lim}
 }
 

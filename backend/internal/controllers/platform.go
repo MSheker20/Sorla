@@ -1,0 +1,190 @@
+package controllers
+
+import (
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/MSheker20/Sorla/backend/internal/middleware"
+	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/MSheker20/Sorla/backend/internal/services"
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+)
+
+// Bu dosya Yönetim panelinin hesap uçlarıdır (PC §8.2a, S50). Hedef hesap yüzünden 401 dönülmez: arayüz
+// 401'de site sahibinin oturumunu siler.
+
+type platformController struct{ d Deps }
+
+// registerPlatform site sahibi uçlarını g'ye (RequireAdmin'li), şifre bağlantısı ucunu api'ye kaydeder.
+func registerPlatform(api, g *gin.RouterGroup, reg *registrar, d Deps, lim, pw gin.HandlerFunc) {
+	if d.Accounts == nil {
+		return
+	}
+	p := &platformController{d: d}
+	reg.add(api, http.MethodPost, "/auth/password-link", AuthPublic, middleware.NoStore(),
+		middleware.RateLimit(d.Limiter, middleware.ByIP("pwlink"), 10.0/60.0, 10), p.useLink)
+
+	o := g.Group("/admin", middleware.RequirePlatformOwner(), lim)
+	reg.add(o, http.MethodGet, "/accounts", AuthOwner, p.accounts)
+	reg.add(o, http.MethodPost, "/accounts", AuthOwner, pw, p.createAccount)
+	reg.add(o, http.MethodPost, "/accounts/:id/password-link", AuthOwner, pw, p.createLink)
+	reg.add(o, http.MethodPost, "/accounts/:id/disable", AuthOwner, pw, p.setDisabled(true))
+	reg.add(o, http.MethodPost, "/accounts/:id/enable", AuthOwner, pw, p.setDisabled(false))
+	reg.add(o, http.MethodGet, "/events", AuthOwner, p.events)
+}
+
+type accountView struct {
+	ID          uuid.UUID  `json:"id"`
+	Name        string     `json:"name"`
+	Email       string     `json:"email"`
+	Status      string     `json:"status"` // active | password_pending | disabled
+	CreatedAt   time.Time  `json:"created_at"`
+	LastLoginAt *time.Time `json:"last_login_at"`
+	QuizCount   int        `json:"quiz_count"`
+	MediaBytes  int64      `json:"media_bytes"`
+	OpenGames   int        `json:"open_game_count"`
+}
+
+func toAccountView(a repository.AccountRow) accountView {
+	status := "active"
+	switch {
+	case a.DisabledAt != nil:
+		status = "disabled"
+	case a.PasswordPending:
+		status = "password_pending"
+	}
+	return accountView{ID: a.ID, Name: a.Name, Email: a.Email, Status: status, CreatedAt: a.CreatedAt, LastLoginAt: a.LastLoginAt,
+		QuizCount: a.Quizzes, MediaBytes: a.MediaBytes, OpenGames: a.OpenGames}
+}
+
+func (p *platformController) accounts(c *gin.Context) {
+	rows, err := p.d.Accounts.List(c.Request.Context())
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	out := make([]accountView, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toAccountView(r))
+	}
+	Respond(c, http.StatusOK, out)
+}
+
+// confirm site sahibinin kendi şifresini doğrular; geçmezse yanıtı yazar.
+func (p *platformController) confirm(c *gin.Context, password string) bool {
+	if password == "" || len(password) > 1024 {
+		invalid(c)
+		return false
+	}
+	if err := p.d.Auth.CheckPassword(c.Request.Context(), middleware.AdminFrom(c).UserID, password); err != nil {
+		Fail(c, err)
+		return false
+	}
+	return true
+}
+
+// confirmTarget {current_password} gövdesini doğrular ve yoldaki hesabı döner.
+func (p *platformController) confirmTarget(c *gin.Context) (uuid.UUID, bool) {
+	var body struct {
+		CurrentPassword string `json:"current_password"`
+	}
+	if !bindJSON(c, &body, false) || !p.confirm(c, body.CurrentPassword) {
+		return uuid.Nil, false
+	}
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		RespondError(c, http.StatusNotFound, "not_found")
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+// linkView bağlantıdır; ham kod yalnız bu yanıtta ve adresin # parçasında bulunur.
+func (p *platformController) linkView(c *gin.Context, id uuid.UUID, l *services.AccountLink) gin.H {
+	return gin.H{"account_id": id, "url": publicOrigin(c, p.d) + "/set-password#t=" + l.Token, "expires_at": l.ExpiresAt}
+}
+
+func (p *platformController) createAccount(c *gin.Context) {
+	var body struct {
+		Email           string `json:"email"`
+		Name            string `json:"name"`
+		CurrentPassword string `json:"current_password"`
+	}
+	if !bindJSON(c, &body, false) || !p.confirm(c, body.CurrentPassword) {
+		return
+	}
+	u, link, err := p.d.Accounts.CreateWithLink(c.Request.Context(), services.PanelActor(middleware.AdminFrom(c).UserID),
+		services.NewAccount{Email: services.NormalizeEmail(body.Email), Name: strings.TrimSpace(body.Name)})
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusCreated, p.linkView(c, u.ID, link))
+}
+
+func (p *platformController) createLink(c *gin.Context) {
+	id, ok := p.confirmTarget(c)
+	if !ok {
+		return
+	}
+	link, err := p.d.Accounts.CreateLink(c.Request.Context(), services.PanelActor(middleware.AdminFrom(c).UserID), id)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusCreated, p.linkView(c, id, link))
+}
+
+func (p *platformController) setDisabled(disabled bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id, ok := p.confirmTarget(c)
+		if !ok {
+			return
+		}
+		if err := p.d.Accounts.SetDisabled(c.Request.Context(), services.PanelActor(middleware.AdminFrom(c).UserID), id, disabled); err != nil {
+			Fail(c, err)
+			return
+		}
+		Respond(c, http.StatusOK, gin.H{})
+	}
+}
+
+func (p *platformController) events(c *gin.Context) {
+	rows, err := p.d.Accounts.Events(c.Request.Context())
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	out := make([]gin.H, 0, len(rows))
+	for _, e := range rows {
+		out = append(out, gin.H{"id": e.ID, "source": e.Source, "action": e.Action, "account_name": e.AccountName,
+			"account_email": e.AccountEmail, "created_at": e.CreatedAt})
+	}
+	Respond(c, http.StatusOK, out)
+}
+
+// useLink POST /auth/password-link: kişi şifresini bağlantıyla belirler. Oturum açmaz; giriş kilidini temizler.
+func (p *platformController) useLink(c *gin.Context) {
+	var body struct {
+		Token    string `json:"token"`
+		Password string `json:"password"`
+	}
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	if body.Token == "" || body.Password == "" {
+		invalid(c)
+		return
+	}
+	email, err := p.d.Accounts.UseLink(c.Request.Context(), body.Token, body.Password)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	ipKey, emailKey := loginKeys(c, email)
+	p.d.Limiter.Reset(ipKey)
+	p.d.Limiter.Reset(emailKey)
+	Respond(c, http.StatusOK, gin.H{})
+}

@@ -346,8 +346,9 @@ func TestAdminRevokeAll(t *testing.T) {
 
 // ---- yönetici hesapları
 
-// Hesaplar yalnız seed komutuyla açılır (S42): kullanıcı yönetimi ve açık kayıt ucu yoktur; aynı
-// e-postayla ikinci hesap DB'de reddedilir.
+// Açık kayıt yoktur ve hesapları yalnız site sahibi yönetir (S42, S50): sıradan hesap için yönetim uçları
+// yok gibidir (404) ve hiçbir şey yazmaz; site sahibi işaretini hiçbir uç veremez. Aynı e-postayla ikinci
+// hesap DB'de reddedilir.
 func TestNoUserManagementEndpoints(t *testing.T) {
 	e := newAdm(t)
 	only := makeAdmin(t, uniqueEmail("only"), adminPass)
@@ -356,6 +357,33 @@ func TestNoUserManagementEndpoints(t *testing.T) {
 		errCode(t, e.do(http.MethodPost, p, tok, obj{"email": uniqueEmail("x"), "password": "a long enough pass"}), http.StatusNotFound, "not_found")
 	}
 	errCode(t, e.do(http.MethodGet, "/admin/users", tok, nil), http.StatusNotFound, "not_found")
+	victim := makeAdmin(t, uniqueEmail("victim"), adminPass)
+	newEmail := uniqueEmail("new")
+	confirm := obj{"current_password": adminPass}
+	target := "/admin/accounts/" + victim.ID.String()
+	for _, r := range []struct {
+		method, path string
+		body         any
+	}{
+		{http.MethodGet, "/admin/accounts", nil}, {http.MethodGet, "/admin/events", nil},
+		{http.MethodPost, "/admin/accounts", obj{"email": newEmail, "name": "X", "current_password": adminPass}},
+		{http.MethodPost, target + "/password-link", confirm}, {http.MethodPost, target + "/disable", confirm},
+		{http.MethodPost, target + "/enable", confirm},
+	} {
+		errCode(t, e.do(r.method, r.path, tok, r.body), http.StatusNotFound, "not_found")
+	}
+	var n int64
+	require.NoError(t, testDB.Model(&models.User{}).Where("email = ?", newEmail).Count(&n).Error)
+	assert.Zero(t, n)
+	require.NoError(t, testDB.Model(&models.PlatformEvent{}).Where("account_id = ?", victim.ID).Count(&n).Error)
+	assert.Zero(t, n)
+	// Site sahibi bile işareti API'den veremez.
+	owner, otok := e.owner()
+	errCode(t, e.do(http.MethodPost, "/admin/accounts", otok, obj{"email": newEmail, "name": "X", "current_password": adminPass, "is_platform_owner": true}),
+		http.StatusBadRequest, "validation_failed")
+	var owners []uuid.UUID
+	require.NoError(t, testDB.Model(&models.User{}).Where("is_platform_owner").Pluck("id", &owners).Error)
+	assert.Equal(t, []uuid.UUID{owner.ID}, owners)
 	h, err := bcrypt.GenerateFromPassword([]byte(adminPass), testCost)
 	require.NoError(t, err)
 	err = testDB.Create(&models.User{Email: only.Email, Name: "X", PasswordHash: string(h), TokenVersion: 1}).Error
@@ -446,18 +474,24 @@ func TestAdminLogsLeakNothing(t *testing.T) {
 var pathParam = regexp.MustCompile(`:[A-Za-z]+`)
 
 // TestRoleMatrix kayıtlı her uç × {token yok, admin, host, player, display}: eşleşen rol
-// 401/403 almaz (admin_host uçlarında admin ve host eşleşir); belirteçsiz 401 unauthorized; başka rolün belirteci 403 forbidden (admin ucuna
+// 401/403 almaz; site sahibi (owner) admin uçlarını da kullanır, başka hesap owner uçlarında 404 not_found alır; belirteçsiz 401 unauthorized; başka rolün belirteci 403 forbidden (admin ucuna
 // host belirteci dahil). Public uçlar hiçbir belirteçten 401/403 üretmez.
 func TestRoleMatrix(t *testing.T) {
 	rw := buildRich(t, worldCfg{})
 	admin := makeAdmin(t, uniqueEmail("matrix"), adminPass)
 	require.NotEmpty(t, rw.routes)
 
-	roles := []string{"admin", "host", "player", "display"}
+	roles := []string{"admin", "owner", "host", "player", "display"}
+	owner := makeOwner(t)
 	joinTeam := 0
 	mint := map[string]func() string{
 		"admin": func() string {
 			res, err := rw.auth.Login(t.Context(), admin.Email, adminPass)
+			require.NoError(t, err)
+			return res.Token
+		},
+		"owner": func() string {
+			res, err := rw.auth.Login(t.Context(), owner.Email, adminPass)
 			require.NoError(t, err)
 			return res.Token
 		},
@@ -496,7 +530,13 @@ func TestRoleMatrix(t *testing.T) {
 			switch {
 			case ri.Auth == controllers.AuthPublic:
 				publicOK(t, rec, label+" "+role)
-			case ri.Auth == role:
+			case ri.Auth == controllers.AuthOwner && role == "admin":
+				assert.Equal(t, http.StatusNotFound, rec.Code, label+" başka hesap: "+rec.Body.String())
+				assert.Contains(t, rec.Body.String(), `"not_found"`, label)
+			case ri.Auth == role, ri.Auth == controllers.AuthAdmin && role == "owner":
+				if ri.Auth == controllers.AuthOwner {
+					assert.NotEqual(t, http.StatusNotFound, rec.Code, label+" site sahibi: "+rec.Body.String())
+				}
 				assert.NotContains(t, []int{401, 403}, rec.Code, label+" eşleşen rol "+role+": "+rec.Body.String())
 				// Yıkıcı uçlardan sonra belirteci yenile (admin "tüm oturumları kapat" host'ları da kapatır).
 				toks[role] = mint[role]()
@@ -510,12 +550,12 @@ func TestRoleMatrix(t *testing.T) {
 			}
 		}
 	}
-	for _, auth := range []string{controllers.AuthAdmin, controllers.AuthHost, controllers.AuthPlayer, controllers.AuthDisplay, controllers.AuthPublic} {
+	for _, auth := range []string{controllers.AuthAdmin, controllers.AuthOwner, controllers.AuthHost, controllers.AuthPlayer, controllers.AuthDisplay, controllers.AuthPublic} {
 		assert.True(t, seen[auth], "matriste %s ucu yok", auth)
 	}
 	// Her kayıtlı rota açıkça bir kimlik türü bildirir.
 	for _, ri := range rw.routes {
-		assert.Contains(t, []string{controllers.AuthPublic, controllers.AuthAdmin, controllers.AuthHost, controllers.AuthPlayer, controllers.AuthDisplay}, ri.Auth, ri.Method+" "+ri.Path)
+		assert.Contains(t, []string{controllers.AuthPublic, controllers.AuthAdmin, controllers.AuthOwner, controllers.AuthHost, controllers.AuthPlayer, controllers.AuthDisplay}, ri.Auth, ri.Method+" "+ri.Path)
 	}
 }
 
@@ -552,7 +592,18 @@ func TestEveryRouteDeclaresAuth(t *testing.T) {
 	} {
 		assert.Equal(t, a, declared[k], k)
 	}
-	assert.NotContains(t, declared, "POST /api/v1/admin/users")
+	// /admin altındaki her uç, ve yalnız onlar, site sahibi ister; liste bilerek elle tutulur.
+	var ownerRoutes []string
+	for k, a := range declared {
+		assert.Equal(t, strings.Contains(k, " /api/v1/admin/"), a == controllers.AuthOwner, k)
+		if a == controllers.AuthOwner {
+			ownerRoutes = append(ownerRoutes, k)
+		}
+	}
+	assert.ElementsMatch(t, []string{"GET /api/v1/admin/accounts", "POST /api/v1/admin/accounts",
+		"POST /api/v1/admin/accounts/:id/password-link", "POST /api/v1/admin/accounts/:id/disable",
+		"POST /api/v1/admin/accounts/:id/enable", "GET /api/v1/admin/events"}, ownerRoutes)
+	assert.Equal(t, controllers.AuthPublic, declared["POST /api/v1/auth/password-link"])
 	assert.Equal(t, controllers.AuthPublic, declared["POST /api/v1/auth/login"])
 	for k := range declared {
 		assert.NotContains(t, k, "register")
