@@ -19,8 +19,8 @@ import {
 // geçişleri yalnız klavyeyle yapılır. Host akışı da yalnız klavyeyle tamamlanır (Faz 4 kabulü).
 
 /** Tab ile verilen adlı düğmeye ulaşır (en çok `max` basış); ulaşılamazsa test başarısız olur. */
-async function tabTo(page: Page, name: string | RegExp, max = 80): Promise<void> {
-  const target = page.getByRole('button', { name, exact: typeof name === 'string' })
+async function tabTo(page: Page, name: string | RegExp, max = 80, role: 'button' | 'radio' = 'button'): Promise<void> {
+  const target = page.getByRole(role, { name, exact: typeof name === 'string' })
   for (let i = 0; i < max; i++) {
     // Düğme DOM'da yokken evaluate eylem zaman aşımı boyunca bekler; önce varlığı denetlenir.
     if ((await target.count()) > 0 && (await target.first().evaluate((el) => el === document.activeElement).catch(() => false))) return
@@ -177,13 +177,23 @@ test('host akışı yalnızca klavyeyle tamamlanır', async ({ browser, request 
     await host.keyboard.down('Space')
     await expect(host.getByRole('heading', { name: 'Answer revealed' })).toBeVisible()
     await host.keyboard.up('Space')
-    for (const name of ['Show scoreboard', 'End stage', 'Finalize stage']) {
+    for (const name of ['Show scoreboard', 'End stage']) {
       await expect(host.getByRole('button', { name, exact: true })).toBeEnabled()
       await host.keyboard.press('Space')
     }
+    // Kimse cevap vermedi: birincilik 0-0 eşit, karar da klavyeyle verilir.
+    await tabTo(host, 'Shared first place', 80, 'radio')
+    await host.keyboard.press('Space')
+    await press(host, 'Finalize stage')
     await expect(host.getByRole('button', { name: 'Finalize', exact: true })).toBeFocused()
     await host.keyboard.press('Enter')
     await expect(host.getByText('Game over').first()).toBeVisible()
+    // Büyük final de Boşluk'la ilerler.
+    for (const name of ['Start the score race', 'Reveal the winner', 'Show the podium']) {
+      await expect(host.getByRole('button', { name, exact: true })).toBeEnabled()
+      await host.keyboard.press('Space')
+    }
+    await expect(host.getByRole('button', { name: 'Show summary', exact: true })).toBeVisible()
   } finally {
     await ctx.close()
   }

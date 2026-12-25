@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
-import { API, control, enterHost, holdReveal, hostAct, joinWithPin, newScreen, optionButton, readEnvelope, setupGame, showQuestion } from './helpers.ts'
+import { API, control, enterHost, holdReveal, hostAct, joinWithPin, newScreen, optionButton, readEnvelope, setupGame, showQuestion, skipToPodium } from './helpers.ts'
 
 // ROADMAP Faz 4.5 kabul: açık giriş + "Ekranı aç" (bilet, sessionStorage'da host token'ı yok) + tek etapta bitiş.
 
@@ -76,7 +76,10 @@ test('açık giriş: ekranı aç, PIN ile katılım, ad çakışması, grup çı
     await expect(host.getByRole('heading', { name: 'Stage results' })).toBeVisible()
     await control(host, 'Finalize stage')
     await control(host, 'Finalize')
-    await expect(p1.getByText('Competition complete')).toBeVisible()
+    await expect(p1.getByRole('main').getByText('Look at the screen')).toBeVisible()
+    await skipToPodium(host)
+    await expect(p1.getByTestId('won')).toBeVisible()
+    await expect(p2.getByText('Competition complete')).toBeVisible()
 
     // Oyun bitti: PIN geçersiz (API ve katılım ekranı).
     const res = await readEnvelope(await request.post(`${API}/play/pin`, { data: { pin } }))
@@ -152,7 +155,8 @@ test('açık giriş: başka telefon host onayıyla gruba döner; host oyunu sonu
     await host.getByRole('button', { name: 'Fix and settings' }).click()
     await host.getByRole('button', { name: 'End game' }).click()
     await host.getByRole('button', { name: /^Show the results/ }).click()
-    await expect(fresh.getByText('Competition complete')).toBeVisible()
+    // Oyunu bitirmek büyük finali atlar: doğrudan podyum.
+    await expect(fresh.getByTestId('won')).toBeVisible()
   } finally {
     await Promise.all(ctxs.map((c) => c.close()))
   }

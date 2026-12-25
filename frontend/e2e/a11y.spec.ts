@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 import { E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } from './env.ts'
-import { API, bearer, control, createCompetition, createTeams, enterHost, holdReveal, joinWithCode, newScreen, openGame, optionButton, readEnvelope, setupGame, showQuestion, uniq } from './helpers.ts'
+import { API, bearer, control, createCompetition, createTeams, enterHost, holdReveal, joinWithCode, newScreen, openGame, optionButton, readEnvelope, setupGame, showQuestion, skipToPodium, uniq } from './helpers.ts'
 
 // WCAG 2.2 AA axe taraması (ROADMAP Faz 4 / 4.5). Kabul: ciddi/kritik ihlal yok (display, host, play, stüdyo).
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
@@ -191,7 +191,12 @@ test('axe: cevap açıldı, puan tablosu, etap sonucu ve final durumları', asyn
     await control(host, 'Finalize stage')
     await control(host, 'Finalize')
     await expect(host.getByRole('heading', { name: 'Game over' })).toBeVisible()
-    await expect(play.getByText('Competition complete')).toBeVisible()
+    await expect(play.getByRole('main').getByText('Look at the screen')).toBeVisible()
+    await expectNoSevereViolations(host, 'host: perde')
+    await expectNoSevereViolations(display, 'display: perde')
+    await expectNoSevereViolations(play, 'play: perde')
+    await skipToPodium(host)
+    await expect(play.getByTestId('won')).toBeVisible()
     await expectNoSevereViolations(host, 'host: final')
     await expectNoSevereViolations(display, 'display: final')
     await expectNoSevereViolations(play, 'play: final')
