@@ -64,6 +64,9 @@ export default function LandingPage(): JSX.Element {
             <span aria-hidden="true" className="mr-2">▶</span>
             {t('landing.promo.watch')}
           </button>
+          <Link to="/help" className={LINK_SECONDARY}>
+            {t('landing.help')}
+          </Link>
         </nav>
         {promoOpen && <PromoDialog onClose={() => { setPromoOpen(false); }} />}
       </main>

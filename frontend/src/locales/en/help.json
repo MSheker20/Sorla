@@ -1,0 +1,100 @@
+{
+  "title": "How to use Sorla",
+  "intro": "With Sorla you run a live quiz in a classroom or a hall. Questions appear on the big screen, teams answer from their phones, and you run the game from your own computer.",
+  "account": "You need a studio account to prepare quizzes and start games; to ask for one, write to the contact address on the home page. Teams that play do not need an account.",
+  "contents": "Topics",
+  "sections": {
+    "quiz": {
+      "title": "Preparing a quiz",
+      "lead": "A quiz is where your questions live. Prepare it once and play it as often as you like; you can change it later too.",
+      "steps": [
+        "In the studio, open the “Quizzes” page and press “New quiz”. Enter a title and press “Create”.",
+        "Press “Add question”. Write the question and the options, then mark the correct one.",
+        "Set the time and points for the question. If you like, use “Media” to add an image, a sound or a YouTube video.",
+        "Add the rest of your questions the same way. Changes are saved automatically; just check that you see “Saved” before you leave."
+      ],
+      "notes": [
+        "If your questions are already in Word or Excel, do not retype them: press the three dots next to “Add slide” and choose “Paste text” or “Import from Excel”.",
+        "Besides multiple choice, you can ask true/false questions, number estimates and votes. In the question, press “More” and change the “Question type” setting."
+      ]
+    },
+    "start": {
+      "title": "Starting a game and opening the big screen",
+      "lead": "Every start opens a new game and copies the questions at that moment. Later changes to the quiz do not affect a game that is already open.",
+      "steps": [
+        "On the quiz page press “Play”, then press “Start” in the window that opens. If a question is incomplete, the window shows which one.",
+        "You arrive at the host desk, where you run the game. Do not project this page; it is where you can see the correct answers.",
+        "Press “Open display”, then “Open on this computer”. Move the new window to the projector.",
+        "Press “Start” in the new window. This turns on the sound and switches to full screen."
+      ],
+      "notes": [
+        "If the projector is connected to another device, press “Create a link for another device” and open the link there. You do not need to sign in on that device.",
+        "If no new window appears, the browser has blocked it. Press “Open link”, which appears in the same place.",
+        "Sound plays only on the big screen, so connect the speakers to that device.",
+        "If you close the host desk by mistake, press “Resume” on the quiz page to return to the same game."
+      ]
+    },
+    "join": {
+      "title": "Teams joining from their phones",
+      "lead": "Teams do not install an app. One phone per team is enough.",
+      "steps": [
+        "The team scans the QR code on the big screen with the phone camera. If the camera cannot read it, they open the address shown on the screen and enter the 6-digit PIN.",
+        "They type a team name and press “Join”. The name appears on the big screen.",
+        "Once everyone is in, you can stop new entries with “Close joining” at the host desk."
+      ],
+      "notes": [
+        "Phones do not show the question, only the answer buttons; teams read the question on the big screen. The first answer a team sends counts, and the team cannot change it.",
+        "Competitions with fixed teams have no PIN or team name to type. Each team scans the QR code on its own card or types the 8-character code on it.",
+        "If a team changes phones during the game, they enter the PIN and the same team name on the new phone, then press “This is my team, I changed phones”. They keep their points once you press “Approve” at the host desk. Teams that joined with a card just enter their code again; no approval is needed."
+      ]
+    },
+    "host": {
+      "title": "Running the game",
+      "lead": "The large button at the bottom of the host desk always shows the next step. Most of the time it is the only one you need.",
+      "steps": [
+        "“Show first question”: The question appears on the big screen, but the timer has not started. This is a good moment to read it aloud.",
+        "“Start timer”: Teams can now answer. The host desk shows how many have.",
+        "“Lock answers”: Answers lock by themselves when time runs out. If everyone has answered, use this button to lock them without waiting.",
+        "“Reveal answer”: Press and hold the button briefly. The correct answer appears on the screen and points are given.",
+        "“Show scoreboard”: The ranking appears on the screen. Continue with “Show next question”."
+      ],
+      "notes": [
+        "Pausing and adding time: While the timer runs, you can press “Pause” or add 10 seconds. If time has run out, you can still press “Give 30 s more” before you reveal the answer.",
+        "A team pressed the wrong button: Before the answer is revealed, you can correct that team's answer in the “Teams” section.",
+        "The answer key is wrong: After revealing the answer, tap the correct option in the “Fix and settings” panel; scores are recalculated. In the same panel, “Void question” cancels the question and “Add or remove points” lets you change a score by hand.",
+        "Using your phone as a remote: Press “Connect phone” and scan the QR code with your own phone. The phone and the computer work at the same time. Do not project this code; whoever scans it can run the game. On the phone, corrections are in the “Fix” tab."
+      ]
+    },
+    "final": {
+      "title": "Grand final and results",
+      "lead": "When the grand final is on, scores are hidden for the last 3 questions, or only the last one in games shorter than 10 questions. The winner is then revealed step by step. The setting is on for new quizzes.",
+      "steps": [
+        "After the last question, press “End stage”. If any score needs correcting, do it now.",
+        "Press “Finalize stage” and confirm. Scores cannot be changed after this.",
+        "Continue with the large button: “Start the score race”, “Reveal 3rd place”, “Reveal 2nd place”, “Reveal the winner” and “Show the podium”.",
+        "Press “Show summary” to bring up facts such as the toughest question and the fastest team.",
+        "Results are kept in the studio. Open the game's results on the quiz's “Games” page and download them with “Results (Excel)”."
+      ],
+      "notes": [
+        "If first place is tied, you choose the winner at the host desk before finalizing, or pick “Shared first place”.",
+        "If you do not want the grand final, turn it off on the quiz's “Settings” page or, during the game, in the “Fix and settings” panel. When it is off, the podium appears as soon as the stage is finalized.",
+        "To finish a game early, use “End game” in the “Fix and settings” panel."
+      ]
+    },
+    "competition": {
+      "title": "How a competition differs from a quiz",
+      "lead": "A quiz played on its own is a single stage; teams join with a PIN and choose their own names. A competition arranges quizzes into stages: teams are set in advance, join with the code on their cards, and you can let only the top teams of each stage move on. A quiz suits a lesson; a competition suits a knockout tournament.",
+      "steps": [
+        "First prepare the quizzes you will use in the stages.",
+        "On the “Competitions” page press “New competition”, enter a title and press “Create”.",
+        "In the “Stages” section press “Add stage” and choose the quiz. Fill in “Top teams that advance”, choose whether points carry over, and press “Save stages”.",
+        "In the “Fixed teams” section, enter the teams with “Add team”. Print the cards with “Print cards” and give each team its own card.",
+        "Press “Play”, choose the teams taking part and press “Start”. You run a stage just like a single quiz.",
+        "When a stage is finalized, press “Open session” next to the following stage at the host desk."
+      ],
+      "notes": [
+        "If teams are tied at the cutoff, you choose who moves on. If you picked a quiz in the “Tiebreak questions” section, you can also run a tiebreak round that only the tied teams answer."
+      ]
+    }
+  }
+}
