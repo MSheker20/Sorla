@@ -30,19 +30,20 @@ export function RaceStage({ race, serverNow, receivedAt }: RaceStageProps): JSX.
   const stepMs = RACE_MS / Math.max(1, steps)
   const startedAt = receivedAt - (Date.parse(serverNow) - Date.parse(race.started_at))
   const last = reduced || !canAnimate()
-  // Çizilen kare: çubuklar bir önceki kareden bu kareye uzar.
-  const [at, setAt] = useState(() => Math.min(steps, Math.floor(Math.max(0, Date.now() - startedAt) / stepMs) + 1))
-  const step = last ? steps : at
+  // Çizilen kare: çubuklar bir önceki kareden bu kareye uzar. `steps + 1` = yarış bitti, son kare durur.
+  const [at, setAt] = useState(() => Math.min(steps + 1, Math.floor(Math.max(0, Date.now() - startedAt) / stepMs) + 1))
+  const done = last || at > steps
+  const step = done ? steps : at
   useEffect(() => {
-    if (step >= steps) return undefined
+    if (done) return undefined
     const timer = setTimeout(() => {
       // Sekme uyuduysa aradaki kareler atlanır; zamanlayıcı birkaç ms erken gelse de en az bir kare ilerler.
-      setAt(Math.min(steps, Math.max(step + 1, Math.floor((Date.now() - startedAt) / stepMs) + 1)))
+      setAt(Math.min(steps + 1, Math.max(step + 1, Math.floor((Date.now() - startedAt) / stepMs) + 1)))
     }, startedAt + step * stepMs - Date.now())
     return () => {
       clearTimeout(timer)
     }
-  }, [step, steps, stepMs, startedAt])
+  }, [done, step, steps, stepMs, startedAt])
 
   const listRef = useRef<HTMLOListElement>(null)
   const frame = race.frames[step]
@@ -59,7 +60,7 @@ export function RaceStage({ race, serverNow, receivedAt }: RaceStageProps): JSX.
           {t('ceremony.race')}
         </h1>
         <p className="font-mono text-d-score font-semibold tabular-nums">
-          {step === steps ? t('closed.title') : t('ceremony.race_question', { ordinal: frame?.ordinal ?? 0 })}
+          {done ? t('closed.title') : t('ceremony.race_question', { ordinal: frame?.ordinal ?? 0 })}
         </p>
       </div>
       <ol ref={listRef} className="grid min-h-0 flex-1 list-none content-start gap-3 p-0" style={{ gridTemplateRows: 'repeat(8, minmax(0, 1fr))' }}>
@@ -68,7 +69,7 @@ export function RaceStage({ race, serverNow, receivedAt }: RaceStageProps): JSX.
           if (team === undefined) return null
           const prev = before?.bars.find((b) => b.team_id === bar.team_id)
           return (
-            <li key={bar.team_id} data-flip={bar.team_id} className="grid min-w-0 grid-cols-[30rem_minmax(0,1fr)_9rem] items-center gap-5">
+            <li key={bar.team_id} data-flip={bar.team_id} className="grid min-w-0 grid-cols-[30rem_minmax(0,1fr)_12rem] items-center gap-5">
               <span className="flex min-w-0 items-center gap-4">
                 <TeamMark team={team} size="3.5rem" />
                 <span className="truncate text-d-score leading-tight font-bold" lang={team.name.locale}>

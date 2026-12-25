@@ -166,6 +166,11 @@ describe('puan yarışı', () => {
     expect(race).toHaveAttribute('data-frame', '3')
     expect(names()).toEqual(['t2', 't1'])
     act(() => {
+      vi.advanceTimersByTime(5_000)
+    })
+    expect(race).toHaveAttribute('data-frame', '4')
+    expect(race).toHaveTextContent('Soru 4')
+    act(() => {
       vi.advanceTimersByTime(60_000)
     })
     expect(race).toHaveAttribute('data-frame', '4')

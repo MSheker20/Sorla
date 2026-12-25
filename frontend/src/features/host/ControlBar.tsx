@@ -264,7 +264,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
             </span>
           </div>
         )}
-        {state.question?.tiebreak_team_ids != null && status !== 'stage_results' && (
+        {state.question?.tiebreak_team_ids != null && status !== 'stage_results' && status !== 'finished' && (
           <span className="rounded-1 border-(length:--bw-1) border-warn px-2 text-sm font-bold text-warn" data-testid="tiebreak-badge">
             {t('state.tiebreak_badge')}
           </span>
