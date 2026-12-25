@@ -47,6 +47,9 @@ func registerStudio(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.HandlerF
 	add(http.MethodGet, "/quizzes/:id/games", s.listGames)
 	add(http.MethodPost, "/quizzes/:id/games", s.openGame)
 
+	add(http.MethodPost, "/demo", s.startDemo)
+	add(http.MethodDelete, "/demo", s.endDemo)
+
 	add(http.MethodGet, "/games", s.accountGames)
 	add(http.MethodGet, "/games/:id", s.getGame)
 	add(http.MethodPost, "/games/:id/host-sessions", s.createHostSession)
@@ -306,6 +309,25 @@ func (s *studioController) startGame(c *gin.Context, body openGameBody, in servi
 		status = http.StatusOK
 	}
 	Respond(c, status, gin.H{"game": toGameDTO(res.Game), "host_token": res.HostToken, "host_expires_at": res.HostExpiresAt})
+}
+
+// startDemo POST /demo: hesabın önceki demosunu silip yenisini açar (PC §8.4).
+func (s *studioController) startDemo(c *gin.Context) {
+	res, err := s.d.Studio.StartDemo(c.Request.Context(), middleware.AdminFrom(c).UserID, clientOf(c))
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusCreated, gin.H{"game": toGameDTO(res.Game), "host_token": res.HostToken, "host_expires_at": res.HostExpiresAt})
+}
+
+// endDemo DELETE /demo: demoyu iz bırakmadan siler; demo yoksa da başarılıdır.
+func (s *studioController) endDemo(c *gin.Context) {
+	if err := s.d.Studio.EndDemo(c.Request.Context(), middleware.AdminFrom(c).UserID); err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{})
 }
 
 func (s *studioController) getGame(c *gin.Context) {

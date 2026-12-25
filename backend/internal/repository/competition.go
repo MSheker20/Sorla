@@ -108,7 +108,7 @@ func (r *Repo) ReplaceCompetitionStages(id uuid.UUID, stages []models.Competitio
 // Quiz düzenleme ve silme işlemlerine karşı sabit sırada kilitle.
 func (r *Repo) LockOwnedQuizzes(owner uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
 	var found []uuid.UUID
-	err := r.db.Model(&models.Quiz{}).Clauses(clause.Locking{Strength: "SHARE"}).Where("owner_id = ? AND id IN ?", owner, ids).Order("id").Pluck("id", &found).Error
+	err := r.db.Model(&models.Quiz{}).Clauses(clause.Locking{Strength: "SHARE"}).Where("owner_id = ? AND id IN ? AND NOT is_demo", owner, ids).Order("id").Pluck("id", &found).Error
 	return found, err
 }
 

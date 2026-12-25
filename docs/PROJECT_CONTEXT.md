@@ -162,6 +162,7 @@ Genel kurallar:
 | `grand_final` | BOOLEAN | NOT NULL DEFAULT true; Büyük final (§6.7): son sorularda puanlar salona kapanır, kazanan oyun sonunda adım adım açılır |
 | `theme_id` | UUID | NULL; FK → `themes.id` ON DELETE SET NULL; NULL ise varsayılan Sorla teması (DESIGN.md) |
 | `cover_asset_id` | UUID | NULL; FK → `media_assets.id` ON DELETE RESTRICT; tür `image`; quiz kartının kapak görseli (yoksa kart ilk soruyu quiz temasıyla çizer) |
+| `is_demo` | BOOLEAN | NOT NULL DEFAULT false; canlı demonun geçici quiz'i (aşağıda) |
 | `created_at`, `updated_at` | | |
 
 - Quiz başına en fazla 200 soru (409 `question_limit`).
@@ -169,6 +170,7 @@ Genel kurallar:
 - **Oynanabilirlik** (oyun açılırken denetlenir; ayrıntılı liste `GET /quizzes/:id/readiness`, §8.3): en az 1 soru; tüm `LocalizedText` alanlarında `default_locale` dolu. Sağlanmazsa oyun açma 422 `quiz_not_ready`. Soru ve şık kuralları (2–6 şık, tam 1 doğru) yazma anında doğrulandığı için hazırlıkta yeniden çıkmaz.
 - Quiz her zaman düzenlenebilir; açık oyun olması da engel değildir (oyun kendi kopyasını oynatır). `content_locales`/`default_locale` değişikliği de serbesttir; `missing_default_count` (§3.1) yalnızca bir sonraki oyunu engeller.
 - Silme: `DELETE /quizzes/:id` gövdesinde `{"confirm_title": "<varsayılan dildeki başlık>"}` (yanlışsa 400 `confirmation_mismatch`); açık oyunu varsa 409 `game_open`; bir yarışmanın etabında ya da eşitlik quiz'i olarak kullanılıyorsa 409 `quiz_in_competition` + `competitions: [{id, title}]` (önce yarışmadan çıkarılır). Quiz'in tüm geçmiş oyunları da silinir (§3.19 sonu).
+- **Canlı demo (karar S52):** `POST /demo` hesaba `is_demo` işaretli geçici bir quiz (6 soru, TR ve EN, Büyük final açık) kurup ondan hızlı oyun açar. Oyun gerçektir: kurallar, uçlar, yetkiler ve sızıntı yasağı aynıdır. Quiz listesinde, anasayfada, Yönetim'in canlı oyunlarında ve hesap sayılarında görünmez, yarışmaya eklenemez; yayın korumasını (DEPLOY §11) durdurmaz. `DELETE /demo` quiz'i oyunu, cevapları ve oturumlarıyla siler, bağlı ekranlara `revoked` gider. Yeniden başlatmak öncekini siler. Silinmeden kalan demo 3 saat sonra süpürülür (10 dakikada bir bakılır).
 
 İndeksler: (`updated_at DESC`).
 
@@ -896,7 +898,7 @@ Kararlar:
 
 ### 4.10 Unutulan oyunun kapanması
 
-12 saat boyunca hiçbir işlem görmeyen açık oyun (oyun ya da oturum satırı değişmemiş, yeni grup katılmamış) kendiliğinden biter; 10 dakikada bir bakılır. Açılmış soru varsa sonuçlar saklanır. Player token'ı bitişten sonra 24 saat sonuç görmek için geçerli kalır (§3.16).
+12 saat boyunca hiçbir işlem görmeyen açık oyun (oyun ya da oturum satırı değişmemiş, yeni grup katılmamış) kendiliğinden biter; 10 dakikada bir bakılır. Açılmış soru varsa sonuçlar saklanır. Player token'ı bitişten sonra 24 saat sonuç görmek için geçerli kalır (§3.16). Canlı demo bunu beklemez, 3 saatte silinir (§3.3).
 
 ---
 
@@ -1252,6 +1254,8 @@ Açık kayıt ve hesap silme ucu yoktur. Hesapları yalnız site sahibi yönetir
 | GET | `/quizzes/:id/readiness` | admin | → `{ready: bool, problems: [{code, ref_type, ref_id}], warnings: [{code, ref_type, ref_id, locale?}]}`; `ready = problems boş`. `ref_type` ∈ `quiz`, `question`, `option`, `team`. Sorun kodları: `no_questions`, `missing_default_text`. Uyarı kodları: `missing_translation` (+`locale`) | 404 |
 | GET | `/quizzes/:id/games` | admin | → `[{id, join_mode, status, started_at, finished_at, team_count, stage_count, winner: {name} \| null}]` (`started_at` azalan, en çok 500) | 404 |
 | POST | `/quizzes/:id/games` | admin | `{host_label?, request_id}` → `{game, host_token, host_expires_at}`, 201. Hızlı oyun: her zaman `join_mode = open`, tek etap (§3.3). `join_mode`, `stages` ya da `team_ids` gönderilirse 400 `validation_failed`. Aynı `request_id` ile tekrar 200 + aynı oyun (yeni host oturumu üretilmez; `host_token` yalnızca ilk yanıtta döner, tekrarında `null`) | 409 `game_open` (+ `game_id`), 422 `quiz_not_ready`, 400 `validation_failed` |
+| POST | `/demo` | admin | → `{game, host_token, host_expires_at}`, 201; hesabın önceki demosunu silip yenisini açar (§3.3). Gövdesi yoktur; idempotent değildir, her istek yeni demo açar | — |
+| DELETE | `/demo` | admin | → `{}`; hesabın demosunu iz bırakmadan siler, demo yoksa da 200 | — |
 | GET | `/games` | admin | → `{open: [...], finished: [...]}` stüdyo anasayfası: hesabın açık oyunları (en çok 20) ve son biten 5 oyunu, quiz ve yarışma birlikte, `started_at` azalan; öğe `{id, quiz_id, competition_id, title, join_mode, status, started_at, finished_at, team_count, stage_count, winner}` (`/quizzes/:id/games` ile aynı) | — |
 | GET | `/games/:id` | admin | → `{id, quiz_id, join_mode, status, pin (açık oyunda), title, stages: [{id, position, title, status, advance_count, carry_points, question_count}], team_count, started_at, finished_at, open_session_id}` | 404 |
 | POST | `/games/:id/host-sessions` | admin | `{label?}` → `{host_token, expires_at}`, 201; stüdyonun "Host paneline git" eylemi (§4.9) | 404, 409 `game_finished` |
@@ -1777,7 +1781,7 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S21 | Bir etap içinde gruplar alt gruplara bölünecek mi? | Karar | Hayır; etaptaki tüm gruplar aynı anda. |
 | S22 | Seyirci (display dışında, kimliksiz izleme) ekranı olacak mı? | Karar | Hayır; ilk sürümde yok. |
 | S23 | `AutoMigrate`'ten sürümlü migration'a geçiş ne zaman? | Karar | Uygulandı (2026-12-06): üretim `models.MigrateSQL` (gömülü SQL, `schema_migrations`), geliştirme/test `AutoMigrate` + `schema_extras.go`; eşdeğerlik testi iki yolu karşılaştırır (§2, DEPLOY §6). |
-| S24 | Prova nasıl yapılır? | Karar | Prova normal bir oyundur: quiz istenildiği kadar oynatılır, prova oyunu sonra silinir ya da geçmişte kalır (§3.3). Kopyalama, `is_rehearsal` alanı, "tek tıkla sıfırla", bot istemci ve özel prova oturumu yoktur. |
+| S24 | Prova nasıl yapılır? | Karar | Prova normal bir oyundur: quiz istenildiği kadar oynatılır, prova oyunu sonra silinir ya da geçmişte kalır (§3.3). Kopyalama, `is_rehearsal` alanı, "tek tıkla sıfırla", bot istemci ve özel prova oturumu yoktur. Tek istisna öğrenme amaçlı canlı demodur (S52). |
 | S25 | Sesler hangi istemcide çalar? | Karar | Yalnızca display. Play ve host ses indirmez; `PlayState`/`HostState`'te ses URL'si yoktur (§5.1). Ses yuvaları DESIGN.md §7.1'deki 13 yuvadır (§3.4). |
 | S26 | Uzun metinli sorular (şiir, paragraf) nasıl sunulur? | Karar | Soru cümlesi en çok 500 rune (2026.12.3'te 280'den çıktı); ayrı isteğe bağlı `passage` alanı en çok 600 rune, satır sonları korunur (§3.8). Sınırlar §3.1'dedir (şık 140). 600'ü aşan metin bu sürümde yoktur; sayfalı metin BACKLOG'da. Display/play düzeni DESIGN.md §8.6. |
 | S27 | Cevap kabulü host'un iyimser kilidini bozmalı mı? | Karar | Hayır: `version` (host kilidi) ile `rev` (SSE ve tazelik) ayrıldı (§3.11). Cevap kabulü ve host cevap girişi yalnızca `rev`'i artırır. Uygulamada netleşen iki nokta: `system_deadline` koşulu `now > deadline + ANSWER_GRACE_MS` (zamanlayıcı +1 ms'de tetiklenir, §4.5/E1 ile tutarlı); süre dolduktan sonra eski `from_version` ile gelen `add_time` önce `version_conflict` alır, güncel sürümle gelen `invalid_transition` alır (§4.4, E7 buna uyar). |
@@ -1805,3 +1809,4 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S49 | Ayrı bir "Oylama oyunu" olacak mı? | Karar | Hayır; yalnız oylamadan oluşan quiz normal oyun olarak açılır ve bitirilir, final ekranı podyum yerine şampiyonu gösterir. |
 | S50 | Site sahibi hesapları nereden yönetir? | Karar (2026-12-25) | Stüdyodaki yalnız kendisinin gördüğü "Yönetim" panelinden; `cmd/seed account …` de kalır. Site sahibi `users.is_platform_owner` ile işaretli tek hesaptır, işareti yalnız `seed account set-owner` verir. Açık kayıt yine yoktur, hesaplar birbirinin içeriğini görmez. Her hesap işlemi değişmez kayda yazılır (§3.2a). S42'deki "süper yönetici arayüzü yoktur" hükmünün yerine geçer. Panel aşamalı gelir; ilk adım işaret, kayıt ve ortak servistir. |
 | S51 | Oyunun sonu nasıl kurulur, birincilik eşit biterse ne olur? | Karar (2026-12-25) | Büyük final (§6.7): son 3 soruda (10'dan az puanlı soruda son 1) puanlar salona kapanır; perde, puan yarışı, 3., 2., 1. ve podyum host'un düğmesiyle açılır. Var olan quiz ve yarışmalarda, yeni quizlerde, demo quizde ve demo yarışmada açık; açılmış oyunlarda kapalı. Birincilik eşitliğini host çözer (§6.6), ayardan bağımsız; oylama ve puanlı soru karışık oyunda da sorulur. Erken bitirilen etaba dönülünce puanlar yeniden görünür. |
+| S52 | Yeni kullanıcı oyunu yönetmeyi nasıl öğrenir? | Karar (2026-12-25) | Canlı demo: hazır demo quizle açılan gerçek bir oyun; host ve yarışma ekranı tek sayfada, sahte gruplar kendiliğinden cevap verir. Listelerde görünmez, kapanınca silinir (§3.3). S24'ün istisnasıdır; kullanıcının kendi quiz'inin provası yine normal oyundur. Yanında herkese bir kez açılan stüdyo rehberi ve herkese açık yardım sayfası gelir (OGRENME_PLANI.md). |
