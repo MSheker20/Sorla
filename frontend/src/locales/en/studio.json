@@ -737,6 +737,26 @@
       "created": "“{{name}}” was added to My themes."
     }
   },
+  "demo": {
+    "title": "Live demo",
+    "intro": "Run a whole game on your own. Your controls are on the left, the big screen in the hall is on the right, and four pretend teams answer by themselves.",
+    "trace": "The demo game never shows up in your lists and is deleted when you leave.",
+    "start": "Start the demo",
+    "starting": "Opening…",
+    "end": "End the demo",
+    "closed": "The demo was closed. You can start it again.",
+    "host": "Your controls",
+    "display": "The big screen",
+    "phones": "The teams' phones",
+    "joining": "Teams are joining…",
+    "waiting": "Waiting",
+    "thinking": "Thinking…",
+    "answered": "Answered: {{label}}",
+    "correct": "Correct",
+    "wrong": "Wrong",
+    "missed": "No answer",
+    "teams": ["Seagulls", "Tigers", "Stars", "Breeze"]
+  },
   "home": {
     "title": "Home",
     "open": "Open games",

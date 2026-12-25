@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { Theme } from '@/api/types'
+import { useFitScale } from '@/hooks/useFitScale'
 
 import { studioText } from './errorText'
 import { SCENES, type Scene, type SceneMessage, type SceneReply } from './themeScenes'
@@ -20,25 +21,13 @@ export function ThemeStage({ theme, compact = false }: { theme: Theme; compact?:
   const box = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
   const run = useRef(0)
-  const [scale, setScale] = useState(0)
+  const scale = useFitScale(box, W)
   /** Çerçevenin hazır oluşu; yenilenen çerçeve yeniden bildirir ve sahneyi yeniden alır. */
   const [ready, setReady] = useState(0)
   const [scene, setScene] = useState<Scene>('question')
   /** Oynatma; `n` aynı sahneyi yeniden başlatır. */
   const [play, setPlay] = useState<{ loud: boolean; n: number } | null>(null)
   const loud = play?.loud === true
-
-  useEffect(() => {
-    const el = box.current
-    if (el === null || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(([e]) => {
-      if (e !== undefined) setScale(e.contentRect.width / W)
-    })
-    ro.observe(el)
-    return () => {
-      ro.disconnect()
-    }
-  }, [])
 
   useEffect(() => {
     const onMessage = (e: MessageEvent<SceneReply>): void => {

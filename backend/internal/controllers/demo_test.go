@@ -22,4 +22,11 @@ func TestDemoHTTP(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, s.call(http.MethodGet, "/host/game/state", token, nil).Code)
 	s.fail(http.MethodGet, "/games/"+game, nil, http.StatusNotFound, "not_found")
 	s.ok(http.MethodDelete, "/demo", nil, http.StatusOK)
+
+	for query, want := range map[string]string{"?lang=en": "en", "?lang=de": "tr"} {
+		token := s.ok(http.MethodPost, "/demo"+query, nil, http.StatusCreated)["host_token"].(string)
+		body := s.call(http.MethodGet, "/host/game/state", token, nil).Body.String()
+		assert.Contains(t, body, `"content_locale":"`+want+`"`, query)
+	}
+	s.ok(http.MethodDelete, "/demo", nil, http.StatusOK)
 }

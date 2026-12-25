@@ -24,11 +24,3 @@ Sitede özellik çoğaldı. Yeni bir kulübe ya da okula hesap verince siteyi te
    - [ ] D. Canlı demo ekranı: host, yarışma ekranı ve sahte telefonlar; rehbere "Şimdi canlı demoyu dene" adımı, hesap menüsüne "Yardım" bağlantısı
 3. **D'ye bağlı**
    - [ ] E. Kısa videolar: temel iş başına yaklaşık bir dakika, canlı demo üzerinden çekilir; yardım sayfasındaki başlıkların altına konur. Kapsam ve barındırma o zaman konuşulur
-
-## D için bilinenler
-
-- Host ve yarışma ekranı aynı kökenli `iframe` ile gömülür; bunun için `/host/*` ve `/display`'e `frame-ancestors 'self'` gerekir (bugün yalnız `/theme-scene`'de var, PC §9).
-- `useDisplayConnection` açılışta `sessionStorage`'daki host ve yönetici oturumunu siler. Aynı sekmedeki çerçeveler bu depoyu paylaşır: gömülü kullanımda silme kapatılmazsa demo kullanıcının oturumunu düşürür.
-- Sahte gruplar tarayıcıdan `/play/join` ve `/play/answers` ile oynar; token'ları `session.ts`'e yazılmaz (gerçek yarışmacı oturumunu ezer). 10 saniyede bir `/play/ping` gerekir, yoksa 30 saniyede "bağlantı yok" görünür.
-- Host panelindeki stüdyo bağlantısı ve "Ekranı aç" çerçevede anlamsızdır, gizlenir.
-- Sayfadan çıkınca `DELETE /demo` gönderilir; gönderilemezse sunucu 3 saatte siler.

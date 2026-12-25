@@ -1,6 +1,8 @@
 import { useEffect, useRef, type JSX, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { isEmbedded } from '@/lib/embedded'
+
 import { audioEngine } from './audioEngine'
 
 /**
@@ -10,6 +12,8 @@ import { audioEngine } from './audioEngine'
 export function StartOverlay({ onStart }: { onStart: () => void }): JSX.Element {
   const { t } = useTranslation('display')
   const button = useRef<HTMLButtonElement>(null)
+  // Demoda tam ekran kumandayı örterdi; küçültülmüş çerçevede ise düğme küçüktür, bütün yüzey tıklanır.
+  const embedded = isEmbedded()
 
   useEffect(() => {
     button.current?.focus()
@@ -18,7 +22,7 @@ export function StartOverlay({ onStart }: { onStart: () => void }): JSX.Element 
   const begin = (): void => {
     // Tam ekran isteği başarısız olabilir; katman yine de kapanır.
     const root: { requestFullscreen?: () => Promise<void> } = document.documentElement
-    if (typeof root.requestFullscreen === 'function') void root.requestFullscreen().catch(() => undefined)
+    if (!embedded && typeof root.requestFullscreen === 'function') void root.requestFullscreen().catch(() => undefined)
     void audioEngine.start()
     onStart()
   }
@@ -43,11 +47,11 @@ export function StartOverlay({ onStart }: { onStart: () => void }): JSX.Element 
         ref={button}
         type="button"
         onClick={begin}
-        className="cursor-pointer rounded-1 border-[length:var(--bw-3)] border-ink bg-paper shadow-(--shadow-stamp) px-12 py-6 font-mono text-[3rem] leading-none font-semibold tracking-wide text-ink uppercase focus-visible:outline-[length:var(--bw-2)] focus-visible:outline-offset-4 focus-visible:outline-focus"
+        className={`${embedded ? 'after:absolute after:inset-0 ' : ''}cursor-pointer rounded-1 border-[length:var(--bw-3)] border-ink bg-paper shadow-(--shadow-stamp) px-12 py-6 font-mono text-[3rem] leading-none font-semibold tracking-wide text-ink uppercase focus-visible:outline-[length:var(--bw-2)] focus-visible:outline-offset-4 focus-visible:outline-focus`}
       >
         {t('start.button')}
       </button>
-      <p className="max-w-[60rem] text-d-meta text-ink-muted">{t('start.hint')}</p>
+      <p className="max-w-[60rem] text-d-meta text-ink-muted">{t(embedded ? 'start.hint_sound' : 'start.hint')}</p>
     </div>
   )
 }

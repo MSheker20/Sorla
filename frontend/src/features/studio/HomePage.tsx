@@ -34,6 +34,9 @@ export default function HomePage(): JSX.Element {
         <div className="flex-1">
           <PageTitle>{t('home.title')}</PageTitle>
         </div>
+        <Link to="/studio/demo" className={btnSecondary}>
+          {t('demo.title')}
+        </Link>
         <Link to="/studio/quizzes/new" className={btnPrimary}>
           <Icon name="plus" className="size-4.5" />
           {t('quizzes.create')}

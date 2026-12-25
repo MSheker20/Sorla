@@ -87,14 +87,17 @@ func DemoQuestion(quizID uuid.UUID, pos int) (models.Question, []models.Option) 
 }
 
 // StartDemo hesabın önceki demosunu siler, yenisini kurup oyununu açar.
-func (s *Studio) StartDemo(ctx context.Context, owner uuid.UUID, cl Client) (*OpenGameResult, error) {
+func (s *Studio) StartDemo(ctx context.Context, owner uuid.UUID, lang string, cl Client) (*OpenGameResult, error) {
+	if !models.IsSupportedLocale(lang) {
+		lang = models.LocaleTR
+	}
 	if err := s.EndDemo(ctx, owner); err != nil {
 		return nil, err
 	}
 	now := s.clock.Now()
 	quiz := &models.Quiz{ID: uuid.New(), OwnerID: owner, IsDemo: true,
 		Title:          models.LocalizedText{models.LocaleTR: "Canlı demo", models.LocaleEN: "Live demo"},
-		ContentLocales: models.StringArray{models.LocaleTR, models.LocaleEN}, DefaultLocale: models.LocaleTR,
+		ContentLocales: models.StringArray{models.LocaleTR, models.LocaleEN}, DefaultLocale: lang,
 		AnswerMode: models.ModePlayers, PlayersEnabled: true, GrandFinal: true, CreatedAt: now, UpdatedAt: now}
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
 		if err := r.CreateQuiz(quiz); err != nil {

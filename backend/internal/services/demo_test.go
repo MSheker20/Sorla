@@ -14,7 +14,7 @@ import (
 
 func (se *studioEnv) demo() *OpenGameResult {
 	se.t.Helper()
-	res, err := se.studio.StartDemo(se.ctx, testOwner, Client{})
+	res, err := se.studio.StartDemo(se.ctx, testOwner, "", Client{})
 	require.NoError(se.t, err)
 	require.NotNil(se.t, res.HostToken)
 	return res
@@ -134,7 +134,7 @@ func TestSweepDemos(t *testing.T) {
 	old := se.demo()
 	require.NoError(t, se.studio.EndGame(se.ctx, old.Game.ID, AdminActor(testOwner), false))
 	se.clock.Advance(demoMaxAge - time.Minute)
-	_, err = se.studio.StartDemo(se.ctx, other, Client{})
+	_, err = se.studio.StartDemo(se.ctx, other, "", Client{})
 	require.NoError(t, err)
 	se.studio.SweepDemos(se.ctx)
 	assert.Len(t, se.demos(testOwner), 1)

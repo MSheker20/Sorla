@@ -311,9 +311,9 @@ func (s *studioController) startGame(c *gin.Context, body openGameBody, in servi
 	Respond(c, status, gin.H{"game": toGameDTO(res.Game), "host_token": res.HostToken, "host_expires_at": res.HostExpiresAt})
 }
 
-// startDemo POST /demo: hesabın önceki demosunu silip yenisini açar (PC §8.4).
+// startDemo POST /demo?lang=: hesabın önceki demosunu silip yenisini açar (PC §8.4).
 func (s *studioController) startDemo(c *gin.Context) {
-	res, err := s.d.Studio.StartDemo(c.Request.Context(), middleware.AdminFrom(c).UserID, clientOf(c))
+	res, err := s.d.Studio.StartDemo(c.Request.Context(), middleware.AdminFrom(c).UserID, c.Query("lang"), clientOf(c))
 	if err != nil {
 		Fail(c, err)
 		return

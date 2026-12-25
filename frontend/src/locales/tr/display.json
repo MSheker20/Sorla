@@ -123,7 +123,8 @@
   "start": {
     "label": "Sunumu başlat",
     "button": "Başlat",
-    "hint": "Ses ve tam ekran için dokunun"
+    "hint": "Ses ve tam ekran için dokunun",
+    "hint_sound": "Ses için dokunun"
   },
   "screen": {
     "stage_intro": "Etap girişi",

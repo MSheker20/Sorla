@@ -737,6 +737,26 @@
       "created": "“{{name}}” Temalarım’a eklendi."
     }
   },
+  "demo": {
+    "title": "Canlı demo",
+    "intro": "Tek başınıza baştan sona bir oyun yönetin. Solda sizin kumandanız, sağda salondaki yarışma ekranı durur; dört sahte grup kendiliğinden cevap verir.",
+    "trace": "Demo oyununuz listelerde görünmez, çıkınca silinir.",
+    "start": "Demoyu başlat",
+    "starting": "Açılıyor…",
+    "end": "Demoyu bitir",
+    "closed": "Demo kapandı. Yeniden başlatabilirsiniz.",
+    "host": "Kumanda (sizde)",
+    "display": "Yarışma ekranı (salonda)",
+    "phones": "Grupların telefonları",
+    "joining": "Gruplar katılıyor…",
+    "waiting": "Bekliyor",
+    "thinking": "Düşünüyor…",
+    "answered": "Cevabı: {{label}}",
+    "correct": "Doğru",
+    "wrong": "Yanlış",
+    "missed": "Cevap vermedi",
+    "teams": ["Martılar", "Kaplanlar", "Yıldızlar", "Rüzgâr"]
+  },
   "home": {
     "title": "Anasayfa",
     "open": "Açık oyunlar",

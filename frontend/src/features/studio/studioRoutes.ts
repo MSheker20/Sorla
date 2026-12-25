@@ -18,6 +18,7 @@ export const studioRoute: RouteObject = {
     { path: 'quizzes/:quizId', lazy: async () => ({ Component: (await import('./QuizEditorPage')).default }) },
     { path: 'quizzes/:quizId/games', lazy: async () => ({ Component: (await import('./GamesPage')).default }) },
     { path: 'quizzes/:quizId/settings', lazy: async () => ({ Component: (await import('./QuizSettingsPage')).default }) },
+    { path: 'demo', lazy: async () => ({ Component: (await import('@/features/demo/DemoPage')).default }) },
     { path: 'competitions', lazy: async () => ({ Component: (await import('./CompetitionsPage')).default }) },
     { path: 'competitions/new', lazy: async () => ({ Component: (await import('./CompetitionCreatePage')).default }) },
     { path: 'competitions/:competitionId/teams/cards', lazy: async () => ({ Component: (await import('./TeamCardsPage')).default }) },
