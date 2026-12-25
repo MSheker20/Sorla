@@ -556,6 +556,7 @@ Sunucu durumları `PROJECT_CONTEXT.md` §4.1'dedir ve tek kaynaktır. Tablo her 
 | `scoreboard` | puan tablosu | "Sonraki soru" / "Etabı bitir" | sıran ve puanın | 5.1.6 |
 | `stage_results` | etap sıralaması; eşitlikte "karar bekleniyor" | "Etabı kesinleştir" + eşitlik paneli | "Etap bitti, sonuç bekleniyor" | 5.1.7 |
 | `finished` | etap kapanışı (ilerleyenler); son etapsa final | sonraki etap için oturum aç; son etapsa "Oyun bitti" ve özet (bölüm 5.2) | etap sonucu + sıran | 5.1.8 |
+| `finished`, Büyük final (`final_view` = `curtain`…`first`) | perde → puan yarışı → 3. → 2. → 1. | sıradaki adım + "Podyuma geç"; gerçek sıralama | birinci açılana dek "Ekrana bakın"; sonra birinci "Kazandınız!", ötekiler kendi sonucu | 5.1.8, 5.2, 5.3 |
 | `aborted` | "Oturum sonlandırıldı" | "Yeni oturum aç" | "Oturum sonlandırıldı" | 5.1.9 |
 
 **İstemci türetmeleri (yeni sunucu durumu değildir):**
@@ -721,6 +722,7 @@ Soru girişi (P-M2 prototipi, `docs/prototypes/motion-question-flow.html`): yeni
 - **20 gruptan fazlası:** tablo en çok 20 satır gösterir: ilk 20 sıra; etap sonucunda kesme çizgisi (ya da eşit blok) ilk 20'nin dışındaysa kesmenin çevresindeki 20 satır. Altta tek mono satır: "↑ ilk N grup yukarıda" / "+N grup daha · sıranız telefonunuzda" (play her grupta kendi sırasını gösterir); "Sıradaki: Soru …" aynı satırın sağında.
 - Geçiş çizgisi ("ilk X grup geçer") puan tablosunda yoktur; yalnızca `stage_results` ve `finished` ekranlarındadır (bölüm 5.1.7, 5.1.8).
 - Puan taşıma kapalıysa tabloda "bu etapta sıfırdan" mono etiketi.
+- **Puanlar kapandı (Büyük final, PC §6.7):** tablo yerine ortada tek başlık "PUANLAR KAPANDI" (`--t-title`), altında "Sıralama oyunun sonunda açılacak" ve sıradaki soru satırı. Cevap açılınca (5.1.5) kimin bildiği görünür, "+puan" çipi yoktur. Son etabın sonuç ekranı (5.1.7) da budur.
 
 #### 5.1.7 Etap sonucu (`stage_results`)
 
@@ -743,7 +745,8 @@ Sıralama hesaplanmış, etap henüz kesinleşmemiştir.
 - Satır düzeni, sıra değişimi ve fark çipi bölüm 5.1.6'dadır; başlık "ETAP SONUCU", altında ilerleme kuralı satırı ("İlk X grup geçer · Puanlar taşınır/taşınmaz", `--d-meta`).
 - **Geçiş çizgisi:** sıralamada X'ten sonra kesikli perforasyon çizgisi + "GEÇER" etiketi; çizginin üstü `surface` zemin. `board` sesi, tablo kayması 700 ms.
 - **Eşitlik (kesme noktasında):** yanıt `tie: {rank, team_ids, slots}` taşır. Eşit grupların pulları ortak bir **kesikli çerçeve** içinde ve aynı sıra numarasıyla görünür; yanında "EŞİTLİK · KARAR BEKLENİYOR" çipi (`--c-warn` kenarlık, "=" simgesi) ve "`slots` yer / N grup" satırı. Geçiş çizgisi eşit bloğun **üstüne** çekilir; hangi grubun geçeceği gösterilmez. İpucu renkten bağımsızdır: kesikli çerçeve + simge + metin.
-- Host eşitliği iki yoldan çözer (PC §6.6): `finalize` ile elle karar (ekran `finished`'a geçer) ya da `reopen_stage` ile eşitlik sorusu (ekran `scoreboard`'a döner).
+- Host eşitliği iki yoldan çözer (PC §6.6): `finalize` ile elle karar (ekran `finished`'a geçer) ya da eşitlik turu (`start_tiebreak`).
+- **Birincilik eşitliği (son etap):** ekran eşitliği söylemez. Tur başlayınca üst satır "Birincilik için eşitlik turu N" olur ve sorunun üstünde yarışan grupların pul şeridi durur; turdan sonra bu ekrana dönülür.
 - Eşitlik kesme noktasında değilse (ör. 5. ve 6. eşit, K = 3) çip yoktur; eşit sıra numaraları (2, 2, 4) yine aynı numara olarak yazılır.
 
 #### 5.1.8 Etap kapanışı, etap geçişi ve final (`finished`)
@@ -752,7 +755,7 @@ Sıralama hesaplanmış, etap henüz kesinleşmemiştir.
 
 1. **Etap kapanışı** (`finished`, sonraki etap var): sıralama bölüm 5.1.7 düzeninde kesinleşmiş halde, eşitlik çipi olmadan. Geçen X pul "yeni albüm sayfasına" damgalanır (60 ms arayla; X ≤ 20 → en çok 1.2 s). Host sonraki etabın oturumunu açana dek ekranda kalır (otomatik geçiş yok). Ses: `stage`.
 2. **Etap girişi** (yeni etabın oturumu `lobby`'ye girince): lobi ekranı (bölüm 5.1.1) yaprak çevirme ile gelir; eski içerik yukarı 100% kayar ve yeni sayfa aşağıdan girer, 1100 ms (`--dur-stage`). Ses: `stage`.
-3. **Oyun finali** (`finished` ve etap son etap): podyum.
+3. **Oyun finali** (`finished` ve etap son etap): Büyük final açıksa önce aşağıdaki adımlar, sonra podyum; kapalıysa doğrudan podyum.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
@@ -773,6 +776,11 @@ Sıralama hesaplanmış, etap henüz kesinleşmemiştir.
 - Kalan sıralar şeridi 10. sıraya dek ad yazar; gerisi "+N grup daha" ile sayılır.
 - Konfeti, havai fişek, ışık efekti yok. Final ekranı hareketi yalnızca damga serisi ve iptal çizgilerinin yavaş (24 s döngü, 4 px) yatay kayması; azaltılmış harekette durağan.
 - Beraberlik: aynı basamağa iki pul yan yana; ikisi de damga alır. Bir basamakta 3'ten fazla grup eşitse ilk 3 pul + "+N grup"; başlıktaki birinciler satırı en çok 5 ad yazar, gerisi "+N grup".
+- **Büyük final adımları** (`final_view`, PC §6.7; yalnız ileri, host açar). Yenilenen sayfa aynı adımı girişsiz çizer:
+  - **Perde (`curtain`):** `--c-accent` zemin bütün ekranı kaplayarak yukarıdan iner; "FİNAL" ve "Kazanan birazdan açıklanıyor". Sonraki adımda yukarı kalkar.
+  - **Puan yarışı (`race`):** 20 sn. En çok 8 satır: pul + ad, grubun renginde çubuk, puan. Çubuk ölçeği yarış boyunca sabittir; sağ üstte "Soru N", sonunda "Puanlar kapandı". Son karede host geçene dek bekler.
+  - **3. ve 2. (`third`, `second`):** başlık sıradır; o sıradaki grupların pulu damgalanır, altında ad ve puan. 4. ve sonrası ilk açılan sırayla altta şerit olarak gelir.
+  - **1. (`first`):** ekranı kazananın rengi kaplar, ortada kâğıt kart: "BİRİNCİ", pul, ad, puan. Ortak birincilikte zemin grupların renklerine dik dilimlenir, başlık "BİRİNCİLER" olur. Yazı hep kâğıttadır, grup renginin üstünde yazı yoktur.
 - **Özet bulguları** (`final_view`, PC §4.3): podyumdan sonra host sırayla açar; her biri tam ekrandır ve sonunda podyuma dönülür. Merak payı: önce ödülün adı ve altındaki kısa açıklama görünür, sonuç 1.8 s sonra `d-stamp` ile damgalanır; azaltılmış harekette hepsi hemen görünür. Yeni ses yoktur.
   - **En zor soru:** soru metni; 1.8 s'de şıklar (harf + şekil + renk), grup sayısı çubukları, ✓ + "Doğru" ve "N gruptan M grup bildi"; 3.6 s'de en çok seçilen yanlış şık ayrı bir an olarak: "5 grup C dedi!" (en az 2 grup seçtiyse). Görsel gösterilmez. Uzun içerik `FitToHeight` ile sığar.
   - **Şimşek** (en hızlı grup) ve **Durdurulamayanlar** (en uzun doğru serisi): pul + ad, altında ölçü. Eşitlikte en çok 5 grup, gerisi "+N grup".
@@ -818,7 +826,7 @@ Adres `/host/:gameId`. **PIN yoktur:** host oturumu yönetici girişinden türet
 ```
 
 **Kumanda çubuğu (ana kural):** altta sabittir; sayfa kaymaz, bölmeler kendi içinde kayar. Solda durum, süre ve cevap sayısı; sağda ikincil eylemler ve **her durumda aynı yerde, aynı boyda tek birincil düğme** (320 px; telefonda tam genişlik 64 px). `Boşluk` her zaman birincil eylemdir. Düğmenin altındaki ipucu duruma göre yazar (kaç grup bekleniyor, kaç cevap kaydedilmedi, neden kapalı).
-- **Yalnız "Cevabı aç" 0.6 sn basılı tutulur** (fare, dokunma ve Boşluk aynı): geri alınamayan ve anti-spoiler açısından kritik tek adımdır. Süre akarken menüden "Kilitlemeden cevabı aç" ve "Etabı kesinleştir" onay penceresi ister.
+- **Yalnız "Cevabı aç" 0.6 sn basılı tutulur** (fare, dokunma ve Boşluk aynı): geri alınamayan ve anti-spoiler açısından kritik tek adımdır. Süre akarken menüden "Kilitlemeden cevabı aç", "Etabı kesinleştir" ve "Podyuma geç" onay penceresi ister.
 - Durum değişince birincil düğme 350 ms kilitlenir: çift basış ya da basılı kalan tuş sonraki adımı tetiklemez.
 - Soruyu iptal etme yalnız "Düzelt ve ayarlar"dadır. İptalden sonra sıradaki soru/slayt kendiliğinden gösterilir; sırada yalnız ertelenen soru kaldıysa durulur.
 - Fareyle basılan düğme odağı tutmaz; klavyeyle gelen odak korunur (Boşluk o zaman odaktaki düğmenindir).
@@ -834,9 +842,10 @@ Adres `/host/:gameId`. **PIN yoktur:** host oturumu yönetici girişinden türet
 | `revealed` | Puan tablosunu göster | Sonraki soru (N) | Etabı bitir (E) |
 | `scoreboard`, `slide_shown` | Sonraki soruyu göster; yoksa Etabı bitir | Etabı bitir (E) | — |
 | `stage_results` | Etabı kesinleştir; eşitlikte Eşitlik turu başlat | Etabı yeniden aç (G) | — |
+| `finished` (Büyük final) | Puan yarışını başlat → 3. sırayı aç → 2. sırayı aç → Birinciyi aç → Podyumu göster | Podyuma geç (onaylı) | — |
 | `finished` (oyun bitti) | Özeti göster → Sonraki bulgu → Podyuma dön | — | — |
 
-Oyun bitince ana bölgede etap listesi yerine oyun özeti (bulgular; ekrandaki "Ekranda" ile işaretli) ve son etabın sıralaması durur. Gösterilecek bulgu yoksa kumanda çubuğu çizilmez.
+Oyun bitince ana bölgede etap listesi yerine oyun özeti (bulgular; ekrandaki "Ekranda" ile işaretli) ve son etabın sıralaması durur. Gösterilecek bulgu yoksa kumanda çubuğu çizilmez. Büyük final sürerken bulguların yerinde "Yalnız siz görüyorsunuz" notuyla gerçek sıralama durur.
 
 **"O mu bu mu" (`versus`):** aynı çubuk, tek düğme akışı: Tabloyu göster → Oylamayı başlat → Kazananı göster → Sonraki eşleşme → … → Şampiyonu göster. "Kazananı göster" ara kilitleme istemez; basılı tutma kuralı aynıdır. Beraberlikte birincil düğme "Kura çek" olur; soru bölgesindeki panelde kura, "Yeniden oylat (10 sn)" (bir kez) ve "Ben seçerim" durur. "Oylamayı bırak" onay ister. Soru bölgesi iki girişi, canlı oy sayısını ve yüzdeyi gösterir; puan, doğru cevap perdesi ve büyütme yoktur. Grup satırında A/B yazılır; verilen oy değişmez ve silinmez. Doğru/yanlış yerine yalnız harf görünür. "Sırada" bölümü giriş ve eşleşme sayısını yazar.
 
@@ -854,7 +863,7 @@ Sırada ara slayt varsa birincil "Ara slaytı göster" olur, soru ikincile iner.
 
 **Soru bölgesi (sol):** soru, pasaj, şıklar ve şık başına cevap sayısı. Doğru şık **perdelidir**: "Doğru cevabı göster" ile açılır, yeni soruda yeniden perdelenir. Altında "Sırada": gelecek soru/slayt (doğru şık yazılmaz). Lobide açık girişte PIN ve altında "Katılımı kapat" / "Katılımı aç"; kapalıyken `warn` renginde "Katılım kapalı, yeni grup giremez." yazar. Etap sonucunda **Özet**: birinci ve soru başına doğru sayısı.
 
-**"Düzelt ve ayarlar" (M; PC'de sağdan çekmece, telefonda "Düzelt" sekmesi):** puan ver ya da düş (hazır farklar, neden boşsa "Elle düzeltme"), son puan hareketleri (tek dokunuşla "Geri al" = ters kayıt, satır silinmez), doğru cevabı değiştir (`rekey`; bir şıkka dokunmak yeter), soruyu iptal et (açılmış soruda puanları geri alır; açılmamışta iki seçenek sorar: "Puansız iptal et" ya da "Sonra tekrar sor"), yarışmacı ekranı ve içerik dili (`answering`/`paused`/`locked` iken yok), hazır gruplarda "Grup işlemleri ▾" (etap grupları, etaptan çekme, cihazlar, çıkarma), açık girişte "Katılımı kapat/aç" ve "Grupları çıkar…", "Oyunu bitir" (iki seçenek sorar: "Sonuçları göster" ya da "Sonuçsuz kapat"; seçim onay yerine geçer), bağlı cihazlar, stüdyoya dön, çıkış, arayüz dili. Çekmece yeni soru ve süre başlayınca kapanır.
+**"Düzelt ve ayarlar" (M; PC'de sağdan çekmece, telefonda "Düzelt" sekmesi):** puan ver ya da düş (hazır farklar, neden boşsa "Elle düzeltme"), son puan hareketleri (tek dokunuşla "Geri al" = ters kayıt, satır silinmez), doğru cevabı değiştir (`rekey`; bir şıkka dokunmak yeter), soruyu iptal et (açılmış soruda puanları geri alır; açılmamışta iki seçenek sorar: "Puansız iptal et" ya da "Sonra tekrar sor"), "Büyük final" anahtarı (puanlar kapandıktan sonra kapatmak onay ister ve geri açılamaz), yarışmacı ekranı ve içerik dili (`answering`/`paused`/`locked` iken yok), hazır gruplarda "Grup işlemleri ▾" (etap grupları, etaptan çekme, cihazlar, çıkarma), açık girişte "Katılımı kapat/aç" ve "Grupları çıkar…", "Oyunu bitir" (iki seçenek sorar: "Sonuçları göster" ya da "Sonuçsuz kapat"; seçim onay yerine geçer), bağlı cihazlar, stüdyoya dön, çıkış, arayüz dili. Çekmece yeni soru ve süre başlayınca kapanır.
 
 **Kopan telefon ve dönüş isteği (PC §3.16a):** 30 sn haber alınmayan grubun satırında "bağlantı yok" yazar, cevap sayacının paydasından düşer. Başka telefondan dönmek isteyen grup için üst şeridin altında bant çıkar: grup adı, eski telefon hâlâ bağlıysa uyarı, "Onayla" ve "Reddet".
 
@@ -867,7 +876,7 @@ Sırada ara slayt varsa birincil "Ara slaytı göster" olur, soru ikincile iner.
 
 **Telefon düzeni (< 1024 px):** üst çubuk, üç sekme ("Soru" | "Gruplar 4/14" | "Düzelt"), altta aynı kumanda çubuğu. Sekme durumla kendiliğinden değişir: soru gösterilince ve cevap açılınca Soru, süre başlayınca ve puan tablosunda Gruplar.
 
-**Eşitlik:** `stage_results` sağ bölgesinde eşit grupların işaret kutuları; tam `slots` adet seçilmeden "Etabı kesinleştir" kapalıdır (`tie_resolution`, PC §6.6). Havuzda soru varsa birincil "Eşitlik turu başlat"tır. Tur sorusunda yalnız eşit gruplara cevap girilir, diğerleri "İzliyor"; sorudan sonra yalnız sonuçlara dönülür.
+**Eşitlik:** `stage_results` sağ bölgesinde eşit grupların işaret kutuları; tam `slots` adet seçilmeden "Etabı kesinleştir" kapalıdır (`tie_resolution`, PC §6.6). Havuzda soru varsa birincil "Eşitlik turu başlat"tır. Tur sorusunda yalnız eşit gruplara cevap girilir, diğerleri "İzliyor"; sorudan sonra yalnız sonuçlara dönülür. Son etapta birincilik eşitliğinde kutular yerine seçim düğmeleri vardır: "Ortak birincilik" ve eşit gruplar; biri seçilmeden "Etabı kesinleştir" kapalıdır.
 
 **Çakışma (iki kumanda):** aynı eylem iki cihazdan gelirse ikincisi `applied: false` alır; `version_conflict` da aynı muameleyi görür. Arayüz hata göstermez: 3 sn'lik bildirim ("Zaten yapıldı · Telefon", "Durum başka bir cihazdan değişti…") ve durum yenilenir; eylem otomatik tekrarlanmaz (PC §4.4, E8). Cevap yazmak oturum `version`'ını artırmaz, durum eylemleriyle çakışmaz.
 
@@ -915,6 +924,8 @@ Adresler: `/play` (PIN ya da kod girişi), `/play#p=<PIN>` (display lobisindeki 
   - **`locked`:** düğmeler kilit simgeli; alt bant "Süre doldu. Sonuç ekranda"; kendi cevabın işaretli kalır.
   - **`revealed`:** tam ekran sonuç kartı: doğruysa ✓ + "DOĞRU" damgası + "+10 puan"; yanlışsa ✕ + desen + "Doğru cevap: C" (yalnız harf ve kimlik; metin yok); cevapsızsa "Cevap vermedin". Renk + simge + metin.
   - **`stage_results`:** "Etap bitti. Sonuç bekleniyor" + sıran (kesinleşmedi notu). **`finished`:** sıran ve puan; oyun bittiyse sıralamanın altında "Grubunuzun özeti" (doğru sayısı, ortalama süre, en uzun seri; en zor soruyu bildiyse övgü kutusu, soru metni olmadan) ve "Kartı paylaş" (paylaşma menüsü yoksa "Kartı indir"); altında 24 saat notu. **`aborted`:** "Oturum sonlandırıldı" (puan gösterilmez).
+  - **Puanlar kapalı (`scores_closed`):** kimlik şeridinde puan, sonuçta "+puan" yoktur; doğru/yanlış aynen görünür, sıra kartının yerinde "Puanlar kapandı" ve "Sıralama oyunun sonunda ekranda açılacak." yazar.
+  - **Büyük final:** birinci açılana dek "Ekrana bakın". Sonra birinci(ler) grubun renginde "Kazandınız!" kartını, ötekiler kendi sonucunu görür.
   - **Host bağlantısı yok (`host_connected: false`):** üstte ince, bloklamayan şerit "Host bağlantısı bekleniyor" (`--c-paper-2`, `--c-warn` kenarlık). Düğmeler ve süre **etkilenmez**.
   - **Bağlantı koptu (cihazın kendi akışı):** üstte sabit bant (`--c-warn` zemin, `--c-ink` yazı ≥ 4.5), düğmeler devre dışı; bağlantı gelince bant kapanır ve durum sunucudan yeniden çekilir.
   - **Cihaz iptal edildi (`revoked`: grup çıkarıldı, kod yenilendi ya da cihaz kaldırıldı):** "Bu cihazın oturumu sonlandırıldı." + giriş ekranı.
@@ -1067,6 +1078,8 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 | Puan artış çipi | yukarı 8 px + opaklık | 220 ms, 500 ms gecikmeli |
 | Etap geçişi | yaprak çevirme: dikey 100% kayma | 1100 ms |
 | Final damga serisi | 3 → 2 → 1, 800 ms ara | toplam 2400 ms |
+| Büyük final: perde | `translateY(-100% → 0)` iner, sonraki adımda `0 → -100%` kalkar | `--dur-stage`, `--ease-in-out` |
+| Büyük final: puan yarışı | çubuk `scaleX`, sıra değişimi FLIP (puan tablosuyla aynı); başlangıcı sunucu saatinden hesaplanır | 20 s; kareler eşit aralıklı, çubuk `linear` |
 | Hover (host/studio) | gölge ofseti 4 → 6 px, `translate(-2px,-2px)` | 140 ms |
 | Basma | gölge 4 → 1 px, `translate(3px,3px)` | 80 ms |
 | Odak | halka belirir (animasyonsuz görünür, geçiş yok) | 0 |
@@ -1080,7 +1093,7 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 - Tüm `--dur-stamp/slow/board/stage/final` → 0 ms (öğe anında son haline gelir).
 - Damga etkisi yerine **opaklık 0→1, 80 ms** değil, anında; ancak "yeni belirdi" ipucu için öğenin çevresinde 600 ms süreyle `--bw-3` kontur kalır, sonra normal konturuna döner (animasyonsuz, kısa süreli durum sınıfı).
 - Süre halkası: sürekli akmaz; her **1 saniyede bir** adımlı güncellenir (sayaç sayısı zaten güncel); son 5 sn'de renk + tik işaretleri aynıdır.
-- Final/etap: yaprak çevirme yerine anında kesme; iptal çizgileri sabit.
+- Final/etap: yaprak çevirme yerine anında kesme; iptal çizgileri sabit. Perde anında iner ve kalkar, puan yarışı oynamaz: son kare görünür.
 - Puan tablosu sıralaması anında yeniden dizilir, fark çipi gösterilir; sayaç akmaz, lider damgası ve halka yoktur.
 - Cevap açılışı: yanlış şıklar ve doğru şık doğrudan son hallerinde (düşmüş/kalkık) çizilir; halka ve sarsıntı yoktur.
 - Soru geçişi töreni oynamaz; şıklar dağıtılmaz, anında yerindedir. Son 5 sn nabzı ve kilit vuruşu yoktur; kilitte şıklar doğrudan oturmuş halde çizilir.
@@ -1128,6 +1141,8 @@ Kurallar: gidilen sayfanın paketi 300 ms'de gelmezse yükleme ekranı çıkar v
 | Etap geçişi | `stage` | etap kapanışı ve etap girişi (yaprak çevirme) | 400 ms yüksek geçiren gürültü süpürmesi (800→3000 Hz) + damga tokunu bitişte | 700 ms |
 | Final | `final` | oyun finali podyumu | üç damga (3., 2., 1.) 523, 659, 784 Hz tok vuruş; 1.'de 784 Hz'in ortasında 4 sn'lik sönüm; gerçek müzik yok | 3.8 s |
 | Bağlantı koptu | `offline` | display'in kendi akışı koptu, bant belirdi (bir kez) | iki düşük bip 440 → 330 Hz | 300 ms |
+
+**Büyük final sesleri** (`curtain`, `race`, `place`) bütün temalarda ortak sentezdir; yuva değildir, stüdyoda yüklenmez: perde alçalan gürültü ve tok vuruş, yarış başlangıcı sıklaşan altı tık, 3. ve 2. tek ağır damga. 1. açılınca (ya da adımlar "Podyuma geç" ile atlanınca) temanın `final` sesi çalar.
 
 `paused`, `aborted` ve `host_connected: false` için ses yoktur.
 

@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-25 — Büyük final ve birincilik eşitliği
+
+**Yapılanlar:** son sorularda puanlar salona kapanıyor (`scores_closed_at`), oyun bitince perde, puan yarışı, 3., 2., 1. ve podyum host'un düğmesiyle açılıyor (`final_view` adımları, `next_final_view`). Ayar quiz, yarışma ve oyunda (`grand_final`, `set_grand_final`). Birincilik eşitliği son etapta da host'a soruluyor. Migration `0027`; şartname §6.6, §6.7, S51.
+**Kararlar (kullanıcı):** yalnız ileri adımlar; yarışı host başlatır; erken bitirilen etaba dönülünce puanlar yeniden görünür; oylama ve puanlı soru karışık oyunda eşitlik sorulur; demo quizde açık; açılmış oyunlar eskisi gibi biter. 1.'de temanın `final` sesi, öteki adımlarda ortak sentez.
+**Neden sunucuda:** gizleme arayüzde değil yanıtta yapılıyor (alan hiç gitmez) ve L1 izin listesiyle korunuyor. Kapalıyken grup dizilişi numara sırasıdır, yoksa sıra sızardı.
+**Ölçüm:** 100 grup, 200 soru, 1920×1080 Chromium: 20 sn'lik yarışta 1230 kare, en uzun kare 33 ms.
+**Açık konular:** demo yarışması ayarı quizden almıyor, kapalı açılıyor. "Podyuma geç"in onay istemesi teyit bekliyor.
+
 ## 2026-12-24 — Ses oynatıcı ve kesme barı, sesleri tek tek çalma, şıklar süreyle
 
 **Yapılanlar:** stüdyoda tarayıcının ses denetimi yerine kendi oynatıcımız (`AudioPlayer`); kesme barı videodan ayrıldı (`TrimBar`), soru ve şık sesinde de var. Host her sesi ayrı çalar (`set_audio_playing` + `track`), display çalan sesi gösterir. Yeni ayar `options_with_timer` (quiz/yarışma varsayılanı + host anahtarı `set_options_with_timer`). Migration `0024`.
