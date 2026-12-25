@@ -21,6 +21,7 @@
     "back": "Back",
     "next": "Next",
     "finish": "Finish",
+    "open_demo": "Open the demo",
     "steps": {
       "create": {
         "title": "Create a quiz",
@@ -33,6 +34,10 @@
       "host": {
         "title": "Run the game from the host screen",
         "text": "Pressing “Start” opens the host screen, your remote control. “Open display” there puts the game on the projector. On a computer, “Connect phone” turns your phone into a second remote."
+      },
+      "demo": {
+        "title": "Now try the live demo",
+        "text": "Run a ready-made game from start to finish on your own; four pretend teams answer by themselves. You can also open it later with “Live demo” on the home page."
       }
     }
   },

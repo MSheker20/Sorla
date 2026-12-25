@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 
 import { Dialog } from '@/components/Dialog'
 import { Icon } from '@/components/Icon'
@@ -86,7 +87,7 @@ export function StudioGuide({ onClose }: { onClose: () => void }): JSX.Element |
           ref={primary}
           type="button"
           data-autofocus
-          className={btnPrimary}
+          className={last ? btnSecondary : btnPrimary}
           onClick={() => {
             if (last) onClose()
             else setIndex(index + 1)
@@ -94,6 +95,11 @@ export function StudioGuide({ onClose }: { onClose: () => void }): JSX.Element |
         >
           {t(last ? 'guide.finish' : 'guide.next')}
         </button>
+        {last && (
+          <Link to="/studio/demo" className={btnPrimary} onClick={onClose}>
+            {t('guide.open_demo')}
+          </Link>
+        )}
       </div>
     </Dialog>
   )

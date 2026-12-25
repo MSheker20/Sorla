@@ -59,8 +59,22 @@ describe('ilk giriş rehberi', () => {
     expect(within(dialog).getByRole('button', { name: 'İleri' })).toHaveFocus()
     await user.keyboard('{Enter}{Enter}')
     expect(dialog).toHaveTextContent('Oyunu host ekranından yönetin')
+    await user.keyboard('{Enter}')
+    expect(dialog).toHaveTextContent('Şimdi canlı demoyu deneyin')
     expect(localStorage.getItem(SEEN)).toBeNull()
     await user.click(within(dialog).getByRole('button', { name: 'Bitir' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(localStorage.getItem(SEEN)).toBe('1')
+  })
+
+  it('son adımdaki bağlantı demoyu açar ve rehberi görüldü sayar', async () => {
+    const user = userEvent.setup()
+    const { router } = renderStudio('/studio')
+    await screen.findByRole('dialog', GUIDE)
+    await user.keyboard('{Enter}{Enter}{Enter}')
+    await user.click(screen.getByRole('link', { name: 'Demoyu aç' }))
+    expect(await screen.findByRole('button', { name: 'Demoyu başlat' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/studio/demo')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(localStorage.getItem(SEEN)).toBe('1')
   })
@@ -139,12 +153,13 @@ describe('ilk giriş rehberi', () => {
     ['tr', trStudio, trHost],
     ['en', enStudio, enHost],
   ])('%s metni düğmelerin gerçek adlarını kullanır', (_, studio, host) => {
-    const { create, play, host: hostStep } = studio.guide.steps
+    const { create, play, host: hostStep, demo } = studio.guide.steps
     expect(create.text).toContain(`“${studio.quizzes.create}”`)
     expect(create.text).toContain(`“${studio.nav.quizzes}”`)
     expect(play.text).toContain(`“${studio.play.open}”`)
     expect(play.text).toContain(`“${studio.play.start}”`)
     expect(hostStep.text).toContain(`“${host.display.open}”`)
     expect(hostStep.text).toContain(`“${host.pair.open}”`)
+    expect(demo.text).toContain(`“${studio.demo.title}”`)
   })
 })

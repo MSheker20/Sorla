@@ -1017,6 +1017,10 @@ Sol menü + kart kütüphanesi + soru editörü. Yoğun ama sakin, `--t-sm`/`--t
 - **Durumlar:** yükleme (iskelet), boş (tek eylemli boş durum), hata (alan altı hata, form düzeyi özet `aria-live="assertive"`; hata kodları `errors.<kod>`), kısmi (yüklenemeyen görsel ✕ kesikli çerçeve), başarı (kayıt durumu üst çubukta; toast yalnız silme/dışa aktarma gibi tek seferlik eylemlerde, 4 sn), yetki (oturum bitti: "Oturumunuz sona erdi, tekrar giriş yapın" + giriş formu; yapılan değişiklik yerelde kalır).
 - Silme = en az yıkıcı seçenek önce (soru silme 5 sn "Geri al" toast'u ile; quiz silme başlık yazdırma onayı).
 
+**İlk giriş rehberi:** altta duran küçük pencere, dört adım: quiz oluşturun, oyunu başlatın, host ekranından yönetin, canlı demoyu deneyin (son adımda "Demoyu aç" bağlantısı). Adımın gösterdiği öğe sayfadaysa çevresine vurgu halkası çizilir. Hesap başına bir kez açılır, "Neler yeni" kapanmadan gelmez; hesap menüsündeki "Kısa rehber" baştan açar.
+
+**Yardım (`/help` girişsiz, `/studio/help` stüdyoda):** aynı metin: konu grupları içindekilerde, her konuda kısa açıklama, kapak resimli video (yalnız oynatılınca iner), numaralı adımlar ve notlar. Telefonda stüdyo yardımı hesap menüsündedir.
+
 **Canlı demo (`/studio/demo`, S52):** solda kumanda (gerçek host ekranı), sağda yarışma ekranı (gerçek display, 1920×1080 çizilip kutuya küçültülür), altında dört sahte grubun telefon kartları (ad, damga ve durum: bekliyor, düşünüyor, cevabı, doğru/yanlış). Kartlar yalnız izlenir. Telefonda yarışma ekranı üstte sabit kalır, kumanda altındadır. Ses yalnız yarışma ekranından, "Başlat"a (bütün yüzey tıklanır) basınca çıkar; demoda tam ekrana geçilmez. "Demoyu bitir" ya da sayfadan ayrılmak oyunu siler.
 
 ### 5.5 Klavye kısayol haritası (tüm ekranlar)

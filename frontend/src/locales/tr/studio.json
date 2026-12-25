@@ -21,6 +21,7 @@
     "back": "Geri",
     "next": "İleri",
     "finish": "Bitir",
+    "open_demo": "Demoyu aç",
     "steps": {
       "create": {
         "title": "Quiz oluşturun",
@@ -33,6 +34,10 @@
       "host": {
         "title": "Oyunu host ekranından yönetin",
         "text": "“Başlat”a basınca kumandanız olan host ekranı açılır. Oradaki “Ekranı aç” oyunu projeksiyona yansıtır. Bilgisayardaki “Telefonu bağla” ise telefonunuzu ikinci kumanda yapar."
+      },
+      "demo": {
+        "title": "Şimdi canlı demoyu deneyin",
+        "text": "Hazır bir oyunu tek başınıza baştan sona yönetin; dört sahte grup kendiliğinden cevap verir. Demoyu sonra da anasayfadaki “Canlı demo” düğmesinden açabilirsiniz."
       }
     }
   },

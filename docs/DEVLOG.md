@@ -6,6 +6,15 @@
 
 ---
 
+## 2026-12-25 — Öğrenme yolu: canlı demo, ilk giriş rehberi, yardım sayfası ve videolar
+
+**Yapılanlar:** `/studio/demo` (`POST`/`DELETE /demo`, `quizzes.is_demo`, migration `0028`), stüdyoda bir kez açılan dört adımlı rehber, herkese açık `/help` ve `/studio/help`, 17 konunun TR/EN seslendirmeli videosu (`video/yardim`). Şartname §3.3, §8.4, §9.8, S52; plan `docs/OGRENME_PLANI.md`.
+**Kararlar (kullanıcı):** demo gerçek oyundur ve iz bırakmaz; yalnız hazır demo quiz; rehber var olan hesaplara da bir kez açılır; yardım herkese açık; videolar konu konu ayrı dosyadır, biri değişince yalnız o yeniden üretilir.
+**Neden gerçek ekranlar çerçevede:** ayrı bir demo arayüzü ilk değişiklikte gerçeğinden ayrılırdı. Bedeli: `/host/<oyun>` ve `/display` kendi kökenimizden çerçevelenebilir; çerçevedeki display, ortak `sessionStorage`'daki host ve yönetici oturumunu silmez.
+**Neden demo quiz'i de siliniyor:** sekme kapanırken gönderilen silme isteği ulaşmayabilir; geride kalanı API 3 saatte süpürür.
+**Geri alma güvenli mi:** evet, `0028` yalnız sütun ekler. Eski sürüm `is_demo`'yu bilmez: o an açık demo quiz listesinde görünür, elle silinir.
+**Açık konular:** videolar depoyu yaklaşık 28 MB büyüttü. Telefonda hesap menüsü açıkken kartın "Oyna" düğmesi menünün üstünde kalabiliyor; İngilizce arayüzde grup kartlarında "Grup 1" yazıyor.
+
 ## 2026-12-25 — Büyük final ve birincilik eşitliği
 
 **Yapılanlar:** son sorularda puanlar salona kapanıyor (`scores_closed_at`), oyun bitince perde, puan yarışı, 3., 2., 1. ve podyum host'un düğmesiyle açılıyor (`final_view` adımları, `next_final_view`). Ayar quiz, yarışma ve oyunda (`grand_final`, `set_grand_final`). Birincilik eşitliği son etapta da host'a soruluyor. Migration `0027`; şartname §6.6, §6.7, S51.

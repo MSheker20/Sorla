@@ -1,6 +1,6 @@
 # Öğrenme yolu: canlı demo, ilk giriş rehberi, yardım sayfası, videolar
 
-> Durum (2026-12-25): plan onaylandı, 1. dalga sürüyor.
+> Durum (2026-12-25): bütün adımlar bitti; PR bekliyor.
 
 ## Neden
 
@@ -18,9 +18,9 @@ Sitede özellik çoğaldı. Yeni bir kulübe ya da okula hesap verince siteyi te
 
 1. **Paralel**
    - [x] A. Demo altyapısı (`backend/`): `POST`/`DELETE /demo`, listelerden gizleme, otomatik silme
-   - [ ] B. İlk giriş rehberi (`frontend/src/features/studio/`): 3 adım
-   - [ ] C. Yardım sayfası (`/help`)
+   - [x] B. İlk giriş rehberi (`frontend/src/features/studio/`): 3 adım
+   - [x] C. Yardım sayfası (`/help`)
 2. **A'ya bağlı**
-   - [ ] D. Canlı demo ekranı: host, yarışma ekranı ve sahte telefonlar; rehbere "Şimdi canlı demoyu dene" adımı, hesap menüsüne "Yardım" bağlantısı
+   - [x] D. Canlı demo ekranı: host, yarışma ekranı ve sahte telefonlar; rehbere "Şimdi canlı demoyu dene" adımı, hesap menüsüne "Yardım" bağlantısı
 3. **D'ye bağlı**
-   - [ ] E. Kısa videolar: temel iş başına yaklaşık bir dakika, canlı demo üzerinden çekilir; yardım sayfasındaki başlıkların altına konur. Kapsam ve barındırma o zaman konuşulur
+   - [x] E. Kısa videolar: 17 konu, 10-20 saniye, TR ve EN seslendirme; ekran görüntülerinden üretilir (`video/yardim`), siteyle birlikte yayımlanır
