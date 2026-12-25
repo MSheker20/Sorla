@@ -124,6 +124,19 @@ const (
 	ActorAdmin  = "admin"
 )
 
+// Hesap işlemi kaynakları ve türleri (PC §3.2a).
+const (
+	PlatformSourcePanel   = "panel"
+	PlatformSourceCommand = "command"
+	PlatformSourceLink    = "link"
+
+	PlatformAccountCreated  = "account_created"
+	PlatformPasswordReset   = "password_reset"
+	PlatformAccountDisabled = "account_disabled"
+	PlatformAccountEnabled  = "account_enabled"
+	PlatformOwnerSet        = "owner_set"
+)
+
 // User yöneticidir (PC §3.2).
 type User struct {
 	ID               uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
@@ -137,8 +150,21 @@ type User struct {
 	LastLoginAt      *time.Time `gorm:"type:timestamptz" json:"last_login_at"`
 	// DisabledAt doluysa hesap dondurulmuştur: giriş ve JWT reddedilir (S42).
 	DisabledAt *time.Time `gorm:"type:timestamptz" json:"-"`
-	CreatedAt  time.Time  `gorm:"type:timestamptz;not null;default:now()" json:"created_at"`
-	UpdatedAt  time.Time  `gorm:"type:timestamptz;not null;default:now()" json:"updated_at"`
+	// IsPlatformOwner site sahibidir; en çok bir hesapta doğrudur, yalnız `seed account set-owner` yazar (S50).
+	IsPlatformOwner bool      `gorm:"not null;default:false" json:"-"`
+	CreatedAt       time.Time `gorm:"type:timestamptz;not null;default:now()" json:"created_at"`
+	UpdatedAt       time.Time `gorm:"type:timestamptz;not null;default:now()" json:"updated_at"`
+}
+
+// PlatformEvent hesap işlemlerinin değişmez kaydıdır (PC §3.2a). Şifre ve bağlantı yazılmaz.
+type PlatformEvent struct {
+	ID     int64  `gorm:"primaryKey"`
+	Source string `gorm:"type:varchar(8);not null"`
+	// ActorID yalnız panelden yapılan işlemde doludur.
+	ActorID   *uuid.UUID `gorm:"type:uuid"`
+	Action    string     `gorm:"type:varchar(24);not null"`
+	AccountID uuid.UUID  `gorm:"type:uuid;not null"`
+	CreatedAt time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 // Quiz içeriktir; durumu yoktur (PC §3.3).
@@ -717,5 +743,6 @@ func All() []any {
 		&HostSession{}, &GameSession{}, &SessionQuestion{}, &Answer{}, &ScoreEvent{}, &PlayerDevice{},
 		&AccessTicket{}, &DisplaySession{}, &SessionTransition{}, &QuizSlide{}, &GameSlide{}, &SessionSlide{},
 		&QuestionEntry{}, &GameEntry{}, &VersusMatch{}, &VersusVote{},
+		&PlatformEvent{},
 	}
 }

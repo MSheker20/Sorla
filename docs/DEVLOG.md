@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-25 — Yönetim paneli 1/5: site sahibi işareti, hesap kaydı, ortak hesap servisi
+
+**Yapılanlar:** `users.is_platform_owner` ve `seed account set-owner`; değişmez `platform_events` kaydı; hesap kodu `cmd/seed`'den `services.Accounts`'a taşındı. Migration `0025`.
+**Kararlar (kullanıcı):** A4 ve S42'deki "arayüz yok" kararı değişti (S50). İşareti yalnız sunucu komutu verir; kayıt üç kaynağı ayırır: panel, komut, bağlantı.
+**Neden silme istisnası yok:** hesap silinmediği için kaydı temizleyecek meşru bir yol yoktur; puan olaylarındaki `allow_purge` bayrağı burada işlemez.
+**Geri alma güvenli mi:** evet, `0025` yalnız ekler. Kaydı olan hesap satırı artık silinemez (FK RESTRICT).
+**Davranış farkı:** 72 baytı aşan şifre artık bcrypt hatası yerine açık iletiyle reddedilir; zaten dondurulmuş hesabı dondurmak hiçbir şey yazmaz.
+
 ## 2026-12-24 — Ses oynatıcı ve kesme barı, sesleri tek tek çalma, şıklar süreyle
 
 **Yapılanlar:** stüdyoda tarayıcının ses denetimi yerine kendi oynatıcımız (`AudioPlayer`); kesme barı videodan ayrıldı (`TrimBar`), soru ve şık sesinde de var. Host her sesi ayrı çalar (`set_audio_playing` + `track`), display çalan sesi gösterir. Yeni ayar `options_with_timer` (quiz/yarışma varsayılanı + host anahtarı `set_options_with_timer`). Migration `0024`.
