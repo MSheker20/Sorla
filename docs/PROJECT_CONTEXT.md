@@ -1086,6 +1086,8 @@ Hız (cevap süresi) eşitlik bozucu **değildir**: host kaynaklı cevaplarda s�
 - **Ortak birincilik:** `finalize`'da `advancing_team_ids` = eşit grupların tümü; sıralama değişmez.
 - **Elle tek birinci:** `advancing_team_ids` = eşit gruplardan biri; seçilen 1., öteki eşitler 2. yazılır.
 
+Kullanıcı kararı (2026-12-25): hiç kimse puan alamadıysa (bütün gruplar 0) birincilik yine sorulur.
+
 Başka sayıda ya da yabancı grup 400 `validation_failed`, karar yoksa 409 `tie_unresolved`. `finish_game` sormaz, eşitler ortak birinci kalır.
 
 ### 6.7 Büyük final (S51)
@@ -1749,4 +1751,4 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S47 | Oylama sürerken sayım projeksiyonda görünsün mü? | Karar | Varsayılan hayır; yalnız kaç grubun oy verdiği görünür. Soru ayarı `live_tally` açar. Host her zaman görür (§5.1). |
 | S48 | Telefonda giriş adı görünsün mü? | Karar | Hayır; yalnız A/B düğmeleri (K5, S37). |
 | S49 | Ayrı bir "Oylama oyunu" olacak mı? | Karar | Hayır; yalnız oylamadan oluşan quiz normal oyun olarak açılır ve bitirilir, final ekranı podyum yerine şampiyonu gösterir. |
-| S51 | Oyunun sonu nasıl kurulur, birincilik eşit biterse ne olur? | Karar (2026-12-25) | Büyük final (§6.7): son 3 soruda (10'dan az puanlı soruda son 1) puanlar salona kapanır; perde, puan yarışı, 3., 2., 1. ve podyum host'un düğmesiyle açılır. Var olan quiz ve yarışmalarda, yeni quizlerde ve demo quizde açık; açılmış oyunlarda kapalı. Birincilik eşitliğini host çözer (§6.6), ayardan bağımsız; oylama ve puanlı soru karışık oyunda da sorulur. Erken bitirilen etaba dönülünce puanlar yeniden görünür. |
+| S51 | Oyunun sonu nasıl kurulur, birincilik eşit biterse ne olur? | Karar (2026-12-25) | Büyük final (§6.7): son 3 soruda (10'dan az puanlı soruda son 1) puanlar salona kapanır; perde, puan yarışı, 3., 2., 1. ve podyum host'un düğmesiyle açılır. Var olan quiz ve yarışmalarda, yeni quizlerde, demo quizde ve demo yarışmada açık; açılmış oyunlarda kapalı. Birincilik eşitliğini host çözer (§6.6), ayardan bağımsız; oylama ve puanlı soru karışık oyunda da sorulur. Erken bitirilen etaba dönülünce puanlar yeniden görünür. |

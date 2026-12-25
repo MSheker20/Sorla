@@ -12,7 +12,7 @@
 **Kararlar (kullanıcı):** yalnız ileri adımlar; yarışı host başlatır; erken bitirilen etaba dönülünce puanlar yeniden görünür; oylama ve puanlı soru karışık oyunda eşitlik sorulur; demo quizde açık; açılmış oyunlar eskisi gibi biter. 1.'de temanın `final` sesi, öteki adımlarda ortak sentez.
 **Neden sunucuda:** gizleme arayüzde değil yanıtta yapılıyor (alan hiç gitmez) ve L1 izin listesiyle korunuyor. Kapalıyken grup dizilişi numara sırasıdır, yoksa sıra sızardı.
 **Ölçüm:** 100 grup, 200 soru, 1920×1080 Chromium: 20 sn'lik yarışta 1230 kare, en uzun kare 33 ms.
-**Açık konular:** demo yarışması ayarı quizden almıyor, kapalı açılıyor. "Podyuma geç"in onay istemesi teyit bekliyor.
+**Sonradan (kullanıcı):** "Podyuma geç" onay ister; 0-0 biten oyunda da birincilik sorulur; demo yarışmada da ayar açık.
 
 ## 2026-12-24 — Ses oynatıcı ve kesme barı, sesleri tek tek çalma, şıklar süreyle
 

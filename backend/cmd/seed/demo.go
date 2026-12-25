@@ -159,7 +159,7 @@ func demoCompetition(tx *gorm.DB, q models.Quiz) (models.Competition, error) {
 	}
 	c = models.Competition{OwnerID: q.OwnerID, Title: q.Title, Description: q.Description,
 		ContentLocales: q.ContentLocales, DefaultLocale: q.DefaultLocale, AnswerMode: q.AnswerMode,
-		PlayersEnabled: q.PlayersEnabled, ThemeID: q.ThemeID, CoverAssetID: q.CoverAssetID}
+		PlayersEnabled: q.PlayersEnabled, ThemeID: q.ThemeID, CoverAssetID: q.CoverAssetID, GrandFinal: q.GrandFinal}
 	if err := tx.Create(&c).Error; err != nil {
 		return c, fmt.Errorf("demo competition: %w", err)
 	}

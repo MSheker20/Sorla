@@ -826,7 +826,7 @@ Adres `/host/:gameId`. **PIN yoktur:** host oturumu yönetici girişinden türet
 ```
 
 **Kumanda çubuğu (ana kural):** altta sabittir; sayfa kaymaz, bölmeler kendi içinde kayar. Solda durum, süre ve cevap sayısı; sağda ikincil eylemler ve **her durumda aynı yerde, aynı boyda tek birincil düğme** (320 px; telefonda tam genişlik 64 px). `Boşluk` her zaman birincil eylemdir. Düğmenin altındaki ipucu duruma göre yazar (kaç grup bekleniyor, kaç cevap kaydedilmedi, neden kapalı).
-- **Yalnız "Cevabı aç" 0.6 sn basılı tutulur** (fare, dokunma ve Boşluk aynı): geri alınamayan ve anti-spoiler açısından kritik tek adımdır. Süre akarken menüden "Kilitlemeden cevabı aç", "Etabı kesinleştir" ve "Podyuma geç" onay penceresi ister.
+- **Yalnız "Cevabı aç" 0.6 sn basılı tutulur** (fare, dokunma ve Boşluk aynı): geri alınamayan ve anti-spoiler açısından kritik tek adımdır. Süre akarken menüden "Kilitlemeden cevabı aç", "Etabı kesinleştir" ve "Podyuma geç" onay penceresi ister ("Podyuma geç" için kullanıcı kararı, 2026-12-25: atlanan adımlara dönülemez).
 - Durum değişince birincil düğme 350 ms kilitlenir: çift basış ya da basılı kalan tuş sonraki adımı tetiklemez.
 - Soruyu iptal etme yalnız "Düzelt ve ayarlar"dadır. İptalden sonra sıradaki soru/slayt kendiliğinden gösterilir; sırada yalnız ertelenen soru kaldıysa durulur.
 - Fareyle basılan düğme odağı tutmaz; klavyeyle gelen odak korunur (Boşluk o zaman odaktaki düğmenindir).

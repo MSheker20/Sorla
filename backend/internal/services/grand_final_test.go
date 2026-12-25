@@ -301,6 +301,16 @@ func TestFirstPlaceTie(t *testing.T) {
 	}
 	require.Nil(t, e.hostView().Results.Tie)
 
+	// Kimse puan alamadıysa da eşitlik host'a sorulur.
+	zero := newEnv(t, envOpts{teams: 2, questions: 1})
+	zero.open(0)
+	gfPlay(t, zero)
+	tie := zero.must(ActionEndStage).Results.Tie
+	require.True(t, tie != nil && tie.Final)
+	require.Len(t, tie.TeamIDs, 2)
+	_, err = zero.act(ActionFinalize, decide())
+	require.ErrorIs(t, err, ErrTieUnresolved)
+
 	// Ortak birincilik sıralamayı değiştirmez.
 	e = tied(0)
 	e.must(ActionFinalize, decide(e.teams[0].ID, e.teams[1].ID, e.teams[2].ID))
