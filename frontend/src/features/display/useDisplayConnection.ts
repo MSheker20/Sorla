@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { displayClaim, isApiError } from '@/api/client'
 import { clearSession, consumeHashParam, getToken } from '@/api/session'
+import { isEmbedded } from '@/lib/embedded'
 
 /**
  * - `connecting`: bilet token'a çevriliyor
@@ -31,8 +32,11 @@ export function useDisplayConnection(): ConnectionPhase {
     // StrictMode'da efekt iki kez çalışır; bilet ilkinde adres çubuğundan silinir, bu yüzden saklanır.
     if (!started.current) {
       started.current = true
-      clearSession('host')
-      clearSession('admin')
+      // Demoda çerçeveler sekmenin oturum deposunu paylaşır: silmek kullanıcıyı stüdyodan ve kumandadan atardı.
+      if (!isEmbedded()) {
+        clearSession('host')
+        clearSession('admin')
+      }
       ticketRef.current = consumeHashParam('t')
     }
     const ticket = ticketRef.current

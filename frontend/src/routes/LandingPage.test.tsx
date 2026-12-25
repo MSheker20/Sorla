@@ -30,6 +30,7 @@ describe('açılış sayfası', () => {
     expect(screen.getByRole('group', { name: 'Arayüz dili' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Oyuna katıl' })).toHaveAttribute('href', '/play')
     expect(screen.getByRole('link', { name: 'Stüdyo' })).toHaveAttribute('href', '/studio')
+    expect(screen.getByRole('link', { name: 'Nasıl kullanılır?' })).toHaveAttribute('href', '/help')
     expect(screen.getByRole('link', { name: 'sorla@msheker.dev' })).toHaveAttribute('href', 'mailto:sorla@msheker.dev')
     expect(screen.getByRole('link', { name: 'Kaynak kodu' })).toHaveAttribute('href', 'https://github.com/MSheker20/Sorla')
   })

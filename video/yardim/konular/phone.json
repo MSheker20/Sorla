@@ -1,0 +1,15 @@
+{
+  "poster": "phone",
+  "scenes": [
+    {
+      "shot": "phone",
+      "tr": "Telefonunuzu kumanda yapmak için \"Telefonu bağla\" düğmesine basın ve çıkan kodu kendi telefonunuzla okutun.",
+      "en": "To use your phone as a remote, press \"Connect phone\" and scan the code with your own phone."
+    },
+    {
+      "shot": "phone-host",
+      "tr": "Artık salonda dolaşırken oyunu telefondan yönetirsiniz. Bilgisayar da çalışmaya devam eder.",
+      "en": "Now you can walk around and run the game from your phone. The computer keeps working too."
+    }
+  ]
+}

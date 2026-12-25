@@ -197,6 +197,7 @@ func run() error {
 			Presence: notifier, PublicOrigin: cfg.PublicOrigin}
 		go every(ctx, services.PresenceSweepEvery, access.SweepPresence)
 		go every(ctx, services.IdleGameSweepEvery, studio.SweepIdleGames)
+		go every(ctx, services.IdleGameSweepEvery, studio.SweepDemos)
 		if initDB(ctx, gdb, cfg.IsProduction(), game, media) {
 			gate.ready.Store(true)
 		} else {

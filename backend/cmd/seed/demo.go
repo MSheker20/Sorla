@@ -8,59 +8,16 @@ import (
 	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/services"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
 const (
-	demoTitle    = "Sorla Demo"
-	demoLockKey  = "sorla-seed-demo"
-	demoTimeSec  = 20 // PC §3.8 varsayılanı
-	demoPoints   = 10 // PC §3.8 varsayılanı
-	demoOptCount = 4
-	joinCodeTry  = 10
+	demoTitle   = "Sorla Demo"
+	demoLockKey = "sorla-seed-demo"
+	joinCodeTry = 10
 )
-
-// demoQuestion yerleşik soru havuzunun bir kaydıdır. Doğru şık konumu seed sırasında pos%4 ile
-// belirlenir; böylece doğru cevaplar A-D arasında dengeli dağılır.
-type demoQuestion struct {
-	TextTR, TextEN       string
-	CorrectTR, CorrectEN string
-	WrongTR, WrongEN     [3]string
-}
-
-var demoBank = []demoQuestion{
-	{"Türkiye'nin başkenti neresidir?", "What is the capital of Turkey?",
-		"Ankara", "Ankara",
-		[3]string{"İstanbul", "İzmir", "Bursa"}, [3]string{"Istanbul", "Izmir", "Bursa"}},
-	{"Dünyanın en büyük okyanusu hangisidir?", "Which is the largest ocean in the world?",
-		"Pasifik Okyanusu", "Pacific Ocean",
-		[3]string{"Atlantik Okyanusu", "Hint Okyanusu", "Arktik Okyanusu"}, [3]string{"Atlantic Ocean", "Indian Ocean", "Arctic Ocean"}},
-	{"Güneş'e en yakın gezegen hangisidir?", "Which planet is closest to the Sun?",
-		"Merkür", "Mercury",
-		[3]string{"Venüs", "Mars", "Dünya"}, [3]string{"Venus", "Mars", "Earth"}},
-	{"Bir su molekülünde kaç hidrojen atomu bulunur?", "How many hydrogen atoms does a water molecule contain?",
-		"2", "2",
-		[3]string{"1", "3", "4"}, [3]string{"1", "3", "4"}},
-	{"'Suç ve Ceza' romanının yazarı kimdir?", "Who wrote the novel 'Crime and Punishment'?",
-		"Dostoyevski", "Dostoevsky",
-		[3]string{"Tolstoy", "Çehov", "Gogol"}, [3]string{"Tolstoy", "Chekhov", "Gogol"}},
-	{"Artık yıl olmayan bir yılda kaç gün vardır?", "How many days does a non-leap year have?",
-		"365", "365",
-		[3]string{"360", "364", "366"}, [3]string{"360", "364", "366"}},
-	{"Işığın boşluktaki hızı yaklaşık kaçtır?", "Approximately how fast does light travel in a vacuum?",
-		"300.000 km/sn", "300,000 km/s",
-		[3]string{"300 km/sn", "3.000 km/sn", "3.000.000 km/sn"}, [3]string{"300 km/s", "3,000 km/s", "3,000,000 km/s"}},
-	{"Mona Lisa tablosu hangi ressama aittir?", "Which painter created the Mona Lisa?",
-		"Leonardo da Vinci", "Leonardo da Vinci",
-		[3]string{"Michelangelo", "Raphael", "Botticelli"}, [3]string{"Michelangelo", "Raphael", "Botticelli"}},
-	{"Türkiye Cumhuriyeti hangi yıl ilan edilmiştir?", "In which year was the Republic of Turkey proclaimed?",
-		"1923", "1923",
-		[3]string{"1918", "1929", "1938"}, [3]string{"1918", "1929", "1938"}},
-	{"Hangi gezegen 'Kızıl Gezegen' olarak bilinir?", "Which planet is known as the Red Planet?",
-		"Mars", "Mars",
-		[3]string{"Jüpiter", "Satürn", "Venüs"}, [3]string{"Jupiter", "Saturn", "Venus"}},
-}
 
 // demoSummary seed sonucunun stdout özetidir.
 type demoSummary struct {
@@ -238,42 +195,15 @@ func ensureDemoQuestions(tx *gorm.DB, quiz models.Quiz, want int, logger *slog.L
 		logger.Info("quiz'de istenenden fazla soru var; fazlalar silinmedi", "mevcut", n, "istenen", want)
 	}
 	for pos := int(n); pos < want; pos++ {
-		if err := createDemoQuestion(tx, quiz, pos, demoBank[pos]); err != nil {
-			return 0, err
+		q, opts := services.DemoQuestion(quiz.ID, pos)
+		if err := tx.Create(&q).Error; err != nil {
+			return 0, fmt.Errorf("soru oluşturma: %w", err)
+		}
+		if err := tx.Create(&opts).Error; err != nil {
+			return 0, fmt.Errorf("şık oluşturma: %w", err)
 		}
 	}
 	return max(int(n), want), nil
-}
-
-func createDemoQuestion(tx *gorm.DB, quiz models.Quiz, pos int, dq demoQuestion) error {
-	q := models.Question{
-		QuizID:       quiz.ID,
-		Position:     int16(pos),
-		Type:         "multiple_choice",
-		Text:         models.LocalizedText{models.LocaleTR: dq.TextTR, models.LocaleEN: dq.TextEN},
-		TimeLimitSec: demoTimeSec,
-		Points:       demoPoints,
-	}
-	if err := tx.Create(&q).Error; err != nil {
-		return fmt.Errorf("soru oluşturma: %w", err)
-	}
-	correct := pos % demoOptCount
-	opts := make([]models.Option, 0, demoOptCount)
-	w := 0
-	for j := 0; j < demoOptCount; j++ {
-		o := models.Option{QuestionID: q.ID, Position: int16(j), IsCorrect: j == correct}
-		if j == correct {
-			o.Text = models.LocalizedText{models.LocaleTR: dq.CorrectTR, models.LocaleEN: dq.CorrectEN}
-		} else {
-			o.Text = models.LocalizedText{models.LocaleTR: dq.WrongTR[w], models.LocaleEN: dq.WrongEN[w]}
-			w++
-		}
-		opts = append(opts, o)
-	}
-	if err := tx.Create(&opts).Error; err != nil {
-		return fmt.Errorf("şık oluşturma: %w", err)
-	}
-	return nil
 }
 
 func loadSummaryTeams(tx *gorm.DB, competitionID uuid.UUID) ([]summaryTeam, error) {

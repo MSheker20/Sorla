@@ -32,7 +32,7 @@ Kaynak dokümanlar (**tamamını okuma**; işe gereken bölümü başlıkla bul,
 - Açık kayıt yoktur; hesapları yalnız site sahibi (`users.is_platform_owner`) stüdyodaki "Yönetim" panelinden ya da `cmd/seed account …` ile açar/dondurur. Kişi şifresini tek kullanımlık bağlantıyla belirler, sonra stüdyodan değiştirir (S50).
 - Grup cevabı ilk gönderimde kesindir (değiştirilemez). Pencere dışı cevap reddedilir; sunucu küçük bir tolerans (`ANSWER_GRACE_MS`, varsayılan 250) uygular.
 - Ses yalnızca display ekranında çalar; play ve host ses indirmez.
-- Prova = normal bir oyun; kopyalama (`clone`) ve ayrı prova modu yoktur.
+- Prova = normal bir oyun; kopyalama (`clone`) ve ayrı prova modu yoktur. Tek istisna öğrenme amaçlı canlı demodur (S52): `is_demo` quiz'le açılan gerçek oyun, listelerde görünmez, bitince silinir.
 - Play ekranında soru ve şık metni yoktur; yalnız harf + renk + şekil düğmeleri (A/B/C/D…).
 - Açık sorular ve her birinin varsayılanı `docs/PROJECT_CONTEXT.md` sonundaki S-tablosundadır. Dokümanlar çelişirse şartname (`PROJECT_CONTEXT.md`) kazanır.
 

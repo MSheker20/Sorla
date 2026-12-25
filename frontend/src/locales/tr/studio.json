@@ -14,6 +14,33 @@
     "bold_letter": "K",
     "italic_letter": "İ"
   },
+  "guide": {
+    "title": "Kısa rehber",
+    "progress": "{{n}} / {{total}}",
+    "skip": "Atla",
+    "back": "Geri",
+    "next": "İleri",
+    "finish": "Bitir",
+    "open_demo": "Demoyu aç",
+    "steps": {
+      "create": {
+        "title": "Quiz oluşturun",
+        "text": "“Yeni quiz” ile başlayın, sonra sorularınızı ekleyin. Bütün quizleriniz “Quizler” bölümünde durur."
+      },
+      "play": {
+        "title": "Oyunu başlatın",
+        "text": "Her quizin kartında “Oyna” düğmesi vardır; kart, ilk quizinizi oluşturunca görünür. “Oyna”ya, açılan pencerede de “Başlat”a basın."
+      },
+      "host": {
+        "title": "Oyunu host ekranından yönetin",
+        "text": "“Başlat”a basınca kumandanız olan host ekranı açılır. Oradaki “Ekranı aç” oyunu projeksiyona yansıtır. Bilgisayardaki “Telefonu bağla” ise telefonunuzu ikinci kumanda yapar."
+      },
+      "demo": {
+        "title": "Şimdi canlı demoyu deneyin",
+        "text": "Hazır bir oyunu tek başınıza baştan sona yönetin; dört sahte grup kendiliğinden cevap verir. Demoyu sonra da anasayfadaki “Canlı demo” düğmesinden açabilirsiniz."
+      }
+    }
+  },
   "section_name": "Stüdyo",
   "skip_to_main": "Ana içeriğe geç",
   "topbar": {
@@ -27,6 +54,7 @@
     "media": "Medya",
     "quizzes": "Quizler",
     "competitions": "Yarışmalar",
+    "help": "Yardım",
     "account_settings": "Hesap ayarları",
     "collapse": "Menüyü küçült",
     "expand": "Menüyü büyüt"
@@ -736,6 +764,26 @@
       "done": "“{{title}}” artık {{name}} temasını kullanıyor.",
       "created": "“{{name}}” Temalarım’a eklendi."
     }
+  },
+  "demo": {
+    "title": "Canlı demo",
+    "intro": "Tek başınıza baştan sona bir oyun yönetin. Solda sizin kumandanız, sağda salondaki yarışma ekranı durur; dört sahte grup kendiliğinden cevap verir.",
+    "trace": "Demo oyununuz listelerde görünmez, çıkınca silinir.",
+    "start": "Demoyu başlat",
+    "starting": "Açılıyor…",
+    "end": "Demoyu bitir",
+    "closed": "Demo kapandı. Yeniden başlatabilirsiniz.",
+    "host": "Kumanda (sizde)",
+    "display": "Yarışma ekranı (salonda)",
+    "phones": "Grupların telefonları",
+    "joining": "Gruplar katılıyor…",
+    "waiting": "Bekliyor",
+    "thinking": "Düşünüyor…",
+    "answered": "Cevabı: {{label}}",
+    "correct": "Doğru",
+    "wrong": "Yanlış",
+    "missed": "Cevap vermedi",
+    "teams": ["Martılar", "Kaplanlar", "Yıldızlar", "Rüzgâr"]
   },
   "home": {
     "title": "Anasayfa",

@@ -1,0 +1,15 @@
+{
+  "poster": "settings",
+  "scenes": [
+    {
+      "shot": "settings",
+      "tr": "Quizin ayarlarında başlığı ve içerik dillerini değiştirirsiniz.",
+      "en": "In the quiz settings, you change the title and the content languages."
+    },
+    {
+      "shot": "settings-more",
+      "tr": "Cevapları kimin gireceğini, şıkların ne zaman geleceğini ve büyük finali de buradan seçersiniz.",
+      "en": "You also choose who enters the answers, when the options appear, and whether there is a grand final."
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "poster": "types",
+  "scenes": [
+    {
+      "shot": "types-button",
+      "tr": "Sorla'da dört soru tipi var. Soruda \"Daha fazla\" düğmesine basıp tipi seçin.",
+      "en": "Sorla has four question types. In a question, press \"More\" and pick one."
+    },
+    {
+      "shot": "types",
+      "tr": "Çoktan seçmeli, doğru yanlış, değer tahmini ve oylama. Değer tahmininde en yakın sayı puan alır; oylama ise puan vermez.",
+      "en": "Multiple choice, true or false, numeric estimate, and a vote. In an estimate, the closest number scores; a vote gives no points."
+    }
+  ]
+}

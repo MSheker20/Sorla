@@ -1,4 +1,4 @@
-import { useState, type JSX } from 'react'
+import { useState, type JSX, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
@@ -7,15 +7,18 @@ import { CURRENT, LAST_SEEN_KEY, releaseName, shouldShowWhatsNew } from '@/lib/c
 
 import { btnPrimary } from './ui'
 
-/** Güncelleme sonrası bir kez açılan "Neler yeni" penceresi; kapatınca sürüm görüldü sayılır. */
-export function WhatsNew(): JSX.Element | null {
+/** Güncelleme sonrası bir kez açılan "Neler yeni" penceresi; kapatınca sürüm görüldü sayılır. `children` (rehber) sırasını bekler. */
+export function WhatsNew({ children }: { children: ReactNode }): JSX.Element {
   const { t, i18n } = useTranslation()
   // Otomasyon tarayıcısında (Playwright) açılmaz; e2e akışlarını kapatmasın.
   const [open, setOpen] = useState(() => !navigator.webdriver && shouldShowWhatsNew(localStorage.getItem(LAST_SEEN_KEY)))
-  if (!open) return null
+  if (!open) return <>{children}</>
   const lang = i18n.resolvedLanguage === 'tr' ? 'tr' : 'en'
-  const close = (): void => {
+  const markSeen = (): void => {
     localStorage.setItem(LAST_SEEN_KEY, CURRENT.version)
+  }
+  const close = (): void => {
+    markSeen()
     setOpen(false)
   }
   return (
@@ -26,7 +29,8 @@ export function WhatsNew(): JSX.Element | null {
         ))}
       </ul>
       <div className="flex flex-wrap items-center justify-end gap-4">
-        <Link to="/changelog" onClick={close} className="font-bold underline underline-offset-2">
+        {/* Pencere kapatılmaz: stüdyodan çıkılırken arkadan rehber açılıp kapanmasın. */}
+        <Link to="/changelog" onClick={markSeen} className="font-bold underline underline-offset-2">
           {t('release.see_all')}
         </Link>
         <button type="button" className={btnPrimary} onClick={close}>

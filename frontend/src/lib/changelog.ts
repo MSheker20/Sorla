@@ -17,6 +17,23 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.16',
+    codename: 'Cetvel',
+    date: '2026-12-25',
+    items: {
+      tr: [
+        'Canlı demo: hazır bir oyunu tek başınıza baştan sona yönetin. Kumanda ve yarışma ekranı yan yana durur, dört sahte grup kendiliğinden cevap verir. Demo listelerinize girmez, çıkınca silinir. Anasayfadaki “Canlı demo” ile açılır.',
+        'Stüdyoya girince bir kez kısa bir rehber açılır; hesap menüsündeki “Kısa rehber” ile yeniden açabilirsiniz.',
+        'Yeni yardım sayfası bütün özellikleri anlatır; her konunun resmi ve kısa, seslendirmeli videosu vardır. Stüdyodan ve ana sayfadan açılır, giriş gerekmez.',
+      ],
+      en: [
+        'Live demo: run a ready-made game from start to finish on your own. Your controls and the big screen sit side by side, and four pretend teams answer by themselves. The demo stays out of your lists and is deleted when you leave. Open it with “Live demo” on the studio home page.',
+        'A short guide opens once when you enter the studio; reopen it any time with “Quick guide” in the account menu.',
+        'The new help page covers every feature, with a picture and a short narrated video for each topic. Open it from the studio or the front page, no sign-in needed.',
+      ],
+    },
+  },
+  {
     version: '2026.12.15',
     codename: 'Cetvel',
     date: '2026-12-25',

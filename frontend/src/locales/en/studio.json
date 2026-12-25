@@ -14,6 +14,33 @@
     "bold_letter": "B",
     "italic_letter": "I"
   },
+  "guide": {
+    "title": "Quick guide",
+    "progress": "{{n}} / {{total}}",
+    "skip": "Skip",
+    "back": "Back",
+    "next": "Next",
+    "finish": "Finish",
+    "open_demo": "Open the demo",
+    "steps": {
+      "create": {
+        "title": "Create a quiz",
+        "text": "Start with “New quiz”, then add your questions. All your quizzes are kept under “Quizzes”."
+      },
+      "play": {
+        "title": "Start a game",
+        "text": "Every quiz card has a “Play” button; the card appears once you create your first quiz. Press “Play”, then “Start” in the window that opens."
+      },
+      "host": {
+        "title": "Run the game from the host screen",
+        "text": "Pressing “Start” opens the host screen, your remote control. “Open display” there puts the game on the projector. On a computer, “Connect phone” turns your phone into a second remote."
+      },
+      "demo": {
+        "title": "Now try the live demo",
+        "text": "Run a ready-made game from start to finish on your own; four pretend teams answer by themselves. You can also open it later with “Live demo” on the home page."
+      }
+    }
+  },
   "section_name": "Studio",
   "skip_to_main": "Skip to main content",
   "topbar": {
@@ -27,6 +54,7 @@
     "media": "Media",
     "quizzes": "Quizzes",
     "competitions": "Competitions",
+    "help": "Help",
     "account_settings": "Account settings",
     "collapse": "Collapse menu",
     "expand": "Expand menu"
@@ -736,6 +764,26 @@
       "done": "“{{title}}” now uses the {{name}} theme.",
       "created": "“{{name}}” was added to My themes."
     }
+  },
+  "demo": {
+    "title": "Live demo",
+    "intro": "Run a whole game on your own. Your controls are on the left, the big screen in the hall is on the right, and four pretend teams answer by themselves.",
+    "trace": "The demo game never shows up in your lists and is deleted when you leave.",
+    "start": "Start the demo",
+    "starting": "Opening…",
+    "end": "End the demo",
+    "closed": "The demo was closed. You can start it again.",
+    "host": "Your controls",
+    "display": "The big screen",
+    "phones": "The teams' phones",
+    "joining": "Teams are joining…",
+    "waiting": "Waiting",
+    "thinking": "Thinking…",
+    "answered": "Answered: {{label}}",
+    "correct": "Correct",
+    "wrong": "Wrong",
+    "missed": "No answer",
+    "teams": ["Seagulls", "Tigers", "Stars", "Breeze"]
   },
   "home": {
     "title": "Home",

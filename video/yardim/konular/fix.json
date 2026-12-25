@@ -1,0 +1,15 @@
+{
+  "poster": "fix",
+  "scenes": [
+    {
+      "shot": "fix-button",
+      "tr": "Bir şey ters giderse \"Düzelt ve ayarlar\" düğmesine basın.",
+      "en": "If something goes wrong, press \"Fix and settings\"."
+    },
+    {
+      "shot": "fix",
+      "tr": "Cevap anahtarı yanlışsa doğru şıkka dokunun; puanlar yeniden hesaplanır. Soruyu iptal edebilir ya da puanı elle değiştirebilirsiniz.",
+      "en": "If the answer key is wrong, tap the correct option and the scores are recalculated. You can also void the question or change points by hand."
+    }
+  ]
+}

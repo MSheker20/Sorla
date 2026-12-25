@@ -1,0 +1,15 @@
+{
+  "poster": "teams",
+  "scenes": [
+    {
+      "shot": "teams",
+      "tr": "Hazır grupları yarışmaya bir kez girersiniz. Renk, şekil ve kod kendiliğinden verilir.",
+      "en": "You enter the fixed teams once in the competition. Color, shape and code are assigned automatically."
+    },
+    {
+      "shot": "teams-cards",
+      "tr": "Kartları yazdırıp dağıtın. Grup kartındaki kodu okutunca kendi adıyla oyuna girer.",
+      "en": "Print the cards and hand them out. When a team scans the code on its card, it joins under its own name."
+    }
+  ]
+}

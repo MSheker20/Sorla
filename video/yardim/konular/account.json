@@ -1,0 +1,15 @@
+{
+  "poster": "account",
+  "scenes": [
+    {
+      "shot": "account-menu",
+      "tr": "Hesap menüsünden görünümü açık ya da koyu yapar, klavye kısayollarını görürsünüz.",
+      "en": "In the account menu you switch between light and dark, and see the keyboard shortcuts."
+    },
+    {
+      "shot": "account",
+      "tr": "Şifrenizi hesap ayarlarından değiştirirsiniz. Başka cihazlarda açık kalan oturumları da oradan kapatırsınız.",
+      "en": "Change your password in the account settings. You can also close sessions left open on other devices there."
+    }
+  ]
+}

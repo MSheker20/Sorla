@@ -1,0 +1,172 @@
+{
+  "en/account": {
+    "text": "d2f3036c14f2c7a2",
+    "audio": "15fe838275e872a6",
+    "input": "05d98c4b12e44c9f"
+  },
+  "en/competition": {
+    "text": "4f1607d5d72a7ebd",
+    "audio": "9882777509e3e3c4",
+    "input": "3d9301132f3ed606"
+  },
+  "en/final": {
+    "text": "9bdfdf53af1c7aaf",
+    "audio": "66f81b999ab2fed8",
+    "input": "882217869246965e"
+  },
+  "en/fix": {
+    "text": "63535932232d9146",
+    "audio": "ff907591506ad60b",
+    "input": "7d2641181111739a"
+  },
+  "en/host": {
+    "text": "14c4fa753b35b749",
+    "audio": "054d742d0080da93",
+    "input": "d4d750de9921b724"
+  },
+  "en/import": {
+    "text": "0257650a79bd1b57",
+    "audio": "496cf6f024f583c8",
+    "input": "7ccd123de5ce070f"
+  },
+  "en/join": {
+    "text": "63e621c7633179d4",
+    "audio": "681c517cebe80045",
+    "input": "84b58032a3d11f42"
+  },
+  "en/media": {
+    "text": "25cbf9f5fbdea7e4",
+    "audio": "761914b1d8155eaf",
+    "input": "0c1e8a99415401ea"
+  },
+  "en/phone": {
+    "text": "5a308a847bdfca0d",
+    "audio": "187bb95be4884e8d",
+    "input": "6fa0ac74af981948"
+  },
+  "en/quiz": {
+    "text": "523fc1f6bde02ba5",
+    "audio": "64c54d6416d80fa9",
+    "input": "4c2dc6c628469add"
+  },
+  "en/results": {
+    "text": "1802b638cc99a3c4",
+    "audio": "d523636a6dbb22a5",
+    "input": "1183280eaf9eed31"
+  },
+  "en/settings": {
+    "text": "8e8191c92090d72d",
+    "audio": "03c6baed73614d04",
+    "input": "d498fd0a0025c192"
+  },
+  "en/slides": {
+    "text": "33118dec0b32daef",
+    "audio": "de0f94b7847f83d6",
+    "input": "01bde529437909ae"
+  },
+  "en/start": {
+    "text": "14a0d73c722a9904",
+    "audio": "cec0ba1a82e63994",
+    "input": "f96d1097dfc7ca11"
+  },
+  "en/teams": {
+    "text": "60be21ffb3b21ced",
+    "audio": "3b5bcb2b7e1cabe4",
+    "input": "4f0d65b8517f0376"
+  },
+  "en/themes": {
+    "text": "50d86c8d1e5710d2",
+    "audio": "c0c3a142bd4ede65",
+    "input": "7384cc8353de3b02"
+  },
+  "en/types": {
+    "text": "3994ef45c8ab7533",
+    "audio": "3e7278b0474c7a46",
+    "input": "f8725deeb755c62a"
+  },
+  "tr/account": {
+    "text": "735eb2e6b4e9ac0e",
+    "audio": "047bde77190da6a7",
+    "input": "9990dcc21483a1a4"
+  },
+  "tr/competition": {
+    "text": "2375071e9cf0bde2",
+    "audio": "a809d4a91189ca4b",
+    "input": "41df4d81e85710e9"
+  },
+  "tr/final": {
+    "text": "b1484d05f3833d84",
+    "audio": "1d5cab3763d3a56e",
+    "input": "af35592df1ef8582"
+  },
+  "tr/fix": {
+    "text": "fbbe31697b95fa3a",
+    "audio": "a88ab4b9acf49e68",
+    "input": "9a3cc28a7c1e668d"
+  },
+  "tr/host": {
+    "text": "939cfa249058354a",
+    "audio": "45ef038e1d397b13",
+    "input": "5963b0916c1f8298"
+  },
+  "tr/import": {
+    "text": "2994e99178390dfc",
+    "audio": "bcbb074c8d67badd",
+    "input": "de17873a1df2bbd3"
+  },
+  "tr/join": {
+    "text": "cb28cde07b8286d1",
+    "audio": "dec17ca53ad11175",
+    "input": "3c25607eefb0d52e"
+  },
+  "tr/media": {
+    "text": "59eeb6ecd801de95",
+    "audio": "afbee0130ba9457e",
+    "input": "87f145c1fed1f92c"
+  },
+  "tr/phone": {
+    "text": "e15df87ac5bfca42",
+    "audio": "b5a7c5aa639b15f5",
+    "input": "e6ffbb32720e3c92"
+  },
+  "tr/quiz": {
+    "text": "db848bc0a5402b30",
+    "audio": "d91bb7167f629dba",
+    "input": "50f936dfe5c73bc7"
+  },
+  "tr/results": {
+    "text": "87e850d5bb964f17",
+    "audio": "0bb90527c8c01399",
+    "input": "547e1652a99219fe"
+  },
+  "tr/settings": {
+    "text": "b4639e61ec2f52a9",
+    "audio": "77b76b19d58cc170",
+    "input": "a780da68b0d96899"
+  },
+  "tr/slides": {
+    "text": "eae6f50b3f53f71a",
+    "audio": "74cbc8632bfb4d88",
+    "input": "f95483430cf74b65"
+  },
+  "tr/start": {
+    "text": "8bbac0425aa68e9d",
+    "audio": "146c4954628f143d",
+    "input": "5cc9582d8d8978a9"
+  },
+  "tr/teams": {
+    "text": "1524a39b15c191ef",
+    "audio": "498fd43d3e526055",
+    "input": "bb2c72a157d941d0"
+  },
+  "tr/themes": {
+    "text": "5e1a1865d7cca253",
+    "audio": "41cd7bf9344a9829",
+    "input": "ebf52760ee7bc15b"
+  },
+  "tr/types": {
+    "text": "c8b905f85dae5e87",
+    "audio": "d47b29598bbd8048",
+    "input": "fb30d324a9c6feac"
+  }
+}

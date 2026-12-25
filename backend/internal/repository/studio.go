@@ -32,7 +32,7 @@ const quizListSelect = `quizzes.*,
 // herhangi bir dildeki değerinde büyük/küçük harf duyarsız arar. afterTime/afterID verilirse o
 // (updated_at, id) çiftinden sonraki satırlar gelir (imleç).
 func (r *Repo) ListQuizzes(owner uuid.UUID, search string, afterTime *time.Time, afterID *uuid.UUID, limit int) ([]QuizListRow, error) {
-	q := r.db.Model(&models.Quiz{}).Select(quizListSelect).Where("quizzes.owner_id = ?", owner)
+	q := r.db.Model(&models.Quiz{}).Select(quizListSelect).Where("quizzes.owner_id = ? AND NOT quizzes.is_demo", owner)
 	if search != "" {
 		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(search) + "%"
 		q = q.Where("EXISTS (SELECT 1 FROM jsonb_each_text(quizzes.title) t WHERE t.value ILIKE ?)", like)
@@ -43,6 +43,22 @@ func (r *Repo) ListQuizzes(owner uuid.UUID, search string, afterTime *time.Time,
 	var out []QuizListRow
 	if err := q.Order("quizzes.updated_at DESC, quizzes.id DESC").Limit(limit).Scan(&out).Error; err != nil {
 		return nil, fmt.Errorf("list quizzes: %w", err)
+	}
+	return out, nil
+}
+
+// ListDemoQuizzes canlı demo quiz'lerini döner; owner ve before (oluşturma anı) verilirse süzer.
+func (r *Repo) ListDemoQuizzes(owner *uuid.UUID, before *time.Time) ([]models.Quiz, error) {
+	q := r.db.Where("is_demo")
+	if owner != nil {
+		q = q.Where("owner_id = ?", *owner)
+	}
+	if before != nil {
+		q = q.Where("created_at < ?", *before)
+	}
+	var out []models.Quiz
+	if err := q.Find(&out).Error; err != nil {
+		return nil, fmt.Errorf("list demo quizzes: %w", err)
 	}
 	return out, nil
 }
@@ -75,7 +91,7 @@ COALESCE((SELECT sq.ordinal FROM game_sessions gs JOIN session_questions sq ON s
 (SELECT count(*) FROM stage_teams st JOIN game_stages s ON s.id = st.stage_id
   WHERE s.game_id = games.id AND st.status <> ?) AS team_count`, models.StageTeamWithdrawn).
 		Joins("JOIN quizzes ON quizzes.id = games.quiz_id").
-		Where("quizzes.owner_id = ? AND games.status = ?", owner, models.GameOpen).
+		Where("quizzes.owner_id = ? AND NOT quizzes.is_demo AND games.status = ?", owner, models.GameOpen).
 		Order("games.started_at DESC, games.id DESC").Limit(1).Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("latest open game: %w", err)
@@ -102,7 +118,7 @@ func (r *Repo) ListGameRows(source models.Game) ([]GameListRow, error) {
 
 // ListAccountGameRows hesabın quiz ve yarışma oyunlarından verilen durumdakileri aynı biçimde döner.
 func (r *Repo) ListAccountGameRows(owner uuid.UUID, status string, limit int) ([]GameListRow, error) {
-	return gameRows(r.db.Where(`games.status = ? AND (games.quiz_id IN (SELECT id FROM quizzes WHERE owner_id = ?)
+	return gameRows(r.db.Where(`games.status = ? AND (games.quiz_id IN (SELECT id FROM quizzes WHERE owner_id = ? AND NOT is_demo)
   OR games.competition_id IN (SELECT id FROM competitions WHERE owner_id = ?))`, status, owner, owner), limit)
 }
 

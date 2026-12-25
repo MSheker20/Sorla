@@ -39,10 +39,12 @@ describe('quiz kütüphanesi', () => {
     expect(within(card).getByRole('button', { name: 'Devam: Tarih' })).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Quiz ara'), 'fen')
+    // Yavaş makinede önce "f" aranabilir ve yüklenirken liste boşalır; bu yüzden asıl istek de beklenir.
     await waitFor(() => {
+      expect(calls.some((c) => (c.query as { q?: string } | undefined)?.q === 'fen')).toBe(true)
+      expect(screen.getByRole('link', { name: 'Fen 7' })).toBeInTheDocument()
       expect(screen.queryByRole('link', { name: 'Tarih' })).not.toBeInTheDocument()
     })
-    expect(calls.some((c) => (c.query as { q?: string } | undefined)?.q === 'fen')).toBe(true)
   })
 
   it('açık oyun şeridi oyuna döndürür; eksik soru sayısı ve ⋯ menüsü kartta görünür', async () => {

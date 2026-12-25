@@ -1,0 +1,15 @@
+{
+  "poster": "quiz",
+  "scenes": [
+    {
+      "shot": "quiz-list",
+      "tr": "Sorla'yı birlikte kullanalım. Stüdyoda \"Yeni quiz\" düğmesine basın ve başlığı yazın.",
+      "en": "Let's run a quiz with Sorla. In the studio, press \"New quiz\" and give it a title."
+    },
+    {
+      "shot": "quiz",
+      "tr": "Soruları ve şıkları ekleyin, doğru cevabı işaretleyin. Değişiklikler kendiliğinden kaydedilir.",
+      "en": "Add your questions and options, and mark the correct answer. Changes are saved automatically."
+    }
+  ]
+}

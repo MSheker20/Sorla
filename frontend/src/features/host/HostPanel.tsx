@@ -11,6 +11,7 @@ import { LiveAnnouncer } from '@/components/LiveAnnouncer'
 import { ShortcutHelp } from '@/components/ShortcutHelp'
 import { Wordmark } from '@/components/Wordmark'
 import { useHostState } from '@/hooks/useLiveState'
+import { isEmbedded } from '@/lib/embedded'
 import { errorText } from '@/lib/errorText'
 
 import { useHostAnnouncement } from './announce'
@@ -46,7 +47,9 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
   const session = state?.session ?? null
   const status = session?.status
   const live_ = hasLiveSession(state)
-  const hasAdmin = getToken('admin') !== null
+  // Demoda yarışma ekranı zaten yandadır; stüdyoya dönüş, çıkış ve cihaz bağlama çerçevede çalışmaz.
+  const embedded = isEmbedded()
+  const hasAdmin = getToken('admin') !== null && !embedded
   const others = state?.host_devices.filter((d) => !d.is_self) ?? []
   const shortcuts = useCurrentShortcuts(state)
 
@@ -77,15 +80,15 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
         e.preventDefault()
         void navigate('/studio')
       } else if (e.altKey) return
-      else if (key === 'w') setDialog('display')
-      else if (key === 'q') setDialog('pair')
+      else if (key === 'w' && !embedded) setDialog('display')
+      else if (key === 'q' && !embedded) setDialog('pair')
       else if (key === 'm' && live_) setPanelOpen((v) => !v)
     }
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
     }
-  }, [hasAdmin, live_, navigate])
+  }, [embedded, hasAdmin, live_, navigate])
 
   // Çakışma notu 3 sn görünür (DESIGN §5.2); hata notu elle kapatılır.
   const notice = runner.notice
@@ -157,7 +160,7 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
     </div>
   )
 
-  const links = (
+  const links = !embedded && (
     <section aria-label={t('links.label')} className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
       {state !== undefined && (
         <button
@@ -276,7 +279,7 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
         <span role="status" className={live.connected ? 'sr-only' : 'text-sm font-bold text-warn'} data-connected={live.connected}>
           {live.connected ? t('connection.online') : t('connection.reconnecting')}
         </span>
-        {state !== undefined && (
+        {state !== undefined && !embedded && (
           <button
             type="button"
             data-testid="display-chip"
@@ -293,17 +296,19 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
             </kbd>
           </button>
         )}
-        <button
-          type="button"
-          className={`${btnSecondary} whitespace-nowrap max-lg:hidden`}
-          aria-haspopup="dialog"
-          aria-keyshortcuts="Q"
-          onClick={() => {
-            setDialog('pair')
-          }}
-        >
-          {t('pair.open')}
-        </button>
+        {!embedded && (
+          <button
+            type="button"
+            className={`${btnSecondary} whitespace-nowrap max-lg:hidden`}
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Q"
+            onClick={() => {
+              setDialog('pair')
+            }}
+          >
+            {t('pair.open')}
+          </button>
+        )}
         {live_ && (
           <button
             type="button"

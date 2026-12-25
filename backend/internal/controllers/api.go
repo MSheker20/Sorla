@@ -132,7 +132,7 @@ func Register(api *gin.RouterGroup, d Deps) []RouteInfo {
 // yanıtlar (sistem uçları etkilenmez).
 func RegisterUnavailable(api *gin.RouterGroup) {
 	h := func(c *gin.Context) { RespondError(c, http.StatusServiceUnavailable, "db_unavailable") }
-	for _, p := range []string{"/host", "/play", "/display", "/auth", "/me", "/admin", "/competitions", "/quizzes", "/competition-teams", "/games", "/sessions", "/questions", "/slides", "/scoring-rules", "/media", "/themes"} {
+	for _, p := range []string{"/host", "/play", "/display", "/auth", "/me", "/admin", "/competitions", "/quizzes", "/competition-teams", "/demo", "/games", "/sessions", "/questions", "/slides", "/scoring-rules", "/media", "/themes"} {
 		api.Any(p+"/*path", h)
 	}
 }

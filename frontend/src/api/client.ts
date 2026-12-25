@@ -49,6 +49,10 @@ export interface RequestOptions {
   query?: Record<string, string | number | undefined>
   /** Hangi rolün tokenı gönderilir; yoksa kimliksiz istek. */
   auth?: AnyRole
+  /** Oturum deposunda olmayan belirteç (demonun sahte grupları); `auth` ile birlikte verilmez. */
+  token?: string
+  /** Sayfa kapanırken de gönderilir. */
+  keepalive?: boolean
   signal?: AbortSignal
 }
 
@@ -129,7 +133,9 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
       tokenSent = true
     }
   }
+  if (opts.token !== undefined) headers.Authorization = `Bearer ${opts.token}`
   const init: RequestInit = { method: opts.method ?? 'GET', headers, cache: 'no-store' }
+  if (opts.keepalive === true) init.keepalive = true
   if (opts.body !== undefined) {
     headers['Content-Type'] = 'application/json'
     init.body = JSON.stringify(opts.body)

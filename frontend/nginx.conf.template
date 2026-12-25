@@ -219,9 +219,9 @@ server {
         try_files $uri =404;
     }
 
-    # Tema tanıtımının sahnesi: stüdyo bu sayfayı kendi içinde çerçeveler. Yalnız BU yol çerçevelenebilir ve yalnız
-    # kendi kökenimizden; örnek veri çizer, oturum ya da form yoktur. Son öğe =404: iç yönlendirme olursa başlıklar `/` bloğundan gelir.
-    location = /theme-scene {
+    # Stüdyonun kendi içinde çerçevelediği sayfalar: tema tanıtımının sahnesi ve canlı demonun kumandası ile yarışma ekranı.
+    # Yalnız BU yollar çerçevelenebilir ve yalnız kendi kökenimizden (PC §9.8). Son öğe =404: iç yönlendirme olursa başlıklar `/` bloğundan gelir.
+    location ~ ^/(theme-scene|display|host/[0-9a-f-]+)$ {
         try_files /index.html =404;
         add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-src 'self' https://www.youtube-nocookie.com; frame-ancestors 'self'; form-action 'self'" always;
         add_header X-Content-Type-Options nosniff always;

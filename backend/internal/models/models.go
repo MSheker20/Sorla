@@ -201,8 +201,10 @@ type Quiz struct {
 	GrandFinal   bool       `gorm:"not null"`
 	ThemeID      *uuid.UUID `gorm:"type:uuid"`
 	CoverAssetID *uuid.UUID `gorm:"type:uuid"`
-	CreatedAt    time.Time  `gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedAt    time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	// IsDemo canlı demonun geçici quiz'idir: listelerde görünmez, oyunuyla birlikte silinir (PC §3.3).
+	IsDemo    bool      `gorm:"not null;default:false"`
+	CreatedAt time.Time `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt time.Time `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 type Competition struct {

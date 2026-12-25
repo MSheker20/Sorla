@@ -1,0 +1,15 @@
+{
+  "poster": "competition",
+  "scenes": [
+    {
+      "shot": "competition",
+      "tr": "Elemeli bir turnuva için yarışma kurun: quizleri etaplara dizin, her etaptan kaç grubun geçeceğini seçin.",
+      "en": "For a knockout tournament, set up a competition: line up your quizzes as stages and choose how many teams advance from each one."
+    },
+    {
+      "shot": "teams-cards",
+      "tr": "Gruplar kartlarındaki kodla katılır. Ayrıntılar bu sayfada. İyi yarışmalar!",
+      "en": "Teams join with the code on their card. You'll find the details on this page. Have a great game!"
+    }
+  ]
+}
