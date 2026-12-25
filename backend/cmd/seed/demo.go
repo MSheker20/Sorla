@@ -143,6 +143,7 @@ func findOrCreateDemoQuiz(tx *gorm.DB) (models.Quiz, bool, error) {
 		DefaultLocale:  models.LocaleTR,
 		AnswerMode:     models.ModePlayers,
 		PlayersEnabled: true, // GORM sıfır değeri (false) yazmasın diye açıkça verilir
+		GrandFinal:     true,
 	}
 	if err := tx.Create(&quiz).Error; err != nil {
 		return models.Quiz{}, false, fmt.Errorf("demo quiz oluşturma: %w", err)
