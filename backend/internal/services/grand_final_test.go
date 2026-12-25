@@ -139,6 +139,7 @@ func TestGrandFinalToggle(t *testing.T) {
 	v := e.public(AudienceDisplay, 0)
 	require.False(t, v.ScoresClosed)
 	require.Equal(t, 20, v.Standings[0].Total)
+	require.True(t, e.hostView().GrandFinalLocked)
 	_, err = e.act(ActionSetGrandFinal, setEnabled(true))
 	require.ErrorIs(t, err, ErrInvalidTransition)
 
@@ -155,6 +156,46 @@ func TestGrandFinalToggle(t *testing.T) {
 	require.False(t, e.public(AudienceDisplay, 0).ScoresClosed)
 	_, err = e.act(ActionSetGrandFinal, setEnabled(true))
 	require.ErrorIs(t, err, ErrInvalidTransition)
+}
+
+// TestReopenAfterClosing: puanlar son sorularda kapandıysa etaba dönmek onları açmaz (kalan soru olsa da).
+func TestReopenAfterClosing(t *testing.T) {
+	e := gfEnv(t, envOpts{questions: 10})
+	e.open(0)
+	for range 8 {
+		gfPlay(t, e, 0)
+	}
+	require.True(t, e.public(AudienceDisplay, 0).ScoresClosed)
+	e.must(ActionEndStage)
+	e.must(ActionReopenStage)
+	for _, aud := range []Audience{AudienceDisplay, AudiencePlay} {
+		require.True(t, e.public(aud, 0).ScoresClosed)
+	}
+	gfPlay(t, e, 0)
+	require.True(t, e.public(AudienceDisplay, 0).ScoresClosed)
+}
+
+// TestFirstPlaceTieWithVotes: puanlı sorusu da olan oyunda birincilik eşitliği sorulur; yalnız oylamada sorulmaz.
+func TestFirstPlaceTieWithVotes(t *testing.T) {
+	for _, mixed := range []bool{true, false} {
+		e := versusEnv(t, 2, envOpts{questions: 2})
+		require.NoError(t, e.db.Model(&models.Game{}).Where("id = ?", e.game.ID).Update("grand_final", true).Error)
+		e.must(ActionShowQuestion)
+		e.playMatch(0)
+		if mixed {
+			gfPlay(t, e, 0, 1)
+		}
+		res := e.must(ActionEndStage)
+		require.Equal(t, mixed, res.Results.Tie != nil)
+		require.Equal(t, mixed, e.public(AudienceDisplay, 0).ScoresClosed)
+		e.must(ActionFinalize)
+		v := e.public(AudienceDisplay, 0)
+		require.Equal(t, mixed, v.FinalView == models.FinalCurtain)
+		require.Equal(t, !mixed, v.Champion != nil)
+		if !mixed {
+			require.False(t, e.public(AudiencePlay, 0).Won, "yalnız oylamada kazanan grup yoktur")
+		}
+	}
 }
 
 // TestCeremonySteps: adımlar yalnız ileri gider; olmayan sıra atlanır, aynı sıradakiler birlikte ve
@@ -187,12 +228,17 @@ func TestCeremonySteps(t *testing.T) {
 				require.ErrorIs(t, err, ErrValidation, v)
 			}
 			require.Nil(t, e.public(AudiencePlay, 0).OwnSummary)
+			require.False(t, e.public(AudiencePlay, 0).Won)
 			steps, open := e.ceremony()
 			require.Equal(t, tc.steps, steps)
 			require.Equal(t, tc.open, open)
 			_, err := e.act(ActionSetFinalView, view("first"))
 			require.ErrorIs(t, err, ErrValidation, "podyumdan törene dönülmez")
 			require.NotNil(t, e.public(AudiencePlay, 0).OwnSummary)
+			for i := range e.teams {
+				own := e.public(AudiencePlay, i)
+				require.Equal(t, *own.OwnSummary.Rank == 1, own.Won)
+			}
 		})
 	}
 

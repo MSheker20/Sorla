@@ -3893,6 +3893,9 @@
     "remove": [
      "summary.hardest.correct",
      "summary.hardest.ordinal"
+    ],
+    "add": [
+     "won"
     ]
    },
    "podium": {
@@ -3900,6 +3903,9 @@
     "remove": [
      "summary.hardest.correct",
      "summary.hardest.ordinal"
+    ],
+    "add": [
+     "won"
     ]
    }
   },

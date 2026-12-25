@@ -162,6 +162,7 @@ type PublicView struct {
 	FinalView  string         `json:"final_view,omitempty"`
 	Finding    *PublicFinding `json:"finding,omitempty"`
 	Race       *PublicRace    `json:"race,omitempty"` // yalnız display'de ve yarış adımında
+	Won        bool           `json:"won,omitempty"`  // yalnız play'de: büyük finalli oyunun birincisi
 	OwnSummary *OwnSummary    `json:"own_summary,omitempty"`
 	// Tie eşit küme (PC §5.1): eşitlik sorusunda ve eşitlik bekleyen stage_results'ta dolu.
 	Tie *PublicTie `json:"tie,omitempty"`
@@ -351,7 +352,7 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		}
 	}
 	if s.Status == models.StatusFinished && v.Stage.IsLast {
-		if err := g.fillFinal(r, s, res.Ranking, v, req, comp.DefaultLocale); err != nil {
+		if err := g.fillFinal(r, s, res.Ranking, v, req, comp); err != nil {
 			return nil, err
 		}
 	}
@@ -584,10 +585,12 @@ type HostView struct {
 	Summary *GameSummary
 	// Champion yalnız oylamadan oluşan oyun bitince.
 	Champion *repository.Champion
-	// GrandFinal oyunun ayarı; ScoresClosed puanlar şu an salona kapalı mı; NextFinalView törenin sıradaki adımı.
-	GrandFinal    bool
-	ScoresClosed  bool
-	NextFinalView string
+	// GrandFinal oyunun ayarı; GrandFinalLocked kapandıktan sonra kapatıldı, yeniden açılamaz; ScoresClosed
+	// puanlar şu an salona kapalı mı; NextFinalView törenin sıradaki adımı.
+	GrandFinal       bool
+	GrandFinalLocked bool
+	ScoresClosed     bool
+	NextFinalView    string
 }
 
 // TiebreakInfo eşitlik havuzunun durumu.

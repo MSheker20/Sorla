@@ -57,13 +57,15 @@ type HostSession struct {
 	Zoom             string    `json:"zoom"`
 	FinalView        string    `json:"final_view"`
 	// GrandFinal ayarı; ScoresClosed puanlar salona kapalı; NextFinalView törende sıradaki adım (tören dışında yok).
-	GrandFinal     bool            `json:"grand_final"`
-	ScoresClosed   bool            `json:"scores_closed"`
-	NextFinalView  string          `json:"next_final_view,omitempty"`
-	DeadlineAt     *time.Time      `json:"deadline_at"`
-	RemainingMS    *int            `json:"remaining_ms"`
-	HostConnected  bool            `json:"host_connected"`
-	LastTransition *HostTransition `json:"last_transition"`
+	GrandFinal bool `json:"grand_final"`
+	// GrandFinalLocked puanlar kapandıktan sonra kapatıldı; yeniden açılamaz.
+	GrandFinalLocked bool            `json:"grand_final_locked,omitempty"`
+	ScoresClosed     bool            `json:"scores_closed"`
+	NextFinalView    string          `json:"next_final_view,omitempty"`
+	DeadlineAt       *time.Time      `json:"deadline_at"`
+	RemainingMS      *int            `json:"remaining_ms"`
+	HostConnected    bool            `json:"host_connected"`
+	LastTransition   *HostTransition `json:"last_transition"`
 }
 
 // HostOption host şıkkı: ham çok dilli metin ve doğruluk; ses adresi YOK (K4).
@@ -244,7 +246,7 @@ func NewHostState(in HostInput) *HostState {
 	s := v.Session
 	hs := &HostSession{ID: s.ID, StageID: s.StageID, Status: s.Status, Version: s.Version, Rev: s.Rev,
 		ContentLocale: s.ContentLocale, DefaultLocale: in.Dir.DefaultLocale, ContentLocales: contentLocales(in.Dir.ContentLocales),
-		PlayersEnabled: s.PlayersEnabled, OptionsWithTimer: s.OptionsWithTimer, Zoom: s.Zoom, FinalView: s.FinalView, GrandFinal: v.GrandFinal,
+		PlayersEnabled: s.PlayersEnabled, OptionsWithTimer: s.OptionsWithTimer, Zoom: s.Zoom, FinalView: s.FinalView, GrandFinal: v.GrandFinal, GrandFinalLocked: v.GrandFinalLocked,
 		ScoresClosed: v.ScoresClosed, NextFinalView: v.NextFinalView, DeadlineAt: s.DeadlineAt,
 		RemainingMS: v.RemainingMS, HostConnected: in.HostConnected}
 	if lt := v.LastTransition; lt != nil {

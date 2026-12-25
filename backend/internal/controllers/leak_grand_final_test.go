@@ -183,7 +183,7 @@ func TestLeakGrandFinal(t *testing.T) {
 		}
 		for i, tok := range cl.players {
 			body := c.body("play", tok)
-			assert.Empty(t, containsAny(body, []string{`"rank"`, `"total"`, `"summary"`, "fastest", "streak"}), "%s play %d", view, i+1)
+			assert.Empty(t, containsAny(body, []string{`"rank"`, `"total"`, `"summary"`, "won", "fastest", "streak"}), "%s play %d", view, i+1)
 			c.hiddenFrom(body, view+" play", (i+1)%3, (i+2)%3)
 		}
 	}
