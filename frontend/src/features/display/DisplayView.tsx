@@ -209,7 +209,7 @@ function DisplayScene({
         )}
         {view === 'slide' && state.slide !== undefined && <SlideStage slide={state.slide} />}
         {view === 'scores' && isScoreStatus(status) && (
-          <ScoresView status={status} state={state} rankBefore={baseline.ranks} stage={stage} />
+          <ScoresView status={status} state={state} receivedAt={receivedAt} rankBefore={baseline.ranks} stage={stage} />
         )}
         {(view === 'lobby' || view === 'empty') && (
           <LobbyView state={state} empty={view === 'empty'} stage={stage} />
@@ -238,18 +238,20 @@ function DisplayScene({
 function ScoresView({
   status,
   state,
+  receivedAt,
   rankBefore,
   stage,
 }: {
   status: ScoreStatus
   state: DisplayState
+  receivedAt: number
   rankBefore: ReadonlyMap<string, number>
   stage: StageInfo | null
 }): JSX.Element {
   if (status === 'stage_results' && state.champion !== undefined) return <Champion question={state.champion.question} text={state.champion.text} imageUrl={state.champion.image_url} />
   if (status === 'finished' && stage?.isLast === true) {
     const view = state.final_view
-    if (isCeremonyView(view)) return <CeremonyStage view={view} teams={state.teams} />
+    if (isCeremonyView(view)) return <CeremonyStage view={view} state={state} receivedAt={receivedAt} />
     if (view !== undefined && view !== 'podium' && state.summary !== undefined) return <FinalFinding key={view} view={view} finding={state.summary} />
     if (state.champion !== undefined) return <Champion question={state.champion.question} text={state.champion.text} imageUrl={state.champion.image_url} />
     return <Podium teams={state.teams} />

@@ -1,4 +1,4 @@
-import { render, screen, within, type RenderResult } from '@testing-library/react'
+import { act, render, screen, within, type RenderResult } from '@testing-library/react'
 import type { JSX } from 'react'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -119,5 +119,63 @@ describe('büyük final töreni', () => {
     const winner = screen.getByRole('region', { name: 'Birinciler' })
     expect(winner.querySelectorAll('.bg-group')).toHaveLength(2)
     expect(winner).not.toHaveTextContent('Grup 3')
+  })
+})
+
+describe('puan yarışı', () => {
+  /** 5 kare: 20 sn dört eşit parçaya bölünür; Grup 2, 3. karede öne geçer. */
+  const raceState = (elapsedMs: number): DisplayState => {
+    const bars = (a: number, b: number): { team_id: string; total: number }[] =>
+      [{ team_id: 't1', total: a }, { team_id: 't2', total: b }].sort((x, y) => y.total - x.total)
+    const s = ceremony('race', [], {
+      race: {
+        started_at: '2026-01-01T00:00:00.000Z',
+        teams: [team(1), team(2)],
+        frames: [[0, 0], [10, 0], [20, 10], [20, 30], [20, 40]].map(([a = 0, b = 0], i) => ({ ordinal: i, bars: bars(a, b) })),
+      },
+    })
+    s.server_now = new Date(Date.parse('2026-01-01T00:00:00.000Z') + elapsedMs).toISOString()
+    return s
+  }
+  const animations: { currentTime: number }[] = []
+  const names = (): (string | undefined)[] => within(screen.getByTestId('race')).getAllByRole('listitem').map((li) => li.dataset.flip)
+
+  beforeEach(() => {
+    animations.length = 0
+    Element.prototype.animate = vi.fn(() => {
+      const animation = { currentTime: 0, cancel: vi.fn() }
+      animations.push(animation)
+      return animation as unknown as Animation
+    })
+  })
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, 'animate')
+    vi.unstubAllGlobals()
+  })
+
+  it('sayfa yenilenince sunucu saatine göre kaldığı saniyeden sürer ve son karede bekler', () => {
+    render(ui(raceState(7_000)))
+    const race = screen.getByTestId('race')
+    expect(race).toHaveAttribute('data-frame', '2')
+    expect(race).toHaveTextContent('Soru 2')
+    expect(animations.map((a) => a.currentTime)).toEqual([2_000, 2_000])
+    expect(names()).toEqual(['t1', 't2'])
+    act(() => {
+      vi.advanceTimersByTime(3_000)
+    })
+    expect(race).toHaveAttribute('data-frame', '3')
+    expect(names()).toEqual(['t2', 't1'])
+    act(() => {
+      vi.advanceTimersByTime(60_000)
+    })
+    expect(race).toHaveAttribute('data-frame', '4')
+    expect(race).toHaveTextContent('Puanlar kapandı')
+  })
+
+  it('azaltılmış harekette yarış oynamaz, son hâli görünür', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }))
+    render(ui(raceState(0)))
+    expect(screen.getByTestId('race')).toHaveAttribute('data-frame', '4')
+    expect(animations).toHaveLength(0)
   })
 })

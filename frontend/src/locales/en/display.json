@@ -223,6 +223,7 @@
     "points_one": "{{total}} point",
     "points_other": "{{total}} points",
     "place": "Place {{place}}: {{names}}",
-    "race": "Score race"
+    "race": "Score race",
+    "race_question": "Question {{ordinal}}"
   }
 }

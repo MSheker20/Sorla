@@ -1,28 +1,37 @@
 import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { CeremonyView, DisplayTeam } from '@/api/types'
+import type { CeremonyView, DisplayState } from '@/api/types'
 import { teamColorProps } from '@/components/team/hues'
 import { TeamMark } from '@/components/team/TeamMark'
 
 import { sortByRank, type RankedTeam } from './derive'
 import { formatNumber } from './format'
 import { RestList } from './Podium'
+import { RaceStage } from './RaceStage'
 
 /** Bir sırada adıyla gösterilen en çok grup; fazlası "+N". */
 const MAX_TEAMS = 5
 const PLACE = { third: 3, second: 2, first: 1 } as const
 
 /** Büyük final (DESIGN §5.1.8): perde → puan yarışı → 3., 2., 1. Adımı host açar; ekran kendiliğinden ilerlemez. */
-export function CeremonyStage({ view, teams }: { view: CeremonyView; teams: readonly DisplayTeam[] }): JSX.Element {
+export function CeremonyStage({ view, state, receivedAt }: { view: CeremonyView; state: DisplayState; receivedAt: number }): JSX.Element {
   // Perdeden çıkılan ilk adımda perde kalkar; sayfa yenilenince (önceki adım bilinmez) kalkış oynamaz.
   const [step, setStep] = useState({ view, lift: false })
   if (step.view !== view) setStep({ view, lift: step.view === 'curtain' })
-  const covered = view === 'curtain' || view === 'race'
+  const teams = sortByRank(state.teams)
   return (
     <>
-      {covered ? <Curtain /> : view === 'first' ? <Winner teams={sortByRank(teams)} /> : <Place key={view} place={PLACE[view]} teams={sortByRank(teams)} />}
-      {step.lift && !covered && <Curtain lift />}
+      {view === 'curtain' ? (
+        <Curtain />
+      ) : view === 'race' ? (
+        state.race !== undefined && <RaceStage race={state.race} serverNow={state.server_now} receivedAt={receivedAt} />
+      ) : view === 'first' ? (
+        <Winner teams={teams} />
+      ) : (
+        <Place key={view} place={PLACE[view]} teams={teams} />
+      )}
+      {step.lift && view !== 'curtain' && <Curtain lift />}
     </>
   )
 }

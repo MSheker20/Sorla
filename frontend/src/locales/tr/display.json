@@ -223,6 +223,7 @@
     "points_one": "{{total}} puan",
     "points_other": "{{total}} puan",
     "place": "{{place}}. sıra: {{names}}",
-    "race": "Puan yarışı"
+    "race": "Puan yarışı",
+    "race_question": "Soru {{ordinal}}"
   }
 }
