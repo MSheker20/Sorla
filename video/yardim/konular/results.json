@@ -1,0 +1,15 @@
+{
+  "poster": "results",
+  "scenes": [
+    {
+      "shot": "results-list",
+      "tr": "Biten oyunlar quizin \"Oyunlar\" sayfasında durur.",
+      "en": "Finished games stay on the quiz's \"Games\" page."
+    },
+    {
+      "shot": "results",
+      "tr": "Sıralamayı, en zor soruyu ve en hızlı grubu burada görürsünüz. Bütün cevapları Excel olarak, sonuç kartını görsel olarak indirebilirsiniz.",
+      "en": "Here you see the ranking, the hardest question and the fastest team. Download every answer as an Excel file, or the result card as an image."
+    }
+  ]
+}

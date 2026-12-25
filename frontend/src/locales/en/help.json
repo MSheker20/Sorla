@@ -1,0 +1,252 @@
+{
+  "title": "How to use Sorla",
+  "intro": "With Sorla you run a live quiz in a classroom or a hall. Questions appear on the big screen, teams answer from their phones, and you run the game from your own computer.",
+  "account": "You need a studio account to prepare quizzes and start games; to ask for one, write to the contact address on the home page. Teams that play do not need an account.",
+  "contents": "Topics",
+  "video": "Video: {{title}}",
+  "groups": {
+    "prepare": "Getting ready",
+    "play": "Game day",
+    "after": "Final and results",
+    "tournament": "Competition",
+    "studio": "Studio account"
+  },
+  "sections": {
+    "quiz": {
+      "title": "Preparing a quiz",
+      "lead": "A quiz is where your questions live. Prepare it once and play it as often as you like; you can change it later too.",
+      "steps": [
+        "In the studio, open the “Quizzes” page and press “New quiz”. Enter a title and press “Create”.",
+        "Press “Add question”. Write the question and the options, then mark the correct one.",
+        "Set the time and points for the question. If you like, use “Media” to add an image, a sound or a YouTube video.",
+        "Add the rest of your questions the same way. Changes are saved automatically; just check that you see “Saved” before you leave."
+      ],
+      "notes": [
+        "While you prepare the quiz, the preview on the right shows how the question will look on the big screen."
+      ]
+    },
+    "types": {
+      "title": "Question types",
+      "lead": "There are four question types, and you can mix them in one quiz. A new question starts as multiple choice.",
+      "steps": [
+        "In the question, press “More”, open “Question type” and pick a type.",
+        "“Multiple choice”: Write the options and mark the correct one.",
+        "“True / False”: Write a statement and choose whether it is true or false.",
+        "“Numeric estimate”: Ask something whose answer is a number and enter the correct value. The team with the closest estimate scores.",
+        "“This or that (vote)”: Write 2 to 16 entries. They are voted on in pairs, and the one with more votes moves to the next round."
+      ],
+      "notes": [
+        "A vote gives no points; it works well as a warm-up or a break.",
+        "In the same “More” panel, “Passage” adds a longer text to the question, “Explanation” adds a note that appears with the answer, and “Question size” makes the text larger."
+      ]
+    },
+    "media": {
+      "title": "Images, sound and video",
+      "lead": "You can add an image, a sound or a YouTube video to a question. They are seen and heard only on the big screen, never on phones.",
+      "steps": [
+        "In the question, press “Media”.",
+        "Open “Image”, “YouTube video” or “Question audio”. Choose a file or paste the video address.",
+        "To play only part of a video or sound, set its start and end on the bar.",
+        "Your uploads stay on the “Media” page, so you can choose them again for other questions."
+      ],
+      "notes": [
+        "Images must be PNG, JPEG or WebP and no larger than 5 MB. Sounds can be MP3, OGG, WAV or M4A, up to 10 MB. Each account has 500 MB in total.",
+        "A question cannot have both an image and a video."
+      ]
+    },
+    "slides": {
+      "title": "Slides between questions",
+      "lead": "A slide is a screen shown between two questions: a section title, an announcement or a short video. It is not a question and does not affect the score.",
+      "steps": [
+        "Select the question the slide should follow and press “Add slide”.",
+        "Write a title, choose an image or paste a video address. You need at least one of them.",
+        "Press “Save slide”."
+      ],
+      "notes": [
+        "You can move a slide up or down in the list."
+      ]
+    },
+    "themes": {
+      "title": "Themes",
+      "lead": "A theme sets the colors, font, motion and sounds of the big screen and the phones.",
+      "steps": [
+        "Open the “Themes” page. Press the card of a ready-made theme; you can choose from Sorla, Minimal, Chalkboard, Cyberpunk, Retro arcade, TV studio and Space.",
+        "Watch how the lobby, question, answer and final screens will look. Press “Play with sound” to hear it.",
+        "Press “Use in a quiz”, choose the quiz or competition, then press “Apply theme”."
+      ],
+      "notes": [
+        "For your own color and logo, use “New theme”. To add only a logo to a ready-made theme, “Add your logo” is enough.",
+        "To give one question its own theme, press “Theme” in that question. Competitions do not use question and slide themes.",
+        "The theme of an open game does not change; the new theme appears in the next game."
+      ]
+    },
+    "settings": {
+      "title": "Quiz settings and backup",
+      "lead": "The gear button on the quiz page opens the settings. Your choices apply to new games started from that quiz.",
+      "steps": [
+        "“Content languages”: Prepare the quiz in Turkish, English or both.",
+        "“Answer mode”: Choose whether teams, the host or both enter the answers. In a hall without phones, you enter them yourself.",
+        "“Team screens enabled”: If you turn this off, teams do not join with phones.",
+        "“Show the options with the timer”: Only the question appears first; the options come when the timer starts.",
+        "“Grand final”: Scores are hidden for the last questions and the winner is revealed step by step."
+      ],
+      "notes": [
+        "To back up a quiz, use “Download backup (.zip)” on the same page. To bring it back, press “Restore from backup” on the “Quizzes” page."
+      ]
+    },
+    "import": {
+      "title": "Bringing in ready questions",
+      "lead": "If your questions are already written somewhere else, you do not have to retype them.",
+      "steps": [
+        "On the quiz page, press the three dots next to “Add slide”.",
+        "For questions in Word, WhatsApp or a PDF, choose “Paste text” and paste them in.",
+        "The questions appear separated on the side. Mark the correct option where it is missing, then add them.",
+        "For a table, choose “Import from Excel”. Get the template with “Download Excel template”, fill it in, upload it and press “Preview”."
+      ],
+      "notes": [
+        "Each option must start with its letter, like A) or A.",
+        "Excel can bring in multiple choice, true/false and numeric estimate questions. If there is a single error, no question is added; the rows with errors are listed."
+      ]
+    },
+    "start": {
+      "title": "Starting a game and opening the big screen",
+      "lead": "Every start opens a new game and copies the questions at that moment. Later changes to the quiz do not affect a game that is already open.",
+      "steps": [
+        "On the quiz page press “Play”, then press “Start” in the window that opens. If a question is incomplete, the window shows which one.",
+        "You arrive at the host desk, where you run the game. Do not project this page; it is where you can see the correct answers.",
+        "Press “Open display”, then “Open on this computer”. Move the new window to the projector.",
+        "Press “Start” in the new window. This turns on the sound and switches to full screen."
+      ],
+      "notes": [
+        "If the projector is connected to another device, press “Create a link for another device” and open the link there. You do not need to sign in on that device.",
+        "If no new window appears, the browser has blocked it. Press “Open link”, which appears in the same place.",
+        "Sound plays only on the big screen, so connect the speakers to that device.",
+        "If you close the host desk by mistake, press “Resume” on the quiz page to return to the same game."
+      ]
+    },
+    "join": {
+      "title": "Teams joining from their phones",
+      "lead": "Teams do not install an app. One phone per team is enough.",
+      "steps": [
+        "The team scans the QR code on the big screen with the phone camera. If the camera cannot read it, they open the address shown on the screen and enter the 6-digit PIN.",
+        "They type a team name and press “Join”. The name appears on the big screen.",
+        "Once everyone is in, you can stop new entries with “Close joining” at the host desk."
+      ],
+      "notes": [
+        "Phones do not show the question, only the answer buttons; teams read the question on the big screen. The first answer a team sends counts, and the team cannot change it.",
+        "Competitions with fixed teams have no PIN or team name to type. Each team scans the QR code on its own card or types the 8-character code on it.",
+        "If a team changes phones during the game, they enter the PIN and the same team name on the new phone, then press “This is my team, I changed phones”. They keep their points once you press “Approve” at the host desk. Teams that joined with a card just enter their code again; no approval is needed."
+      ]
+    },
+    "host": {
+      "title": "Running the game",
+      "lead": "The large button at the bottom of the host desk always shows the next step. Most of the time it is the only one you need.",
+      "steps": [
+        "“Show first question”: The question appears on the big screen, but the timer has not started. This is a good moment to read it aloud.",
+        "“Start timer”: Teams can now answer. The host desk shows how many have.",
+        "“Lock answers”: Answers lock by themselves when time runs out. If everyone has answered, use this button to lock them without waiting.",
+        "“Reveal answer”: Press and hold the button briefly. The correct answer appears on the screen and points are given.",
+        "“Show scoreboard”: The ranking appears on the screen. Continue with “Show next question”."
+      ],
+      "notes": [
+        "Pausing and adding time: While the timer runs, you can press “Pause” or add 10 seconds. If time has run out, you can still press “Give 30 s more” before you reveal the answer."
+      ]
+    },
+    "fix": {
+      "title": "Fixing mistakes",
+      "lead": "A wrong answer key, a team that pressed the wrong button or an invalid question does not stop the game. You fix all of them at the host desk.",
+      "steps": [
+        "A team pressed the wrong button: Before the answer is revealed, correct that team's answer in the “Teams” section.",
+        "The answer key is wrong: After revealing the answer, tap the correct option in the “Fix and settings” panel; scores are recalculated.",
+        "The question is invalid: Press “Void question” in the same panel. Points from that question are taken back.",
+        "Points by hand: In “Add or remove points”, choose the team and the amount."
+      ],
+      "notes": [
+        "If the answer has not been revealed yet, you can skip the question with “Cancel without points” or leave it for the end with “Ask again later”.",
+        "To finish a game early, use “End game” in the same panel.",
+        "Scores cannot be changed after the stage is finalized."
+      ]
+    },
+    "phone": {
+      "title": "Using your phone as a remote",
+      "lead": "You can run the game from your phone while you walk around the room. The computer keeps working at the same time.",
+      "steps": [
+        "At the host desk, press “Connect phone”.",
+        "Scan the QR code with the camera of your own phone.",
+        "The phone shows the same large button. Corrections are in the “Fix” tab."
+      ],
+      "notes": [
+        "Do not project this code; whoever scans it can run the game.",
+        "The code works once and expires quickly. If it has expired, ask for a new one."
+      ]
+    },
+    "final": {
+      "title": "Grand final",
+      "lead": "When the grand final is on, scores are hidden for the last 3 questions, or only the last one in games shorter than 10 questions. The winner is then revealed step by step. The setting is on for new quizzes.",
+      "steps": [
+        "After the last question, press “End stage”. If any score needs correcting, do it now.",
+        "Press “Finalize stage” and confirm. Scores cannot be changed after this.",
+        "Continue with the large button: “Start the score race”, “Reveal 3rd place”, “Reveal 2nd place”, “Reveal the winner” and “Show the podium”.",
+        "Press “Show summary” to bring up facts such as the toughest question and the fastest team."
+      ],
+      "notes": [
+        "If first place is tied, you choose the winner at the host desk before finalizing, or pick “Shared first place”.",
+        "If you do not want the grand final, turn it off on the quiz's “Settings” page or, during the game, in the “Fix and settings” panel. When it is off, the podium appears as soon as the stage is finalized."
+      ]
+    },
+    "results": {
+      "title": "Results and downloads",
+      "lead": "The results of every finished game are kept in the studio.",
+      "steps": [
+        "On the quiz page, press the clock icon to open the “Games” page.",
+        "Press the results button of the game. The “Summary” section shows the hardest question, the fastest team and the overall success rate.",
+        "Download every answer as a file with “Results (Excel)”.",
+        "To share, get an image of the game with “Download game card”, or of one team with “Card” in its row."
+      ],
+      "notes": [
+        "If you delete a game, its results are permanently deleted too."
+      ]
+    },
+    "competition": {
+      "title": "Competition with stages",
+      "lead": "A quiz played on its own is a single stage; teams join with a PIN and choose their own names. A competition arranges quizzes into stages: teams are set in advance, join with the code on their cards, and you can let only the top teams of each stage move on. A quiz suits a lesson; a competition suits a knockout tournament.",
+      "steps": [
+        "First prepare the quizzes you will use in the stages.",
+        "On the “Competitions” page press “New competition”, enter a title and press “Create”.",
+        "In the “Stages” section press “Add stage” and choose the quiz. Fill in “Top teams that advance”, choose whether points carry over, and press “Save stages”.",
+        "Enter the teams in the “Fixed teams” section and print their cards.",
+        "Press “Play”, choose the teams taking part and press “Start”. You run a stage just like a single quiz.",
+        "When a stage is finalized, press “Open session” next to the following stage at the host desk."
+      ],
+      "notes": [
+        "If teams are tied at the cutoff, you choose who moves on. If you picked a quiz in the “Tiebreak questions” section, you can also run a tiebreak round that only the tied teams answer."
+      ]
+    },
+    "teams": {
+      "title": "Fixed teams and cards",
+      "lead": "Fixed teams belong to the competition. You enter them once and use them in every game of that competition.",
+      "steps": [
+        "Open the “Fixed teams” section of the competition.",
+        "Enter the teams with “Add team”, or upload a list with “Import from Excel”. Color, shape and code are assigned automatically.",
+        "Print the cards with “Print cards” and give each team its own card.",
+        "When a team scans the QR code on its card, it joins under its own name."
+      ],
+      "notes": [
+        "If a card is lost or someone else has it, press “Rotate code” and print the card again. The old code stops working."
+      ]
+    },
+    "account": {
+      "title": "Account and appearance",
+      "lead": "The account menu is at the bottom of the menu on the left of the studio.",
+      "steps": [
+        "Choose the appearance: “Light”, “Dark” or “Device”.",
+        "To run the host desk with keys, look at the “Keyboard shortcuts” list.",
+        "On the “Account settings” page, renew your password under “Change password”.",
+        "If you left a session open on another device, press “Revoke all sessions” on the same page."
+      ],
+      "notes": [
+        "Revoking sessions or changing the password also closes the host and big screens of open games. Do not do it during a game."
+      ]
+    }
+  }
+}

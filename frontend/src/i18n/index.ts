@@ -5,6 +5,7 @@ import { initReactI18next } from 'react-i18next'
 import enCommon from '@/locales/en/common.json'
 import type enDisplay from '@/locales/en/display.json'
 import enErrors from '@/locales/en/errors.json'
+import type enHelp from '@/locales/en/help.json'
 import type enHost from '@/locales/en/host.json'
 import enPlay from '@/locales/en/play.json'
 import type enStudio from '@/locales/en/studio.json'
@@ -17,7 +18,7 @@ export type Language = (typeof SUPPORTED_LANGUAGES)[number]
 export const FALLBACK_LANGUAGE: Language = 'en'
 /** Kullanıcının açık seçimi burada tutulur (PROJECT_CONTEXT §10.1). */
 export const LANGUAGE_STORAGE_KEY = 'sorla.lang'
-export const NAMESPACES = ['common', 'errors', 'display', 'host', 'play', 'studio'] as const
+export const NAMESPACES = ['common', 'errors', 'display', 'host', 'play', 'studio', 'help'] as const
 
 /** Ana pakete giren ad alanları (telefon yalnız bunları indirir); diğerleri rota ile `loadNamespaces`. */
 export const resources = {
@@ -27,10 +28,11 @@ export const resources = {
 
 export const EAGER_NAMESPACES = ['common', 'errors', 'play'] as const
 
-const LAZY: Record<'studio' | 'host' | 'display', () => Promise<Bundles>> = {
+const LAZY: Record<'studio' | 'host' | 'display' | 'help', () => Promise<Bundles>> = {
   studio: async () => (await import('./studio')).studioResources,
   host: async () => (await import('./host')).hostResources,
   display: async () => (await import('./display')).displayResources,
+  help: async () => (await import('./help')).helpResources,
 }
 export type LazyNamespace = keyof typeof LAZY
 type Bundles = Record<Language, ResourceKey>
@@ -40,7 +42,7 @@ const loaded: Partial<Record<LazyNamespace, Bundles>> = {}
 declare module 'i18next' {
   interface CustomTypeOptions {
     defaultNS: 'common'
-    resources: (typeof resources)['en'] & { studio: typeof enStudio; host: typeof enHost; display: typeof enDisplay }
+    resources: (typeof resources)['en'] & { studio: typeof enStudio; host: typeof enHost; display: typeof enDisplay; help: typeof enHelp }
   }
 }
 

@@ -1,0 +1,20 @@
+{
+  "poster": "join",
+  "scenes": [
+    {
+      "shot": "join",
+      "tr": "Gruplar ekrandaki QR kodunu telefonla okutur.",
+      "en": "Teams scan the QR code on the screen with a phone."
+    },
+    {
+      "shot": "join-name",
+      "tr": "Grup adını yazıp \"Katıl\"a basar; uygulama da hesap da gerekmez.",
+      "en": "They type a team name and press \"Join\"; no app and no account needed."
+    },
+    {
+      "shot": "join-answer",
+      "tr": "Soru büyük ekranda, cevap düğmeleri telefonda olur.",
+      "en": "The question is on the big screen, and the answer buttons are on the phone."
+    }
+  ]
+}

@@ -115,6 +115,9 @@ export function AccountMenu({ name, owner, className, labelClassName, onGuide, o
           >
             {row('keyboard', t('menu.shortcuts'))}
           </button>
+          <Link to="/studio/help" className={`${ROW} md:hidden`}>
+            {row('book', t('nav.help'))}
+          </Link>
           <Link to="/changelog" className={ROW}>
             {row('sparkles', t('common:release.whats_new'))}
             <span className="ml-auto text-xs font-medium text-ink-muted">{releaseName(CURRENT)}</span>

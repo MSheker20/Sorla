@@ -1,0 +1,20 @@
+{
+  "poster": "final",
+  "scenes": [
+    {
+      "shot": "final-host",
+      "tr": "Son sorudan sonra etabı bitirin ve kesinleştirin. Sıralar büyük düğmeyle tek tek açılır.",
+      "en": "After the last question, end the stage and finalize it. The big button reveals the places one by one."
+    },
+    {
+      "shot": "final",
+      "tr": "[excited] Ve kazanan!",
+      "en": "[excited] And the winner!"
+    },
+    {
+      "shot": "results-list",
+      "tr": "Sonuçlar stüdyoda saklanır; isterseniz Excel dosyası olarak indirirsiniz.",
+      "en": "Results stay in the studio, and you can download them as an Excel file."
+    }
+  ]
+}

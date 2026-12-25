@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import { NAMESPACES, resources } from '@/i18n'
 import { displayResources } from '@/i18n/display'
+import { helpResources } from '@/i18n/help'
 import { hostResources } from '@/i18n/host'
 import { studioResources } from '@/i18n/studio'
 
 const all = {
-  tr: { ...resources.tr, studio: studioResources.tr, host: hostResources.tr, display: displayResources.tr },
-  en: { ...resources.en, studio: studioResources.en, host: hostResources.en, display: displayResources.en },
+  tr: { ...resources.tr, studio: studioResources.tr, host: hostResources.tr, display: displayResources.tr, help: helpResources.tr },
+  en: { ...resources.en, studio: studioResources.en, host: hostResources.en, display: displayResources.en, help: helpResources.en },
 }
 
 function flattenKeys(value: unknown, prefix = ''): string[] {
