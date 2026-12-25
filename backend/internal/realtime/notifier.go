@@ -88,6 +88,9 @@ func (n *Notifier) DisplaySessionConnected(id uuid.UUID) bool {
 	return n.hub.KeyConnected(DisplayKey(id))
 }
 
+// GameHostConnected oyunda host akışı var mı; HostConnected'ın oturumsuz hâli (15 sn tolerans, PC §4.9).
+func (n *Notifier) GameHostConnected(gameID uuid.UUID) bool { return n.hub.HostConnected(gameID) }
+
 // HostConnected controllers.Deps.HostConnected kancasıdır: oturumun yarışmasında host akışı var mı
 // (15 sn tolerans, PC §4.9). Eşleme önbellekte yoksa oturum okunur; okunamazsa true (yanlış alarm yok).
 func (n *Notifier) HostConnected(sessionID uuid.UUID) bool {

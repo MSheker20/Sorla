@@ -104,6 +104,7 @@ sorla.msheker.dev {
 | `SEED_ADMIN_PASSWORD` | seed | Yalnızca ilk kurulum | `CHANGE_ME` | Yukarıdakiyle birlikte; 10–128 karakter. Commit edilmez, işlemden sonra `.env`'den silinir |
 | `ALLOW_DB_RESET` | api | Hayır | `false` | Yalnızca geliştirmede (`APP_ENV=development`) anlamlıdır; üretimde `false`/yok. Üretimde rota hiç kaydedilmez, nginx ayrıca 404 verir |
 | `UPLOAD_DIR` | api | Hayır | `/uploads` (üretim), `./uploads` (geliştirme) | Yükleme kök dizini (volume). Oluşturulamazsa API açılır ama medya uçları kapalıdır (404) ve hata loglanır. Geliştirmede (`APP_ENV≠production`) API `/uploads/...`'u nginx ile aynı başlıklarla kendisi de sunar (Vite proxy'si için) |
+| `STATUS_DIR` | api | Hayır | `/status` (compose), boş (geliştirme) | Gece yedeğinin durum dosyaları; salt okunur bağlanır (Bölüm 10). Boşsa Yönetim paneli "kayıt yok" der |
 | `PUBLIC_ORIGIN` | api | Üretimde evet | `https://sorla.msheker.dev` | Açık giriş (`/play#p=<PIN>`), telefon eşleştirme (`/host/pair#t=…`) ve display (`/display#t=…`) bağlantılarının kökü; boşsa geliştirmede tarayıcının `Origin` başlığından türetilir; **üretimde zorunlu** (yoksa API başlamaz) |
 | `TRUSTED_PROXIES` | api | Hayır (ama üretimde **boş bırakılmaz**) | `172.16.0.0/12` | Gin'in güvendiği proxy ağı; gerçek istemci IP'si (oran sınırı, PIN/katılım kilidi, log) için gerekir. **UYARI:** `APP_ENV=production` iken boşsa API reddetmez, başlangıçta belirgin `warn` loglar: tüm istemciler vekilin IP'siyle görünür ve IP başına sınırlar herkesi birlikte vurur (PC §9.5) |
 | `MEDIA_DECODE_CONCURRENCY` | api | Hayır | `1` | Aynı anda çözülen görsel ve belleğe alınan yükleme/içe aktarma sayısı (1–8; PC §9.6). 256 MiB bellekte 1'de kalmalı |
@@ -148,7 +149,9 @@ unset SEED_ACCOUNT_PASSWORD
 $SEED api account list
 $SEED api account disable --email x@okul.k12.tr   # giriş kapanır, oturumlar düşer, açık oyunlar sürer
 $SEED api account enable --email x@okul.k12.tr
+$SEED api account set-owner --email <kendi e-postanız>   # site sahibi işareti (S50); başka hesapla çalıştırılırsa ona taşınır
 ```
+  Her değişiklik `platform_events` tablosuna yazılır (PC §3.2a).
 - **Volume sahipliği ve izinler:** API distroless `nonroot` (uid 65532) çalışır ama compose'ta **birincil grubu 101'dir** (`user: "65532:101"`; 101 = nginx-unprivileged'in uid/gid'i). `pkg/mediaproc` dosyaları **0640**, `<2 hex>/` dizinlerini **0750** yazar (diğer kullanıcılara kapalı); `web` dosyaları grup izniyle salt okur. API `65532:65532` ile çalışırsa nginx dosyaları okuyamaz ve `/uploads` istekleri **403** verir (2026-12-01'de geçici volume ile doğrulandı: gid 101 → 200, gid 65532 → 403). Volume kökü imajdan `65532:65532`, 0755 devralınır (`COPY --chown=65532:65532`; ilk kurulumda gerekirse `docker run --rm -v sorla_uploads:/uploads busybox sh -c 'chown 65532:65532 /uploads && chmod 755 /uploads'`). `read_only: true` ile `/uploads` yazılabilir volume olduğundan çalışır. Yarım yazımlar aynı dizinde `.tmp-*` adıyla durur (nginx sunmaz) ve API açılışındaki yetim temizliği 1 saatten eskileri siler.
 - **Başlatma sırası:** `depends_on.condition: service_healthy` yalnızca başlatma sırasını sağlar; API veritabanı koparsa yeniden bağlanmayı kendisi yapmalıdır (bağlantı havuzu ve yeniden deneme).
 - **Opsiyonel üçüncü taraf proxy (Seçenek C):** `web`'in `ports` satırı silinir; `caddy` servisi `internal` + `public` ağlarına bağlanıp 80/443 yayınlar, `caddy_data` volume'ü eklenir ve yedeklenir.
@@ -232,6 +235,8 @@ Hedef: RPO ≤ 24 saat (yarışma günü öncesi/sonrası ek yedek), RTO ≤ 1 s
 
 **Betikler (2026-12-06):** `ops/backup.sh [etiket]` DB (`pg_dump -Fc`) ve uploads arşivini aynı anda `/opt/sorla/backups/` altına `0600` yazar; 14 günden eski `daily` yedekleri siler, etiketlilere dokunmaz. Cron: `15 3 * * * /opt/sorla/backup.sh daily`. `ops/restore.sh <db.dump> [uploads.tar.gz]` api/web'i durdurur, `pg_restore --clean --single-transaction` ile geri yükler, uploads'u değiştirir ve yığını açar ("evet" onayı ister). Yerelde yedek → silme → geri yükleme denendi (satır ve dosya geri geldi). `backup.sh` ardından `ops/verify-backup.sh`'ı çalıştırır: yedek ağsız, geçici bir PostgreSQL konteynerine geri yüklenir, hesap olduğu ve her medya dosyasının arşivde bulunduğu denetlenir. Sonra yedek sunucu dışına kopyalanır (10.3). Aşağıdaki komutlar betiklerin yaptığını açıklar.
 
+**Durum dosyaları (2026-12-25):** `daily` yedek, başarısız olsa da `/opt/sorla/status/backup-last-run.json` yazar; doğrulanıp sunucu dışına kopyalanınca `backup-last-success.json` da yazılır. Biçim: `{"finished_at","verified","offsite"}`. Klasör 0755, dosyalar 0644'tür (api 65532 kullanıcısıyla okur) ve atomik yazılır. `deploy.sh` klasörü konteynerlerden önce açar. Son başarı 26 saatten eskiyse Yönetim paneli uyarır; ilk yayından sonra ilk kayıt o gece 03:15'te oluşur. Betik testi: `ops/backup_test.sh` (sahte docker; CI'da çalışır).
+
 **10.1 PostgreSQL (`pg_dump`)**
 - Zamanlama: günlük (örn. 03:15, `cron` veya systemd timer) + **her sürüm yükseltmesinden önce** + **yarışma günü öncesi ve sonrası** elle.
 - Komut taslağı (compose servisi içinde; sır ortam değişkeninden gelir, komut satırına parola yazılmaz):
@@ -282,7 +287,15 @@ docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB
 
 ## 11. Sürüm yükseltme ve geri alma
 
-**Otomatik yol (2026-12-06):** `.github/workflows/deploy.yml` main'de CI geçince (yalnız bu deponun PR olmayan CI koşusu) imajları derleyip GHCR'ye gönderir, compose ve `ops/*.sh` dosyalarını `/opt/sorla`'ya kopyalar, sunucuda `deploy.sh <sha>` çalıştırır (yedek → `IMAGE_TAG` → `pull` → `up --wait` → `seed sound-packs`: eksik ses paketi sistem temalarını açar, yönetici bilgisi istemez) ve sunucunun kendisinde `https://sorla.msheker.dev/health/ready` + `/api/v1/version` (beklenen sha) kontrolü yapar. Repo değişkeni `DEPLOY_ENABLED=true` ve `SITE_URL` olmadan dağıtmaz. Gereken sırlar (`production` ortamı): `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (yalnız `deploy` kullanıcısı), `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan` çıktısı, elle doğrulanmış). Geri alma: `./deploy.sh <önceki-sha>` (şema geriye uyumluysa).
+**Otomatik yol (2026-12-06):** `.github/workflows/deploy.yml` main'de CI geçince (yalnız bu deponun PR olmayan CI koşusu) imajları derleyip GHCR'ye gönderir, compose ve `ops/` dosyalarını `/opt/sorla/incoming/`'e kopyalar, sunucuda `incoming/deploy.sh <sha>` çalıştırır (oyun denetimi → dosyaları yerine alma → yedek → `IMAGE_TAG` → `pull` → `up --wait` → `seed sound-packs`: eksik ses paketi sistem temalarını açar, yönetici bilgisi istemez) ve sunucunun kendisinde `https://sorla.msheker.dev/health/ready` + `/api/v1/version` (beklenen sha) kontrolü yapar. Repo değişkeni `DEPLOY_ENABLED=true` ve `SITE_URL` olmadan dağıtmaz. Gereken sırlar (`production` ortamı): `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (yalnız `deploy` kullanıcısı), `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan` çıktısı, elle doğrulanmış). Geri alma: `./deploy.sh <önceki-sha>` (şema geriye uyumluysa).
+
+**Yayın koruması (2026-12-25):** `deploy.sh` ilk iş olarak `ops/active-games.sql`'i çalıştırır. Son 30 dakikada işlem görmüş açık oyun ya da son 10 dakikada işlem görmüş biten oyun (ödül töreni) varsa durur ve iş kırmızı biter.
+- **İşlem (kullanıcı kararı):** açık oyunda Yönetim panelindeki tanımın aynısıdır: oyunun kendisi, oturumları ya da katılan gruplar. Panelde "Şu an oynanıyor" görünen her oyun yayını durdurur; yeni açılıp hiç başlatılmamış oyun da buna girer. Biten oyunda yalnız `game_sessions.updated_at` sayılır.
+- Duran yayında `.env`, compose dosyası ve betikler değişmez, yedek alınmaz; yeni dosyalar yalnız `incoming/`'dedir. Site eski sürümle çalışır.
+- Kendiliğinden yeniden denenmez: oyun bitince Actions → Deploy → Run workflow. Beklemeden yayınlamak için aynı yerde `force` (varsayılanı kapalı), sunucuda `./deploy.sh <sha> --force`. **Geri alma da korumaya takılır;** oyun sürerken geri almak için `--force` gerekir.
+- Veritabanı okunamazsa (ilk kurulum, db kapalı) yayın durmaz, kayda "DENETLENMEDİ" uyarısı düşer.
+- İletide yalnız sayılar ve geçen dakika vardır; hesap, quiz adı ve PIN yazılmaz.
+- Testler: `ops/deploy_test.sh` (sahte docker) ve `TestDeployGuardQuery` (gerçek Postgres; panelle aynı oyunları saydığını da sınar).
 
 **Elle yükseltme (aynı sunucu, kesinti dakikalar mertebesinde):**
 1. Açık oyun oturumu **yok** (yarışma `live` değil, host panelinde açık oturum yok); yarışma günü yükseltme yapılmaz.

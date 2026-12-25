@@ -5,7 +5,7 @@
 //
 //	cd backend && go run ./cmd/seed [--teams 3] [--questions 3]
 //	cd backend && go run ./cmd/seed -reset-admin-password
-//	cd backend && go run ./cmd/seed account create|list|reset-password|disable|enable ...
+//	cd backend && go run ./cmd/seed account create|list|reset-password|disable|enable|set-owner ...
 //
 // Her çalıştırma (şifre sıfırlama hariç) eksik ses paketlerini açar ve Cyberpunk seslerini yeniler (sounds.go).
 // dosyalar UPLOAD_DIR köküne yazılır. `seed sound-packs` yalnız bunu yapar, yönetici bilgisi istemez
@@ -33,6 +33,7 @@ import (
 	"github.com/MSheker20/Sorla/backend/internal/logging"
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/MSheker20/Sorla/backend/internal/services"
 )
 
 const (
@@ -186,7 +187,7 @@ type adminEnv struct {
 // readAdminEnv SEED_ADMIN_* değişkenlerini okur ve doğrular. Hiçbiri yoksa present=false döner.
 // Şifre değeri hata mesajına asla yazılmaz.
 func readAdminEnv(getenv func(string) string) (adminEnv, error) {
-	email := strings.ToLower(strings.TrimSpace(getenv("SEED_ADMIN_EMAIL")))
+	email := services.NormalizeEmail(getenv("SEED_ADMIN_EMAIL"))
 	password := getenv("SEED_ADMIN_PASSWORD")
 	name := strings.TrimSpace(getenv("SEED_ADMIN_NAME"))
 	if email == "" && password == "" {
@@ -195,11 +196,11 @@ func readAdminEnv(getenv func(string) string) (adminEnv, error) {
 	if email == "" || password == "" {
 		return adminEnv{}, errors.New("SEED_ADMIN_EMAIL ve SEED_ADMIN_PASSWORD birlikte verilmelidir")
 	}
-	if err := validateAccount(email, name, password); err != nil {
-		return adminEnv{}, fmt.Errorf("SEED_ADMIN_*: %w", err)
-	}
 	if name == "" {
 		name = defaultAdminName
+	}
+	if err := (services.NewAccount{Email: email, Name: name, Password: password}).Validate(); err != nil {
+		return adminEnv{}, fmt.Errorf("SEED_ADMIN_*: %w", accountError(err))
 	}
 	return adminEnv{present: true, email: email, name: name, password: password}, nil
 }

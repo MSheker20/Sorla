@@ -50,6 +50,10 @@ export const routes: RouteObject[] = [
         lazy: async () => ({ Component: (await import('./ChangelogPage')).default }),
       },
       {
+        path: 'set-password',
+        lazy: withNamespaces(() => import('@/features/studio/SetPasswordPage'), ['studio']),
+      },
+      {
         path: 'play',
         lazy: async () => ({ Component: (await import('./PlayPage')).default }),
       },

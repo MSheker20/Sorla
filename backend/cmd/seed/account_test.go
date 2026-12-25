@@ -104,3 +104,35 @@ func TestAccountCommands(t *testing.T) {
 	code, _, _ = call(nil, "disable", "--email", "yok@x.test")
 	require.Equal(t, exitError, code)
 }
+
+// TestAccountSetOwner: işaret tek hesaptadır, komut onu taşır; her değişiklik komut kaynağıyla kayda geçer.
+func TestAccountSetOwner(t *testing.T) {
+	db, dsn := isolatedDB(t, "test_seed_owner")
+	call := func(args ...string) int {
+		var out, errb bytes.Buffer
+		return run(append([]string{"account"}, args...), env(map[string]string{"DATABASE_URL": dsn, "JWT_SECRET": testJWTSecret,
+			accountPasswordEnv: "okul-sifresi-2026"}), &out, &errb)
+	}
+	owners := func() []string {
+		var emails []string
+		require.NoError(t, db.Model(&models.User{}).Where("is_platform_owner").Pluck("email", &emails).Error)
+		return emails
+	}
+	for _, e := range []string{"a@okul.test", "b@okul.test"} {
+		require.Equal(t, exitOK, call("create", "--email", e, "--name", "Okul"))
+	}
+	require.Empty(t, owners(), "işareti yalnız set-owner verir")
+	require.Equal(t, exitUsage, call("set-owner"))
+	require.Equal(t, exitError, call("set-owner", "--email", "yok@okul.test"))
+	require.Equal(t, exitOK, call("set-owner", "--email", "A@okul.test"))
+	require.Equal(t, []string{"a@okul.test"}, owners())
+	require.Equal(t, exitOK, call("set-owner", "--email", "b@okul.test"))
+	require.Equal(t, exitOK, call("set-owner", "--email", "b@okul.test"), "yinelemek zararsız")
+	require.Equal(t, []string{"b@okul.test"}, owners())
+
+	var log []string
+	require.NoError(t, db.Raw(`SELECT e.source || ' ' || e.action || ' ' || u.email FROM platform_events e JOIN users u ON u.id = e.account_id
+ORDER BY e.id`).Scan(&log).Error)
+	require.Equal(t, []string{"command account_created a@okul.test", "command account_created b@okul.test",
+		"command owner_set a@okul.test", "command owner_set b@okul.test"}, log)
+}

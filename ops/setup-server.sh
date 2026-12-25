@@ -29,6 +29,7 @@ grep -qxF "$deploy_key" "$auth" || echo "$deploy_key" >> "$auth"
 
 echo "[setup] /opt/sorla ve .env"
 install -d -m 750 -o deploy -g deploy /opt/sorla /opt/sorla/backups
+install -d -m 755 -o deploy -g deploy /opt/sorla/status
 env_file=/opt/sorla/.env
 if [[ -f "$env_file" ]]; then
   echo "mevcut $env_file korunuyor"

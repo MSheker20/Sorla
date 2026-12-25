@@ -21,7 +21,7 @@ for (const lang of ['en-US', 'tr-TR']) {
     const ctx = await browser.newContext({ locale: lang })
     const page = await ctx.newPage()
     try {
-      for (const path of ['/', '/host/pair', '/play', '/display', '/studio']) {
+      for (const path of ['/', '/host/pair', '/play', '/display', '/studio', '/set-password', '/set-password#t=x']) {
         await page.goto(path)
         await page.waitForLoadState('networkidle')
         await expectNoSevereViolations(page, path)
@@ -107,7 +107,7 @@ test('axe: stüdyo sayfaları ve "Oyna" diyaloğu', async ({ browser, request })
     for (const path of [
       '/studio', '/studio/quizzes', '/studio/quizzes/new', quiz, `${quiz}/games`, `${quiz}/settings`,
       '/studio/competitions', '/studio/competitions/new', competition, `${competition}/teams/cards`, `${competition}/games`,
-      '/studio/media', '/studio/themes', '/studio/account',
+      '/studio/media', '/studio/themes', '/studio/account', '/studio/admin',
     ]) {
       await page.goto(path)
       await page.waitForLoadState('networkidle')

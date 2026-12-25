@@ -146,6 +146,17 @@ func RequireAdmin(a AdminAuthenticator) gin.HandlerFunc {
 	}
 }
 
+// RequirePlatformOwner RequireAdmin'den sonra site sahibini ister (S50). Başka hesap 404 alır: panelin varlığı söylenmez.
+func RequirePlatformOwner() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if p := AdminFrom(c); p == nil || !p.PlatformOwner {
+			abort(c, http.StatusNotFound, "not_found")
+			return
+		}
+		c.Next()
+	}
+}
+
 // RequireAdminOrHost admin JWT ya da host oturum belirteci ister (PC §8.1: "admin, host" uçları).
 // Admin JWT gelirse AdminFrom, host belirteci gelirse HostFrom dolar. a nil ise admin JWT kabul
 // edilmez (403). Player/display belirteci 403, eksik/tanınmayan 401.
@@ -214,6 +225,11 @@ var statusByCode = map[string]int{
 	"account_disabled":             http.StatusUnauthorized,
 	"wrong_password":               http.StatusBadRequest,
 	"weak_password":                http.StatusBadRequest,
+	"invalid_email":                http.StatusBadRequest,
+	"invalid_name":                 http.StatusBadRequest,
+	"email_taken":                  http.StatusConflict,
+	"account_frozen":               http.StatusConflict,
+	"own_account":                  http.StatusConflict,
 	"not_revealed":                 http.StatusForbidden, // iç kapı hatası; controllers.Fail istemciye `forbidden` döner
 	"team_not_in_stage":            http.StatusForbidden,
 	"not_found":                    http.StatusNotFound,

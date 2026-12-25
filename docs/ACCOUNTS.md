@@ -9,7 +9,7 @@
 | A1 | **Hesap = kullanıcı.** Her hesabın tek girişi (e-posta + şifre) var. Ayrı "kurum" tablosu yok; bir kuruma birden çok üye ileride gerekirse eklenir. |
 | A2 | Quiz, tema, medya ve bunlardan doğan her şey (soru, hazır grup, oyun, oturum, puan, sonuç) **hesaba özel**. Başka hesabın kaydı `not_found` döner; varlığı bile sızmaz. |
 | A3 | **Hazır temalar ortak:** `owner_id IS NULL` olan temalar (ve onların medyası) sistem temasıdır. Her hesap bunları seçebilir; stüdyoda salt okunurdur (düzenleme ve silme yok). Seed ile oluşturulur. |
-| A4 | **Süper yönetici arayüzü yok.** Platform sahibi de sıradan bir hesaptır; hesap yönetimi yalnız `cmd/seed` komutlarıyla. |
+| A4 | **Değişti (S50, 2026-12-25).** Eski karar: süper yönetici arayüzü yok, hesap yönetimi yalnız `cmd/seed` ile. Yeni karar: site sahibi (`users.is_platform_owner`, en çok bir hesap) stüdyoda yalnız kendisinin gördüğü "Yönetim" panelini kullanır; işareti yalnız `seed account set-owner` verir ya da taşır. İçerik yine hesaba özeldir: panel başka hesabın quizini, sorusunu ya da sonucunu göstermez. |
 | A5 | Hesap **dondurulabilir** (`disabled_at`): giriş kapanır, mevcut stüdyo oturumları düşer (`token_version++`). Açık oyunlar sürer (host/display/play token'ları oyuna bağlıdır). Veri silinmez; hesap silme komutu yoktur. |
 | A6 | Host, display ve play akışları değişmez: hepsi oyun token'ıyla çalışır. Oyun PIN'i ve grup kart kodu zaten küresel olarak benzersizdir. |
 
@@ -47,15 +47,17 @@ go run ./cmd/seed account list
 go run ./cmd/seed account reset-password --email x@okul.k12.tr
 go run ./cmd/seed account disable --email x@okul.k12.tr
 go run ./cmd/seed account enable  --email x@okul.k12.tr
+go run ./cmd/seed account set-owner --email ben@ornek.test   # site sahibi işareti bu hesaba geçer (S50)
 ```
 
-`-reset-admin-password` eski adıyla bir süre `account reset-password --email $SEED_ADMIN_EMAIL` kısayolu olarak kalır. `list` çıktısı: e-posta, ad, oluşturma, son giriş, durum, quiz sayısı. Üretimde `docker compose run --rm --entrypoint /app/seed api account …` ile çalışır (DEPLOY'a eklenir).
+`-reset-admin-password` eski adıyla bir süre `account reset-password --email $SEED_ADMIN_EMAIL` kısayolu olarak kalır. `list` çıktısı: e-posta, ad, oluşturma, son giriş, durum, quiz sayısı. Üretimde `docker compose run --rm --entrypoint /app/seed api account …` ile çalışır (DEPLOY'a eklenir). `disable` site sahibinin hesabını da dondurabilir; kendini dondurma yasağı yalnız paneldedir.
 
 ## Frontend (küçük)
 
 - Tema listesinde sistem temaları "Hazır" rozetiyle, düzenle/sil düğmeleri olmadan; "Kopyala ve düzenle" bu planın dışında.
 - Yeni hata kodları `errors.account_disabled`, `errors.theme_read_only` (TR + EN).
 - Başka değişiklik yok; filtreleme sunucuda.
+- **Sonradan (S50):** site sahibine `/studio/admin` (Hesaplar, Canlı oyunlar, Durum, Son işlemler; bağlantısı hesap menüsünde) ve herkese açık `/set-password#t=<kod>` sayfası.
 
 ## Testler (bitiş ölçütü)
 
@@ -78,4 +80,4 @@ go run ./cmd/seed account enable  --email x@okul.k12.tr
 
 ## Kapsam dışı (şimdilik)
 
-Kurum içi çoklu üye ve roller, süper yönetici arayüzü, açık kayıt / davet, hesap başına quiz sayısı kotası (depolama kotası var: PC §9.6), hesap silme, hesaplar arası quiz kopyalama, sistem temasını kopyalayıp düzenleme.
+Kurum içi çoklu üye ve roller, açık kayıt, hesap başına quiz sayısı kotası (depolama kotası var: PC §9.6), hesap silme, hesaplar arası quiz kopyalama, sistem temasını kopyalayıp düzenleme.

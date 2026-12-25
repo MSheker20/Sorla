@@ -27,6 +27,7 @@ export const studioRoute: RouteObject = {
     { path: 'themes', lazy: async () => ({ Component: (await import('./ThemesPage')).default }) },
     { path: 'themes/new', lazy: async () => ({ Component: (await import('./ThemeEditorPage')).default }) },
     { path: 'themes/:themeId', lazy: async () => ({ Component: (await import('./ThemeEditorPage')).default }) },
+    { path: 'admin', lazy: async () => ({ Component: (await import('./AdminPage')).default }) },
     { path: 'account', lazy: async () => ({ Component: (await import('./AccountPage')).default }) },
   ],
 }

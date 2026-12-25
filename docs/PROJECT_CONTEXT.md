@@ -20,12 +20,12 @@ Oyun açılırken iki **katılım modundan** biri seçilir (§3.3):
 
 | Rol | Kimlik | Nasıl elde edilir | Yetki |
 |---|---|---|---|
-| `admin` | Tek yönetici hesabı (e-posta + şifre) | `POST /auth/login` → JWT | Tüm içerik (quiz, soru, medya, tema, hazır gruplar), oyun açma (açan cihaz için host oturumu üretilir), host/display/player oturumlarını iptal etme, sonuçları dışa aktarma. Oyun kontrol uçlarını JWT ile **çağıramaz** (S01); oyunu bir host oturumu üzerinden yönetir. |
+| `admin` | Stüdyo hesabı (e-posta + şifre); hesaplar birden çoktur, içerik hesaba özeldir (S42) | `POST /auth/login` → JWT | Tüm içerik (quiz, soru, medya, tema, hazır gruplar), oyun açma (açan cihaz için host oturumu üretilir), host/display/player oturumlarını iptal etme, sonuçları dışa aktarma. Oyun kontrol uçlarını JWT ile **çağıramaz** (S01); oyunu bir host oturumu üzerinden yönetir. |
 | `host` | Oyun başına host oturumu | Oyunu açan admin isteğiyle ya da `POST /games/:id/host-sessions` (admin) ya da tek kullanımlık telefon eşleştirme bağlantısı (§9.3) → opak host token | Bir oyunu yönetir: soru gösterme, süre, kapatma, cevabı açma, puan düzeltme, cevap girme (`host`/`both` modunda), grup çıkarma, etap bitirme, display bileti ve telefon eşleştirme bağlantısı üretme. İçeriği **düzenleyemez**. |
 | `player` | Grup cihazı | `POST /play/join` (açık girişte oyun PIN'i + grup adı; hazır modda grup kodu ya da QR) → opak player token | Yalnızca kendi grubunun adına, açık penceredeki soruya bir cevap gönderir; kendi grubunun durumunu ve genel skor tablosunu görür. |
 | `display` | Projeksiyon ekranı | Host'un ürettiği tek kullanımlık display biletinin (§9.3) değiş tokuşu → opak display token | Yalnızca okuma: oyunun herkese açık görünümü. Hiçbir değişiklik yapamaz. |
 
-Yetki sırası `admin > host > player` (CLAUDE.md). Bu sıra "admin her host ucunu çağırır" anlamına gelmez; her uç gerekli kimlik türünü açıkça ister (§9.1). `display` bir rol değil, salt okunur bir istemci türüdür ve sırada yer almaz. Sistemde tek yönetici hesabı vardır (§3.2).
+Yetki sırası `admin > host > player` (CLAUDE.md). Bu sıra "admin her host ucunu çağırır" anlamına gelmez; her uç gerekli kimlik türünü açıkça ister (§9.1). `display` bir rol değil, salt okunur bir istemci türüdür ve sırada yer almaz. Hesapları yalnız site sahibi yönetir (§3.2, §8.2a).
 
 ### 1.2 Ekranlar
 
@@ -98,8 +98,6 @@ Genel kurallar:
 
 ### 3.2 `User` (yönetici)
 
-> **Değişiyor (S42, `docs/ACCOUNTS.md`):** çok hesaplı yapı. Bu bölüm uygulama adımında yeniden yazılacak; çelişkide S42 ve ACCOUNTS.md geçerlidir.
-
 | Alan | Tip | Kural |
 |---|---|---|
 | `id` | UUID | PK |
@@ -111,11 +109,41 @@ Genel kurallar:
 | `failed_login_count` | INTEGER | NOT NULL DEFAULT 0 |
 | `locked_until` | TIMESTAMPTZ | NULL; §9.5 |
 | `last_login_at` | TIMESTAMPTZ | NULL |
+| `disabled_at` | TIMESTAMPTZ | NULL; doluysa hesap dondurulmuştur: giriş ve JWT reddedilir, açık oyunlar sürer |
+| `is_platform_owner` | BOOLEAN | NOT NULL DEFAULT false; en çok bir satırda doğru (S50) |
+| `password_pending` | BOOLEAN | NOT NULL DEFAULT false; panelden açılan hesabın sahibi şifresini henüz belirlemedi. Şifre hangi yolla yazılırsa yazılsın kapanır |
 | `created_at`, `updated_at` | | |
 
-- **Tek hesap (karar S02):** tabloda en fazla bir satır bulunur; sabit ifadeli benzersiz indeksle (`CREATE UNIQUE INDEX users_single_row ON users ((true))`) veritabanında da korunur. Rol alanı, açık kayıt ve yönetici ekleme/listeleme/silme ucu yoktur.
-- Hesap `cmd/seed` ile `SEED_ADMIN_EMAIL` + `SEED_ADMIN_PASSWORD` ortam değişkenlerinden oluşturulur; hesap varsa dokunulmaz. Şifre stüdyodaki "Hesap" ekranından değişir (`PUT /me/password`). Şifre unutulursa sunucuda `cmd/seed -reset-admin-password` çalıştırılır: şifreyi `SEED_ADMIN_PASSWORD`'e çeker, `token_version`'ı artırır (tüm JWT'ler geçersiz), hesabın host oturumlarını iptal eder ve giriş kilidini temizler (`seed account reset-password` da aynıdır). Seed ayrı süreçtir: açık host akışı en geç yenilenirken (~10 dk) kapanır, host istekleri hemen reddedilir.
-- İçerik kayıtlarında sahiplik alanı yoktur; `uploaded_by` gibi alanlar yalnızca bilgi amaçlıdır.
+- **Çok hesap (S42):** hesap = kullanıcı; her hesabın tek girişi vardır, içerik `owner_id` ile hesaba özeldir (`docs/ACCOUNTS.md`). Açık kayıt ve hesap silme yoktur.
+- **Hesap işlemleri** tek serviste (`services.Accounts`) toplanır; site sahibinin panel uçları (§8.2a) ve sunucuda `cmd/seed account create|list|reset-password|disable|enable|set-owner` aynı servisi kullanır. İlk hesap `cmd/seed` ile `SEED_ADMIN_EMAIL` + `SEED_ADMIN_PASSWORD`'den açılır; herhangi bir hesap varsa dokunulmaz.
+- **Şifre** stüdyodaki "Hesap" ekranından değişir (`PUT /me/password`). `seed account reset-password` (ve `seed -reset-admin-password`) şifreyi değiştirir, `token_version`'ı artırır (tüm JWT'ler geçersiz), hesabın host ve display oturumlarını iptal eder. Seed ayrı süreçtir: açık host akışı en geç yenilenirken (~10 dk) kapanır, host istekleri hemen reddedilir.
+- **Site sahibi (S50):** işareti yalnız `seed account set-owner --email …` verir ya da taşır; hiçbir uç yazamaz. Kısmi benzersiz indeks (`users_one_platform_owner`) ikinci sahibi veritabanında da engeller.
+
+#### 3.2a `PlatformEvent` (hesap işlemlerinin kaydı)
+
+| Alan | Tip | Kural |
+|---|---|---|
+| `id` | BIGSERIAL | PK; ekleme sırası |
+| `source` | VARCHAR(8) | NOT NULL; CHECK ∈ (`panel`,`command`,`link`) |
+| `actor_id` | UUID | FK → `users.id` RESTRICT; yalnız ve her zaman `panel`'de dolu |
+| `action` | VARCHAR(24) | NOT NULL; `account_created`, `password_link_created`, `password_set` (bağlantı kullanıldı), `password_reset`, `account_disabled`, `account_enabled`, `owner_set` |
+| `account_id` | UUID | NOT NULL; FK → `users.id` RESTRICT; işlemin yapıldığı hesap |
+| `created_at` | TIMESTAMPTZ | NOT NULL |
+
+- İşlemle aynı transaction'da yazılır; şifre ve bağlantı yazılmaz. Durumu değiştirmeyen istek (zaten dondurulmuş hesabı dondurmak) kayıt üretmez.
+- **Yalnız eklenir:** `UPDATE`, `DELETE` ve `TRUNCATE` tetikleyiciyle her koşulda reddedilir (puan olaylarındaki silme istisnası yoktur).
+
+#### 3.2b `AccountLink` (şifre belirleme bağlantısı)
+
+| Alan | Tip | Kural |
+|---|---|---|
+| `user_id` | UUID | PK; FK → `users.id` CASCADE. Hesap başına tek satır: yeni bağlantı eskisinin üstüne yazar |
+| `link_hash` | VARCHAR(64) | NOT NULL, UNIQUE; kodun SHA-256 özeti. Ham kod yalnız üretim yanıtında bir kez döner |
+| `expires_at` | TIMESTAMPTZ | NOT NULL; üretimden 48 saat sonra |
+
+- Satır kullanılınca, hesap dondurulunca ya da şifre başka yolla (stüdyo, `cmd/seed`) değişince silinir. Kilit sırası her yerde önce `users`, sonra `account_links`.
+- Kullanım: şifre yazılır, `tv` artar, hesabın bütün stüdyo, host ve display oturumları kapanır, giriş kilidi kalkar (bellek içi kilit: bağlantıyı kullanan IP için ve hesabın toplam sayacı). O ana kadar eski şifre çalışır.
+- Panelden açılan hesapta bağlantı kullanılana dek rastgele bir şifrenin özeti durur; `password_hash` hiç boş kalmaz, giriş yanıtı ve süresi değişmez.
 
 ### 3.3 `Quiz` ve `Game`
 
@@ -1177,18 +1205,40 @@ data: {"reason":"revoked"}
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
 | POST | `/auth/login` | — | `{email, password}` → `{token, expires_at, user}` | 401 `invalid_credentials` (e-posta yok ve şifre yanlış aynı kod), 423 `account_locked`, 429 |
-| GET | `/me` | admin | → `{id, email, name, ui_locale}` | 401 |
+| POST | `/auth/password-link` | — | `{token, password}` → `{}`; kişi şifresini bağlantıyla belirler (§3.2b), oturum açılmaz | 401 `invalid_ticket` (yok, kullanılmış, yenilenmiş, süresi dolmuş, hesap dondurulmuş: hepsi aynı), 400 `weak_password` (bağlantı tükenmez), 429 |
+| GET | `/me` | admin | → `{id, email, name, ui_locale, is_platform_owner}` | 401 |
 | PATCH | `/me` | admin | `{name?, ui_locale?}` → user | 400 |
 | PUT | `/me/password` | admin | `{current_password, new_password}` → `{token}` (yeni `tv` ile); hesabın tüm host oturumları da iptal edilir (`revoked`) | 400 `wrong_password`, 400 `weak_password` |
 | POST | `/me/sessions/revoke-all` | admin | `{current_password}` → `{token}`; `tv` artar, hesabın tüm host ve display oturumları da iptal edilir (`revoked`); şifre değişimiyle aynı hız sınırı | 400 `wrong_password` |
 
-Tek yönetici hesabı vardır (§3.2); yönetici ekleme, listeleme ve silme uçları yoktur.
+Açık kayıt ve hesap silme ucu yoktur. Hesapları yalnız site sahibi yönetir (§8.2a).
 
 - JWT: HS256, `JWT_SECRET` ≥ 32 bayt (daha kısaysa API başlamaz); claim'ler `sub`, `tv`, `iat`, `exp` (12 saat). Üretimde `.env.example`'daki `CHANGE_ME…` değeri de reddedilir. Yenileme ucu yoktur; süre dolunca yeniden giriş.
 - Şifre kuralı: 10–128 karakter ve en çok 72 bayt (bcrypt girdi sınırı; sessiz kırpma yok, aşan 400 `weak_password`); yaygın şifre listesi kontrolü yoktur (S11).
 - Doğrulama: yalnızca HS256 kabul edilir (`none`/HS384/RS vb. 401); `exp` ve `iat` zorunlu; `tv` DB'deki kullanıcıyla eşleşmeli; silinmiş kullanıcı 401. `JWT_SECRET` tanımlıysa her ortamda ≥ 32 bayt (kısa olan API'yi başlatmaz); boşsa yalnızca geliştirmede süreç başına rastgele sır kullanılır.
 - Giriş sınırı: IP başına 20/dk, IP+e-posta başına 10/dk. **Kilit IP+e-posta başınadır:** 15 dk içinde 5 hata → yalnız o IP'ye 15 dk kilit (423 `account_locked`, `Retry-After`); hesap sahibi başka ağdan girer. Bir e-postaya bütün IP'lerden 15 dk içinde 100 hata → hesap 15 dk kilitlenir. Kilit kayıtlı olmayan e-postaya da aynı uygulanır (varlık sızmaz) ve süre boyunca doğru parola da 423 alır. Deneme parola denetiminden önce sayılır, başarılı girişte geri alınır; eşzamanlı istekler eşiği aşamaz. Sayaç bellek içidir (`users.failed_login_count/locked_until` kullanılmaz). `PUT /me/password` dakikada 5.
 - Başka rolün belirteci (host/player/display ya da admin JWT) yanlış uçta 403 `forbidden`; belirteçsiz/geçersiz 401 `unauthorized`.
+
+### 8.2a Yönetim paneli (site sahibi, S50)
+
+| Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
+|---|---|---|---|---|
+| GET | `/admin/accounts` | owner | → `[{id, name, email, status, created_at, last_login_at, quiz_count, media_bytes, open_game_count}]`; `status` ∈ `active`, `password_pending`, `disabled` | — |
+| POST | `/admin/accounts` | owner | `{email, name, current_password}` → `{account_id, url, expires_at}`, 201 | 400 `invalid_email`, `invalid_name`, 409 `email_taken` |
+| POST | `/admin/accounts/:id/password-link` | owner | `{current_password}` → `{account_id, url, expires_at}`, 201; eski bağlantı geçersiz olur | 409 `account_frozen` |
+| POST | `/admin/accounts/:id/disable` | owner | `{current_password}` → `{}`; stüdyo oturumları düşer, açık oyunlar sürer | 409 `own_account` |
+| POST | `/admin/accounts/:id/enable` | owner | `{current_password}` → `{}` | — |
+| GET | `/admin/events` | owner | → son 50 kayıt, yeniden eskiye: `[{id, source, action, account_name, account_email, created_at}]` | — |
+| GET | `/admin/games` | owner | → açık oyunlar, son işleme göre: `[{id, account_name, started_at, playing, status, stage, stage_count, question, question_count, tiebreak, team_count, last_activity_at, host_connected}]` | — |
+| GET | `/admin/status` | owner | → `{version, built_at, disk: {free_bytes, total_bytes}, last_backup: {finished_at, verified, offsite}, last_backup_success_at, backup_stale}`; okunamayan parça `null` | — |
+
+- **Yetki:** admin JWT + `users.is_platform_owner`. İşaret her istekte kullanıcı satırından okunur, JWT'de rol yoktur. Başka hesap 404 `not_found` alır; belirteçsiz 401; host, play ve display belirteci 403.
+- Hesap değiştiren her uç site sahibinin kendi şifresini ister (400 `wrong_password`) ve `PUT /me/password` ile aynı dakikada 5 sayacını kullanır.
+- Hedef hesabın durumu hiçbir zaman 401 döndürmez: istemci 401'de kendi oturumunu siler.
+- `url` = `<origin>/set-password#t=<kod>`; kod sorguya, loga ve kayda yazılmaz. Sayfa kodu okur okumaz adresten siler ve isteği kimliksiz gönderir: 401 `invalid_ticket` aynı sekmedeki stüdyo oturumunu düşürmez. Kayıttan sonra giriş sayfasına gider; sekmede başka bir hesabın oturumu açıksa (`GET /me` hâlâ geçerli) gitmez, uyarıyla kalır.
+- Yanıtlar hiçbir oyun ya da quiz içeriği taşımaz, yalnız sayılar ve durum. Quiz ve etap adı, soru, sonuç, grup adı ve PIN girmez (izin listesi testi). Panelden oyuna müdahale yoktur.
+- **Canlı oyun:** son işlem, unutulan oyunun kapanmasındaki tanımdır (oyun, oturum, katılan grup). Son 30 dakikada işlem varsa `playing`. `status` en son açılan etabın oturum durumudur, hiç etap başlamadıysa boştur. `team_count` çekilenleri saymaz. `host_connected` hub'dan oyun kimliğiyle okunur (15 sn tolerans, §4.9).
+- **Gece yedeği:** `STATUS_DIR` klasöründeki iki dosyadan okunur; `ops/backup.sh daily` başarısızlıkta da yazar (DEPLOY §10). Başarılı = doğrulandı ve sunucu dışına kopyalandı. Son başarı 26 saatten eski ya da hiç yoksa `backup_stale`.
 
 ### 8.3 Quiz ve oyun
 
@@ -1487,7 +1537,7 @@ Büyük final (§6.7): `session.scores_closed`, `teams[].correct` (yalnız `reve
 
 ### 9.1 Uç → kimlik eşlemesi
 
-- Middleware zinciri: `RequireAdmin`, `RequireHost(gameScope)`, `RequirePlayer`, `RequireDisplay`. Her rota grubu tam olarak birini kullanır; kimliksiz uçlar (`/auth/login`, `/play/pin`, `/play/join`, `/play/rejoin`, `/play/rejoin/claim`, `/host/pair`, `/display/claim`, sistem uçları) açık `Public()` işareti taşır ve kendi hız sınırına tabidir (§9.5).
+- Middleware zinciri: `RequireAdmin` (site sahibi uçlarında ardından `RequirePlatformOwner`), `RequireHost(gameScope)`, `RequirePlayer`, `RequireDisplay`. Her rota grubu tam olarak birini kullanır; kimliksiz uçlar (`/auth/login`, `/auth/password-link`, `/play/pin`, `/play/join`, `/play/rejoin`, `/play/rejoin/claim`, `/host/pair`, `/display/claim`, sistem uçları) açık `Public()` işareti taşır ve kendi hız sınırına tabidir (§9.5).
 - Router testi (`TestEveryRouteDeclaresAuth`): kayıtlı her rota bir kimlik middleware'i ya da açık `Public()` işareti taşımalıdır; yoksa test kırılır.
 - Host ve display token'ı yalnızca kendi oyununda geçerlidir; başka oyunun kaynağına erişim 404.
 - Player token yalnızca kendi grubu adına cevap verir; istek gövdesinde `team_id` alanı **yoktur** (grup token'dan türetilir).
@@ -1546,6 +1596,8 @@ Bellek sınırı: kova ve başarısızlık haritalarının her biri en çok 100.
 |---|---|---|
 | `POST /auth/login` | IP başına 20/dk; IP+e-posta başına 5 hata → o IP'ye 15 dk kilit; e-posta başına toplam 100 hata → hesaba 15 dk kilit | 429 / 423 |
 | `POST /host/pair`, `POST /display/claim` | IP başına 10/dk | 429 |
+| `POST /auth/password-link` | IP başına 10/dk; geçersiz kod bcrypt'ten önce reddedilir | 429 |
+| `POST /admin/accounts…` (hesap değiştiren uçlar) | `PUT /me/password` ile ortak: hesap başına 5/dk | 429 |
 | `POST /host/pairing-tickets`, `POST /host/display-tickets` | Host token başına 10/dk | 429 |
 | `POST /play/pin`, `POST /play/join` | §9.4 (PIN ve kod için ayrı başarısızlık sayaçları) | 429 |
 | `POST /play/rejoin` | `/play/join` ile aynı kova ve PIN sayacı | 429 |
@@ -1743,7 +1795,7 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S39 | Host'un `rekey`'i quiz içeriğini de düzeltmeli mi? | Varsayılan | Hayır; yalnız oyun kopyasını değiştirir. Admin quiz'deki aslını ayrıca düzeltir (§4.3, E21). |
 | S40 | Aynı bilgisayarda display yetkisi nasıl verilir? | Karar | Host oturumundan türetilen tek kullanımlık, 5 dk ömürlü display bileti; "Ekranı aç" ikinci pencereyi bu biletle açar, display kendi token'ını alır ve host token'ını kopyalanan `sessionStorage`'dan siler (§9.3). Kalıcı display anahtarı yoktur. |
 | S41 | Görsel kırpma ve gösterim şekli nerede tutulur? | Karar | İstemcide canvas ile görsele işlenir ve yeni varlık olarak yüklenir (§3.10); şekil saydam köşelerle görselin kendisinde taşınır, varlık ya da yuva alanı ve sunucu değişikliği yoktur. Şekil değiştirmek yeniden kırpmaktır (orijinal kütüphanede durur). Kırpma arayüzü kütüphanesiz (sürükle, ok tuşları, yakınlaştırma kaydırıcısı). |
-| S42 | Birden çok hesap olacak mı; kim açar? | Karar | Evet. Hesap = kullanıcı (okul, kulüp, kurum ya da kişi); tek giriş. Hesabı yalnız platform sahibi `cmd/seed account …` ile açar, açık kayıt ve süper yönetici arayüzü yoktur. Quiz, tema, medya ve oyunlar hesaba özeldir (`owner_id`); başka hesabın kaydı `not_found`. `owner_id IS NULL` temalar ortak ve salt okunurdur. Hesap dondurulabilir, silinmez. Ayrıntı `docs/ACCOUNTS.md`; S02'nin yerine geçer. |
+| S42 | Birden çok hesap olacak mı; kim açar? | Karar | Evet. Hesap = kullanıcı (okul, kulüp, kurum ya da kişi); tek giriş. Hesabı yalnız platform sahibi `cmd/seed account …` ile açar, açık kayıt yoktur (yönetim arayüzü: S50). Quiz, tema, medya ve oyunlar hesaba özeldir (`owner_id`); başka hesabın kaydı `not_found`. `owner_id IS NULL` temalar ortak ve salt okunurdur. Hesap dondurulabilir, silinmez. Ayrıntı `docs/ACCOUNTS.md`; S02'nin yerine geçer. |
 | S43 | "O mu bu mu" (`versus`) oylamasında kim oy verir? | Karar (2026-12-18) | Gruplar: grup başına eşleşme başına bir oy, ilk gönderim kesin. Mod `host`/`both` ise host da grup adına yazar. Bireysel seyirci oyu yoktur (S22). |
 | S44 | Oylama puan verir mi? | Karar | Hayır; puansız mola turu. Puan olayı yazılmaz, sıralama değişmez, `points` stüdyoda gizlidir, eşitlik havuzuna alınmaz. |
 | S45 | Kaç giriş, hangi biçim? | Karar | 2–16 giriş, stüdyoda varsayılan 8; tek eleme tablosu, N−1 eşleşme. 2'nin kuvveti olmayan sayıda tur atlamayı sıradaki ilk girişler alır. Karıştırma isteğe bağlı ve oyun açılışında bir kezdir (§3.8b). |
@@ -1751,4 +1803,5 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S47 | Oylama sürerken sayım projeksiyonda görünsün mü? | Karar | Varsayılan hayır; yalnız kaç grubun oy verdiği görünür. Soru ayarı `live_tally` açar. Host her zaman görür (§5.1). |
 | S48 | Telefonda giriş adı görünsün mü? | Karar | Hayır; yalnız A/B düğmeleri (K5, S37). |
 | S49 | Ayrı bir "Oylama oyunu" olacak mı? | Karar | Hayır; yalnız oylamadan oluşan quiz normal oyun olarak açılır ve bitirilir, final ekranı podyum yerine şampiyonu gösterir. |
+| S50 | Site sahibi hesapları nereden yönetir? | Karar (2026-12-25) | Stüdyodaki yalnız kendisinin gördüğü "Yönetim" panelinden; `cmd/seed account …` de kalır. Site sahibi `users.is_platform_owner` ile işaretli tek hesaptır, işareti yalnız `seed account set-owner` verir. Açık kayıt yine yoktur, hesaplar birbirinin içeriğini görmez. Her hesap işlemi değişmez kayda yazılır (§3.2a). S42'deki "süper yönetici arayüzü yoktur" hükmünün yerine geçer. Panel aşamalı gelir; ilk adım işaret, kayıt ve ortak servistir. |
 | S51 | Oyunun sonu nasıl kurulur, birincilik eşit biterse ne olur? | Karar (2026-12-25) | Büyük final (§6.7): son 3 soruda (10'dan az puanlı soruda son 1) puanlar salona kapanır; perde, puan yarışı, 3., 2., 1. ve podyum host'un düğmesiyle açılır. Var olan quiz ve yarışmalarda, yeni quizlerde, demo quizde ve demo yarışmada açık; açılmış oyunlarda kapalı. Birincilik eşitliğini host çözer (§6.6), ayardan bağımsız; oylama ve puanlı soru karışık oyunda da sorulur. Erken bitirilen etaba dönülünce puanlar yeniden görünür. |

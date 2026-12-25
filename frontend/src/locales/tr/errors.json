@@ -147,5 +147,9 @@
   "no_slides_left": "Gösterilecek ara slayt kalmadı.",
   "rejoin_unavailable": "Bu adla dönülebilecek bir grup yok. Adı ekrandaki gibi yazın.",
   "rejoin_pending": "Bu grup için zaten onay bekleyen bir istek var.",
-  "rejoin_denied": "Host onaylamadı ya da süre doldu."
+  "rejoin_denied": "Host onaylamadı ya da süre doldu.",
+  "invalid_email": "Geçerli bir e-posta adresi girin.",
+  "invalid_name": "Ad 1–80 karakter olmalı.",
+  "account_frozen": "Bu hesap dondurulmuş. Bağlantı oluşturmak için önce hesabı yeniden açın.",
+  "own_account": "Kendi hesabınızı donduramazsınız."
 }

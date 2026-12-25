@@ -177,6 +177,28 @@ func schemaExtras() []string {
 		`CREATE UNIQUE INDEX IF NOT EXISTS users_email_key ON users (email)`,
 		check("users", "ui_locale", "ui_locale IS NULL OR "+inList("ui_locale", LocaleTR, LocaleEN)),
 
+		`CREATE UNIQUE INDEX IF NOT EXISTS users_one_platform_owner ON users (is_platform_owner) WHERE is_platform_owner`,
+
+		// --- platform_events
+		fk("platform_events", "actor_id", "users", "RESTRICT"),
+		fk("platform_events", "account_id", "users", "RESTRICT"),
+		check("platform_events", "source", inList("source", PlatformSourcePanel, PlatformSourceCommand, PlatformSourceLink)),
+		check("platform_events", "actor", "(source = 'panel') = (actor_id IS NOT NULL)"),
+		// Hesap silme olmadığından puan olaylarındaki silme istisnası burada yoktur.
+		`CREATE OR REPLACE FUNCTION sorla_platform_events_immutable() RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION 'platform_events is append-only (%)', TG_OP USING ERRCODE = 'P0001';
+END;
+$$ LANGUAGE plpgsql`,
+		`CREATE OR REPLACE TRIGGER platform_events_immutable BEFORE UPDATE OR DELETE ON platform_events
+FOR EACH ROW EXECUTE FUNCTION sorla_platform_events_immutable()`,
+		`CREATE OR REPLACE TRIGGER platform_events_no_truncate BEFORE TRUNCATE ON platform_events
+FOR EACH STATEMENT EXECUTE FUNCTION sorla_platform_events_immutable()`,
+
+		// --- account_links
+		fk("account_links", "user_id", "users", "CASCADE"),
+		`CREATE UNIQUE INDEX IF NOT EXISTS account_links_link_hash_key ON account_links (link_hash)`,
+
 		// --- media_assets
 		check("media_assets", "kind", inList("kind", "image", "audio", "font")),
 		`CREATE UNIQUE INDEX IF NOT EXISTS media_assets_storage_key_key ON media_assets (storage_key)`,

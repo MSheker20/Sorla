@@ -101,7 +101,8 @@ func (w *world) mount(store *repository.Store, clock services.Clock, limiter *mi
 	auth := newAuthSvc(w.t, clock)
 	studio := services.NewStudio(services.StudioOptions{Store: store, Clock: clock, Access: access, Game: game})
 	w.routes = controllers.Register(r.Group("/api/v1"), controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio,
-		Limiter: limiter, PublicOrigin: "https://sorla.test"})
+		Accounts: services.NewAccounts(store, clock),
+		Limiter:  limiter, PublicOrigin: "https://sorla.test"})
 	w.r, w.game, w.access, w.auth, w.studio = r, game, access, auth, studio
 }
 

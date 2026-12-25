@@ -60,6 +60,7 @@ services:
       LOG_FORMAT: json
       LOG_LEVEL: ${LOG_LEVEL:-info}
       UPLOAD_DIR: /uploads
+      STATUS_DIR: /status
       TZ: ${TZ:-Europe/Istanbul}
       # mem_limit'in altında: çöp toplayıcı, büyük görsellerin artığını sınıra dayanmadan temizler.
       GOMEMLIMIT: 200MiB
@@ -67,6 +68,8 @@ services:
     user: "65532:101"
     volumes:
       - sorla_uploads:/uploads
+      # Dosya değil klasör: backup.sh dosyayı yeniden adlandırarak yazar.
+      - ./status:/status:ro
     read_only: true
     tmpfs: [/tmp]
     mem_limit: 256m

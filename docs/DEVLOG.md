@@ -14,6 +14,48 @@
 **Ölçüm:** 100 grup, 200 soru, 1920×1080 Chromium: 20 sn'lik yarışta 1230 kare, en uzun kare 33 ms.
 **Sonradan (kullanıcı):** "Podyuma geç" onay ister; 0-0 biten oyunda da birincilik sorulur; demo yarışmada da ayar açık.
 
+## 2026-12-25 — Yönetim paneli 5/5: yayın koruması
+
+**Yapılanlar:** `deploy.sh` oynanan oyun varsa hiçbir şeyi değiştirmeden durur; `--force` ve Deploy işinde `force` kutusu. Sorgu `ops/active-games.sql`'de, CI'da `ops/deploy_test.sh` ve `TestDeployGuardQuery`.
+**Kararlar (kullanıcı):** açık oyunda 30, biten oyunda 10 dakika; duran yayın kırmızı biter, elle başlatılır; veritabanı okunamazsa yayın durmaz. Açık oyunda "işlem" panelin tanımıdır (oyun, oturum, katılan grup): eski lobiye grup katılıyorsa ya da oyun yeni açılıp başlatılmadıysa da yayın durur.
+**Kararlar (kullanıcı, 4/5 için):** başarılı gece yedeği, hem doğrulanan hem sunucu dışına kopyalanan yedektir. Yönetim sayfasında yalnız Canlı oyunlar 15 saniyede bir yenilenir; Durum sayfa açılınca okunur.
+**Neden `incoming/`:** iş, compose dosyasını ve betikleri `deploy.sh`'tan önce kurulu olanların üstüne yazıyordu; duran yayın yeni dosyaları eski imajla bırakırdı.
+**Neden sorgu ayrı dosyada:** sütun adı değişirse koruma sessizce "ulaşılamadı"ya düşerdi; test bunu yakalar.
+**Geri alma güvenli mi:** evet, migration yok. Oyun sürerken geri almak için `--force` gerekir.
+**Açık konular:** `deploy.sh` ve iş akışı yalnız gerçek dağıtımda uçtan uca denenir. 12 saat sonra kendiliğinden kapanan oyun da 10 dakika "yeni biten" sayılır.
+
+## 2026-12-25 — Yönetim paneli 4/5: canlı oyunlar ve durum
+
+**Yapılanlar:** `GET /admin/games`, `GET /admin/status` ve panelde iki bölüm. `backup.sh daily` sonucunu `status/` altına yazar, api klasörü salt okunur bağlar (`STATUS_DIR`), `deploy.sh` klasörü önceden açar. CI'da `ops/backup_test.sh`.
+**Kararlar (kullanıcı):** son 30 dakikada işlem = "oynanıyor"; aşama durum + etap + soru numarası; yedek kaydı yoksa uyarı.
+**Neden iki dosya:** başarısız gece, son başarılı yedeğin saatini silmemeli.
+**Neden dosya değil klasör bağlanır:** yeniden adlandırarak yazılan dosyanın tek başına bağlanan kopyası eskide kalır.
+**Geri alma güvenli mi:** evet, migration yok. Yayından sonraki ilk gece yedeğine kadar panel "kayıt yok" uyarısı verir.
+**Açık konular:** API yeniden başlayınca ilk 15 saniye bütün sunucular "bağlı" görünür (kopma toleransı).
+
+## 2026-12-25 — Yönetim paneli 3/5: Yönetim ve şifre belirleme sayfaları
+
+**Yapılanlar:** `/studio/admin` (Hesaplar, Son işlemler), hesap menüsünde yalnız site sahibine görünen bağlantı, `/set-password`, TR/EN metinler, sürüm notu 2026.12.15, e2e (`admin.spec.ts`). Sunucu kodu değişmedi.
+**Kararlar (kullanıcı):** sürüm notu yalnız şifre bağlantısını anlatır; `seed account disable` site sahibini de dondurabilir; sekmede başka hesap açıkken şifre belirleyen kişi sayfada uyarılır.
+**Neden istek kimliksiz:** istemci kimlikli isteğin 401'inde stüdyo oturumunu siler; bağlantı sayfası aynı sekmedeki başka oturumu düşürmemeli.
+**Neden e2e yöneticisi site sahibi:** panel testi ayrı bir hesap kurmasın diye `e2e/seed.ts` `account set-owner` da çalıştırır.
+
+## 2026-12-25 — Yönetim paneli 2/5: hesap uçları ve şifre bağlantısı
+
+**Yapılanlar:** `/admin/accounts…` ve `/admin/events` (yeni `owner` kimlik türü), `POST /auth/password-link`, `/me`'de `is_platform_owner`. Migration `0026`: `account_links` ve `users.password_pending`.
+**Kararlar (kullanıcı):** bağlantı ön denetimi yok, bütün geçersizlikler tek 401 `invalid_ticket`; kullanınca oturum açılmaz; şifre başka yolla değişince bağlantı düşer; dondurulmuş hesaba bağlantı üretilmez.
+**Neden hesap başına tek satır:** yenileme, dondurma ve kullanım aynı satırı siler ya da ezer; süresi dolanlar için temizlik işi gerekmez.
+**Neden `account_frozen`:** var olan `account_disabled` 401'dir ve arayüz 401'de site sahibinin kendi oturumunu siler.
+**Açık konular:** `/set-password` sayfası ve yeni hata kodlarının TR/EN metinleri 3/5'te gelir; o zamana dek uçların arayüzü yoktur.
+
+## 2026-12-25 — Yönetim paneli 1/5: site sahibi işareti, hesap kaydı, ortak hesap servisi
+
+**Yapılanlar:** `users.is_platform_owner` ve `seed account set-owner`; değişmez `platform_events` kaydı; hesap kodu `cmd/seed`'den `services.Accounts`'a taşındı. Migration `0025`.
+**Kararlar (kullanıcı):** A4 ve S42'deki "arayüz yok" kararı değişti (S50). İşareti yalnız sunucu komutu verir; kayıt üç kaynağı ayırır: panel, komut, bağlantı.
+**Neden silme istisnası yok:** hesap silinmediği için kaydı temizleyecek meşru bir yol yoktur; puan olaylarındaki `allow_purge` bayrağı burada işlemez.
+**Geri alma güvenli mi:** evet, `0025` yalnız ekler. Kaydı olan hesap satırı artık silinemez (FK RESTRICT).
+**Davranış farkı:** 72 baytı aşan şifre artık bcrypt hatası yerine açık iletiyle reddedilir; zaten dondurulmuş hesabı dondurmak hiçbir şey yazmaz.
+
 ## 2026-12-24 — Ses oynatıcı ve kesme barı, sesleri tek tek çalma, şıklar süreyle
 
 **Yapılanlar:** stüdyoda tarayıcının ses denetimi yerine kendi oynatıcımız (`AudioPlayer`); kesme barı videodan ayrıldı (`TrimBar`), soru ve şık sesinde de var. Host her sesi ayrı çalar (`set_audio_playing` + `track`), display çalan sesi gösterir. Yeni ayar `options_with_timer` (quiz/yarışma varsayılanı + host anahtarı `set_options_with_timer`). Migration `0024`.

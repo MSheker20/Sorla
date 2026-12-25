@@ -200,6 +200,37 @@ func TestAnswerPartialUniqueAndInsertIgnore(t *testing.T) {
 	require.True(t, ok)
 }
 
+func TestPlatformEventsImmutable(t *testing.T) {
+	owner, err := CreateTestOwner(testDB)
+	require.NoError(t, err)
+	e := models.PlatformEvent{Source: models.PlatformSourceCommand, Action: models.PlatformAccountCreated, AccountID: owner}
+	require.NoError(t, New(testDB).Repo(context.Background()).AddPlatformEvent(&e))
+	for _, q := range []string{`UPDATE platform_events SET action = 'x'`, `DELETE FROM platform_events`, `TRUNCATE platform_events`} {
+		err := testDB.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Exec(`SET LOCAL sorla.allow_purge = 'on'`).Error; err != nil {
+				return err
+			}
+			return tx.Exec(q).Error
+		})
+		require.ErrorContains(t, err, "append-only", q)
+	}
+	// Panel kaydı kimin yaptığını taşır, diğerleri taşımaz.
+	require.Error(t, testDB.Create(&models.PlatformEvent{Source: models.PlatformSourcePanel, Action: "x", AccountID: owner}).Error)
+	require.Error(t, testDB.Create(&models.PlatformEvent{Source: models.PlatformSourceCommand, ActorID: &owner, Action: "x", AccountID: owner}).Error)
+}
+
+func TestOnePlatformOwner(t *testing.T) {
+	a, err := CreateTestOwner(testDB)
+	require.NoError(t, err)
+	b, err := CreateTestOwner(testDB)
+	require.NoError(t, err)
+	set := func(id uuid.UUID) error {
+		return testDB.Model(&models.User{}).Where("id = ?", id).Update("is_platform_owner", true).Error
+	}
+	require.NoError(t, set(a))
+	require.True(t, IsUniqueViolation(set(b), "users_one_platform_owner"))
+}
+
 func TestScoreEventsImmutable(t *testing.T) {
 	f := newFixture(t)
 	e := f.event(t, "imm:"+uuid.NewString(), 10)
