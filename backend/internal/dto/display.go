@@ -130,8 +130,48 @@ type DisplayState struct {
 	// FinalView ve Summary yalnız oyun bitince: seçili görünüm ve (podyum dışında) ekrandaki bulgu.
 	FinalView string           `json:"final_view,omitempty"`
 	Summary   *DisplayFinding  `json:"summary,omitempty"`
+	Race      *DisplayRace     `json:"race,omitempty"`
 	Champion  *DisplayChampion `json:"champion,omitempty"`
 	Theme     *Theme           `json:"theme,omitempty"`
+}
+
+// DisplayRace puan yarışı (final_view=race): kareler puanların kapandığı yerde biter. Teams yalnız
+// çubuğu görünen gruplardır. Ekran, yarıştaki yerini started_at ile server_now farkından bulur.
+type DisplayRace struct {
+	StartedAt time.Time            `json:"started_at"`
+	Teams     []DisplayFindingTeam `json:"teams"`
+	Frames    []DisplayRaceFrame   `json:"frames"`
+}
+
+// DisplayRaceFrame bir andaki ilk 8 gruptur; Ordinal karenin son sorusudur, başlangıçta 0.
+type DisplayRaceFrame struct {
+	Ordinal int              `json:"ordinal"`
+	Bars    []DisplayRaceBar `json:"bars"`
+}
+
+// DisplayRaceBar grubun o andaki toplamı.
+type DisplayRaceBar struct {
+	TeamID uuid.UUID `json:"team_id"`
+	Total  int       `json:"total"`
+}
+
+func newDisplayRace(r *services.PublicRace, teams map[uuid.UUID]services.TeamInfo, locale, def string) *DisplayRace {
+	if r == nil {
+		return nil
+	}
+	out := &DisplayRace{StartedAt: r.StartedAt, Teams: []DisplayFindingTeam{}, Frames: make([]DisplayRaceFrame, len(r.Frames))}
+	seen := map[uuid.UUID]bool{}
+	for i, f := range r.Frames {
+		out.Frames[i] = DisplayRaceFrame{Ordinal: f.Ordinal, Bars: make([]DisplayRaceBar, len(f.Bars))}
+		for j, b := range f.Bars {
+			out.Frames[i].Bars[j] = DisplayRaceBar(b)
+			if t, ok := teams[b.TeamID]; ok && !seen[t.ID] {
+				seen[t.ID] = true
+				out.Teams = append(out.Teams, DisplayFindingTeam{ID: t.ID, Name: ResolveText(t.Name, locale, def), Color: t.Color, Shape: t.Shape, Fill: t.Fill})
+			}
+		}
+	}
+	return out
 }
 
 // DisplayFinding ekrandaki özet bulgusu: hardest'ta question, fastest/streak'te teams.
@@ -243,6 +283,7 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 	for _, t := range in.Dir.Teams {
 		teams[t.ID] = t
 	}
+	st.Race = newDisplayRace(v.Race, teams, v.ContentLocale, in.Dir.DefaultLocale)
 	for _, s := range v.Standings {
 		t, ok := teams[s.TeamID]
 		if !ok {

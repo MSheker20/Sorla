@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"sort"
+	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
@@ -194,9 +194,7 @@ func publicStandings(s *models.GameSession, ranking []RankRow, aud Audience) []S
 		}
 		return out
 	}
-	rows := slices.Clone(ranking)
-	sort.Slice(rows, func(i, j int) bool { return rows[i].Position < rows[j].Position })
-	for _, row := range rows {
+	for _, row := range byNumber(ranking) {
 		out = append(out, Standing{TeamID: row.TeamID})
 	}
 	return out
@@ -274,6 +272,31 @@ func applyWinner(res *StageResults, stage *models.GameStage, s *models.GameSessi
 	return nil
 }
 
+// ---- puan yarışı
+
+const (
+	raceFrames = 20 // başlangıç dahil en çok kare
+	raceBars   = 8
+)
+
+// PublicRace puan yarışıdır: taşınan puandan başlar, puanların kapandığı yerde durur.
+type PublicRace struct {
+	StartedAt time.Time   `json:"started_at"`
+	Frames    []RaceFrame `json:"frames"`
+}
+
+// RaceFrame bir andaki ilk gruplardır; Ordinal karenin son sorusu, başlangıçta 0.
+type RaceFrame struct {
+	Ordinal int       `json:"ordinal"`
+	Bars    []RaceBar `json:"bars"`
+}
+
+// RaceBar grubun o andaki toplamıdır.
+type RaceBar struct {
+	TeamID uuid.UUID `json:"team_id"`
+	Total  int       `json:"total"`
+}
+
 // racedSQs puan yarışında yeri olan sorulardır: kapanıştan önce açılmış puanlı sorular, gösterilme
 // sırasıyla. Sonradan iptal edilen soru da oynandığı anda yarışa girer; hepsi iptalse yarış yoktur.
 func racedSQs(r *repository.Repo, s *models.GameSession) ([]repository.ScoredSQ, error) {
@@ -314,4 +337,56 @@ func fillGrandFinal(r *repository.Repo, s *models.GameSession, stage *models.Gam
 		v.NextFinalView, err = nextFinalView(r, s, res.Ranking)
 	}
 	return err
+}
+
+// publicRace yarışın karelerini üretir. Her puan olayı yazıldığı anda ekranda olan sorunun karesine
+// girer (düzeltme ve iptal dahil); çok soru varsa ardışık sorular aynı kareye toplanır.
+func publicRace(r *repository.Repo, s *models.GameSession, ranking []RankRow) (*PublicRace, error) {
+	sqs, err := racedSQs(r, s)
+	if err != nil || len(sqs) == 0 {
+		return nil, err
+	}
+	// Bitmiş oturumda son geçiş, yarışı başlatan set_final_view'dır.
+	tr, err := r.LastTransition(s.ID)
+	if err != nil {
+		return nil, fmt.Errorf("race start: %w", err)
+	}
+	steps := min(len(sqs), raceFrames-1)
+	out := &PublicRace{StartedAt: tr.CreatedAt, Frames: make([]RaceFrame, steps+1)}
+	starts := make([]time.Time, steps)
+	for i := range steps {
+		starts[i] = sqs[i*len(sqs)/steps].ShownAt
+		out.Frames[i+1].Ordinal = sqs[(i+1)*len(sqs)/steps-1].Ordinal
+	}
+	rows, err := r.RaceDeltas(s.StageID, s.ID, starts, *s.ScoresClosedAt)
+	if err != nil {
+		return nil, err
+	}
+	deltas := make([]map[uuid.UUID]int, steps+1)
+	for i := range deltas {
+		deltas[i] = map[uuid.UUID]int{}
+	}
+	for _, d := range rows {
+		deltas[d.Step][d.TeamID] = d.N
+	}
+	// Çekilen grup sıralamada yoktur, yarışa da girmez. Grup numarası yalnız eşit puanda düzeni sabitler.
+	bars := make([]RaceBar, len(ranking))
+	for i, row := range byNumber(ranking) {
+		bars[i].TeamID = row.TeamID
+	}
+	for i := range out.Frames {
+		for j := range bars {
+			bars[j].Total += deltas[i][bars[j].TeamID]
+		}
+		sorted := slices.Clone(bars)
+		slices.SortStableFunc(sorted, func(a, b RaceBar) int { return b.Total - a.Total })
+		out.Frames[i].Bars = sorted[:min(len(sorted), raceBars)]
+	}
+	return out, nil
+}
+
+func byNumber(ranking []RankRow) []RankRow {
+	rows := slices.Clone(ranking)
+	slices.SortFunc(rows, func(a, b RankRow) int { return int(a.Position) - int(b.Position) })
+	return rows
 }

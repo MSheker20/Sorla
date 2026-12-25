@@ -180,10 +180,13 @@ func publicFinding(r *repository.Repo, sum *GameSummary, view, locale, def strin
 }
 
 // fillFinal bitmiş oyunda (son etap) özetin istemciye düşen payını görünüme yazar.
-func (g *Game) fillFinal(r *repository.Repo, s *models.GameSession, v *PublicView, req PublicViewRequest, def string) error {
+func (g *Game) fillFinal(r *repository.Repo, s *models.GameSession, ranking []RankRow, v *PublicView, req PublicViewRequest, def string) (err error) {
 	if inCeremony(s.FinalView) && req.Audience == AudienceDisplay {
 		v.FinalView = s.FinalView
-		return nil
+		if s.FinalView == models.FinalRace {
+			v.Race, err = publicRace(r, s, ranking)
+		}
+		return err
 	}
 	if v.ScoresClosed {
 		return nil // birinci açılana dek telefona hiçbir bulgu gitmez

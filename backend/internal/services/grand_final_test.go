@@ -309,3 +309,140 @@ func TestGrandFinalSetting(t *testing.T) {
 		require.Equal(t, on, plan.game.GrandFinal)
 	}
 }
+
+// raceTotals karedeki toplamları grup sırasına göre döner; ilk 8'de olmayan grup -1'dir.
+func (e *env) raceTotals(f RaceFrame) []int {
+	out := make([]int, len(e.teams))
+	for i, tm := range e.teams {
+		out[i] = -1
+		for _, b := range f.Bars {
+			if b.TeamID == tm.ID {
+				out[i] = b.Total
+			}
+		}
+	}
+	return out
+}
+
+// TestRaceFrames: düzeltme ve iptal yapıldığı anda yarışa girer, taşınan puan başlangıçtır; kapanıştan
+// sonraki değişiklik yalnız açılışa yansır.
+func TestRaceFrames(t *testing.T) {
+	two := int16(2)
+	e := gfEnv(t, envOpts{stages: 2, advance: &two, carry: true, questions: 5, pool: 1})
+	e.open(0)
+	gfPlay(t, e, 0, 1)
+	gfPlay(t, e, 1)
+	e.must(ActionEndStage)
+	e.must(ActionFinalize)
+	e.clock.Advance(time.Minute)
+	e.open(1) // taşınan: grup 0 10, grup 1 20
+
+	adjust := func(team, delta int) {
+		t.Helper()
+		e.clock.Advance(time.Second)
+		_, err := e.g.ManualAdjust(e.ctx, ManualAdjustRequest{SessionID: e.sid, TeamID: e.teams[team].ID, Delta: delta, Reason: "düzeltme", RequestID: uuid.New(), Actor: HostActor(e.host)})
+		require.NoError(t, err)
+	}
+	gfPlay(t, e, 0) // 20, 20
+	first := *e.session().CurrentSQID
+	gfPlay(t, e, 0, 1) // 30, 30
+	adjust(1, 5)       // 2. soruda: 30, 35
+	gfPlay(t, e, 0)    // 40, 35
+	e.clock.Advance(time.Second)
+	e.must(ActionVoidQuestion, func(r *ActionRequest) { r.SQID = &first }) // 3. soruda: 30, 35
+	gfPlay(t, e)                                                           // iptalle 4 soru kaldı
+	require.False(t, e.public(AudienceDisplay, 0).ScoresClosed)
+	gfPlay(t, e, 0) // kapalı: 40, 35
+	require.True(t, e.public(AudienceDisplay, 0).ScoresClosed)
+	adjust(1, 100) // kapanıştan sonra: 40, 135
+	e.must(ActionEndStage)
+	e.must(ActionFinalize)
+	require.Nil(t, e.public(AudienceDisplay, 0).Race, "perdede yarış verisi yok")
+	e.clock.Advance(time.Second)
+	started := e.clock.Now()
+	e.must(ActionSetFinalView, view(models.FinalRace))
+	e.clock.Advance(7 * time.Second)
+
+	v := e.public(AudienceDisplay, 0)
+	require.True(t, started.Equal(v.Race.StartedAt), "yenilenen ekran kaldığı saniyeyi bulur")
+	require.Equal(t, 7*time.Second, v.ServerNow.Sub(v.Race.StartedAt))
+	var ordinals []int
+	var totals [][]int
+	for _, f := range v.Race.Frames {
+		ordinals = append(ordinals, f.Ordinal)
+		totals = append(totals, e.raceTotals(f)[:2])
+	}
+	require.Equal(t, []int{0, 1, 2, 3, 4}, ordinals)
+	require.Equal(t, [][]int{{10, 20}, {20, 20}, {30, 35}, {30, 35}, {30, 35}}, totals)
+	require.Equal(t, e.teams[1].ID, v.Race.Frames[0].Bars[0].TeamID, "çubuklar o anki sırayla")
+	require.Nil(t, e.public(AudiencePlay, 0).Race)
+	e.must(ActionSetFinalView, view(models.FinalPodium))
+	require.Equal(t, 135, e.public(AudienceDisplay, 0).Standings[0].Total)
+
+	// Etap erken bitince kural oynanan sorulara uygulanır: 3 sorudan son 1'i yarışta yoktur. Çekilen grup da yoktur.
+	e = gfEnv(t, envOpts{teams: 4, questions: 12})
+	e.open(0)
+	gfPlay(t, e, 0, 3)
+	gfPlay(t, e, 0, 1)
+	gfPlay(t, e, 1)
+	_, err := NewStudio(StudioOptions{Store: testStore, Clock: e.clock}).WithdrawTeam(e.ctx, e.game.ID, e.stages[0].ID, e.teams[3].ID, "gitti")
+	require.NoError(t, err)
+	e.must(ActionEndStage)
+	e.must(ActionFinalize)
+	e.must(ActionSetFinalView, view(models.FinalRace))
+	frames := e.public(AudienceDisplay, 0).Race.Frames
+	require.Len(t, frames, 3)
+	require.Equal(t, []int{20, 10, 0, -1}, e.raceTotals(frames[2]))
+}
+
+// TestRaceAtScale: 100 grup ve 200 soruda en çok 20 kare ve 8 çubuk; son kare kapanıştaki toplamdır.
+func TestRaceAtScale(t *testing.T) {
+	const teams, questions = 100, 200
+	e := gfEnv(t, envOpts{teams: 3, questions: questions})
+	extra := make([]models.GameTeam, 0, teams)
+	for i := 3; i < teams; i++ {
+		extra = append(extra, models.GameTeam{ID: uuid.New(), GameID: e.game.ID, Name: models.LocalizedText{"tr": "G" + uuid.NewString()}, Color: "team-1", Shape: "circle"})
+	}
+	e.create(&extra)
+	e.teams = append(e.teams, extra...)
+	sts := make([]models.StageTeam, 0, teams)
+	for i := 3; i < teams; i++ {
+		sts = append(sts, models.StageTeam{StageID: e.stages[0].ID, TeamID: e.teams[i].ID, Position: int16(i)})
+	}
+	e.create(&sts)
+	e.open(0)
+
+	// Oynanmış 197 soru doğrudan yazılır: grup i, i. sorudan başlayarak her soruda 10 alır.
+	open := questions - 3
+	cut := t0.Add(time.Hour)
+	sqs := make([]models.SessionQuestion, open)
+	var events []models.ScoreEvent
+	want := make([]int, teams)
+	for q := range sqs {
+		at := t0.Add(time.Duration(q+1) * 10 * time.Second)
+		sqs[q] = models.SessionQuestion{ID: uuid.New(), SessionID: e.sid, GameQuestionID: e.qs[0][q].ID, Ordinal: int16(q + 1), Status: models.SQRevealed,
+			AnswerMode: models.ModeBoth, Points: 10, ScoringRule: "fixed", ShownAt: at, RevealedAt: &at}
+		for i := 0; i < teams && i <= q; i++ {
+			want[i] += 10
+			events = append(events, models.ScoreEvent{SessionID: e.sid, StageID: e.stages[0].ID, TeamID: e.teams[i].ID, SQID: &sqs[q].ID,
+				Kind: models.ScoreKindAnswer, Delta: 10, IdempotencyKey: uuid.NewString(), ActorType: models.ActorSystem, CreatedAt: at.Add(time.Second)})
+		}
+	}
+	require.NoError(t, e.db.CreateInBatches(&sqs, 500).Error)
+	require.NoError(t, e.db.CreateInBatches(&events, 2000).Error)
+	require.NoError(t, e.db.Model(&models.GameSession{}).Where("id = ?", e.sid).
+		Updates(map[string]any{"status": models.StatusFinished, "final_view": models.FinalRace, "scores_closed_at": cut}).Error)
+
+	began := time.Now()
+	race := e.public(AudienceDisplay, 0).Race
+	require.Less(t, time.Since(began), 2*time.Second)
+	require.Len(t, race.Frames, raceFrames)
+	last := race.Frames[raceFrames-1]
+	require.Equal(t, open, last.Ordinal)
+	for _, f := range race.Frames {
+		require.Len(t, f.Bars, raceBars)
+	}
+	for i, b := range last.Bars {
+		require.Equal(t, RaceBar{TeamID: e.teams[i].ID, Total: want[i]}, b)
+	}
+}

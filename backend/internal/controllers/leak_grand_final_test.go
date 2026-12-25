@@ -189,6 +189,10 @@ func TestLeakGrandFinal(t *testing.T) {
 	}
 	step("curtain", nil, 0, 1, 2)
 	step("race", nil, 0, 1, 2)
+	frames := data(t, rw.call(http.MethodGet, "/display/state", cl.display, nil), 200)["race"].(obj)["frames"].([]any)
+	last := frames[len(frames)-1].(obj)
+	assert.Equal(t, 2.0, last["ordinal"], "yarış puanların kapandığı yerde durur")
+	assert.Equal(t, 30.0, last["bars"].([]any)[0].(obj)["total"], "kapalı sorunun puanı yarışta yoktur")
 	step("third", []int{2}, 0, 2)
 	step("second", []int{3, 2}, 0)
 	step("first", []int{1, 3, 2})

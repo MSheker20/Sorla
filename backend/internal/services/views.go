@@ -161,6 +161,7 @@ type PublicView struct {
 	// Oyun bitince (son etap): display'de seçili görünüm ve bulgusu, play'de kendi grubunun bulguları.
 	FinalView  string         `json:"final_view,omitempty"`
 	Finding    *PublicFinding `json:"finding,omitempty"`
+	Race       *PublicRace    `json:"race,omitempty"` // yalnız display'de ve yarış adımında
 	OwnSummary *OwnSummary    `json:"own_summary,omitempty"`
 	// Tie eşit küme (PC §5.1): eşitlik sorusunda ve eşitlik bekleyen stage_results'ta dolu.
 	Tie *PublicTie `json:"tie,omitempty"`
@@ -350,7 +351,7 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		}
 	}
 	if s.Status == models.StatusFinished && v.Stage.IsLast {
-		if err := g.fillFinal(r, s, v, req, comp.DefaultLocale); err != nil {
+		if err := g.fillFinal(r, s, res.Ranking, v, req, comp.DefaultLocale); err != nil {
 			return nil, err
 		}
 	}

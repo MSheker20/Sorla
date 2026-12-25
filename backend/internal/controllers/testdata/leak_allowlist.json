@@ -4029,7 +4029,22 @@
      "teams[]"
     ],
     "add": [
-     "session.scores_closed"
+     "session.scores_closed",
+     "race",
+     "race.started_at",
+     "race.teams",
+     "race.teams[].id",
+     "race.teams[].name",
+     "race.teams[].name.locale",
+     "race.teams[].name.text",
+     "race.teams[].color",
+     "race.teams[].shape",
+     "race.teams[].fill",
+     "race.frames",
+     "race.frames[].ordinal",
+     "race.frames[].bars",
+     "race.frames[].bars[].team_id",
+     "race.frames[].bars[].total"
     ]
    },
    "third": {

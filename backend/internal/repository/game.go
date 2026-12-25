@@ -381,6 +381,34 @@ GROUP BY e.team_id`, stageID, sessionID).Scan(&rows).Error
 	return toMap(rows), nil
 }
 
+// RaceDelta grubun yarışın bir karesindeki net puan değişimidir.
+type RaceDelta struct {
+	TeamID uuid.UUID
+	Step   int
+	N      int
+}
+
+// RaceDeltas StageTotals'ın before'dan önceki olaylarını, yazıldıkları ana göre karelere böler: Step,
+// başlangıcı olayın anından sonra olmayan son karedir (1…); ilk kareden önceki her şey 0'dır.
+func (r *Repo) RaceDeltas(stageID, sessionID uuid.UUID, starts []time.Time, before time.Time) ([]RaceDelta, error) {
+	at := make(models.StringArray, len(starts))
+	for i, t := range starts {
+		at[i] = t.UTC().Format(time.RFC3339Nano)
+	}
+	var rows []RaceDelta
+	err := r.db.Raw(`SELECT e.team_id, width_bucket(e.created_at, CAST(CAST(? AS text) AS timestamptz[])) AS step, SUM(e.delta)::int AS n
+FROM score_events e
+LEFT JOIN score_events o ON o.id = e.reverses_event_id
+LEFT JOIN session_questions sq ON sq.id = e.sq_id
+WHERE e.stage_id = ? AND sq.tiebreak_team_ids IS NULL AND e.created_at < ?
+  AND (e.kind = 'carry_in' OR (e.kind = 'reversal' AND o.kind = 'carry_in') OR e.session_id = ?)
+GROUP BY e.team_id, step`, at, stageID, before, sessionID).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("race deltas: %w", err)
+	}
+	return rows, nil
+}
+
 // answerIsCorrect `a` cevabının (soru `sq`, şık `o`) doğru sayılma koşulu.
 const answerIsCorrect = `(o.is_correct OR (a.numeric_value IS NOT NULL AND (SELECT COALESCE(SUM(e.delta), 0) FROM score_events e
     WHERE e.sq_id = sq.id AND e.team_id = a.team_id AND e.kind IN ('answer', 'reversal')) > 0))`
