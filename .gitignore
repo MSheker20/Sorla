@@ -24,3 +24,9 @@ backend/uploads/
 graphify-out/
 .claude/settings.local.json
 .claude/worktrees/
+# Yerel araç çıktıları: dış denetim raporları, diğer ajanlar için skill bağlantıları, makineye özel önizleme ayarı
+/agy-*.md
+/.agents/
+.claude/launch.json
+# Tanıtım videosu çıktıları (kaynak feat/tanitim-videosu dalında)
+/video/out/
