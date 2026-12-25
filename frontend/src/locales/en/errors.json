@@ -147,5 +147,9 @@
   "no_slides_left": "There are no slides left to show.",
   "rejoin_unavailable": "There is no team to return to with that name. Type it as shown on the screen.",
   "rejoin_pending": "There is already a request waiting for this team.",
-  "rejoin_denied": "The host declined or the request timed out."
+  "rejoin_denied": "The host declined or the request timed out.",
+  "invalid_email": "Enter a valid email address.",
+  "invalid_name": "The name must be 1–80 characters.",
+  "account_frozen": "This account is frozen. Reopen it before creating a link.",
+  "own_account": "You cannot freeze your own account."
 }

@@ -50,13 +50,14 @@ go run ./cmd/seed account enable  --email x@okul.k12.tr
 go run ./cmd/seed account set-owner --email ben@ornek.test   # site sahibi işareti bu hesaba geçer (S50)
 ```
 
-`-reset-admin-password` eski adıyla bir süre `account reset-password --email $SEED_ADMIN_EMAIL` kısayolu olarak kalır. `list` çıktısı: e-posta, ad, oluşturma, son giriş, durum, quiz sayısı. Üretimde `docker compose run --rm --entrypoint /app/seed api account …` ile çalışır (DEPLOY'a eklenir).
+`-reset-admin-password` eski adıyla bir süre `account reset-password --email $SEED_ADMIN_EMAIL` kısayolu olarak kalır. `list` çıktısı: e-posta, ad, oluşturma, son giriş, durum, quiz sayısı. Üretimde `docker compose run --rm --entrypoint /app/seed api account …` ile çalışır (DEPLOY'a eklenir). `disable` site sahibinin hesabını da dondurabilir; kendini dondurma yasağı yalnız paneldedir.
 
 ## Frontend (küçük)
 
 - Tema listesinde sistem temaları "Hazır" rozetiyle, düzenle/sil düğmeleri olmadan; "Kopyala ve düzenle" bu planın dışında.
 - Yeni hata kodları `errors.account_disabled`, `errors.theme_read_only` (TR + EN).
 - Başka değişiklik yok; filtreleme sunucuda.
+- **Sonradan (S50):** site sahibine `/studio/admin` (Hesaplar, Son işlemler; bağlantısı hesap menüsünde) ve herkese açık `/set-password#t=<kod>` sayfası.
 
 ## Testler (bitiş ölçütü)
 

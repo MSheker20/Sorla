@@ -10,8 +10,8 @@ import { LOOKS, setLook, useLook } from './look'
 
 const ROW = 'flex min-h-11 w-full items-center gap-3 rounded-1 px-3 text-left text-sm font-semibold hover:bg-hover'
 
-/** Menünün altındaki hesap düğmesi ve paneli: görünüm, hesap, kısayollar, yenilikler, çıkış. */
-export function AccountMenu({ name, className, labelClassName, onLogout }: { name: string; className: string; labelClassName: string; onLogout: () => void }): JSX.Element {
+/** Menünün altındaki hesap düğmesi ve paneli: görünüm, hesap, yönetim (yalnız site sahibi), kısayollar, yenilikler, çıkış. */
+export function AccountMenu({ name, owner, className, labelClassName, onLogout }: { name: string; owner: boolean; className: string; labelClassName: string; onLogout: () => void }): JSX.Element {
   const { t } = useTranslation(['studio', 'common'])
   const look = useLook()
   const { pathname } = useLocation()
@@ -52,7 +52,7 @@ export function AccountMenu({ name, className, labelClassName, onLogout }: { nam
         type="button"
         className={className}
         aria-expanded={open}
-        aria-current={pathname.startsWith('/studio/account') ? 'page' : undefined}
+        aria-current={/^\/studio\/(account|admin)/.test(pathname) ? 'page' : undefined}
         title={name}
         onClick={() => {
           setOpenAt(open ? null : pathname)
@@ -88,6 +88,11 @@ export function AccountMenu({ name, className, labelClassName, onLogout }: { nam
           <Link to="/studio/account" className={ROW}>
             {row('settings', t('nav.account_settings'))}
           </Link>
+          {owner && (
+            <Link to="/studio/admin" className={ROW}>
+              {row('users', t('admin.title'))}
+            </Link>
+          )}
           <button
             type="button"
             className={ROW}

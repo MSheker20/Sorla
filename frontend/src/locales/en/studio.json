@@ -1016,5 +1016,77 @@
     "add_n_other": "Add {{count}} questions",
     "done_one": "{{count}} question added.",
     "done_other": "{{count}} questions added."
+  },
+  "admin": {
+    "title": "Administration",
+    "accounts": "Accounts",
+    "create": "Create account",
+    "create_help": "You get a single-use link once the account is created. You send the link to the person, and they choose their own password.",
+    "status": {
+      "active": "Active",
+      "password_pending": "Waiting for password",
+      "disabled": "Frozen"
+    },
+    "never_signed_in": "Has not signed in yet",
+    "last_login": "Last sign-in: {{date}}",
+    "quizzes_one": "{{count}} quiz",
+    "quizzes_other": "{{count}} quizzes",
+    "media": "Media: {{size}}",
+    "link": {
+      "button": "Create password link",
+      "named": "{{name}}: create password link",
+      "help": "The previous link stops working. The old password works until the new link is used; then the account’s studio, host and display sessions are closed."
+    },
+    "disable": {
+      "button": "Freeze",
+      "named": "{{name}}: freeze account",
+      "help": "Sign-in is blocked, and studio sessions and any pending password link stop working. No data is deleted; you can reopen the account later.",
+      "done": "{{name}} is frozen."
+    },
+    "enable": {
+      "button": "Reopen",
+      "named": "{{name}}: reopen account",
+      "help": "Sign-in works again with the old password. If the person never chose a password, create a new password link afterwards.",
+      "done": "{{name}} is reopened."
+    },
+    "open_games_one": "This account has {{count}} open game. The game continues even if the account is frozen.",
+    "open_games_other": "This account has {{count}} open games. The games continue even if the account is frozen.",
+    "field": {
+      "email": "Email",
+      "name": "Name",
+      "password": "Your own password to confirm",
+      "link": "Link"
+    },
+    "rate_limited_one": "You can make at most 5 account changes per minute. Try again in {{count}} second.",
+    "rate_limited_other": "You can make at most 5 account changes per minute. Try again in {{count}} seconds.",
+    "link_ready": "Password link is ready",
+    "link_help": "Send this link to the person. It works once and is valid until {{date}}. It is not shown again after you close this window.",
+    "copy": "Copy link",
+    "copied": "Copied.",
+    "copy_failed": "Could not copy. Copy the selected link yourself.",
+    "events": "Recent actions",
+    "no_events": "No actions yet.",
+    "event": {
+      "account_created": "Account created",
+      "password_link_created": "Password link created",
+      "password_set": "Password set",
+      "password_reset": "Password reset",
+      "account_disabled": "Account frozen",
+      "account_enabled": "Account reopened",
+      "owner_set": "Made site owner"
+    },
+    "source": {
+      "panel": "Panel",
+      "command": "Server command",
+      "link": "Password link"
+    },
+    "set_password": {
+      "title": "Choose your password",
+      "submit": "Save password",
+      "other_open": "Your password is saved. Another account is open in this tab; sign out first to sign in.",
+      "no_code": "This page only opens with the link that was sent to you.",
+      "reopen": "Open the link again from the message you received.",
+      "ask_new": "Ask the person who sent the link for a new one."
+    }
   }
 }

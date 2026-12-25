@@ -6,6 +6,13 @@
 
 ---
 
+## 2026-12-25 — Yönetim paneli 3/5: Yönetim ve şifre belirleme sayfaları
+
+**Yapılanlar:** `/studio/admin` (Hesaplar, Son işlemler), hesap menüsünde yalnız site sahibine görünen bağlantı, `/set-password`, TR/EN metinler, sürüm notu 2026.12.15, e2e (`admin.spec.ts`). Sunucu kodu değişmedi.
+**Kararlar (kullanıcı):** sürüm notu yalnız şifre bağlantısını anlatır; `seed account disable` site sahibini de dondurabilir; sekmede başka hesap açıkken şifre belirleyen kişi sayfada uyarılır.
+**Neden istek kimliksiz:** istemci kimlikli isteğin 401'inde stüdyo oturumunu siler; bağlantı sayfası aynı sekmedeki başka oturumu düşürmemeli.
+**Neden e2e yöneticisi site sahibi:** panel testi ayrı bir hesap kurmasın diye `e2e/seed.ts` `account set-owner` da çalıştırır.
+
 ## 2026-12-25 — Yönetim paneli 2/5: hesap uçları ve şifre bağlantısı
 
 **Yapılanlar:** `/admin/accounts…` ve `/admin/events` (yeni `owner` kimlik türü), `POST /auth/password-link`, `/me`'de `is_platform_owner`. Migration `0026`: `account_links` ve `users.password_pending`.

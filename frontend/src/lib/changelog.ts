@@ -17,6 +17,15 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.15',
+    codename: 'Cetvel',
+    date: '2026-12-25',
+    items: {
+      tr: ['Yeni hesap açılınca ya da şifre sıfırlanınca size bir bağlantı gönderilir ve şifrenizi kendiniz belirlersiniz. Bağlantı 48 saat geçerlidir ve bir kez kullanılır.'],
+      en: ['When your account is created or your password is reset, you are sent a link and choose the password yourself. The link is valid for 48 hours and works once.'],
+    },
+  },
+  {
     version: '2026.12.14',
     codename: 'Cetvel',
     date: '2026-12-24',
