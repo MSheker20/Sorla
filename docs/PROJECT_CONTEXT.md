@@ -20,12 +20,12 @@ Oyun açılırken iki **katılım modundan** biri seçilir (§3.3):
 
 | Rol | Kimlik | Nasıl elde edilir | Yetki |
 |---|---|---|---|
-| `admin` | Tek yönetici hesabı (e-posta + şifre) | `POST /auth/login` → JWT | Tüm içerik (quiz, soru, medya, tema, hazır gruplar), oyun açma (açan cihaz için host oturumu üretilir), host/display/player oturumlarını iptal etme, sonuçları dışa aktarma. Oyun kontrol uçlarını JWT ile **çağıramaz** (S01); oyunu bir host oturumu üzerinden yönetir. |
+| `admin` | Stüdyo hesabı (e-posta + şifre); hesaplar birden çoktur, içerik hesaba özeldir (S42) | `POST /auth/login` → JWT | Tüm içerik (quiz, soru, medya, tema, hazır gruplar), oyun açma (açan cihaz için host oturumu üretilir), host/display/player oturumlarını iptal etme, sonuçları dışa aktarma. Oyun kontrol uçlarını JWT ile **çağıramaz** (S01); oyunu bir host oturumu üzerinden yönetir. |
 | `host` | Oyun başına host oturumu | Oyunu açan admin isteğiyle ya da `POST /games/:id/host-sessions` (admin) ya da tek kullanımlık telefon eşleştirme bağlantısı (§9.3) → opak host token | Bir oyunu yönetir: soru gösterme, süre, kapatma, cevabı açma, puan düzeltme, cevap girme (`host`/`both` modunda), grup çıkarma, etap bitirme, display bileti ve telefon eşleştirme bağlantısı üretme. İçeriği **düzenleyemez**. |
 | `player` | Grup cihazı | `POST /play/join` (açık girişte oyun PIN'i + grup adı; hazır modda grup kodu ya da QR) → opak player token | Yalnızca kendi grubunun adına, açık penceredeki soruya bir cevap gönderir; kendi grubunun durumunu ve genel skor tablosunu görür. |
 | `display` | Projeksiyon ekranı | Host'un ürettiği tek kullanımlık display biletinin (§9.3) değiş tokuşu → opak display token | Yalnızca okuma: oyunun herkese açık görünümü. Hiçbir değişiklik yapamaz. |
 
-Yetki sırası `admin > host > player` (CLAUDE.md). Bu sıra "admin her host ucunu çağırır" anlamına gelmez; her uç gerekli kimlik türünü açıkça ister (§9.1). `display` bir rol değil, salt okunur bir istemci türüdür ve sırada yer almaz. Sistemde tek yönetici hesabı vardır (§3.2).
+Yetki sırası `admin > host > player` (CLAUDE.md). Bu sıra "admin her host ucunu çağırır" anlamına gelmez; her uç gerekli kimlik türünü açıkça ister (§9.1). `display` bir rol değil, salt okunur bir istemci türüdür ve sırada yer almaz. Hesapları yalnız site sahibi yönetir (§3.2, §8.2a).
 
 ### 1.2 Ekranlar
 
@@ -1209,7 +1209,7 @@ Açık kayıt ve hesap silme ucu yoktur. Hesapları yalnız site sahibi yönetir
 - **Yetki:** admin JWT + `users.is_platform_owner`. İşaret her istekte kullanıcı satırından okunur, JWT'de rol yoktur. Başka hesap 404 `not_found` alır; belirteçsiz 401; host, play ve display belirteci 403.
 - Hesap değiştiren her uç site sahibinin kendi şifresini ister (400 `wrong_password`) ve `PUT /me/password` ile aynı dakikada 5 sayacını kullanır.
 - Hedef hesabın durumu hiçbir zaman 401 döndürmez: istemci 401'de kendi oturumunu siler.
-- `url` = `<origin>/set-password#t=<kod>`; kod sorguya, loga ve kayda yazılmaz.
+- `url` = `<origin>/set-password#t=<kod>`; kod sorguya, loga ve kayda yazılmaz. Sayfa kodu okur okumaz adresten siler ve isteği kimliksiz gönderir: 401 `invalid_ticket` aynı sekmedeki stüdyo oturumunu düşürmez.
 - Yanıtlar hiçbir oyun ya da quiz içeriği taşımaz, yalnız sayılar.
 
 ### 8.3 Quiz ve oyun

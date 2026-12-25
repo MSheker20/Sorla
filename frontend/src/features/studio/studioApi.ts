@@ -4,6 +4,7 @@ import { apiDownload, apiRequest, apiUpload, saveBlob } from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
 import type {
   AccountGames,
+  AdminAccount,
   AdminLoginResponse,
   AdminTokenResponse,
   AdminUser,
@@ -18,6 +19,8 @@ import type {
   MediaAsset,
   MediaKind,
   MediaPage,
+  PasswordLink,
+  PlatformEvent,
   OpenGameInput,
   OpenGameResult,
   Question,
@@ -55,6 +58,9 @@ export const studioKeys = {
   media: () => ['studio', 'media'] as const,
   mediaList: (kind: MediaKind | '') => ['studio', 'media', 'list', kind] as const,
   themes: () => ['studio', 'themes'] as const,
+  admin: () => ['studio', 'admin'] as const,
+  adminAccounts: () => ['studio', 'admin', 'accounts'] as const,
+  adminEvents: () => ['studio', 'admin', 'events'] as const,
 }
 
 // ---- Kimlik (PC §8.2) ----
@@ -74,6 +80,37 @@ export function getMe(signal?: AbortSignal): Promise<AdminUser> {
   const opts: Parameters<typeof apiRequest>[1] = { auth: 'admin' }
   if (signal) opts.signal = signal
   return apiRequest<AdminUser>('/me', opts)
+}
+
+/** Bağlantıdaki tek kullanımlık kodla şifre belirler (PC §8.2). Kimliksizdir; oturum açmaz ve kapatmaz. */
+export async function redeemPasswordLink(token: string, password: string): Promise<void> {
+  await apiRequest<Record<string, never>>('/auth/password-link', { method: 'POST', body: { token, password } })
+}
+
+// ---- Yönetim paneli (PC §8.2a); yalnız site sahibi ----
+
+export function listAccounts(signal: AbortSignal): Promise<AdminAccount[]> {
+  return apiRequest<AdminAccount[]>('/admin/accounts', { auth: 'admin', signal })
+}
+
+export function listPlatformEvents(signal: AbortSignal): Promise<PlatformEvent[]> {
+  return apiRequest<PlatformEvent[]>('/admin/events', { auth: 'admin', signal })
+}
+
+export function createAccount(input: { email: string; name: string }, currentPassword: string): Promise<PasswordLink> {
+  return apiRequest<PasswordLink>('/admin/accounts', { method: 'POST', auth: 'admin', body: { ...input, current_password: currentPassword } })
+}
+
+export function createPasswordLink(id: string, currentPassword: string): Promise<PasswordLink> {
+  return apiRequest<PasswordLink>(`/admin/accounts/${encodeURIComponent(id)}/password-link`, { method: 'POST', auth: 'admin', body: { current_password: currentPassword } })
+}
+
+export async function setAccountDisabled(id: string, disabled: boolean, currentPassword: string): Promise<void> {
+  await apiRequest<Record<string, never>>(`/admin/accounts/${encodeURIComponent(id)}/${disabled ? 'disable' : 'enable'}`, {
+    method: 'POST',
+    auth: 'admin',
+    body: { current_password: currentPassword },
+  })
 }
 
 /** Şifre değişince sunucu `tv`'yi artırır: eski token ölür, dönen yenisi saklanır. */

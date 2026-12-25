@@ -728,6 +728,8 @@ export interface AdminUser {
   name: string
   ui_locale: string | null
   last_login_at?: Timestamp | null
+  /** Yalnız `GET /me` döner (S50). */
+  is_platform_owner?: boolean
 }
 
 export interface AdminLoginResponse {
@@ -1229,4 +1231,34 @@ export interface ContrastFailure {
   pair: [string, string]
   ratio: number
   min: number
+}
+
+// ---- Yönetim paneli (PC §8.2a) ----
+
+export interface AdminAccount {
+  id: Uuid
+  name: string
+  email: string
+  status: 'active' | 'password_pending' | 'disabled'
+  created_at: Timestamp
+  last_login_at: Timestamp | null
+  quiz_count: number
+  media_bytes: number
+  open_game_count: number
+}
+
+/** Tek kullanımlık şifre bağlantısı; `url` yalnız bu yanıtta bulunur. */
+export interface PasswordLink {
+  account_id: Uuid
+  url: string
+  expires_at: Timestamp
+}
+
+export interface PlatformEvent {
+  id: number
+  source: 'panel' | 'command' | 'link'
+  action: 'account_created' | 'password_link_created' | 'password_set' | 'password_reset' | 'account_disabled' | 'account_enabled' | 'owner_set'
+  account_name: string
+  account_email: string
+  created_at: Timestamp
 }

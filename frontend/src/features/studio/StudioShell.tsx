@@ -146,7 +146,7 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
             <Icon name={small ? 'layout-sidebar-left-expand' : 'layout-sidebar-left-collapse'} className="size-5.5" />
             <span className={label}>{small ? t('nav.expand') : t('nav.collapse')}</span>
           </button>
-          <AccountMenu name={me.data === undefined ? '' : me.data.name !== '' ? me.data.name : me.data.email} className={item} labelClassName={label} onLogout={onLogout} />
+          <AccountMenu name={me.data === undefined ? '' : me.data.name !== '' ? me.data.name : me.data.email} owner={me.data?.is_platform_owner === true} className={item} labelClassName={label} onLogout={onLogout} />
         </aside>
         <main id="studio-main" tabIndex={-1} className="min-w-0 flex-1 p-5 focus:outline-none max-md:pb-28 lg:p-8">
           <div className="mx-auto w-full max-w-375">

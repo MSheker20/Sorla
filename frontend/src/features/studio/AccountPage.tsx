@@ -7,19 +7,11 @@ import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { ConfirmInline } from './ConfirmInline'
 import { errorText } from './errorText'
 import { PageTitle } from './PageTitle'
+import { weakPassword } from './passwordRule'
 import { changePassword, revokeAllSessions } from './studioApi'
 import { btnPrimary, errorCls, headingCls, helpCls, inputCls, labelCls, panelCls } from './ui'
 
-const MIN_LEN = 10
-const MAX_LEN = 128
-const MAX_BYTES = 72
-
-/** Sunucu kuralının aynası (PC §8.2): 10–128 karakter, en çok 72 bayt. */
-function weak(pw: string): boolean {
-  return Array.from(pw).length < MIN_LEN || Array.from(pw).length > MAX_LEN || new TextEncoder().encode(pw).length > MAX_BYTES
-}
-
-/** Rota: /studio/account — şifre değiştirme ve tüm oturumları iptal (yönetici yönetimi 2f'ye ayrılacak). */
+/** Rota: /studio/account — şifre değiştirme ve tüm oturumları iptal. */
 export default function AccountPage(): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const { t: tc } = useTranslation()
@@ -39,7 +31,7 @@ export default function AccountPage(): JSX.Element {
     if (busy.current) return
     setError(null)
     setDone(null)
-    if (weak(next)) {
+    if (weakPassword(next)) {
       setFieldError('weak')
       return
     }

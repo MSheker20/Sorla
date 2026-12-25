@@ -1016,5 +1016,76 @@
     "add_n_other": "{{count}} soruyu ekle",
     "done_one": "{{count}} soru eklendi.",
     "done_other": "{{count}} soru eklendi."
+  },
+  "admin": {
+    "title": "Yönetim",
+    "accounts": "Hesaplar",
+    "create": "Hesap aç",
+    "create_help": "Hesap açılınca size tek kullanımlık bir bağlantı verilir. Bağlantıyı kişiye siz gönderirsiniz; şifresini kendisi belirler.",
+    "status": {
+      "active": "Etkin",
+      "password_pending": "Şifre bekleniyor",
+      "disabled": "Dondurulmuş"
+    },
+    "never_signed_in": "Henüz giriş yapmadı",
+    "last_login": "Son giriş: {{date}}",
+    "quizzes_one": "{{count}} quiz",
+    "quizzes_other": "{{count}} quiz",
+    "media": "Medya: {{size}}",
+    "link": {
+      "button": "Şifre bağlantısı oluştur",
+      "named": "{{name}}: şifre bağlantısı oluştur",
+      "help": "Önceki bağlantı geçersiz olur. Eski şifre, yeni bağlantı kullanılana kadar çalışır; kullanılınca hesabın stüdyo, host ve projeksiyon oturumları kapanır."
+    },
+    "disable": {
+      "button": "Dondur",
+      "named": "{{name}}: hesabı dondur",
+      "help": "Giriş kapanır, stüdyo oturumları ve bekleyen şifre bağlantısı düşer. Hiçbir veri silinmez; hesabı sonra yeniden açabilirsiniz.",
+      "done": "{{name}} donduruldu."
+    },
+    "enable": {
+      "button": "Yeniden aç",
+      "named": "{{name}}: hesabı yeniden aç",
+      "help": "Giriş yeniden açılır ve eski şifre çalışır. Kişi şifresini hiç belirlemediyse ardından yeni bir şifre bağlantısı oluşturun.",
+      "done": "{{name}} yeniden açıldı."
+    },
+    "open_games_one": "Bu hesabın {{count}} açık oyunu var. Oyun, hesap dondurulsa da sürer.",
+    "open_games_other": "Bu hesabın {{count}} açık oyunu var. Oyunlar, hesap dondurulsa da sürer.",
+    "field": {
+      "email": "E-posta",
+      "name": "Ad",
+      "password": "Onaylamak için kendi şifreniz",
+      "link": "Bağlantı"
+    },
+    "rate_limited_one": "Bir dakikada en çok 5 hesap işlemi yapılabilir. {{count}} saniye sonra yeniden deneyin.",
+    "rate_limited_other": "Bir dakikada en çok 5 hesap işlemi yapılabilir. {{count}} saniye sonra yeniden deneyin.",
+    "link_ready": "Şifre bağlantısı hazır",
+    "link_help": "Bu bağlantıyı kişiye gönderin. Bir kez kullanılır ve {{date}} tarihine kadar geçerlidir. Pencereyi kapatınca bir daha gösterilmez.",
+    "copy": "Bağlantıyı kopyala",
+    "copied": "Kopyalandı.",
+    "copy_failed": "Kopyalanamadı. Seçili bağlantıyı elle kopyalayın.",
+    "events": "Son işlemler",
+    "no_events": "Henüz işlem yok.",
+    "event": {
+      "account_created": "Hesap açıldı",
+      "password_link_created": "Şifre bağlantısı oluşturuldu",
+      "password_set": "Şifre belirlendi",
+      "password_reset": "Şifre sıfırlandı",
+      "account_disabled": "Hesap donduruldu",
+      "account_enabled": "Hesap yeniden açıldı",
+      "owner_set": "Site sahibi yapıldı"
+    },
+    "source": {
+      "panel": "Panel",
+      "command": "Sunucu komutu",
+      "link": "Şifre bağlantısı"
+    },
+    "set_password": {
+      "title": "Şifrenizi belirleyin",
+      "submit": "Şifreyi kaydet",
+      "no_code": "Bu sayfa yalnız size gönderilen bağlantıyla açılır.",
+      "reopen": "Bağlantıyı size gönderilen iletiden yeniden açın.",
+      "ask_new": "Bağlantıyı gönderen kişiden yenisini isteyin."
+    }
   }
 }
