@@ -171,7 +171,7 @@ cd backend && SEED_ACCOUNT_PASSWORD='...' go run ./cmd/seed account create --ema
 cd backend && go run ./cmd/seed account list
 ```
 
-Diğer alt komutlar: `reset-password`, `disable`, `enable`. Üretimdeki kullanımı [docs/DEPLOY.md](docs/DEPLOY.md) anlatır.
+Diğer alt komutlar: `reset-password`, `disable`, `enable`, `set-owner`. Üretimdeki kullanımı [docs/DEPLOY.md](docs/DEPLOY.md) anlatır.
 
 ## Testler
 

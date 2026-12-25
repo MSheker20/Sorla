@@ -98,8 +98,6 @@ Genel kurallar:
 
 ### 3.2 `User` (yönetici)
 
-> **Değişiyor (S42, `docs/ACCOUNTS.md`):** çok hesaplı yapı. Bu bölüm uygulama adımında yeniden yazılacak; çelişkide S42 ve ACCOUNTS.md geçerlidir.
-
 | Alan | Tip | Kural |
 |---|---|---|
 | `id` | UUID | PK |
@@ -111,11 +109,28 @@ Genel kurallar:
 | `failed_login_count` | INTEGER | NOT NULL DEFAULT 0 |
 | `locked_until` | TIMESTAMPTZ | NULL; §9.5 |
 | `last_login_at` | TIMESTAMPTZ | NULL |
+| `disabled_at` | TIMESTAMPTZ | NULL; doluysa hesap dondurulmuştur: giriş ve JWT reddedilir, açık oyunlar sürer |
+| `is_platform_owner` | BOOLEAN | NOT NULL DEFAULT false; en çok bir satırda doğru (S50) |
 | `created_at`, `updated_at` | | |
 
-- **Tek hesap (karar S02):** tabloda en fazla bir satır bulunur; sabit ifadeli benzersiz indeksle (`CREATE UNIQUE INDEX users_single_row ON users ((true))`) veritabanında da korunur. Rol alanı, açık kayıt ve yönetici ekleme/listeleme/silme ucu yoktur.
-- Hesap `cmd/seed` ile `SEED_ADMIN_EMAIL` + `SEED_ADMIN_PASSWORD` ortam değişkenlerinden oluşturulur; hesap varsa dokunulmaz. Şifre stüdyodaki "Hesap" ekranından değişir (`PUT /me/password`). Şifre unutulursa sunucuda `cmd/seed -reset-admin-password` çalıştırılır: şifreyi `SEED_ADMIN_PASSWORD`'e çeker, `token_version`'ı artırır (tüm JWT'ler geçersiz), hesabın host oturumlarını iptal eder ve giriş kilidini temizler (`seed account reset-password` da aynıdır). Seed ayrı süreçtir: açık host akışı en geç yenilenirken (~10 dk) kapanır, host istekleri hemen reddedilir.
-- İçerik kayıtlarında sahiplik alanı yoktur; `uploaded_by` gibi alanlar yalnızca bilgi amaçlıdır.
+- **Çok hesap (S42):** hesap = kullanıcı; her hesabın tek girişi vardır, içerik `owner_id` ile hesaba özeldir (`docs/ACCOUNTS.md`). Açık kayıt ve hesap silme yoktur.
+- **Hesap işlemleri** tek serviste (`services.Accounts`) toplanır ve sunucuda `cmd/seed account create|list|reset-password|disable|enable|set-owner` ile yapılır. İlk hesap `cmd/seed` ile `SEED_ADMIN_EMAIL` + `SEED_ADMIN_PASSWORD`'den açılır; herhangi bir hesap varsa dokunulmaz.
+- **Şifre** stüdyodaki "Hesap" ekranından değişir (`PUT /me/password`). `seed account reset-password` (ve `seed -reset-admin-password`) şifreyi değiştirir, `token_version`'ı artırır (tüm JWT'ler geçersiz), hesabın host ve display oturumlarını iptal eder. Seed ayrı süreçtir: açık host akışı en geç yenilenirken (~10 dk) kapanır, host istekleri hemen reddedilir.
+- **Site sahibi (S50):** işareti yalnız `seed account set-owner --email …` verir ya da taşır; hiçbir uç yazamaz. Kısmi benzersiz indeks (`users_one_platform_owner`) ikinci sahibi veritabanında da engeller.
+
+#### 3.2a `PlatformEvent` (hesap işlemlerinin kaydı)
+
+| Alan | Tip | Kural |
+|---|---|---|
+| `id` | BIGSERIAL | PK; ekleme sırası |
+| `source` | VARCHAR(8) | NOT NULL; CHECK ∈ (`panel`,`command`,`link`) |
+| `actor_id` | UUID | FK → `users.id` RESTRICT; yalnız ve her zaman `panel`'de dolu |
+| `action` | VARCHAR(24) | NOT NULL; `account_created`, `password_reset`, `account_disabled`, `account_enabled`, `owner_set` |
+| `account_id` | UUID | NOT NULL; FK → `users.id` RESTRICT; işlemin yapıldığı hesap |
+| `created_at` | TIMESTAMPTZ | NOT NULL |
+
+- İşlemle aynı transaction'da yazılır; şifre ve bağlantı yazılmaz. Durumu değiştirmeyen istek (zaten dondurulmuş hesabı dondurmak) kayıt üretmez.
+- **Yalnız eklenir:** `UPDATE`, `DELETE` ve `TRUNCATE` tetikleyiciyle her koşulda reddedilir (puan olaylarındaki silme istisnası yoktur).
 
 ### 3.3 `Quiz` ve `Game`
 
@@ -1715,7 +1730,7 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S39 | Host'un `rekey`'i quiz içeriğini de düzeltmeli mi? | Varsayılan | Hayır; yalnız oyun kopyasını değiştirir. Admin quiz'deki aslını ayrıca düzeltir (§4.3, E21). |
 | S40 | Aynı bilgisayarda display yetkisi nasıl verilir? | Karar | Host oturumundan türetilen tek kullanımlık, 5 dk ömürlü display bileti; "Ekranı aç" ikinci pencereyi bu biletle açar, display kendi token'ını alır ve host token'ını kopyalanan `sessionStorage`'dan siler (§9.3). Kalıcı display anahtarı yoktur. |
 | S41 | Görsel kırpma ve gösterim şekli nerede tutulur? | Karar | İstemcide canvas ile görsele işlenir ve yeni varlık olarak yüklenir (§3.10); şekil saydam köşelerle görselin kendisinde taşınır, varlık ya da yuva alanı ve sunucu değişikliği yoktur. Şekil değiştirmek yeniden kırpmaktır (orijinal kütüphanede durur). Kırpma arayüzü kütüphanesiz (sürükle, ok tuşları, yakınlaştırma kaydırıcısı). |
-| S42 | Birden çok hesap olacak mı; kim açar? | Karar | Evet. Hesap = kullanıcı (okul, kulüp, kurum ya da kişi); tek giriş. Hesabı yalnız platform sahibi `cmd/seed account …` ile açar, açık kayıt ve süper yönetici arayüzü yoktur. Quiz, tema, medya ve oyunlar hesaba özeldir (`owner_id`); başka hesabın kaydı `not_found`. `owner_id IS NULL` temalar ortak ve salt okunurdur. Hesap dondurulabilir, silinmez. Ayrıntı `docs/ACCOUNTS.md`; S02'nin yerine geçer. |
+| S42 | Birden çok hesap olacak mı; kim açar? | Karar | Evet. Hesap = kullanıcı (okul, kulüp, kurum ya da kişi); tek giriş. Hesabı yalnız platform sahibi `cmd/seed account …` ile açar, açık kayıt yoktur (yönetim arayüzü: S50). Quiz, tema, medya ve oyunlar hesaba özeldir (`owner_id`); başka hesabın kaydı `not_found`. `owner_id IS NULL` temalar ortak ve salt okunurdur. Hesap dondurulabilir, silinmez. Ayrıntı `docs/ACCOUNTS.md`; S02'nin yerine geçer. |
 | S43 | "O mu bu mu" (`versus`) oylamasında kim oy verir? | Karar (2026-12-18) | Gruplar: grup başına eşleşme başına bir oy, ilk gönderim kesin. Mod `host`/`both` ise host da grup adına yazar. Bireysel seyirci oyu yoktur (S22). |
 | S44 | Oylama puan verir mi? | Karar | Hayır; puansız mola turu. Puan olayı yazılmaz, sıralama değişmez, `points` stüdyoda gizlidir, eşitlik havuzuna alınmaz. |
 | S45 | Kaç giriş, hangi biçim? | Karar | 2–16 giriş, stüdyoda varsayılan 8; tek eleme tablosu, N−1 eşleşme. 2'nin kuvveti olmayan sayıda tur atlamayı sıradaki ilk girişler alır. Karıştırma isteğe bağlı ve oyun açılışında bir kezdir (§3.8b). |
@@ -1723,3 +1738,4 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S47 | Oylama sürerken sayım projeksiyonda görünsün mü? | Karar | Varsayılan hayır; yalnız kaç grubun oy verdiği görünür. Soru ayarı `live_tally` açar. Host her zaman görür (§5.1). |
 | S48 | Telefonda giriş adı görünsün mü? | Karar | Hayır; yalnız A/B düğmeleri (K5, S37). |
 | S49 | Ayrı bir "Oylama oyunu" olacak mı? | Karar | Hayır; yalnız oylamadan oluşan quiz normal oyun olarak açılır ve bitirilir, final ekranı podyum yerine şampiyonu gösterir. |
+| S50 | Site sahibi hesapları nereden yönetir? | Karar (2026-12-25) | Stüdyodaki yalnız kendisinin gördüğü "Yönetim" panelinden; `cmd/seed account …` de kalır. Site sahibi `users.is_platform_owner` ile işaretli tek hesaptır, işareti yalnız `seed account set-owner` verir. Açık kayıt yine yoktur, hesaplar birbirinin içeriğini görmez. Her hesap işlemi değişmez kayda yazılır (§3.2a). S42'deki "süper yönetici arayüzü yoktur" hükmünün yerine geçer. Panel aşamalı gelir; ilk adım işaret, kayıt ve ortak servistir. |

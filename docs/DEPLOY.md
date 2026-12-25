@@ -148,7 +148,9 @@ unset SEED_ACCOUNT_PASSWORD
 $SEED api account list
 $SEED api account disable --email x@okul.k12.tr   # giriş kapanır, oturumlar düşer, açık oyunlar sürer
 $SEED api account enable --email x@okul.k12.tr
+$SEED api account set-owner --email <kendi e-postanız>   # site sahibi işareti (S50); başka hesapla çalıştırılırsa ona taşınır
 ```
+  Her değişiklik `platform_events` tablosuna yazılır (PC §3.2a).
 - **Volume sahipliği ve izinler:** API distroless `nonroot` (uid 65532) çalışır ama compose'ta **birincil grubu 101'dir** (`user: "65532:101"`; 101 = nginx-unprivileged'in uid/gid'i). `pkg/mediaproc` dosyaları **0640**, `<2 hex>/` dizinlerini **0750** yazar (diğer kullanıcılara kapalı); `web` dosyaları grup izniyle salt okur. API `65532:65532` ile çalışırsa nginx dosyaları okuyamaz ve `/uploads` istekleri **403** verir (2026-12-01'de geçici volume ile doğrulandı: gid 101 → 200, gid 65532 → 403). Volume kökü imajdan `65532:65532`, 0755 devralınır (`COPY --chown=65532:65532`; ilk kurulumda gerekirse `docker run --rm -v sorla_uploads:/uploads busybox sh -c 'chown 65532:65532 /uploads && chmod 755 /uploads'`). `read_only: true` ile `/uploads` yazılabilir volume olduğundan çalışır. Yarım yazımlar aynı dizinde `.tmp-*` adıyla durur (nginx sunmaz) ve API açılışındaki yetim temizliği 1 saatten eskileri siler.
 - **Başlatma sırası:** `depends_on.condition: service_healthy` yalnızca başlatma sırasını sağlar; API veritabanı koparsa yeniden bağlanmayı kendisi yapmalıdır (bağlantı havuzu ve yeniden deneme).
 - **Opsiyonel üçüncü taraf proxy (Seçenek C):** `web`'in `ports` satırı silinir; `caddy` servisi `internal` + `public` ağlarına bağlanıp 80/443 yayınlar, `caddy_data` volume'ü eklenir ve yedeklenir.

@@ -1,0 +1,181 @@
+package services
+
+import (
+	"context"
+	"fmt"
+	"net/mail"
+	"unicode/utf8"
+
+	"github.com/MSheker20/Sorla/backend/internal/models"
+	"github.com/MSheker20/Sorla/backend/internal/repository"
+	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
+)
+
+// Bu dosya hesap yönetimidir (S42, S50): `cmd/seed account` ve Yönetim paneli aynı kuralları kullanır.
+// Her değişiklik aynı transaction'da platform_events'e yazılır.
+
+// Hesap yönetimi hataları.
+var (
+	ErrInvalidEmail = newErr("invalid_email")
+	ErrInvalidName  = newErr("invalid_name")
+	ErrEmailTaken   = newErr("email_taken")
+)
+
+// AccountActor işlemi kimin yaptığıdır; UserID yalnız panelde doludur.
+type AccountActor struct {
+	Source string
+	UserID *uuid.UUID
+}
+
+// CommandActor sunucu komutudur (cmd/seed).
+var CommandActor = AccountActor{Source: models.PlatformSourceCommand}
+
+// NewAccount açılacak hesaptır. Locale boşsa stüdyo tarayıcı dilinde açılır.
+type NewAccount struct {
+	Email, Name, Locale, Password string
+}
+
+// Accounts hesap yönetimi servisidir.
+type Accounts struct {
+	store *repository.Store
+	clock Clock
+}
+
+// NewAccounts Accounts üretir; clock nil ise gerçek saat.
+func NewAccounts(store *repository.Store, clock Clock) *Accounts {
+	if clock == nil {
+		clock = RealClock{}
+	}
+	return &Accounts{store: store, clock: clock}
+}
+
+// Validate e-posta, ad ve şifreyi denetler. Hata şifreyi içermez.
+func (n NewAccount) Validate() error {
+	addr, err := mail.ParseAddress(n.Email)
+	if err != nil || addr.Address != n.Email || len(n.Email) > emailMaxLen {
+		return ErrInvalidEmail
+	}
+	if c := utf8.RuneCountInString(n.Name); c < 1 || c > nameMaxRunes {
+		return ErrInvalidName
+	}
+	return ValidatePassword(n.Password)
+}
+
+// Create hesabı açar. E-posta normalleştirilmiş olmalıdır (NormalizeEmail).
+func (a *Accounts) Create(ctx context.Context, by AccountActor, n NewAccount) (*models.User, error) {
+	if err := n.Validate(); err != nil {
+		return nil, err
+	}
+	hash, err := hashPassword(n.Password)
+	if err != nil {
+		return nil, err
+	}
+	var u models.User
+	err = a.store.InTx(ctx, func(r *repository.Repo) error {
+		u = models.User{Email: n.Email, Name: n.Name, PasswordHash: hash, TokenVersion: 1, UILocale: optional(n.Locale)}
+		if err := r.CreateUser(&u); err != nil {
+			if repository.IsUniqueViolation(err, "users_email_key") {
+				return ErrEmailTaken
+			}
+			return fmt.Errorf("create user: %w", err)
+		}
+		return a.record(r, by, models.PlatformAccountCreated, u.ID)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &u, nil
+}
+
+// ResetPassword şifreyi değiştirir, token sürümünü artırır (oturumlar düşer), hesabın host ve display
+// oturumlarını iptal eder ve giriş kilidini temizler. Ayrı süreçten çağrılınca canlı host akışları
+// yenilenene dek (en çok ~10 dk) olay alır; istekleri hemen reddedilir.
+func (a *Accounts) ResetPassword(ctx context.Context, by AccountActor, id uuid.UUID, password string) error {
+	if err := ValidatePassword(password); err != nil {
+		return err
+	}
+	hash, err := hashPassword(password)
+	if err != nil {
+		return err
+	}
+	return a.change(ctx, id, func(r *repository.Repo, _ *models.User) error {
+		now := a.clock.Now().UTC()
+		if err := r.ResetPassword(id, hash, now); err != nil {
+			return fmt.Errorf("reset password: %w", err)
+		}
+		if _, _, err := r.RevokeOwnerSessions(id, now); err != nil {
+			return err
+		}
+		return a.record(r, by, models.PlatformPasswordReset, id)
+	})
+}
+
+// SetDisabled hesabı dondurur (giriş kapanır, stüdyo oturumları düşer) ya da açar. Veri silinmez; açık
+// oyunlar sürer (host/display/play token'ları oyuna bağlıdır). Zaten o durumdaysa hiçbir şey yazılmaz.
+func (a *Accounts) SetDisabled(ctx context.Context, by AccountActor, id uuid.UUID, disabled bool) error {
+	return a.change(ctx, id, func(r *repository.Repo, u *models.User) error {
+		if (u.DisabledAt != nil) == disabled {
+			return nil
+		}
+		if err := r.SetUserDisabled(id, disabled, a.clock.Now().UTC()); err != nil {
+			return fmt.Errorf("set disabled: %w", err)
+		}
+		action := models.PlatformAccountEnabled
+		if disabled {
+			action = models.PlatformAccountDisabled
+		}
+		return a.record(r, by, action, id)
+	})
+}
+
+// SetOwner site sahibi işaretini hesaba verir ya da eski sahibinden taşır. Yalnız cmd/seed çağırır (S50).
+func (a *Accounts) SetOwner(ctx context.Context, id uuid.UUID) error {
+	return a.change(ctx, id, func(r *repository.Repo, u *models.User) error {
+		if u.IsPlatformOwner {
+			return nil
+		}
+		if err := r.SetPlatformOwner(id, a.clock.Now().UTC()); err != nil {
+			return fmt.Errorf("set platform owner: %w", err)
+		}
+		return a.record(r, CommandActor, models.PlatformOwnerSet, id)
+	})
+}
+
+// FindByEmail e-postadan hesabı döner; yoksa ErrNotFound.
+func (a *Accounts) FindByEmail(ctx context.Context, email string) (*models.User, error) {
+	u, err := a.store.Repo(ctx).FindUserByEmail(email)
+	return u, mapRepoErr(err)
+}
+
+// List bütün hesapları döner.
+func (a *Accounts) List(ctx context.Context) ([]repository.AccountRow, error) {
+	return a.store.Repo(ctx).ListAccounts()
+}
+
+// change hesap satırını kilitleyip fn'i aynı transaction'da çalıştırır; hesap yoksa ErrNotFound.
+func (a *Accounts) change(ctx context.Context, id uuid.UUID, fn func(*repository.Repo, *models.User) error) error {
+	return a.store.InTx(ctx, func(r *repository.Repo) error {
+		u, err := r.LockUserByID(id)
+		if err != nil {
+			return mapRepoErr(err)
+		}
+		return fn(r, u)
+	})
+}
+
+func (a *Accounts) record(r *repository.Repo, by AccountActor, action string, account uuid.UUID) error {
+	e := models.PlatformEvent{Source: by.Source, ActorID: by.UserID, Action: action, AccountID: account, CreatedAt: a.clock.Now().UTC()}
+	if err := r.AddPlatformEvent(&e); err != nil {
+		return fmt.Errorf("platform event: %w", err)
+	}
+	return nil
+}
+
+func hashPassword(p string) (string, error) {
+	h, err := bcrypt.GenerateFromPassword([]byte(p), AdminBcryptCost)
+	if err != nil {
+		return "", fmt.Errorf("hash password: %w", err)
+	}
+	return string(h), nil
+}
