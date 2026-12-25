@@ -116,7 +116,8 @@
     "result_no_answer": "You did not answer. No points",
     "result_no_points": "No points",
     "standings_one": "Standings: your team is {{rank}} of {{teams}}, {{count}} point",
-    "standings_other": "Standings: your team is {{rank}} of {{teams}}, {{count}} points"
+    "standings_other": "Standings: your team is {{rank}} of {{teams}}, {{count}} points",
+    "result_correct_closed": "Correct. Scores are closed"
   },
   "leave": "Join another game",
   "numeric": {
@@ -128,7 +129,9 @@
   "tiebreak": {
     "watching": "Tiebreak round {{round}}: you are watching this round",
     "watching_hint": "Only the tied teams answer. Follow the question on the screen.",
-    "round": "Tiebreak round {{round}}"
+    "round": "Tiebreak round {{round}}",
+    "first_round": "Tiebreak round {{round}} for first place",
+    "first_watching": "Tiebreak round {{round}} for first place: you are watching this round"
   },
   "load_error": "Could not connect",
   "load_error_hint": "Retrying every few seconds; keep this page open.",
@@ -166,5 +169,10 @@
     "waiting": "Waiting for the host to approve",
     "waiting_hint": "The game opens here once the host approves, and the old phone leaves the game.",
     "cancel": "Cancel"
+  },
+  "closed": {
+    "title": "Scores are closed",
+    "hint": "The ranking is revealed on the screen at the end of the game.",
+    "won": "You won!"
   }
 }

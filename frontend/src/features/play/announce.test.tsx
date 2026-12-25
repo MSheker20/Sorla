@@ -212,4 +212,21 @@ describe('play duyuruları', () => {
     const { container } = render(ui(makeState('answering'), Date.now()))
     expect(container.querySelector('[role="timer"]')).toHaveAttribute('aria-live', 'off')
   })
+
+  it('büyük final: puan kapalıyken puan söylenmez; birinci açılınca sonuç durum değişmeden duyurulur', () => {
+    const closed = (status: string, over: Partial<PlayState> = {}): PlayState => {
+      const s = makeState(status, { scoreboard: [], ...over }, null)
+      if (s.session !== null) s.session.scores_closed = true
+      return s
+    }
+    const view = render(ui(closed('locked'), Date.now()))
+    view.rerender(ui(closed('revealed', { my_answer: { option_id: 'o1', accepted_at: 'x', correct: true } }), Date.now()))
+    expect(spoken(view.container)).toBe('Correct. Scores are closed')
+    view.rerender(ui(closed('stage_results'), Date.now()))
+    expect(spoken(view.container)).toBe('Scores are closed')
+    view.rerender(ui(closed('finished'), Date.now()))
+    expect(spoken(view.container)).toBe('Look at the screen')
+    view.rerender(ui(makeState('finished', { won: true }, null), Date.now()))
+    expect(spoken(view.container)).toBe('You won!')
+  })
 })

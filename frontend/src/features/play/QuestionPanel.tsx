@@ -8,6 +8,7 @@ import { useCountdown } from '@/hooks/useLiveState'
 
 import { errorText } from '@/lib/errorText'
 import { OptionTile } from '@/components/OptionTile'
+import { isLastStage } from './own'
 import { useAnswerSubmit } from './useAnswerSubmit'
 
 const WARN_MS = 5_000
@@ -164,7 +165,7 @@ export function QuestionPanel({
 
       <p className="text-sm text-ink-muted">
         {state.tie !== undefined
-          ? t('tiebreak.round', { round: state.tie.round })
+          ? t(isLastStage(state) ? 'tiebreak.first_round' : 'tiebreak.round', { round: state.tie.round })
           : t('question.progress', { ordinal: question.ordinal, total: question.total })}
         {!hasAnswer && !revealed && ` · ${t(versus === undefined ? 'question.read_on_screen' : 'versus.look_at_screen')}`}
       </p>
@@ -195,7 +196,7 @@ export function QuestionPanel({
               {t('result.delta', { value: delta > 0 ? `+${String(delta)}` : `−${String(Math.abs(delta))}` })}
             </p>
           ) : (
-            <p className="text-lg">{t('result.no_points')}</p>
+            <p className="text-lg">{t(session?.scores_closed === true ? 'closed.title' : 'result.no_points')}</p>
           )}
           {numeric && myValue !== null && <p className="text-lg">{t('result.your_value', { value: fmt(myValue) })}</p>}
           {numeric && question.correct_value !== undefined && (
