@@ -21,6 +21,8 @@ export interface PlaySnap {
   spoken: readonly number[]
   /** "O mu bu mu": oylanan eşleşme ve sonucu; soru ve durum aynı kalırken değişebilir. */
   match?: string | null
+  /** Büyük final: puanlar kapalı; oyun bittikten sonra birinci açılınca düşer. */
+  closed?: boolean
   winner?: string | null
 }
 
@@ -31,6 +33,10 @@ export type AnnounceKey =
   | 'announce.time_up'
   | 'announce.result_correct'
   | 'announce.result_correct_no_points'
+  | 'announce.result_correct_closed'
+  | 'banner.no_answer'
+  | 'closed.title'
+  | 'closed.won'
   | 'announce.result_wrong'
   | 'announce.result_wrong_penalty'
   | 'announce.result_no_answer'
@@ -59,6 +65,7 @@ function snapOf(state: PlayState, secs: number | null, prev: PlaySnap | null): P
     status,
     match: state.question?.versus?.match_id ?? null,
     winner: state.question?.versus?.winner_entry_id ?? null,
+    closed: state.session?.scores_closed === true,
     secs: status === 'answering' ? secs : null,
     timeUpSaid: prev !== null && same && !reopens ? prev.timeUpSaid : false,
     spoken: prev !== null && same && !reopens ? prev.spoken : [],
@@ -80,6 +87,9 @@ function resultAnnouncement(state: PlayState): Announcement {
   }
   const answer = state.my_answer
   const delta = state.my_delta ?? 0
+  if (state.session?.scores_closed === true) {
+    return { key: answer === null ? 'banner.no_answer' : answer.correct === true ? 'announce.result_correct_closed' : 'announce.result_wrong' }
+  }
   if (answer === null) return { key: 'announce.result_no_answer' }
   if (answer.correct === true) {
     return delta > 0
@@ -95,6 +105,8 @@ function resultAnnouncement(state: PlayState): Announcement {
 }
 
 function standingsAnnouncement(state: PlayState): Announcement | null {
+  if (state.session?.scores_closed === true) return { key: state.session.status === 'finished' ? 'waiting.slide' : 'closed.title' }
+  if (state.won === true) return { key: 'closed.won' }
   if (isVoteOnly(state)) return { key: state.session?.status === 'finished' ? 'stage.competition_finished' : 'waiting.slide' }
   const own = findOwnRow(state)
   if (own === undefined) return null
@@ -148,6 +160,9 @@ export function playAnnouncement(
     return { announcement: null, timeUpSaid, spoken }
   }
 
+  // Birinci ekranda açıldı: durum aynı kalır, telefon kendi sonucunu gösterir.
+  if (status === 'finished' && prev.closed === true && next.closed !== true) return { announcement: standingsAnnouncement(state), timeUpSaid, spoken }
+
   if (prev.sqId === next.sqId) {
     const tracked = trackTimerAnnouncement(spoken, prev.secs, next.secs)
     const tick = tracked.announcement
@@ -189,7 +204,8 @@ export function usePlayAnnouncement(state: PlayState, receivedAt: number): PlayA
     prev.sqId !== next.sqId ||
     prev.status !== next.status ||
     prev.secs !== next.secs ||
-    prev.winner !== next.winner
+    prev.winner !== next.winner ||
+    prev.closed !== next.closed
   ) {
     const { announcement, timeUpSaid, spoken } = playAnnouncement(prev, next, state)
     setHeld({

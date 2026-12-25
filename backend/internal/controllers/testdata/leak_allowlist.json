@@ -9,7 +9,8 @@
   "open_mode: acik giris (join_mode=open) farki. remove: her durumda yanitta olmayan anahtarlar (acik giris gruplarinin logosu yok); add: duruma gore eklenen anahtarlar (display PIN/QR karti; oyun bitince PIN silinir, finished'da yok).",
   "Esitlik turu (stage_results_tie, tiebreak_*): etap advance_count=2; grup 1 10 puan, grup 2 ve 3 esit. Play istemcisi grup 1 esit kumede degildir (izleyici, my_answer null). tie = {team_ids, round} (PC §5.1).",
   "Oyun ozeti (finished, son etap): play yalniz kendi grubunun bulgularini alir, soru yalniz sira numarasiyla gecer; display yalniz set_final_view ile secilen bulguyu alir (finished_hardest acilmis en zor sorunun metnini ve dogru sikkini tasir).",
-  "versus: 'O mu bu mu' akisi (TestLeakVersus, 3 giris, gorselli, yalniz oylamadan olusan oyun). tied = berabere biten eslesme. *_live yalniz live_tally acikken farkli olan anlardir. Play'de giris metni, gorseli ve tablo hic yoktur (K5)."
+  "versus: 'O mu bu mu' akisi (TestLeakVersus, 3 giris, gorselli, yalniz oylamadan olusan oyun). tied = berabere biten eslesme. *_live yalniz live_tally acikken farkli olan anlardir. Play'de giris metni, gorseli ve tablo hic yoktur (K5).",
+  "grand_final: buyuk final (TestLeakGrandFinal). Puanlar kapaliyken ve torende her an, base listesinin farkidir: remove (alt anahtarlariyla) duser, add eklenir. Kapaliyken toplam, sira ve puan degisimi hic yoktur; perdede ve yarista display grup listesi bos, 3. ve 2. adimda yalniz acilan gruplar vardir. teams[].correct yalniz acilan sorudadir."
  ],
  "play": {
   "stage_results_tie": [
@@ -1533,6 +1534,7 @@
    "question.explanation",
    "question.explanation.locale",
    "question.explanation.text",
+   "question.font",
    "question.image_layout",
    "question.image_url",
    "question.options",
@@ -1550,11 +1552,10 @@
    "question.text",
    "question.text.locale",
    "question.text.text",
-   "question.font",
    "question.text_size",
-   "question.zoom",
    "question.total",
    "question.type",
+   "question.zoom",
    "server_now",
    "session",
    "session.content_locale",
@@ -1581,6 +1582,7 @@
    "teams[].answer_order",
    "teams[].answered",
    "teams[].color",
+   "teams[].correct",
    "teams[].fill",
    "teams[].id",
    "teams[].logo_url",
@@ -1958,8 +1960,9 @@
    "question.explanation",
    "question.explanation.locale",
    "question.explanation.text",
-   "question.image_url",
+   "question.font",
    "question.image_layout",
+   "question.image_url",
    "question.options",
    "question.options[].audio_url",
    "question.options[].id",
@@ -1972,14 +1975,13 @@
    "question.passage.locale",
    "question.passage.text",
    "question.sq_id",
-   "question.type",
    "question.text",
    "question.text.locale",
    "question.text.text",
-   "question.font",
    "question.text_size",
-   "question.zoom",
    "question.total",
+   "question.type",
+   "question.zoom",
    "server_now",
    "session",
    "session.content_locale",
@@ -2006,6 +2008,7 @@
    "teams[].answer_order",
    "teams[].answered",
    "teams[].color",
+   "teams[].correct",
    "teams[].fill",
    "teams[].id",
    "teams[].logo_url",
@@ -3749,6 +3752,331 @@
     "theme.font_family",
     "theme.style"
    ]
+  }
+ },
+ "grand_final": {
+  "play": {
+   "question_shown": {
+    "base": "question_shown",
+    "remove": [
+     "scoreboard[]"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "answering": {
+    "base": "answering",
+    "remove": [
+     "scoreboard[]"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "paused": {
+    "base": "paused",
+    "remove": [
+     "scoreboard[]"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "locked": {
+    "base": "locked",
+    "remove": [
+     "scoreboard[]"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "revealed": {
+    "base": "revealed",
+    "remove": [
+     "scoreboard[]",
+     "my_delta"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "scoreboard": {
+    "base": "scoreboard",
+    "remove": [
+     "scoreboard[]"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "stage_results": {
+    "base": "stage_results",
+    "remove": [
+     "scoreboard[]"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "tiebreak_question_shown": {
+    "base": "tiebreak_question_shown",
+    "remove": [
+     "scoreboard[]"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "tiebreak_answering": {
+    "base": "tiebreak_answering",
+    "remove": [
+     "scoreboard[]"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "tiebreak_revealed": {
+    "base": "tiebreak_revealed",
+    "remove": [
+     "scoreboard[]",
+     "my_delta"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "curtain": {
+    "base": "finished",
+    "remove": [
+     "scoreboard[]",
+     "summary"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "race": {
+    "base": "finished",
+    "remove": [
+     "scoreboard[]",
+     "summary"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "third": {
+    "base": "finished",
+    "remove": [
+     "scoreboard[]",
+     "summary"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "second": {
+    "base": "finished",
+    "remove": [
+     "scoreboard[]",
+     "summary"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "first": {
+    "base": "finished",
+    "remove": [
+     "summary.hardest.correct",
+     "summary.hardest.ordinal"
+    ],
+    "add": [
+     "won"
+    ]
+   },
+   "podium": {
+    "base": "finished",
+    "remove": [
+     "summary.hardest.correct",
+     "summary.hardest.ordinal"
+    ],
+    "add": [
+     "won"
+    ]
+   }
+  },
+  "display": {
+   "question_shown": {
+    "base": "question_shown",
+    "remove": [
+     "teams[].rank",
+     "teams[].total",
+     "teams[].question_delta"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "answering": {
+    "base": "answering",
+    "remove": [
+     "teams[].rank",
+     "teams[].total",
+     "teams[].question_delta"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "paused": {
+    "base": "paused",
+    "remove": [
+     "teams[].rank",
+     "teams[].total",
+     "teams[].question_delta"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "locked": {
+    "base": "locked",
+    "remove": [
+     "teams[].rank",
+     "teams[].total",
+     "teams[].question_delta"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "revealed": {
+    "base": "revealed",
+    "remove": [
+     "teams[].rank",
+     "teams[].total",
+     "teams[].question_delta"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "scoreboard": {
+    "base": "scoreboard",
+    "remove": [
+     "teams[].rank",
+     "teams[].total",
+     "teams[].question_delta"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "stage_results": {
+    "base": "stage_results",
+    "remove": [
+     "teams[].rank",
+     "teams[].total",
+     "teams[].question_delta"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "tiebreak_question_shown": {
+    "base": "tiebreak_question_shown",
+    "remove": [
+     "teams[].rank",
+     "teams[].total",
+     "teams[].question_delta"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "tiebreak_answering": {
+    "base": "tiebreak_answering",
+    "remove": [
+     "teams[].rank",
+     "teams[].total",
+     "teams[].question_delta"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "tiebreak_revealed": {
+    "base": "tiebreak_revealed",
+    "remove": [
+     "teams[].rank",
+     "teams[].total",
+     "teams[].question_delta"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "curtain": {
+    "base": "finished",
+    "remove": [
+     "teams[]"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "race": {
+    "base": "finished",
+    "remove": [
+     "teams[]"
+    ],
+    "add": [
+     "session.scores_closed",
+     "race",
+     "race.started_at",
+     "race.teams",
+     "race.teams[].id",
+     "race.teams[].name",
+     "race.teams[].name.locale",
+     "race.teams[].name.text",
+     "race.teams[].color",
+     "race.teams[].shape",
+     "race.teams[].fill",
+     "race.frames",
+     "race.frames[].ordinal",
+     "race.frames[].bars",
+     "race.frames[].bars[].team_id",
+     "race.frames[].bars[].total"
+    ]
+   },
+   "third": {
+    "base": "finished",
+    "remove": [
+     "teams[].question_delta"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "second": {
+    "base": "finished",
+    "remove": [
+     "teams[].question_delta"
+    ],
+    "add": [
+     "session.scores_closed"
+    ]
+   },
+   "first": {
+    "base": "finished"
+   },
+   "podium": {
+    "base": "finished"
+   }
   }
  }
 }

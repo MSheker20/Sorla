@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"slices"
 	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
@@ -20,6 +21,7 @@ type DisplaySession struct {
 	Ordinal        int16      `json:"ordinal"`
 	TotalQuestions int64      `json:"total_questions"`
 	TimeLimitMS    *int       `json:"time_limit_ms"`
+	ScoresClosed   bool       `json:"scores_closed,omitempty"`
 }
 
 // DisplayStage etap bağlamı (PC §8.11): ilerleme kuralı ve eşitlik karar bekliyor mu.
@@ -101,14 +103,15 @@ type DisplayTeam struct {
 	Shape         string     `json:"shape"`
 	Fill          string     `json:"fill"`
 	LogoURL       string     `json:"logo_url,omitempty"`
-	Total         int        `json:"total"`
-	Rank          int        `json:"rank"`
+	Total         *int       `json:"total,omitempty"` // puanlar kapalıyken Rank ile birlikte yok
+	Rank          int        `json:"rank,omitempty"`
 	Connected     *bool      `json:"connected,omitempty"`
 	Answered      *bool      `json:"answered,omitempty"`
 	Offline       bool       `json:"offline,omitempty"`      // telefonundan haber yok: beklenen cevaplara girmez
 	AnswerOrder   int        `json:"answer_order,omitempty"` // kaçıncı cevap verdi (1…); yalnızca revealed
 	OptionID      *uuid.UUID `json:"option_id,omitempty"`
-	Value         *float64   `json:"value,omitempty"` // değer tahmini; yalnızca revealed
+	Value         *float64   `json:"value,omitempty"`   // değer tahmini; yalnızca revealed
+	Correct       bool       `json:"correct,omitempty"` // açılan soruyu bildi; yalnızca revealed
 	QuestionDelta *int       `json:"question_delta,omitempty"`
 }
 
@@ -127,8 +130,48 @@ type DisplayState struct {
 	// FinalView ve Summary yalnız oyun bitince: seçili görünüm ve (podyum dışında) ekrandaki bulgu.
 	FinalView string           `json:"final_view,omitempty"`
 	Summary   *DisplayFinding  `json:"summary,omitempty"`
+	Race      *DisplayRace     `json:"race,omitempty"`
 	Champion  *DisplayChampion `json:"champion,omitempty"`
 	Theme     *Theme           `json:"theme,omitempty"`
+}
+
+// DisplayRace puan yarışı (final_view=race): kareler puanların kapandığı yerde biter. Teams yalnız
+// çubuğu görünen gruplardır. Ekran, yarıştaki yerini started_at ile server_now farkından bulur.
+type DisplayRace struct {
+	StartedAt time.Time            `json:"started_at"`
+	Teams     []DisplayFindingTeam `json:"teams"`
+	Frames    []DisplayRaceFrame   `json:"frames"`
+}
+
+// DisplayRaceFrame bir andaki ilk 8 gruptur; Ordinal karenin son sorusudur, başlangıçta 0.
+type DisplayRaceFrame struct {
+	Ordinal int              `json:"ordinal"`
+	Bars    []DisplayRaceBar `json:"bars"`
+}
+
+// DisplayRaceBar grubun o andaki toplamı.
+type DisplayRaceBar struct {
+	TeamID uuid.UUID `json:"team_id"`
+	Total  int       `json:"total"`
+}
+
+func newDisplayRace(r *services.PublicRace, teams map[uuid.UUID]services.TeamInfo, locale, def string) *DisplayRace {
+	if r == nil {
+		return nil
+	}
+	out := &DisplayRace{StartedAt: r.StartedAt, Teams: []DisplayFindingTeam{}, Frames: make([]DisplayRaceFrame, len(r.Frames))}
+	seen := map[uuid.UUID]bool{}
+	for i, f := range r.Frames {
+		out.Frames[i] = DisplayRaceFrame{Ordinal: f.Ordinal, Bars: make([]DisplayRaceBar, len(f.Bars))}
+		for j, b := range f.Bars {
+			out.Frames[i].Bars[j] = DisplayRaceBar(b)
+			if t, ok := teams[b.TeamID]; ok && !seen[t.ID] {
+				seen[t.ID] = true
+				out.Teams = append(out.Teams, DisplayFindingTeam{ID: t.ID, Name: ResolveText(t.Name, locale, def), Color: t.Color, Shape: t.Shape, Fill: t.Fill})
+			}
+		}
+	}
+	return out
 }
 
 // DisplayFinding ekrandaki özet bulgusu: hardest'ta question, fastest/streak'te teams.
@@ -217,7 +260,7 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 	st.ServerNow = v.ServerNow
 	st.Session = &DisplaySession{Status: v.Status, Version: v.Version, Rev: v.Rev, DeadlineAt: v.DeadlineAt,
 		RemainingMS: v.RemainingMS, HostConnected: in.HostConnected, ContentLocale: v.ContentLocale,
-		Ordinal: v.Ordinal, TotalQuestions: v.TotalQuestions, TimeLimitMS: v.TimeLimitMS}
+		Ordinal: v.Ordinal, TotalQuestions: v.TotalQuestions, TimeLimitMS: v.TimeLimitMS, ScoresClosed: v.ScoresClosed}
 	if sg := v.Stage; sg != nil {
 		st.Stage = &DisplayStage{Name: fromResolved(sg.Name), Ordinal: sg.Ordinal, StageCount: sg.StageCount,
 			AdvanceCount: sg.AdvanceCount, CarryIn: sg.CarryIn, IsLast: sg.IsLast, TiePending: sg.TiePending}
@@ -240,13 +283,17 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 	for _, t := range in.Dir.Teams {
 		teams[t.ID] = t
 	}
+	st.Race = newDisplayRace(v.Race, teams, v.ContentLocale, in.Dir.DefaultLocale)
 	for _, s := range v.Standings {
 		t, ok := teams[s.TeamID]
 		if !ok {
 			continue
 		}
 		dt := DisplayTeam{ID: t.ID, Number: t.Number, Name: ResolveText(t.Name, v.ContentLocale, in.Dir.DefaultLocale),
-			Color: t.Color, Shape: t.Shape, Fill: t.Fill, LogoURL: mediaURL(in.Media, t.LogoAssetID), Total: s.Total, Rank: s.Rank, Offline: t.Offline}
+			Color: t.Color, Shape: t.Shape, Fill: t.Fill, LogoURL: mediaURL(in.Media, t.LogoAssetID), Rank: s.Rank, Offline: t.Offline}
+		if s.Rank > 0 {
+			dt.Total = &s.Total
+		}
 		if v.Status == models.StatusLobby {
 			c := t.ConnectedDevices > 0
 			dt.Connected = &c
@@ -257,6 +304,7 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 		}
 		if revealed {
 			dt.AnswerOrder = answered[t.ID]
+			dt.Correct = slices.Contains(v.CorrectTeamIDs, t.ID)
 			if opt, ok := v.TeamChoices[t.ID]; ok {
 				o := opt
 				dt.OptionID = &o

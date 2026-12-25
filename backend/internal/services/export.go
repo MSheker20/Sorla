@@ -130,7 +130,11 @@ func gameResults(r *repository.Repo, gameID uuid.UUID) (*GameResults, error) {
 			}
 			in = append(in, RankInput{TeamID: t.TeamID, StageTeamID: t.ID, Position: t.Position, Total: totals[t.TeamID], Correct: correct[t.TeamID], Tiebreak: tiebreak[t.TeamID]})
 		}
-		for _, rr := range Rank(in, nil).Ranking {
+		res := Rank(in, nil)
+		if err := applyWinner(&res, &st, sess); err != nil {
+			return nil, err
+		}
+		for _, rr := range res.Ranking {
 			rank := rr.Rank
 			row.Ranking = append(row.Ranking, ResultRow{TeamID: rr.TeamID, Name: byID[rr.TeamID].Name, Mark: mark(rr.TeamID), Total: rr.Total,
 				CorrectCount: rr.Correct, Tiebreak: rr.Tiebreak, Rank: &rank, Status: models.StageTeamActive, JoinedAt: joined[rr.TeamID]})

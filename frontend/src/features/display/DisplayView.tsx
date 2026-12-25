@@ -7,7 +7,9 @@ import { isLanguage } from '@/i18n'
 
 import './display.css'
 import { Board } from './Board'
+import { CeremonyStage } from './CeremonyStage'
 import { DisplayAnnouncer } from './DisplayAnnouncer'
+import { isCeremonyView } from '@/lib/ceremony'
 import { useDelayedFlag } from '@/hooks/useDelayedFlag'
 import { themeBackgroundUrl, themeLogoUrl, useThemeOverride } from '@/lib/theme'
 import { OptionStyleContext } from '@/themes/optionShapes'
@@ -19,6 +21,8 @@ import {
   isScoreStatus,
   displayScreenOf,
   PRE_REVEAL_STATUSES,
+  sortByNumber,
+  sortByRank,
   stageOf,
   type ScoreStatus,
   type StageInfo,
@@ -30,6 +34,7 @@ import { Podium } from './Podium'
 import { QuestionIntro } from './QuestionIntro'
 import { QuestionStage } from './QuestionStage'
 import { SlideStage } from './SlideStage'
+import { PickedNames } from './TeamRows'
 import { TopBar } from './TopBar'
 import { useThemeSounds } from './useThemeSounds'
 import { Champion } from './VersusStage'
@@ -100,7 +105,7 @@ function DisplayScene({
   if (PRE_REVEAL_STATUSES.includes(status)) {
     const key = state.teams.map((team) => `${team.id}:${String(team.rank)}`).join('|')
     if (key !== baseline.key) {
-      setBaseline({ key, ranks: new Map(state.teams.map((team) => [team.id, team.rank])) })
+      setBaseline({ key, ranks: new Map(sortByRank(state.teams).map((team) => [team.id, team.rank])) })
     }
   }
 
@@ -130,7 +135,7 @@ function DisplayScene({
   const questionLabel =
     session !== null && view === 'question'
       ? state.tie !== undefined
-        ? t('top.tiebreak', { round: state.tie.round })
+        ? t(stage?.isLast === true ? 'top.tiebreak_first' : 'top.tiebreak', { round: state.tie.round })
         : t('top.question', {
           ordinal: state.question?.ordinal ?? session.ordinal,
           total: state.question?.total ?? session.total_questions,
@@ -138,6 +143,7 @@ function DisplayScene({
       : undefined
   const center = [stageLabel, questionLabel].filter((part) => part !== undefined).join(' · ') || undefined
   const showSoundUnlock = sounds.blocked && !(view === 'question' && audio.blocked)
+  const tieTeams = sortByNumber(state.teams.filter((team) => state.tie?.team_ids.includes(team.id) === true))
   const answered = state.teams.filter((team) => team.answered === true).length
   // Lobi dışında küçük PIN çipi: geç gelenler katılım için PIN'e bakabilir (lobide büyük PIN var).
   const showPin = view !== 'lobby' && view !== 'empty'
@@ -184,6 +190,12 @@ function DisplayScene({
             </>
           }
         />
+        {/* Birincilik turu: eşitliği salon ilk burada görür, bu yüzden gruplar adıyla yazılır (ara etapta sonuç tablosu gösterdi). */}
+        {view === 'question' && stage?.isLast === true && tieTeams.length > 0 && (
+          <div data-testid="tie-teams" className="shrink-0">
+            <PickedNames key={tieTeams.map((team) => team.id).join()} teams={tieTeams} />
+          </div>
+        )}
         {view === 'question' && (
           <QuestionStage
             state={state}
@@ -197,7 +209,7 @@ function DisplayScene({
         )}
         {view === 'slide' && state.slide !== undefined && <SlideStage slide={state.slide} />}
         {view === 'scores' && isScoreStatus(status) && (
-          <ScoresView status={status} state={state} rankBefore={baseline.ranks} stage={stage} />
+          <ScoresView status={status} state={state} receivedAt={receivedAt} rankBefore={baseline.ranks} stage={stage} />
         )}
         {(view === 'lobby' || view === 'empty') && (
           <LobbyView state={state} empty={view === 'empty'} stage={stage} />
@@ -226,22 +238,42 @@ function DisplayScene({
 function ScoresView({
   status,
   state,
+  receivedAt,
   rankBefore,
   stage,
 }: {
   status: ScoreStatus
   state: DisplayState
+  receivedAt: number
   rankBefore: ReadonlyMap<string, number>
   stage: StageInfo | null
 }): JSX.Element {
   if (status === 'stage_results' && state.champion !== undefined) return <Champion question={state.champion.question} text={state.champion.text} imageUrl={state.champion.image_url} />
   if (status === 'finished' && stage?.isLast === true) {
     const view = state.final_view
+    if (isCeremonyView(view)) return <CeremonyStage view={view} state={state} receivedAt={receivedAt} />
     if (view !== undefined && view !== 'podium' && state.summary !== undefined) return <FinalFinding key={view} view={view} finding={state.summary} />
     if (state.champion !== undefined) return <Champion question={state.champion.question} text={state.champion.text} imageUrl={state.champion.image_url} />
     return <Podium teams={state.teams} />
   }
   const session = state.session
   const nextUp = session === null ? null : { next: session.ordinal + 1, total: session.total_questions }
+  if (session?.scores_closed === true) return <ScoresClosed nextUp={status === 'scoreboard' ? nextUp : null} />
   return <Board status={status} teams={state.teams} rankBefore={rankBefore} stage={stage} nextUp={nextUp} />
+}
+
+/** Büyük final: puan tablosu ve etap sonucunun yerine; takım ve sıra hiç çizilmez (DESIGN §5.1.6). */
+function ScoresClosed({ nextUp }: { nextUp: { next: number; total: number } | null }): JSX.Element {
+  const { t } = useTranslation('display')
+  return (
+    <section data-testid="scores-closed" className="flex min-h-0 flex-1 flex-col items-center justify-center gap-8 text-center">
+      <h1 className="d-stamp text-[7rem] leading-none font-title font-extrabold uppercase [font-stretch:118%]">{t('closed.title')}</h1>
+      <p className="text-d-score font-semibold text-ink-muted">{t('closed.hint')}</p>
+      {nextUp !== null && (
+        <p data-testid="next-up" className="font-mono text-d-meta font-semibold text-ink-muted">
+          {nextUp.next <= nextUp.total ? t('board.next_up', nextUp) : t('board.stage_done')}
+        </p>
+      )}
+    </section>
+  )
 }

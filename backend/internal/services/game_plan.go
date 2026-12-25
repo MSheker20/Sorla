@@ -40,7 +40,7 @@ func quickPlan(r *repository.Repo, q *models.Quiz) (*gamePlan, error) {
 	return &gamePlan{
 		game: models.Game{QuizID: &q.ID, JoinMode: models.JoinOpen, Title: q.Title,
 			ContentLocales: q.ContentLocales, DefaultLocale: q.DefaultLocale, AnswerMode: q.AnswerMode,
-			PlayersEnabled: q.PlayersEnabled, OptionsWithTimer: q.OptionsWithTimer, ThemeID: q.ThemeID},
+			PlayersEnabled: q.PlayersEnabled, OptionsWithTimer: q.OptionsWithTimer, GrandFinal: q.GrandFinal, ThemeID: q.ThemeID},
 		stages:    []models.GameStage{{Title: q.Title, ScoringRule: "fixed", Status: models.StagePending}},
 		questions: [][]models.Question{content.questions}, options: content.options, slides: [][]models.QuizSlide{slides},
 	}, nil
@@ -99,7 +99,7 @@ func competitionPlan(r *repository.Repo, c *models.Competition, lock bool) (*gam
 	}
 	p := &gamePlan{game: models.Game{CompetitionID: &c.ID, JoinMode: models.JoinTeams, Title: c.Title,
 		ContentLocales: c.ContentLocales, DefaultLocale: c.DefaultLocale, AnswerMode: c.AnswerMode,
-		PlayersEnabled: c.PlayersEnabled, OptionsWithTimer: c.OptionsWithTimer, ThemeID: c.ThemeID},
+		PlayersEnabled: c.PlayersEnabled, OptionsWithTimer: c.OptionsWithTimer, GrandFinal: c.GrandFinal, ThemeID: c.ThemeID},
 		teams: teams, report: Readiness{Problems: []ReadinessItem{}, Warnings: []ReadinessItem{}}, slides: make([][]models.QuizSlide, len(stages))}
 	if len(stages) == 0 {
 		p.problem(ProblemNoStages, "competition", c.ID)

@@ -21,8 +21,20 @@ export const RELEASES: readonly Release[] = [
     codename: 'Cetvel',
     date: '2026-12-25',
     items: {
-      tr: ['Yeni hesap açılınca ya da şifre sıfırlanınca size bir bağlantı gönderilir ve şifrenizi kendiniz belirlersiniz. Bağlantı 48 saat geçerlidir ve bir kez kullanılır.'],
-      en: ['When your account is created or your password is reset, you are sent a link and choose the password yourself. The link is valid for 48 hours and works once.'],
+      tr: [
+        'Büyük final: son 3 soruda (10 sorudan kısa oyunda son soruda) puanlar ekranda ve telefonlarda gizlenir. Oyun bitince perde iner; puan yarışı, üçüncü, ikinci ve birinci sizin düğmenizle açılır.',
+        'Birinci açılınca ekranı kazanan grubun rengi kaplar, telefonunda “Kazandınız!” yazar. Beklemek istemeyen sunucu “Podyuma geç” ile adımları atlar.',
+        'Büyük final var olan ve yeni bütün quizlerde, yarışmalarda açık gelir. Quizin ayarlarından ya da oyun sırasında “Düzelt ve ayarlar”dan kapatılır.',
+        'Oyunun sonunda birincilik eşit kalırsa sunucu seçer: yalnız eşit grupların yanıtladığı bir eşitlik turu, ortak birincilik ya da tek birinci. Tur soruları yarışmaya bağlanan eşitlik quizinden gelir.',
+        'Yeni hesap açılınca ya da şifre sıfırlanınca size bir bağlantı gönderilir ve şifrenizi kendiniz belirlersiniz. Bağlantı 48 saat geçerlidir ve bir kez kullanılır.',
+      ],
+      en: [
+        'Grand final: scores are hidden on the screen and on phones for the last 3 questions (the last one in games shorter than 10). When the game ends a curtain drops, and your button opens the score race, then third, second and first place.',
+        'When first place is revealed, the winning team’s color fills the screen and its phone says “You won!”. Hosts who do not want to wait can use “Skip to podium”.',
+        'The grand final is on in all existing and new quizzes and competitions. Turn it off in the quiz settings, or during a game under “Fix and settings”.',
+        'If first place is tied at the end, the host decides: a tiebreak round only the tied teams answer, a shared first place, or a single winner. Round questions come from the tiebreak quiz linked to the competition.',
+        'When your account is created or your password is reset, you are sent a link and choose the password yourself. The link is valid for 48 hours and works once.',
+      ],
     },
   },
   {

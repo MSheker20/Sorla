@@ -57,7 +57,8 @@ func TestLockOrderFinalizeVsWithdraw(t *testing.T) {
 		close(start)
 		wg.Wait()
 
-		require.True(t, allowedCode(finErr, ErrVersionConflict.Code), "finalize: %v", finErr)
+		// Eşit grup kesinleştirmeden önce çekildiyse karar artık geçerli değildir.
+		require.True(t, allowedCode(finErr, ErrVersionConflict.Code, ErrValidation.Code), "finalize: %v", finErr)
 		require.True(t, allowedCode(wdErr, ErrStageFinalized.Code, ErrVersionConflict.Code), "withdraw: %v", wdErr)
 		if finErr == nil {
 			assert.Equal(t, models.StatusFinished, e.session().Status)

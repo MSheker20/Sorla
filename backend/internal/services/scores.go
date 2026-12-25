@@ -223,7 +223,7 @@ func (g *Game) Results(ctx context.Context, sessionID uuid.UUID) (*StageResults,
 	if err != nil {
 		return nil, mapRepoErr(err)
 	}
-	return computeResults(r, s, stage)
+	return hostResults(r, s, stage)
 }
 
 // ListScoreEvents oturumun puan olaylarını seq sırasıyla döner (yalnızca host görünümü).

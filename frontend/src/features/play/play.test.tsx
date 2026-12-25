@@ -416,6 +416,40 @@ describe('durum ekranları', () => {
     expect(screen.queryByText('Stage result')).not.toBeInTheDocument()
   })
 
+  it('büyük final, puanlar kapalı: sıra, puan ve "+puan" yok; doğru cevap yine görünür', () => {
+    const closed = { scoreboard: [], session: { scores_closed: true }, stage: { name: { text: '', locale: 'en' }, ordinal: 1, stage_count: 1 } }
+    renderScreen(makeState({ ...closed, status: 'revealed', my_answer: { option_id: 'o1', accepted_at: 'x', correct: true } }))
+    expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent('CORRECT')
+    expect(screen.getByText('Scores are closed')).toBeInTheDocument()
+    expect(screen.queryByText('No points on this question')).toBeNull()
+    for (const status of ['scoreboard', 'stage_results']) {
+      cleanup()
+      renderScreen(makeState({ ...closed, status, question: undefined }))
+      expect(screen.getByText('Scores are closed')).toBeInTheDocument()
+      expect(screen.queryByRole('list')).toBeNull()
+    }
+    cleanup()
+    renderScreen(makeState({ ...closed, status: 'finished', question: undefined }))
+    expect(screen.getByText('Look at the screen')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Join another game' })).toBeNull()
+  })
+
+  it('büyük final: birinci açılınca kazanan kendi renginde "You won!" görür, diğeri kendi sonucunu', () => {
+    const last = { status: 'finished', question: undefined, stage: { name: { text: '', locale: 'en' }, ordinal: 1, stage_count: 1 } }
+    renderScreen(makeState({ ...last, won: true }))
+    expect(screen.getByTestId('won')).toHaveTextContent('You won!')
+    expect(screen.getByTestId('won')).toHaveAttribute('data-g', '0')
+    cleanup()
+    renderScreen(makeState(last))
+    expect(screen.queryByTestId('won')).toBeNull()
+    expect(screen.getByText('Competition complete')).toBeInTheDocument()
+  })
+
+  it('son etaptaki eşitlik turu birincilik içindir', () => {
+    renderScreen(makeState({ tie: { team_ids: ['t1', 't2'], round: 1 }, stage: { name: { text: '', locale: 'en' }, ordinal: 2, stage_count: 2 } }))
+    expect(screen.getByText(/Tiebreak round 1 for first place/)).toBeInTheDocument()
+  })
+
   it('oyun özeti: kendi bulguları, en zor soru övgüsü; elenen grup genel sırasını görür', () => {
     const base = makeState({ status: 'finished', question: undefined })
     const stage = { name: { text: 'Final', locale: 'tr' }, ordinal: 1, stage_count: 1 }

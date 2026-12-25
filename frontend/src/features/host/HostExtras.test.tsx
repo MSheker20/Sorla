@@ -298,6 +298,29 @@ describe('kumanda çubuğu', () => {
       expect.any(String),
     )
   })
+
+  it('birincilik eşitse tur dururken de seçim yapılmadan kesinleşmez; ortak birincilikte bütün gruplar gider', async () => {
+    const user = userEvent.setup()
+    signIn(
+      makeState('stage_results', {
+        results: {
+          ranking: [1, 2].map((n) => ({ team_id: `team-id-${String(n)}`, rank: 1, total: 10, correct_count: 1, tiebreak_points: 0 })),
+          tie: { rank: 1, team_ids: ['team-id-1', 'team-id-2'], slots: 1, final: true },
+          tiebreak: { rounds_played: 0, questions_left: 1 },
+          questions: [],
+        },
+      }),
+    )
+    api.hostAction.mockResolvedValue({ applied: true, state: makeState('stage_results') })
+    renderHost()
+    expect(await screen.findByRole('button', { name: 'Eşitlik turu başlat' })).toBeEnabled()
+    const finalize = screen.getByRole('button', { name: 'Etabı kesinleştir' })
+    expect(finalize).toBeDisabled()
+    await user.click(screen.getByRole('radio', { name: 'Ortak birincilik' }))
+    await user.click(finalize)
+    await user.click(screen.getByRole('button', { name: 'Kesinleştir' }))
+    expect(api.hostAction).toHaveBeenCalledWith('sess-1', 'finalize', 7, { tie_resolution: { advancing_team_ids: ['team-id-1', 'team-id-2'] } }, expect.any(String))
+  })
 })
 
 describe('telefon sekmeleri', () => {

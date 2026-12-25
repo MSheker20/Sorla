@@ -1,7 +1,7 @@
 import type { JSX, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { DisplayFinding, DisplayFindingQuestion, FinalView } from '@/api/types'
+import type { DisplayFinding, DisplayFindingQuestion, SummaryView } from '@/api/types'
 import { OptionShape } from '@/components/OptionTile'
 import { optionPos } from '@/components/optionPos'
 import { RichText } from '@/components/RichText'
@@ -26,7 +26,7 @@ const ONE_COLUMN_MAX = 4
 const QUESTION_TIER = ['text-[4.5rem]', 'text-[3.75rem]', 'text-[3.25rem]', 'text-[2.75rem]'] as const
 
 interface FinalFindingProps {
-  view: Exclude<FinalView, 'podium'>
+  view: SummaryView
   finding: DisplayFinding
 }
 

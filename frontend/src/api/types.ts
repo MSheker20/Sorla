@@ -72,6 +72,8 @@ export interface PlaySession {
   total_questions: number
   /** Sorunun süre sınırı (ms); soru yokken null. */
   time_limit_ms: number | null
+  /** Büyük final: puan ve sıra kapalı; oyun bitince birinci açılana dek sürer. */
+  scores_closed?: boolean
 }
 
 /** Play şıkkı yalnız kimlik + harf taşır; metin/medya alanı yoktur (K3, PC §5.1). */
@@ -145,6 +147,8 @@ export interface PlayState {
   tie?: PublicTie
   /** Yalnız oyun bitince. */
   summary?: PlaySummary
+  /** Büyük finalli oyunun birincisi; birinci ekranda açılınca. */
+  won?: boolean
   available_locales: Locale[]
   theme?: Theme
 }
@@ -200,6 +204,8 @@ export interface DisplaySession {
   ordinal: number
   total_questions: number
   time_limit_ms: number | null
+  /** Büyük final: puan ve sıra kapalı; oyun bitince birinci açılana dek sürer. */
+  scores_closed?: boolean
 }
 
 export interface DisplayStage {
@@ -312,8 +318,9 @@ export interface DisplayTeam {
   shape: string
   fill: string
   logo_url?: string
-  total: number
-  rank: number
+  /** Puan ve sıra büyük finalde kapalıyken gelmez (`session.scores_closed`). */
+  total?: number
+  rank?: number
   /** Yalnızca lobby. */
   connected?: boolean
   /** Yalnızca answering/paused/locked/revealed. */
@@ -326,6 +333,8 @@ export interface DisplayTeam {
   option_id?: Uuid
   /** Yalnızca revealed, değer tahmini. */
   value?: number
+  /** Yalnızca revealed: grup soruyu bildi (puan kapalıyken de gelir). */
+  correct?: boolean
   question_delta?: number
 }
 
@@ -352,6 +361,8 @@ export interface DisplayState {
   tie?: PublicTie
   /** Yalnız oyun bitince: host'un seçtiği görünüm ve (podyum dışında) ekrandaki bulgu. */
   final_view?: FinalView
+  /** Yalnız `final_view: "race"` iken: puan yarışının kareleri. */
+  race?: DisplayRace
   summary?: DisplayFinding
   /** Yalnız oylamadan oluşan oyunda: etap sonucu tablosunun ve podyumun yerine. */
   champion?: DisplayChampion
@@ -359,7 +370,18 @@ export interface DisplayState {
 }
 
 /** Oyun bitince display görünümü: podyum ya da özet bulgusu (PC §4.3 `set_final_view`). */
-export type FinalView = 'podium' | 'hardest' | 'fastest' | 'streak'
+export type FinalView = 'podium' | SummaryView | CeremonyView
+export type SummaryView = 'hardest' | 'fastest' | 'streak'
+/** Büyük final adımları: perde, puan yarışı ve sıraların açılışı (PC §5.1). */
+export type CeremonyView = 'curtain' | 'race' | 'third' | 'second' | 'first'
+
+/** Puan yarışı: her kare bir sorudan sonraki ilk 8; ilk kare başlangıçtır (`ordinal` 0). */
+export interface DisplayRace {
+  /** Sunucu saati; `server_now` ile farkı yarışın kaldığı yerdir. */
+  started_at: Timestamp
+  teams: { id: Uuid; name: Text; color: string; shape: string; fill: string }[]
+  frames: { ordinal: number; bars: { team_id: Uuid; total: number }[] }[]
+}
 
 export interface DisplayFindingQuestion {
   text: Text
@@ -406,6 +428,13 @@ export interface HostSession {
   zoom?: Zoom
   /** Oyun bitince display görünümü; eski fikstürler için isteğe bağlı. */
   final_view?: FinalView
+  /** Büyük final ayarı; `_locked`: puanlar kapandıktan sonra kapatıldı, yeniden açılamaz. */
+  grand_final?: boolean
+  grand_final_locked?: boolean
+  /** Puanlar şu an salona kapalı. */
+  scores_closed?: boolean
+  /** Törenin sıradaki adımı; tören dışında yok. */
+  next_final_view?: Exclude<CeremonyView, 'curtain'> | 'podium'
   deadline_at: Timestamp | null
   remaining_ms: number | null
   host_connected: boolean
@@ -529,6 +558,8 @@ export interface HostTie {
   rank: number
   team_ids: Uuid[]
   slots: number
+  /** Son etapta birincilik eşitliği: tur, ortak birincilik ya da elle seçim. */
+  final?: boolean
 }
 
 /** Eşitlik havuzu durumu; oyunun havuzu yoksa null. */
@@ -781,6 +812,7 @@ export interface Quiz {
   answer_mode: AnswerMode
   players_enabled: boolean
   options_with_timer: boolean
+  grand_final: boolean
   theme_id: Uuid | null
   cover_asset_id: Uuid | null
   question_count: number
@@ -799,6 +831,7 @@ export interface QuizInput {
   answer_mode?: AnswerMode
   players_enabled?: boolean
   options_with_timer?: boolean
+  grand_final?: boolean
   /** PATCH'te `null` temayı (yerleşik), `cover_asset_id: null` kapağı temizler. */
   theme_id?: Uuid | null
   cover_asset_id?: Uuid | null
@@ -1154,7 +1187,7 @@ export interface GameSummary {
   fastest: { team_id: Uuid; avg_ms: number } | null
   streak: { team_ids: Uuid[]; length: number } | null
   /** Display'de gösterilebilecek bulgular, gösterim sırasıyla. */
-  views: FinalView[]
+  views: SummaryView[]
   teams: TeamFinding[]
   /** Tamamlanmış "O mu bu mu" oylamaları. */
   versus_winners: { stage_id: Uuid; stage_position: number; ordinal: number; text: LocalizedText; winner: LocalizedText }[]

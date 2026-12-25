@@ -43,7 +43,7 @@ interface TeamPaneProps {
   notify: Notify
   onPoints: (teamId: string) => void
   tieSelection: string[]
-  onToggleTie: (teamId: string) => void
+  onSelectTie: (teamIds: string[]) => void
 }
 
 /** Sağ bölge: cevap sürerken hızlı giriş tablosu, açılınca doğru/yanlış, puan tablosunda sıralama (DESIGN §5.2). */
@@ -221,7 +221,7 @@ export function TeamPane(props: TeamPaneProps): JSX.Element {
           state={state}
           locales={locales}
           selection={props.tieSelection}
-          onToggle={props.onToggleTie}
+          onSelect={props.onSelectTie}
           onTeam={(tm) => {
             setOpenTeam(tm.id)
           }}

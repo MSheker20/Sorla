@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { DisplayTeam } from '@/api/types'
 import { TeamMark } from '@/components/team/TeamMark'
 
-import { sortByRank } from './derive'
+import { sortByRank, type RankedTeam } from './derive'
 import { formatNumber } from './format'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { OptionStyleContext } from '@/themes/optionShapes'
@@ -38,9 +38,6 @@ export function Podium({ teams }: PodiumProps): JSX.Element {
   const sorted = sortByRank(teams)
   const winners = sorted.filter((team) => team.rank === 1)
   const rest = sorted.filter((team) => team.rank > 3)
-  // Çok grupta alt liste 10. sıraya dek; gerisi tek satırda sayılır (sıra telefonda).
-  const restShown = rest.filter((team) => team.rank <= REST_MAX_RANK)
-  const restHidden = rest.length - restShown.length
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-6" aria-labelledby="podium-title">
@@ -102,23 +99,31 @@ export function Podium({ teams }: PodiumProps): JSX.Element {
           )
         })}
       </div>
-      {rest.length > 0 && (
-        <ul className="flex shrink-0 list-none flex-wrap gap-x-8 gap-y-2 p-0" aria-label={t('podium.rest')}>
-          {restShown.map((team) => (
-            <li key={team.id} data-rank={team.rank} className="flex items-center gap-3 font-mono text-d-meta font-semibold">
-              <span className="tabular-nums">{formatNumber(team.rank, i18n.language)}</span>
-              <TeamMark team={team} size="2.5rem" />
-              <span className="max-w-[16rem] truncate">{team.name.text}</span>
-              <span className="tabular-nums">{formatNumber(team.total, i18n.language)}</span>
-            </li>
-          ))}
-          {restHidden > 0 && (
-            <li data-testid="podium-more" className="font-mono text-d-meta font-semibold text-ink-muted">
-              {t('board.more_below', { count: restHidden })}
-            </li>
-          )}
-        </ul>
-      )}
+      <RestList teams={rest} moreKey="board.more_below" />
     </section>
+  )
+}
+
+/** Alt liste: çok grupta 10. sıraya dek; gerisi tek satırda sayılır. */
+export function RestList({ teams, moreKey }: { teams: readonly RankedTeam[]; moreKey: 'board.more_below' | 'podium.more' }): JSX.Element | null {
+  const { t, i18n } = useTranslation('display')
+  if (teams.length === 0) return null
+  const shown = teams.filter((team) => team.rank <= REST_MAX_RANK)
+  return (
+    <ul className="flex shrink-0 list-none flex-wrap gap-x-8 gap-y-2 p-0" aria-label={t('podium.rest')}>
+      {shown.map((team) => (
+        <li key={team.id} data-rank={team.rank} className="flex items-center gap-3 font-mono text-d-meta font-semibold">
+          <span className="tabular-nums">{formatNumber(team.rank, i18n.language)}</span>
+          <TeamMark team={team} size="2.5rem" />
+          <span className="max-w-[16rem] truncate">{team.name.text}</span>
+          <span className="tabular-nums">{formatNumber(team.total, i18n.language)}</span>
+        </li>
+      ))}
+      {teams.length > shown.length && (
+        <li data-testid="podium-more" className="font-mono text-d-meta font-semibold text-ink-muted">
+          {t(moreKey, { count: teams.length - shown.length })}
+        </li>
+      )}
+    </ul>
   )
 }

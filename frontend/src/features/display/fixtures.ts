@@ -1,12 +1,14 @@
 import type { DisplayOption, DisplayQuestion, DisplayState, DisplayTeam } from '@/api/types'
 
+import type { RankedTeam } from './derive'
+
 /** Test fixture'ları: display yanıtının her durumdaki şekli (PC §5.1 görünürlük tablosu). */
 
 export function txt(text: string, locale = 'tr'): { text: string; locale: string } {
   return { text, locale }
 }
 
-export function team(n: number, extra: Partial<DisplayTeam> = {}): DisplayTeam {
+export function team(n: number, extra: Partial<RankedTeam> = {}): RankedTeam {
   return {
     id: `t${String(n)}`,
     number: n,

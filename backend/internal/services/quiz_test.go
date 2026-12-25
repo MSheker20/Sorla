@@ -1106,14 +1106,18 @@ func TestTicketsAndPairing(t *testing.T) {
 	require.NoError(t, se.access.RevokeGameHostSession(ctx, res.Game.ID, extra.SessionID, uuid.Nil))
 	require.ErrorIs(t, se.access.RevokeGameHostSession(ctx, res.Game.ID, extra.SessionID, uuid.Nil), ErrNotFound)
 
-	// Oyun bitince bilet üretilmez ve kalan biletler geçersizdir.
+	// Oyun bitince telefon bileti üretilmez ve kalanlar geçersizdir; projeksiyon sonucu yine açabilir.
 	tk2, err := se.access.CreateTicket(ctx, hp, models.TicketHostPair, "")
 	require.NoError(t, err)
 	require.NoError(t, se.game.AbortOpenSession(ctx, res.Game.ID, uuid.New(), "ABORT"))
 	_, err = se.studio.FinishGame(ctx, res.Game.ID)
 	require.NoError(t, err)
-	_, err = se.access.CreateTicket(ctx, hp, models.TicketDisplay, "")
+	_, err = se.access.CreateTicket(ctx, hp, models.TicketHostPair, "")
 	require.ErrorIs(t, err, ErrGameFinished)
+	tk, err = se.access.CreateTicket(ctx, hp, models.TicketDisplay, "")
+	require.NoError(t, err)
+	_, err = se.access.ClaimDisplay(ctx, tk.Ticket)
+	require.NoError(t, err)
 	_, err = se.access.PairHost(ctx, tk2.Ticket, "", Client{})
 	require.ErrorIs(t, err, ErrInvalidTicket)
 	_, err = se.access.CreateHostSession(ctx, res.Game.ID, "", Client{})
@@ -1122,9 +1126,16 @@ func TestTicketsAndPairing(t *testing.T) {
 	// Bitmiş oyunda belirteçler 24 saat daha geçerli, sonra değil.
 	_, err = se.access.AuthenticateHost(ctx, *res.HostToken)
 	require.NoError(t, err)
-	se.clock.Advance(24*time.Hour + time.Second)
+	se.clock.Advance(24*time.Hour - time.Minute)
+	tk3, err := se.access.CreateTicket(ctx, hp, models.TicketDisplay, "")
+	require.NoError(t, err)
+	se.clock.Advance(time.Minute + time.Second)
 	_, err = se.access.AuthenticateHost(ctx, *res.HostToken)
 	require.ErrorIs(t, err, ErrUnauthorized)
+	_, err = se.access.CreateTicket(ctx, hp, models.TicketDisplay, "")
+	require.ErrorIs(t, err, ErrGameFinished)
+	_, err = se.access.ClaimDisplay(ctx, tk3.Ticket)
+	require.ErrorIs(t, err, ErrInvalidTicket)
 }
 
 // TestHostSessionSliding: 12 saatlik oturum son 1 saatte kayar; mutlak üst sınır 48 saat.

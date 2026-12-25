@@ -159,6 +159,7 @@ Genel kurallar:
 | `answer_mode` | VARCHAR(8) | NOT NULL DEFAULT `players`; CHECK ∈ (`players`,`host`,`both`); oyunun varsayılan cevap modu |
 | `players_enabled` | BOOLEAN | NOT NULL DEFAULT true; oyunun varsayılan oyuncu girişi (§4.6) |
 | `options_with_timer` | BOOLEAN | NOT NULL DEFAULT false; true ise şıklar display'e soruyla değil süreyle birlikte gelir (§5.1) |
+| `grand_final` | BOOLEAN | NOT NULL DEFAULT true; Büyük final (§6.7): son sorularda puanlar salona kapanır, kazanan oyun sonunda adım adım açılır |
 | `theme_id` | UUID | NULL; FK → `themes.id` ON DELETE SET NULL; NULL ise varsayılan Sorla teması (DESIGN.md) |
 | `cover_asset_id` | UUID | NULL; FK → `media_assets.id` ON DELETE RESTRICT; tür `image`; quiz kartının kapak görseli (yoksa kart ilk soruyu quiz temasıyla çizer) |
 | `created_at`, `updated_at` | | |
@@ -187,6 +188,7 @@ Genel kurallar:
 | `answer_mode` | VARCHAR(8) | NOT NULL; açılıştaki quiz değeri (oyun içinde etap/soru düzeyi bunu ezer, §4.6) |
 | `players_enabled` | BOOLEAN | NOT NULL; açılıştaki quiz değeri (her oturum bunu kopyalar) |
 | `options_with_timer` | BOOLEAN | NOT NULL DEFAULT false; açılıştaki quiz/yarışma değeri (her oturum bunu kopyalar) |
+| `grand_final` | BOOLEAN | NOT NULL DEFAULT false; açılıştaki quiz/yarışma değeri. Bütün etaplar için tektir, oturuma kopyalanmaz; host `set_grand_final` ile değiştirir. Özellikten önce açılmış oyunlarda false'tur, eskisi gibi biterler |
 | `theme_id` | UUID | NULL; FK → `themes.id` ON DELETE SET NULL; açılıştaki quiz temasının kimliği (tema kaydının kendisi kopyalanmaz; temada yapılan değişiklik açık oyuna yansır, §3.4) |
 | `started_at` | TIMESTAMPTZ | NOT NULL |
 | `finished_at` | TIMESTAMPTZ | NULL |
@@ -206,7 +208,7 @@ Genel kurallar:
 
 Yarışma, hazır grupları ve sıralı etapları tutan içeriktir (karar ve gerekçe: COMPETITIONS.md). Quiz gibi durumu yoktur, her zaman düzenlenir; her "Oyna" yeni bir `Game` açar.
 
-**`Competition`:** `id`, `owner_id` (FK users, RESTRICT), `title` LocalizedText NOT NULL, `description` LocalizedText NULL, `content_locales`, `default_locale`, `answer_mode`, `players_enabled`, `options_with_timer`, `theme_id` (FK SET NULL), `cover_asset_id` (FK RESTRICT, tür `image`) — kuralları quiz'deki eşleriyle aynıdır. `tiebreak_quiz_id` UUID NULL (FK quizzes RESTRICT; aynı hesabın quiz'i; eşitlik soruları, TIEBREAK.md). İndeks: (`owner_id`, `updated_at DESC`, `id`).
+**`Competition`:** `id`, `owner_id` (FK users, RESTRICT), `title` LocalizedText NOT NULL, `description` LocalizedText NULL, `content_locales`, `default_locale`, `answer_mode`, `players_enabled`, `options_with_timer`, `grand_final`, `theme_id` (FK SET NULL), `cover_asset_id` (FK RESTRICT, tür `image`) — kuralları quiz'deki eşleriyle aynıdır. `tiebreak_quiz_id` UUID NULL (FK quizzes RESTRICT; aynı hesabın quiz'i; eşitlik soruları, TIEBREAK.md). İndeks: (`owner_id`, `updated_at DESC`, `id`).
 
 **`CompetitionStage`:** `id`, `competition_id` (FK CASCADE), `position` (UNIQUE ile `competition_id`), `quiz_id` (FK RESTRICT; aynı hesabın quiz'i), `title` LocalizedText NULL (yoksa quiz başlığı), `question_count` NULL ya da ≥ 1, `advance_count`, `carry_points`, `answer_mode`, `scoring_rule` (kuralları §3.5).
 
@@ -475,7 +477,7 @@ Bir oyun etabının bir canlı oynanışıdır. Oyun durumunun tek kaynağıdır
 | `game_id` | UUID | NOT NULL; FK ON DELETE CASCADE |
 | `stage_id` | UUID | NOT NULL; FK → `game_stages.id` ON DELETE CASCADE |
 | `status` | VARCHAR(16) | NOT NULL DEFAULT `lobby`; CHECK ∈ (`lobby`,`question_shown`,`answering`,`paused`,`locked`,`revealed`,`scoreboard`,`stage_results`,`finished`,`aborted`) |
-| `version` | BIGINT | NOT NULL DEFAULT 1; **yalnızca host'un iyimser kilidi** için. Durum geçişlerinde (sistem geçişi `system_deadline` dahil), ayar/içerik eylemlerinde (`add_time`, `set_locale`, `set_players_enabled`, `set_options_with_timer`, `set_video_playing`, `set_audio_playing`, `set_zoom`, `void_question`, `rekey`) ve puan olayı yazan her işlemde (reveal puanlaması, `manual`, `reversal`, `carry_in`) +1. **Cevap kabulü ve host cevap girişi/override/silme `version`'ı artırmaz** (aksi halde cevaplar akarken host'un eylemleri sürekli `version_conflict` alırdı). |
+| `version` | BIGINT | NOT NULL DEFAULT 1; **yalnızca host'un iyimser kilidi** için. Durum geçişlerinde (sistem geçişi `system_deadline` dahil), ayar/içerik eylemlerinde (`add_time`, `set_locale`, `set_players_enabled`, `set_options_with_timer`, `set_grand_final`, `set_video_playing`, `set_audio_playing`, `set_zoom`, `void_question`, `rekey`) ve puan olayı yazan her işlemde (reveal puanlaması, `manual`, `reversal`, `carry_in`) +1. **Cevap kabulü ve host cevap girişi/override/silme `version`'ı artırmaz** (aksi halde cevaplar akarken host'un eylemleri sürekli `version_conflict` alırdı). |
 | `rev` | BIGINT | NOT NULL DEFAULT 1; SSE olay kimliği ve durum anlık görüntüsünün tazeliği. **Her** başarılı değişiklikte +1 (geçişler `version` ile birlikte `rev`'i de artırır; cevap kabulü yalnızca `rev`'i artırır). Cevap yolunda `FOR SHARE` kilit yükseltmesi (deadlock) yüzünden artış, cevap transaction'ı commit edildikten sonra ayrı ve atomik bir `UPDATE … SET rev = rev + 1` ile yapılır. |
 | `current_sq_id` | UUID | NULL; FK → `session_questions.id`; gösterilen/oynanan soru (ara slayt sırasında son gösterilen soruda kalır) |
 | `current_match_id` | UUID | NULL; FK → `versus_matches.id` ON DELETE SET NULL; geçerli soru `versus` ise oylanan eşleşme. `show_question` kurar (başka tipte NULL), `next_match` ilerletir |
@@ -487,7 +489,8 @@ Bir oyun etabının bir canlı oynanışıdır. Oyun durumunun tek kaynağıdır
 | `audio_playing` | BOOLEAN | NOT NULL DEFAULT false; ekrandaki sorunun sesi display'de çalıyor mu. `show_question` bunu kurar (ses varsa ve `audio_manual` false ise true); host `set_audio_playing` ile değiştirir. Ses kendiliğinden bitince değişmez (display'den geri kanal yoktur) |
 | `audio_track` | SMALLINT | NULL ya da 0–6; host'un seçtiği ses: NULL = soru, sonra şıklar sırayla; 0 = soru; 1–6 = şık (`position` + 1). `show_question` NULL yapar |
 | `zoom` | VARCHAR(8) | NOT NULL DEFAULT `none`; CHECK ∈ (`none`, `text`, `media`); display'de geçerli sorunun büyütülen parçası (`text`: soru cümlesi tam ekran, `media`: görsel/video tam ekran). `show_question`/`show_slide`/`start_tiebreak` ve `start_timer` `none`'a kurar (cevap penceresi şıklar görünür açılır); host `set_zoom` ile değiştirir, cevap sırasında yeniden açabilir. Metin büyütmesinde video sessizce durur, büyütme kapanınca sunucunun oynat durumu uygulanır. Play'e gitmez |
-| `final_view` | VARCHAR(8) | NOT NULL DEFAULT `podium`; CHECK ∈ (`podium`, `hardest`, `fastest`, `streak`); oyun bitince display'de ne göründüğü (podyum ya da özet bulgusu). Host `set_final_view` ile değiştirir |
+| `final_view` | VARCHAR(8) | NOT NULL DEFAULT `podium`; CHECK ∈ (`curtain`, `race`, `third`, `second`, `first`, `podium`, `hardest`, `fastest`, `streak`); oyun bitince display'de ne göründüğü (Büyük final adımı, podyum ya da özet bulgusu). Host `set_final_view` ile değiştirir |
+| `scores_closed_at` | TIMESTAMPTZ | NULL; puanların salona kapandığı an (§6.7): ilk kapalı sorunun gösterilişi. Bir kez yazılır, silinmez; puan yarışı burada durur |
 | `answers_open_at` | TIMESTAMPTZ | NULL; geçerli sorunun pencere açılışı (sunucu saati) |
 | `deadline_at` | TIMESTAMPTZ | NULL; geçerli pencerenin kapanışı |
 | `paused_remaining_ms` | INTEGER | NULL; yalnızca `paused` iken dolu |
@@ -793,14 +796,15 @@ Tüm host eylemleri `POST /api/v1/host/game/:sessionId/actions/:action` ile yap�
 | `set_locale` | `lobby`, `question_shown`, `slide_shown`, `revealed`, `scoreboard`, `stage_results` | aynı | host | Parametre `locale` ∈ `content_locales`. `answering`/`paused`/`locked` iken 409 `not_allowed_during_answering`. |
 | `set_players_enabled` | `lobby`, `slide_shown`, `revealed`, `scoreboard` | aynı | host | Parametre `enabled`. Sonraki gösterilen sorudan itibaren etkili. |
 | `set_options_with_timer` | `finished` ve `aborted` dışında hepsi | aynı | host | Parametre `enabled`. Hemen etkilidir: `question_shown`'da kapatmak şıkları gösterir, açmak gizler. Gizlenen şıkkın sesi çalıyorsa durur. |
+| `set_grand_final` | `finished` ve `aborted` dışında hepsi | aynı | host | Parametre `enabled`. Puanlar kapandıktan sonra (`scores_closed_at` dolu) kapatmak puanları hemen gösterir; yeniden açmak 409 `invalid_transition` (§6.7). |
 | `set_video_playing` | `question_shown`, `slide_shown`, `answering`, `paused`, `locked`, `revealed` | aynı | host | Parametre `playing`. Ekrandaki ara slaydın (`slide_shown`) ya da geçerli sorunun videosunu display'de oynatır/durdurur; videosuz soruda 409 `no_video`. Süreyi etkilemez. |
 | `set_audio_playing` | `question_shown`, `answering`, `paused`, `locked`, `revealed` | aynı | host | Parametre `playing`, isteğe bağlı `track` (§3.11 `audio_track`; verilmezse soru, sonra şıklar). Sesi display'de çalar/durdurur: durunca yeri korunur, bittiyse baştan başlar; başka `track` baştan çalar. Seçilen ses yoksa ya da şık henüz gizliyse 409 `no_audio`. Süreyi etkilemez; durum geçişi sesi kesmez, soru ekrandan kalkınca durur. |
 | `set_zoom` | `question_shown`, `slide_shown`, `answering`, `paused`, `locked`, `revealed` | aynı | host | Parametre `zoom` ∈ (`none`, `text`, `media`). Display'de soru cümlesini ya da medyayı tam ekran büyütür, `none` geri alır. Görselsiz ve videosuz soruda/slaytta `media` 409 `no_media`; ara slaytta `text` 400 `validation_failed`. Süreyi ve cevap kabulünü etkilemez; video büyütülünce yeniden başlamaz. |
 | `end_stage` | `revealed`, `scoreboard`, `slide_shown` | `stage_results` | host | Gösterilmemiş sorular olduğu gibi kalır (oynanmadı). Sıralama hesaplanır ve yanıtta döner (§6.6). En az bir `revealed` soru yoksa 409 `no_scored_questions`. |
 | `reopen_stage` | `stage_results` | `scoreboard` | host | Yanlışlıkla bitirmeyi geri alır; `tie_resolution` temizlenir. Oturumda eşitlik turu sorusu varsa 409 `tiebreak_started` (tur sorusu gerekiyorsa `void_question` ile geri alınır). Eşitlik çözme yolu değildir (§6.6). |
-| `start_tiebreak` | `stage_results` | `question_shown` | host | Eşitlik turu (§6.6). Kesme noktasında çözülmemiş eşitlik yoksa 409 `no_tie`; kullanılmamış havuz sorusu yoksa 409 `no_tiebreak_questions`. Havuzdan `position` sırasıyla ilk kullanılmamış soru alınır (parametre yok); `SessionQuestion` normal soru gibi oluşturulur (sıradaki `ordinal`, mod, puan, doğru şık, kural dondurulur) ve `tiebreak_team_ids` = eşit kümenin `team_ids`'i. `tie_resolution` temizlenir. Tur sorusu geçerliyken (`question_shown`…`revealed`) `show_question`, `show_slide` ve `show_scoreboard` 409 `invalid_transition`; turdan çıkış `end_stage` (`revealed`) ya da `skip`'tir. |
-| `finalize` | `stage_results` | `finished` | host | Kesme noktasında çözülmemiş eşitlik varsa `tie_resolution` parametresi zorunludur (§6.6), yoksa 409 `tie_unresolved`. `StageTeam.status/final_rank` yazılır; etap → `completed`; ilerleyen gruplar sonraki etabın `StageTeam`'ine eklenir; `carry_points` ise `carry_in` olayları sonraki etabın oturumu açılınca yazılır (§6.5). Son etapsa oyun → `finished` (`finished_at = now`, `pin = NULL`). |
-| `set_final_view` | `finished` (son etap) | aynı | host | Parametre `view` ∈ (`podium`, `hardest`, `fastest`, `streak`). Display'de podyum ile özet bulguları (§8.12) arasında geçer; durum değişmez, `version` artar. Ara etapta 409 `invalid_transition`; oyunda olmayan bulguda (`summary.views` dışında) 400 `validation_failed`. |
+| `start_tiebreak` | `stage_results` | `question_shown` | host | Eşitlik turu (§6.6). Kesme noktasında (son etapta birincilikte) çözülmemiş eşitlik yoksa 409 `no_tie`; kullanılmamış havuz sorusu yoksa 409 `no_tiebreak_questions`. Havuzdan `position` sırasıyla ilk kullanılmamış soru alınır (parametre yok); `SessionQuestion` normal soru gibi oluşturulur (sıradaki `ordinal`, mod, puan, doğru şık, kural dondurulur) ve `tiebreak_team_ids` = eşit kümenin `team_ids`'i. `tie_resolution` temizlenir. Tur sorusu geçerliyken (`question_shown`…`revealed`) `show_question`, `show_slide` ve `show_scoreboard` 409 `invalid_transition`; turdan çıkış `end_stage` (`revealed`) ya da `skip`'tir. |
+| `finalize` | `stage_results` | `finished` | host | Kesme noktasında ya da son etapta birincilikte çözülmemiş eşitlik varsa `tie_resolution` parametresi zorunludur (§6.6), yoksa 409 `tie_unresolved`. `StageTeam.status/final_rank` yazılır; etap → `completed`; ilerleyen gruplar sonraki etabın `StageTeam`'ine eklenir; `carry_points` ise `carry_in` olayları sonraki etabın oturumu açılınca yazılır (§6.5). Son etapsa oyun → `finished` (`finished_at = now`, `pin = NULL`) ve Büyük final açıksa `final_view = curtain` (§6.7). |
+| `set_final_view` | `finished` (son etap) | aynı | host | Parametre `view` ∈ (`curtain`, `race`, `third`, `second`, `first`, `podium`, `hardest`, `fastest`, `streak`). Büyük final sürerken yalnız sıradaki adıma ya da doğrudan `podium`'a geçer (§6.7; başka adım 400 `validation_failed`); sonra podyum ile özet bulguları (§8.12) arasında gezer; durum değişmez, `version` artar. Ara etapta 409 `invalid_transition`; oyunda olmayan bulguda (`summary.views` dışında) 400 `validation_failed`. |
 | `finish_game` | sonlu olmayan her durum | `finished` ya da `aborted` | host, admin, sistem | Oyunu bitirir; `POST /host/game/finish {results}` ile çağrılır. `results: true`: cevabı açılmamış soru `voided` olur, sıralama hesaplanır (eşitlikte ortak sıra) ve etap `finished` olur; açılmış soru yoksa 409 `no_scored_questions`. `results: false`: oturum `aborted`. İkisinde de oyun `finished`, PIN silinir. Hiç oynanmamış sonraki etaplar sonuçlu bitişte oyunun kopyasından düşer. |
 | `abort` | sonlu olmayan her durum | `aborted` | host, admin | Arayüzde düğmesi yoktur, API'de durur. Gövdede `{"confirm": "ABORT"}`. Etap → `pending` (oturum yeniden açılabilir); oturumun puan olayları kalır ama hiçbir sıralamaya katılmaz. Tüm player cihazları geçerliliğini korur. |
 
@@ -821,7 +825,7 @@ Bir eylem tablodaki kaynak durumlar dışında çağrılırsa 409 `invalid_trans
   - Eylemin hedef durumu ile güncel durum aynıysa ve eylem durum değiştiren bir eylemse (ör. iki host cihazı aynı anda `reveal`) → 200 + güncel durum, yeni geçiş yazılmaz, yanıtta `"applied": false`.
   - Diğer hâller → 409 `version_conflict`. Host arayüzü güncel durumu çeker ve kullanıcıya "Durum başka bir cihazdan değişti" gösterir; eylemi otomatik yeniden denemez.
 - **Eşzamanlı iki kumanda (bilgisayar + telefon, karar K4):** aynı oyuna bağlı host oturumları eşit yetkilidir ve yukarıdaki kurallarla çakışmaz. `applied: false` yanıtı, güncel durumu uygulayan son geçişi `last_transition: {action, at, actor_type, host_session_label}` ile taşır; host arayüzü bunu **hata ekranı olarak değil**, kısa bir bilgi notu olarak gösterir ("Zaten yapıldı · Telefon"). `version_conflict` da aynı biçimde bilgi notu + durum yenilemesidir; diyalog ya da hata sayfası açılmaz. `HostState.host_devices` her host oturumunun bağlı olup olmadığını gösterir (§8.9).
-- Parametreli, durum değiştirmeyen eylemler (`resolve_tie`, `add_time`, `void_question`, `rekey`, `set_locale`, `set_players_enabled`, `set_options_with_timer`, `set_video_playing`, `set_audio_playing`, `set_zoom`) için sürüm eşleşmesi zorunludur (aksi hâlde aynı eylem iki kez uygulanabilir).
+- Parametreli, durum değiştirmeyen eylemler (`resolve_tie`, `add_time`, `void_question`, `rekey`, `set_locale`, `set_players_enabled`, `set_options_with_timer`, `set_grand_final`, `set_video_playing`, `set_audio_playing`, `set_zoom`) için sürüm eşleşmesi zorunludur (aksi hâlde aynı eylem iki kez uygulanabilir).
 - `request_id` biçimsizse 400 `invalid_request_id`.
 - **Kilit sırası (ölü kilit önlemi):** aynı transaction'da birden çok satır kilitleyen her yol sabit sırayı izler: **quiz → oyun → etap(lar) → oturum**. Quiz, oyun ve etap `SELECT … FOR NO KEY UPDATE` ile kilitlenir (kilitleyiciler birbirini dışlar; alt tablolara satır eklerken FK denetiminin aldığı KEY SHARE ile çakışmaz). Stüdyo içerik düzenlemeleri (soru, şık, hazır grup, sıralama, içe aktarma) yalnızca quiz satırını kilitler; oyun açılışı quiz → oyun sırasıyla kilitler. Oyun/etap satırı yazan oturum eylemleri (`finalize`, `abort`) oturumdan ÖNCE oyunu ve etabı kilitler; grup katılımı, grup çıkarma, withdraw ve etap-grup ekleme oyun → etap sırasıyla kilitler; `create_session` oyun → etap sırasıyla kilitler. Birden çok etap aynı anda kilitlenecekse kimlik sırasıyla kilitlenir.
 - **Yeniden denenebilir DB hataları:** PostgreSQL ölü kilit (`40P01`) ya da serileştirme hatası (`40001`) alan transaction kısa, artan, rastgele beklemeyle baştan çalıştırılır (toplam en çok 3 deneme; transaction gövdesi yeniden çalıştırılabilir yazılır). Denemeler tükenirse hata tek yerde (`services.Code`) 409 `version_conflict` koduna eşlenir; 500 dönmez. İstemci davranışı yukarıdaki sürüm çatışmasıyla aynıdır (durumu yenile, yeniden dene).
@@ -927,7 +931,7 @@ Gösterim: ✔ = döner, ✘ = anahtar yok, "kendi" = yalnızca isteyen grubunki
 | Grup başına cevap sırası (`answer_order`) | ✘ | ✘ | ✔ | ✘ | ✘ | ✘ | ✘ (`accepted_at` ile) |
 | Cevap kaynağı (`player`/`host`) ve `response_ms` | ✘ | ✘ | ✘ | ✘ | ✘ | ✘ | ✔ |
 | Şık başına cevap sayısı | ✘ | ✘ | ✔ | ✘ | ✘ | ✘ | ✔ |
-| Toplam puan ve sıralama | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Toplam puan ve sıralama (puanlar kapalıyken: aşağıdaki not) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Bu soruda kazanılan puan (grup başına) | ✘ | ✘ | ✔ | ✔ (son soru) | ✘ | "kendi" | ✔ |
 | Puan olayı listesi (`reason` dahil) | ✘ | ✘ | ✘ | ✘ | ✘ | ✘ | ✔ |
 | `skipped` sorunun doğru cevabı | ✘ | ✘ | — | ✘ | ✘ | — | ✔ |
@@ -949,6 +953,8 @@ Gösterim: ✔ = döner, ✘ = anahtar yok, "kendi" = yalnızca isteyen grubunki
 | Oyun özeti (`summary`, §8.12) | ✘ | ✘ | ✘ | yalnız oyun bitince ve yalnız host'un seçtiği bulgu (`final_view`); `hardest` açılmış sorunun metnini, şık dağılımını ve doğru cevabını taşır | ✘ | ✘ (oyun bitince yalnız "kendi" bulguları; soru yalnız sıra numarasıyla) | oyun bitince tamamı |
 
 Notlar:
+- **Puanlar kapalı (Büyük final, §6.7):** `session.scores_closed: true` iken display ve play'e hiçbir toplam, sıra, soru puanı (`question_delta`, `my_delta`) ve eşitlik bilgisi gitmez; alanlar yanıtta yoktur. Display grupları numara sırasıyla dizer (diziliş sırayı ele vermez), `revealed`'da kimin bildiği `teams[].correct` ile gelir; play'de `my_answer.correct` kalır, `scoreboard` boştur. Oyun bitince `curtain` ve `race`'te display `teams` boştur, `third`/`second`'da yalnız açılan sıra ve altı gelir. Play birinci açılana dek (`first`) hiçbir sonuç almaz; sonra birinci(ler) `won: true` alır. Host gerçek sıralamayı hep görür. Yarışta gösterilen puanlar kapanıştan önce salonun zaten gördükleridir.
+- **Birincilik eşitliği** `stage_results`'ta yalnız host'a gider (`results.tie.final`); display ve play eşit grupları tur başlayınca öğrenir (eşitlik sorusunun `tie` alanı).
 - **Şıklar süreyle (`options_with_timer`):** açıkken `question_shown`'da çoktan seçmeli ve doğru/yanlış sorunun şıkları (metin, harf, ses adresi) display'e hiç gönderilmez: `options` boş, `options_hidden: true`. `start_timer` ile gelirler. Play'in harfleri ve host değişmez.
 - Ses yalnızca display'de çalar (S25): play ve host hiçbir ses URL'si almaz, ses indirmez; `PlayState` ve `HostState`'te `audio_url` alanı yoktur ve `theme.assets` içinde `sound_*` anahtarları bulunmaz.
 - `versus`'ta doğru cevap yoktur ama K5 aynen geçerlidir: giriş metni ve görseli play'e hiçbir durumda gitmez. Taraf sayıları `live_tally` kapalıyken `revealed`'dan önce display ve play yanıtlarında, hata gövdelerinde ve loglarda bulunmaz.
@@ -1103,6 +1109,24 @@ Hız (cevap süresi) eşitlik bozucu **değildir**: host kaynaklı cevaplarda s�
 - `advance_count ≥ aktif grup sayısı` ise herkes ilerler.
 - `withdrawn` gruplar sıralamaya ve ilerlemeye katılmaz; `final_rank` NULL kalır.
 
+**Birincilik eşitliği (son etap, S51):** ilk sırayı birden çok grup paylaşıyorsa host'un `results.tie`'ı `{rank: 1, slots: 1, final: true, team_ids}` olur; Büyük final ayarından bağımsızdır. Yalnız oylamadan oluşan oyunda yoktur; oylama ile puanlı sorunun karıştığı oyunda vardır. Host üç yoldan birini seçer:
+- **Eşitlik turu:** ara etaptakiyle aynıdır, soru kaldıkça tekrarlanabilir.
+- **Ortak birincilik:** `finalize`'da `advancing_team_ids` = eşit grupların tümü; sıralama değişmez.
+- **Elle tek birinci:** `advancing_team_ids` = eşit gruplardan biri; seçilen 1., öteki eşitler 2. yazılır.
+
+Kullanıcı kararı (2026-12-25): hiç kimse puan alamadıysa (bütün gruplar 0) birincilik yine sorulur.
+
+Başka sayıda ya da yabancı grup 400 `validation_failed`, karar yoksa 409 `tie_unresolved`. `finish_game` sormaz, eşitler ortak birinci kalır.
+
+### 6.7 Büyük final (S51)
+
+`Game.grand_final` açıksa ve oyun yalnız oylamadan oluşmuyorsa son etap böyle biter. Yeni oturum durumu yoktur.
+
+- **Kapanış:** son etapta kalan puanlı soru sayısı gizlenecek sayıya inince, o soru gösterilirken `scores_closed_at` yazılır. Gizlenecek sayı puanlı soru 10 ve üstündeyse 3, azsa 1'dir. Oylama, slayt ve iptal edilen soru sayılmaz; "sonra sor" denen soru sayılır.
+- **Erken bitirme:** puanlar kapanmadan `end_stage` yapılırsa `stage_results`'ta puanlar yine kapalıdır ve kural oynanan sorulara uygulanır. `reopen_stage` ile dönülürse puanlar yeniden görünür; son sorularda zaten kapandıysa kapalı kalır.
+- **Adımlar (`final_view`):** `finalize` → `curtain` → `race` → `third` → `second` → `first` → `podium`. Yalnız ileri gidilir, sıradaki adımı sunucu verir (`session.next_final_view`); `podium`'a her adımdan geçilebilir. Hiç grubu olmayan sıra ve kapanıştan önce oynanmış sorusu olmayan yarış atlanır. Aynı sıradakiler birlikte açılır; 4. ve sonrası ilk açılan sırayla listelenir. `finish_game` doğrudan podyuma gider.
+- **Puan yarışı (`race`):** taşınan puandan başlar, kapanışta durur. En çok 20 kare, kare başına o anki ilk 8 grup. Her puan olayı yazıldığı andaki sorunun karesine girer; sonradan yapılan düzeltme eski kareyi değiştirmez. `race.started_at` yarışı başlatan geçişin anıdır; display yerini `server_now − started_at` ile bulur, yenilemede kaldığı saniyeden sürer.
+
 ---
 
 ## 7. Gerçek Zamanlı Katman (SSE)
@@ -1221,7 +1245,7 @@ Açık kayıt ve hesap silme ucu yoktur. Hesapları yalnız site sahibi yönetir
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
 | GET | `/quizzes` | admin | `?q=&limit=&cursor=` (updated_at ↓, id ↓; `q` başlıkta büyük/küçük harf duyarsız arar) → `{items: [{id, title, cover_url, theme_id, theme_count, question_count, incomplete_count, first_question: {theme_id, text, options}, last_played_at, open_game_id, updated_at}], next_cursor, resume}`. `first_question` kapak çizimi içindir, doğru şık taşımaz; `incomplete_count` hazırlık sorunu olan soru sayısıdır. `resume` = `{quiz, question, team_count}`: en son başlatılan açık quiz oyunu (yalnız aramasız ilk sayfada, yoksa `null`; `question` 0 ise lobide) | — |
-| POST | `/quizzes` | admin | `{title, description?, content_locales, default_locale, answer_mode?, players_enabled?, options_with_timer?, theme_id?, cover_asset_id?}` → quiz, 201 | 400 `missing_default_locale`, `unsupported_locale`, `validation_failed` (olmayan `theme_id` dahil), 400 `asset_kind_mismatch` |
+| POST | `/quizzes` | admin | `{title, description?, content_locales, default_locale, answer_mode?, players_enabled?, options_with_timer?, grand_final?, theme_id?, cover_asset_id?}` → quiz, 201 | 400 `missing_default_locale`, `unsupported_locale`, `validation_failed` (olmayan `theme_id` dahil), 400 `asset_kind_mismatch` |
 | GET | `/quizzes/:id` | admin | → quiz (+ `question_count`, `open_game_id`) | 404 |
 | PATCH | `/quizzes/:id` | admin | aynı alanlar, kısmi → quiz (+ `missing_default_count`); `description: {}` açıklamayı, `theme_id: null` temayı, `cover_asset_id: null` kapağı temizler | 400 |
 | DELETE | `/quizzes/:id` | admin | `{confirm_title}` → `{}`; oyunlarıyla birlikte silinir (§3.19) | 409 `game_open`, 409 `quiz_in_competition` (+ `competitions`), 400 `confirmation_mismatch` |
@@ -1247,7 +1271,7 @@ Yarışma uçları quiz uçlarının desenini izler (sahiplik, imleçli liste, `
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
 | GET | `/competitions` | admin | `?q=&limit=&cursor=` → `{items, next_cursor}`; öğe: `{id, title, cover_url, theme_id, stage_names, stage_count, last_played_at, open_game_id, updated_at}` (`stage_names` sırayla; adı boş etapta quiz başlığı) | — |
-| POST | `/competitions` | admin | `{title, description?, content_locales, default_locale, answer_mode?, players_enabled?, options_with_timer?, theme_id?, cover_asset_id?, tiebreak_quiz_id?}` → competition, 201 | 400 `validation_failed`, `missing_default_locale`, `unsupported_locale`, `asset_kind_mismatch` |
+| POST | `/competitions` | admin | `{title, description?, content_locales, default_locale, answer_mode?, players_enabled?, options_with_timer?, grand_final?, theme_id?, cover_asset_id?, tiebreak_quiz_id?}` → competition, 201 | 400 `validation_failed`, `missing_default_locale`, `unsupported_locale`, `asset_kind_mismatch` |
 | GET / PATCH | `/competitions/:id` | admin | → competition / kısmi güncelleme | 404, 400 |
 | DELETE | `/competitions/:id` | admin | `{confirm_title}` → `{}` | 409 `game_open`, 400 `confirmation_mismatch` |
 | GET | `/competitions/:id/stages` | admin | → `[competition_stage]` (`position` sırasıyla) | 404 |
@@ -1396,6 +1420,7 @@ Grup ve etap grubu uçları §8.4'tedir.
   "rejoins?": [...] (§3.16a),
   "display_connected": true,
   "session": { "id", "stage_id", "status", "version", "rev", "content_locale", "default_locale", "content_locales": ["tr","en"], "players_enabled", "options_with_timer",
+               "grand_final", "grand_final_locked?", "scores_closed", "next_final_view?" (§6.7),
                "deadline_at", "remaining_ms", "host_connected",
                "last_transition": {"action", "at", "actor_type", "host_session_label"} },
   "question": { "sq_id", "game_question_id", "ordinal", "total", "answer_mode", "points", "time_limit_sec",
@@ -1409,7 +1434,7 @@ Grup ve etap grubu uçları §8.4'tedir.
               "answer": {"option_id", "source", "accepted_at", "response_ms"} | null,
               "total", "question_delta", "rank" }],
   "option_counts": { "<option_id>": 3 },
-  "results": { "ranking": [{..., "total", "correct_count", "tiebreak_points", "rank"}], "tie": {"rank", "team_ids", "slots"} | null,
+  "results": { "ranking": [{..., "total", "correct_count", "tiebreak_points", "rank"}], "tie": {"rank", "team_ids", "slots", "final"} | null,
                "tiebreak": {"rounds_played", "questions_left"} | null,
                "questions": [{"text", "correct_count"}] } ,
   "theme": { ... }
@@ -1439,7 +1464,7 @@ Kod girişinde büyük/küçük harf ve boşluk/tire yok sayılır (`ab12-cd34` 
 `PlayState` şekli (özet; alan varlığı §5.1'e tabidir; soru ve şık metni hiçbir durumda yoktur):
 ```json
 {
-  "server_now", "team": {...}, "session": {"status", "version", "rev", "deadline_at", "remaining_ms", "time_limit_ms" (geçerli sorunun toplam süresi, uzatmalar dahil; soru yoksa null), "host_connected", "players_disabled"},
+  "server_now", "team": {...}, "session": {"status", "version", "rev", "deadline_at", "remaining_ms", "time_limit_ms" (geçerli sorunun toplam süresi, uzatmalar dahil; soru yoksa null), "host_connected", "players_disabled", "scores_closed?"},
   "game": {"title": {"text","locale"}, "join_mode", "join_closed?"},
   "stage": {"name": {"text","locale"}, "ordinal", "stage_count"},
   "question": {"sq_id", "ordinal", "total",
@@ -1448,6 +1473,7 @@ Kod girişinde büyük/küçük harf ve boşluk/tire yok sayılır (`ab12-cd34` 
   "my_answer": {"option_id", "accepted_at", "correct"(yalnızca revealed)} | null,
   "my_delta"(yalnızca revealed), "scoreboard": [{"team_id","number","name","color","shape","fill","total","rank"}],
   "tie": {"team_ids", "round"} | null (§5.1; eşitlik sorusunda ve eşitlik bekleyen stage_results'ta),
+  "won?": true (§6.7; birinci açılınca yalnız birinciye),
   "available_locales": ["tr","en"], "theme": {...}
 }
 ```
@@ -1466,6 +1492,8 @@ PlayState'te ses URL'si yoktur (S25). `lang` yalnızca oyun/etap/grup adlarını
 DisplayState, §5.1 Display sütunlarına göre doldurulan, grup-özel alanı olmayan durumdur: geçerli soru (`text`, `passage`, `image_url` çözülmüş metinlerle) ve şıklar (`id`, `label`, `text`, varsa `audio_url`, `audio_start_sec`, `audio_end_sec`; süreyi bekliyorlarsa boş liste ve `options_hidden`), `session.time_limit_ms` (PlayState ile aynı) ve `stage` nesnesi `{name: {text,locale}, ordinal, stage_count, advance_count (null olabilir), carry_in (önceki etap puan taşıyorsa), is_last, tie_pending (yalnızca `stage_results`'ta kesme noktasında eşitlik karar beklerken true)}`; üst düzey `tie: {team_ids, round} | null` (§5.1: eşitlik sorusunda ve eşitlik bekleyen `stage_results`'ta; `round` = oynanmış ya da oynanan tur sayısı, tur yoksa 0). Eşitlik sorusunda `question.ordinal`/`total` normal sayaçtır, display sayaç yerine "Eşitlik turu N" gösterir; açık girişte `join: {pin, url}` (`url = https://<host>/play#p=<PIN>`, lobide QR kartı ve diğer durumlarda köşe kartı için); geçerli soru ve şıkların `audio_url` alanları (§5.1'e göre), `theme.assets` içindeki `sound_*` URL'leri, `teams[].answered` (`answering`/`paused`/`locked`/`revealed`; `question_shown`'da yok), `teams[].option_id`, `teams[].answer_order` (kaçıncı cevap verdi, kabul zamanına göre 1'den) ve `option_counts` (yalnızca `revealed`), `explanation` (yalnızca `revealed`), lobby'de `teams[].connected`. Dil her zaman oturumun `content_locale`'ıdır; arayüz dili de odur (§10.1).
 
 Oyun bitince (son etap `finished`) `final_view` ve podyum dışında ekrandaki bulgu eklenir: `summary` = `hardest`'ta `{question: {text, options: [{label, text, count, correct}], correct_value?, correct, teams, top_wrong}}`, `fastest`'ta `{teams, avg_ms}`, `streak`'te `{teams, length}`. Puan düzeltmesi bulguyu ortadan kaldırdıysa `podium` döner.
+
+Büyük final (§6.7): `session.scores_closed`, `teams[].correct` (yalnız `revealed`), kapalıyken `teams[].total`/`rank` yoktur. `final_view = race` iken `race: {started_at, teams: [{id, name, color, shape, fill}], frames: [{ordinal, bars: [{team_id, total}]}]}`; `ordinal` karenin son sorusudur, başlangıçta 0.
 
 ### 8.12 Sonuçlar ve dışa aktarma
 
@@ -1776,3 +1804,4 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S48 | Telefonda giriş adı görünsün mü? | Karar | Hayır; yalnız A/B düğmeleri (K5, S37). |
 | S49 | Ayrı bir "Oylama oyunu" olacak mı? | Karar | Hayır; yalnız oylamadan oluşan quiz normal oyun olarak açılır ve bitirilir, final ekranı podyum yerine şampiyonu gösterir. |
 | S50 | Site sahibi hesapları nereden yönetir? | Karar (2026-12-25) | Stüdyodaki yalnız kendisinin gördüğü "Yönetim" panelinden; `cmd/seed account …` de kalır. Site sahibi `users.is_platform_owner` ile işaretli tek hesaptır, işareti yalnız `seed account set-owner` verir. Açık kayıt yine yoktur, hesaplar birbirinin içeriğini görmez. Her hesap işlemi değişmez kayda yazılır (§3.2a). S42'deki "süper yönetici arayüzü yoktur" hükmünün yerine geçer. Panel aşamalı gelir; ilk adım işaret, kayıt ve ortak servistir. |
+| S51 | Oyunun sonu nasıl kurulur, birincilik eşit biterse ne olur? | Karar (2026-12-25) | Büyük final (§6.7): son 3 soruda (10'dan az puanlı soruda son 1) puanlar salona kapanır; perde, puan yarışı, 3., 2., 1. ve podyum host'un düğmesiyle açılır. Var olan quiz ve yarışmalarda, yeni quizlerde, demo quizde ve demo yarışmada açık; açılmış oyunlarda kapalı. Birincilik eşitliğini host çözer (§6.6), ayardan bağımsız; oylama ve puanlı soru karışık oyunda da sorulur. Erken bitirilen etaba dönülünce puanlar yeniden görünür. |

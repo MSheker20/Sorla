@@ -34,6 +34,11 @@ const (
 
 // Oyun bitince display görünümü (GameSession.FinalView, PC §3.11).
 const (
+	FinalCurtain = "curtain" // büyük final adımları (perde → podyum), sırasıyla
+	FinalRace    = "race"
+	FinalThird   = "third"
+	FinalSecond  = "second"
+	FinalFirst   = "first"
 	FinalPodium  = "podium"
 	FinalHardest = "hardest"
 	FinalFastest = "fastest"
@@ -191,11 +196,13 @@ type Quiz struct {
 	// konmaz, aksi hâlde false değeri yazılamaz (GORM sıfır değeri atlar).
 	PlayersEnabled bool `gorm:"not null"`
 	// OptionsWithTimer açıksa display'de şıklar süre başlayınca gelir; oyunun oturumlarına varsayılan olur.
-	OptionsWithTimer bool       `gorm:"not null;default:false"`
-	ThemeID          *uuid.UUID `gorm:"type:uuid"`
-	CoverAssetID     *uuid.UUID `gorm:"type:uuid"`
-	CreatedAt        time.Time  `gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedAt        time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	OptionsWithTimer bool `gorm:"not null;default:false"`
+	// GrandFinal son sorularda puanları gizler ve kazananı törenle açar. DB varsayılanı (true) PlayersEnabled gibi schema_extras'tadır.
+	GrandFinal   bool       `gorm:"not null"`
+	ThemeID      *uuid.UUID `gorm:"type:uuid"`
+	CoverAssetID *uuid.UUID `gorm:"type:uuid"`
+	CreatedAt    time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt    time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 type Competition struct {
@@ -210,12 +217,14 @@ type Competition struct {
 	// konmaz, aksi hâlde false değeri yazılamaz (GORM sıfır değeri atlar).
 	PlayersEnabled bool `gorm:"not null"`
 	// OptionsWithTimer açıksa display'de şıklar süre başlayınca gelir; oyunun oturumlarına varsayılan olur.
-	OptionsWithTimer bool       `gorm:"not null;default:false"`
-	ThemeID          *uuid.UUID `gorm:"type:uuid"`
-	CoverAssetID     *uuid.UUID `gorm:"type:uuid"`
-	TiebreakQuizID   *uuid.UUID `gorm:"type:uuid"`
-	CreatedAt        time.Time  `gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedAt        time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	OptionsWithTimer bool `gorm:"not null;default:false"`
+	// GrandFinal son sorularda puanları gizler ve kazananı törenle açar. DB varsayılanı (true) PlayersEnabled gibi schema_extras'tadır.
+	GrandFinal     bool       `gorm:"not null"`
+	ThemeID        *uuid.UUID `gorm:"type:uuid"`
+	CoverAssetID   *uuid.UUID `gorm:"type:uuid"`
+	TiebreakQuizID *uuid.UUID `gorm:"type:uuid"`
+	CreatedAt      time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt      time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 type CompetitionStage struct {
@@ -246,6 +255,7 @@ type Game struct {
 	AnswerMode       string        `gorm:"type:varchar(8);not null"`
 	PlayersEnabled   bool          `gorm:"not null"`
 	OptionsWithTimer bool          `gorm:"not null;default:false"`
+	GrandFinal       bool          `gorm:"not null;default:false"` // host set_grand_final ile değiştirir; bütün etaplar için tektir
 	ThemeID          *uuid.UUID    `gorm:"type:uuid"`
 	StartedAt        time.Time     `gorm:"type:timestamptz;not null"`
 	FinishedAt       *time.Time    `gorm:"type:timestamptz"`
@@ -548,8 +558,10 @@ type GameSession struct {
 	AudioTrack *int16 `gorm:"type:smallint"`
 	// Zoom display'de büyütülen parça: none | text | media; soru/slayt açılınca none, host set_zoom ile değiştirir.
 	Zoom string `gorm:"type:varchar(8);not null;default:none"`
-	// FinalView oyun bitince display'deki görünüm: podium ya da özet bulgusu; host set_final_view ile değiştirir.
-	FinalView            string     `gorm:"type:varchar(8);not null;default:podium"`
+	// FinalView oyun bitince display'deki görünüm: büyük final adımı, podium ya da özet bulgusu; host set_final_view ile değiştirir.
+	FinalView string `gorm:"type:varchar(8);not null;default:podium"`
+	// ScoresClosedAt puanların salona kapandığı andır (büyük final): ilk kapalı sorunun açılışı. Bir kez yazılır, puan yarışı burada durur.
+	ScoresClosedAt       *time.Time `gorm:"type:timestamptz"`
 	AnswersOpenAt        *time.Time `gorm:"type:timestamptz"`
 	DeadlineAt           *time.Time `gorm:"type:timestamptz"`
 	PausedRemainingMS    *int       `gorm:"column:paused_remaining_ms;type:integer"`

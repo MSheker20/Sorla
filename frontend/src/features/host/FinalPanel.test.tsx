@@ -43,13 +43,7 @@ afterEach(() => {
   clearSession('host')
 })
 
-it('oyun bitince Boşluk sıradaki bulguyu açar; son bulgudan sonra podyuma dönülür', async () => {
-  let current = finished('podium')
-  api.getHostState.mockImplementation(() => Promise.resolve(current))
-  api.hostAction.mockImplementation((_sid, _action, _v, params) => {
-    current = finished((params as { view: FinalView }).view)
-    return Promise.resolve({ applied: true, state: current })
-  })
+function renderHost(): void {
   render(
     <I18nextProvider i18n={createI18n()}>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -61,6 +55,16 @@ it('oyun bitince Boşluk sıradaki bulguyu açar; son bulgudan sonra podyuma dö
       </QueryClientProvider>
     </I18nextProvider>,
   )
+}
+
+it('oyun bitince Boşluk sıradaki bulguyu açar; son bulgudan sonra podyuma dönülür', async () => {
+  let current = finished('podium')
+  api.getHostState.mockImplementation(() => Promise.resolve(current))
+  api.hostAction.mockImplementation((_sid, _action, _v, params) => {
+    current = finished((params as { view: FinalView }).view)
+    return Promise.resolve({ applied: true, state: current })
+  })
+  renderHost()
   const primary = await screen.findByRole('button', { name: 'Özeti göster' })
   const list = within(screen.getByRole('region', { name: 'Oyun özeti' }))
   expect(list.getByText('Zor soru')).toBeInTheDocument()
@@ -86,4 +90,41 @@ it('oyun bitince Boşluk sıradaki bulguyu açar; son bulgudan sonra podyuma dö
     })
   }
   expect(await screen.findByRole('button', { name: 'Özeti göster' })).toBeInTheDocument()
+})
+
+it('büyük final: Boşluk sıradaki adımı açar, sıralamayı host görür; "Podyuma geç" onay ister', async () => {
+  const at = (view: FinalView, next: NonNullable<HostState['session']>['next_final_view']): HostState => {
+    const st = finished(view)
+    st.results = {
+      ranking: [1, 2].map((n) => ({ team_id: `team-id-${String(n)}`, rank: n, total: 30 - n, correct_count: 2, tiebreak_points: 0 })),
+      tie: null, tiebreak: null, questions: [],
+    }
+    if (st.session !== null && next !== undefined) st.session.next_final_view = next
+    return st
+  }
+  let current = at('curtain', 'race')
+  api.getHostState.mockImplementation(() => Promise.resolve(current))
+  api.hostAction.mockImplementation((_sid, _action, _v, params) => {
+    current = (params as { view: FinalView }).view === 'race' ? at('race', 'second') : at('podium', undefined)
+    return Promise.resolve({ applied: true, state: current })
+  })
+  renderHost()
+  const primary = await screen.findByRole('button', { name: 'Puan yarışını başlat' })
+  expect(within(screen.getByRole('region', { name: 'Sıralama' })).getAllByRole('listitem')).toHaveLength(2)
+  expect(screen.queryByRole('region', { name: 'Oyun özeti' })).toBeNull()
+  await waitFor(() => {
+    expect(primary).toBeEnabled()
+  })
+  fireEvent.keyDown(document, { key: ' ' })
+  expect(await screen.findByRole('button', { name: '2. sırayı aç' })).toHaveAccessibleDescription('Ekranda puan yarışı var')
+  await waitFor(() => {
+    expect(screen.getByTestId('primary-action')).not.toHaveAttribute('aria-disabled')
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Podyuma geç' }))
+  expect(api.hostAction).toHaveBeenCalledTimes(1)
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Doğrudan podyuma geçilsin mi?' })).getByRole('button', { name: 'Podyuma geç' }))
+  await waitFor(() => {
+    expect(api.hostAction).toHaveBeenLastCalledWith(expect.any(String), 'set_final_view', expect.any(Number), { view: 'podium' }, expect.any(String))
+  })
+  expect(await screen.findByRole('region', { name: 'Oyun özeti' })).toBeInTheDocument()
 })

@@ -243,13 +243,12 @@ ORDER BY created_at DESC, id DESC OFFSET 3)`, now, t.CreatedByHostSession, t.Kin
 }
 
 // ConsumeTicket bileti atomik olarak tek kullanımlık tüketir. Bilet geçerli değilse (yok, türü farklı,
-// kullanılmış, süresi dolmuş, üreten host oturumu iptal ya da oyun bitmiş) ErrNotFound döner.
+// kullanılmış, süresi dolmuş ya da üreten host oturumu iptal) ErrNotFound döner; oyunun durumunu çağıran denetler.
 func (r *Repo) ConsumeTicket(hash, kind string, now time.Time) (*models.AccessTicket, error) {
 	var out []models.AccessTicket
-	err := r.db.Raw(`UPDATE access_tickets t SET used_at = ? FROM host_sessions h, games g
+	err := r.db.Raw(`UPDATE access_tickets t SET used_at = ? FROM host_sessions h
 WHERE t.ticket_hash = ? AND t.kind = ? AND t.used_at IS NULL AND t.expires_at > ?
   AND h.id = t.created_by_host_session AND h.revoked_at IS NULL AND h.expires_at > ?
-  AND g.id = t.game_id AND g.status = 'open'
 RETURNING t.*`, now, hash, kind, now, now).Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("consume ticket: %w", err)

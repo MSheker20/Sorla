@@ -143,6 +143,7 @@ func findOrCreateDemoQuiz(tx *gorm.DB) (models.Quiz, bool, error) {
 		DefaultLocale:  models.LocaleTR,
 		AnswerMode:     models.ModePlayers,
 		PlayersEnabled: true, // GORM sıfır değeri (false) yazmasın diye açıkça verilir
+		GrandFinal:     true,
 	}
 	if err := tx.Create(&quiz).Error; err != nil {
 		return models.Quiz{}, false, fmt.Errorf("demo quiz oluşturma: %w", err)
@@ -158,7 +159,7 @@ func demoCompetition(tx *gorm.DB, q models.Quiz) (models.Competition, error) {
 	}
 	c = models.Competition{OwnerID: q.OwnerID, Title: q.Title, Description: q.Description,
 		ContentLocales: q.ContentLocales, DefaultLocale: q.DefaultLocale, AnswerMode: q.AnswerMode,
-		PlayersEnabled: q.PlayersEnabled, ThemeID: q.ThemeID, CoverAssetID: q.CoverAssetID}
+		PlayersEnabled: q.PlayersEnabled, ThemeID: q.ThemeID, CoverAssetID: q.CoverAssetID, GrandFinal: q.GrandFinal}
 	if err := tx.Create(&c).Error; err != nil {
 		return c, fmt.Errorf("demo competition: %w", err)
 	}

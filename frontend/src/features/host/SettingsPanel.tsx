@@ -1,8 +1,9 @@
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { HostState } from '@/api/types'
 
+import { ConfirmDialog } from './ConfirmDialog'
 import { canSetLocale, canSetPlayersEnabled, isTerminalStatus, localeOptions } from './hostLogic'
 import type { HostRunner } from './useHostRunner'
 import { inputCls, sectionHeadCls } from './ui'
@@ -15,7 +16,7 @@ function languageName(code: string, ui: string): string {
   }
 }
 
-/** Oturum ayarları: yarışmacı ekranı (`set_players_enabled`), şıkların süreyle gelmesi (`set_options_with_timer`) ve içerik dili (`set_locale`). */
+/** Oturum ayarları: yarışmacı ekranı (`set_players_enabled`), şıkların süreyle gelmesi (`set_options_with_timer`), büyük final (`set_grand_final`) ve içerik dili (`set_locale`). */
 export function SettingsPanel({
   state,
   runner,
@@ -26,6 +27,7 @@ export function SettingsPanel({
   connected: boolean
 }): JSX.Element | null {
   const { t, i18n } = useTranslation('host')
+  const [confirming, setConfirming] = useState(false)
   const session = state.session
   // Seçenekler yarışmanın içerik dilleridir; metinde eksik çeviri olsa da (sunucu varsayılana düşer).
   const locales = localeOptions(state)
@@ -35,6 +37,10 @@ export function SettingsPanel({
   const showOptions = !isTerminalStatus(session.status)
   if (!showPlayers && !showLocale && !showOptions) return null
   const disabled = !connected || runner.pending !== null
+  const setGrandFinal = (enabled: boolean): void => {
+    setConfirming(false)
+    void runner.runAction(session.id, 'set_grand_final', session.version, { enabled })
+  }
 
   return (
     <section aria-label={t('settings.label')} className="flex flex-col gap-3">
@@ -60,6 +66,32 @@ export function SettingsPanel({
           hint={t('settings.options_with_timer_hint')}
           onToggle={(enabled) => {
             void runner.runAction(session.id, 'set_options_with_timer', session.version, { enabled })
+          }}
+        />
+      )}
+      {showOptions && session.grand_final !== undefined && (
+        <SettingSwitch
+          id="grand-final"
+          on={session.grand_final}
+          disabled={disabled || session.grand_final_locked === true}
+          label={t('settings.grand_final')}
+          hint={t(session.grand_final_locked === true ? 'settings.grand_final_locked' : 'settings.grand_final_hint')}
+          onToggle={(enabled) => {
+            if (session.scores_closed === true) setConfirming(true)
+            else setGrandFinal(enabled)
+          }}
+        />
+      )}
+      {confirming && session.scores_closed === true && (
+        <ConfirmDialog
+          title={t('confirm.scores_title')}
+          body={t('confirm.scores_body')}
+          yes={t('confirm.scores_yes')}
+          onClose={() => {
+            setConfirming(false)
+          }}
+          onYes={() => {
+            if (!disabled) setGrandFinal(false)
           }}
         />
       )}

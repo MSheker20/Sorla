@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 import { E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } from './env.ts'
-import { control, holdReveal, joinWithCode, newScreen, optionButton, questionsCsv, sessionToken, showQuestion, uniq, API, adminToken, bearer } from './helpers.ts'
+import { control, holdReveal, joinWithCode, newScreen, optionButton, questionsCsv, sessionToken, showQuestion, skipToPodium, uniq, API, adminToken, bearer } from './helpers.ts'
 
 // ROADMAP Faz 4.5 kabul: tek yönetici sıfırdan quiz kurar, CSV ile 20 soru yükler, 4 hazır grup ve
 // 2 etaplı plan (ilk 2 grup finale) ile oyunu açar ve baştan sona oynatır.
@@ -155,7 +155,12 @@ test('hazır gruplar: stüdyoda kurulum, 2 etaplı plan, baştan sona oyun', asy
     await control(host, 'Finalize stage')
     await control(host, 'Finalize')
     await expect(host.getByRole('heading', { name: 'Game over' })).toBeVisible()
-    await expect(p1.getByText('Competition complete')).toBeVisible()
+    // Büyük final: perde iner, telefon sonucu söylemez; host doğrudan podyuma geçer (adımlar: grand-final.spec).
+    await expect(display.getByTestId('curtain')).toBeVisible()
+    await expect(p1.getByRole('main').getByText('Look at the screen')).toBeVisible()
+    await skipToPodium(host)
+    await expect(p1.getByTestId('won')).toBeVisible()
+    await expect(p2.getByText('Competition complete')).toBeVisible()
 
     // 8) Oyun özeti: bulgular host'un düğmesiyle display'de sırayla açılır, sonra podyuma dönülür.
     await expect(display.getByTestId('podium')).toBeVisible()

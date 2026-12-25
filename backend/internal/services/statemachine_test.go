@@ -39,6 +39,7 @@ var expectedTable = map[string]struct {
 	ActionSetOptionsWithTimer: {nonTerminal, ""},
 	ActionSetZoom:             {[]string{"question_shown", "slide_shown", "answering", "paused", "locked", "revealed"}, ""},
 	ActionSetFinalView:        {[]string{"finished"}, ""},
+	ActionSetGrandFinal:       {nonTerminal, ""},
 	ActionEndStage:            {[]string{"revealed", "scoreboard", "slide_shown"}, "stage_results"},
 	ActionReopenStage:         {[]string{"stage_results"}, "scoreboard"},
 	ActionFinalize:            {[]string{"stage_results"}, "finished"},
@@ -91,7 +92,7 @@ func TestTransitionTable(t *testing.T) {
 					return
 				}
 				if action == ActionStartTiebreak {
-					require.ErrorIs(t, err, ErrNoTie, "bu ortamda eşitlik yok; geçerli yol tiebreak_test.go'da")
+					require.ErrorIs(t, err, ErrNoTiebreakQuestions, "bu ortamda eşitlik havuzu yok; geçerli yol tiebreak_test.go'da")
 					return
 				}
 				require.NoError(t, err)

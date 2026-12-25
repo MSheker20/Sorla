@@ -211,6 +211,13 @@ export async function control(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name, exact: true }).click()
 }
 
+/** Büyük finali atlar: "Podyuma geç" ve onayı. */
+export async function skipToPodium(page: Page): Promise<void> {
+  await control(page, 'Skip to podium')
+  await page.getByRole('dialog').getByRole('button', { name: 'Skip to podium', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Show summary', exact: true })).toBeVisible()
+}
+
 /** Birincil düğme: lobide "ilk", sonra "sonraki" soru. */
 export async function showQuestion(page: Page): Promise<void> {
   await page.getByRole('button', { name: /^Show (first|next) question$/ }).click()

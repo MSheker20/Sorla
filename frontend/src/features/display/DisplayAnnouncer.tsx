@@ -1,18 +1,19 @@
 import { correctIdsOf } from '@/lib/correctOptions'
+import { isCeremonyView } from '@/lib/ceremony'
 import { plainText } from '@/lib/richText'
 import { formatDecimal } from '@/lib/decimal'
 import { useState, type JSX, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 
-import type { DisplayState } from '@/api/types'
+import type { CeremonyView, DisplayState } from '@/api/types'
 import { LiveAnnouncer } from '@/components/LiveAnnouncer'
 import { useCountdown } from '@/hooks/useLiveState'
 import { currentLanguage } from '@/i18n'
 import { trackTimerAnnouncement } from '@/lib/announce'
 import { currentMatch, isFinalMatch } from '@/lib/versus'
 
-import { ceilSeconds, stageOf } from './derive'
+import { ceilSeconds, sortByRank, stageOf } from './derive'
 
 /** Süre sayacı bu aralıkla okunur; yalnız eşik geçişi için, ekranda gösterim `TimerRing`'dedir. */
 const TICK_MS = 250
@@ -49,10 +50,20 @@ function withContent(message: string, text: string, contentLang: string, uiLang:
   )
 }
 
+/** Büyük final adımı; perde ve yarışta sıra söylenmez (sunucu da göndermez). */
+function ceremonyMessage(t: TFunction<'display'>, view: CeremonyView, state: DisplayState): string {
+  if (view === 'curtain') return t('ceremony.curtain')
+  if (view === 'race') return t('ceremony.race')
+  const place = view === 'third' ? 3 : view === 'second' ? 2 : 1
+  const names = sortByRank(state.teams).filter((team) => team.rank === place).map((team) => team.name.text).join(', ')
+  return t('ceremony.place', { place, names })
+}
+
 /** Ekrandaki özet bulgusu: ödülün adı ve kime/neye ait olduğu. */
 function findingMessage(t: TFunction<'display'>, uiLang: string, state: DisplayState): ReactNode {
   const view = state.final_view
   const f = state.summary
+  if (isCeremonyView(view)) return ceremonyMessage(t, view, state)
   if (view === undefined || view === 'podium' || f === undefined) return ''
   const title = t(`final.${view}.title`)
   if (f.question !== undefined) {
@@ -120,11 +131,12 @@ function statusMessage(
       return labels.length === 0 ? t('announce.revealed_plain') : t('announce.revealed', { label: labels.join(', ') })
     }
     case 'scoreboard':
-      return t('board.scoreboard')
+      return t(state.session?.scores_closed === true ? 'closed.title' : 'board.scoreboard')
     case 'stage_results':
+      if (state.session?.scores_closed === true) return t('closed.title')
       return state.champion !== undefined ? t('announce.champion', { name: state.champion.text.text }) : t('board.stage_results')
     case 'finished':
-      if (state.summary !== undefined) return findingMessage(t, uiLang, state)
+      if (state.summary !== undefined || isCeremonyView(state.final_view)) return findingMessage(t, uiLang, state)
       if (state.champion !== undefined) return t('announce.champion', { name: state.champion.text.text })
       return stageOf(state)?.isLast === true ? t('podium.over') : t('board.finished')
     case 'lobby':

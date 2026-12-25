@@ -6,7 +6,7 @@ import { safeAssetUrl } from '@/lib/theme'
 import { audioEngine } from './audioEngine'
 import { ceilSeconds, CLOSING_MS } from './derive'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
-import { detectSlots, slotAssetKey, snapshotOf, type SoundSlot, type SoundSnapshot } from './soundSlots'
+import { detectSlots, slotAssetKey, snapshotOf, type DisplaySound, type SoundSnapshot } from './soundSlots'
 
 /** Aynı anda en çok bu kadar ses çalar; yenisi en eskiyi keser (DESIGN §7.2). */
 const MAX_VOICES = 2
@@ -39,7 +39,7 @@ export function useThemeSounds(state: DisplayState, offline: boolean, receivedAt
     assetsRef.current = state.theme?.assets ?? {}
   })
 
-  const play = useCallback((slot: SoundSlot): void => {
+  const play = useCallback((slot: DisplaySound): void => {
     const url = safeAssetUrl(assetsRef.current[slotAssetKey(slot)])
     if (slot === 'answer') {
       const now = Date.now()

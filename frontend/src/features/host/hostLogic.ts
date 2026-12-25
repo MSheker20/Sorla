@@ -18,6 +18,7 @@ export type ControlId =
   | 'reopen'
   | 'start_tiebreak'
   | 'set_final_view'
+  | 'skip_to_podium'
   | 'resolve_tie'
   | 'next_match'
 
@@ -99,6 +100,8 @@ export function availableControls(state: HostState): ControlSpec[] {
         : [c('finalize', true), ...reopen]
     }
     case 'finished':
+      // Büyük final: adımlar yalnız ileri gider; sıradakini sunucu söyler.
+      if (session.next_final_view !== undefined) return [c('set_final_view', true), ...(session.next_final_view === 'podium' ? [] : [c('skip_to_podium')])]
       return (state.summary?.views.length ?? 0) > 0 ? [c('set_final_view', true)] : []
     default:
       return []
@@ -112,8 +115,9 @@ export function canCancelQuestion(state: HostState): boolean {
   return ['question_shown', 'answering', 'paused', 'locked'].includes(status) || (status === 'revealed' && versus !== null && (versus.tie || !versus.final))
 }
 
-/** Oyun bitince sıradaki display görünümü: podyum → bulgular → yine podyum. */
+/** Oyun bitince sıradaki display görünümü: (varsa) tören adımı, sonra podyum → bulgular → yine podyum. */
 export function nextFinalView(state: HostState): FinalView {
+  if (state.session?.next_final_view !== undefined) return state.session.next_final_view
   const order: FinalView[] = ['podium', ...(state.summary?.views ?? [])]
   return order[order.indexOf(state.session?.final_view ?? 'podium') + 1] ?? 'podium'
 }
@@ -259,6 +263,7 @@ const PROMINENT: Record<string, readonly ControlId[]> = {
   scoreboard: ['show_question', 'end_stage'],
   slide_shown: ['show_question', 'end_stage'],
   stage_results: ['finalize', 'reopen_stage'],
+  finished: ['skip_to_podium'],
 }
 
 /** Birincil dışındaki geçerli eylemler, görünme sırasıyla. */

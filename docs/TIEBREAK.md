@@ -2,6 +2,8 @@
 
 Durum: **Karar** (2026-12-14): öneri kabul edildi, yani (d) + (e) ve geri düşüş olarak (a). Alt sorular 2–4'te de öneriler kabul edildi: display eşit grupları gösterir; her tur tek sorudur ve yeni turu host başlatır; havuz soruları etaplar arasında paylaşılır, her soru oyunda bir kez oynanır. Şartname işlendi (PC §3.8, §3.12, §3.14, §4.3, §4.7, §5.1, §5.3, §6.6, §8.9–8.12, E51–E55, S09); uygulama ROADMAP Faz 5.5 D adımlarında. Tasarım sadeleştirmeleri: ayrı `ScoreEvent.kind` ve `GameSession.tiebreak` alanı yok; eşitlik sorusu `SessionQuestion.tiebreak_team_ids` ile işaretlenir, eşitlik olayı soruya bağlılıktan anlaşılır. Havuz satırları `GameQuestion.stage_id = NULL`. `start_tiebreak` yalnız `stage_results`'tan başlar; turdan `end_stage` ile dönülür.
 
+**Ek (2026-12-25, S51): son etapta birincilik eşitliği.** Aynı tur artık son etapta da çalışır (PC §6.6). Kesme noktası olmadığı için eşit küme ilk sırayı paylaşan gruplardır, `slots = 1`. Host üç yoldan birini seçer: eşitlik turu (havuzda soru kaldıkça), ortak birincilik ya da elle tek birinci. Havuz yoksa (hızlı oyun, eşitlik quiz'i bağlanmamış yarışma) son ikisi kalır. Ara etaptan farkı: eşitliği tur başlayana kadar yalnız host görür, tur bitince salon yine "Puanlar kapandı" görür. 2. ve 3. sıradaki eşitlik için tur yoktur; birlikte açılırlar.
+
 ## Sorun
 
 Bugün (PC §6.6) kesme noktasında eşitlik varsa host iki yoldan birini seçer:

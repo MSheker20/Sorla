@@ -231,9 +231,11 @@ func TestStudioQuizToGameHTTP(t *testing.T) {
 	// abort_session: açık oturum kapanır ve oyun aynı istekte biter.
 	fin := s.ok(http.MethodPost, "/games/"+gid+"/finish", obj{"abort_session": true}, http.StatusOK)
 	assert.Equal(t, "finished", fin["status"])
-	// Host token'ı bitişten sonra 24 saat okunabilir kalır (PC §4.9); yeni bilet/oturum açılamaz.
+	// Host token'ı bitişten sonra 24 saat okunabilir kalır (PC §4.9); telefon bileti ve yeni oturum açılamaz, projeksiyon açılabilir.
 	assert.Equal(t, "finished", data(t, s.call(http.MethodGet, "/host/game", hostTok, nil), http.StatusOK)["game"].(obj)["status"])
-	errCode(t, s.call(http.MethodPost, "/host/display-tickets", hostTok, nil), http.StatusConflict, "game_finished")
+	errCode(t, s.call(http.MethodPost, "/host/pairing-tickets", hostTok, nil), http.StatusConflict, "game_finished")
+	ticket := data(t, s.call(http.MethodPost, "/host/display-tickets", hostTok, nil), http.StatusCreated)["ticket"]
+	data(t, s.call(http.MethodPost, "/display/claim", "", obj{"ticket": ticket}), http.StatusCreated)
 	s.fail(http.MethodPost, "/games/"+gid+"/host-sessions", nil, http.StatusConflict, "game_finished")
 	games := listData(t, s.do(http.MethodGet, "/competitions/"+cid+"/games", nil))
 	require.Len(t, games, 1)

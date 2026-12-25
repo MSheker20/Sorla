@@ -44,6 +44,34 @@ func TestStateQueryBudget(t *testing.T) {
 	assert.LessOrEqual(t, n, int64(23), "play answering")
 	n = countQueries(t, func() { data(t, rw.call(http.MethodGet, "/display/state", cl.display, nil), http.StatusOK) })
 	assert.LessOrEqual(t, n, int64(23), "display answering")
+
+	// Büyük final hiçbir ana sorgu eklemez. Cevabı açılmış soru büyük finalden önce de 24 sorguydu.
+	rw = grandFinalWorld(t, worldCfg{})
+	cl = rw.clients()
+	g = rw.startGame(cl.host)
+	budget := func(label string, limit int64) {
+		t.Helper()
+		for aud, tok := range map[string]string{"play": cl.players[0], "display": cl.display} {
+			n := countQueries(t, func() { data(t, rw.call(http.MethodGet, "/"+aud+"/state", tok, nil), http.StatusOK) })
+			assert.LessOrEqual(t, n, limit, aud+" "+label)
+		}
+	}
+	for i := range 3 {
+		sq := g.sqID(g.act("show_question", nil))
+		g.act("start_timer", nil)
+		data(t, rw.answer(cl.players[0], sq, rw.correctID(i), uuid.NewString()), http.StatusCreated)
+		if i == 2 {
+			require.Equal(t, true, g.hostState()["session"].(obj)["scores_closed"])
+			budget("kapalı answering", 23)
+		}
+		g.act("reveal", nil)
+	}
+	budget("kapalı revealed", 24)
+	g.act("end_stage", nil)
+	budget("stage_results", 23)
+	g.act("finalize", nil)
+	g.act("set_final_view", obj{"view": "race"})
+	budget("yarış", 23)
 }
 
 // can_answer grubun etapta aktif olmasını da ister (PC §8.10); çekilmiş grup cevap veremez.

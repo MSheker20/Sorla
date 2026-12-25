@@ -85,6 +85,8 @@
     "players_enabled": "Team screens enabled",
     "options_with_timer": "Show the options with the timer",
     "options_with_timer_help": "When on, the screen shows only the question first; the options appear when the timer starts. The host can change this during the game.",
+    "grand_final": "Grand final",
+    "grand_final_help": "Scores are hidden for the last 3 questions (the last one in games shorter than 10); the winner is revealed step by step at the end. The host can turn it off during the game.",
     "saving": "Saving…",
     "error": {
       "required": "This field is required.",

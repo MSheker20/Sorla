@@ -116,7 +116,8 @@
     "result_no_answer": "Cevap vermediniz. Puan yok",
     "result_no_points": "Puan yok",
     "standings_one": "Sıralama: grubunuz {{teams}} içinde {{rank}}. sırada, {{count}} puan",
-    "standings_other": "Sıralama: grubunuz {{teams}} içinde {{rank}}. sırada, {{count}} puan"
+    "standings_other": "Sıralama: grubunuz {{teams}} içinde {{rank}}. sırada, {{count}} puan",
+    "result_correct_closed": "Doğru. Puanlar kapandı"
   },
   "leave": "Başka oyuna katıl",
   "numeric": {
@@ -128,7 +129,9 @@
   "tiebreak": {
     "watching": "Eşitlik turu {{round}}: bu turda izliyorsunuz",
     "watching_hint": "Yalnız eşit kalan gruplar cevap verir. Soruyu ekrandan takip edin.",
-    "round": "Eşitlik turu {{round}}"
+    "round": "Eşitlik turu {{round}}",
+    "first_round": "Birincilik için eşitlik turu {{round}}",
+    "first_watching": "Birincilik için eşitlik turu {{round}}: bu turda izliyorsunuz"
   },
   "load_error": "Bağlanılamadı",
   "load_error_hint": "Birkaç saniyede bir yeniden deneniyor; sayfayı kapatmayın.",
@@ -166,5 +169,10 @@
     "waiting": "Host'un onayı bekleniyor",
     "waiting_hint": "Host onaylayınca oyun burada açılır, eski telefon oyundan düşer.",
     "cancel": "Vazgeç"
+  },
+  "closed": {
+    "title": "Puanlar kapandı",
+    "hint": "Sıralama oyunun sonunda ekranda açılacak.",
+    "won": "Kazandınız!"
   }
 }

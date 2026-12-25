@@ -39,6 +39,7 @@ const (
 	ActionSetAudioPlaying     = "set_audio_playing"
 	ActionSetZoom             = "set_zoom"
 	ActionSetFinalView        = "set_final_view"
+	ActionSetGrandFinal       = "set_grand_final"
 	ActionEndStage            = "end_stage"
 	ActionReopenStage         = "reopen_stage"
 	ActionFinalize            = "finalize"
@@ -72,17 +73,17 @@ type ActionRequest struct {
 	CorrectOptionID *uuid.UUID // rekey
 	Reason          string     // void_question, rekey
 	Locale          string     // set_locale
-	Enabled         *bool      // set_players_enabled, set_options_with_timer
+	Enabled         *bool      // set_players_enabled, set_options_with_timer, set_grand_final
 	Playing         *bool      // set_video_playing, set_audio_playing
 	Track           *int16     // set_audio_playing: nil hepsi sırayla, 0 soru, 1-6 şık (konum + 1)
 	Zoom            string     // set_zoom: none | text | media
-	View            string     // set_final_view: podium | hardest | fastest | streak
+	View            string     // set_final_view: curtain | race | third | second | first | podium | hardest | fastest | streak
 	Mode            string     // resolve_tie: coin | host | revote
 	EntryID         *uuid.UUID // resolve_tie host: kazanan giriş
 	Confirm         string     // abort: "ABORT"
 	Results         bool       // finish_game: sonuçlar gösterilsin mi
 	Discard         bool       // skip: soru yeniden önerilmesin
-	// TieResolution finalize'da elle eşitlik kararıdır (ilerleyen grup kimlikleri); nil = verilmedi.
+	// TieResolution finalize'da elle eşitlik kararıdır: ilerleyen gruplar, son etapta birinci(ler); nil = verilmedi.
 	TieResolution []uuid.UUID
 }
 
@@ -129,6 +130,7 @@ var actionSpecs = map[string]actionSpec{
 	ActionSetAudioPlaying:     {from: []string{models.StatusQuestionShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetAudioPlaying},
 	ActionSetZoom:             {from: []string{models.StatusQuestionShown, models.StatusSlideShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetZoom},
 	ActionSetFinalView:        {from: []string{models.StatusFinished}, run: runSetFinalView},
+	ActionSetGrandFinal:       {from: nonTerminal, run: runSetGrandFinal, lockParents: true},
 	ActionEndStage:            {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusSlideShown}, target: models.StatusStageResults, run: runEndStage},
 	ActionReopenStage:         {from: []string{models.StatusStageResults}, target: models.StatusScoreboard, run: runReopenStage},
 	ActionFinalize:            {from: []string{models.StatusStageResults}, target: models.StatusFinished, run: runFinalize, lockParents: true},
@@ -364,6 +366,15 @@ func runShowQuestion(t *txn) error {
 			return ErrNoQuestionsLeft
 		}
 	}
+	if comp.GrandFinal && t.s.ScoresClosedAt == nil && closesScores(questions, byQ, q) {
+		last, err := isLastStage(t.r, stage)
+		if err != nil {
+			return err
+		}
+		if last {
+			t.s.ScoresClosedAt = &t.now
+		}
+	}
 	return showGameQuestion(t, ActionShowQuestion, q, stage, comp, existing, maxOrd+1, nil)
 }
 
@@ -459,7 +470,7 @@ func runStartTiebreak(t *txn) error {
 	if err != nil {
 		return err
 	}
-	res, err := computeResults(t.r, t.s, stage)
+	res, err := hostResults(t.r, t.s, stage)
 	if err != nil {
 		return err
 	}
@@ -486,6 +497,11 @@ func runStartTiebreak(t *txn) error {
 		ids[i] = id.String()
 	}
 	t.s.TieResolution = nil
+	if res.Tie.Final && comp.GrandFinal { // tur sorusu sonuç ekranından çıkar; puanlar kapalı kalmalı
+		if err := closeScores(t); err != nil {
+			return err
+		}
+	}
 	return showGameQuestion(t, ActionStartTiebreak, q, stage, comp, nil, maxOrd+1, ids)
 }
 
@@ -796,7 +812,7 @@ func runSkip(t *txn) error {
 		if err != nil {
 			return err
 		}
-		if t.results, err = computeResults(t.r, t.s, stage); err != nil {
+		if t.results, err = hostResults(t.r, t.s, stage); err != nil {
 			return err
 		}
 		return t.record(ActionSkip, models.StatusStageResults, map[string]any{"sq_id": sq.ID, "discard": t.req.Discard}, true)
@@ -944,7 +960,7 @@ func scoredResults(t *txn) (*StageResults, error) {
 	if err != nil {
 		return nil, err
 	}
-	return computeResults(t.r, t.s, stage)
+	return hostResults(t.r, t.s, stage)
 }
 
 func runReopenStage(t *txn) error {
@@ -973,7 +989,7 @@ func runFinalize(t *txn) error {
 	if err != nil {
 		return err
 	}
-	res, err := computeResults(t.r, t.s, stage)
+	res, err := hostResults(t.r, t.s, stage)
 	if err != nil {
 		return err
 	}
@@ -981,12 +997,20 @@ func runFinalize(t *txn) error {
 	if err != nil {
 		return err
 	}
+	if res.Tie != nil && res.Tie.Final {
+		if err := validWinners(res.Tie, t.req.TieResolution); err != nil {
+			return err
+		}
+	}
 	if res.Tie != nil {
 		doc, err := json.Marshal(tieResolutionDoc{AdvancingTeamIDs: t.req.TieResolution, DecidedByHostSession: t.hostID(), DecidedAt: t.now})
 		if err != nil {
 			return fmt.Errorf("marshal tie resolution: %w", err)
 		}
 		t.s.TieResolution = doc
+		if err := applyWinner(res, stage, t.s); err != nil {
+			return err
+		}
 	}
 	adv := map[uuid.UUID]bool{}
 	for _, id := range advancing {
@@ -1011,6 +1035,9 @@ func runFinalize(t *txn) error {
 	next, err := t.r.FindStageByPosition(t.s.GameID, stage.Position+1)
 	switch {
 	case errors.Is(err, repository.ErrNotFound):
+		if err := startCeremony(t, res); err != nil {
+			return err
+		}
 		if err := t.r.FinishGame(t.s.GameID, t.now); err != nil {
 			return err
 		}

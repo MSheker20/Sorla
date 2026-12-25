@@ -14,14 +14,14 @@ const team2 = makeTeam(2)
 const team3 = makeTeam(3)
 const teams = [team1, team2, team3]
 
-function setup(results: HostResults | undefined, selection: string[] = [], onToggle = vi.fn()) {
+function setup(results: HostResults | undefined, selection: string[] = [], onSelect = vi.fn()) {
   const state = makeState('stage_results', { teams, results })
   const view = render(
     <I18nextProvider i18n={createI18n()}>
-      <StageResults state={state} locales={['tr']} selection={selection} onToggle={onToggle} onTeam={vi.fn()} />
+      <StageResults state={state} locales={['tr']} selection={selection} onSelect={onSelect} onTeam={vi.fn()} />
     </I18nextProvider>,
   )
-  return { view, onToggle }
+  return { view, onSelect }
 }
 
 beforeEach(() => {
@@ -55,7 +55,7 @@ describe('StageResults', () => {
 
   it('eşitlikte adaylar işaretlenebilir, seçim sayısı ipucunda görünür', async () => {
     const user = userEvent.setup()
-    const { onToggle } = setup(
+    const { onSelect } = setup(
       {
         ranking: [
           { team_id: team1.id, rank: 1, total: 50, correct_count: 5, tiebreak_points: 0 },
@@ -76,7 +76,28 @@ describe('StageResults', () => {
     expect(within(tie).getByText('Seçilen 1 / 1')).toBeInTheDocument()
     expect(within(tie).getByTestId('tiebreak-note')).toHaveTextContent('Eşitlik turu için 2 soru kaldı')
     await user.click(boxes[0] as HTMLElement)
-    expect(onToggle).toHaveBeenCalledWith(team1.id)
+    expect(onSelect).toHaveBeenLastCalledWith([team2.id, team1.id])
+    await user.click(boxes[1] as HTMLElement)
+    expect(onSelect).toHaveBeenLastCalledWith([])
+  })
+
+  it('birincilik eşitliğinde ortak birincilik ya da tek grup seçilir; kendiliğinden seçim yoktur', async () => {
+    const user = userEvent.setup()
+    const results: HostResults = {
+      ranking: [team1, team2].map((x) => ({ team_id: x.id, rank: 1, total: 50, correct_count: 5, tiebreak_points: 0 })),
+      tie: { rank: 1, team_ids: [team1.id, team2.id], slots: 1, final: true },
+      tiebreak: null,
+      questions: [],
+    }
+    const { onSelect } = setup(results)
+    const radios = within(screen.getByRole('group', { name: 'Birincilik eşit: 2 grup' })).getAllByRole('radio')
+    expect(radios).toHaveLength(3)
+    for (const radio of radios) expect(radio).not.toBeChecked()
+    expect(screen.getByTestId('tiebreak-note')).toHaveTextContent('Eşitlik turu için soru yok')
+    await user.click(screen.getByRole('radio', { name: 'Ortak birincilik' }))
+    expect(onSelect).toHaveBeenLastCalledWith([team1.id, team2.id])
+    await user.click(radios[2] as HTMLElement)
+    expect(onSelect).toHaveBeenLastCalledWith([team2.id])
   })
 
   it('tur oynandıysa eşitlik puanı sütunu görünür; havuz bitince elle seçim istenir', () => {

@@ -5,7 +5,7 @@ import type { DisplayTeam } from '@/api/types'
 import { TeamMark } from '@/components/team/TeamMark'
 
 import type { ScoreStatus } from './derive'
-import { boardWindow, cutInfo, sortByRank, type CutInfo, type StageInfo } from './derive'
+import { boardWindow, cutInfo, sortByRank, type CutInfo, type RankedTeam, type StageInfo } from './derive'
 import { formatDelta, formatNumber } from './format'
 import { canAnimate, FLIP_ENTRY_DELAY_MS, FLIP_MS, useFlip } from './useFlip'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
@@ -137,7 +137,7 @@ function outcomeOf(cut: CutInfo | null, index: number): 'advance' | 'out' | null
 }
 
 interface RowProps {
-  team: DisplayTeam
+  team: RankedTeam
   podium: boolean
   tied: boolean
   moved: number

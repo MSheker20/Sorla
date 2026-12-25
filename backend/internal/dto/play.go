@@ -32,6 +32,7 @@ type PlaySession struct {
 	Ordinal         int16      `json:"ordinal"`
 	TotalQuestions  int64      `json:"total_questions"`
 	TimeLimitMS     *int       `json:"time_limit_ms"`
+	ScoresClosed    bool       `json:"scores_closed,omitempty"`
 }
 
 // PlayStage play'e yalnızca etap adı, sırası ve toplam etap sayısı verilir (PC §8.10).
@@ -105,6 +106,7 @@ type PlayState struct {
 	Scoreboard       []ScoreRow    `json:"scoreboard"`
 	Tie              *Tie          `json:"tie,omitempty"`
 	Summary          *PlaySummary  `json:"summary,omitempty"`
+	Won              bool          `json:"won,omitempty"` // büyük finalli oyunun birincisi; birinci açılınca
 	AvailableLocales []string      `json:"available_locales"`
 	Theme            *Theme        `json:"theme,omitempty"`
 }
@@ -166,11 +168,11 @@ func NewPlayState(in PlayInput) *PlayState {
 	st.ServerNow = v.ServerNow
 	st.Session = &PlaySession{Status: v.Status, Version: v.Version, Rev: v.Rev, DeadlineAt: v.DeadlineAt, RemainingMS: v.RemainingMS,
 		HostConnected: in.HostConnected, PlayersDisabled: v.PlayersDisabled, ContentLocale: v.ContentLocale,
-		Ordinal: v.Ordinal, TotalQuestions: v.TotalQuestions, TimeLimitMS: v.TimeLimitMS}
+		Ordinal: v.Ordinal, TotalQuestions: v.TotalQuestions, TimeLimitMS: v.TimeLimitMS, ScoresClosed: v.ScoresClosed}
 	if v.Stage != nil {
 		st.Stage = &PlayStage{Name: fromResolved(v.Stage.Name), Ordinal: v.Stage.Ordinal, StageCount: v.Stage.StageCount}
 	}
-	st.Tie = newTie(v.Tie)
+	st.Tie, st.Won = newTie(v.Tie), v.Won
 
 	if o := v.OwnSummary; o != nil {
 		st.Summary = &PlaySummary{Rank: o.Rank, TeamCount: o.TeamCount, Total: o.Total, FinishedAt: o.FinishedAt, Correct: o.Correct, Questions: o.Questions, AvgMS: o.AvgMS, LongestStreak: o.LongestStreak}

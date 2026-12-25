@@ -7,6 +7,7 @@ import type { PlayState } from '@/api/types'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { LiveAnnouncer } from '@/components/LiveAnnouncer'
 import { TeamBadge } from '@/components/team/TeamBadge'
+import { teamColorProps } from '@/components/team/hues'
 import { TeamMark } from '@/components/team/TeamMark'
 import { playCard } from '@/features/share/cardSpec'
 import { ShareCardButton } from '@/features/share/ShareCardButton'
@@ -16,7 +17,7 @@ import { themeLogoUrl } from '@/lib/theme'
 import { QUESTION_STATUSES, usePlayAnnouncement } from './announce'
 import { ExitButton } from './ExitButton'
 import { QuestionPanel } from './QuestionPanel'
-import { findOwnRow, isVoteOnly } from './own'
+import { findOwnRow, isLastStage, isVoteOnly } from './own'
 import { RankCard, StandingsList } from './Standings'
 import { TeamSummary } from './TeamSummary'
 
@@ -70,6 +71,20 @@ function WaitingMark({ state }: { state: PlayState }): JSX.Element {
   )
 }
 
+/** Büyük finalin birincisi: ekran grubun kendi rengini alır; yazı kâğıt üstünde kalır (kontrast grup renginden bağımsız). */
+function Won({ state }: { state: PlayState }): JSX.Element {
+  const { t } = useTranslation('play')
+  return (
+    <section {...teamColorProps(state.team.color)} data-testid="won" className="flex min-h-[50dvh] flex-col justify-center rounded-2 bg-group p-5">
+      <div className="flex flex-col items-center gap-4 rounded-2 bg-paper p-5 text-center">
+        <TeamMark team={state.team} size="7rem" />
+        <p className="text-2xl font-extrabold whitespace-nowrap">{t('closed.won')}</p>
+        <p className="max-w-full text-xl font-bold wrap-anywhere">{state.team.name.text}</p>
+      </div>
+    </section>
+  )
+}
+
 /** Duyuru bölgesi ayrı yaprak bileşendir: geri sayım (250 ms) yalnız bunu yeniden çizer, ekranın tamamını değil. */
 function PlayAnnouncer({ state, receivedAt }: { state: PlayState; receivedAt: number }): JSX.Element {
   const { t } = useTranslation('play')
@@ -90,8 +105,9 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
   const status = session?.status ?? null
   const total = findOwnRow(state)?.total
   const logoUrl = themeLogoUrl(state.theme)
-  // Play'de is_last yok; son etap = etap sırası etap sayısına eşit.
-  const isFinalStage = state.stage !== undefined && state.stage.ordinal === state.stage.stage_count
+  const isFinalStage = isLastStage(state)
+  // Büyük final: puan ve sıra sunucudan gelmez; oyun bitince birinci ekranda açılana dek sürer.
+  const closed = session?.scores_closed === true
   // Eşitlik turunda eşit kümede olmayan grup izler (PC §4.7); sunucu zaten cevabı reddeder.
   const tie = state.tie
   const watching = tie !== undefined && !tie.team_ids.includes(state.team.id)
@@ -117,10 +133,16 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
         <LeaveButton />
       </Message>
     )
-  } else if (status === 'slide_shown' || (status === 'stage_results' && voteOnly)) {
+  } else if (status === 'slide_shown' || (status === 'stage_results' && voteOnly) || (status === 'finished' && closed)) {
     body = (
       <Message title={t('waiting.slide')}>
         <WaitingMark state={state} />
+      </Message>
+    )
+  } else if (closed && (status === 'scoreboard' || status === 'stage_results')) {
+    body = (
+      <Message title={t('closed.title')}>
+        <p className="text-sm text-ink-muted">{t('closed.hint')}</p>
       </Message>
     )
   } else if (status === 'scoreboard') {
@@ -150,7 +172,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
   } else if (status === 'finished') {
     body = (
       <>
-        <Message title={isFinalStage ? t('stage.competition_finished') : t('stage.finished_title')} />
+        {state.won === true ? <Won state={state} /> : <Message title={isFinalStage ? t('stage.competition_finished') : t('stage.finished_title')} />}
         <RankCard state={state} />
         <StandingsList state={state} />
         {state.summary !== undefined && <TeamSummary state={state} summary={state.summary} />}
@@ -167,7 +189,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
     )
   } else if (QUESTION_STATUSES.has(status) && tie !== undefined && watching) {
     body = (
-      <Message title={t('tiebreak.watching', { round: tie.round })}>
+      <Message title={t(isFinalStage ? 'tiebreak.first_watching' : 'tiebreak.watching', { round: tie.round })}>
         <p className="text-sm text-ink-muted">{t('tiebreak.watching_hint')}</p>
       </Message>
     )

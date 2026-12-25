@@ -1,6 +1,7 @@
 import { correctIdsOf } from '@/lib/correctOptions'
-import type { DisplayState } from '@/api/types'
+import type { DisplayState, FinalView } from '@/api/types'
 
+import { isCeremonyView } from '@/lib/ceremony'
 import { currentMatch, isFinalMatch } from '@/lib/versus'
 
 import { stageOf } from './derive'
@@ -23,8 +24,12 @@ export const SOUND_SLOTS = [
 ] as const
 export type SoundSlot = (typeof SOUND_SLOTS)[number]
 
+/** Büyük final sesleri: bütün temalarda ortak sentez, tema yuvası yoktur (birinci açılınca temanın `final` sesi çalar). */
+export const CEREMONY_SOUNDS = ['curtain', 'race', 'place'] as const
+export type DisplaySound = SoundSlot | (typeof CEREMONY_SOUNDS)[number]
+
 /** Yuva → `theme.assets` anahtarı. */
-export function slotAssetKey(slot: SoundSlot): string {
+export function slotAssetKey(slot: DisplaySound): string {
   return `sound_${slot.replace('-', '_')}`
 }
 
@@ -41,6 +46,8 @@ export interface SoundSnapshot {
   /** "O mu bu mu": geçerli eşleşmenin kazananı (beraberlikte null); başka soruda alan yoktur. */
   winner?: string | null
   champion?: boolean
+  /** Oyun bitince ekrandaki görünüm; tören adımlarının sesi buradan çıkar. */
+  finalView?: FinalView
 }
 
 export function snapshotOf(state: DisplayState): SoundSnapshot | null {
@@ -60,6 +67,7 @@ export function snapshotOf(state: DisplayState): SoundSnapshot | null {
     finalStage: stage?.isLast === true,
     ...(versus !== undefined && match !== undefined ? { winner: match.winner_entry_id, champion: match.winner_entry_id !== null && isFinalMatch(match, versus.matches) } : {}),
     ...(state.champion !== undefined ? { champion: true } : {}),
+    ...(state.final_view !== undefined ? { finalView: state.final_view } : {}),
   }
 }
 
@@ -68,10 +76,10 @@ export function snapshotOf(state: DisplayState): SoundSnapshot | null {
  * ve durum/sayı gerçekten değiştiğinde çalar; yeniden bağlanmada geriye dönük ses yoktur (DESIGN §7.2).
  * `paused`, `aborted` ve `host_connected: false` için ses yoktur.
  */
-export function detectSlots(prev: SoundSnapshot | null, next: SoundSnapshot | null): SoundSlot[] {
+export function detectSlots(prev: SoundSnapshot | null, next: SoundSnapshot | null): DisplaySound[] {
   if (prev === null || next === null) return []
   if (next.version < prev.version) return []
-  const out: SoundSlot[] = []
+  const out: DisplaySound[] = []
   const entered = next.status !== prev.status
 
   if (next.status === 'lobby' && next.connectedCount > prev.connectedCount && prev.status === 'lobby') {
@@ -83,6 +91,14 @@ export function detectSlots(prev: SoundSnapshot | null, next: SoundSnapshot | nu
   // Oylamada ses kazanan belli olunca çalar: açılışta ya da beraberlik karara bağlanınca.
   if (next.status === 'revealed' && next.winner !== undefined) {
     return next.winner !== null && (entered || prev.winner === null) ? [next.champion === true ? 'final' : 'correct'] : []
+  }
+  // Büyük final: birinci açılınca (ya da "Podyuma geç" ile podyumda ilk kez görününce) temanın final sesi çalar.
+  const view = next.finalView
+  if (isCeremonyView(view) || isCeremonyView(prev.finalView)) {
+    if (view === prev.finalView) return []
+    if (view === 'curtain' || view === 'race') return [view]
+    if (view === 'third' || view === 'second') return ['place']
+    return prev.finalView === 'first' ? [] : ['final']
   }
   if (!entered) {
     if (next.status === 'answering' && next.answeredCount > prev.answeredCount) out.push('answer')

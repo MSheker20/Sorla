@@ -44,18 +44,24 @@ type HostRejoin struct {
 
 // HostSession host oturum özeti (PC §8.9).
 type HostSession struct {
-	ID               uuid.UUID       `json:"id"`
-	StageID          uuid.UUID       `json:"stage_id"`
-	Status           string          `json:"status"`
-	Version          int64           `json:"version"`
-	Rev              int64           `json:"rev"`
-	ContentLocale    string          `json:"content_locale"`
-	DefaultLocale    string          `json:"default_locale"`
-	ContentLocales   []string        `json:"content_locales"`
-	PlayersEnabled   bool            `json:"players_enabled"`
-	OptionsWithTimer bool            `json:"options_with_timer"`
-	Zoom             string          `json:"zoom"`
-	FinalView        string          `json:"final_view"`
+	ID               uuid.UUID `json:"id"`
+	StageID          uuid.UUID `json:"stage_id"`
+	Status           string    `json:"status"`
+	Version          int64     `json:"version"`
+	Rev              int64     `json:"rev"`
+	ContentLocale    string    `json:"content_locale"`
+	DefaultLocale    string    `json:"default_locale"`
+	ContentLocales   []string  `json:"content_locales"`
+	PlayersEnabled   bool      `json:"players_enabled"`
+	OptionsWithTimer bool      `json:"options_with_timer"`
+	Zoom             string    `json:"zoom"`
+	FinalView        string    `json:"final_view"`
+	// GrandFinal ayarı; ScoresClosed puanlar salona kapalı; NextFinalView törende sıradaki adım (tören dışında yok).
+	GrandFinal bool `json:"grand_final"`
+	// GrandFinalLocked puanlar kapandıktan sonra kapatıldı; yeniden açılamaz.
+	GrandFinalLocked bool            `json:"grand_final_locked,omitempty"`
+	ScoresClosed     bool            `json:"scores_closed"`
+	NextFinalView    string          `json:"next_final_view,omitempty"`
 	DeadlineAt       *time.Time      `json:"deadline_at"`
 	RemainingMS      *int            `json:"remaining_ms"`
 	HostConnected    bool            `json:"host_connected"`
@@ -157,6 +163,8 @@ type HostTie struct {
 	Rank    int         `json:"rank"`
 	TeamIDs []uuid.UUID `json:"team_ids"`
 	Slots   int         `json:"slots"`
+	// Final son etapta birincilik eşitliği: finalize eşit grupların tümünü (ortak) ya da birini ister.
+	Final bool `json:"final"`
 }
 
 // HostResults etap sonuçları.
@@ -238,7 +246,8 @@ func NewHostState(in HostInput) *HostState {
 	s := v.Session
 	hs := &HostSession{ID: s.ID, StageID: s.StageID, Status: s.Status, Version: s.Version, Rev: s.Rev,
 		ContentLocale: s.ContentLocale, DefaultLocale: in.Dir.DefaultLocale, ContentLocales: contentLocales(in.Dir.ContentLocales),
-		PlayersEnabled: s.PlayersEnabled, OptionsWithTimer: s.OptionsWithTimer, Zoom: s.Zoom, FinalView: s.FinalView, DeadlineAt: s.DeadlineAt,
+		PlayersEnabled: s.PlayersEnabled, OptionsWithTimer: s.OptionsWithTimer, Zoom: s.Zoom, FinalView: s.FinalView, GrandFinal: v.GrandFinal, GrandFinalLocked: v.GrandFinalLocked,
+		ScoresClosed: v.ScoresClosed, NextFinalView: v.NextFinalView, DeadlineAt: s.DeadlineAt,
 		RemainingMS: v.RemainingMS, HostConnected: in.HostConnected}
 	if lt := v.LastTransition; lt != nil {
 		t := &HostTransition{Action: lt.Action, At: lt.CreatedAt, HostSessionLabel: v.LastTransitionLabel}
@@ -290,7 +299,7 @@ func NewHostState(in HostInput) *HostState {
 			hr.Ranking = append(hr.Ranking, HostRank{TeamID: r.TeamID, Total: r.Total, CorrectCount: r.Correct, Tiebreak: r.Tiebreak, Rank: r.Rank})
 		}
 		if res.Tie != nil {
-			hr.Tie = &HostTie{Rank: res.Tie.Rank, TeamIDs: res.Tie.TeamIDs, Slots: res.Tie.Slots}
+			hr.Tie = &HostTie{Rank: res.Tie.Rank, TeamIDs: res.Tie.TeamIDs, Slots: res.Tie.Slots, Final: res.Tie.Final}
 		}
 		if tb := v.Tiebreak; tb != nil {
 			hr.Tiebreak = &HostTiebreak{RoundsPlayed: tb.RoundsPlayed, QuestionsLeft: tb.QuestionsLeft}
