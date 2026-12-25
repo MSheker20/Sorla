@@ -1,6 +1,7 @@
+import type { ComponentType } from 'react'
 import type { RouteObject } from 'react-router'
 
-import { loadStudioNamespace } from '@/i18n'
+import { loadNamespaces, loadStudioNamespace } from '@/i18n'
 import { PageLoading } from '@/components/PageLoading'
 
 /** /studio alt rotaları. Her sayfa ayrı lazy pakettir; kabuk ve oturum kapısı StudioPage'dedir. */
@@ -28,6 +29,13 @@ export const studioRoute: RouteObject = {
     { path: 'themes/new', lazy: async () => ({ Component: (await import('./ThemeEditorPage')).default }) },
     { path: 'themes/:themeId', lazy: async () => ({ Component: (await import('./ThemeEditorPage')).default }) },
     { path: 'admin', lazy: async () => ({ Component: (await import('./AdminPage')).default }) },
+    {
+      path: 'help',
+      lazy: async (): Promise<{ Component: ComponentType }> => {
+        const [page] = await Promise.all([import('./StudioHelpPage'), loadNamespaces(['help'])])
+        return { Component: page.default }
+      },
+    },
     { path: 'account', lazy: async () => ({ Component: (await import('./AccountPage')).default }) },
   ],
 }

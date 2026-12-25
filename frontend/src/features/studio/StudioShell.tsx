@@ -132,6 +132,11 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
                 <span className={label}>{t(`nav.${key}`)}</span>
               </NavLink>
             ))}
+            {/* Telefonda sekme çubuğu dolu; orada yardım hesap panelindedir. */}
+            <NavLink to="/studio/help" className={`${item} max-md:hidden`} title={small ? t('nav.help') : undefined}>
+              <Icon name="book" className="size-5.5" />
+              <span className={label}>{t('nav.help')}</span>
+            </NavLink>
           </nav>
           <span className="flex-1 max-md:hidden" />
           <button
