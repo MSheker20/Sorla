@@ -69,7 +69,7 @@ export function RaceStage({ race, serverNow, receivedAt }: RaceStageProps): JSX.
           if (team === undefined) return null
           const prev = before?.bars.find((b) => b.team_id === bar.team_id)
           return (
-            <li key={bar.team_id} data-flip={bar.team_id} className="grid min-w-0 grid-cols-[30rem_minmax(0,1fr)_12rem] items-center gap-5">
+            <li key={bar.team_id} data-flip={bar.team_id} className="grid min-w-0 grid-cols-[40rem_minmax(0,1fr)_12rem] items-center gap-5">
               <span className="flex min-w-0 items-center gap-4">
                 <TeamMark team={team} size="3.5rem" />
                 <span className="truncate text-d-score leading-tight font-bold" lang={team.name.locale}>

@@ -78,7 +78,7 @@ function Won({ state }: { state: PlayState }): JSX.Element {
     <section {...teamColorProps(state.team.color)} data-testid="won" className="flex min-h-[50dvh] flex-col justify-center rounded-2 bg-group p-5">
       <div className="flex flex-col items-center gap-4 rounded-2 bg-paper p-5 text-center">
         <TeamMark team={state.team} size="7rem" />
-        <p className="text-3xl font-extrabold">{t('closed.won')}</p>
+        <p className="text-2xl font-extrabold whitespace-nowrap">{t('closed.won')}</p>
         <p className="max-w-full text-xl font-bold wrap-anywhere">{state.team.name.text}</p>
       </div>
     </section>
