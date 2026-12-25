@@ -1209,7 +1209,7 @@ Açık kayıt ve hesap silme ucu yoktur. Hesapları yalnız site sahibi yönetir
 - **Yetki:** admin JWT + `users.is_platform_owner`. İşaret her istekte kullanıcı satırından okunur, JWT'de rol yoktur. Başka hesap 404 `not_found` alır; belirteçsiz 401; host, play ve display belirteci 403.
 - Hesap değiştiren her uç site sahibinin kendi şifresini ister (400 `wrong_password`) ve `PUT /me/password` ile aynı dakikada 5 sayacını kullanır.
 - Hedef hesabın durumu hiçbir zaman 401 döndürmez: istemci 401'de kendi oturumunu siler.
-- `url` = `<origin>/set-password#t=<kod>`; kod sorguya, loga ve kayda yazılmaz. Sayfa kodu okur okumaz adresten siler ve isteği kimliksiz gönderir: 401 `invalid_ticket` aynı sekmedeki stüdyo oturumunu düşürmez.
+- `url` = `<origin>/set-password#t=<kod>`; kod sorguya, loga ve kayda yazılmaz. Sayfa kodu okur okumaz adresten siler ve isteği kimliksiz gönderir: 401 `invalid_ticket` aynı sekmedeki stüdyo oturumunu düşürmez. Kayıttan sonra giriş sayfasına gider; sekmede başka bir hesabın oturumu açıksa (`GET /me` hâlâ geçerli) gitmez, uyarıyla kalır.
 - Yanıtlar hiçbir oyun ya da quiz içeriği taşımaz, yalnız sayılar.
 
 ### 8.3 Quiz ve oyun

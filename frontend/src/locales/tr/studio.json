@@ -1083,6 +1083,7 @@
     "set_password": {
       "title": "Şifrenizi belirleyin",
       "submit": "Şifreyi kaydet",
+      "other_open": "Şifreniz kaydedildi. Bu sekmede başka bir hesap açık; giriş için önce çıkış yapın.",
       "no_code": "Bu sayfa yalnız size gönderilen bağlantıyla açılır.",
       "reopen": "Bağlantıyı size gönderilen iletiden yeniden açın.",
       "ask_new": "Bağlantıyı gönderen kişiden yenisini isteyin."

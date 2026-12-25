@@ -3,15 +3,29 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
 import { isApiError } from '@/api/client'
-import { consumeHashParam } from '@/api/session'
+import { consumeHashParam, getToken } from '@/api/session'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { Wordmark } from '@/components/Wordmark'
 import { useScreenChrome } from '@/hooks/useScreenChrome'
 
 import { errorText } from './errorText'
 import { weakPassword } from './passwordRule'
-import { redeemPasswordLink } from './studioApi'
+import { getMe, redeemPasswordLink } from './studioApi'
 import { btnPrimary, errorCls, helpCls, inputCls, labelCls } from './ui'
+
+/**
+ * Bu sekmede başka bir hesabın stüdyosu açık mı? Kayıt, bağlantının hesabına ait bütün oturumları düşürür: belirteç
+ * hâlâ geçerliyse başkasınındır, değilse 401 ile zaten silinir.
+ */
+async function otherAccountOpen(): Promise<boolean> {
+  if (getToken('admin') === null) return false
+  try {
+    await getMe()
+    return true
+  } catch {
+    return false
+  }
+}
 
 /**
  * Rota: /set-password#t=<kod> — kişi şifresini tek kullanımlık bağlantıyla belirler (PC §3.2b). Kod okunur okunmaz
@@ -26,6 +40,7 @@ export default function SetPasswordPage(): JSX.Element {
   const [repeat, setRepeat] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const [otherOpen, setOtherOpen] = useState(false)
   const busy = useRef(false)
 
   // Sayfa açıkken aynı sekmeye yeni bağlantı yapıştırılırsa tarayıcı sayfayı yeniden yüklemez.
@@ -35,6 +50,7 @@ export default function SetPasswordPage(): JSX.Element {
       if (fresh === null) return
       setToken(fresh)
       setError(null)
+      setOtherOpen(false)
     }
     window.addEventListener('hashchange', onHash)
     return () => {
@@ -58,7 +74,11 @@ export default function SetPasswordPage(): JSX.Element {
     setPending(true)
     try {
       await redeemPasswordLink(token, next)
-      await navigate('/studio', { replace: true })
+      if (await otherAccountOpen()) {
+        setNext('')
+        setRepeat('')
+        setOtherOpen(true)
+      } else await navigate('/studio', { replace: true })
     } catch (err) {
       setError(isApiError(err) ? err.code : 'unknown')
     } finally {
@@ -73,7 +93,11 @@ export default function SetPasswordPage(): JSX.Element {
       <div className="flex w-full max-w-md flex-col gap-4 rounded-2 border-(length:--bw-2) border-edge card-fade p-6 shadow-(--shadow-stamp)">
         <Wordmark className="self-start text-2xl" />
         <h1 className="text-2xl font-extrabold">{t('admin.set_password.title')}</h1>
-        {dead ? (
+        {otherOpen ? (
+          <p role="status" className="font-semibold">
+            {t('admin.set_password.other_open')}
+          </p>
+        ) : dead ? (
           <div role="alert" className="flex flex-col gap-2">
             <p className={errorCls}>{token === null ? t('admin.set_password.no_code') : errorText(i18n, 'invalid_ticket')}</p>
             <p className={helpCls}>{token === null ? t('admin.set_password.reopen') : t('admin.set_password.ask_new')}</p>

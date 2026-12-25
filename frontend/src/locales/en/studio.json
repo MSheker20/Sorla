@@ -1083,6 +1083,7 @@
     "set_password": {
       "title": "Choose your password",
       "submit": "Save password",
+      "other_open": "Your password is saved. Another account is open in this tab; sign out first to sign in.",
       "no_code": "This page only opens with the link that was sent to you.",
       "reopen": "Open the link again from the message you received.",
       "ask_new": "Ask the person who sent the link for a new one."
