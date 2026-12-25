@@ -10,6 +10,7 @@ import * as client from '@/api/client'
 import type { MediaAsset, Question, Quiz, QuizListItem, QuizTeam, StudioTheme } from '@/api/types'
 import { createI18n, LANGUAGE_STORAGE_KEY } from '@/i18n'
 
+import { guideSeenKey } from './guideSteps'
 import { studioRoute } from './studioRoutes'
 
 export const QUIZ_ID = '11111111-1111-4111-8111-111111111111'
@@ -73,6 +74,8 @@ export function makeListItem(id: string, title: string, over: Partial<QuizListIt
 
 export function renderStudio(path: string): { router: ReturnType<typeof createMemoryRouter>; qc: QueryClient } {
   localStorage.setItem(LANGUAGE_STORAGE_KEY, 'tr')
+  // İlk giriş rehberi testlerin üstüne açılmasın; kendi testi başka bir hesapla girer.
+  localStorage.setItem(guideSeenKey(ME.id), '1')
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter([{ path: '/', children: [studioRoute] }], { initialEntries: [path] })
   render(

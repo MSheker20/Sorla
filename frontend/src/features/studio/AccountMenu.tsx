@@ -10,8 +10,8 @@ import { LOOKS, setLook, useLook } from './look'
 
 const ROW = 'flex min-h-11 w-full items-center gap-3 rounded-1 px-3 text-left text-sm font-semibold hover:bg-hover'
 
-/** Menünün altındaki hesap düğmesi ve paneli: görünüm, hesap, yönetim (yalnız site sahibi), kısayollar, yenilikler, çıkış. */
-export function AccountMenu({ name, owner, className, labelClassName, onLogout }: { name: string; owner: boolean; className: string; labelClassName: string; onLogout: () => void }): JSX.Element {
+/** Menünün altındaki hesap düğmesi ve paneli: görünüm, hesap, yönetim (yalnız site sahibi), rehber, kısayollar, yenilikler, çıkış. */
+export function AccountMenu({ name, owner, className, labelClassName, onGuide, onLogout }: { name: string; owner: boolean; className: string; labelClassName: string; onGuide: () => void; onLogout: () => void }): JSX.Element {
   const { t } = useTranslation(['studio', 'common'])
   const look = useLook()
   const { pathname } = useLocation()
@@ -93,6 +93,17 @@ export function AccountMenu({ name, owner, className, labelClassName, onLogout }
               {row('users', t('admin.title'))}
             </Link>
           )}
+          <button
+            type="button"
+            className={ROW}
+            onClick={() => {
+              setOpenAt(null)
+              trigger.current?.focus()
+              onGuide()
+            }}
+          >
+            {row('bulb', t('guide.title'))}
+          </button>
           <button
             type="button"
             className={ROW}
