@@ -192,6 +192,7 @@ func run() error {
 		media := newMedia(store, cfg)
 		deps = &controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio, Media: media,
 			Accounts:     services.NewAccounts(store, nil).WithRevoker(notifier),
+			Site:         services.Site{Version: version, BuiltAt: builtAt, DiskPath: uploadDir(cfg), StatusDir: os.Getenv("STATUS_DIR")},
 			ServeUploads: media != nil && !cfg.IsProduction(), Limiter: middleware.NewLimiter(nil),
 			Presence: notifier, PublicOrigin: cfg.PublicOrigin}
 		go every(ctx, services.PresenceSweepEvery, access.SweepPresence)
@@ -249,17 +250,21 @@ func run() error {
 	return nil
 }
 
+// uploadDir yükleme köküdür: UPLOAD_DIR, yoksa üretimde /uploads, geliştirmede ./uploads.
+func uploadDir(cfg config.Config) string {
+	if dir := os.Getenv("UPLOAD_DIR"); dir != "" {
+		return dir
+	}
+	if cfg.IsProduction() {
+		return "/uploads"
+	}
+	return "./uploads"
+}
+
 // newMedia UPLOAD_DIR kökünde medya servisini kurar (varsayılan: üretimde /uploads, geliştirmede
 // ./uploads). Kök oluşturulamazsa medya uçları kapalı kalır (404) ve hata loglanır; API yine açılır.
 func newMedia(store *repository.Store, cfg config.Config) *services.Media {
-	dir := os.Getenv("UPLOAD_DIR")
-	if dir == "" {
-		dir = "./uploads"
-		if cfg.IsProduction() {
-			dir = "/uploads"
-		}
-	}
-	st, err := mediaproc.NewStorage(dir)
+	st, err := mediaproc.NewStorage(uploadDir(cfg))
 	if err != nil {
 		slog.Error("upload storage unavailable; media endpoints disabled", "err", err)
 		return nil

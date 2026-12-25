@@ -28,6 +28,10 @@ else
   printf 'IMAGE_TAG=%s\n' "$tag" >> .env
 fi
 
+# Gece yedeğinin durum klasörü: Docker'a kalırsa root açar ve backup.sh yazamaz.
+mkdir -p status
+chmod 755 status
+
 "${compose[@]}" pull --quiet
 "${compose[@]}" up -d --remove-orphans --wait --wait-timeout 300
 

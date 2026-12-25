@@ -366,6 +366,7 @@ func TestNoUserManagementEndpoints(t *testing.T) {
 		body         any
 	}{
 		{http.MethodGet, "/admin/accounts", nil}, {http.MethodGet, "/admin/events", nil},
+		{http.MethodGet, "/admin/games", nil}, {http.MethodGet, "/admin/status", nil},
 		{http.MethodPost, "/admin/accounts", obj{"email": newEmail, "name": "X", "current_password": adminPass}},
 		{http.MethodPost, target + "/password-link", confirm}, {http.MethodPost, target + "/disable", confirm},
 		{http.MethodPost, target + "/enable", confirm},
@@ -602,7 +603,8 @@ func TestEveryRouteDeclaresAuth(t *testing.T) {
 	}
 	assert.ElementsMatch(t, []string{"GET /api/v1/admin/accounts", "POST /api/v1/admin/accounts",
 		"POST /api/v1/admin/accounts/:id/password-link", "POST /api/v1/admin/accounts/:id/disable",
-		"POST /api/v1/admin/accounts/:id/enable", "GET /api/v1/admin/events"}, ownerRoutes)
+		"POST /api/v1/admin/accounts/:id/enable", "GET /api/v1/admin/events",
+		"GET /api/v1/admin/games", "GET /api/v1/admin/status"}, ownerRoutes)
 	assert.Equal(t, controllers.AuthPublic, declared["POST /api/v1/auth/password-link"])
 	assert.Equal(t, controllers.AuthPublic, declared["POST /api/v1/auth/login"])
 	for k := range declared {

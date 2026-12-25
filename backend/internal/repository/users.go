@@ -139,6 +139,47 @@ FROM users u ORDER BY u.created_at, u.email`).Scan(&rows).Error
 	return rows, nil
 }
 
+// OpenGameActivity panelin canlı oyun satırıdır (PC §8.2a). Oyunun içeriği (başlık, soru, sonuç, PIN) bilerek okunmaz.
+type OpenGameActivity struct {
+	ID          uuid.UUID
+	AccountName string
+	StartedAt   time.Time
+	// Status en son açılan oturumun durumudur; hiç etap başlamadıysa boştur ve aşağıdaki dört alan sıfırdır.
+	Status         string
+	Stage          int
+	Question       int
+	QuestionCount  int
+	Tiebreak       bool
+	StageCount     int
+	TeamCount      int
+	LastActivityAt time.Time
+}
+
+// ListOpenGameActivity bütün hesapların açık oyunlarını son işleme göre yeniden eskiye döner. Son işlem
+// ListIdleOpenGames'in baktığı satırlardandır.
+func (r *Repo) ListOpenGameActivity() ([]OpenGameActivity, error) {
+	var rows []OpenGameActivity
+	err := r.db.Raw(`SELECT g.id, u.name AS account_name, g.started_at, coalesce(s.status, '') AS status,
+  coalesce(st.position + 1, 0) AS stage, coalesce(sq.ordinal, 0) AS question,
+  (SELECT count(*) FROM game_questions gq WHERE gq.stage_id = s.stage_id) AS question_count,
+  sq.tiebreak_team_ids IS NOT NULL AS tiebreak,
+  (SELECT count(*) FROM game_stages x WHERE x.game_id = g.id) AS stage_count,
+  (SELECT count(DISTINCT x.team_id) FROM stage_teams x JOIN game_stages y ON y.id = x.stage_id
+   WHERE y.game_id = g.id AND x.status <> ?) AS team_count,
+  greatest(g.updated_at, (SELECT max(x.updated_at) FROM game_sessions x WHERE x.game_id = g.id),
+   (SELECT max(x.created_at) FROM game_teams x WHERE x.game_id = g.id)) AS last_activity_at
+FROM games g LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id = g.competition_id
+JOIN users u ON u.id = COALESCE(q.owner_id, c.owner_id)
+LEFT JOIN LATERAL (SELECT * FROM game_sessions x WHERE x.game_id = g.id ORDER BY x.started_at DESC, x.id DESC LIMIT 1) s ON true
+LEFT JOIN game_stages st ON st.id = s.stage_id
+LEFT JOIN session_questions sq ON sq.id = s.current_sq_id
+WHERE g.status = ? ORDER BY last_activity_at DESC, g.id`, models.StageTeamWithdrawn, models.GameOpen).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("list open game activity: %w", err)
+	}
+	return rows, nil
+}
+
 // AddPlatformEvent hesap işlemini değişmez kayda ekler (PC §3.2a).
 func (r *Repo) AddPlatformEvent(e *models.PlatformEvent) error {
 	return r.db.Create(e).Error

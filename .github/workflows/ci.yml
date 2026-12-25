@@ -52,6 +52,8 @@ jobs:
       - name: go test
         working-directory: backend
         run: go test ./...
+      - name: backup.sh status files
+        run: ops/backup_test.sh
 
   frontend:
     runs-on: ubuntu-latest

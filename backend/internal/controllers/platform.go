@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Bu dosya Yönetim panelinin hesap uçlarıdır (PC §8.2a, S50). Hedef hesap yüzünden 401 dönülmez: arayüz
+// Bu dosya Yönetim panelinin uçlarıdır (PC §8.2a, S50). Hedef hesap yüzünden 401 dönülmez: arayüz
 // 401'de site sahibinin oturumunu siler.
 
 type platformController struct{ d Deps }
@@ -33,6 +33,8 @@ func registerPlatform(api, g *gin.RouterGroup, reg *registrar, d Deps, lim, pw g
 	reg.add(o, http.MethodPost, "/accounts/:id/disable", AuthOwner, pw, p.setDisabled(true))
 	reg.add(o, http.MethodPost, "/accounts/:id/enable", AuthOwner, pw, p.setDisabled(false))
 	reg.add(o, http.MethodGet, "/events", AuthOwner, p.events)
+	reg.add(o, http.MethodGet, "/games", AuthOwner, p.liveGames)
+	reg.add(o, http.MethodGet, "/status", AuthOwner, p.status)
 }
 
 type accountView struct {
@@ -163,6 +165,28 @@ func (p *platformController) events(c *gin.Context) {
 			"account_email": e.AccountEmail, "created_at": e.CreatedAt})
 	}
 	Respond(c, http.StatusOK, out)
+}
+
+// liveGames açık oyunları döner. Quiz ve etap adı, soru, sonuç ve PIN yanıta girmez.
+func (p *platformController) liveGames(c *gin.Context) {
+	rows, err := p.d.Accounts.LiveGames(c.Request.Context())
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	out := make([]gin.H, 0, len(rows))
+	for _, g := range rows {
+		out = append(out, gin.H{"id": g.ID, "account_name": g.AccountName, "started_at": g.StartedAt, "playing": g.Playing,
+			"status": g.Status, "stage": g.Stage, "stage_count": g.StageCount, "question": g.Question, "question_count": g.QuestionCount,
+			"tiebreak": g.Tiebreak, "team_count": g.TeamCount, "last_activity_at": g.LastActivityAt,
+			"host_connected": p.d.Presence.GameHostConnected(g.ID)})
+	}
+	Respond(c, http.StatusOK, out)
+}
+
+// status sürüm, boş disk ve son gece yedeğidir.
+func (p *platformController) status(c *gin.Context) {
+	Respond(c, http.StatusOK, p.d.Site.Status(time.Now()))
 }
 
 // useLink POST /auth/password-link: kişi şifresini bağlantıyla belirler. Oturum açmaz; giriş kilidini temizler.

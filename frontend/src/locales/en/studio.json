@@ -1080,6 +1080,47 @@
       "command": "Server command",
       "link": "Password link"
     },
+    "games": {
+      "title": "Live games",
+      "empty": "No games are open right now.",
+      "playing": "Being played now",
+      "quiet": "Open but quiet (no activity for 30 minutes)",
+      "stage": "Stage {{n}}/{{total}}",
+      "question": "Question {{n}}/{{total}}",
+      "tiebreak": "Tiebreak round",
+      "started": "Started: {{date}}",
+      "activity": "Last activity: {{when}}",
+      "host_on": "Host connected",
+      "host_off": "Host not connected",
+      "state": {
+        "not_started": "No stage started",
+        "lobby": "Lobby",
+        "question_shown": "Question on screen",
+        "slide_shown": "Slide",
+        "answering": "Timer running",
+        "paused": "Paused",
+        "locked": "Locked",
+        "revealed": "Answer revealed",
+        "scoreboard": "Scoreboard",
+        "stage_results": "Stage results",
+        "finished": "Stage finished",
+        "aborted": "Stage aborted"
+      }
+    },
+    "site": {
+      "title": "Status",
+      "version": "Running version",
+      "built": "Built",
+      "disk": "Free disk space",
+      "disk_value": "{{free}} / {{total}}",
+      "backup": "Last nightly backup",
+      "verified": "Verified",
+      "offsite": "Copied off-site",
+      "yes": "Yes",
+      "no": "No",
+      "backup_none": "There is no record of a successful nightly backup.",
+      "backup_old": "The last successful nightly backup is more than 26 hours old: {{date}}"
+    },
     "set_password": {
       "title": "Choose your password",
       "submit": "Save password",

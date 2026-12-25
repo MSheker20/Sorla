@@ -32,6 +32,8 @@ var (
 const (
 	accountLinkTTL    = 48 * time.Hour
 	platformEventsMax = 50
+	// activeGameWindow içinde işlem gören açık oyun "şu an oynanıyor" sayılır (PC §8.2a).
+	activeGameWindow = 30 * time.Minute
 )
 
 // AccountActor işlemi kimin yaptığıdır; UserID yalnız panelde doludur.
@@ -296,6 +298,26 @@ func (a *Accounts) List(ctx context.Context) ([]repository.AccountRow, error) {
 // Events son hesap işlemlerini yeniden eskiye döner.
 func (a *Accounts) Events(ctx context.Context) ([]repository.PlatformEventRow, error) {
 	return a.store.Repo(ctx).ListPlatformEvents(platformEventsMax)
+}
+
+// LiveGame açık oyunun paneldeki satırıdır; Playing son 30 dakikada işlem gördüğünü söyler.
+type LiveGame struct {
+	repository.OpenGameActivity
+	Playing bool
+}
+
+// LiveGames bütün hesapların açık oyunlarını son işleme göre döner.
+func (a *Accounts) LiveGames(ctx context.Context) ([]LiveGame, error) {
+	rows, err := a.store.Repo(ctx).ListOpenGameActivity()
+	if err != nil {
+		return nil, err
+	}
+	cutoff := a.clock.Now().Add(-activeGameWindow)
+	out := make([]LiveGame, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, LiveGame{OpenGameActivity: r, Playing: !r.LastActivityAt.Before(cutoff)})
+	}
+	return out, nil
 }
 
 // change hesap satırını kilitleyip fn'i aynı transaction'da çalıştırır; hesap yoksa ErrNotFound.

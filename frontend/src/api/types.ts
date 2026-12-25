@@ -1262,3 +1262,43 @@ export interface PlatformEvent {
   account_email: string
   created_at: Timestamp
 }
+
+/** Bir hesabın açık oyunu; içerik (quiz adı, soru, sonuç, PIN) taşımaz. */
+export interface LiveGame {
+  id: Uuid
+  account_name: string
+  started_at: Timestamp
+  /** Son 30 dakikada işlem gördü. */
+  playing: boolean
+  /** En son açılan etabın durumu; hiç etap başlamadıysa boş ve `stage` 0'dır. */
+  status:
+    | ''
+    | 'lobby'
+    | 'question_shown'
+    | 'slide_shown'
+    | 'answering'
+    | 'paused'
+    | 'locked'
+    | 'revealed'
+    | 'scoreboard'
+    | 'stage_results'
+    | 'finished'
+    | 'aborted'
+  stage: number
+  stage_count: number
+  question: number
+  question_count: number
+  tiebreak: boolean
+  team_count: number
+  last_activity_at: Timestamp
+  host_connected: boolean
+}
+
+export interface SiteStatus {
+  version: string
+  built_at: string
+  disk: { free_bytes: number; total_bytes: number } | null
+  last_backup: { finished_at: Timestamp; verified: boolean; offsite: boolean } | null
+  last_backup_success_at: Timestamp | null
+  backup_stale: boolean
+}

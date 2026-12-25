@@ -81,6 +81,8 @@ func TestNotifierHostConnectedFallsBackToFinder(t *testing.T) {
 	sub(t, h, comp, realtime.RoleHost, "h:x")
 	assert.True(t, n.HostConnected(sid))
 	assert.True(t, n.HostConnected(sid))
+	assert.True(t, n.GameHostConnected(comp))
+	assert.False(t, n.GameHostConnected(uuid.New()))
 	assert.Equal(t, 2, f.calls, "eşleme kanal varken önbelleğe alınır; sonraki sorguda DB okunmaz")
 
 	f.err = errors.New("db down")
