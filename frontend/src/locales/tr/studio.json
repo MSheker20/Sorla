@@ -14,6 +14,28 @@
     "bold_letter": "K",
     "italic_letter": "İ"
   },
+  "guide": {
+    "title": "Kısa rehber",
+    "progress": "{{n}} / {{total}}",
+    "skip": "Atla",
+    "back": "Geri",
+    "next": "İleri",
+    "finish": "Bitir",
+    "steps": {
+      "create": {
+        "title": "Quiz oluşturun",
+        "text": "“Yeni quiz” ile başlayın, sonra sorularınızı ekleyin. Bütün quizleriniz “Quizler” bölümünde durur."
+      },
+      "play": {
+        "title": "Oyunu başlatın",
+        "text": "Her quizin kartında “Oyna” düğmesi vardır; kart, ilk quizinizi oluşturunca görünür. “Oyna”ya, açılan pencerede de “Başlat”a basın."
+      },
+      "host": {
+        "title": "Oyunu host ekranından yönetin",
+        "text": "“Başlat”a basınca kumandanız olan host ekranı açılır. Oradaki “Ekranı aç” oyunu projeksiyona yansıtır. Bilgisayardaki “Telefonu bağla” ise telefonunuzu ikinci kumanda yapar."
+      }
+    }
+  },
   "section_name": "Stüdyo",
   "skip_to_main": "Ana içeriğe geç",
   "topbar": {

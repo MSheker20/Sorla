@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, ViewTransition, type JSX } from 'react'
+import { useEffect, useState, ViewTransition, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 
@@ -10,9 +10,11 @@ import { ShortcutHelp } from '@/components/ShortcutHelp'
 
 import { AccountMenu } from './AccountMenu'
 import { ContextMenuProvider } from './ContextMenu'
+import { guideSeenKey } from './guideSteps'
 import { setMenuCollapsed, useMenuCollapsed } from './look'
 import { useContextMenu } from './menuContext'
 import { getMe, studioKeys } from './studioApi'
+import { StudioGuide } from './StudioGuide'
 import { ToastProvider } from './Toast'
 import { WhatsNew } from './WhatsNew'
 
@@ -70,6 +72,10 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
     [queryClient],
   )
   const me = useQuery({ queryKey: studioKeys.me(), queryFn: ({ signal }) => getMe(signal), retry: false, staleTime: 5 * 60_000 })
+  const userId = me.data?.id
+  // `auto`: hesap rehberi görmediyse kendiliğinden açılır; otomasyon tarayıcısında (Playwright) açılmaz.
+  const [guide, setGuide] = useState<'auto' | 'open' | 'closed'>('auto')
+  const guideOpen = guide === 'open' || (guide === 'auto' && userId !== undefined && !navigator.webdriver && localStorage.getItem(guideSeenKey(userId)) === null)
 
   const label = small ? 'max-md:text-[0.6875rem] md:sr-only' : 'max-md:text-[0.6875rem]'
   const item = `flex items-center rounded-pill font-semibold max-md:min-w-0 max-md:flex-1 max-md:flex-col max-md:justify-center max-md:gap-0.5 max-md:rounded-1 md:min-h-11.5 md:shrink-0 md:gap-3 hover:bg-hover aria-[current=page]:nav-fade aria-[current=page]:[&>span]:text-fade ${small ? 'md:justify-center' : 'md:px-3.5'}`
@@ -77,7 +83,16 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
   return (
     <>
       <ShortcutHelp context="studio" />
-      <WhatsNew />
+      <WhatsNew>
+        {guideOpen && (
+          <StudioGuide
+            onClose={() => {
+              if (userId !== undefined) localStorage.setItem(guideSeenKey(userId), '1')
+              setGuide('closed')
+            }}
+          />
+        )}
+      </WhatsNew>
       <div
         // `--side`: menünün kapladığı genişlik; editörün alt araç çubuğu buna göre ortalanır.
         className={`min-h-dvh bg-paper text-ink [--side:0px] md:flex ${small ? 'md:[--side:4.5rem]' : 'md:[--side:14.25rem]'}`}
@@ -146,7 +161,7 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
             <Icon name={small ? 'layout-sidebar-left-expand' : 'layout-sidebar-left-collapse'} className="size-5.5" />
             <span className={label}>{small ? t('nav.expand') : t('nav.collapse')}</span>
           </button>
-          <AccountMenu name={me.data === undefined ? '' : me.data.name !== '' ? me.data.name : me.data.email} owner={me.data?.is_platform_owner === true} className={item} labelClassName={label} onLogout={onLogout} />
+          <AccountMenu name={me.data === undefined ? '' : me.data.name !== '' ? me.data.name : me.data.email} owner={me.data?.is_platform_owner === true} className={item} labelClassName={label} onGuide={() => { setGuide('open') }} onLogout={onLogout} />
         </aside>
         <main id="studio-main" tabIndex={-1} className="min-w-0 flex-1 p-5 focus:outline-none max-md:pb-28 lg:p-8">
           <div className="mx-auto w-full max-w-375">

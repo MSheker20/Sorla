@@ -14,6 +14,28 @@
     "bold_letter": "B",
     "italic_letter": "I"
   },
+  "guide": {
+    "title": "Quick guide",
+    "progress": "{{n}} / {{total}}",
+    "skip": "Skip",
+    "back": "Back",
+    "next": "Next",
+    "finish": "Finish",
+    "steps": {
+      "create": {
+        "title": "Create a quiz",
+        "text": "Start with “New quiz”, then add your questions. All your quizzes are kept under “Quizzes”."
+      },
+      "play": {
+        "title": "Start a game",
+        "text": "Every quiz card has a “Play” button; the card appears once you create your first quiz. Press “Play”, then “Start” in the window that opens."
+      },
+      "host": {
+        "title": "Run the game from the host screen",
+        "text": "Pressing “Start” opens the host screen, your remote control. “Open display” there puts the game on the projector. On a computer, “Connect phone” turns your phone into a second remote."
+      }
+    }
+  },
   "section_name": "Studio",
   "skip_to_main": "Skip to main content",
   "topbar": {
