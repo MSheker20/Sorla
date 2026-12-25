@@ -30,6 +30,7 @@ import type {
   QuestionInput,
   QuestionValues,
   Quiz,
+  QuizListItem,
   QuizInput,
   QuizPage,
   QuizPatchInput,
@@ -45,6 +46,7 @@ export const studioKeys = {
   quizzes: () => ['studio', 'quizzes'] as const,
   quizLists: () => ['studio', 'quizzes', 'list'] as const,
   quizList: (q: string) => ['studio', 'quizzes', 'list', q] as const,
+  allQuizzes: () => ['studio', 'quizzes', 'all'] as const,
   quiz: (id: string) => ['studio', 'quizzes', 'detail', id] as const,
   readiness: (id: string) => ['studio', 'quizzes', 'readiness', id] as const,
   games: (quizId: string) => ['studio', 'games', quizId] as const,
@@ -157,6 +159,18 @@ export function listQuizzes(opts: { q?: string; cursor?: string | null; limit?: 
   if (opts.q !== undefined && opts.q.trim() !== '') query.q = opts.q.trim()
   if (opts.cursor !== undefined && opts.cursor !== null) query.cursor = opts.cursor
   return apiRequest<QuizPage>('/quizzes', { auth: 'admin', query })
+}
+
+/** Hesabın tüm quiz'leri (seçim listeleri için); sayfa sayfa toplanır. */
+export async function listAllQuizzes(): Promise<QuizListItem[]> {
+  const out: QuizListItem[] = []
+  let cursor: string | null = null
+  do {
+    const page = await listQuizzes({ cursor, limit: 100 })
+    out.push(...page.items)
+    cursor = page.next_cursor
+  } while (cursor !== null)
+  return out
 }
 
 export function getQuiz(id: string): Promise<Quiz> {

@@ -767,8 +767,14 @@
   },
   "demo": {
     "title": "Live demo",
-    "intro": "Run a whole game on your own. Your controls are on the left, the big screen in the hall is on the right, and four pretend teams answer by themselves.",
-    "trace": "The demo game never shows up in your lists and is deleted when you leave.",
+    "intro": "Run a whole game on your own. Your controls are on the left, the big screen in the hall is on the right, and pretend teams answer by themselves.",
+    "trace": "The demo game never shows up in your lists and is deleted when you leave. Your quizzes and competitions stay as they are.",
+    "source": "What do you want to try?",
+    "ready_made": "Ready-made demo quiz",
+    "real_phone": "You can also join with your own phone: scan the QR code on the big screen in a quiz, or a team card in a competition.",
+    "try": "Try as a demo",
+    "edit_quiz": "Edit the quiz",
+    "edit_competition": "Edit the competition",
     "start": "Start the demo",
     "starting": "Opening…",
     "end": "End the demo",
@@ -783,6 +789,9 @@
     "correct": "Correct",
     "wrong": "Wrong",
     "missed": "No answer",
+    "by_host": "You enter the answer",
+    "side_won": "Their side won",
+    "side_lost": "The other side won",
     "teams": ["Seagulls", "Tigers", "Stars", "Breeze"]
   },
   "home": {

@@ -1021,7 +1021,7 @@ Sol menü + kart kütüphanesi + soru editörü. Yoğun ama sakin, `--t-sm`/`--t
 
 **Yardım (`/help` girişsiz, `/studio/help` stüdyoda):** aynı metin: konu grupları içindekilerde, her konuda kısa açıklama, kapak resimli video (yalnız oynatılınca iner), numaralı adımlar ve notlar. Telefonda stüdyo yardımı hesap menüsündedir.
 
-**Canlı demo (`/studio/demo`, S52):** solda kumanda (gerçek host ekranı), sağda yarışma ekranı (gerçek display, 1920×1080 çizilip kutuya küçültülür), altında dört sahte grubun telefon kartları (ad, damga ve durum: bekliyor, düşünüyor, cevabı, doğru/yanlış). Kartlar yalnız izlenir. Telefonda yarışma ekranı üstte sabit kalır, kumanda altındadır. Ses yalnız yarışma ekranından, "Başlat"a (bütün yüzey tıklanır) basınca çıkar; demoda tam ekrana geçilmez. "Demoyu bitir" ya da sayfadan ayrılmak oyunu siler.
+**Canlı demo (`/studio/demo`, S52):** solda kumanda (gerçek host ekranı), sağda yarışma ekranı (gerçek display, 1920×1080 çizilip kutuya küçültülür), altında sahte grupların telefon kartları (quizde dört, yarışmada bütün gruplar; ad, damga ve durum: bekliyor, düşünüyor, cevabı, doğru/yanlış). Kartlar yalnız izlenir. Telefonda yarışma ekranı üstte sabit kalır, kumanda altındadır. Ses yalnız yarışma ekranından, "Başlat"a (bütün yüzey tıklanır) basınca çıkar; demoda tam ekrana geçilmez. "Demoyu bitir" ya da sayfadan ayrılmak oyunu siler. Başlamadan önce ne oynatılacağı seçilir: hazır quiz (varsayılan), hesabın quizleri ya da yarışmaları. Kartın ⋯ menüsündeki ve "Oyna" penceresindeki "Demo olarak dene" bu sayfayı seçili açar; başlatan yine kullanıcıdır.
 
 ### 5.5 Klavye kısayol haritası (tüm ekranlar)
 

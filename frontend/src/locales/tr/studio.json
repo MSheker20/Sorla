@@ -767,8 +767,14 @@
   },
   "demo": {
     "title": "Canlı demo",
-    "intro": "Tek başınıza baştan sona bir oyun yönetin. Solda sizin kumandanız, sağda salondaki yarışma ekranı durur; dört sahte grup kendiliğinden cevap verir.",
-    "trace": "Demo oyununuz listelerde görünmez, çıkınca silinir.",
+    "intro": "Tek başınıza baştan sona bir oyun yönetin. Solda sizin kumandanız, sağda salondaki yarışma ekranı durur; sahte gruplar kendiliğinden cevap verir.",
+    "trace": "Demo oyununuz listelerde görünmez, çıkınca silinir. Quizleriniz ve yarışmalarınız değişmez.",
+    "source": "Neyi deneyeceksiniz?",
+    "ready_made": "Hazır demo quizi",
+    "real_phone": "Kendi telefonunuzla da katılabilirsiniz: quizde ekrandaki QR kodu, yarışmada grup kartını okutun.",
+    "try": "Demo olarak dene",
+    "edit_quiz": "Quizi düzenle",
+    "edit_competition": "Yarışmayı düzenle",
     "start": "Demoyu başlat",
     "starting": "Açılıyor…",
     "end": "Demoyu bitir",
@@ -783,6 +789,9 @@
     "correct": "Doğru",
     "wrong": "Yanlış",
     "missed": "Cevap vermedi",
+    "by_host": "Cevabı siz girersiniz",
+    "side_won": "Seçtiği taraf kazandı",
+    "side_lost": "Diğer taraf kazandı",
     "teams": ["Martılar", "Kaplanlar", "Yıldızlar", "Rüzgâr"]
   },
   "home": {

@@ -434,28 +434,58 @@ func (s *Studio) PatchQuiz(ctx context.Context, id uuid.UUID, in QuizPatch) (*Qu
 // DeleteQuiz quiz'i tüm oyunlarıyla siler (PC §3.3, §3.19): açık oyun yokken ve onay başlığı
 // varsayılan dildeki başlıkla eşleşirse.
 func (s *Studio) DeleteQuiz(ctx context.Context, id uuid.UUID, confirmTitle string) error {
-	return s.store.InTx(ctx, func(r *repository.Repo) error {
+	return s.deleteSource(ctx, id, func(r *repository.Repo) (uuid.UUID, error) {
 		q, err := r.LockQuiz(id)
 		if err != nil {
-			return mapRepoErr(err)
+			return uuid.Nil, mapRepoErr(err)
 		}
 		if g, err := r.FindOpenGameOfQuiz(id); err == nil {
-			return &GameOpenError{GameID: g.ID}
+			return uuid.Nil, &GameOpenError{GameID: g.ID}
 		} else if !errors.Is(err, repository.ErrNotFound) {
-			return err
+			return uuid.Nil, err
 		}
 		want, _ := q.Title.Resolve(q.DefaultLocale, q.DefaultLocale)
 		if strings.TrimSpace(confirmTitle) != want {
-			return ErrConfirmationMismatch
+			return uuid.Nil, ErrConfirmationMismatch
 		}
 		refs, err := r.CompetitionsUsingQuiz(q.OwnerID, id)
 		if err != nil {
-			return fmt.Errorf("find competitions using quiz: %w", err)
+			return uuid.Nil, fmt.Errorf("find competitions using quiz: %w", err)
 		}
 		if len(refs) > 0 {
-			return &QuizInCompetitionError{Competitions: refs}
+			return uuid.Nil, &QuizInCompetitionError{Competitions: refs}
 		}
-		return mapRepoErr(r.PurgeQuiz(id))
+		return q.OwnerID, nil
+	}, (*repository.Repo).PurgeQuiz)
+}
+
+// deleteSource quiz'i ya da yarışmayı oyunlarıyla siler. Açık demosu silmeye engel değildir ama önce düzgün kapatılır
+// (süre sayacı durur, ekranlar koparılır); denetim bu yüzden iki kez çalışır. check kaynağın sahibini döner.
+func (s *Studio) deleteSource(ctx context.Context, id uuid.UUID, check func(*repository.Repo) (uuid.UUID, error), purge func(*repository.Repo, uuid.UUID) error) error {
+	var owner uuid.UUID
+	err := s.store.InTx(ctx, func(r *repository.Repo) (err error) {
+		owner, err = check(r)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	demos, err := s.store.Repo(ctx).ListDemoGames(&owner, nil)
+	if err != nil {
+		return err
+	}
+	for _, g := range demos {
+		if (g.QuizID != nil && *g.QuizID == id) || (g.CompetitionID != nil && *g.CompetitionID == id) {
+			if err := s.deleteDemoGame(ctx, g, AdminActor(owner)); err != nil {
+				return err
+			}
+		}
+	}
+	return s.store.InTx(ctx, func(r *repository.Repo) error {
+		if _, err := check(r); err != nil {
+			return err
+		}
+		return mapRepoErr(purge(r, id))
 	})
 }
 
@@ -703,6 +733,7 @@ type OpenGameInput struct {
 	TeamIDs     []uuid.UUID `json:"team_ids"`
 	HostLabel   string      `json:"host_label"`
 	RequestID   uuid.UUID   `json:"request_id"`
+	demo        bool        // canlı demo; yalnız StartDemo koyar
 }
 
 // OpenGameResult açılan oyun ve (yalnız ilk yanıtta) host token'ıdır.
@@ -711,6 +742,7 @@ type OpenGameResult struct {
 	HostToken     *string
 	HostExpiresAt *time.Time
 	Replayed      bool
+	Bots          []DemoBot // yalnız yarışma demosunda dolu
 }
 
 const pinInsertTries = 8
@@ -789,10 +821,12 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 	} else if !errors.Is(err, repository.ErrNotFound) {
 		return nil, nil, err
 	}
-	if g, err := findOpen(sourceID); err == nil {
-		return nil, nil, &GameOpenError{GameID: g.ID}
-	} else if !errors.Is(err, repository.ErrNotFound) {
-		return nil, nil, err
+	if !in.demo {
+		if g, err := findOpen(sourceID); err == nil {
+			return nil, nil, &GameOpenError{GameID: g.ID}
+		} else if !errors.Is(err, repository.ErrNotFound) {
+			return nil, nil, err
+		}
 	}
 	var plan *gamePlan
 	var teams []models.CompetitionTeam
@@ -803,6 +837,9 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 		}
 		if !plan.report.Ready {
 			return nil, nil, ErrCompetitionNotReady
+		}
+		if in.demo { // fazla grup demoyu engellemez
+			plan.teams = plan.teams[:min(len(plan.teams), maxTeamsPerStage)]
 		}
 		teams, err = pickTeams(plan.teams, in)
 		if err != nil {
@@ -816,6 +853,7 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 	}
 	now := s.clock.Now()
 	g := &plan.game
+	g.IsDemo = in.demo
 	g.ID, g.Status, g.StartedAt, g.CreatedAt, g.UpdatedAt = uuid.New(), models.GameOpen, now, now, now
 	stages := plan.stages
 	if pin != "" {
@@ -909,6 +947,16 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 	if err := repository.CreateRows(r, sts); err != nil {
 		return nil, nil, err
 	}
+	bots := []DemoBot{}
+	if in.demo {
+		for i := range gts {
+			_, token, err := s.access.createDevice(r, &gts[i], "")
+			if err != nil {
+				return nil, nil, err
+			}
+			bots = append(bots, DemoBot{TeamID: gts[i].ID, Token: token})
+		}
+	}
 	var evicted []uuid.UUID // yeni oyunda boş kalır
 	host, err := openHostSessionTx(r, g.ID, nil, in.HostLabel, cl, now, &evicted)
 	if err != nil {
@@ -918,7 +966,7 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 	if err != nil {
 		return nil, nil, err
 	}
-	return &OpenGameResult{Game: *g, HostToken: &host.Token, HostExpiresAt: &host.ExpiresAt}, sess, nil
+	return &OpenGameResult{Game: *g, HostToken: &host.Token, HostExpiresAt: &host.ExpiresAt, Bots: bots}, sess, nil
 }
 
 // pickTeams hazır modda oyuna kopyalanacak hazır grupları seçer: team_ids yoksa hepsi (konum

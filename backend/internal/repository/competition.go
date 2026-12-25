@@ -39,8 +39,8 @@ type CompetitionRow struct {
 const competitionSelect = `competitions.*,
  (SELECT count(*) FROM competition_stages WHERE competition_id = competitions.id) AS stage_count,
  (SELECT coalesce(jsonb_agg(coalesce(s.title, q.title) ORDER BY s.position), '[]') FROM competition_stages s JOIN quizzes q ON q.id = s.quiz_id WHERE s.competition_id = competitions.id) AS stage_names,
- (SELECT id FROM games WHERE competition_id = competitions.id AND status = 'open') AS open_game_id,
- (SELECT max(started_at) FROM games WHERE competition_id = competitions.id) AS last_played_at`
+ (SELECT id FROM games WHERE competition_id = competitions.id AND status = 'open' AND NOT is_demo) AS open_game_id,
+ (SELECT max(started_at) FROM games WHERE competition_id = competitions.id AND NOT is_demo) AS last_played_at`
 
 func (r *Repo) ListCompetitions(owner uuid.UUID, search string, at *time.Time, id *uuid.UUID, limit int) ([]CompetitionRow, error) {
 	q := r.db.Model(&models.Competition{}).Select(competitionSelect).Where("owner_id = ?", owner)
@@ -144,12 +144,20 @@ func (r *Repo) TouchCompetition(id uuid.UUID, now time.Time) error {
 	return r.UpdateCompetition(id, map[string]any{"updated_at": now})
 }
 
+// FindOpenGameOfCompetition yarışmanın açık oyununu döner (canlı demo sayılmaz).
 func (r *Repo) FindOpenGameOfCompetition(id uuid.UUID) (*models.Game, error) {
 	var game models.Game
-	if err := r.db.Where("competition_id = ? AND status = ?", id, models.GameOpen).Take(&game).Error; err != nil {
+	if err := r.db.Where("competition_id = ? AND status = ? AND NOT is_demo", id, models.GameOpen).Take(&game).Error; err != nil {
 		return nil, notFound(err)
 	}
 	return &game, nil
+}
+
+// ListJoinableGames grup kartının geçtiği açık oyunlardır: önce gerçek oyun, sonra canlı demo.
+func (r *Repo) ListJoinableGames(competitionID uuid.UUID) ([]models.Game, error) {
+	var games []models.Game
+	err := r.db.Where("competition_id = ? AND status = ?", competitionID, models.GameOpen).Order("is_demo, started_at DESC").Find(&games).Error
+	return games, err
 }
 
 // StageQuizzes açılışta tüm kaynakları tek sorguda, sabit sırada kilitler.

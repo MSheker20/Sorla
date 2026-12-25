@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type JSX, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 
 import { isApiError } from '@/api/client'
 import { Dialog } from '@/components/Dialog'
@@ -203,6 +203,9 @@ function CompetitionPlayDialog({ competition: c, onClose }: { competition: Compe
           <button type="submit" className={btnPrimary} disabled={!canStart}>
             {pending ? t('status.loading') : t('play.start')}
           </button>
+          <Link to={`/studio/demo?competition=${c.id}`} className={btnSecondary} onClick={onClose}>
+            {t('demo.try')}
+          </Link>
           <button type="button" className={btnSecondary} onClick={onClose}>
             {t('common.cancel')}
           </button>

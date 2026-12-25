@@ -12,8 +12,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// Canlı demo (PC §3.3, S52): hesabın geçici ve gizli quiz'iyle açılan gerçek oyun. Kurallar öbür
-// oyunlarla aynıdır; yalnız listelerde görünmez ve bitince quiz'iyle birlikte silinir.
+// Canlı demo (PC §3.3, S52): yerleşik geçici quiz'le ya da hesabın kendi quiz'i veya yarışmasıyla açılan gerçek
+// oyun. Kurallar öbür oyunlarla aynıdır; yalnız listelerde görünmez ve kapanınca silinir. Kaynağa dokunulmaz.
 
 const (
 	demoQuizQuestions = 6
@@ -86,20 +86,61 @@ func DemoQuestion(quizID uuid.UUID, pos int) (models.Question, []models.Option) 
 	return q, opts
 }
 
-// StartDemo hesabın önceki demosunu siler, yenisini kurup oyununu açar.
-func (s *Studio) StartDemo(ctx context.Context, owner uuid.UUID, lang string, cl Client) (*OpenGameResult, error) {
-	if !models.IsSupportedLocale(lang) {
-		lang = models.LocaleTR
+// DemoInput demonun kaynağıdır; ikisi de boşsa yerleşik demo quiz'i Lang diliyle kurulur.
+type DemoInput struct {
+	Lang          string
+	QuizID        *uuid.UUID
+	CompetitionID *uuid.UUID
+}
+
+// DemoBot yarışma demosundaki bir grubun oyuncu belirtecidir. Belirteç kartla alınmaz: kart, yarışmanın açık
+// gerçek oyununa geçerdi.
+type DemoBot struct {
+	TeamID uuid.UUID `json:"team_id"`
+	Token  string    `json:"token"`
+}
+
+// StartDemo hesabın önceki demosunu siler, yenisini açar. Kaynak başka hesabınsa ErrNotFound.
+func (s *Studio) StartDemo(ctx context.Context, owner uuid.UUID, in DemoInput, cl Client) (*OpenGameResult, error) {
+	if in.QuizID != nil && in.CompetitionID != nil {
+		return nil, ErrValidation
+	}
+	kind, source := repository.OwnedQuiz, in.QuizID
+	if in.CompetitionID != nil {
+		kind, source = repository.OwnedCompetition, in.CompetitionID
+	}
+	if source != nil {
+		of, found, err := s.store.Repo(ctx).OwnerOf(kind, *source)
+		if err != nil {
+			return nil, err
+		}
+		if !found || of == nil || *of != owner {
+			return nil, ErrNotFound
+		}
 	}
 	if err := s.EndDemo(ctx, owner); err != nil {
 		return nil, err
+	}
+	if source == nil {
+		id, err := s.createDemoQuiz(ctx, owner, in.Lang)
+		if err != nil {
+			return nil, fmt.Errorf("create demo quiz: %w", err)
+		}
+		source = &id
+	}
+	return s.OpenGame(ctx, *source, OpenGameInput{Competition: in.CompetitionID != nil, RequestID: uuid.New(), demo: true}, cl)
+}
+
+func (s *Studio) createDemoQuiz(ctx context.Context, owner uuid.UUID, lang string) (uuid.UUID, error) {
+	if !models.IsSupportedLocale(lang) {
+		lang = models.LocaleTR
 	}
 	now := s.clock.Now()
 	quiz := &models.Quiz{ID: uuid.New(), OwnerID: owner, IsDemo: true,
 		Title:          models.LocalizedText{models.LocaleTR: "Canlı demo", models.LocaleEN: "Live demo"},
 		ContentLocales: models.StringArray{models.LocaleTR, models.LocaleEN}, DefaultLocale: lang,
 		AnswerMode: models.ModePlayers, PlayersEnabled: true, GrandFinal: true, CreatedAt: now, UpdatedAt: now}
-	err := s.store.InTx(ctx, func(r *repository.Repo) error {
+	return quiz.ID, s.store.InTx(ctx, func(r *repository.Repo) error {
 		if err := r.CreateQuiz(quiz); err != nil {
 			return err
 		}
@@ -114,61 +155,55 @@ func (s *Studio) StartDemo(ctx context.Context, owner uuid.UUID, lang string, cl
 		}
 		return nil
 	})
-	if err != nil {
-		return nil, fmt.Errorf("create demo quiz: %w", err)
-	}
-	return s.OpenGame(ctx, quiz.ID, OpenGameInput{RequestID: uuid.New()}, cl)
 }
 
-// EndDemo hesabın demosunu oyunu ve bütün oturumlarıyla siler; demo yoksa bir şey yapmaz.
+// EndDemo hesabın demosunu bütün oturumlarıyla siler; demo yoksa bir şey yapmaz.
 func (s *Studio) EndDemo(ctx context.Context, owner uuid.UUID) error {
-	quizzes, err := s.store.Repo(ctx).ListDemoQuizzes(&owner, nil)
-	if err != nil {
-		return err
-	}
-	for _, q := range quizzes {
-		if err := s.deleteDemo(ctx, q, AdminActor(owner)); err != nil {
-			return err
-		}
-	}
-	return nil
+	return s.deleteDemos(ctx, &owner, nil, AdminActor(owner))
 }
 
 // SweepDemos sekmesi kapanıp geride kalan demoları siler.
 func (s *Studio) SweepDemos(ctx context.Context) {
 	before := s.clock.Now().Add(-demoMaxAge)
-	quizzes, err := s.store.Repo(ctx).ListDemoQuizzes(nil, &before)
-	if err != nil {
-		slog.ErrorContext(ctx, "list old demos", "error", err)
-		return
-	}
-	for _, q := range quizzes {
-		if err := s.deleteDemo(ctx, q, systemActor); err != nil {
-			slog.ErrorContext(ctx, "delete old demo", "quiz_id", q.ID, "error", err)
-		}
+	if err := s.deleteDemos(ctx, nil, &before, systemActor); err != nil {
+		slog.ErrorContext(ctx, "delete old demos", "error", err)
 	}
 }
 
-// deleteDemo önce açık oyunu bitirir: süre sayacı durur, DeleteGame bağlı ekranlara iptal gönderir.
-// Aynı demoyu silen başka istek (ikinci sekme, süpürme) araya girerse kayıt zaten yoktur.
-func (s *Studio) deleteDemo(ctx context.Context, q models.Quiz, actor Actor) error {
-	games, err := s.store.Repo(ctx).ListGameRows(models.Game{QuizID: &q.ID})
+// deleteDemos demo oyunlarını, sonra yerleşik demo quiz'lerini siler. Birinin hatası ötekileri durdurmaz.
+func (s *Studio) deleteDemos(ctx context.Context, owner *uuid.UUID, before *time.Time, actor Actor) error {
+	r := s.store.Repo(ctx)
+	games, err := r.ListDemoGames(owner, before)
 	if err != nil {
 		return err
 	}
+	var errs []error
 	for _, g := range games {
-		if g.Status == models.GameOpen {
-			err := s.EndGame(ctx, g.ID, actor, false)
-			if err != nil && !errors.Is(err, ErrNotFound) && !errors.Is(err, ErrInvalidStatus) {
-				return fmt.Errorf("end demo game: %w", err)
-			}
-		}
-		if err := s.DeleteGame(ctx, g.ID, "DELETE"); err != nil && !errors.Is(err, ErrNotFound) {
-			return fmt.Errorf("delete demo game: %w", err)
+		errs = append(errs, s.deleteDemoGame(ctx, g, actor))
+	}
+	quizzes, err := r.ListDemoQuizzes(owner, before)
+	if err != nil {
+		return errors.Join(append(errs, err)...)
+	}
+	for _, q := range quizzes {
+		if err := s.DeleteQuiz(ctx, q.ID, q.Title[q.DefaultLocale]); err != nil && !errors.Is(err, ErrNotFound) {
+			errs = append(errs, fmt.Errorf("delete demo quiz %s: %w", q.ID, err))
 		}
 	}
-	if err := s.DeleteQuiz(ctx, q.ID, q.Title[q.DefaultLocale]); err != nil && !errors.Is(err, ErrNotFound) {
-		return fmt.Errorf("delete demo quiz: %w", err)
+	return errors.Join(errs...)
+}
+
+// deleteDemoGame önce açık oyunu bitirir: süre sayacı durur, DeleteGame bağlı ekranlara iptal gönderir.
+// Aynı demoyu silen başka istek (ikinci sekme, süpürme) araya girerse kayıt zaten yoktur.
+func (s *Studio) deleteDemoGame(ctx context.Context, g models.Game, actor Actor) error {
+	if g.Status == models.GameOpen {
+		err := s.EndGame(ctx, g.ID, actor, false)
+		if err != nil && !errors.Is(err, ErrNotFound) && !errors.Is(err, ErrInvalidStatus) {
+			return fmt.Errorf("end demo game %s: %w", g.ID, err)
+		}
+	}
+	if err := s.DeleteGame(ctx, g.ID, "DELETE"); err != nil && !errors.Is(err, ErrNotFound) {
+		return fmt.Errorf("delete demo game %s: %w", g.ID, err)
 	}
 	return nil
 }

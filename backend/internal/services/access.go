@@ -646,7 +646,7 @@ type JoinResult struct {
 	DefaultLocale string
 }
 
-// Join hazır grup koduyla katılır (PC §8.10): kod → hazır grup → yarışmanın açık hazır grup oyunu
+// Join hazır grup koduyla katılır (PC §8.10): kod → hazır grup → yarışmanın açık hazır grup oyunu, o yoksa canlı demosu
 // (yoksa 409 no_open_game) → grubun oyundaki kopyası (yoksa 409 team_not_in_game) → cihaz (grup başına
 // en çok 5). Biçimsiz, bilinmeyen ve döndürülmüş kodlar aynı ErrInvalidCode yanıtını verir.
 func (a *Access) Join(ctx context.Context, code, label string) (*JoinResult, error) {
@@ -671,13 +671,14 @@ func (a *Access) Join(ctx context.Context, code, label string) (*JoinResult, err
 		if qt.JoinCode != norm {
 			return ErrInvalidCode
 		}
-		g, err := r.FindOpenGameOfCompetition(qt.CompetitionID)
-		if errors.Is(err, repository.ErrNotFound) || (err == nil && g.JoinMode != models.JoinTeams) {
-			return ErrNoOpenGame
-		}
+		games, err := r.ListJoinableGames(qt.CompetitionID)
 		if err != nil {
 			return err
 		}
+		if len(games) == 0 || games[0].JoinMode != models.JoinTeams {
+			return ErrNoOpenGame
+		}
+		g := games[0]
 		gt, err := r.FindGameTeamBySource(g.ID, qt.ID)
 		if errors.Is(err, repository.ErrNotFound) {
 			return ErrTeamNotInGame
@@ -885,9 +886,9 @@ func (a *Access) RotateCode(ctx context.Context, competitionTeamID uuid.UUID) (s
 		if err != nil {
 			return "", err
 		}
-		var copyID, gameID uuid.UUID
+		var copies []models.GameTeam
 		err = a.store.InTx(ctx, func(r *repository.Repo) error {
-			copyID, gameID = uuid.Nil, uuid.Nil
+			copies = nil
 			qt, err := r.FindCompetitionTeam(competitionTeamID)
 			if err != nil {
 				return mapRepoErr(err)
@@ -902,22 +903,24 @@ func (a *Access) RotateCode(ctx context.Context, competitionTeamID uuid.UUID) (s
 			if err := r.UpdateCompetitionTeam(competitionTeamID, map[string]any{"join_code": code, "join_code_rotated_at": now, "updated_at": now}); err != nil {
 				return err
 			}
-			g, err := r.FindOpenGameOfCompetition(qt.CompetitionID)
-			if errors.Is(err, repository.ErrNotFound) {
-				return nil
-			}
+			games, err := r.ListJoinableGames(qt.CompetitionID)
 			if err != nil {
 				return err
 			}
-			gt, err := r.FindGameTeamBySource(g.ID, competitionTeamID)
-			if errors.Is(err, repository.ErrNotFound) {
-				return nil
+			for _, g := range games {
+				gt, err := r.FindGameTeamBySource(g.ID, competitionTeamID)
+				if errors.Is(err, repository.ErrNotFound) {
+					continue
+				}
+				if err != nil {
+					return err
+				}
+				if err := r.RevokeTeamDevices(gt.ID, now); err != nil {
+					return err
+				}
+				copies = append(copies, *gt)
 			}
-			if err != nil {
-				return err
-			}
-			copyID, gameID = gt.ID, g.ID
-			return r.RevokeTeamDevices(gt.ID, now)
+			return nil
 		})
 		if repository.IsUniqueViolation(err, models.ConstraintCompetitionTeamJoinCode) {
 			continue
@@ -925,9 +928,9 @@ func (a *Access) RotateCode(ctx context.Context, competitionTeamID uuid.UUID) (s
 		if err != nil {
 			return "", err
 		}
-		if copyID != uuid.Nil {
-			a.revoker.RevokeTeam(copyID)
-			a.revoker.ContentChanged(gameID)
+		for _, gt := range copies {
+			a.revoker.RevokeTeam(gt.ID)
+			a.revoker.ContentChanged(gt.GameID)
 		}
 		return code, nil
 	}

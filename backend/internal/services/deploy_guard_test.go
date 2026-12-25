@@ -75,5 +75,9 @@ func TestDeployGuardQuery(t *testing.T) {
 		if c.open == 1 {
 			assert.Equal(t, []uuid.UUID{id}, playing, c.name)
 		}
+		exec(`UPDATE games SET is_demo = true WHERE id = ?`, id)
+		require.NoError(t, tx.Raw(string(sql)).Row().Scan(&open, &done, &minutes), c.name)
+		assert.Equal(t, []int{0, 0, 0}, []int{open, done, minutes}, "%s: canlı demo yayını durdurmaz", c.name)
+		exec(`UPDATE games SET is_demo = false WHERE id = ?`, id)
 	}
 }

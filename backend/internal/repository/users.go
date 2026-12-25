@@ -131,7 +131,7 @@ func (r *Repo) ListAccounts() ([]AccountRow, error) {
   (SELECT count(*) FROM quizzes q WHERE q.owner_id = u.id AND NOT q.is_demo) AS quizzes,
   (SELECT coalesce(sum(m.size_bytes), 0) FROM media_assets m WHERE m.owner_id = u.id) AS media_bytes,
   (SELECT count(*) FROM games g LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id = g.competition_id
-   WHERE g.status = 'open' AND q.is_demo IS NOT TRUE AND COALESCE(q.owner_id, c.owner_id) = u.id) AS open_games
+   WHERE g.status = 'open' AND NOT g.is_demo AND COALESCE(q.owner_id, c.owner_id) = u.id) AS open_games
 FROM users u ORDER BY u.created_at, u.email`).Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("list accounts: %w", err)
@@ -173,7 +173,7 @@ JOIN users u ON u.id = COALESCE(q.owner_id, c.owner_id)
 LEFT JOIN LATERAL (SELECT * FROM game_sessions x WHERE x.game_id = g.id ORDER BY x.started_at DESC, x.id DESC LIMIT 1) s ON true
 LEFT JOIN game_stages st ON st.id = s.stage_id
 LEFT JOIN session_questions sq ON sq.id = s.current_sq_id
-WHERE g.status = ? AND q.is_demo IS NOT TRUE ORDER BY last_activity_at DESC, g.id`, models.StageTeamWithdrawn, models.GameOpen).Scan(&rows).Error
+WHERE g.status = ? AND NOT g.is_demo ORDER BY last_activity_at DESC, g.id`, models.StageTeamWithdrawn, models.GameOpen).Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("list open game activity: %w", err)
 	}

@@ -25,8 +25,8 @@ type QuizListRow struct {
 
 const quizListSelect = `quizzes.*,
 (SELECT count(*) FROM questions q WHERE q.quiz_id = quizzes.id) AS question_count,
-(SELECT g.id FROM games g WHERE g.quiz_id = quizzes.id AND g.status = 'open') AS open_game_id,
-(SELECT max(g.started_at) FROM games g WHERE g.quiz_id = quizzes.id) AS last_played_at`
+(SELECT g.id FROM games g WHERE g.quiz_id = quizzes.id AND g.status = 'open' AND NOT g.is_demo) AS open_game_id,
+(SELECT max(g.started_at) FROM games g WHERE g.quiz_id = quizzes.id AND NOT g.is_demo) AS last_played_at`
 
 // ListQuizzes quiz'leri updated_at DESC, id DESC sırasıyla döner. search boş değilse başlığın
 // herhangi bir dildeki değerinde büyük/küçük harf duyarsız arar. afterTime/afterID verilirse o
@@ -63,6 +63,25 @@ func (r *Repo) ListDemoQuizzes(owner *uuid.UUID, before *time.Time) ([]models.Qu
 	return out, nil
 }
 
+// ListDemoGames canlı demo oyunlarını döner; owner ve before (başlangıç anı) verilirse süzer. Yerleşik quiz'in oyunu
+// işaretsiz olsa da (0029'dan önceki sürüm açmıştır) demodur.
+func (r *Repo) ListDemoGames(owner *uuid.UUID, before *time.Time) ([]models.Game, error) {
+	q := r.db.Model(&models.Game{}).Select("games.*").
+		Joins("LEFT JOIN quizzes ON quizzes.id = games.quiz_id LEFT JOIN competitions ON competitions.id = games.competition_id").
+		Where("(games.is_demo OR quizzes.is_demo)")
+	if owner != nil {
+		q = q.Where("COALESCE(quizzes.owner_id, competitions.owner_id) = ?", *owner)
+	}
+	if before != nil {
+		q = q.Where("games.started_at < ?", *before)
+	}
+	var out []models.Game
+	if err := q.Find(&out).Error; err != nil {
+		return nil, fmt.Errorf("list demo games: %w", err)
+	}
+	return out, nil
+}
+
 // FindQuizRow tek quiz'i liste satırı alanlarıyla döner.
 func (r *Repo) FindQuizRow(id uuid.UUID) (*QuizListRow, error) {
 	var out []QuizListRow
@@ -91,7 +110,7 @@ COALESCE((SELECT sq.ordinal FROM game_sessions gs JOIN session_questions sq ON s
 (SELECT count(*) FROM stage_teams st JOIN game_stages s ON s.id = st.stage_id
   WHERE s.game_id = games.id AND st.status <> ?) AS team_count`, models.StageTeamWithdrawn).
 		Joins("JOIN quizzes ON quizzes.id = games.quiz_id").
-		Where("quizzes.owner_id = ? AND NOT quizzes.is_demo AND games.status = ?", owner, models.GameOpen).
+		Where("quizzes.owner_id = ? AND NOT games.is_demo AND games.status = ?", owner, models.GameOpen).
 		Order("games.started_at DESC, games.id DESC").Limit(1).Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("latest open game: %w", err)
@@ -110,15 +129,15 @@ type GameListRow struct {
 	WinnerName  models.LocalizedText `gorm:"type:jsonb"`
 }
 
-// ListGameRows quiz veya yarışmanın oyunlarını started_at azalan sırada (en çok 500) grup/etap sayısı ve
+// ListGameRows quiz veya yarışmanın oyunlarını (canlı demo hariç) started_at azalan sırada (en çok 500) grup/etap sayısı ve
 // (son etapta final_rank = 1 olan) kazanan adıyla döner.
 func (r *Repo) ListGameRows(source models.Game) ([]GameListRow, error) {
-	return gameRows(r.db.Where(&source), 500)
+	return gameRows(r.db.Where(&source).Where("NOT games.is_demo"), 500)
 }
 
 // ListAccountGameRows hesabın quiz ve yarışma oyunlarından verilen durumdakileri aynı biçimde döner.
 func (r *Repo) ListAccountGameRows(owner uuid.UUID, status string, limit int) ([]GameListRow, error) {
-	return gameRows(r.db.Where(`games.status = ? AND (games.quiz_id IN (SELECT id FROM quizzes WHERE owner_id = ? AND NOT is_demo)
+	return gameRows(r.db.Where(`games.status = ? AND NOT games.is_demo AND (games.quiz_id IN (SELECT id FROM quizzes WHERE owner_id = ?)
   OR games.competition_id IN (SELECT id FROM competitions WHERE owner_id = ?))`, status, owner, owner), limit)
 }
 
@@ -168,10 +187,10 @@ func (r *Repo) TouchQuiz(id uuid.UUID, now time.Time) error {
 	return r.db.Model(&models.Quiz{}).Where("id = ?", id).Update("updated_at", now).Error
 }
 
-// FindOpenGameOfQuiz quiz'in açık oyununu döner.
+// FindOpenGameOfQuiz quiz'in açık oyununu döner (canlı demo sayılmaz).
 func (r *Repo) FindOpenGameOfQuiz(quizID uuid.UUID) (*models.Game, error) {
 	var g models.Game
-	if err := r.db.Where("quiz_id = ? AND status = ?", quizID, models.GameOpen).Take(&g).Error; err != nil {
+	if err := r.db.Where("quiz_id = ? AND status = ? AND NOT is_demo", quizID, models.GameOpen).Take(&g).Error; err != nil {
 		return nil, notFound(err)
 	}
 	return &g, nil

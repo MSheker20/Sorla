@@ -1,16 +1,21 @@
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link, useSearchParams } from 'react-router'
 
 import { isApiError } from '@/api/client'
 import type { HostState } from '@/api/types'
+import { competitionKeys, listAllCompetitions } from '@/features/studio/competitionApi'
 import { errorText } from '@/features/studio/errorText'
 import { PageTitle } from '@/features/studio/PageTitle'
-import { btnPrimary, btnSecondary, errorCls, headingCls, helpCls } from '@/features/studio/ui'
+import { listAllQuizzes, studioKeys } from '@/features/studio/studioApi'
+import { resolveText } from '@/features/studio/studioLogic'
+import { btnPrimary, btnSecondary, errorCls, headingCls, helpCls, inputCls, labelCls } from '@/features/studio/ui'
 import { useFitScale } from '@/hooks/useFitScale'
 import { useHostState } from '@/hooks/useLiveState'
 import { currentLanguage } from '@/i18n'
 
-import { endDemo, startDemo, type DemoRun } from './demoApi'
+import { endDemo, startDemo, type DemoRun, type DemoSource } from './demoApi'
 import { Phones } from './Phones'
 import { useBots } from './useBots'
 
@@ -48,12 +53,23 @@ export default function DemoPage(): JSX.Element {
     }
   }, [run])
 
+  // Seçim adres çubuğundadır: kart menüsü ve "Oyna" penceresi buraya seçili gelir.
+  const [params, setParams] = useSearchParams()
+  const quizzes = useQuery({ queryKey: studioKeys.allQuizzes(), queryFn: listAllQuizzes, retry: false })
+  const competitions = useQuery({ queryKey: competitionKeys.listAll(), queryFn: listAllCompetitions, retry: false })
+  const loading = quizzes.isPending || competitions.isPending
+  const listError = quizzes.error ?? competitions.error
+  const quizId = quizzes.data?.find((q) => q.id === params.get('quiz'))?.id
+  const competitionId = competitions.data?.find((c) => c.id === params.get('competition'))?.id
+  const source: DemoSource = quizId !== undefined ? { quiz_id: quizId } : competitionId !== undefined ? { competition_id: competitionId } : null
+  const title = (item: { title: Parameters<typeof resolveText>[0] }): string => resolveText(item.title, [i18n.language, 'tr', 'en'])
+
   const start = async (): Promise<void> => {
     setPending(true)
     setError(null)
     setClosed(false)
     try {
-      const next = await startDemo(currentLanguage(i18n))
+      const next = await startDemo(currentLanguage(i18n), source)
       if (alive.current) setRun(next)
       else endDemo(next.gameId)
     } catch (err) {
@@ -90,13 +106,59 @@ export default function DemoPage(): JSX.Element {
           )}
           <p>{t('demo.intro')}</p>
           <p className={helpCls}>{t('demo.trace')}</p>
-          <button type="button" className={btnPrimary} disabled={pending} onClick={() => void start()}>
+          <div className="flex w-full max-w-md flex-col gap-1">
+            <label htmlFor="demo-source" className={labelCls}>
+              {t('demo.source')}
+            </label>
+            <select
+              id="demo-source"
+              className={inputCls}
+              disabled={loading || pending}
+              value={quizId !== undefined ? `quiz=${quizId}` : competitionId !== undefined ? `competition=${competitionId}` : ''}
+              onChange={(e) => {
+                setError(null)
+                setParams(e.target.value, { replace: true })
+              }}
+            >
+              <option value="">{loading ? t('status.loading') : t('demo.ready_made')}</option>
+              {quizzes.data !== undefined && quizzes.data.length > 0 && (
+                <optgroup label={t('nav.quizzes')}>
+                  {quizzes.data.map((q) => (
+                    <option key={q.id} value={`quiz=${q.id}`}>
+                      {title(q) || t('quizzes.untitled')}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {competitions.data !== undefined && competitions.data.length > 0 && (
+                <optgroup label={t('nav.competitions')}>
+                  {competitions.data.map((c) => (
+                    <option key={c.id} value={`competition=${c.id}`}>
+                      {title(c) || t('competitions.untitled')}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+            {listError !== null && (
+              <p role="alert" className={errorCls}>
+                {errorText(i18n, isApiError(listError) ? listError.code : 'unknown')}
+              </p>
+            )}
+            <p className={helpCls}>{t('demo.real_phone')}</p>
+          </div>
+          <button type="button" className={btnPrimary} disabled={loading || pending} onClick={() => void start()}>
             {pending ? t('demo.starting') : t('demo.start')}
           </button>
           {error !== null && (
-            <p role="alert" className={errorCls}>
-              {errorText(i18n, error)}
-            </p>
+            <div role="alert" className="flex flex-col items-start gap-2">
+              <p className={errorCls}>{errorText(i18n, error)}</p>
+              {source !== null && (
+                <Link to={quizId !== undefined ? `/studio/quizzes/${quizId}` : `/studio/competitions/${competitionId ?? ''}`} className={btnSecondary}>
+                  {t(quizId !== undefined ? 'demo.edit_quiz' : 'demo.edit_competition')}
+                </Link>
+              )}
+            </div>
           )}
         </div>
       ) : (
@@ -119,7 +181,7 @@ function DemoStage({ run, onClosed }: { run: DemoRun; onClosed: () => void }): J
   // Önbellekte önceki demonun durumu kalmış olabilir.
   const state: HostState | undefined = live.data?.game.id === run.gameId ? live.data : undefined
   const [names] = useState(() => t<'demo.teams', { returnObjects: true }, string[]>('demo.teams', { returnObjects: true }))
-  useBots(state, names)
+  useBots(state, run.bots, names)
   const box = useRef<HTMLDivElement>(null)
   const scale = useFitScale(box, W)
 
