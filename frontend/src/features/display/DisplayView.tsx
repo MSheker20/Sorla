@@ -8,6 +8,7 @@ import { isLanguage } from '@/i18n'
 import './display.css'
 import { Board } from './Board'
 import { DisplayAnnouncer } from './DisplayAnnouncer'
+import { isCeremonyView } from '@/lib/ceremony'
 import { useDelayedFlag } from '@/hooks/useDelayedFlag'
 import { themeBackgroundUrl, themeLogoUrl, useThemeOverride } from '@/lib/theme'
 import { OptionStyleContext } from '@/themes/optionShapes'
@@ -237,7 +238,7 @@ function ScoresView({
   if (status === 'stage_results' && state.champion !== undefined) return <Champion question={state.champion.question} text={state.champion.text} imageUrl={state.champion.image_url} />
   if (status === 'finished' && stage?.isLast === true) {
     const view = state.final_view
-    if (view !== undefined && view !== 'podium' && state.summary !== undefined) return <FinalFinding key={view} view={view} finding={state.summary} />
+    if (view !== undefined && view !== 'podium' && !isCeremonyView(view) && state.summary !== undefined) return <FinalFinding key={view} view={view} finding={state.summary} />
     if (state.champion !== undefined) return <Champion question={state.champion.question} text={state.champion.text} imageUrl={state.champion.image_url} />
     return <Podium teams={state.teams} />
   }

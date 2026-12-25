@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -24,10 +24,10 @@ function withLocales(s: HostState, contentLocales: string[]): HostState {
   return { ...s, session: { ...s.session, content_locales: contentLocales, default_locale: 'tr' } }
 }
 
-function renderPanel(state: HostState): void {
+function renderPanel(state: HostState, r = runner()): void {
   render(
     <I18nextProvider i18n={createI18n()}>
-      <SettingsPanel state={state} runner={runner()} connected />
+      <SettingsPanel state={state} runner={r} connected />
     </I18nextProvider>,
   )
 }
@@ -67,5 +67,35 @@ describe('SettingsPanel içerik dili (set_locale)', () => {
     renderPanel(makeState('revealed'))
     const select = screen.getByLabelText('İçerik dili')
     expect(within(select).getAllByRole('option')).toHaveLength(2)
+  })
+})
+
+describe('SettingsPanel büyük final (set_grand_final)', () => {
+  const withFinal = (over: Partial<NonNullable<HostState['session']>>): HostState => {
+    const s = makeState('scoreboard')
+    if (s.session !== null) Object.assign(s.session, { grand_final: true, scores_closed: false, ...over })
+    return s
+  }
+
+  it('puanlar açıkken doğrudan değişir', () => {
+    const r = runner()
+    renderPanel(withFinal({}), r)
+    fireEvent.click(screen.getByRole('switch', { name: /Büyük final/ }))
+    expect(r.runAction).toHaveBeenCalledWith('sess-1', 'set_grand_final', 7, { enabled: false })
+  })
+
+  it('puanlar kapalıyken önce onay sorar', () => {
+    const r = runner()
+    renderPanel(withFinal({ scores_closed: true }), r)
+    fireEvent.click(screen.getByRole('switch', { name: /Büyük final/ }))
+    expect(r.runAction).not.toHaveBeenCalled()
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Puanlar açılsın mı?' })).getByRole('button', { name: 'Puanları aç' }))
+    expect(r.runAction).toHaveBeenCalledWith('sess-1', 'set_grand_final', 7, { enabled: false })
+  })
+
+  it('puanlar açıldıktan sonra yeniden açılamaz', () => {
+    renderPanel(withFinal({ grand_final: false, grand_final_locked: true }))
+    expect(screen.getByRole('switch', { name: /Büyük final/ })).toBeDisabled()
+    expect(screen.getByText('Puanlar açıldı; bu oyunda yeniden gizlenemez.')).toBeInTheDocument()
   })
 })

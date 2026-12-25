@@ -9,6 +9,8 @@ export function usePrimaryLabel(): (id: ControlId, state: HostState) => string {
   const { t } = useTranslation('host')
   return (id, state) => {
     if (id === 'set_final_view') {
+      const step = state.session?.next_final_view
+      if (step !== undefined) return t(`ceremony.open.${step}`)
       if (nextFinalView(state) === 'podium') return t('controls.final_podium')
       return t((state.session?.final_view ?? 'podium') === 'podium' ? 'controls.final_start' : 'controls.final_next')
     }

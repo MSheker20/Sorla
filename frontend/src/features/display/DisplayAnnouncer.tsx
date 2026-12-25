@@ -1,4 +1,5 @@
 import { correctIdsOf } from '@/lib/correctOptions'
+import { isCeremonyView } from '@/lib/ceremony'
 import { plainText } from '@/lib/richText'
 import { formatDecimal } from '@/lib/decimal'
 import { useState, type JSX, type ReactNode } from 'react'
@@ -53,7 +54,7 @@ function withContent(message: string, text: string, contentLang: string, uiLang:
 function findingMessage(t: TFunction<'display'>, uiLang: string, state: DisplayState): ReactNode {
   const view = state.final_view
   const f = state.summary
-  if (view === undefined || view === 'podium' || f === undefined) return ''
+  if (view === undefined || view === 'podium' || isCeremonyView(view) || f === undefined) return ''
   const title = t(`final.${view}.title`)
   if (f.question !== undefined) {
     const detail = t('final.hardest.detail', { count: f.question.correct, total: f.question.teams })

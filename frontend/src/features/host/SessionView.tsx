@@ -140,9 +140,7 @@ export function SessionView(props: SessionViewProps): JSX.Element | null {
                 onPanel(true)
               }}
               tieSelection={tieSelection}
-              onToggleTie={(id) => {
-                setTieSelection((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))
-              }}
+              onSelectTie={setTieSelection}
             />
           </div>
         )}

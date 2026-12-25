@@ -1,43 +1,51 @@
 import type { JSX, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { FinalView, GameSummary, HostState } from '@/api/types'
+import type { GameSummary, HostState, SummaryView } from '@/api/types'
 import { RichText } from '@/components/RichText'
 
 import { pickText } from './hostLogic'
-import { StageSummary } from './StageResults'
+import { Ranking, StageSummary } from './StageResults'
 import { sectionHeadCls } from './ui'
 
 const MAX_NAMES = 3
 
-/** Oyun bitti: ekranda gösterilebilecek bulgular ve sonuç. Sıradaki bulguyu kumanda çubuğu açar (DESIGN §5.2). */
+/** Oyun bitti: ekranda gösterilebilecek bulgular ve sonuç. Sıradaki bulguyu kumanda çubuğu açar; büyük finalde önce yalnız host'un gördüğü sıralama durur (DESIGN §5.2). */
 export function FinalPanel({ state, summary, locales }: { state: HostState; summary: GameSummary; locales: readonly string[] }): JSX.Element {
   const { t } = useTranslation('host')
   const current = state.session?.final_view ?? 'podium'
   return (
     <div className="grid gap-8 lg:grid-cols-2">
-      <section aria-label={t('final.title')} className="flex flex-col gap-4">
-        <h2 className={sectionHeadCls}>{t('final.title')}</h2>
-        {summary.views.length === 0 ? (
-          <p className="text-ink-muted">{t('final.empty')}</p>
-        ) : (
-          <ol className="flex flex-col gap-3">
-            {summary.views.map((view) => (
-              <li
-                key={view}
-                aria-current={view === current ? 'true' : undefined}
-                className={`rounded-1 p-3 ${view === current ? 'border-(length:--bw-2) border-ink bg-paper-2' : 'border-(length:--bw-1) border-line'}`}
-              >
-                <span className="flex items-baseline justify-between gap-3 text-sm font-semibold text-ink-muted">
-                  {t(`final.${view}`)}
-                  {view === current && <span className="shrink-0 font-bold text-ok">{t('final.on_screen')}</span>}
-                </span>
-                <Finding view={view} summary={summary} locales={locales} />
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      {state.session?.next_final_view !== undefined ? (
+        <section aria-label={t('ceremony.ranking')} className="flex flex-col gap-2">
+          <h2 className={sectionHeadCls}>{t('ceremony.ranking')}</h2>
+          <p className="text-sm text-ink-muted">{t('ceremony.ranking_hint')}</p>
+          <Ranking state={state} locales={locales} />
+        </section>
+      ) : (
+        <section aria-label={t('final.title')} className="flex flex-col gap-4">
+          <h2 className={sectionHeadCls}>{t('final.title')}</h2>
+          {summary.views.length === 0 ? (
+            <p className="text-ink-muted">{t('final.empty')}</p>
+          ) : (
+            <ol className="flex flex-col gap-3">
+              {summary.views.map((view) => (
+                <li
+                  key={view}
+                  aria-current={view === current ? 'true' : undefined}
+                  className={`rounded-1 p-3 ${view === current ? 'border-(length:--bw-2) border-ink bg-paper-2' : 'border-(length:--bw-1) border-line'}`}
+                >
+                  <span className="flex items-baseline justify-between gap-3 text-sm font-semibold text-ink-muted">
+                    {t(`final.${view}`)}
+                    {view === current && <span className="shrink-0 font-bold text-ok">{t('final.on_screen')}</span>}
+                  </span>
+                  <Finding view={view} summary={summary} locales={locales} />
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
       {state.champion !== undefined ? (
         <section aria-label={t('versus.champion')} className="flex flex-col gap-1">
           <h2 className={sectionHeadCls}>{t('versus.champion')}</h2>
@@ -53,7 +61,7 @@ export function FinalPanel({ state, summary, locales }: { state: HostState; summ
   )
 }
 
-function Finding({ view, summary: s, locales }: { view: FinalView; summary: GameSummary; locales: readonly string[] }): JSX.Element | null {
+function Finding({ view, summary: s, locales }: { view: SummaryView; summary: GameSummary; locales: readonly string[] }): JSX.Element | null {
   const { t, i18n } = useTranslation('host')
   const nameOf = (id: string): string => pickText(s.teams.find((x) => x.team_id === id)?.name, locales)
   let value: ReactNode

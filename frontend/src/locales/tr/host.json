@@ -51,13 +51,15 @@
     "reveal_now": "Kilitlemeden cevabı aç",
     "final_start": "Özeti göster",
     "final_next": "Sonraki bulgu",
-    "final_podium": "Podyuma dön"
+    "final_podium": "Podyuma dön",
+    "skip_to_podium": "Podyuma geç"
   },
   "reasons": {
     "offline": "Bağlantı yokken işlem yapılamaz.",
     "tie_incomplete_one": "Eşitlikten tam {{count}} grup seçin.",
     "tie_incomplete_other": "Eşitlikten tam {{count}} grup seçin.",
-    "extension_limit": "Ek süre sınırı aşılır."
+    "extension_limit": "Ek süre sınırı aşılır.",
+    "first_undecided": "Önce birinciliği seçin."
   },
   "confirm": {
     "finalize_title": "Etap kesinleşsin mi?",
@@ -67,7 +69,12 @@
     "reveal_title": "Cevap hemen açılsın mı?",
     "reveal_body_one": "{{count}} grup henüz cevaplamadı. Açılan cevap geri alınamaz.",
     "reveal_body_other": "{{count}} grup henüz cevaplamadı. Açılan cevap geri alınamaz.",
-    "reveal_body_all": "Herkes cevapladı. Açılan cevap geri alınamaz."
+    "reveal_body_all": "Herkes cevapladı. Açılan cevap geri alınamaz.",
+    "podium_title": "Doğrudan podyuma geçilsin mi?",
+    "podium_body": "Kalan adımlar atlanır, bütün sıralama hemen görünür. Geri dönülemez.",
+    "scores_title": "Puanlar açılsın mı?",
+    "scores_body": "Gizlenen sıralama ekranda ve telefonlarda hemen görünür. Büyük final bu oyunda yeniden açılamaz.",
+    "scores_yes": "Puanları aç"
   },
   "end": {
     "label": "Oyunu bitir",
@@ -189,7 +196,13 @@
     "tiebreak_left_one": "Eşitlik turu için {{count}} soru kaldı. Tur başlatın ya da elle seçin.",
     "tiebreak_left_other": "Eşitlik turu için {{count}} soru kaldı. Tur başlatın ya da elle seçin.",
     "tiebreak_empty": "Eşitlik soruları bitti; ilerleyen grubu elle seçin.",
-    "tiebreak_none": "Bu yarışmaya eşitlik quiz'i bağlı değil; ilerleyen grubu elle seçin."
+    "tiebreak_none": "Bu yarışmaya eşitlik quiz'i bağlı değil; ilerleyen grubu elle seçin.",
+    "first_tie_one": "Birincilik eşit: {{count}} grup",
+    "first_tie_other": "Birincilik eşit: {{count}} grup",
+    "first_shared": "Ortak birincilik",
+    "first_left_one": "Eşitlik turu için {{count}} soru kaldı. Tur başlatın ya da birinciliği burada seçin.",
+    "first_left_other": "Eşitlik turu için {{count}} soru kaldı. Tur başlatın ya da birinciliği burada seçin.",
+    "first_no_round": "Eşitlik turu için soru yok. Birinciliği burada seçin."
   },
   "settings": {
     "label": "Oyun ayarları",
@@ -197,7 +210,10 @@
     "players_hint": "Sonraki gösterilen sorudan itibaren etkili.",
     "options_with_timer": "Şıklar süreyle birlikte gelsin",
     "options_with_timer_hint": "Süre başlayana dek ekranda yalnız soru görünür.",
-    "locale": "İçerik dili"
+    "locale": "İçerik dili",
+    "grand_final": "Büyük final",
+    "grand_final_hint": "Son sorularda puanlar gizlenir, kazanan sonda adım adım açılır.",
+    "grand_final_locked": "Puanlar açıldı; bu oyunda yeniden gizlenemez."
   },
   "corrections": {
     "label": "Bu sorunun doğru cevabı",
@@ -546,5 +562,23 @@
     "old_online": "Eski telefonu hâlâ bağlı; gerçekten onlar mı, sorun.",
     "approve": "Onayla",
     "deny": "Reddet"
+  },
+  "ceremony": {
+    "ranking": "Sıralama",
+    "ranking_hint": "Yalnız siz görüyorsunuz.",
+    "open": {
+      "race": "Puan yarışını başlat",
+      "third": "3. sırayı aç",
+      "second": "2. sırayı aç",
+      "first": "Birinciyi aç",
+      "podium": "Podyumu göster"
+    },
+    "on_screen": {
+      "curtain": "Ekranda perde var",
+      "race": "Ekranda puan yarışı var",
+      "third": "3. sıra ekranda",
+      "second": "2. sıra ekranda",
+      "first": "Birinci ekranda"
+    }
   }
 }

@@ -51,13 +51,15 @@
     "reveal_now": "Reveal without locking",
     "final_start": "Show summary",
     "final_next": "Next finding",
-    "final_podium": "Back to podium"
+    "final_podium": "Back to podium",
+    "skip_to_podium": "Skip to podium"
   },
   "reasons": {
     "offline": "Actions are unavailable while offline.",
     "tie_incomplete_one": "Pick exactly {{count}} team from the tie.",
     "tie_incomplete_other": "Pick exactly {{count}} teams from the tie.",
-    "extension_limit": "Extra time limit would be exceeded."
+    "extension_limit": "Extra time limit would be exceeded.",
+    "first_undecided": "Choose first place first."
   },
   "confirm": {
     "finalize_title": "Finalize this stage?",
@@ -67,7 +69,12 @@
     "reveal_title": "Reveal the answer now?",
     "reveal_body_one": "{{count}} team has not answered yet. A revealed answer cannot be hidden again.",
     "reveal_body_other": "{{count}} teams have not answered yet. A revealed answer cannot be hidden again.",
-    "reveal_body_all": "Everyone answered. A revealed answer cannot be hidden again."
+    "reveal_body_all": "Everyone answered. A revealed answer cannot be hidden again.",
+    "podium_title": "Go straight to the podium?",
+    "podium_body": "The remaining steps are skipped and the full ranking shows at once. You cannot go back.",
+    "scores_title": "Show the scores?",
+    "scores_body": "The hidden ranking appears on the screen and on phones right away. The grand final cannot be turned on again in this game.",
+    "scores_yes": "Show scores"
   },
   "end": {
     "label": "End game",
@@ -189,7 +196,13 @@
     "tiebreak_left_one": "{{count}} tiebreak question left. Start a round or pick manually.",
     "tiebreak_left_other": "{{count}} tiebreak questions left. Start a round or pick manually.",
     "tiebreak_empty": "No tiebreak questions left; pick the advancing team manually.",
-    "tiebreak_none": "No tiebreak quiz is linked to this competition; pick the advancing team manually."
+    "tiebreak_none": "No tiebreak quiz is linked to this competition; pick the advancing team manually.",
+    "first_tie_one": "First place tied: {{count}} team",
+    "first_tie_other": "First place tied: {{count}} teams",
+    "first_shared": "Shared first place",
+    "first_left_one": "{{count}} tiebreak question left. Start a round or choose first place here.",
+    "first_left_other": "{{count}} tiebreak questions left. Start a round or choose first place here.",
+    "first_no_round": "There are no tiebreak questions. Choose first place here."
   },
   "settings": {
     "label": "Game settings",
@@ -197,7 +210,10 @@
     "players_hint": "Takes effect from the next shown question.",
     "options_with_timer": "Show the options with the timer",
     "options_with_timer_hint": "The screen shows only the question until the timer starts.",
-    "locale": "Content language"
+    "locale": "Content language",
+    "grand_final": "Grand final",
+    "grand_final_hint": "Scores are hidden for the last questions and the winner is revealed step by step at the end.",
+    "grand_final_locked": "The scores were shown; they cannot be hidden again in this game."
   },
   "corrections": {
     "label": "Correct answer for this question",
@@ -546,5 +562,23 @@
     "old_online": "Their old phone is still connected; check that it is really them.",
     "approve": "Approve",
     "deny": "Decline"
+  },
+  "ceremony": {
+    "ranking": "Ranking",
+    "ranking_hint": "Only you can see this.",
+    "open": {
+      "race": "Start the score race",
+      "third": "Reveal 3rd place",
+      "second": "Reveal 2nd place",
+      "first": "Reveal the winner",
+      "podium": "Show the podium"
+    },
+    "on_screen": {
+      "curtain": "The curtain is on screen",
+      "race": "The score race is on screen",
+      "third": "3rd place is on screen",
+      "second": "2nd place is on screen",
+      "first": "The winner is on screen"
+    }
   }
 }

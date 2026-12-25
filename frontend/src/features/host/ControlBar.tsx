@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { HostState } from '@/api/types'
 import { useIsWide } from '@/hooks/useIsWide'
 import { useCountdown } from '@/hooks/useLiveState'
+import { isCeremonyView } from '@/lib/ceremony'
 
 import { ConfirmDialog } from './ConfirmDialog'
 import { usePrimaryLabel, useSecondaryLabel } from './controlLabels'
@@ -45,7 +46,7 @@ interface ControlBarProps {
   unsaved: number
 }
 
-type Confirm = 'finalize' | 'reveal'
+type Confirm = 'finalize' | 'reveal' | 'skip_to_podium'
 
 /** Sabit kumanda çubuğu: durum ve süre solda, ikincil eylemler ve hep aynı yerdeki tek birincil düğme sağda (DESIGN §5.2). */
 export function ControlBar({ state, receivedAt, runner, connected, tieSelection, tieSlots, unsaved }: ControlBarProps): JSX.Element | null {
@@ -90,7 +91,10 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
   const progress = answerProgress(state)
   const waiting = progress.total - progress.answered
   const extension = state.question?.extension_seconds_used ?? 0
-  const tieIncomplete = primary === 'finalize' && tieSlots !== null && tieSelection?.length !== tieSlots
+  // Birincilik eşitliğinde ortak birincilik de seçimdir: en az bir grup yeter.
+  const firstTie = state.results?.tie?.final === true
+  const tieUndecided = tieSlots !== null && (firstTie ? tieSelection?.length === 0 : tieSelection?.length !== tieSlots)
+  const tieIncomplete = primary === 'finalize' && tieUndecided
   const busy = runner.pending !== null
   const unavailable = !connected || tieIncomplete
   const blocked = busy || settling || unavailable
@@ -102,7 +106,8 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
     if (id === 'set_final_view') params.view = nextFinalView(state)
     if (id === 'resolve_tie') params.mode = 'coin'
     if (id === 'finalize' && tieSlots !== null) params.tie_resolution = { advancing_team_ids: tieSelection ?? [] }
-    void runner.runAction(session.id, id, session.version, params)
+    if (id === 'skip_to_podium') void runner.runAction(session.id, 'set_final_view', session.version, { view: 'podium' })
+    else void runner.runAction(session.id, id, session.version, params)
   }
   const addTime = (seconds: number): void => {
     if (session !== null && extension + seconds <= MAX_EXTENSION_SEC) {
@@ -111,7 +116,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
   }
   const choose = (a: SecondaryAction): void => {
     if (a.id === 'add_time') addTime(a.seconds ?? 0)
-    else if (a.id === 'finalize' || a.id === 'reveal') setConfirming(a.id)
+    else if (a.id === 'finalize' || a.id === 'reveal' || a.id === 'skip_to_podium') setConfirming(a.id)
     else fire(a.id)
   }
   const activatePrimary = (): void => {
@@ -176,11 +181,12 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
 
   const primaryLabel = primaryLabelOf(primary, state)
   const keyOf = (a: SecondaryAction): string | undefined => (a.id === 'add_time' ? (a.seconds === 10 ? '+' : undefined) : CONTROL_KEYS[a.id])
+  const undecided = (a: SecondaryAction): boolean => a.id === 'finalize' && firstTie && tieUndecided
   const overLimit = (a: SecondaryAction): boolean => a.id === 'add_time' && extension + (a.seconds ?? 0) > MAX_EXTENSION_SEC
 
   let hint = ''
   if (!connected) hint = t('reasons.offline')
-  else if (tieIncomplete) hint = t('reasons.tie_incomplete', { count: tieSlots })
+  else if (tieIncomplete) hint = firstTie ? t('reasons.first_undecided') : t('reasons.tie_incomplete', { count: tieSlots })
   else if (unsaved > 0 && canEditAnswers(status)) hint = t('hint.unsaved', { count: unsaved })
   else if (versus !== null && (status === 'question_shown' || status === 'locked' || status === 'revealed' || (status === 'answering' && waiting === 0))) {
     hint = t(status === 'question_shown' ? 'versus.hint_table' : status !== 'revealed' ? 'hint.locked' : versus.tie ? 'versus.hint_tie' : 'versus.hint_winner')
@@ -191,6 +197,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
         : t('hint.connected', { count: state.teams.filter((tm) => tm.connected_devices > 0).length })
   } else if (status === 'answering') hint = waiting > 0 ? t('hint.waiting', { count: waiting }) : t('hint.all_answered')
   else if (status === 'stage_results') hint = primary === 'start_tiebreak' ? t('hint.tied', { count: state.results?.tie?.team_ids.length ?? 0 }) : t('hint.final')
+  else if (isCeremonyView(session.final_view)) hint = t(`ceremony.on_screen.${session.final_view}`)
   else if (status === 'finished') hint = t((session.final_view ?? 'podium') === 'podium' ? 'hint.final_podium' : 'hint.final_finding')
   else if (status === 'question_shown' || status === 'paused' || status === 'locked' || status === 'revealed' || status === 'scoreboard' || status === 'slide_shown') {
     hint = t(`hint.${status}`)
@@ -236,6 +243,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
       body: waiting > 0 ? t('confirm.reveal_body', { count: waiting }) : t('confirm.reveal_body_all'),
       yes: t('controls.reveal'),
     },
+    skip_to_podium: { title: t('confirm.podium_title'), body: t('confirm.podium_body'), yes: t('controls.skip_to_podium') },
   }
 
   return (
@@ -273,8 +281,8 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
                 type="button"
                 className={`${btnSecondary} min-h-12 whitespace-nowrap lg:min-h-16`}
                 aria-keyshortcuts={shortcut}
-                disabled={busy || !connected || overLimit(a)}
-                title={overLimit(a) ? t('reasons.extension_limit') : undefined}
+                disabled={busy || !connected || overLimit(a) || undecided(a)}
+                title={overLimit(a) ? t('reasons.extension_limit') : undecided(a) ? t('reasons.first_undecided') : undefined}
                 onClick={() => {
                   choose(a)
                 }}

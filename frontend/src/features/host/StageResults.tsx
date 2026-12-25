@@ -52,41 +52,63 @@ interface StageResultsProps {
   state: HostState
   locales: readonly string[]
   selection: string[]
-  onToggle: (teamId: string) => void
+  onSelect: (teamIds: string[]) => void
   onTeam: (team: HostTeam) => void
 }
 
-/** `stage_results` sağ bölgesi: (varsa) eşitlik kararı ve sıralama; tam `slots` adet seçilince finalize açılır. */
-export function StageResults({ state, locales, selection, onToggle, onTeam }: StageResultsProps): JSX.Element | null {
+/** `stage_results` sağ bölgesi: (varsa) eşitlik kararı ve sıralama; tam `slots` adet (birincilikte: ortak ya da tek) seçilince finalize açılır. */
+export function StageResults({ state, locales, selection, onSelect, onTeam }: StageResultsProps): JSX.Element | null {
   const { t } = useTranslation('host')
   const results = state.results
   if (results === undefined) return null
   const tie = results.tie
   const tiebreak = results.tiebreak
-  const showTiebreak = (tiebreak?.rounds_played ?? 0) > 0
   const team = (id: string): HostTeam | undefined => state.teams.find((x) => x.id === id)
+  const badge = (id: string): JSX.Element | string => {
+    const tm = team(id)
+    return tm ? <TeamBadge team={tm} name={pickText(tm.name, locales)} className="text-sm" /> : id
+  }
 
   return (
     <section aria-label={t('results.label')} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-3">
-      {tie !== null && (
+      {tie?.final === true && (
+        <fieldset className="flex flex-col gap-1 rounded-1 border-(length:--bw-2) border-warn p-3">
+          <legend className="px-1 text-sm font-semibold text-warn">{t('results.first_tie', { count: tie.team_ids.length })}</legend>
+          {[tie.team_ids, ...tie.team_ids.map((id) => [id])].map((ids, i) => (
+            <label key={ids.join()} className="flex min-h-11 cursor-pointer items-center gap-3 px-1">
+              <input
+                type="radio"
+                name="first-place"
+                className="size-5 accent-accent"
+                checked={ids.join() === selection.join()}
+                onChange={() => {
+                  onSelect(ids)
+                }}
+              />
+              {i === 0 ? <span className="text-sm font-semibold">{t('results.first_shared')}</span> : badge(ids[0] ?? '')}
+            </label>
+          ))}
+          <p className="text-sm text-ink-muted" data-testid="tiebreak-note">
+            {(tiebreak?.questions_left ?? 0) > 0 ? t('results.first_left', { count: tiebreak?.questions_left }) : t('results.first_no_round')}
+          </p>
+        </fieldset>
+      )}
+      {tie !== null && tie.final !== true && (
         <fieldset className="flex flex-col gap-1 rounded-1 border-(length:--bw-2) border-warn p-3">
           <legend className="px-1 text-sm font-semibold text-warn">{t('results.tie', { rank: tie.rank, count: tie.slots })}</legend>
-          {tie.team_ids.map((id) => {
-            const tm = team(id)
-            return (
-              <label key={id} className="flex min-h-11 cursor-pointer items-center gap-3 px-1">
-                <input
-                  type="checkbox"
-                  className="size-5 accent-accent"
-                  checked={selection.includes(id)}
-                  onChange={() => {
-                    onToggle(id)
-                  }}
-                />
-                {tm ? <TeamBadge team={tm} name={pickText(tm.name, locales)} className="text-sm" /> : id}
-              </label>
-            )
-          })}
+          {tie.team_ids.map((id) => (
+            <label key={id} className="flex min-h-11 cursor-pointer items-center gap-3 px-1">
+              <input
+                type="checkbox"
+                className="size-5 accent-accent"
+                checked={selection.includes(id)}
+                onChange={() => {
+                  onSelect(selection.includes(id) ? selection.filter((x) => x !== id) : [...selection, id])
+                }}
+              />
+              {badge(id)}
+            </label>
+          ))}
           <p className="text-sm text-ink-muted">{t('results.tie_hint', { selected: selection.length, slots: tie.slots })}</p>
           <p className="text-sm text-ink-muted" data-testid="tiebreak-note">
             {tiebreak === null
@@ -97,35 +119,49 @@ export function StageResults({ state, locales, selection, onToggle, onTeam }: St
           </p>
         </fieldset>
       )}
-      <ol>
-        {results.ranking.map((r) => {
-          const tm = team(r.team_id)
-          if (tm === undefined) return null
-          const name = pickText(tm.name, locales)
-          return (
-            <li key={r.team_id} className="flex min-h-13 items-center gap-2 px-1 lg:min-h-[2.4375rem]">
-              <span className="w-[2rem] shrink-0 text-right font-mono text-sm font-semibold text-ink-muted">{r.rank}.</span>
-              <TeamMark team={tm} size="1.125rem" />
+      <Ranking state={state} locales={locales} onTeam={onTeam} />
+    </section>
+  )
+}
+
+/** Sıralama satırları; `onTeam` verilirse ad düğmedir (grup penceresi). */
+export function Ranking({ state, locales, onTeam }: { state: HostState; locales: readonly string[]; onTeam?: (team: HostTeam) => void }): JSX.Element {
+  const { t } = useTranslation('host')
+  const showTiebreak = (state.results?.tiebreak?.rounds_played ?? 0) > 0
+  const nameCls = 'line-clamp-2 min-w-0 flex-1 text-left text-[0.9375rem] leading-tight font-semibold'
+  return (
+    <ol>
+      {state.results?.ranking.map((r) => {
+        const tm = state.teams.find((x) => x.id === r.team_id)
+        if (tm === undefined) return null
+        const name = pickText(tm.name, locales)
+        return (
+          <li key={r.team_id} className="flex min-h-13 items-center gap-2 px-1 lg:min-h-[2.4375rem]">
+            <span className="w-[2rem] shrink-0 text-right font-mono text-sm font-semibold text-ink-muted">{r.rank}.</span>
+            <TeamMark team={tm} size="1.125rem" />
+            {onTeam === undefined ? (
+              <span className={nameCls}>{name}</span>
+            ) : (
               <button
                 type="button"
-                className="line-clamp-2 min-h-11 min-w-0 flex-1 text-left text-[0.9375rem] leading-tight font-semibold hover:underline lg:min-h-[2.125rem]"
+                className={`${nameCls} min-h-11 hover:underline lg:min-h-[2.125rem]`}
                 onClick={() => {
                   onTeam(tm)
                 }}
               >
                 {name}
               </button>
-              <span className="shrink-0 text-sm text-ink-muted">{t('results.correct', { n: r.correct_count })}</span>
-              {showTiebreak && (
-                <span className="shrink-0 text-sm text-ink-muted" title={t('results.tiebreak_points_hint')}>
-                  {t('results.tiebreak_points', { n: r.tiebreak_points })}
-                </span>
-              )}
-              <span className="w-14 shrink-0 text-right font-mono text-lg font-semibold">{r.total}</span>
-            </li>
-          )
-        })}
-      </ol>
-    </section>
+            )}
+            <span className="shrink-0 text-sm text-ink-muted">{t('results.correct', { n: r.correct_count })}</span>
+            {showTiebreak && (
+              <span className="shrink-0 text-sm text-ink-muted" title={t('results.tiebreak_points_hint')}>
+                {t('results.tiebreak_points', { n: r.tiebreak_points })}
+              </span>
+            )}
+            <span className="w-14 shrink-0 text-right font-mono text-lg font-semibold">{r.total}</span>
+          </li>
+        )
+      })}
+    </ol>
   )
 }
