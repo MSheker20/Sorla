@@ -102,6 +102,7 @@ type QuizInput struct {
 	AnswerMode       string               `json:"answer_mode"`
 	PlayersEnabled   *bool                `json:"players_enabled"`
 	OptionsWithTimer bool                 `json:"options_with_timer"`
+	GrandFinal       *bool                `json:"grand_final"` // verilmezse açık
 	ThemeID          *uuid.UUID           `json:"theme_id"`
 	CoverAssetID     *uuid.UUID           `json:"cover_asset_id"`
 }
@@ -115,6 +116,7 @@ type QuizPatch struct {
 	AnswerMode       *string               `json:"answer_mode"`
 	PlayersEnabled   *bool                 `json:"players_enabled"`
 	OptionsWithTimer *bool                 `json:"options_with_timer"`
+	GrandFinal       *bool                 `json:"grand_final"`
 	ThemeID          Opt[*uuid.UUID]       `json:"theme_id"`
 	CoverAssetID     Opt[*uuid.UUID]       `json:"cover_asset_id"`
 }
@@ -342,8 +344,9 @@ func buildQuiz(owner uuid.UUID, in QuizInput, now time.Time) (*models.Quiz, erro
 	if in.PlayersEnabled != nil {
 		players = *in.PlayersEnabled
 	}
+	grandFinal := in.GrandFinal == nil || *in.GrandFinal
 	return &models.Quiz{ID: uuid.New(), OwnerID: owner, Title: title, Description: desc, ContentLocales: locales, DefaultLocale: in.DefaultLocale,
-		AnswerMode: mode, PlayersEnabled: players, OptionsWithTimer: in.OptionsWithTimer, ThemeID: in.ThemeID, CoverAssetID: in.CoverAssetID,
+		AnswerMode: mode, PlayersEnabled: players, OptionsWithTimer: in.OptionsWithTimer, GrandFinal: grandFinal, ThemeID: in.ThemeID, CoverAssetID: in.CoverAssetID,
 		CreatedAt: now, UpdatedAt: now}, nil
 }
 
@@ -395,6 +398,9 @@ func (s *Studio) PatchQuiz(ctx context.Context, id uuid.UUID, in QuizPatch) (*Qu
 		}
 		if in.OptionsWithTimer != nil {
 			fields["options_with_timer"] = *in.OptionsWithTimer
+		}
+		if in.GrandFinal != nil {
+			fields["grand_final"] = *in.GrandFinal
 		}
 		if in.ThemeID.Set {
 			if in.ThemeID.Val != nil {

@@ -104,7 +104,7 @@ type OwnAnswer struct {
 	Correct    *bool      `json:"correct,omitempty"`
 }
 
-// Standing toplam puan ve sıra.
+// Standing toplam puan ve sıra; Rank 0 ise ikisi de kapalıdır (ScoresClosed).
 type Standing struct {
 	TeamID uuid.UUID `json:"team_id"`
 	Total  int       `json:"total"`
@@ -145,7 +145,9 @@ type PublicView struct {
 	TeamValues      map[uuid.UUID]float64   `json:"team_values,omitempty"` // değer tahmini; yalnız revealed
 	OptionCounts    map[uuid.UUID]int       `json:"option_counts,omitempty"`
 	QuestionDeltas  map[uuid.UUID]int       `json:"question_deltas,omitempty"`
-	OwnAnswer       *OwnAnswer              `json:"own_answer,omitempty"`
+	// CorrectTeamIDs display: açılan soruyu bilen gruplar; puanlar kapalıyken de verilir.
+	CorrectTeamIDs []uuid.UUID `json:"correct_team_ids,omitempty"`
+	OwnAnswer      *OwnAnswer  `json:"own_answer,omitempty"`
 	// PlayerMayAnswer play: answering + oyuncular açık + mod player'a izinli + grubun geçerli cevabı yok.
 	// Grubun etapta aktif olması ayrıca (rehberden) kontrol edilir; kesin karar cevap POST'undadır (PC §8.10).
 	PlayerMayAnswer bool `json:"-"`
@@ -154,6 +156,8 @@ type PublicView struct {
 	// Slide yalnız display'de ve slide_shown iken dolar (play ara slayt içeriği almaz).
 	Slide     *SlideView `json:"slide,omitempty"`
 	Standings []Standing `json:"standings"`
+	// ScoresClosed büyük final: puan ve sıra kapalı (PC §5.1). Oyun bitince birinci açılana dek sürer.
+	ScoresClosed bool `json:"scores_closed,omitempty"`
 	// Oyun bitince (son etap): display'de seçili görünüm ve bulgusu, play'de kendi grubunun bulguları.
 	FinalView  string         `json:"final_view,omitempty"`
 	Finding    *PublicFinding `json:"finding,omitempty"`
@@ -290,8 +294,22 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 	if v.Stage, err = publicStage(r, stage, comp, v.Locale, s.Status == models.StatusStageResults && res.Tie != nil); err != nil {
 		return nil, err
 	}
-	for _, row := range res.Ranking {
-		v.Standings = append(v.Standings, Standing{TeamID: row.TeamID, Total: row.Total, Rank: row.Rank})
+	// Yalnız oylama oynandıysa etap sonucunda da 0 puanlı tablo yerine şampiyon görünür.
+	var champion *repository.Champion
+	if s.Status == models.StatusStageResults && v.Stage.IsLast {
+		if champion, err = r.VoteOnlyChampion(s.GameID); err != nil {
+			return nil, err
+		}
+		if req.Audience == AudienceDisplay {
+			v.Champion = champion
+		}
+	}
+	if v.ScoresClosed = scoresHidden(comp, s, v.Stage.IsLast, champion != nil); v.ScoresClosed {
+		v.Standings = publicStandings(s, res.Ranking, req.Audience)
+	} else {
+		for _, row := range res.Ranking {
+			v.Standings = append(v.Standings, Standing{TeamID: row.TeamID, Total: row.Total, Rank: row.Rank})
+		}
 	}
 
 	var sq *models.SessionQuestion
@@ -331,12 +349,6 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 			v.Tie.TeamIDs = res.Tie.TeamIDs
 		}
 	}
-	// Yalnız oylama oynandıysa etap sonucunda da 0 puanlı tablo yerine şampiyon görünür.
-	if s.Status == models.StatusStageResults && v.Stage.IsLast && req.Audience == AudienceDisplay {
-		if v.Champion, err = r.VoteOnlyChampion(s.GameID); err != nil {
-			return nil, err
-		}
-	}
 	if s.Status == models.StatusFinished && v.Stage.IsLast {
 		if err := g.fillFinal(r, s, v, req, comp.DefaultLocale); err != nil {
 			return nil, err
@@ -348,7 +360,7 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 			v.Slide.Zoom = s.Zoom
 		}
 		// Soru dışı durumlar: display son revealed sorunun puanlarını görebilir (§5.1 "son soru").
-		if req.Audience == AudienceDisplay && sq != nil && sq.Status == models.SQRevealed &&
+		if req.Audience == AudienceDisplay && !v.ScoresClosed && sq != nil && sq.Status == models.SQRevealed &&
 			(s.Status == models.StatusScoreboard || s.Status == models.StatusStageResults || s.Status == models.StatusFinished) {
 			if v.QuestionDeltas, err = r.QuestionDeltas(sq.ID); err != nil {
 				return nil, err
@@ -385,7 +397,7 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		}
 		v.PlayerMayAnswer = s.Status == models.StatusAnswering && s.PlayersEnabled && sq.AnswerMode != models.ModeHost && v.OwnAnswer == nil &&
 			(sq.TiebreakTeamIDs == nil || sq.TiebreakTeamIDs.Contains(req.TeamID.String()))
-		if revealed {
+		if revealed && !v.ScoresClosed {
 			deltas, err := r.QuestionDeltas(sq.ID)
 			if err != nil {
 				return nil, err
@@ -423,6 +435,12 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 	opts, err := r.ListGameOptions(q.ID)
 	if err != nil {
 		return nil, err
+	}
+	if revealed && versus == nil && req.Audience == AudienceDisplay {
+		v.CorrectTeamIDs = correctTeams(answers, opts, v.QuestionDeltas)
+		if v.ScoresClosed {
+			v.QuestionDeltas = nil
+		}
 	}
 	// Süre halkası oranı için sorunun toplam süresi (uzatmalar dahil); sızıntı değildir.
 	used, err := r.SumExtensionSeconds(s.ID, windowID(s, sq))
@@ -565,6 +583,10 @@ type HostView struct {
 	Summary *GameSummary
 	// Champion yalnız oylamadan oluşan oyun bitince.
 	Champion *repository.Champion
+	// GrandFinal oyunun ayarı; ScoresClosed puanlar şu an salona kapalı mı; NextFinalView törenin sıradaki adımı.
+	GrandFinal    bool
+	ScoresClosed  bool
+	NextFinalView string
 }
 
 // TiebreakInfo eşitlik havuzunun durumu.
@@ -600,8 +622,11 @@ func (g *Game) HostState(ctx context.Context, sessionID uuid.UUID) (*HostView, e
 	if err != nil {
 		return nil, mapRepoErr(err)
 	}
-	res, err := computeResults(r, s, stage)
+	res, err := hostResults(r, s, stage)
 	if err != nil {
+		return nil, err
+	}
+	if err := fillGrandFinal(r, s, stage, res, v); err != nil {
 		return nil, err
 	}
 	if s.Status == models.StatusStageResults || s.Status == models.StatusFinished {
@@ -809,6 +834,21 @@ func previewOf(r *repository.Repo, pick *models.GameQuestion) (*HostNextQuestion
 		nq.EntryCount = len(entries)
 	}
 	return nq, nil
+}
+
+// correctTeams açılan soruyu bilen gruplardır; değer tahmininde puan alan bilmiş sayılır.
+func correctTeams(answers []models.Answer, opts []models.GameOption, deltas map[uuid.UUID]int) []uuid.UUID {
+	var out []uuid.UUID
+	for _, a := range answers {
+		if a.OptionID == nil {
+			if deltas[a.TeamID] > 0 {
+				out = append(out, a.TeamID)
+			}
+		} else if slices.ContainsFunc(opts, func(o models.GameOption) bool { return o.ID == *a.OptionID && o.IsCorrect }) {
+			out = append(out, a.TeamID)
+		}
+	}
+	return out
 }
 
 // answerCorrect cevabın doğru sayılıp sayılmadığını söyler: şıklı soruda doğru kümesinde mi,

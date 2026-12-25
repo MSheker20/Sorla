@@ -116,6 +116,7 @@ type competitionDTO struct {
 	AnswerMode       string               `json:"answer_mode"`
 	PlayersEnabled   bool                 `json:"players_enabled"`
 	OptionsWithTimer bool                 `json:"options_with_timer"`
+	GrandFinal       bool                 `json:"grand_final"`
 	ThemeID          *uuid.UUID           `json:"theme_id"`
 	CoverAssetID     *uuid.UUID           `json:"cover_asset_id"`
 	StageCount       int                  `json:"stage_count"`
@@ -127,7 +128,7 @@ type competitionDTO struct {
 
 func toCompetitionDTO(q repository.CompetitionRow) competitionDTO {
 	return competitionDTO{ID: q.ID, Title: q.Title, Description: q.Description, ContentLocales: []string(q.ContentLocales),
-		DefaultLocale: q.DefaultLocale, AnswerMode: q.AnswerMode, PlayersEnabled: q.PlayersEnabled, OptionsWithTimer: q.OptionsWithTimer,
+		DefaultLocale: q.DefaultLocale, AnswerMode: q.AnswerMode, PlayersEnabled: q.PlayersEnabled, OptionsWithTimer: q.OptionsWithTimer, GrandFinal: q.GrandFinal,
 		TiebreakQuizID: q.TiebreakQuizID, ThemeID: q.ThemeID, CoverAssetID: q.CoverAssetID, StageCount: q.StageCount,
 		OpenGameID: q.OpenGameID, LastPlayedAt: utcPtr(q.LastPlayedAt),
 		CreatedAt: q.CreatedAt.UTC(), UpdatedAt: q.UpdatedAt.UTC()}

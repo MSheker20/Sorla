@@ -24,6 +24,7 @@ type Tie struct {
 	Rank    int
 	TeamIDs []uuid.UUID
 	Slots   int
+	Final   bool // son etapta birincilik eşitliği: karar ortak birincilik de olabilir
 }
 
 // StageResults etap sıralaması.
@@ -120,7 +121,7 @@ func computeResults(r *repository.Repo, s *models.GameSession, stage *models.Gam
 			Total: totals[st.TeamID], Correct: correct[st.TeamID], Tiebreak: tiebreak[st.TeamID]})
 	}
 	res := Rank(rows, stage.AdvanceCount)
-	return &res, nil
+	return &res, applyWinner(&res, stage, s)
 }
 
 // advancingTeams ilerleyen grupları belirler. Kesme noktasında eşitlik varsa decision

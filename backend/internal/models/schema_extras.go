@@ -65,6 +65,12 @@ func Migrate(db *gorm.DB) error {
 			return fmt.Errorf("migrate quizzes: %w", err)
 		}
 	}
+	// Dolu tabloda varsayılansız NOT NULL sütunu AutoMigrate ekleyemez.
+	for _, table := range []string{"quizzes", "competitions"} {
+		if err := db.Exec(`ALTER TABLE IF EXISTS ` + table + ` ADD COLUMN IF NOT EXISTS grand_final boolean NOT NULL DEFAULT true`).Error; err != nil {
+			return fmt.Errorf("pre-migrate %s: %w", table, err)
+		}
+	}
 	// gen_random_uuid() PostgreSQL 13+ çekirdeğindedir; eklenti gerekmez.
 	if err := db.AutoMigrate(All()...); err != nil {
 		return fmt.Errorf("auto migrate: %w", err)
@@ -164,6 +170,7 @@ func schemaExtras() []string {
 		// score_events.seq: BIGSERIAL, global ekleme sırası.
 		`ALTER TABLE score_events ADD COLUMN IF NOT EXISTS seq BIGSERIAL NOT NULL`,
 		`ALTER TABLE quizzes ALTER COLUMN players_enabled SET DEFAULT true`,
+		`ALTER TABLE quizzes ALTER COLUMN grand_final SET DEFAULT true`,
 		`ALTER TABLE game_sessions ADD COLUMN IF NOT EXISTS rev BIGINT NOT NULL DEFAULT 1`,
 
 		// --- users
@@ -209,6 +216,7 @@ func schemaExtras() []string {
 
 		// --- competitions
 		`ALTER TABLE competitions ALTER COLUMN players_enabled SET DEFAULT true`,
+		`ALTER TABLE competitions ALTER COLUMN grand_final SET DEFAULT true`,
 		fk("competitions", "owner_id", "users", "RESTRICT"),
 		fk("competitions", "theme_id", "themes", "SET NULL"),
 		fk("competitions", "cover_asset_id", "media_assets", "RESTRICT"),
@@ -386,7 +394,15 @@ END $$`,
 			StatusLocked, StatusRevealed, StatusScoreboard, StatusStageResults, StatusFinished, StatusAborted)),
 		check("game_sessions", "audio_track", "audio_track IS NULL OR audio_track BETWEEN 0 AND 6"),
 		check("game_sessions", "zoom", inList("zoom", ZoomNone, ZoomText, ZoomMedia)),
-		check("game_sessions", "final_view", inList("final_view", FinalPodium, FinalHardest, FinalFastest, FinalStreak)),
+		// Büyük final adımları sonradan eklendi (üretimde 0027).
+		`DO $$ BEGIN
+IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_game_sessions_final_view'
+  AND conrelid = 'game_sessions'::regclass AND pg_get_constraintdef(oid) NOT LIKE '%curtain%') THEN
+  ALTER TABLE game_sessions DROP CONSTRAINT chk_game_sessions_final_view;
+END IF;
+END $$`,
+		check("game_sessions", "final_view", inList("final_view", FinalCurtain, FinalRace, FinalThird, FinalSecond, FinalFirst,
+			FinalPodium, FinalHardest, FinalFastest, FinalStreak)),
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintSessionOnePerGame + ` ON game_sessions (game_id) WHERE status NOT IN ('finished','aborted')`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintSessionStageFinished + ` ON game_sessions (stage_id) WHERE status = 'finished'`,
 		`CREATE INDEX IF NOT EXISTS game_sessions_status_idx ON game_sessions (status)`,

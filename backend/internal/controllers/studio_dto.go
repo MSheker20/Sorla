@@ -24,6 +24,7 @@ type quizDTO struct {
 	AnswerMode       string               `json:"answer_mode"`
 	PlayersEnabled   bool                 `json:"players_enabled"`
 	OptionsWithTimer bool                 `json:"options_with_timer"`
+	GrandFinal       bool                 `json:"grand_final"`
 	ThemeID          *uuid.UUID           `json:"theme_id"`
 	CoverAssetID     *uuid.UUID           `json:"cover_asset_id"`
 	QuestionCount    int                  `json:"question_count"`
@@ -38,7 +39,7 @@ type quizDTO struct {
 func toQuizDTO(r services.QuizResult) quizDTO {
 	q := r.Row
 	return quizDTO{ID: q.ID, Title: q.Title, Description: q.Description, ContentLocales: []string(q.ContentLocales),
-		DefaultLocale: q.DefaultLocale, AnswerMode: q.AnswerMode, PlayersEnabled: q.PlayersEnabled, OptionsWithTimer: q.OptionsWithTimer,
+		DefaultLocale: q.DefaultLocale, AnswerMode: q.AnswerMode, PlayersEnabled: q.PlayersEnabled, OptionsWithTimer: q.OptionsWithTimer, GrandFinal: q.GrandFinal,
 		ThemeID: q.ThemeID, CoverAssetID: q.CoverAssetID, QuestionCount: q.QuestionCount,
 		OpenGameID: q.OpenGameID, LastPlayedAt: utcPtr(q.LastPlayedAt),
 		MissingDefaultCount: r.MissingDefaultCount, CreatedAt: q.CreatedAt.UTC(), UpdatedAt: q.UpdatedAt.UTC()}

@@ -252,6 +252,13 @@ func (e *env) request(action string, mods ...func(*ActionRequest)) ActionRequest
 		require.NoError(e.t, err)
 		req.CorrectOptionID = &e.opts[sq.GameQuestionID][1].ID
 	}
+	if action == ActionFinalize { // son etapta birincilik eşitse varsayılan karar ortak birincilik
+		res, err := e.g.Results(e.ctx, e.sid)
+		require.NoError(e.t, err)
+		if res.Tie != nil && res.Tie.Final {
+			req.TieResolution = res.Tie.TeamIDs
+		}
+	}
 	for _, m := range mods {
 		m(&req)
 	}

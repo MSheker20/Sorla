@@ -109,6 +109,7 @@ type backupQuiz struct {
 	AnswerMode       string               `json:"answer_mode"`
 	PlayersEnabled   bool                 `json:"players_enabled"`
 	OptionsWithTimer bool                 `json:"options_with_timer,omitempty"`
+	GrandFinal       *bool                `json:"grand_final,omitempty"` // eski yedekte yok: açık
 	Theme            string               `json:"theme,omitempty"`
 	Cover            string               `json:"cover,omitempty"`
 }
@@ -226,7 +227,7 @@ func (s *Studio) PrepareBackup(ctx context.Context, quizID uuid.UUID) (*Backup, 
 
 	m.Format, m.Version, m.ExportedAt = backupFormat, backupVersion, s.clock.Now().UTC()
 	m.Quiz = backupQuiz{Title: q.Title, Description: q.Description, ContentLocales: []string(q.ContentLocales), DefaultLocale: q.DefaultLocale,
-		AnswerMode: q.AnswerMode, PlayersEnabled: q.PlayersEnabled, OptionsWithTimer: q.OptionsWithTimer, Cover: path(q.CoverAssetID)}
+		AnswerMode: q.AnswerMode, PlayersEnabled: q.PlayersEnabled, OptionsWithTimer: q.OptionsWithTimer, GrandFinal: &q.GrandFinal, Cover: path(q.CoverAssetID)}
 	if q.ThemeID != nil {
 		if m.Quiz.Theme, err = r.ThemeName(*q.ThemeID); err != nil {
 			return nil, err
@@ -544,7 +545,7 @@ func (m *backupManifest) quiz(owner uuid.UUID, now time.Time) (*models.Quiz, err
 	var q *models.Quiz
 	err = anyLocale(&models.Quiz{DefaultLocale: m.Quiz.DefaultLocale}, func(view *models.Quiz) (err error) {
 		q, err = buildQuiz(owner, QuizInput{Title: m.Quiz.Title, Description: m.Quiz.Description, ContentLocales: view.ContentLocales,
-			DefaultLocale: view.DefaultLocale, AnswerMode: m.Quiz.AnswerMode, PlayersEnabled: &m.Quiz.PlayersEnabled, OptionsWithTimer: m.Quiz.OptionsWithTimer}, now)
+			DefaultLocale: view.DefaultLocale, AnswerMode: m.Quiz.AnswerMode, PlayersEnabled: &m.Quiz.PlayersEnabled, OptionsWithTimer: m.Quiz.OptionsWithTimer, GrandFinal: m.Quiz.GrandFinal}, now)
 		return err
 	})
 	if err != nil {

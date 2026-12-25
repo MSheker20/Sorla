@@ -12,7 +12,7 @@ import (
 
 // sessionStateColumns oyun durumu yazımında güncellenen sütunlardır.
 var sessionStateColumns = []string{
-	"status", "version", "rev", "current_sq_id", "current_match_id", "current_slide_id", "content_locale", "players_enabled", "options_with_timer", "video_playing", "audio_playing", "audio_track", "zoom", "final_view", "answers_open_at",
+	"status", "version", "rev", "current_sq_id", "current_match_id", "current_slide_id", "content_locale", "players_enabled", "options_with_timer", "video_playing", "audio_playing", "audio_track", "zoom", "final_view", "scores_closed_at", "answers_open_at",
 	"deadline_at", "paused_remaining_ms", "tie_resolution", "ended_at", "updated_at",
 }
 
@@ -177,6 +177,25 @@ func (r *Repo) ListSQs(sessionID uuid.UUID) ([]models.SessionQuestion, error) {
 	err := r.db.Where("session_id = ?", sessionID).Order("ordinal").Limit(1000).Find(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("list session questions: %w", err)
+	}
+	return out, nil
+}
+
+// ScoredSQ cevabı açılmış (sonradan iptal edilmiş olabilir) puanlı sorudur.
+type ScoredSQ struct {
+	Ordinal int
+	Status  string
+	ShownAt time.Time
+}
+
+// ListScoredSQs oturumda cevabı açılmış puanlı soruları gösterilme sırasıyla döner; oylama ve eşitlik turu girmez.
+func (r *Repo) ListScoredSQs(sessionID uuid.UUID) ([]ScoredSQ, error) {
+	var out []ScoredSQ
+	err := r.db.Raw(`SELECT sq.ordinal, sq.status, sq.shown_at FROM session_questions sq JOIN game_questions q ON q.id = sq.game_question_id
+WHERE sq.session_id = ? AND sq.revealed_at IS NOT NULL AND sq.status IN ('revealed', 'voided') AND sq.tiebreak_team_ids IS NULL AND q.type <> 'versus'
+ORDER BY sq.shown_at, sq.ordinal`, sessionID).Scan(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("list scored questions: %w", err)
 	}
 	return out, nil
 }
@@ -453,6 +472,11 @@ func (r *Repo) LockGame(id uuid.UUID) (*models.Game, error) {
 // SetJoinClosed açık girişte yeni grup katılımını kapatır ya da açar.
 func (r *Repo) SetJoinClosed(id uuid.UUID, closed bool, now time.Time) error {
 	return r.db.Model(&models.Game{}).Where("id = ?", id).Updates(map[string]any{"join_closed": closed, "updated_at": now}).Error
+}
+
+// SetGrandFinal oyunun büyük final ayarını yazar.
+func (r *Repo) SetGrandFinal(id uuid.UUID, on bool, now time.Time) error {
+	return r.db.Model(&models.Game{}).Where("id = ?", id).Updates(map[string]any{"grand_final": on, "updated_at": now}).Error
 }
 
 // FinishGame oyunu bitirir ve PIN'i siler (PC §3.3). Hiç oynanmamış son etaplar oyunun kopyasından

@@ -48,6 +48,8 @@ type sessionDTO struct {
 	Status  string `json:"status"`
 	Version int64  `json:"version"`
 	Rev     int64  `json:"rev"`
+	// NextFinalView yalnız host durumunda: büyük finalin sıradaki adımı.
+	NextFinalView string `json:"next_final_view"`
 }
 
 type optionDTO struct {
@@ -66,6 +68,11 @@ type hostState struct {
 			OptionID string `json:"option_id"`
 		} `json:"answer"`
 	} `json:"teams"`
+	Results *struct {
+		Tie *struct {
+			TeamIDs []string `json:"team_ids"`
+		} `json:"tie"`
+	} `json:"results"`
 }
 
 type playState struct {
@@ -223,24 +230,41 @@ func (r *runner) run() error {
 	return r.final()
 }
 
-// final oyunu bitirir ve özet görünümünü değiştirir: her adımda bütün istemciler durumu yeniden çeker.
+// final oyunu bitirir, büyük final adımlarını ilerletir ve özet görünümünü değiştirir: her adımda
+// bütün istemciler durumu yeniden çeker.
 func (r *runner) final() error {
-	for _, step := range []struct {
-		action string
-		extra  map[string]any
-	}{
-		{"end_stage", nil}, {"finalize", nil},
-		{"set_final_view", map[string]any{"view": "hardest"}}, {"set_final_view", map[string]any{"view": "podium"}},
-	} {
-		t0, _, err := r.action(step.action, step.extra)
+	step := func(action string, extra map[string]any) (*hostState, error) {
+		t0, st, err := r.action(action, extra)
 		if err != nil {
-			return fmt.Errorf("%s: %w", step.action, err)
+			return nil, fmt.Errorf("%s: %w", action, err)
 		}
 		r.measureFanout(t0, r.session.Rev, r.allSSE())
-		if step.action == "set_final_view" || step.action == "finalize" {
+		if action != "end_stage" {
 			t := time.Now()
 			r.stateWave()
 			r.finalWave.add(time.Since(t))
+		}
+		return st, nil
+	}
+	st, err := step("end_stage", nil)
+	if err != nil {
+		return err
+	}
+	var extra map[string]any
+	if st.Results != nil && st.Results.Tie != nil { // ortak birincilik
+		extra = map[string]any{"tie_resolution": map[string]any{"advancing_team_ids": st.Results.Tie.TeamIDs}}
+	}
+	if _, err := step("finalize", extra); err != nil {
+		return err
+	}
+	for r.session.NextFinalView != "" {
+		if _, err := step("set_final_view", map[string]any{"view": r.session.NextFinalView}); err != nil {
+			return err
+		}
+	}
+	for _, view := range []string{"hardest", "podium"} {
+		if _, err := step("set_final_view", map[string]any{"view": view}); err != nil {
+			return err
 		}
 	}
 	return nil

@@ -32,6 +32,7 @@ type PlaySession struct {
 	Ordinal         int16      `json:"ordinal"`
 	TotalQuestions  int64      `json:"total_questions"`
 	TimeLimitMS     *int       `json:"time_limit_ms"`
+	ScoresClosed    bool       `json:"scores_closed,omitempty"`
 }
 
 // PlayStage play'e yalnızca etap adı, sırası ve toplam etap sayısı verilir (PC §8.10).
@@ -166,7 +167,7 @@ func NewPlayState(in PlayInput) *PlayState {
 	st.ServerNow = v.ServerNow
 	st.Session = &PlaySession{Status: v.Status, Version: v.Version, Rev: v.Rev, DeadlineAt: v.DeadlineAt, RemainingMS: v.RemainingMS,
 		HostConnected: in.HostConnected, PlayersDisabled: v.PlayersDisabled, ContentLocale: v.ContentLocale,
-		Ordinal: v.Ordinal, TotalQuestions: v.TotalQuestions, TimeLimitMS: v.TimeLimitMS}
+		Ordinal: v.Ordinal, TotalQuestions: v.TotalQuestions, TimeLimitMS: v.TimeLimitMS, ScoresClosed: v.ScoresClosed}
 	if v.Stage != nil {
 		st.Stage = &PlayStage{Name: fromResolved(v.Stage.Name), Ordinal: v.Stage.Ordinal, StageCount: v.Stage.StageCount}
 	}

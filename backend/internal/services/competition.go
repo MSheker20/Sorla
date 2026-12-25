@@ -19,6 +19,7 @@ type CompetitionInput struct {
 	AnswerMode       *string                   `json:"answer_mode"`
 	PlayersEnabled   *bool                     `json:"players_enabled"`
 	OptionsWithTimer *bool                     `json:"options_with_timer"`
+	GrandFinal       *bool                     `json:"grand_final"`
 	ThemeID          Opt[*uuid.UUID]           `json:"theme_id"`
 	CoverAssetID     Opt[*uuid.UUID]           `json:"cover_asset_id"`
 	TiebreakQuizID   Opt[*uuid.UUID]           `json:"tiebreak_quiz_id"`
@@ -98,6 +99,9 @@ func (in CompetitionInput) apply(r *repository.Repo, c *models.Competition) erro
 	if in.OptionsWithTimer != nil {
 		c.OptionsWithTimer = *in.OptionsWithTimer
 	}
+	if in.GrandFinal != nil {
+		c.GrandFinal = *in.GrandFinal
+	}
 	if in.ThemeID.Set {
 		c.ThemeID = in.ThemeID.Val
 		if c.ThemeID != nil {
@@ -131,7 +135,7 @@ func (s *Studio) CreateCompetition(ctx context.Context, owner uuid.UUID, in Comp
 	var out *repository.CompetitionRow
 	err := s.store.InTx(ctx, func(r *repository.Repo) error {
 		now := s.clock.Now()
-		c := models.Competition{ID: uuid.New(), OwnerID: owner, AnswerMode: models.ModePlayers, PlayersEnabled: true, CreatedAt: now, UpdatedAt: now}
+		c := models.Competition{ID: uuid.New(), OwnerID: owner, AnswerMode: models.ModePlayers, PlayersEnabled: true, GrandFinal: true, CreatedAt: now, UpdatedAt: now}
 		if err := in.apply(r, &c); err != nil {
 			return err
 		}
@@ -158,7 +162,7 @@ func (s *Studio) PatchCompetition(ctx context.Context, id uuid.UUID, in Competit
 			return err
 		}
 		fields := map[string]any{"title": c.Title, "description": c.Description, "content_locales": c.ContentLocales, "default_locale": c.DefaultLocale,
-			"players_enabled": c.PlayersEnabled, "options_with_timer": c.OptionsWithTimer, "answer_mode": c.AnswerMode, "theme_id": c.ThemeID, "cover_asset_id": c.CoverAssetID,
+			"players_enabled": c.PlayersEnabled, "options_with_timer": c.OptionsWithTimer, "grand_final": c.GrandFinal, "answer_mode": c.AnswerMode, "theme_id": c.ThemeID, "cover_asset_id": c.CoverAssetID,
 			"tiebreak_quiz_id": c.TiebreakQuizID, "updated_at": s.clock.Now()}
 		if err := r.UpdateCompetition(id, fields); err != nil {
 			if repository.IsForeignKeyViolation(err) {

@@ -99,8 +99,8 @@ func (g *Game) finalSummary(r *repository.Repo, s *models.GameSession) (*GameSum
 	return sum, nil
 }
 
-// runSetFinalView oyun bitince display'i podyum ile özet bulguları arasında değiştirir; oyunun durumu
-// değişmez. Oyunda olmayan bulgu reddedilir.
+// runSetFinalView oyun bitince display'i büyük final adımlarında ilerletir, sonra podyum ile özet
+// bulguları arasında değiştirir; oyunun durumu değişmez. Sırası gelmeyen adım ve oyunda olmayan bulgu reddedilir.
 func runSetFinalView(t *txn) error {
 	sum, err := gameSummary(t.r, t.s.GameID)
 	if err != nil {
@@ -110,7 +110,23 @@ func runSetFinalView(t *txn) error {
 		return ErrInvalidTransition // ara etap: oyun bitmedi
 	}
 	view := t.req.View
-	if view != models.FinalPodium && !contains(sum.Views(), view) {
+	if inCeremony(t.s.FinalView) { // yalnız ileri: sıradaki adım ya da podyum
+		stage, err := t.r.FindStage(t.s.StageID)
+		if err != nil {
+			return err
+		}
+		res, err := computeResults(t.r, t.s, stage)
+		if err != nil {
+			return err
+		}
+		next, err := nextFinalView(t.r, t.s, res.Ranking)
+		if err != nil {
+			return err
+		}
+		if view != next && view != models.FinalPodium {
+			return ErrValidation
+		}
+	} else if view != models.FinalPodium && !contains(sum.Views(), view) {
 		return ErrValidation
 	}
 	t.s.FinalView = view
@@ -165,6 +181,13 @@ func publicFinding(r *repository.Repo, sum *GameSummary, view, locale, def strin
 
 // fillFinal bitmiş oyunda (son etap) özetin istemciye düşen payını görünüme yazar.
 func (g *Game) fillFinal(r *repository.Repo, s *models.GameSession, v *PublicView, req PublicViewRequest, def string) error {
+	if inCeremony(s.FinalView) && req.Audience == AudienceDisplay {
+		v.FinalView = s.FinalView
+		return nil
+	}
+	if v.ScoresClosed {
+		return nil // birinci açılana dek telefona hiçbir bulgu gitmez
+	}
 	sum, err := g.finalSummary(r, s)
 	if err != nil || sum == nil {
 		return err

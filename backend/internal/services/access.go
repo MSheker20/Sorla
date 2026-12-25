@@ -354,7 +354,7 @@ type TicketResult struct {
 }
 
 // CreateTicket host oturumundan display (5 dk) ya da host_pair (2 dk) bileti üretir. Oyun bitmişse
-// 409 game_finished. Host oturumu başına aynı türden en çok 3 kullanılmamış bilet kalır.
+// 409 game_finished (display bileti bitişten sonra finishedGrace boyunca verilir). Host oturumu başına aynı türden en çok 3 kullanılmamış bilet kalır.
 func (a *Access) CreateTicket(ctx context.Context, p *HostPrincipal, kind, label string) (*TicketResult, error) {
 	ttl := pairTicketTTL
 	switch kind {
@@ -371,14 +371,14 @@ func (a *Access) CreateTicket(ctx context.Context, p *HostPrincipal, kind, label
 		if err != nil {
 			return mapRepoErr(err)
 		}
-		if g.Status != models.GameOpen {
+		now := a.clock.Now()
+		if !ticketUsable(g, kind, now) {
 			return ErrGameFinished
 		}
 		ticket, hash, err := newToken(PrefixTicket)
 		if err != nil {
 			return err
 		}
-		now := a.clock.Now()
 		t := &models.AccessTicket{Kind: kind, GameID: g.ID, TicketHash: hash, CreatedByHostSession: p.SessionID,
 			Label: optional(truncateRunes(label, maxLabelRunes)), ExpiresAt: now.Add(ttl), CreatedAt: now}
 		if err := r.CreateTicket(t, now); err != nil {
@@ -405,9 +405,15 @@ func consumeTicket(r *repository.Repo, ticket, kind string, now time.Time) (*mod
 	return t, err
 }
 
+// ticketUsable biletin oyunda geçerli olduğu zamandır: telefon yalnız açık oyuna eşleşir, projeksiyon
+// biten oyunun sonucunu da açabilir.
+func ticketUsable(g *models.Game, kind string, now time.Time) bool {
+	return g.Status == models.GameOpen || (kind == models.TicketDisplay && g.Status == models.GameFinished && !gameExpired(g, now))
+}
+
 // lockTicketGame biletin oyununu kilitler ve bileti yeniden denetler: kilit beklenirken oyun bitmiş ya da
 // bileti üreten oturum iptal edilmiş olabilir.
-func lockTicketGame(r *repository.Repo, t *models.AccessTicket) error {
+func lockTicketGame(r *repository.Repo, t *models.AccessTicket, now time.Time) error {
 	g, err := r.LockGame(t.GameID)
 	if err != nil {
 		return mapRepoErr(err)
@@ -416,7 +422,7 @@ func lockTicketGame(r *repository.Repo, t *models.AccessTicket) error {
 	if err != nil {
 		return mapRepoErr(err)
 	}
-	if g.Status != models.GameOpen || h.RevokedAt != nil {
+	if !ticketUsable(g, t.Kind, now) || h.RevokedAt != nil {
 		return ErrInvalidTicket
 	}
 	return nil
@@ -433,7 +439,7 @@ func (a *Access) PairHost(ctx context.Context, ticket, label string, cl Client) 
 		if err != nil {
 			return err
 		}
-		if err := lockTicketGame(r, t); err != nil {
+		if err := lockTicketGame(r, t, now); err != nil {
 			return err
 		}
 		parent, err := r.FindHostSession(t.CreatedByHostSession)
@@ -470,7 +476,7 @@ func (a *Access) ClaimDisplay(ctx context.Context, ticket string) (*DisplayClaim
 		if err != nil {
 			return err
 		}
-		if err := lockTicketGame(r, t); err != nil {
+		if err := lockTicketGame(r, t, now); err != nil {
 			return err
 		}
 		active, err := r.ListActiveDisplaySessions(t.GameID)

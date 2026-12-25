@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"slices"
 	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
@@ -20,6 +21,7 @@ type DisplaySession struct {
 	Ordinal        int16      `json:"ordinal"`
 	TotalQuestions int64      `json:"total_questions"`
 	TimeLimitMS    *int       `json:"time_limit_ms"`
+	ScoresClosed   bool       `json:"scores_closed,omitempty"`
 }
 
 // DisplayStage etap bağlamı (PC §8.11): ilerleme kuralı ve eşitlik karar bekliyor mu.
@@ -101,14 +103,15 @@ type DisplayTeam struct {
 	Shape         string     `json:"shape"`
 	Fill          string     `json:"fill"`
 	LogoURL       string     `json:"logo_url,omitempty"`
-	Total         int        `json:"total"`
-	Rank          int        `json:"rank"`
+	Total         *int       `json:"total,omitempty"` // puanlar kapalıyken Rank ile birlikte yok
+	Rank          int        `json:"rank,omitempty"`
 	Connected     *bool      `json:"connected,omitempty"`
 	Answered      *bool      `json:"answered,omitempty"`
 	Offline       bool       `json:"offline,omitempty"`      // telefonundan haber yok: beklenen cevaplara girmez
 	AnswerOrder   int        `json:"answer_order,omitempty"` // kaçıncı cevap verdi (1…); yalnızca revealed
 	OptionID      *uuid.UUID `json:"option_id,omitempty"`
-	Value         *float64   `json:"value,omitempty"` // değer tahmini; yalnızca revealed
+	Value         *float64   `json:"value,omitempty"`   // değer tahmini; yalnızca revealed
+	Correct       bool       `json:"correct,omitempty"` // açılan soruyu bildi; yalnızca revealed
 	QuestionDelta *int       `json:"question_delta,omitempty"`
 }
 
@@ -217,7 +220,7 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 	st.ServerNow = v.ServerNow
 	st.Session = &DisplaySession{Status: v.Status, Version: v.Version, Rev: v.Rev, DeadlineAt: v.DeadlineAt,
 		RemainingMS: v.RemainingMS, HostConnected: in.HostConnected, ContentLocale: v.ContentLocale,
-		Ordinal: v.Ordinal, TotalQuestions: v.TotalQuestions, TimeLimitMS: v.TimeLimitMS}
+		Ordinal: v.Ordinal, TotalQuestions: v.TotalQuestions, TimeLimitMS: v.TimeLimitMS, ScoresClosed: v.ScoresClosed}
 	if sg := v.Stage; sg != nil {
 		st.Stage = &DisplayStage{Name: fromResolved(sg.Name), Ordinal: sg.Ordinal, StageCount: sg.StageCount,
 			AdvanceCount: sg.AdvanceCount, CarryIn: sg.CarryIn, IsLast: sg.IsLast, TiePending: sg.TiePending}
@@ -246,7 +249,10 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 			continue
 		}
 		dt := DisplayTeam{ID: t.ID, Number: t.Number, Name: ResolveText(t.Name, v.ContentLocale, in.Dir.DefaultLocale),
-			Color: t.Color, Shape: t.Shape, Fill: t.Fill, LogoURL: mediaURL(in.Media, t.LogoAssetID), Total: s.Total, Rank: s.Rank, Offline: t.Offline}
+			Color: t.Color, Shape: t.Shape, Fill: t.Fill, LogoURL: mediaURL(in.Media, t.LogoAssetID), Rank: s.Rank, Offline: t.Offline}
+		if s.Rank > 0 {
+			dt.Total = &s.Total
+		}
 		if v.Status == models.StatusLobby {
 			c := t.ConnectedDevices > 0
 			dt.Connected = &c
@@ -257,6 +263,7 @@ func NewDisplayState(in DisplayInput) *DisplayState {
 		}
 		if revealed {
 			dt.AnswerOrder = answered[t.ID]
+			dt.Correct = slices.Contains(v.CorrectTeamIDs, t.ID)
 			if opt, ok := v.TeamChoices[t.ID]; ok {
 				o := opt
 				dt.OptionID = &o
