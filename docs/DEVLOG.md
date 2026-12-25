@@ -6,6 +6,16 @@
 
 ---
 
+## 2026-12-25 — Yönetim paneli 5/5: yayın koruması
+
+**Yapılanlar:** `deploy.sh` oynanan oyun varsa hiçbir şeyi değiştirmeden durur; `--force` ve Deploy işinde `force` kutusu. Sorgu `ops/active-games.sql`'de, CI'da `ops/deploy_test.sh` ve `TestDeployGuardQuery`.
+**Kararlar (kullanıcı):** açık oyunda 30, biten oyunda 10 dakika; duran yayın kırmızı biter, elle başlatılır; veritabanı okunamazsa yayın durmaz.
+**Kararlar (kullanıcı, 4/5 için):** başarılı gece yedeği, hem doğrulanan hem sunucu dışına kopyalanan yedektir. Yönetim sayfasında yalnız Canlı oyunlar 15 saniyede bir yenilenir; Durum sayfa açılınca okunur.
+**Neden `incoming/`:** iş, compose dosyasını ve betikleri `deploy.sh`'tan önce kurulu olanların üstüne yazıyordu; duran yayın yeni dosyaları eski imajla bırakırdı.
+**Neden sorgu ayrı dosyada:** sütun adı değişirse koruma sessizce "ulaşılamadı"ya düşerdi; test bunu yakalar.
+**Geri alma güvenli mi:** evet, migration yok. Oyun sürerken geri almak için `--force` gerekir.
+**Açık konular:** `deploy.sh` ve iş akışı yalnız gerçek dağıtımda uçtan uca denenir. 12 saat sonra kendiliğinden kapanan oyun da 10 dakika "yeni biten" sayılır.
+
 ## 2026-12-25 — Yönetim paneli 4/5: canlı oyunlar ve durum
 
 **Yapılanlar:** `GET /admin/games`, `GET /admin/status` ve panelde iki bölüm. `backup.sh daily` sonucunu `status/` altına yazar, api klasörü salt okunur bağlar (`STATUS_DIR`), `deploy.sh` klasörü önceden açar. CI'da `ops/backup_test.sh`.

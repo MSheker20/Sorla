@@ -54,6 +54,8 @@ jobs:
         run: go test ./...
       - name: backup.sh status files
         run: ops/backup_test.sh
+      - name: deploy.sh game guard
+        run: ops/deploy_test.sh
 
   frontend:
     runs-on: ubuntu-latest
