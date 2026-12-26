@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-26 — Keşfet şartnamesi
+
+**Yapılanlar:** `docs/EXPLORE.md` (kararlar, veri modeli, API, sızıntı kuralları, 7 adım); şartname §3.2c, §8.3b, S54–S62; ROADMAP Faz 5.6. ACCOUNTS A2, A4 ve "Kapsam dışı", S42 ve S50 "değişti" diye işaretlendi. Kod yok.
+**Kararlar (kullanıcı):** quizler Özel ya da Herkese açık, onaysız ve hep güncel; kopya bağımsız; görev ve paket ayrı; kaldırma kilitler, silme yalnız site sahibinde.
+**Neden görünürlük istek anında hesaplanıyor:** süreli kısıtlama bitince paylaşımlar geri gelmeli. Quiz satırlarını değiştirmek zamanlayıcı isterdi ve hangi quizin önceden açık olduğunu ayrıca tutmayı gerektirirdi.
+**Neden `games.demo_owner_id`:** oyunun sahibi bugün quizden okunuyor; Keşfet demosu quiz sahibinin oyunu sayılırdı.
+**Açık konular:** EXPLORE.md'deki 18 açık soru.
+
 ## 2026-12-25 — Demo kendi quiz ve yarışmalarla
 
 **Yapılanlar:** demo sayfasında kaynak seçimi, quiz ve yarışma kartında ve "Oyna" penceresinde "Demo olarak dene"; sahte gruplar sayı tahmini, karşılaştırma, eşitlik turu ve etapları oynuyor. `games.is_demo`, migration `0029`; şartname §3.3, §8.4, S53.
