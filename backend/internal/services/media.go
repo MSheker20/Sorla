@@ -56,7 +56,7 @@ type MediaOptions struct {
 	// Processor nil ise DecodeSlots (boşsa DefaultMediaDecodeSlots) eşzamanlı çözmeli işlemci kullanılır.
 	Processor   *mediaproc.Processor
 	DecodeSlots int
-	// QuotaBytes hesap başına toplam medya sınırıdır; 0 sınırsız (seed).
+	// QuotaBytes standard paketin toplam medya sınırıdır (MEDIA_QUOTA_MB); 0 ise hiçbir hesapta kota uygulanmaz (seed).
 	QuotaBytes int64
 	Clock      Clock
 }
@@ -176,14 +176,19 @@ func (m *Media) createWithinQuota(ctx context.Context, asset *models.MediaAsset)
 		return m.store.Repo(ctx).CreateMedia(asset)
 	}
 	return m.store.InTx(ctx, func(r *repository.Repo) error {
-		if _, err := r.LockUserByID(*asset.OwnerID); err != nil {
+		u, err := r.LockUserByID(*asset.OwnerID)
+		if err != nil {
+			return err
+		}
+		caps, err := loadCapabilities(r, u, m.clock.Now(), m.quota)
+		if err != nil {
 			return err
 		}
 		used, err := r.MediaBytes(*asset.OwnerID)
 		if err != nil {
 			return err
 		}
-		if used+int64(asset.SizeBytes) > m.quota {
+		if used+int64(asset.SizeBytes) > caps.MediaQuota {
 			return ErrStorageQuota
 		}
 		return r.CreateMedia(asset)

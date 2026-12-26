@@ -561,7 +561,7 @@ func (s *Studio) AddGameTeam(ctx context.Context, gameID, competitionTeamID uuid
 		if err != nil {
 			return err
 		}
-		if n >= maxTeamsPerGame {
+		if n >= int64(min(maxTeamsPerGame, int(g.MaxTeams))) {
 			return ErrTeamLimit
 		}
 		sess, err := addableSession(r, g.ID)

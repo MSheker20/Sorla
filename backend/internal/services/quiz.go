@@ -828,6 +828,21 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 			return nil, nil, err
 		}
 	}
+	now := s.clock.Now()
+	var owner uuid.UUID
+	if competition != nil {
+		owner = competition.OwnerID
+	} else {
+		owner = quiz.OwnerID
+	}
+	account, err := r.FindUserByID(owner)
+	if err != nil {
+		return nil, nil, fmt.Errorf("find owner: %w", err)
+	}
+	caps, err := loadCapabilities(r, account, now, 0) // medya kotası burada kullanılmaz
+	if err != nil {
+		return nil, nil, err
+	}
 	var plan *gamePlan
 	var teams []models.CompetitionTeam
 	if competition != nil {
@@ -839,9 +854,9 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 			return nil, nil, ErrCompetitionNotReady
 		}
 		if in.demo { // fazla grup demoyu engellemez
-			plan.teams = plan.teams[:min(len(plan.teams), maxTeamsPerStage)]
+			plan.teams = plan.teams[:min(len(plan.teams), maxTeamsPerStage, caps.TeamsPerGame)]
 		}
-		teams, err = pickTeams(plan.teams, in)
+		teams, err = pickTeams(plan.teams, in, caps.TeamsPerGame)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -851,9 +866,18 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 			return nil, nil, err
 		}
 	}
-	now := s.clock.Now()
+	// Hesap kilidi quiz kilitlerinden sonra alınır; ters sıra, aynı quiz'i açan istekle kilitlenmeye yol açar.
+	if !in.demo && caps.OpenGames != nil {
+		n, err := r.LockOpenGames(owner)
+		if err != nil {
+			return nil, nil, err
+		}
+		if n >= *caps.OpenGames {
+			return nil, nil, ErrOpenGameLimit
+		}
+	}
 	g := &plan.game
-	g.IsDemo = in.demo
+	g.IsDemo, g.MaxTeams = in.demo, int16(caps.TeamsPerGame)
 	g.ID, g.Status, g.StartedAt, g.CreatedAt, g.UpdatedAt = uuid.New(), models.GameOpen, now, now, now
 	stages := plan.stages
 	if pin != "" {
@@ -970,8 +994,9 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 }
 
 // pickTeams hazır modda oyuna kopyalanacak hazır grupları seçer: team_ids yoksa hepsi (konum
-// sırasıyla), varsa verilen sırayla. En az 2, ilk etapta en çok 20 grup.
-func pickTeams(all []models.CompetitionTeam, in OpenGameInput) ([]models.CompetitionTeam, error) {
+// sırasıyla), varsa verilen sırayla. En az 2, ilk etapta en çok maxTeamsPerStage grup;
+// limit hesabın yetkisidir ve bunu yalnız daraltır.
+func pickTeams(all []models.CompetitionTeam, in OpenGameInput, limit int) ([]models.CompetitionTeam, error) {
 	picked := all
 	if in.TeamIDs != nil {
 		if hasDuplicate(in.TeamIDs) {
@@ -995,6 +1020,9 @@ func pickTeams(all []models.CompetitionTeam, in OpenGameInput) ([]models.Competi
 	}
 	if len(picked) > maxTeamsPerStage {
 		return nil, ErrStageTeamLimit
+	}
+	if len(picked) > limit {
+		return nil, ErrPlanTeamLimit
 	}
 	return picked, nil
 }

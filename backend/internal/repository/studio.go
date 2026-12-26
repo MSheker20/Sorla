@@ -196,6 +196,20 @@ func (r *Repo) FindOpenGameOfQuiz(quizID uuid.UUID) (*models.Game, error) {
 	return &g, nil
 }
 
+// LockOpenGames hesabın açık oyun sayısını döner (canlı demo sayılmaz) ve transaction bitene dek aynı hesabın
+// eşzamanlı sayımlarını bekletir. NO KEY UPDATE: hesaba bağlı kayıt ekleyen işlemleri durdurmaz.
+func (r *Repo) LockOpenGames(owner uuid.UUID) (int, error) {
+	if err := r.db.Exec(`SELECT 1 FROM users WHERE id = ? FOR NO KEY UPDATE`, owner).Error; err != nil {
+		return 0, fmt.Errorf("lock account: %w", err)
+	}
+	var n int
+	if err := r.db.Raw(`SELECT count(*) FROM games g LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id = g.competition_id
+WHERE g.status = ? AND NOT g.is_demo AND COALESCE(q.owner_id, c.owner_id) = ?`, models.GameOpen, owner).Scan(&n).Error; err != nil {
+		return 0, fmt.Errorf("count open games: %w", err)
+	}
+	return n, nil
+}
+
 // CreateGame oyunu yazar (açık oyun/PIN çakışması IsUniqueViolation ile ayırt edilir).
 func (r *Repo) CreateGame(g *models.Game) error { return r.db.Create(g).Error }
 

@@ -151,5 +151,7 @@
   "invalid_email": "Enter a valid email address.",
   "invalid_name": "The name must be 1–80 characters.",
   "account_frozen": "This account is frozen. Reopen it before creating a link.",
-  "own_account": "You cannot freeze your own account."
+  "own_account": "You cannot freeze your own account.",
+  "open_game_limit": "Your account has reached its open game limit. End an open game to start a new one.",
+  "plan_team_limit": "This is more teams than your account allows in one game. Select fewer teams and try again."
 }

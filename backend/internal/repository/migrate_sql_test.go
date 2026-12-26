@@ -25,7 +25,7 @@ func TestMigrateSQLMatchesAutoMigrate(t *testing.T) {
 
 	var n int64
 	require.NoError(t, sqlDB.Raw(`SELECT count(*) FROM schema_migrations`).Scan(&n).Error)
-	require.EqualValues(t, 30, n)
+	require.EqualValues(t, 31, n)
 }
 
 // schemaShape şemanın sütun, indeks, kısıt, fonksiyon ve tetikleyici tanımlarını şema adından bağımsız döker.
@@ -180,6 +180,10 @@ func TestAccountCapabilitiesMigration(t *testing.T) {
 	var got []string
 	require.NoError(t, db.Raw(`SELECT duty || ' ' || plan || ' ' || is_platform_owner FROM users ORDER BY email`).Scan(&got).Error)
 	require.Equal(t, []string{"member standard true", "member standard false", "member standard false"}, got)
+
+	var caps []int
+	require.NoError(t, db.Raw(`SELECT max_teams FROM games`).Scan(&caps).Error)
+	require.Equal(t, []int{100, 100}, caps, "süren oyunun sınırı değişmez")
 
 	put := func(capability string, value any, expires string) error {
 		return db.Exec(`INSERT INTO account_overrides (user_id, capability, value, expires_at, created_by)

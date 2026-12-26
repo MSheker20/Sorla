@@ -325,6 +325,8 @@ var statusByCode = map[string]int{
 	"invalid_pin":                http.StatusNotFound,
 	"team_name_taken":            http.StatusConflict,
 	"game_full":                  http.StatusConflict,
+	"open_game_limit":            http.StatusConflict,
+	"plan_team_limit":            http.StatusConflict,
 	"game_not_joinable":          http.StatusConflict,
 	"join_closed":                http.StatusConflict,
 	"rejoin_unavailable":         http.StatusConflict,

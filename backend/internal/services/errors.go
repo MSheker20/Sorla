@@ -104,9 +104,12 @@ var (
 	ErrNoOpenSession = newErr("no_open_session")
 
 	// Quiz/oyun ve giriş hataları (PC §3.3, §8.3, §8.8, §8.10).
-	ErrQuizInCompetition   = newErr("quiz_in_competition")
-	ErrGameOpen            = newErr("game_open")
-	ErrGameFinished        = newErr("game_finished")
+	ErrQuizInCompetition = newErr("quiz_in_competition")
+	ErrGameOpen          = newErr("game_open")
+	ErrGameFinished      = newErr("game_finished")
+	// ErrOpenGameLimit ve ErrPlanTeamLimit hesabın yetkisinden gelen sınırlardır (capabilities.go).
+	ErrOpenGameLimit       = newErr("open_game_limit")
+	ErrPlanTeamLimit       = newErr("plan_team_limit")
 	ErrCompetitionNotReady = newErr("competition_not_ready")
 	ErrQuizNotReady        = newErr("quiz_not_ready")
 	ErrStagesNotAllowed    = newErr("stages_not_allowed")

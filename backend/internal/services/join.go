@@ -134,7 +134,7 @@ var joinableStatuses = []string{models.StatusLobby, models.StatusQuestionShown, 
 // JoinOpen PIN ve grup adıyla açık giriş oyununa yeni grup olarak katılır (PC §3.6, §8.10). Grup
 // etabın sonuna 0 puanla eklenir ve sıradaki boş kimliği alır. Sıra: PIN (404 invalid_pin) →
 // katılım açık mı (409 join_closed) → ad kuralı
-// (400 validation_failed) → oturum durumu (409 game_not_joinable) → grup sınırı (maxOpenTeams; 409 game_full) →
+// (400 validation_failed) → oturum durumu (409 game_not_joinable) → grup sınırı (games.max_teams; 409 game_full) →
 // ad benzersizliği (409 team_name_taken; eşzamanlı aynı adı kısmi benzersiz indeks çözer).
 func (a *Access) JoinOpen(ctx context.Context, pin, teamName, label string) (*JoinResult, error) {
 	p, ok := NormalizePIN(pin)
@@ -185,7 +185,7 @@ func (a *Access) JoinOpen(ctx context.Context, pin, teamName, label string) (*Jo
 				present = append(present, m.Team)
 			}
 		}
-		if len(present) >= maxOpenTeams || len(members) >= maxOpenStageRows {
+		if len(present) >= int(g.MaxTeams) || len(members) >= maxOpenStageRows {
 			return ErrGameFull
 		}
 		color, shape, fill := suggestIdentity(present)
