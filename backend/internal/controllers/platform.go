@@ -41,6 +41,8 @@ func registerPlatform(api, g *gin.RouterGroup, reg *registrar, d Deps, lim, pw g
 	reg.add(o, http.MethodPatch, "/accounts/:id", AuthOwner, p.updateAccount)
 	reg.add(o, http.MethodPut, "/accounts/:id/overrides/:capability", AuthOwner, p.setOverride)
 	reg.add(o, http.MethodDelete, "/accounts/:id/overrides/:capability", AuthOwner, p.removeOverride)
+	reg.add(o, http.MethodGet, "/settings", AuthOwner, p.settings)
+	reg.add(o, http.MethodPut, "/settings", AuthOwner, p.updateSettings)
 	reg.add(o, http.MethodGet, "/events", AuthOwner, p.events)
 	reg.add(o, http.MethodGet, "/games", AuthOwner, p.liveGames)
 	reg.add(o, http.MethodGet, "/status", AuthOwner, p.status)
@@ -274,6 +276,30 @@ func (p *platformController) removeOverride(c *gin.Context) {
 		return
 	}
 	if err := p.d.Accounts.RemoveOverride(c.Request.Context(), middleware.AdminFrom(c).UserID, id, c.Param("capability"), kind == "temporary"); err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{})
+}
+
+// settings site ayarlarıdır; media_quota_mb istisnası olmayan her hesabın alanıdır.
+func (p *platformController) settings(c *gin.Context) {
+	mb, err := p.d.Accounts.DefaultMediaQuotaMB(c.Request.Context())
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{"media_quota_mb": mb})
+}
+
+func (p *platformController) updateSettings(c *gin.Context) {
+	var body struct {
+		MediaQuotaMB *int `json:"media_quota_mb"`
+	}
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	if err := p.d.Accounts.SetDefaultMediaQuotaMB(c.Request.Context(), middleware.AdminFrom(c).UserID, body.MediaQuotaMB); err != nil {
 		Fail(c, err)
 		return
 	}

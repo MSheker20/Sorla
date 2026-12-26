@@ -58,7 +58,7 @@ func (x *Explore) CanExplore(ctx context.Context, account uuid.UUID) error {
 	if err != nil {
 		return mapRepoErr(err)
 	}
-	c, err := loadCapabilities(r, u, x.now(), x.accounts.quota)
+	c, err := loadCapabilities(r, u, x.now(), 0) // medya kotası burada kullanılmaz
 	if err != nil {
 		return err
 	}
@@ -125,7 +125,7 @@ func (x *Explore) checkShare(r *repository.Repo, q *models.Quiz) error {
 	if err != nil {
 		return mapRepoErr(err)
 	}
-	c, err := loadCapabilities(r, u, x.now(), x.accounts.quota)
+	c, err := loadCapabilities(r, u, x.now(), 0) // medya kotası burada kullanılmaz
 	if err != nil {
 		return err
 	}

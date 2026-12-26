@@ -198,7 +198,7 @@ func TestTeamLimitFrozenAtOpen(t *testing.T) {
 	}
 }
 
-// Kota paketten ve istisnadan gelir; aşan hesapta dosya silinmez, yalnız yeni yükleme (yedekten de) reddedilir.
+// Kota site varsayılanından ve istisnadan gelir, paketten gelmez; aşan hesapta dosya silinmez, yalnız yeni yükleme (yedekten de) reddedilir.
 func TestMediaQuotaFollowsCapabilities(t *testing.T) {
 	e := newLimitEnv(t, models.PlanStandard)
 	st, err := mediaproc.NewStorage(t.TempDir())
@@ -221,14 +221,25 @@ func TestMediaQuotaFollowsCapabilities(t *testing.T) {
 	}
 	require.NoError(t, restore())
 
-	// Hesap 200 MiB kullanıyor: standard'da sığar, limited'da (100 MiB) sığmaz.
+	// Hesap 200 MiB kullanıyor: 500 MiB'a sığar, varsayılan 100 MiB'a inince sığmaz.
 	require.NoError(t, testStore.DB().Model(&models.MediaAsset{}).Where("owner_id = ?", e.owner).
 		Updates(map[string]any{"size_bytes": 200 << 20, "sha256": strings.Repeat("0", 64)}).Error) // özet değişir: yedek var olan dosyayı yeniden kullanamaz
 	count := func() (n int64) {
 		require.NoError(t, testStore.DB().Model(&models.MediaAsset{}).Where("owner_id = ?", e.owner).Count(&n).Error)
 		return n
 	}
-	e.plan(models.PlanLimited)
+	for _, plan := range models.Plans {
+		e.plan(plan)
+		_, err = up()
+		require.NoError(t, err, "paket alanı değiştirmez: %s", plan)
+	}
+	require.NoError(t, testStore.DB().Model(&models.MediaAsset{}).Where("owner_id = ?", e.owner).Update("sha256", strings.Repeat("0", 64)).Error)
+	setDefault := func(mb int) {
+		t.Helper()
+		require.NoError(t, e.accounts.SetDefaultMediaQuotaMB(e.ctx, testOwner, &mb))
+	}
+	t.Cleanup(func() { require.NoError(t, testStore.DB().Exec(`DELETE FROM site_settings`).Error) })
+	setDefault(100)
 	before := count()
 	_, err = up()
 	require.ErrorIs(t, err, ErrStorageQuota)
@@ -239,7 +250,16 @@ func TestMediaQuotaFollowsCapabilities(t *testing.T) {
 	require.NoError(t, err)
 	e.clock.Advance(7 * 24 * time.Hour)
 	_, err = up()
-	require.ErrorIs(t, err, ErrStorageQuota, "istisna dolunca paket kotasına döner")
+	require.ErrorIs(t, err, ErrStorageQuota, "istisna dolunca site varsayılanına döner")
+	setDefault(400)
+	_, err = up()
+	require.NoError(t, err, "yeni varsayılan aynı servis örneğinde hemen geçerli")
+	setDefault(0)
+	_, err = up()
+	require.ErrorIs(t, err, ErrStorageQuota, "0 sınırsız değildir")
+	seed := NewMedia(MediaOptions{Store: testStore, Storage: st, Clock: e.clock})
+	_, err = seed.Upload(e.ctx, UploadInput{OwnerID: e.owner, Data: pngBytes(t, 64, 64)})
+	require.NoError(t, err, "seed'de kota yoktur")
 }
 
 // Eşzamanlı okumalar dolan istisnayı bir kez bildirir; okunmadan yerine yazılan dolmuş istisna da bildirilir.

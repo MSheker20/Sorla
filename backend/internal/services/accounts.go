@@ -80,7 +80,7 @@ func NewAccounts(store *repository.Store, clock Clock) *Accounts {
 	return &Accounts{store: store, clock: clock, revoker: nopRevoker{}, quota: defaultMediaQuota}
 }
 
-// WithMediaQuota standard paketin medya kotasını (MEDIA_QUOTA_MB, bayt) ayarlar ve a'yı döner.
+// WithMediaQuota site varsayılanı ayarlanmamışken geçerli medya kotasını (MEDIA_QUOTA_MB, bayt) ayarlar ve a'yı döner.
 func (a *Accounts) WithMediaQuota(bytes int64) *Accounts {
 	a.quota = bytes
 	return a
@@ -328,6 +328,10 @@ func (a *Accounts) List(ctx context.Context) ([]Account, error) {
 	if err != nil {
 		return nil, err
 	}
+	quota, err := defaultQuota(r, a.quota)
+	if err != nil {
+		return nil, err
+	}
 	now := a.clock.Now()
 	byUser := map[uuid.UUID][]models.AccountOverride{}
 	for _, o := range activeOverrides(overrides, now) {
@@ -336,7 +340,7 @@ func (a *Accounts) List(ctx context.Context) ([]Account, error) {
 	out := make([]Account, 0, len(rows))
 	for _, row := range rows {
 		own := byUser[row.ID]
-		out = append(out, Account{AccountRow: row, Overrides: own, Capabilities: effectiveCapabilities(row.Plan, own, now, a.quota)})
+		out = append(out, Account{AccountRow: row, Overrides: own, Capabilities: effectiveCapabilities(row.Plan, own, now, quota)})
 	}
 	return out, nil
 }
@@ -359,9 +363,13 @@ func (a *Accounts) Own(ctx context.Context, u *models.User) (*OwnAccount, error)
 	if err != nil {
 		return nil, err
 	}
+	quota, err := defaultQuota(r, a.quota)
+	if err != nil {
+		return nil, err
+	}
 	now := a.clock.Now()
 	overrides = activeOverrides(overrides, now)
-	return &OwnAccount{Capabilities: effectiveCapabilities(u.Plan, overrides, now, a.quota), Overrides: overrides, MediaBytes: used}, nil
+	return &OwnAccount{Capabilities: effectiveCapabilities(u.Plan, overrides, now, quota), Overrides: overrides, MediaBytes: used}, nil
 }
 
 // AccountPatch değişecek hesap alanlarıdır; nil olan aynı kalır. Site sahibi işareti bilerek yoktur (SetOwner).
@@ -516,6 +524,40 @@ func (a *Accounts) RemoveOverride(ctx context.Context, admin, id uuid.UUID, capa
 			return err
 		}
 		return a.overrideChanged(r, PanelActor(admin), models.PlatformOverrideRemoved, id, capability, old, nil)
+	})
+}
+
+// DefaultMediaQuotaMB sitenin depolama varsayılanıdır (MiB).
+func (a *Accounts) DefaultMediaQuotaMB(ctx context.Context) (int, error) {
+	quota, err := defaultQuota(a.store.Repo(ctx), a.quota)
+	return int(quota >> 20), err
+}
+
+// quotaChange depolama varsayılanı değişikliğinin ayrıntısıdır (MiB).
+type quotaChange struct {
+	From int `json:"from"`
+	To   int `json:"to"`
+}
+
+// SetDefaultMediaQuotaMB depolama varsayılanını değiştirir; aralığı istisnanınkidir. Dosya silmez, hesaplara bildirim yazmaz.
+// Site sahibinin satırı kilitlenir: eşzamanlı değişikliklerde kayıttaki eski değer doğru kalır.
+func (a *Accounts) SetDefaultMediaQuotaMB(ctx context.Context, owner uuid.UUID, mb *int) error {
+	if mb == nil || !validOverride(models.CapMediaQuotaMB, mb) {
+		return ErrValidation
+	}
+	return a.change(ctx, owner, func(r *repository.Repo, _ *models.User) error {
+		old, err := defaultQuota(r, a.quota)
+		if err != nil {
+			return err
+		}
+		if err := r.PutDefaultMediaQuotaMB(*mb, a.clock.Now().UTC()); err != nil {
+			return err
+		}
+		from := int(old >> 20)
+		if from == *mb {
+			return nil
+		}
+		return a.recordDetail(r, PanelActor(owner), models.PlatformDefaultQuotaChanged, owner, quotaChange{from, *mb})
 	})
 }
 

@@ -225,6 +225,26 @@ func (r *Repo) PutAccountOverride(o *models.AccountOverride) (*models.AccountOve
 	return old, nil
 }
 
+// DefaultMediaQuotaMB sitenin depolama varsayılanıdır; hiç ayarlanmamışsa nil.
+func (r *Repo) DefaultMediaQuotaMB() (*int, error) {
+	var out []int
+	if err := r.db.Model(&models.SiteSettings{}).Pluck("media_quota_mb", &out).Error; err != nil {
+		return nil, fmt.Errorf("default media quota: %w", err)
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	return &out[0], nil
+}
+
+// PutDefaultMediaQuotaMB sitenin depolama varsayılanını yazar.
+func (r *Repo) PutDefaultMediaQuotaMB(mb int, now time.Time) error {
+	if err := r.db.Clauses(clause.OnConflict{UpdateAll: true}).Create(&models.SiteSettings{ID: 1, MediaQuotaMB: mb, UpdatedAt: now}).Error; err != nil {
+		return fmt.Errorf("put default media quota: %w", err)
+	}
+	return nil
+}
+
 // AddPlatformEvent hesap işlemini değişmez kayda ekler (PC §3.2a).
 func (r *Repo) AddPlatformEvent(e *models.PlatformEvent) error {
 	return r.db.Create(e).Error

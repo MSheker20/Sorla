@@ -148,6 +148,8 @@ const (
 	PlatformPlanChanged     = "plan_changed"
 	PlatformOverrideSet     = "override_set"
 	PlatformOverrideRemoved = "override_removed"
+	// PlatformDefaultQuotaChanged site ayarıdır; hesap alanında işlemi yapan site sahibi durur.
+	PlatformDefaultQuotaChanged = "default_quota_changed"
 
 	// Keşfet işlemleri; hesap quizin sahibidir.
 	PlatformQuizRemoved      = "quiz_removed"
@@ -178,7 +180,7 @@ const (
 	PlanInstitution = "institution"
 )
 
-// Paketin belirlediği, istisnayla değişebilen yetkiler.
+// İstisnayla değişebilen yetkiler. Depolamanın varsayılanı site ayarından, öbürlerininki paketten gelir.
 const (
 	CapExplore      = "explore"
 	CapShare        = "share"
@@ -270,6 +272,13 @@ type PlatformEvent struct {
 	AccountID uuid.UUID  `gorm:"type:uuid;not null"`
 	Detail    JSON       `gorm:"type:jsonb"` // eski ve yeni değer; değeri olmayan işlemde boştur
 	CreatedAt time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+}
+
+// SiteSettings site sahibinin yönetimden değiştirdiği ayarlardır: tek satır (ID 1), hiç ayarlanmamışsa satır yoktur.
+type SiteSettings struct {
+	ID           int16     `gorm:"type:smallint;primaryKey;autoIncrement:false"`
+	MediaQuotaMB int       `gorm:"column:media_quota_mb;type:integer;not null"`
+	UpdatedAt    time.Time `gorm:"type:timestamptz;not null"`
 }
 
 // Quiz içeriktir; durumu yoktur (PC §3.3).
@@ -906,5 +915,6 @@ func All() []any {
 		&AccessTicket{}, &DisplaySession{}, &SessionTransition{}, &QuizSlide{}, &GameSlide{}, &SessionSlide{},
 		&QuestionEntry{}, &GameEntry{}, &VersusMatch{}, &VersusVote{},
 		&PlatformEvent{}, &AccountLink{}, &AccountOverride{}, &AccountNotification{}, &QuizCopy{}, &QuizReport{},
+		&SiteSettings{},
 	}
 }

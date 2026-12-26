@@ -274,7 +274,7 @@ func newMedia(store *repository.Store, cfg config.Config) *services.Media {
 		QuotaBytes: mediaQuota(cfg)})
 }
 
-// mediaQuota standard paketin medya kotasıdır (bayt).
+// mediaQuota site varsayılanı ayarlanmamışken geçerli medya kotasıdır (bayt).
 func mediaQuota(cfg config.Config) int64 { return int64(cfg.MediaQuotaMB) << 20 }
 
 // schemaGate /health/ready'yi şema kurulana dek 503 tutar: migration başarısızsa dağıtım

@@ -9,7 +9,7 @@ import (
 )
 
 // Bu dosya hesabın yapabileceklerini hesaplar: paket, üstüne kalıcı istisna, onun üstüne süresi dolmamış süreli
-// istisna. Paket sayıları yalnız buradadır.
+// istisna. Paket sayıları yalnız buradadır. Depolama paketten bağımsızdır: varsayılanı site ayarıdır (defaultQuota).
 
 const (
 	defaultMediaQuota      = 500 << 20 // MEDIA_QUOTA_MB varsayılanı
@@ -25,17 +25,12 @@ type Capabilities struct {
 	TeamsPerGame   int
 }
 
-// planCapabilities paketin yetkileridir; standardQuota MEDIA_QUOTA_MB ayarıdır.
-func planCapabilities(plan string, standardQuota int64) Capabilities {
-	c := Capabilities{Explore: true, Share: true, MediaQuota: standardQuota, TeamsPerGame: maxOpenTeams}
-	switch plan {
-	case models.PlanLimited:
+// planCapabilities paketin yetkileridir; mediaQuota her pakette aynı kalır.
+func planCapabilities(plan string, mediaQuota int64) Capabilities {
+	c := Capabilities{Explore: true, Share: true, MediaQuota: mediaQuota, TeamsPerGame: maxOpenTeams}
+	if plan == models.PlanLimited {
 		one := 1
-		c.Share, c.MediaQuota, c.OpenGames, c.TeamsPerGame = false, 100<<20, &one, 20
-	case models.PlanTrusted:
-		c.MediaQuota = max(1024<<20, standardQuota)
-	case models.PlanInstitution:
-		c.MediaQuota = max(3072<<20, standardQuota)
+		c.Share, c.OpenGames, c.TeamsPerGame = false, &one, 20
 	}
 	return c
 }
@@ -65,9 +60,10 @@ func activeOverrides(all []models.AccountOverride, now time.Time) []models.Accou
 	return slices.DeleteFunc(all, func(o models.AccountOverride) bool { return !overrideActive(o, now) })
 }
 
-// effectiveCapabilities etkin yetkilerin tek hesabıdır: süreli istisna > kalıcı istisna > paket.
-func effectiveCapabilities(plan string, overrides []models.AccountOverride, now time.Time, standardQuota int64) Capabilities {
-	c := planCapabilities(plan, standardQuota)
+// effectiveCapabilities etkin yetkilerin tek hesabıdır: süreli istisna > kalıcı istisna > paket
+// (depolamada mediaQuota).
+func effectiveCapabilities(plan string, overrides []models.AccountOverride, now time.Time, mediaQuota int64) Capabilities {
+	c := planCapabilities(plan, mediaQuota)
 	for _, temporary := range []bool{false, true} { // sonra yazılan kazanır
 		for _, o := range overrides {
 			if (o.ExpiresAt != nil) != temporary || !overrideActive(o, now) || !validOverride(o.Capability, o.Value) {
@@ -90,10 +86,20 @@ func effectiveCapabilities(plan string, overrides []models.AccountOverride, now 
 	return c
 }
 
-func loadCapabilities(r *repository.Repo, u *models.User, now time.Time, standardQuota int64) (Capabilities, error) {
+func loadCapabilities(r *repository.Repo, u *models.User, now time.Time, mediaQuota int64) (Capabilities, error) {
 	overrides, err := r.ListAccountOverrides(u.ID)
 	if err != nil {
 		return Capabilities{}, err
 	}
-	return effectiveCapabilities(u.Plan, overrides, now, standardQuota), nil
+	return effectiveCapabilities(u.Plan, overrides, now, mediaQuota), nil
+}
+
+// defaultQuota sitenin depolama varsayılanıdır (bayt); hiç ayarlanmamışsa fallback (MEDIA_QUOTA_MB). Her çağrıda
+// okunur: değişiklik yeniden başlatmadan geçerlidir.
+func defaultQuota(r *repository.Repo, fallback int64) (int64, error) {
+	mb, err := r.DefaultMediaQuotaMB()
+	if err != nil || mb == nil {
+		return fallback, err
+	}
+	return int64(*mb) << 20, nil
 }
