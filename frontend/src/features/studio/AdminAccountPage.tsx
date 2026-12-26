@@ -6,7 +6,7 @@ import { useParams } from 'react-router'
 import type { AccountOverride, AccountPatch, AccountPlan, AdminAccount, Capability } from '@/api/types'
 
 import { AccountActionDialog, type AccountAction } from './AccountActionDialog'
-import { activeOverride, CAPABILITIES, capabilityValue, formatCapability, formatStorage, isOverQuota, PLAN_KEYS, PLANS } from './accountLimits'
+import { activeOverride, capabilityValue, formatCapability, formatStorage, isOverQuota, PLAN_CAPABILITIES, PLAN_KEYS, PLANS, storageUse } from './accountLimits'
 import { ErrorAlert } from './ErrorAlert'
 import { formatDateTime } from './formatDate'
 import { LoadFailed } from './LoadFailed'
@@ -72,9 +72,18 @@ function Detail({ account: a }: { account: AdminAccount }): JSX.Element {
         </h2>
         <p className={helpCls}>{t('admin.detail.limits_help')}</p>
         <ul aria-labelledby="acc-limits" className="flex flex-col divide-y divide-line">
-          {CAPABILITIES.map((c) => (
+          {PLAN_CAPABILITIES.map((c) => (
             <LimitRow key={c} account={a} capability={c} />
           ))}
+        </ul>
+      </section>
+      <section aria-labelledby="acc-storage" className={`${panelCls} flex flex-col gap-3`}>
+        <h2 id="acc-storage" className={headingCls}>
+          {t('limits.name.media_quota_mb')}
+        </h2>
+        <p className={helpCls}>{t('admin.detail.storage_help')}</p>
+        <ul aria-labelledby="acc-storage">
+          <LimitRow account={a} capability="media_quota_mb" />
         </ul>
       </section>
       <section aria-labelledby="acc-sign-in" className={`${panelCls} flex flex-col gap-3`}>
@@ -101,7 +110,7 @@ function Detail({ account: a }: { account: AdminAccount }): JSX.Element {
 
 /** Ad, görev ve paket tek istekte kaydedilir. Yalnız dokunulan alanlar tutulur ki tazelenen satır eski değerle ezilmesin. */
 function AccountForm({ account: a, self }: { account: AdminAccount; self: boolean }): JSX.Element {
-  const { t, i18n } = useTranslation('studio')
+  const { t } = useTranslation('studio')
   const qc = useQueryClient()
   const notify = useToast()
   const uid = useId()
@@ -119,7 +128,6 @@ function AccountForm({ account: a, self }: { account: AdminAccount; self: boolea
     ...(plan !== a.plan && { plan }),
   }
   const dirty = Object.keys(patch).length > 0
-  const planWins = activeOverride(a.overrides, 'media_quota_mb') === undefined
 
   const onSubmit = async (e: SyntheticEvent): Promise<void> => {
     e.preventDefault()
@@ -143,7 +151,6 @@ function AccountForm({ account: a, self }: { account: AdminAccount; self: boolea
   const summary = (p: AccountPlan): string => {
     const c = PLANS[p]
     return [
-      formatStorage(i18n.language, c.media_quota_mb),
       c.open_games === null ? t('limits.summary.open_games_unlimited') : t('limits.summary.open_games', { n: c.open_games }),
       t('limits.summary.teams', { n: c.teams_per_game }),
       ...(c.share ? [] : [t('limits.summary.no_share')]),
@@ -232,9 +239,6 @@ function AccountForm({ account: a, self }: { account: AdminAccount; self: boolea
             </label>
           ))}
         </div>
-        <div aria-live="polite" className="empty:-mt-3">
-          {plan !== a.plan && planWins && isOverQuota(a.media_bytes, PLANS[plan].media_quota_mb) && <OverQuota account={a} />}
-        </div>
       </section>
       <div className="-mt-3 flex flex-col items-start gap-3">
         <ErrorAlert error={error} />
@@ -262,6 +266,7 @@ function LimitRow({ account: a, capability }: { account: AdminAccount; capabilit
   const [pending, setPending] = useState(false)
   const edit = useRef<HTMLButtonElement>(null)
   const limit = t(`limits.name.${capability}`)
+  const storage = capability === 'media_quota_mb'
   const active = activeOverride(a.overrides, capability)
   const own = a.overrides.filter((o) => o.capability === capability)
   const kindOf = (o: AccountOverride): 'permanent' | 'temporary' => (o.expires_at === null ? 'permanent' : 'temporary')
@@ -285,10 +290,10 @@ function LimitRow({ account: a, capability }: { account: AdminAccount; capabilit
   return (
     <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h3 className="w-full text-sm font-bold sm:w-28">{limit}</h3>
+        <h3 className="w-full text-sm font-bold sm:w-28">{storage ? t('admin.detail.storage_use') : limit}</h3>
         <p className="min-w-0 flex-1 basis-32">
-          <strong>{formatCapability(i18n, capability, capabilityValue(a.capabilities, capability))}</strong>{' '}
-          <span className={helpCls}>({t(`admin.detail.source.${active === undefined ? 'plan' : kindOf(active)}`)})</span>
+          <strong>{storage ? storageUse(i18n.language, a.media_bytes, a.capabilities.media_quota_mb) : formatCapability(i18n, capability, capabilityValue(a.capabilities, capability))}</strong>{' '}
+          <span className={helpCls}>({t(`admin.detail.source.${active !== undefined ? kindOf(active) : storage ? 'site' : 'plan'}`)})</span>
         </p>
         <button
           ref={edit}
@@ -327,7 +332,7 @@ function LimitRow({ account: a, capability }: { account: AdminAccount; capabilit
           ))}
         </ul>
       )}
-      {capability === 'media_quota_mb' && isOverQuota(a.media_bytes, a.capabilities.media_quota_mb) && <OverQuota account={a} />}
+      {storage && isOverQuota(a.media_bytes, a.capabilities.media_quota_mb) && <OverQuota account={a} />}
       <ErrorAlert error={error} />
       {editing && (
         <OverrideDialog

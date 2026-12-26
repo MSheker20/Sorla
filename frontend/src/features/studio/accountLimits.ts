@@ -4,18 +4,21 @@ import type { AccountCapabilities, AccountOverride, AccountPlan, Capability } fr
 
 import { studioText } from './errorText'
 
-export const CAPABILITIES: readonly Capability[] = ['explore', 'share', 'media_quota_mb', 'open_games', 'teams_per_game']
+/** Paketin belirlediği yetkiler. */
+export type PlanCapability = Exclude<Capability, 'media_quota_mb'>
+export const PLAN_CAPABILITIES: readonly PlanCapability[] = ['explore', 'share', 'open_games', 'teams_per_game']
+export const CAPABILITIES: readonly Capability[] = [...PLAN_CAPABILITIES, 'media_quota_mb']
 
 /**
  * Paketlerin tanıtım değerleri: `backend/internal/services/capabilities.go` aynası, istemcideki tek yer. Yalnız paket
  * kartlarında ve "Paketteki değer" satırında kullanılır; hesabın etkin değeri her zaman sunucudan gelir.
- * shortcut: Standart'ın depolaması sunucuda MEDIA_QUOTA_MB ayarıdır (Güvenilir ve Kurum da ondan az olmaz); ayar 500'den farklı yapılırsa burası da değişmeli.
+ * Depolama paketten bağımsızdır: varsayılanı site ayarıdır.
  */
-export const PLANS: Record<AccountPlan, AccountCapabilities> = {
-  limited: { explore: true, share: false, media_quota_mb: 100, open_games: 1, teams_per_game: 20 },
-  standard: { explore: true, share: true, media_quota_mb: 500, open_games: null, teams_per_game: 100 },
-  trusted: { explore: true, share: true, media_quota_mb: 1024, open_games: null, teams_per_game: 100 },
-  institution: { explore: true, share: true, media_quota_mb: 3072, open_games: null, teams_per_game: 100 },
+export const PLANS: Record<AccountPlan, Omit<AccountCapabilities, 'media_quota_mb'>> = {
+  limited: { explore: true, share: false, open_games: 1, teams_per_game: 20 },
+  standard: { explore: true, share: true, open_games: null, teams_per_game: 100 },
+  trusted: { explore: true, share: true, open_games: null, teams_per_game: 100 },
+  institution: { explore: true, share: true, open_games: null, teams_per_game: 100 },
 }
 export const PLAN_KEYS = Object.keys(PLANS) as AccountPlan[]
 
@@ -41,7 +44,7 @@ export const isOverQuota = (bytes: number, quotaMB: number): boolean => bytes > 
 export const isStorageFull = (bytes: number, quotaMB: number): boolean => bytes >= quotaMB * MB
 
 /** Yetkinin istisna biçimindeki değeri: aç/kapa 0-1, null sınırsız. */
-export function capabilityValue(c: AccountCapabilities, key: Capability): number | null {
+export function capabilityValue<K extends Capability>(c: Pick<AccountCapabilities, K>, key: K): number | null {
   const v = c[key]
   return typeof v === 'boolean' ? Number(v) : v
 }

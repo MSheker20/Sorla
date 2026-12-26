@@ -1525,6 +1525,7 @@ export interface PlatformEvent {
     | 'quiz_deleted'
     | 'reports_dismissed'
     | 'share_suspended'
+    | 'default_quota_changed'
   account_name: string
   account_email: string
   /** İşlemi yapan; sunucu komutunda ve eski kayıtlarda null. */
@@ -1565,10 +1566,17 @@ export interface LiveGame {
   host_connected: boolean
 }
 
+/** Site sahibinin ayarları; `media_quota_mb` istisnası olmayan her hesabın depolama sınırıdır. */
+export interface SiteSettings {
+  media_quota_mb: number
+}
+
 export interface SiteStatus {
   version: string
   built_at: string
   disk: { free_bytes: number; total_bytes: number } | null
+  /** Boş yer azaldığı için yeni medya dosyası yazılmıyor. */
+  uploads_blocked: boolean
   last_backup: { finished_at: Timestamp; verified: boolean; offsite: boolean } | null
   last_backup_success_at: Timestamp | null
   backup_stale: boolean

@@ -1158,7 +1158,8 @@
       "quiz_unlocked": "Quiz unlocked",
       "quiz_deleted": "Quiz deleted for good",
       "reports_dismissed": "Reports closed, no problem found",
-      "share_suspended": "Sharing turned off for a while"
+      "share_suspended": "Sharing turned off for a while",
+      "default_quota_changed": "Default storage changed"
     },
     "source": {
       "panel": "Panel",
@@ -1204,7 +1205,12 @@
       "yes": "Yes",
       "no": "No",
       "backup_none": "There is no record of a successful nightly backup.",
-      "backup_old": "The last successful nightly backup is more than 26 hours old: {{date}}"
+      "backup_old": "The last successful nightly backup is more than 26 hours old: {{date}}",
+      "quota": "Storage per account, site default (MB)",
+      "quota_save": "Save default",
+      "quota_saved": "The site default is now {{value}}.",
+      "quota_help": "Applies to every account without an exception. Lowering it deletes no files; accounts over the limit cannot upload new ones.",
+      "uploads_blocked": "The disk is almost full; new uploads have stopped, games are still running."
     },
     "set_password": {
       "title": "Choose your password",
@@ -1235,7 +1241,8 @@
       "source": {
         "plan": "from the plan",
         "permanent": "permanent exception",
-        "temporary": "temporary exception"
+        "temporary": "temporary exception",
+        "site": "site default"
       },
       "permanent": "Permanent",
       "until": "Ends: {{date}}",
@@ -1249,7 +1256,9 @@
       "remove_temporary": "{{limit}}: remove temporary exception",
       "removed": "{{limit}} exception removed.",
       "over_quota": "This account uses {{size}}. Its files are not deleted, but new uploads stop.",
-      "sign_in": "Sign-in"
+      "sign_in": "Sign-in",
+      "storage_help": "Storage does not depend on the plan and stays the same when the plan changes. The site default applies unless you add an exception.",
+      "storage_use": "Usage"
     },
     "override": {
       "title": "{{limit}} exception",
@@ -1271,10 +1280,12 @@
       "bad_date": "Choose a date from tomorrow up to 365 days ahead.",
       "bad_media_quota_mb": "Enter a value between 0 and 1,000,000 MB.",
       "bad_open_games": "Enter a whole number between 0 and 1000.",
-      "bad_teams_per_game": "Enter a whole number between 2 and 100."
+      "bad_teams_per_game": "Enter a whole number between 2 and 100.",
+      "site_value": "Site default: {{value}}"
     },
     "event_by": "By: {{name}}",
-    "event_plan_value": "plan value"
+    "event_plan_value": "plan value",
+    "event_site_value": "site default"
   },
   "limits": {
     "duty": {

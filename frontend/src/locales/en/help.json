@@ -50,7 +50,7 @@
         "Your uploads stay on the “Media” page, so you can choose them again for other questions."
       ],
       "notes": [
-        "Images must be PNG, JPEG or WebP and no larger than 5 MB. Sounds can be MP3, OGG, WAV or M4A, up to 10 MB. Each account has 500 MB in total.",
+        "Images must be PNG, JPEG or WebP and no larger than 5 MB. Sounds can be MP3, OGG, WAV or M4A, up to 10 MB. Each account has limited storage; the “Account” page shows how much you have left.",
         "A question cannot have both an image and a video."
       ]
     },

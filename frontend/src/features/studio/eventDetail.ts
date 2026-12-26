@@ -2,7 +2,7 @@ import type { i18n as I18n } from 'i18next'
 
 import type { LocalizedText, PlatformEvent } from '@/api/types'
 
-import { CAPABILITIES, formatCapability } from './accountLimits'
+import { CAPABILITIES, formatCapability, formatStorage } from './accountLimits'
 import { studioText } from './errorText'
 import { formatDateTime } from './formatDate'
 import { resolveText } from './studioLogic'
@@ -24,12 +24,15 @@ function changeText(i18n: I18n, action: PlatformEvent['action'], detail: Record<
     const name = (v: string): string => (group === null ? v : studioText(i18n, `limits.${group}.${v}`, { defaultValue: v }))
     return `${name(from)} → ${name(to)}`
   }
+  if (action === 'default_quota_changed' && typeof from === 'number' && typeof to === 'number') {
+    return `${formatStorage(i18n.language, from)} → ${formatStorage(i18n.language, to)}`
+  }
   const capability = CAPABILITIES.find((c) => c === detail.capability)
   if (capability === undefined) {
     return typeof detail.reason === 'string' ? studioText(i18n, 'notify.reason', { reason: studioText(i18n, `explore.reason.${detail.reason}`, { defaultValue: detail.reason }) }) : ''
   }
   const end = (v: unknown): string => {
-    if (!isObject(v)) return studioText(i18n, 'admin.event_plan_value')
+    if (!isObject(v)) return studioText(i18n, capability === 'media_quota_mb' ? 'admin.event_site_value' : 'admin.event_plan_value')
     const value = formatCapability(i18n, capability, typeof v.value === 'number' ? v.value : null)
     return typeof v.expires_at === 'string' ? `${value} (${studioText(i18n, 'limits.until', { date: formatDateTime(i18n.language, v.expires_at) })})` : value
   }

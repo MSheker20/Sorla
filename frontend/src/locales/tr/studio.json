@@ -1158,7 +1158,8 @@
       "quiz_unlocked": "Quizin kilidi açıldı",
       "quiz_deleted": "Quiz tamamen silindi",
       "reports_dismissed": "Bildirimler sorun yok diye kapatıldı",
-      "share_suspended": "Paylaşma bir süre kapatıldı"
+      "share_suspended": "Paylaşma bir süre kapatıldı",
+      "default_quota_changed": "Depolama varsayılanı değiştirildi"
     },
     "source": {
       "panel": "Panel",
@@ -1204,7 +1205,12 @@
       "yes": "Evet",
       "no": "Hayır",
       "backup_none": "Başarılı bir gece yedeği kaydı yok.",
-      "backup_old": "Son başarılı gece yedeği 26 saatten eski: {{date}}"
+      "backup_old": "Son başarılı gece yedeği 26 saatten eski: {{date}}",
+      "quota": "Hesap başına depolama, site varsayılanı (MB)",
+      "quota_save": "Varsayılanı kaydet",
+      "quota_saved": "Site varsayılanı {{value}} oldu.",
+      "quota_help": "İstisnası olmayan bütün hesaplarda geçerlidir. Düşürmek dosya silmez; alanı dolan hesabın yeni yüklemesini durdurur.",
+      "uploads_blocked": "Disk dolmak üzere; yeni yüklemeler durdu, oyunlar çalışıyor."
     },
     "set_password": {
       "title": "Şifrenizi belirleyin",
@@ -1235,7 +1241,8 @@
       "source": {
         "plan": "paketten",
         "permanent": "süresiz istisna",
-        "temporary": "süreli istisna"
+        "temporary": "süreli istisna",
+        "site": "site varsayılanı"
       },
       "permanent": "Süresiz",
       "until": "Bitiş: {{date}}",
@@ -1249,7 +1256,9 @@
       "remove_temporary": "{{limit}}: süreli istisnayı kaldır",
       "removed": "{{limit}} istisnası kaldırıldı.",
       "over_quota": "Hesap {{size}} kullanıyor. Dosyaları silinmez, yeni yükleme durur.",
-      "sign_in": "Giriş"
+      "sign_in": "Giriş",
+      "storage_help": "Depolama pakete bağlı değildir; paket değişince aynı kalır. İstisna eklenmedikçe site varsayılanı geçerlidir.",
+      "storage_use": "Kullanım"
     },
     "override": {
       "title": "{{limit}} istisnası",
@@ -1271,10 +1280,12 @@
       "bad_date": "Yarından başlayıp en çok 365 gün sonrasına kadar bir tarih seçin.",
       "bad_media_quota_mb": "0 ile 1.000.000 MB arasında bir değer yazın.",
       "bad_open_games": "0 ile 1000 arasında bir tam sayı yazın.",
-      "bad_teams_per_game": "2 ile 100 arasında bir tam sayı yazın."
+      "bad_teams_per_game": "2 ile 100 arasında bir tam sayı yazın.",
+      "site_value": "Site varsayılanı: {{value}}"
     },
     "event_by": "Yapan: {{name}}",
-    "event_plan_value": "paketteki değer"
+    "event_plan_value": "paketteki değer",
+    "event_site_value": "site varsayılanı"
   },
   "limits": {
     "duty": {

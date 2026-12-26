@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/api/client'
+import errors from '@/locales/tr/errors.json'
 import { clearSession, setSession } from '@/api/session'
 import type { ExploreCard, ExploreQuestion, ExploreQuiz } from '@/api/types'
 
@@ -168,10 +169,22 @@ describe('Keşfet önizlemesi', () => {
   })
 
   it('tamamı kopyalanırken soru listesi, hedef ve ad gitmez', async () => {
-    const calls = preview({}, { 'POST /explore/quizzes/q1/copy': () => ({ quiz_id: 'yeni', question_count: 3, missing_media: 0, theme_reset: false }) })
+    let diskFull = true
+    const calls = preview({}, {
+      'POST /explore/quizzes/q1/copy': () => {
+        if (diskFull) throw new ApiError('storage_full', 507)
+        return { quiz_id: 'yeni', question_count: 3, missing_media: 0, theme_reset: false }
+      },
+    })
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Quizlerime ekle' }))
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Quizlerime ekle' }))
+    const submit = within(screen.getByRole('dialog')).getByRole('button', { name: 'Quizlerime ekle' })
+    await user.click(submit)
+    // Sunucunun diski doluyken kişinin kendi alanı dolmuş gibi yazılmaz.
+    const alert = await within(screen.getByRole('dialog')).findByText(errors.storage_full)
+    expect(alert).not.toHaveTextContent(errors.storage_quota)
+    diskFull = false
+    await user.click(submit)
     await screen.findByRole('dialog', { name: 'Quizlerinize eklendi' })
     expect(Object.keys(calls.find((c) => c.path.endsWith('/copy'))?.body as object)).toEqual(['request_id'])
   })

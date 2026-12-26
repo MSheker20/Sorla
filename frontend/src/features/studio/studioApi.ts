@@ -42,6 +42,7 @@ import type {
   QuizPatchInput,
   ReadinessReport,
   SessionSummary,
+  SiteSettings,
   SiteStatus,
   StudioTheme,
   ThemeInput,
@@ -76,6 +77,7 @@ export const studioKeys = {
   adminEvents: () => ['studio', 'admin', 'events'] as const,
   adminGames: () => ['studio', 'admin', 'games'] as const,
   adminStatus: () => ['studio', 'admin', 'status'] as const,
+  adminSettings: () => ['studio', 'admin', 'settings'] as const,
 }
 
 // ---- Kimlik (PC §8.2) ----
@@ -132,6 +134,14 @@ export function listLiveGames(signal: AbortSignal): Promise<LiveGame[]> {
 
 export function getSiteStatus(signal: AbortSignal): Promise<SiteStatus> {
   return apiRequest<SiteStatus>('/admin/status', { auth: 'admin', signal })
+}
+
+export function getSiteSettings(signal: AbortSignal): Promise<SiteSettings> {
+  return apiRequest<SiteSettings>('/admin/settings', { auth: 'admin', signal })
+}
+
+export async function updateSiteSettings(body: SiteSettings): Promise<void> {
+  await apiRequest<Record<string, never>>('/admin/settings', { method: 'PUT', auth: 'admin', body })
 }
 
 export function createAccount(input: { email: string; name: string }, currentPassword: string): Promise<PasswordLink> {
