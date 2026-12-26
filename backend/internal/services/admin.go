@@ -49,6 +49,8 @@ type AdminPrincipal struct {
 	Email  string
 	// PlatformOwner site sahibi işaretidir; her istekte kullanıcı satırından okunur, JWT'de yoktur (S50).
 	PlatformOwner bool
+	// Moderator bildirimlere bakabilir (moderatör ya da site sahibi); o da her istekte satırdan okunur.
+	Moderator bool
 }
 
 // AdminToken yeni oturum belirteci ve bitiş zamanıdır.
@@ -211,7 +213,8 @@ func (a *Auth) AuthenticateAdmin(ctx context.Context, token string) (*AdminPrinc
 	if u.TokenVersion != claims.TV || u.DisabledAt != nil {
 		return nil, ErrUnauthorized
 	}
-	return &AdminPrincipal{UserID: u.ID, Email: u.Email, PlatformOwner: u.IsPlatformOwner}, nil
+	return &AdminPrincipal{UserID: u.ID, Email: u.Email, PlatformOwner: u.IsPlatformOwner,
+		Moderator: u.IsPlatformOwner || u.Duty == models.DutyModerator}, nil
 }
 
 // Me yöneticinin kendi kaydını döner.

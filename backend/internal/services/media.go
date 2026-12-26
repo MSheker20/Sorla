@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"log/slog"
+	"path/filepath"
 	"strings"
 	"time"
 	"unicode"
@@ -56,7 +59,7 @@ type MediaOptions struct {
 	// Processor nil ise DecodeSlots (boşsa DefaultMediaDecodeSlots) eşzamanlı çözmeli işlemci kullanılır.
 	Processor   *mediaproc.Processor
 	DecodeSlots int
-	// QuotaBytes hesap başına toplam medya sınırıdır; 0 sınırsız (seed).
+	// QuotaBytes standard paketin toplam medya sınırıdır (MEDIA_QUOTA_MB); 0 ise hiçbir hesapta kota uygulanmaz (seed).
 	QuotaBytes int64
 	Clock      Clock
 }
@@ -140,17 +143,7 @@ func (m *Media) Upload(ctx context.Context, in UploadInput) (*MediaItem, error) 
 	if in.Kind != "" && in.Kind != string(res.Format.Kind) {
 		return nil, ErrUnsupportedMediaType
 	}
-	key, err := mediaproc.NewKey(res.Format.Ext)
-	if err != nil {
-		return nil, fmt.Errorf("media key: %w", err)
-	}
-	if err := m.storage.Write(key, res.Data); err != nil {
-		if mediaproc.IsNoSpace(err) {
-			return nil, ErrStorageFull
-		}
-		return nil, fmt.Errorf("write media: %w", err)
-	}
-	asset := models.MediaAsset{Kind: string(res.Format.Kind), Mime: res.Format.Mime, StorageKey: key,
+	asset := models.MediaAsset{Kind: string(res.Format.Kind), Mime: res.Format.Mime,
 		SizeBytes: len(res.Data), SHA256: res.SHA256, OriginalName: mediaproc.SanitizeName(in.OriginalName), Label: label}
 	if in.OwnerID != uuid.Nil {
 		owner := in.OwnerID
@@ -160,13 +153,67 @@ func (m *Media) Upload(ctx context.Context, in UploadInput) (*MediaItem, error) 
 		w, h := res.Width, res.Height
 		asset.Width, asset.Height = &w, &h
 	}
-	if err := m.createWithinQuota(ctx, &asset); err != nil {
-		if rerr := m.storage.Remove(key); rerr != nil {
-			slog.WarnContext(ctx, "media cleanup after failed insert", "err", rerr)
-		}
+	if err := m.save(ctx, &asset, res.Format.Ext, res.Data); err != nil {
 		return nil, err
 	}
 	return &MediaItem{Asset: asset}, nil
+}
+
+// save dosyayı rastgele adla yazar ve kaydını kota içinde açar; kayıt açılamazsa dosyayı siler.
+func (m *Media) save(ctx context.Context, asset *models.MediaAsset, ext string, data []byte) error {
+	key, err := mediaproc.NewKey(ext)
+	if err != nil {
+		return fmt.Errorf("media key: %w", err)
+	}
+	if err := m.storage.Write(key, data); err != nil {
+		if mediaproc.IsNoSpace(err) {
+			return ErrStorageFull
+		}
+		return fmt.Errorf("write media: %w", err)
+	}
+	asset.StorageKey = key
+	if err := m.createWithinQuota(ctx, asset); err != nil {
+		if rerr := m.storage.Remove(key); rerr != nil {
+			slog.WarnContext(ctx, "media cleanup after failed insert", "err", rerr)
+		}
+		return err
+	}
+	return nil
+}
+
+// copyAsset başka hesabın medyasını bayt bayt kopyalar: yeniden kodlamak JPEG'i bozar, SHA'yı değiştirirdi. Hesapta aynı
+// içerik varsa onu döner (isNew=false). Özgün ad ve etiket kopyalanmaz. Dosya diskte yoksa ErrFileMissing.
+func (m *Media) copyAsset(ctx context.Context, owner uuid.UUID, src models.MediaAsset) (id uuid.UUID, isNew bool, err error) {
+	release, err := m.AcquireSlot(ctx)
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	defer release()
+	same, err := m.store.Repo(ctx).FindMediaBySHA(owner, src.Kind, src.SHA256)
+	if err == nil {
+		return same.ID, false, nil
+	}
+	if !errors.Is(err, repository.ErrNotFound) {
+		return uuid.Nil, false, err
+	}
+	f, err := m.storage.Open(src.StorageKey)
+	if errors.Is(err, fs.ErrNotExist) {
+		return uuid.Nil, false, ErrFileMissing
+	}
+	if err != nil {
+		return uuid.Nil, false, fmt.Errorf("open media: %w", err)
+	}
+	defer f.Close()
+	data, err := io.ReadAll(f)
+	if err != nil {
+		return uuid.Nil, false, fmt.Errorf("read media: %w", err)
+	}
+	asset := models.MediaAsset{Kind: src.Kind, Mime: src.Mime, SizeBytes: len(data), SHA256: src.SHA256, Width: src.Width, Height: src.Height,
+		OriginalName: mediaproc.SanitizeName(""), OwnerID: &owner}
+	if err := m.save(ctx, &asset, strings.TrimPrefix(filepath.Ext(src.StorageKey), "."), data); err != nil {
+		return uuid.Nil, false, err
+	}
+	return asset.ID, true, nil
 }
 
 // createWithinQuota kaydı hesabın kotası içinde açar. Hesap satırı kilitlenir: eşzamanlı yüklemeler aynı
@@ -176,14 +223,19 @@ func (m *Media) createWithinQuota(ctx context.Context, asset *models.MediaAsset)
 		return m.store.Repo(ctx).CreateMedia(asset)
 	}
 	return m.store.InTx(ctx, func(r *repository.Repo) error {
-		if _, err := r.LockUserByID(*asset.OwnerID); err != nil {
+		u, err := r.LockUserByID(*asset.OwnerID)
+		if err != nil {
+			return err
+		}
+		caps, err := loadCapabilities(r, u, m.clock.Now(), m.quota)
+		if err != nil {
 			return err
 		}
 		used, err := r.MediaBytes(*asset.OwnerID)
 		if err != nil {
 			return err
 		}
-		if used+int64(asset.SizeBytes) > m.quota {
+		if used+int64(asset.SizeBytes) > caps.MediaQuota {
 			return ErrStorageQuota
 		}
 		return r.CreateMedia(asset)
@@ -268,7 +320,7 @@ func (m *Media) ListMedia(ctx context.Context, owner uuid.UUID, kind string, lim
 	for i, r := range rows {
 		ids[i] = r.ID
 	}
-	counts, err := repo.MediaUsageCounts(ids)
+	counts, _, err := mediaUsage(repo, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -278,6 +330,28 @@ func (m *Media) ListMedia(ctx context.Context, owner uuid.UUID, kind string, lim
 	}
 	return page, nil
 }
+
+// mediaUsage medyanın sahibinin gördüğü kullanım sayılarıdır. Başka hesapların Keşfet demoları sayılmaz, ayrıca döner.
+func mediaUsage(r *repository.Repo, ids []uuid.UUID) (counts map[uuid.UUID]int, demos []uuid.UUID, err error) {
+	if counts, err = r.MediaUsageCounts(ids); err != nil {
+		return nil, nil, err
+	}
+	uses, err := r.DemoMediaUses(ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, u := range uses {
+		counts[u.ID] = max(0, counts[u.ID]-u.N) // iki sorgu arasında açılan demo sayıyı eksiye düşürmesin
+		demos = append(demos, u.GameID)
+	}
+	return counts, demos, nil
+}
+
+// mediaInDemoError medyayı yalnız başka hesapların Keşfet demoları kullanıyordur; Studio.DeleteMedia onları kapatıp yeniden dener.
+type mediaInDemoError struct{ games []uuid.UUID }
+
+func (e *mediaInDemoError) Error() string { return ErrMediaInUse.Code }
+func (e *mediaInDemoError) Unwrap() error { return ErrMediaInUse }
 
 // UpdateLabel etiketi değiştirir (boş → NULL).
 func (m *Media) UpdateLabel(ctx context.Context, id uuid.UUID, label string) (*MediaItem, error) {
@@ -293,7 +367,7 @@ func (m *Media) UpdateLabel(ctx context.Context, id uuid.UUID, label string) (*M
 	if err != nil {
 		return nil, mapRepoNotFound(err)
 	}
-	counts, err := repo.MediaUsageCounts([]uuid.UUID{id})
+	counts, _, err := mediaUsage(repo, []uuid.UUID{id})
 	if err != nil {
 		return nil, err
 	}
@@ -309,12 +383,15 @@ func (m *Media) DeleteMedia(ctx context.Context, id uuid.UUID) error {
 		if err != nil {
 			return mapRepoNotFound(err)
 		}
-		counts, err := r.MediaUsageCounts([]uuid.UUID{id})
+		counts, demos, err := mediaUsage(r, []uuid.UUID{id})
 		if err != nil {
 			return err
 		}
 		if n := counts[id]; n > 0 {
 			return &MediaInUseError{UsageCount: n}
+		}
+		if len(demos) > 0 {
+			return &mediaInDemoError{games: demos}
 		}
 		if err := r.DeleteMedia(id); err != nil {
 			if repository.IsForeignKeyViolation(err) {

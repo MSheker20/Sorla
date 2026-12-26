@@ -419,9 +419,10 @@ func TestStudioErrorStatusMapping(t *testing.T) {
 		services.ErrMissingDefaultLocale: 400, services.ErrConfirmationMismatch: 400, services.ErrOrderMismatch: 400,
 		services.ErrStageTeamLimit: 400, services.ErrOptionCount: 400, services.ErrNoCorrect: 400, services.ErrAssetKindMismatch: 400,
 		services.ErrUnsupportedLocale: 400, services.ErrStagesNotAllowed: 400, services.ErrStageLimit: 400,
-		services.ErrGameOpen: 409, services.ErrTeamLimit: 409, services.ErrGameFinished: 409,
+		services.ErrGameOpen: 409, services.ErrOpenGameLimit: 409, services.ErrPlanTeamLimit: 409, services.ErrTeamLimit: 409, services.ErrGameFinished: 409,
 		services.ErrQuizNotReady: 422, services.ErrInvalidTicket: 401, services.ErrInvalidPIN: 404, services.ErrTeamNameTaken: 409,
 		services.ErrGameFull: 409, services.ErrGameNotJoinable: 409, services.ErrJoinClosed: 409, services.ErrTeamIdentityTaken: 409, services.ErrStageNotEditable: 409,
+		services.ErrCapabilityDisabled: 403, services.ErrQuizShareLocked: 409, services.ErrOwnQuiz: 409, services.ErrAccountIsStaff: 409, services.ErrSuspensionLonger: 409, services.ErrAccountNameEmail: 409,
 		services.ErrQuestionLimit: 409, services.ErrQuestionAlreadyPlayed: 409, services.ErrStageNotPending: 409, services.ErrSessionOpen: 409,
 	}
 	for err, status := range want {
@@ -531,11 +532,13 @@ func TestRoleMatrix(t *testing.T) {
 			switch {
 			case ri.Auth == controllers.AuthPublic:
 				publicOK(t, rec, label+" "+role)
-			case ri.Auth == controllers.AuthOwner && role == "admin":
+			case (ri.Auth == controllers.AuthOwner || ri.Auth == controllers.AuthModerator) && role == "admin":
 				assert.Equal(t, http.StatusNotFound, rec.Code, label+" başka hesap: "+rec.Body.String())
 				assert.Contains(t, rec.Body.String(), `"not_found"`, label)
-			case ri.Auth == role, ri.Auth == controllers.AuthAdmin && role == "owner":
-				if ri.Auth == controllers.AuthOwner {
+			case ri.Auth == role, ri.Auth == controllers.AuthAdmin && role == "owner", ri.Auth == controllers.AuthModerator && role == "owner",
+				ri.Auth == controllers.AuthExplore && (role == "admin" || role == "owner"):
+				// /admin/quizzes/:id bilinmeyen quizde sözleşme gereği 404'tür (EXPLORE.md); yetkisi TestExploreRoles'tadır.
+				if ri.Auth == controllers.AuthOwner && !strings.Contains(ri.Path, "/admin/quizzes/:id") {
 					assert.NotEqual(t, http.StatusNotFound, rec.Code, label+" site sahibi: "+rec.Body.String())
 				}
 				assert.NotContains(t, []int{401, 403}, rec.Code, label+" eşleşen rol "+role+": "+rec.Body.String())
@@ -551,12 +554,14 @@ func TestRoleMatrix(t *testing.T) {
 			}
 		}
 	}
-	for _, auth := range []string{controllers.AuthAdmin, controllers.AuthOwner, controllers.AuthHost, controllers.AuthPlayer, controllers.AuthDisplay, controllers.AuthPublic} {
+	for _, auth := range []string{controllers.AuthAdmin, controllers.AuthOwner, controllers.AuthHost, controllers.AuthPlayer, controllers.AuthDisplay, controllers.AuthPublic,
+		controllers.AuthExplore, controllers.AuthModerator} {
 		assert.True(t, seen[auth], "matriste %s ucu yok", auth)
 	}
 	// Her kayıtlı rota açıkça bir kimlik türü bildirir.
 	for _, ri := range rw.routes {
-		assert.Contains(t, []string{controllers.AuthPublic, controllers.AuthAdmin, controllers.AuthOwner, controllers.AuthHost, controllers.AuthPlayer, controllers.AuthDisplay}, ri.Auth, ri.Method+" "+ri.Path)
+		assert.Contains(t, []string{controllers.AuthPublic, controllers.AuthAdmin, controllers.AuthOwner, controllers.AuthHost, controllers.AuthPlayer, controllers.AuthDisplay,
+			controllers.AuthExplore, controllers.AuthModerator}, ri.Auth, ri.Method+" "+ri.Path)
 	}
 }
 
@@ -597,6 +602,8 @@ func TestEveryRouteDeclaresAuth(t *testing.T) {
 	var ownerRoutes []string
 	for k, a := range declared {
 		assert.Equal(t, strings.Contains(k, " /api/v1/admin/"), a == controllers.AuthOwner, k)
+		assert.Equal(t, strings.Contains(k, " /api/v1/explore/"), a == controllers.AuthExplore, k)
+		assert.Equal(t, strings.Contains(k, " /api/v1/moderation/"), a == controllers.AuthModerator, k)
 		if a == controllers.AuthOwner {
 			ownerRoutes = append(ownerRoutes, k)
 		}
@@ -604,7 +611,9 @@ func TestEveryRouteDeclaresAuth(t *testing.T) {
 	assert.ElementsMatch(t, []string{"GET /api/v1/admin/accounts", "POST /api/v1/admin/accounts",
 		"POST /api/v1/admin/accounts/:id/password-link", "POST /api/v1/admin/accounts/:id/disable",
 		"POST /api/v1/admin/accounts/:id/enable", "GET /api/v1/admin/events",
-		"GET /api/v1/admin/games", "GET /api/v1/admin/status"}, ownerRoutes)
+		"GET /api/v1/admin/games", "GET /api/v1/admin/status", "PATCH /api/v1/admin/accounts/:id",
+		"PUT /api/v1/admin/accounts/:id/overrides/:capability", "DELETE /api/v1/admin/accounts/:id/overrides/:capability",
+		"GET /api/v1/admin/explore/removed", "GET /api/v1/admin/quizzes/:id", "POST /api/v1/admin/quizzes/:id/unlock", "DELETE /api/v1/admin/quizzes/:id"}, ownerRoutes)
 	assert.Equal(t, controllers.AuthPublic, declared["POST /api/v1/auth/password-link"])
 	assert.Equal(t, controllers.AuthPublic, declared["POST /api/v1/auth/login"])
 	for k := range declared {

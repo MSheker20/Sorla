@@ -48,7 +48,7 @@ func newTenantEnv(t *testing.T) *tenantEnv {
 	r := gin.New()
 	r.Use(middleware.RequestID(), middleware.Recovery(), middleware.BodyLimit(middleware.DefaultBodyLimit))
 	routes := controllers.Register(r.Group("/api/v1"), controllers.Deps{Game: rw.game, Access: rw.access, Auth: rw.auth,
-		Studio: rw.studio, Media: media, Limiter: lim, PublicOrigin: "https://sorla.test"})
+		Studio: rw.studio, Media: media, Accounts: services.NewAccounts(repository.New(testDB), nil), Limiter: lim, PublicOrigin: "https://sorla.test"})
 
 	q := models.Question{QuizID: rw.quiz.ID, Type: "multiple_choice", Text: models.LocalizedText{"tr": "A'nın sorusu"},
 		TimeLimitSec: 20, Points: 10, Position: 0}
@@ -297,6 +297,8 @@ func TestRestoreOnePerAccount(t *testing.T) {
 	}()
 	_, err := pw.Write([]byte("--x\r\n")) // dönünce ilk istek gövdeyi okuyordur
 	require.NoError(t, err)
+	// Keşfet kopyası aynı kilidi paylaşır.
+	errCode(t, e.do(http.MethodPost, "/explore/quizzes/"+uuid.NewString()+"/copy", e.tokA, obj{"request_id": uuid.NewString()}), http.StatusTooManyRequests, "rate_limited")
 	errCode(t, send(e.tokA, strings.NewReader("")), http.StatusTooManyRequests, "rate_limited")
 	assert.NotEqual(t, http.StatusTooManyRequests, send(e.tokB, strings.NewReader("")).Code, "başka hesap beklemez")
 	require.NoError(t, pw.Close())

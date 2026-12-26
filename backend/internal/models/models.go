@@ -142,6 +142,69 @@ const (
 	PlatformOwnerSet        = "owner_set"
 	PlatformLinkCreated     = "password_link_created"
 	PlatformPasswordSet     = "password_set"
+	PlatformNameChanged     = "name_changed"
+	PlatformOwnNameChanged  = "own_name_changed" // kişi kendi adını değiştirdi; panel işlemi değildir
+	PlatformDutyChanged     = "duty_changed"
+	PlatformPlanChanged     = "plan_changed"
+	PlatformOverrideSet     = "override_set"
+	PlatformOverrideRemoved = "override_removed"
+
+	// Keşfet işlemleri; hesap quizin sahibidir.
+	PlatformQuizRemoved      = "quiz_removed"
+	PlatformQuizUnlocked     = "quiz_unlocked"
+	PlatformQuizDeleted      = "quiz_deleted"
+	PlatformReportsDismissed = "reports_dismissed"
+	PlatformShareSuspended   = "share_suspended"
+)
+
+// Yalnız bildirim olan türler; öbürleri Platform* işlem adlarıdır. NotifyQuizCopied okunmamış satırda toplanır.
+const (
+	NotifyOverrideExpired = "override_expired"
+	NotifyQuizCopied      = "quiz_copied"
+	NotifyReportReviewed  = "report_reviewed"
+)
+
+// Hesap görevleri. Site sahibi ayrı bir işarettir (User.IsPlatformOwner).
+const (
+	DutyMember    = "member"
+	DutyModerator = "moderator"
+)
+
+// Hesap paketleri; sınırları services/capabilities.go'dadır.
+const (
+	PlanLimited     = "limited"
+	PlanStandard    = "standard"
+	PlanTrusted     = "trusted"
+	PlanInstitution = "institution"
+)
+
+// Paketin belirlediği, istisnayla değişebilen yetkiler.
+const (
+	CapExplore      = "explore"
+	CapShare        = "share"
+	CapMediaQuotaMB = "media_quota_mb"
+	CapOpenGames    = "open_games"
+	CapTeamsPerGame = "teams_per_game"
+)
+
+// Quizin Keşfet'teki görünürlüğü.
+const (
+	VisibilityPrivate = "private"
+	VisibilityPublic  = "public"
+)
+
+// Keşfet'in sabit listeleri. RemovalReasons bildirme ve kaldırmada ortaktır.
+var (
+	QuizCategories = []string{"history", "science", "music", "film", "sports", "general", "geography", "literature", "math", "technology", "art", "language", "other"}
+	QuizAudiences  = []string{"child", "middle_school", "high_school", "adult", "everyone"}
+	RemovalReasons = []string{"wrong_info", "inappropriate", "copyright", "personal_info", "spam", "other"}
+)
+
+// Duties, Plans ve AccountCapabilities kabul edilen değerlerdir.
+var (
+	Duties              = []string{DutyMember, DutyModerator}
+	Plans               = []string{PlanLimited, PlanStandard, PlanTrusted, PlanInstitution}
+	AccountCapabilities = []string{CapExplore, CapShare, CapMediaQuotaMB, CapOpenGames, CapTeamsPerGame}
 )
 
 // User yöneticidir (PC §3.2).
@@ -161,8 +224,33 @@ type User struct {
 	IsPlatformOwner bool `gorm:"not null;default:false" json:"-"`
 	// PasswordPending panelden açılan hesabın sahibi şifresini henüz belirlemedi (S50).
 	PasswordPending bool      `gorm:"not null;default:false" json:"-"`
+	Duty            string    `gorm:"type:varchar(16);not null;default:member" json:"-"`
+	Plan            string    `gorm:"type:varchar(16);not null;default:standard" json:"-"`
 	CreatedAt       time.Time `gorm:"type:timestamptz;not null;default:now()" json:"created_at"`
 	UpdatedAt       time.Time `gorm:"type:timestamptz;not null;default:now()" json:"updated_at"`
+}
+
+// AccountOverride hesabın paketinden ayrılan tek yetkisidir; ExpiresAt doluysa sürelidir. Yetki başına en çok
+// bir kalıcı ve bir süreli kayıt durur.
+type AccountOverride struct {
+	ID         int64      `gorm:"primaryKey"`
+	UserID     uuid.UUID  `gorm:"type:uuid;not null"`
+	Capability string     `gorm:"type:varchar(16);not null"`
+	Value      *int       `gorm:"type:integer"` // anahtarlarda 0/1; NULL yalnız open_games'te: sınırsız
+	ExpiresAt  *time.Time `gorm:"type:timestamptz"`
+	Reason     *string    `gorm:"type:varchar(200)"`
+	CreatedBy  uuid.UUID  `gorm:"type:uuid;not null"`
+	CreatedAt  time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+}
+
+// AccountNotification stüdyodaki zilin bir satırıdır; Data türe göre değişir ve işlemi yapanı içermez.
+type AccountNotification struct {
+	ID        int64      `gorm:"primaryKey"`
+	UserID    uuid.UUID  `gorm:"type:uuid;not null"`
+	Kind      string     `gorm:"type:varchar(32);not null"`
+	Data      JSON       `gorm:"type:jsonb;not null"`
+	CreatedAt time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	ReadAt    *time.Time `gorm:"type:timestamptz"`
 }
 
 // AccountLink hesabın bekleyen tek şifre belirleme bağlantısıdır (PC §3.2b); kullanılınca satır silinir.
@@ -180,6 +268,7 @@ type PlatformEvent struct {
 	ActorID   *uuid.UUID `gorm:"type:uuid"`
 	Action    string     `gorm:"type:varchar(24);not null"`
 	AccountID uuid.UUID  `gorm:"type:uuid;not null"`
+	Detail    JSON       `gorm:"type:jsonb"` // eski ve yeni değer; değeri olmayan işlemde boştur
 	CreatedAt time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
@@ -202,9 +291,54 @@ type Quiz struct {
 	ThemeID      *uuid.UUID `gorm:"type:uuid"`
 	CoverAssetID *uuid.UUID `gorm:"type:uuid"`
 	// IsDemo canlı demonun geçici quiz'idir: listelerde görünmez, oyunuyla birlikte silinir (PC §3.3).
-	IsDemo    bool      `gorm:"not null;default:false"`
-	CreatedAt time.Time `gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedAt time.Time `gorm:"type:timestamptz;not null;default:now()"`
+	IsDemo bool `gorm:"not null;default:false"`
+	// Paylaşım alanları updated_at'i ilerletmez. SharedAt ilk paylaşımdır ve değişmez; RemovedAt doluysa quiz
+	// kilitlidir. RemovedBy sahibine hiçbir yanıtta gitmez.
+	Visibility    string     `gorm:"type:varchar(8);not null;default:private"`
+	Category      *string    `gorm:"type:varchar(24)"`
+	Audience      *string    `gorm:"type:varchar(16)"`
+	SharedAt      *time.Time `gorm:"type:timestamptz"`
+	RemovedAt     *time.Time `gorm:"type:timestamptz"`
+	RemovedBy     *uuid.UUID `gorm:"type:uuid" json:"-"`
+	RemovedReason *string    `gorm:"type:varchar(16)"`
+	RemovedNote   *string    `gorm:"type:varchar(300)"`
+	CreatedAt     time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt     time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+}
+
+// QuizCopy Keşfet'ten bir kopyalamadır; eklenme sayısı farklı hesapların sayısıdır. Kopya silinmiş olabileceği için
+// ResultQuizID'nin yabancı anahtarı yoktur.
+type QuizCopy struct {
+	ID            uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	SourceQuizID  uuid.UUID `gorm:"type:uuid;not null"`
+	AccountID     uuid.UUID `gorm:"type:uuid;not null"`
+	RequestID     uuid.UUID `gorm:"type:uuid;not null"`
+	ResultQuizID  uuid.UUID `gorm:"type:uuid;not null"`
+	QuestionCount int       `gorm:"not null"`
+	MissingMedia  int       `gorm:"not null"`
+	ThemeReset    bool      `gorm:"not null"`
+	CreatedAt     time.Time `gorm:"type:timestamptz;not null;default:now()"`
+}
+
+// QuizReport.Outcome değerleri.
+const (
+	ReportDismissed = "dismissed"
+	ReportRemoved   = "removed"
+)
+
+// QuizReport Keşfet'teki bir quiz için hesabın bildirimidir. QuizTitle bildirim anındaki başlıktır. ReporterID yalnız site
+// sahibinin listesinde ada çevrilir.
+type QuizReport struct {
+	ID         uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	QuizID     uuid.UUID     `gorm:"type:uuid;not null"`
+	QuizTitle  LocalizedText `gorm:"type:jsonb;not null"`
+	ReporterID uuid.UUID     `gorm:"type:uuid;not null"`
+	Reason     string        `gorm:"type:varchar(16);not null"`
+	Note       *string       `gorm:"type:varchar(300)"`
+	CreatedAt  time.Time     `gorm:"type:timestamptz;not null;default:now()"`
+	ClosedAt   *time.Time    `gorm:"type:timestamptz"`
+	ClosedBy   *uuid.UUID    `gorm:"type:uuid"`
+	Outcome    *string       `gorm:"type:varchar(16)"`
 }
 
 type Competition struct {
@@ -259,7 +393,9 @@ type Game struct {
 	OptionsWithTimer bool          `gorm:"not null;default:false"`
 	GrandFinal       bool          `gorm:"not null;default:false"` // host set_grand_final ile değiştirir; bütün etaplar için tektir
 	ThemeID          *uuid.UUID    `gorm:"type:uuid"`
-	IsDemo           bool          `gorm:"not null;default:false"` // canlı demo: listelerde görünmez, kapanınca silinir (PC §3.3)
+	IsDemo           bool          `gorm:"not null;default:false"`             // canlı demo: listelerde görünmez, kapanınca silinir (PC §3.3)
+	DemoOwnerID      *uuid.UUID    `gorm:"type:uuid"`                          // yalnız başka hesabın quizinden açılan demoda: demoyu açan hesap
+	MaxTeams         int16         `gorm:"type:smallint;not null;default:100"` // açılışta hesabın yetkisinden yazılır, sonra değişmez
 	StartedAt        time.Time     `gorm:"type:timestamptz;not null"`
 	FinishedAt       *time.Time    `gorm:"type:timestamptz"`
 	CreatedAt        time.Time     `gorm:"type:timestamptz;not null;default:now()"`
@@ -769,6 +905,6 @@ func All() []any {
 		&HostSession{}, &GameSession{}, &SessionQuestion{}, &Answer{}, &ScoreEvent{}, &PlayerDevice{},
 		&AccessTicket{}, &DisplaySession{}, &SessionTransition{}, &QuizSlide{}, &GameSlide{}, &SessionSlide{},
 		&QuestionEntry{}, &GameEntry{}, &VersusMatch{}, &VersusVote{},
-		&PlatformEvent{}, &AccountLink{},
+		&PlatformEvent{}, &AccountLink{}, &AccountOverride{}, &AccountNotification{}, &QuizCopy{}, &QuizReport{},
 	}
 }

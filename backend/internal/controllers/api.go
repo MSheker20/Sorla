@@ -4,7 +4,9 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/middleware"
@@ -23,6 +25,10 @@ const (
 	AuthDisplay = "display"
 	// AuthOwner site sahibidir (S50): admin JWT + users.is_platform_owner.
 	AuthOwner = "owner"
+	// AuthExplore Keşfet'tir: admin JWT + geçerli explore yetkisi; :id'li rotada görünürlük kuralı.
+	AuthExplore = "explore"
+	// AuthModerator bildirimlere bakandır: admin JWT + moderatör görevi ya da site sahibi.
+	AuthModerator = "moderator"
 )
 
 // Deps HTTP katmanının bağımlılıklarıdır (yapıcıyla enjekte; global durum yok).
@@ -84,7 +90,14 @@ type registrar struct {
 	// owners admin rotalarındaki :id'nin sahibini bulur (S42); nil ise :param'lı admin rotası
 	// kaydedilemez.
 	owners ownerLookup
+	// visible Keşfet rotalarındaki :id'nin görünürlük kuralına uyduğunu denetler.
+	visible gin.HandlerFunc
+	// busy hesabın süren geri yüklemesi ya da Keşfet kopyasıdır (hesap kimliği): aynı anda tek ağır iş.
+	busy sync.Map
 }
+
+// copyPath görünürlüğü kendisi denetler: yinelenen kopya isteği quiz kaldırılmış olsa da ilk yanıtı alır.
+const copyPath = "/quizzes/:id/copy"
 
 // ownedPrefixes admin yolundaki ilk `:id`'nin hangi kaynağın kimliği olduğunu söyler (S42).
 var ownedPrefixes = []struct{ prefix, kind string }{
@@ -100,10 +113,16 @@ var ownedPrefixes = []struct{ prefix, kind string }{
 }
 
 func (r *registrar) add(g *gin.RouterGroup, method, path, auth string, h ...gin.HandlerFunc) {
-	if auth == AuthAdmin && strings.Contains(path, ":") {
+	if strings.Contains(path, ":") {
 		// İşleyiciden hemen önce: hız sınırı DB sorgusundan önce işler.
-		last := len(h) - 1
-		h = append(append(append([]gin.HandlerFunc{}, h[:last]...), r.ownerGuard(method, path)), h[last])
+		switch auth {
+		case AuthAdmin:
+			h = slices.Insert(slices.Clone(h), len(h)-1, r.ownerGuard(method, path))
+		case AuthExplore:
+			if path != copyPath {
+				h = slices.Insert(slices.Clone(h), len(h)-1, r.visible)
+			}
+		}
 	}
 	g.Handle(method, path, h...)
 	r.routes = append(r.routes, RouteInfo{Method: method, Path: g.BasePath() + path, Auth: auth})
@@ -132,7 +151,7 @@ func Register(api *gin.RouterGroup, d Deps) []RouteInfo {
 // yanıtlar (sistem uçları etkilenmez).
 func RegisterUnavailable(api *gin.RouterGroup) {
 	h := func(c *gin.Context) { RespondError(c, http.StatusServiceUnavailable, "db_unavailable") }
-	for _, p := range []string{"/host", "/play", "/display", "/auth", "/me", "/admin", "/competitions", "/quizzes", "/competition-teams", "/demo", "/games", "/sessions", "/questions", "/slides", "/scoring-rules", "/media", "/themes"} {
+	for _, p := range []string{"/host", "/play", "/display", "/auth", "/me", "/admin", "/competitions", "/quizzes", "/competition-teams", "/demo", "/games", "/sessions", "/questions", "/slides", "/scoring-rules", "/media", "/themes", "/explore", "/moderation"} {
 		api.Any(p+"/*path", h)
 	}
 }

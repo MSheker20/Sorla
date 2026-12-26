@@ -168,6 +168,7 @@ func TestMapError(t *testing.T) {
 		services.ErrNoOpenSession, services.ErrGameOpen, services.ErrGameFinished, services.ErrQuizNotReady,
 		services.ErrStagesNotAllowed, services.ErrAdvanceWithoutNext, services.ErrTeamAlreadyInGame,
 		services.ErrInvalidTicket, services.ErrInvalidPIN, services.ErrTeamNameTaken, services.ErrGameFull,
+		services.ErrOpenGameLimit, services.ErrPlanTeamLimit,
 		services.ErrGameNotJoinable, services.ErrJoinClosed, services.ErrNoOpenGame, services.ErrTeamNotInGame, services.ErrNotRevealed,
 	} {
 		_, _, ok := MapError(e)

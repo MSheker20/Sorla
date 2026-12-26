@@ -25,7 +25,7 @@ func TestMigrateSQLMatchesAutoMigrate(t *testing.T) {
 
 	var n int64
 	require.NoError(t, sqlDB.Raw(`SELECT count(*) FROM schema_migrations`).Scan(&n).Error)
-	require.EqualValues(t, 29, n)
+	require.EqualValues(t, 35, n)
 }
 
 // schemaShape şemanın sütun, indeks, kısıt, fonksiyon ve tetikleyici tanımlarını şema adından bağımsız döker.
@@ -148,4 +148,55 @@ func TestCompetitionTeamsMigration(t *testing.T) {
  WHERE s.position=0 AND s.question_count IS NULL AND c.owner_id=q.owner_id AND c.title=q.title AND c.description=q.description
  AND NOT c.players_enabled AND t.join_code='ABCDEFGH' AND g.id=? AND g.quiz_id IS NULL AND g.status='open'`, id).Row().Scan(&n))
 	require.Equal(t, 1, n)
+}
+
+// TestAccountCapabilitiesMigration dolu veritabanında var olan hesapların üye ve standard olduğunu, istisna
+// kısıtlarının tuttuğunu ve eski sürümün (yeni sütunları bilmeyen) hesap açabildiğini doğrular.
+func TestAccountCapabilitiesMigration(t *testing.T) {
+	db, err := openEmptyTestSchema("test_capabilities")
+	require.NoError(t, err)
+	paths, err := filepath.Glob("../models/migrations/*.sql")
+	require.NoError(t, err)
+	require.NoError(t, db.Exec(`CREATE TABLE schema_migrations (version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`).Error)
+	for _, path := range paths {
+		version := strings.TrimSuffix(filepath.Base(path), ".sql")
+		if version >= "0030" {
+			break
+		}
+		sql, err := os.ReadFile(path)
+		require.NoError(t, err)
+		require.NoError(t, db.Exec(string(sql)).Error, path)
+		require.NoError(t, db.Exec(`INSERT INTO schema_migrations (version) VALUES (?)`, version).Error)
+	}
+	const oldInsert = `INSERT INTO users (email, name, password_hash, is_platform_owner) VALUES (?, 'A', 'h', ?)`
+	require.NoError(t, db.Exec(oldInsert, "a@x.test", true).Error)
+	require.NoError(t, db.Exec(oldInsert, "b@x.test", false).Error)
+	require.NoError(t, db.Exec(`INSERT INTO quizzes (owner_id, title) SELECT id, '{"tr":"Q"}' FROM users`).Error)
+	require.NoError(t, db.Exec(`INSERT INTO games (quiz_id, join_mode, status, pin, title, content_locales, default_locale, answer_mode, players_enabled, started_at)
+ SELECT id, 'open', 'open', lpad((row_number() OVER ())::text, 6, '0'), title, content_locales, default_locale, answer_mode, players_enabled, now() FROM quizzes`).Error)
+
+	require.NoError(t, models.MigrateSQL(db))
+	require.NoError(t, db.Exec(oldInsert, "c@x.test", false).Error, "geri alınan sürüm hesap açabilir")
+	var got []string
+	require.NoError(t, db.Raw(`SELECT duty || ' ' || plan || ' ' || is_platform_owner FROM users ORDER BY email`).Scan(&got).Error)
+	require.Equal(t, []string{"member standard true", "member standard false", "member standard false"}, got)
+
+	var caps []int
+	require.NoError(t, db.Raw(`SELECT max_teams FROM games`).Scan(&caps).Error)
+	require.Equal(t, []int{100, 100}, caps, "süren oyunun sınırı değişmez")
+
+	put := func(capability string, value any, expires string) error {
+		return db.Exec(`INSERT INTO account_overrides (user_id, capability, value, expires_at, created_by)
+ SELECT id, ?, ?, ?::timestamptz, id FROM users WHERE email = 'a@x.test'`, capability, value, gorm.Expr(expires)).Error
+	}
+	require.NoError(t, put("open_games", nil, "NULL"))
+	require.NoError(t, put("open_games", 1, "now()"))
+	require.Error(t, put("open_games", 2, "NULL"), "ikinci kalıcı")
+	require.Error(t, put("open_games", 2, "now()"), "ikinci süreli")
+	require.Error(t, put("share", nil, "NULL"))
+	require.Error(t, put("share", 2, "NULL"))
+	require.Error(t, put("media_quota_mb", -1, "NULL"))
+	require.Error(t, put("bilinmeyen", 1, "NULL"))
+	require.Error(t, db.Exec(`UPDATE users SET plan = 'x'`).Error)
+	require.Error(t, db.Exec(`UPDATE users SET duty = 'owner'`).Error)
 }

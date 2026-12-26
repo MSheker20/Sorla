@@ -114,6 +114,32 @@ func (r *Repo) MediaUsageCounts(ids []uuid.UUID) (map[uuid.UUID]int, error) {
 	return out, nil
 }
 
+// DemoMediaUse medyanın Keşfet'ten açılmış bir demoda kaç kez geçtiğidir; medyanın sahibi bu oyunu göremez.
+type DemoMediaUse struct {
+	ID     uuid.UUID
+	GameID uuid.UUID
+	N      int
+}
+
+// DemoMediaUses ids'in başka hesapların demolarındaki kullanımını döner; MediaUsageCounts bunları da sayar.
+func (r *Repo) DemoMediaUses(ids []uuid.UUID) ([]DemoMediaUse, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var out []DemoMediaUse
+	err := r.db.Raw(`WITH g AS (SELECT id FROM games WHERE demo_owner_id IS NOT NULL), gq AS (SELECT * FROM game_questions WHERE game_id IN (SELECT id FROM g))
+SELECT id, game_id, count(*) AS n FROM (
+  SELECT audio_asset_id AS id, game_id FROM gq UNION ALL SELECT image_asset_id, game_id FROM gq
+  UNION ALL SELECT o.audio_asset_id, gq.game_id FROM game_options o JOIN gq ON gq.id = o.game_question_id
+  UNION ALL SELECT e.image_asset_id, gq.game_id FROM game_entries e JOIN gq ON gq.id = e.game_question_id
+  UNION ALL SELECT image_asset_id, game_id FROM game_slides WHERE game_id IN (SELECT id FROM g)
+) u WHERE id IN ? GROUP BY id, game_id`, ids).Scan(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("demo media uses: %w", err)
+	}
+	return out, nil
+}
+
 // UpdateMediaLabel etiketi yazar (nil = NULL).
 func (r *Repo) UpdateMediaLabel(id uuid.UUID, label *string) error {
 	res := r.db.Model(&models.MediaAsset{}).Where("id = ?", id).Update("label", label)

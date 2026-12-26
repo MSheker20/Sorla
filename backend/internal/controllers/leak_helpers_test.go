@@ -66,6 +66,8 @@ type worldCfg struct {
 	joinMode   string         // katılım modu; boşsa teams (open: PIN'li, gruplar oyuncu girişiyle oluşur)
 	// tiebreak: etap advance_count = 2 ve w.qs[3], w.qs[4] eşitlik havuzu soruları (stage_id NULL).
 	tiebreak bool
+	// exploreDemo: oyun, başka hesabın Keşfet'ten açtığı demodur (yalnız açık giriş).
+	exploreDemo bool
 }
 
 // rich zengin dünya: world + sızıntı taramasında kullanılan gizli değerler.
@@ -128,6 +130,10 @@ func buildRich(t *testing.T, cfg worldCfg) *rich {
 	w.seedGame(models.Quiz{OwnerID: testOwner, Title: models.LocalizedText{"tr": "Yarışma", "en": "Contest"}, ContentLocales: models.StringArray{"tr", "en"},
 		DefaultLocale: "tr", AnswerMode: cfg.mode, PlayersEnabled: true, ThemeID: &theme.ID}, cfg.joinMode)
 
+	if cfg.exploreDemo {
+		opener := makeAdmin(t, uniqueEmail("demo-acan"), adminPass)
+		require.NoError(t, testDB.Model(&w.gm).Updates(map[string]any{"is_demo": true, "demo_owner_id": opener.ID}).Error)
+	}
 	n := 3
 	if cfg.tiebreak {
 		n = 5

@@ -28,7 +28,7 @@ func TestSeededAdminCanLogin(t *testing.T) {
 	auth, err := services.NewAuth(services.AuthOptions{Store: repository.New(db), Secret: testJWTSecret})
 	require.NoError(t, err)
 	r := gin.New()
-	controllers.RegisterAdmin(r.Group("/api/v1"), controllers.Deps{Auth: auth, Limiter: middleware.NewLimiter(nil)})
+	controllers.RegisterAdmin(r.Group("/api/v1"), controllers.Deps{Auth: auth, Accounts: services.NewAccounts(repository.New(db), nil), Limiter: middleware.NewLimiter(nil)})
 
 	do := func(method, path, token string, body any) *httptest.ResponseRecorder {
 		raw, err := json.Marshal(body)
