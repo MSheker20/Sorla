@@ -7,6 +7,7 @@ import { isApiError } from '@/api/client'
 import type { AnswerMode, ImageLayout, Locale, Question, QuestionValues, Quiz, TextSize } from '@/api/types'
 import { Icon } from '@/components/Icon'
 import { QUESTION_FONTS, questionFontFamily } from '@/lib/fonts'
+import { optionTypes } from '@/lib/keyboard'
 import { plainText } from '@/lib/richText'
 import { fontCss } from '@/lib/theme'
 import { OptionShape } from '@/components/OptionTile'
@@ -367,7 +368,7 @@ export function QuestionEditor({ quiz, question, afterId, number, questions, onS
         if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
           e.preventDefault()
           void run()
-        } else if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && letterCode(e) >= 0) {
+        } else if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && letterCode(e) >= 0 && !optionTypes(e)) {
           const opt = values.options[letterCode(e)]
           if (opt !== undefined && values.type !== 'versus') {
             e.preventDefault()

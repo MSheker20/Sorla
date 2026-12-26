@@ -1025,7 +1025,7 @@ Sol menü + kart kütüphanesi + soru editörü. Yoğun ama sakin, `--t-sm`/`--t
 
 ### 5.5 Klavye kısayol haritası (tüm ekranlar)
 
-Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) **o ekranın bölümü üstte**, diğerleri katlanmış gösterilir; host'ta en üstte yalnız o an çalışan tuşlar, altında katlı tam harita vardır. Kurallar: **değiştiricisiz** kısayollar metin alanı odaktayken devre dışıdır (`Esc` hariç); `Ctrl`/`⌘`/`Alt`'lı kısayollar alan odaktayken de çalışır (editörde yazarken) ve tarayıcının yerleşik kısayollarıyla çakışmayacak şekilde seçilmiştir (`Ctrl+D`, `Ctrl+P`, `Ctrl+1…9` kullanılmaz); eşleşme `KeyboardEvent.code` ile yapılır (macOS'ta `Alt` özel karakter üretse de çalışır); her kısayol ilgili düğmede mono çip olarak görünür ve `aria-keyshortcuts` ile bildirilir; macOS'ta `Ctrl` yerine `⌘` gösterilir.
+Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) **o ekranın bölümü üstte**, diğerleri katlanmış gösterilir; host'ta en üstte yalnız o an çalışan tuşlar, altında katlı tam harita vardır. Kurallar: **değiştiricisiz** kısayollar metin alanı odaktayken devre dışıdır (`Esc` hariç); `Ctrl`/`⌘`/`Alt`'lı kısayollar alan odaktayken de çalışır (editörde yazarken; istisna: Mac'te yazı alanında `Alt`+harf/rakam karakter yazar, ör. Türkçe Q'da `Option+Q` = `@`, kısayol çalışmaz) ve tarayıcının yerleşik kısayollarıyla çakışmayacak şekilde seçilmiştir (`Ctrl+D`, `Ctrl+P`, `Ctrl+1…9` kullanılmaz); eşleşme `KeyboardEvent.code` ile yapılır (macOS'ta `Alt` özel karakter üretse de çalışır); her kısayol ilgili düğmede mono çip olarak görünür ve `aria-keyshortcuts` ile bildirilir; macOS'ta `Ctrl` yerine `⌘` gösterilir.
 
 | Bağlam | Tuş | Eylem |
 |---|---|---|

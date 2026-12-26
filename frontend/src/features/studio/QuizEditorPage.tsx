@@ -6,6 +6,7 @@ import { useLocation } from 'react-router'
 import { isApiError } from '@/api/client'
 import type { Question, QuestionValues, Quiz, QuizSlide } from '@/api/types'
 import { Icon } from '@/components/Icon'
+import { optionTypes } from '@/lib/keyboard'
 import { plainText } from '@/lib/richText'
 
 import { amountText } from './amount'
@@ -376,7 +377,7 @@ function EditorView({ quiz, status }: { quiz: Quiz; status: HTMLElement | null }
         const other = questions[index + dir]
         if (other !== undefined) select(other)
       }
-    } else if (e.altKey && e.code === 'KeyD' && currentQuestion !== undefined && !busy) {
+    } else if (e.altKey && e.code === 'KeyD' && !optionTypes(e) && currentQuestion !== undefined && !busy) {
       e.preventDefault()
       duplicate.mutate(currentQuestion)
     }
