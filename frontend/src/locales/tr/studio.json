@@ -1430,12 +1430,12 @@
       "all_one": "{{title}} quizinin {{count}} sorusu hesabınıza kopyalanır.",
       "all_other": "{{title}} quizinin {{count}} sorusu hesabınıza kopyalanır.",
       "yours": "Kopya sizindir. Asıl quiz değişse ya da kaldırılsa da kopyanız etkilenmez.",
-      "media": "Görsel ve sesler depolama alanınızdan yer kullanır. Sahibinin özel teması kopyaya gelmez.",
+      "media": "Görsel ve sesler depolama alanınızdan {{size}} kullanır. Boş alanınız: {{free}}.",
       "some_one": "{{count}} soruyu ekle",
       "some_other": "{{count}} soruyu ekle",
       "where": "Nereye?",
       "new": "Yeni quiz",
-      "new_help": "Seçtiğiniz sorularla, “{{title}}” adıyla yeni bir quiz açılır.",
+      "new_help": "Seçtiğiniz sorularla yeni bir quiz açılır.",
       "append": "sorular sona eklenir",
       "submit_some": "Soruları ekle",
       "adding": "Ekleniyor…",
@@ -1445,7 +1445,13 @@
       "theme_reset": "Sahibi özel bir tema kullanıyordu; kopyanız varsayılan Sorla temasıyla açılır.",
       "missing_one": "{{count}} görsel ya da ses kopyalanamadı; ilgili soruları kontrol edin.",
       "missing_other": "{{count}} görsel ya da ses kopyalanamadı; ilgili soruları kontrol edin.",
-      "open": "Quizi aç"
+      "open": "Quizi aç",
+      "name": "Yeni quizin adı",
+      "no_space": "Depolama alanınız yetmiyor.",
+      "no_space_help": "Görsel ve sesler {{size}}; boş alanınız {{free}}.",
+      "theme_title": "Tema değişecek",
+      "theme_all": "Sahibi özel bir tema kullanıyor. Kopyanız, önizlemedeki gibi varsayılan Sorla temasıyla açılır.",
+      "theme_some": "Sahibinin özel teması sorularla birlikte gelmez."
     },
     "report": {
       "button": "Bildir",
@@ -1553,6 +1559,8 @@
       "label": "Onaylamak için quiz adını yazın: {{title}}",
       "done": "Quiz tamamen silindi."
     },
-    "reason_owner_sees": "Sebep (sahibi görür)"
+    "reason_owner_sees": "Sebep (sahibi görür)",
+    "suspended": "Hesabın paylaşması {{date}} tarihine kadar kapalı.",
+    "own": "Bu sizin quiziniz; bildirimini başka bir moderatör ya da site sahibi kapatır."
   }
 }

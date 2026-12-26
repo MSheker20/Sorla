@@ -1,16 +1,23 @@
 import type { i18n as I18n } from 'i18next'
 
-import type { PlatformEvent } from '@/api/types'
+import type { LocalizedText, PlatformEvent } from '@/api/types'
 
 import { CAPABILITIES, formatCapability } from './accountLimits'
 import { studioText } from './errorText'
 import { formatDateTime } from './formatDate'
+import { resolveText } from './studioLogic'
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 
 /** "Son işlemler" satırının ayrıntısı: eski → yeni değer ve sebep. Ayrıntı yoksa ya da tanınmıyorsa boş metin. */
 export function eventDetail(i18n: I18n, { action, detail }: Pick<PlatformEvent, 'action' | 'detail'>): string {
   if (!isObject(detail)) return ''
+  // Quiz işlemlerinde quizin adı başta durur.
+  const quiz = isObject(detail.quiz_title) ? resolveText(detail.quiz_title as LocalizedText, [i18n.language, 'tr', 'en']) : ''
+  return [quiz, changeText(i18n, action, detail)].filter((x) => x !== '').join(' · ')
+}
+
+function changeText(i18n: I18n, action: PlatformEvent['action'], detail: Record<string, unknown>): string {
   const { from, to } = detail
   if (typeof from === 'string' && typeof to === 'string') {
     const group = action === 'duty_changed' ? 'duty' : action === 'plan_changed' ? 'plan' : null

@@ -33,6 +33,9 @@ const QUIZ: ExploreQuiz = {
   ...card('q1', 'Osmanlı'),
   description: { tr: 'Kısa bir tekrar.' },
   questions: [question('s1', 'İlk başkent?'), question('s2', 'Kaç yılında?', { type: 'numeric', options: [] }), question('s3', 'Son soru?')],
+  media_bytes: 0,
+  added_media: [],
+  has_custom_theme: false,
   slides: [{ id: 'sl', after_question_id: 's1', position: 0, title: { tr: 'Mola' }, image_url: null, video: null }],
 }
 const ANSWERS = [
@@ -125,7 +128,46 @@ describe('Keşfet önizlemesi', () => {
     expect(bodies[1]?.request_id).toBe(bodies[0]?.request_id)
   })
 
-  it('tamamı kopyalanırken soru listesi ve hedef gitmez', async () => {
+  it('yeni quize ad verilir; alan seçilen soruların dosyalarından hesaplanır, yetmezse eklenemez', async () => {
+    const mb = 1024 ** 2
+    const calls = preview(
+      { has_custom_theme: true, media_bytes: 9 * mb, added_media: [{ bytes: 2 * mb, cover: false, question_ids: ['s1', 's3'] }, { bytes: mb, cover: true, question_ids: [] }, { bytes: 6 * mb, cover: false, question_ids: ['s2'] }] },
+      {
+        'GET /me': () => ({ ...ME, media_bytes: 95 * mb, capabilities: { explore: true, share: true, media_quota_mb: 100, open_games: null, teams_per_game: 100 } }),
+        'GET /quizzes': () => ({ items: [makeListItem('hedef', 'Benim quizim')], next_cursor: null, resume: null }),
+        'POST /explore/quizzes/q1/copy': () => ({ quiz_id: 'yeni', question_count: 2, missing_media: 0, theme_reset: true }),
+      },
+    )
+    const user = userEvent.setup()
+    const add = async (): Promise<HTMLElement> => {
+      const all = screen.getAllByRole('button', { name: 'Quizlerime ekle' })
+      await user.click(all[all.length - 1] as HTMLElement)
+      return screen.getByRole('dialog')
+    }
+    await user.click(await screen.findByRole('checkbox', { name: 'Tüm soruları seç' }))
+    let dialog = await add()
+    expect(dialog).toHaveTextContent('Depolama alanınız yetmiyor.')
+    expect(within(dialog).getByRole('button', { name: 'Soruları ekle' })).toBeDisabled()
+    await user.click(within(dialog).getByRole('button', { name: 'Vazgeç' }))
+    await user.click(screen.getByRole('checkbox', { name: '2. soruyu seç' }))
+    dialog = await add()
+    expect(dialog).toHaveTextContent('alanınızdan 3 MB kullanır. Boş alanınız: 5 MB.')
+    expect(dialog).toHaveTextContent('özel teması sorularla birlikte gelmez')
+    await user.click(await within(dialog).findByRole('radio', { name: /Benim quizim/ }))
+    expect(dialog).toHaveTextContent('alanınızdan 2 MB kullanır')
+    expect(within(dialog).queryByLabelText('Yeni quizin adı')).toBeNull()
+    await user.click(within(dialog).getByRole('radio', { name: /Yeni quiz/ }))
+    const name = within(dialog).getByLabelText('Yeni quizin adı')
+    expect(name).toHaveValue('Osmanlı')
+    await user.clear(name)
+    expect(within(dialog).getByRole('button', { name: 'Soruları ekle' })).toBeDisabled()
+    await user.type(name, ' Seçtiklerim ')
+    await user.click(within(dialog).getByRole('button', { name: 'Soruları ekle' }))
+    await screen.findByRole('dialog', { name: 'Quizlerinize eklendi' })
+    expect(calls.find((c) => c.path.endsWith('/copy'))?.body).toMatchObject({ question_ids: ['s1', 's3'], title: 'Seçtiklerim' })
+  })
+
+  it('tamamı kopyalanırken soru listesi, hedef ve ad gitmez', async () => {
     const calls = preview({}, { 'POST /explore/quizzes/q1/copy': () => ({ quiz_id: 'yeni', question_count: 3, missing_media: 0, theme_reset: false }) })
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Quizlerime ekle' }))

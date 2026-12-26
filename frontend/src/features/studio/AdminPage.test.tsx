@@ -81,7 +81,7 @@ describe('Yönetim sayfası', () => {
         { ...base, id: 9, action: 'plan_changed', detail: { from: 'limited', to: 'trusted' } },
         { ...base, id: 8, action: 'override_removed', detail: { capability: 'media_quota_mb', from: { value: 2048, expires_at: null }, to: null } },
         { ...base, id: 7, action: 'share_suspended', detail: { capability: 'share', from: null, to: until, quiz_id: 'q' } },
-        { ...base, id: 6, action: 'quiz_removed', detail: { quiz_id: 'q', reason: 'spam' } },
+        { ...base, id: 6, action: 'quiz_removed', detail: { quiz_id: 'q', quiz_title: { tr: 'Şarkılar' }, reason: 'spam' } },
         { ...base, id: 5, action: 'yeni_islem', detail: { bir: 1 } },
         { ...base, id: 4, action: 'account_created', actor_name: null, detail: null },
       ],
@@ -92,7 +92,7 @@ describe('Yönetim sayfası', () => {
     expect(rows[0]).toHaveTextContent('Yapan: Yönetici · Panel')
     expect(rows[1]).toHaveTextContent('Depolama: 2 GB → paketteki değer')
     expect(rows[2]).toHaveTextContent(/Paylaşma: paketteki değer → Kapalı \(2 Oca 2027.* tarihine kadar\) · Sebep: Reklam/)
-    expect(rows[3]).toHaveTextContent('Sebep: Reklam/spam')
+    expect(rows[3]).toHaveTextContent('Şarkılar · Sebep: Reklam/spam')
     expect(rows[4]).toHaveTextContent('yeni_islem')
     expect(rows[5]).not.toHaveTextContent('Yapan')
   })

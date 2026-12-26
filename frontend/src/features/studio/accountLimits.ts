@@ -25,7 +25,7 @@ export type NumberCapability = keyof typeof NUMBER_RANGE
 
 export const isNumberCapability = (c: Capability): c is NumberCapability => c in NUMBER_RANGE
 
-const MB = 1024 * 1024
+export const MB = 1024 * 1024
 
 export function formatStorage(lang: string, mb: number): string {
   const num = (v: number, digits: number): string => new Intl.NumberFormat(lang, { maximumFractionDigits: digits }).format(v)

@@ -143,7 +143,7 @@ function Preview({ quiz: q }: { quiz: ExploreQuiz }): JSX.Element {
         </div>
       </section>
 
-      <StaffActions quiz={{ id: q.id, title, account_name: q.account_name }} />
+      <StaffActions quiz={{ id: q.id, title, account_name: q.account_name, confirm_title: resolveText(q.title, [q.default_locale]) }} />
 
       <Questions quiz={q} selected={selected} onSelect={setSelected} />
 

@@ -1430,12 +1430,12 @@
       "all_one": "{{count}} question of {{title}} is copied to your account.",
       "all_other": "All {{count}} questions of {{title}} are copied to your account.",
       "yours": "The copy is yours. It stays the same even if the original changes or is removed.",
-      "media": "Images and sounds use your storage. The owner’s custom theme does not come with the copy.",
+      "media": "Images and sounds use {{size}} of your storage. You have {{free}} free.",
       "some_one": "Add {{count}} question",
       "some_other": "Add {{count}} questions",
       "where": "Where to?",
       "new": "New quiz",
-      "new_help": "A new quiz named “{{title}}” is created with the selected questions.",
+      "new_help": "A new quiz is created with the questions you selected.",
       "append": "questions go to the end",
       "submit_some": "Add questions",
       "adding": "Adding…",
@@ -1445,7 +1445,13 @@
       "theme_reset": "The owner used a custom theme; your copy opens with the default Sorla theme.",
       "missing_one": "{{count}} image or sound could not be copied; check the questions that used it.",
       "missing_other": "{{count}} images or sounds could not be copied; check the questions that used them.",
-      "open": "Open the quiz"
+      "open": "Open the quiz",
+      "name": "Name of the new quiz",
+      "no_space": "You do not have enough storage.",
+      "no_space_help": "The images and sounds take {{size}}; you have {{free}} free.",
+      "theme_title": "The theme will change",
+      "theme_all": "The owner uses a custom theme. Your copy opens with the default Sorla theme, as in the preview.",
+      "theme_some": "The owner’s custom theme does not come with the questions."
     },
     "report": {
       "button": "Report",
@@ -1553,6 +1559,8 @@
       "label": "Type the quiz name to confirm: {{title}}",
       "done": "The quiz was deleted completely."
     },
-    "reason_owner_sees": "Reason (the owner sees it)"
+    "reason_owner_sees": "Reason (the owner sees it)",
+    "suspended": "Sharing is off for this account until {{date}}.",
+    "own": "This is your quiz, so another moderator or the site owner closes its report."
   }
 }
