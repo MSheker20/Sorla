@@ -92,6 +92,7 @@ func TestSiteStatus(t *testing.T) {
 	require.NotNil(t, st.Disk)
 	assert.Positive(t, st.Disk.TotalBytes)
 	assert.LessOrEqual(t, st.Disk.FreeBytes, st.Disk.TotalBytes)
+	assert.Equal(t, st.Disk.FreeBytes < 2<<30, st.UploadsBlocked) // makinenin diskinden bağımsız
 	assert.Nil(t, st.LastBackup)
 	assert.True(t, st.BackupStale, "hiç kayıt yoksa uyarır")
 
@@ -108,5 +109,7 @@ func TestSiteStatus(t *testing.T) {
 
 	write("backup-last-success.json", "bozuk")
 	assert.True(t, s.Status(now).BackupStale)
-	assert.Nil(t, Site{DiskPath: filepath.Join(dir, "yok")}.Status(now).Disk)
+	st = Site{DiskPath: filepath.Join(dir, "yok")}.Status(now)
+	assert.Nil(t, st.Disk)
+	assert.False(t, st.UploadsBlocked, "ölçülemezse yükleme engellenmez")
 }

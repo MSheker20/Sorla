@@ -95,7 +95,7 @@ describe('Medya kütüphanesi', () => {
     [413, 'file_too_large', 'Dosya çok büyük.'],
     [400, 'image_too_large_dimensions', 'Görsel boyutları izin verilen sınırı aşıyor ya da çok küçük.'],
     [400, 'corrupt_file', 'Dosya bozuk ya da okunamıyor.'],
-    [507, 'storage_full', 'Depolama alanı dolu.'],
+    [507, 'storage_full', 'Sunucuda yer azaldığı için şu anda yeni dosya eklenemiyor. Lütfen daha sonra yeniden deneyin.'],
     [409, 'storage_quota', 'Hesabınızın depolama alanı doldu. Medya kütüphanesinden kullanmadığınız dosyaları silip yeniden deneyin.'],
   ])('sunucu %i %s hatasını çevirir', async (status, code, text) => {
     mockApi({ 'GET /me': () => ME, 'GET /media': () => ({ items, next_cursor: null }) })

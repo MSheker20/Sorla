@@ -115,7 +115,7 @@
   "theme_in_use": "Bu tema kullanımda olduğu için silinemez.",
   "theme_name_taken": "Bu tema adı zaten kullanılıyor.",
   "media_in_use": "Bu dosya kullanımda olduğu için silinemez.",
-  "storage_full": "Depolama alanı dolu.",
+  "storage_full": "Sunucuda yer azaldığı için şu anda yeni dosya eklenemiyor. Lütfen daha sonra yeniden deneyin.",
   "storage_quota": "Hesabınızın depolama alanı doldu. Medya kütüphanesinden kullanmadığınız dosyaları silip yeniden deneyin.",
   "image_too_large_dimensions": "Görsel boyutları izin verilen sınırı aşıyor ya da çok küçük.",
   "corrupt_file": "Dosya bozuk ya da okunamıyor.",

@@ -61,7 +61,9 @@ type MediaOptions struct {
 	DecodeSlots int
 	// QuotaBytes site varsayılanı ayarlanmamışken hesabın toplam medya sınırıdır (MEDIA_QUOTA_MB); 0 ise hiçbir hesapta kota uygulanmaz (seed).
 	QuotaBytes int64
-	Clock      Clock
+	// Disk yükleme kökünün boş yerini ölçer; nil ise disk koruması yoktur (seed).
+	Disk  func() (DiskSpace, error)
+	Clock Clock
 }
 
 // Media medya kütüphanesi servisidir (PC §3.10, §8.6, §9.6).
@@ -72,6 +74,7 @@ type Media struct {
 	heavy   chan struct{}
 	clock   Clock
 	quota   int64
+	disk    func() (DiskSpace, error)
 }
 
 // NewMedia Media üretir.
@@ -86,7 +89,7 @@ func NewMedia(o MediaOptions) *Media {
 	if o.Clock == nil {
 		o.Clock = RealClock{}
 	}
-	return &Media{store: o.Store, storage: o.Storage, proc: o.Processor, heavy: make(chan struct{}, o.Processor.Capacity()), clock: o.Clock, quota: o.QuotaBytes}
+	return &Media{store: o.Store, storage: o.Storage, proc: o.Processor, heavy: make(chan struct{}, o.Processor.Capacity()), clock: o.Clock, quota: o.QuotaBytes, disk: o.Disk}
 }
 
 // AcquireSlot dosyayı belleğe alan işler (yükleme, geri yükleme, içe aktarma) için ortak yuva alır; sıra
@@ -159,11 +162,31 @@ func (m *Media) Upload(ctx context.Context, in UploadInput) (*MediaItem, error) 
 	return &MediaItem{Asset: asset}, nil
 }
 
-// save dosyayı rastgele adla yazar ve kaydını kota içinde açar; kayıt açılamazsa dosyayı siler.
+// checkDisk yazılacak dosyadan sonra yeterli boş yer kalacağını denetler. Ölçüm okunamazsa yükleme engellenmez.
+func (m *Media) checkDisk(ctx context.Context, size int) error {
+	if m.disk == nil {
+		return nil
+	}
+	d, err := m.disk()
+	if err != nil {
+		slog.WarnContext(ctx, "disk space unavailable; upload guard skipped", "err", err)
+		return nil
+	}
+	if d.refuses(size) {
+		return ErrStorageFull
+	}
+	return nil
+}
+
+// save dosyayı rastgele adla yazar ve kaydını kota içinde açar; kayıt açılamazsa dosyayı siler. Medya dosyası yazan
+// her yol buradan geçer.
 func (m *Media) save(ctx context.Context, asset *models.MediaAsset, ext string, data []byte) error {
 	key, err := mediaproc.NewKey(ext)
 	if err != nil {
 		return fmt.Errorf("media key: %w", err)
+	}
+	if err := m.checkDisk(ctx, len(data)); err != nil {
+		return err
 	}
 	if err := m.storage.Write(key, data); err != nil {
 		if mediaproc.IsNoSpace(err) {

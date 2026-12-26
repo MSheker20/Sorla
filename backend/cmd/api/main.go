@@ -271,7 +271,7 @@ func newMedia(store *repository.Store, cfg config.Config) *services.Media {
 		return nil
 	}
 	return services.NewMedia(services.MediaOptions{Store: store, Storage: st, DecodeSlots: cfg.MediaDecodeConcurrency,
-		QuotaBytes: mediaQuota(cfg)})
+		QuotaBytes: mediaQuota(cfg), Disk: func() (services.DiskSpace, error) { return services.MeasureDisk(uploadDir(cfg)) }})
 }
 
 // mediaQuota site varsayılanı ayarlanmamışken geçerli medya kotasıdır (bayt).
