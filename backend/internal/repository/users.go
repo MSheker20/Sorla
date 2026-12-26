@@ -237,6 +237,7 @@ type PlatformEventRow struct {
 	Action       string
 	AccountName  string
 	AccountEmail string
+	ActorName    *string // yalnız panel işlemlerinde
 	Detail       models.JSON
 	CreatedAt    time.Time
 }
@@ -244,8 +245,8 @@ type PlatformEventRow struct {
 // ListPlatformEvents son limit kaydı yeniden eskiye döner.
 func (r *Repo) ListPlatformEvents(limit int) ([]PlatformEventRow, error) {
 	var rows []PlatformEventRow
-	err := r.db.Raw(`SELECT e.id, e.source, e.action, u.name AS account_name, u.email AS account_email, e.detail, e.created_at
-FROM platform_events e JOIN users u ON u.id = e.account_id ORDER BY e.id DESC LIMIT ?`, limit).Scan(&rows).Error
+	err := r.db.Raw(`SELECT e.id, e.source, e.action, u.name AS account_name, u.email AS account_email, a.name AS actor_name, e.detail, e.created_at
+FROM platform_events e JOIN users u ON u.id = e.account_id LEFT JOIN users a ON a.id = e.actor_id ORDER BY e.id DESC LIMIT ?`, limit).Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("list platform events: %w", err)
 	}

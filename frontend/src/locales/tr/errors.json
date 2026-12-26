@@ -149,7 +149,7 @@
   "rejoin_pending": "Bu grup için zaten onay bekleyen bir istek var.",
   "rejoin_denied": "Host onaylamadı ya da süre doldu.",
   "invalid_email": "Geçerli bir e-posta adresi girin.",
-  "invalid_name": "Ad 1–80 karakter olmalı.",
+  "invalid_name": "Ad 1–80 karakter olmalı ve e-posta adresi içermemeli.",
   "account_frozen": "Bu hesap dondurulmuş. Bağlantı oluşturmak için önce hesabı yeniden açın.",
   "own_account": "Kendi hesabınızı donduramazsınız.",
   "open_game_limit": "Hesabınızın açık oyun sınırı doldu. Yeni oyun için açık oyunlardan birini bitirin.",

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/mail"
+	"regexp"
 	"slices"
 	"time"
 	"unicode/utf8"
@@ -106,6 +107,12 @@ func (n NewAccount) validateIdentity() error {
 	}
 	return validateAccountName(n.Name)
 }
+
+var emailInName = regexp.MustCompile(`[^\s@]+@[^\s@]+\.[^\s@]+`)
+
+// emailLikeName adın bir e-posta adresi olduğunu ya da içerdiğini söyler. Ad Keşfet'te görünür; yalnız ad değişirken
+// ve paylaşırken aranır, var olan ad bozulmaz.
+func emailLikeName(name string) bool { return emailInName.MatchString(name) }
 
 func validateAccountName(name string) error {
 	if c := utf8.RuneCountInString(name); c < 1 || c > nameMaxRunes {
@@ -385,6 +392,9 @@ func (a *Accounts) Update(ctx context.Context, by AccountActor, id uuid.UUID, p 
 			if f.next == nil || *f.next == f.old {
 				continue
 			}
+			if f.column == "name" && emailLikeName(*f.next) {
+				return ErrInvalidName
+			}
 			if err := r.UpdateUser(id, map[string]any{f.column: *f.next, "updated_at": a.clock.Now().UTC()}); err != nil {
 				return fmt.Errorf("update account %s: %w", f.column, err)
 			}
@@ -408,6 +418,9 @@ func (a *Accounts) Rename(ctx context.Context, id uuid.UUID, name string) error 
 	return a.change(ctx, id, func(r *repository.Repo, u *models.User) error {
 		if u.Name == name {
 			return nil
+		}
+		if emailLikeName(name) {
+			return ErrInvalidName
 		}
 		if err := r.UpdateUser(id, map[string]any{"name": name, "updated_at": a.clock.Now().UTC()}); err != nil {
 			return fmt.Errorf("rename account: %w", err)

@@ -149,7 +149,7 @@
   "rejoin_pending": "There is already a request waiting for this team.",
   "rejoin_denied": "The host declined or the request timed out.",
   "invalid_email": "Enter a valid email address.",
-  "invalid_name": "The name must be 1–80 characters.",
+  "invalid_name": "The name must be 1–80 characters and must not contain an email address.",
   "account_frozen": "This account is frozen. Reopen it before creating a link.",
   "own_account": "You cannot freeze your own account.",
   "open_game_limit": "Your account has reached its open game limit. End an open game to start a new one.",

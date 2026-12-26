@@ -289,7 +289,7 @@ func (p *platformController) events(c *gin.Context) {
 	out := make([]gin.H, 0, len(rows))
 	for _, e := range rows {
 		out = append(out, gin.H{"id": e.ID, "source": e.Source, "action": e.Action, "account_name": e.AccountName,
-			"account_email": e.AccountEmail, "detail": e.Detail, "created_at": e.CreatedAt})
+			"account_email": e.AccountEmail, "actor_name": e.ActorName, "detail": e.Detail, "created_at": e.CreatedAt})
 	}
 	Respond(c, http.StatusOK, out)
 }

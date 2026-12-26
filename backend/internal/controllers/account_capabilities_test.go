@@ -147,6 +147,15 @@ func TestRenameOwnAccount(t *testing.T) {
 	assert.Empty(t, e.bell(tok, "")["items"], "kendi değişikliği bildirilmez")
 	data(t, e.do(http.MethodPut, "/me/name", tok, obj{"name": "Kulüp"}), http.StatusOK)
 	errCode(t, e.do(http.MethodPut, "/me/name", tok, obj{"name": "B"}), http.StatusTooManyRequests, "rate_limited")
+
+	// E-posta biçimli ad verilemez; öteden beri öyle olan hesap ad değişmedikçe bozulmaz.
+	e.clock.Advance(time.Minute)
+	path, legacy := "/admin/accounts/"+u.ID.String(), "okul@example.test"
+	errCode(t, e.do(http.MethodPut, "/me/name", tok, obj{"name": "Okul " + legacy}), http.StatusBadRequest, "invalid_name")
+	errCode(t, e.do(http.MethodPatch, path, ownerTok, obj{"name": legacy}), http.StatusBadRequest, "invalid_name")
+	require.NoError(t, testDB.Exec(`UPDATE users SET name = ? WHERE id = ?`, legacy, u.ID).Error)
+	data(t, e.do(http.MethodPatch, path, ownerTok, obj{"name": legacy, "plan": "trusted"}), http.StatusOK)
+	data(t, e.do(http.MethodPut, "/me/name", tok, obj{"name": legacy}), http.StatusOK)
 }
 
 // Site sahibinin her değişikliği eski ve yeni değeriyle kayda, işlemi yapan olmadan hesabın ziline düşer.
@@ -190,6 +199,8 @@ func TestAccountNotifications(t *testing.T) {
 	assert.Equal(t, want, pluck(page, "data"))
 
 	// Kayıtta sebep de durur; dondurma gibi değeri olmayan işlemde ayrıntı boştur.
+	events, _ := decode(t, e.do(http.MethodGet, "/admin/events", tok, nil))["data"].([]any)
+	assert.Equal(t, ownerName, events[0].(obj)["actor_name"])
 	details := e.detailsOf(tok, u.Email)
 	require.Len(t, details, 7)
 	assert.Equal(t, change("share", nil, obj{"value": 1.0, "expires_at": until, "reason": reason}), details[0])
