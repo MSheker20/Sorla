@@ -4,16 +4,20 @@ import { Link } from 'react-router'
 
 import { LogoMark } from '@/components/Wordmark'
 
-/** Menü sayfalarının başlığı; telefonda yan menü olmadığından marka işareti (anasayfaya gider) burada durur. */
+import { NotificationBell } from './NotificationBell'
+import { btnIcon } from './ui'
+
+/** Menü sayfalarının başlığı; telefonda yan menü olmadığından marka işareti (anasayfaya gider) ve zil burada durur. */
 export function PageTitle({ children }: { children: ReactNode }): JSX.Element {
   const { t } = useTranslation('studio')
   return (
-    <div className="flex items-center gap-2.5">
+    <div className="flex items-center gap-2.5 max-md:w-full">
       <Link to="/studio" className="shrink-0 rounded-pill md:hidden">
         <LogoMark className="h-11 w-12" />
         <span className="sr-only">{t('home.title')}</span>
       </Link>
-      <h1 className="text-2xl font-extrabold max-sm:text-xl">{children}</h1>
+      <h1 className="text-2xl font-extrabold max-sm:text-xl max-md:flex-1">{children}</h1>
+      <NotificationBell className={`${btnIcon} md:hidden`} />
     </div>
   )
 }

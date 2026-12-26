@@ -9,3 +9,8 @@ export function studioText(i18n: I18n, key: string, opts?: Record<string, unknow
   const t = i18n.t as unknown as LooseT
   return t(key, { ns: 'studio', ...opts })
 }
+
+/** İçerik dillerinin adları: "Türkçe, İngilizce". */
+export function localeNames(i18n: I18n, locales: readonly string[]): string {
+  return locales.map((l) => studioText(i18n, `locale.${l}`, { defaultValue: l })).join(', ')
+}

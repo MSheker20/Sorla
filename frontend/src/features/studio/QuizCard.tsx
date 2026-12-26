@@ -15,7 +15,7 @@ import { resolveText } from './studioLogic'
 import { useThemeLook } from './useThemeLook'
 
 /** Kapak: yüklenen görsel; yoksa ilk soru kendi temasıyla çizilir. */
-export function QuizCover({ item }: { item: QuizListItem }): JSX.Element {
+export function QuizCover({ item }: { item: Pick<QuizListItem, 'cover_url' | 'first_question' | 'theme_id'> }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const first = item.first_question
   const look = useThemeLook(first?.theme_id ?? item.theme_id)
@@ -67,6 +67,21 @@ export function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
       { detail: `${count} · ${played}`, tint: look.tint },
     )
   }
+  const shared = item.sharing?.status ?? 'private'
+  const status =
+    item.open_game_id !== null ? (
+      <>
+        <OpenDot />
+        {t('quizzes.open_game')}
+      </>
+    ) : item.incomplete_count > 0 ? (
+      <span className="font-semibold text-warn">{t('quizzes.incomplete', { count: item.incomplete_count })}</span>
+    ) : (
+      <>
+        <ThemeDot colors={look.colors} />
+        {item.theme_count > 1 ? t('quizzes.more_themes', { name: look.name, count: item.theme_count - 1 }) : look.name}
+      </>
+    )
   return (
     <LibraryCard
       title={title}
@@ -78,19 +93,10 @@ export function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
       morph={`quiz-${item.id}`}
       onMenu={menu}
       footer={
-        item.open_game_id !== null ? (
-          <>
-            <OpenDot />
-            {t('quizzes.open_game')}
-          </>
-        ) : item.incomplete_count > 0 ? (
-          <span className="font-semibold text-warn">{t('quizzes.incomplete', { count: item.incomplete_count })}</span>
-        ) : (
-          <>
-            <ThemeDot colors={look.colors} />
-            {item.theme_count > 1 ? t('quizzes.more_themes', { name: look.name, count: item.theme_count - 1 }) : look.name}
-          </>
-        )
+        <>
+          {status}
+          {shared !== 'private' && <span className={`ml-auto ${shared === 'removed' ? 'font-semibold text-warn' : ''}`}>{t(`sharing.card.${shared}`)}</span>}
+        </>
       }
     />
   )

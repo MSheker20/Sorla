@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type JSX } from 'react'
+import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
 
@@ -7,37 +7,16 @@ import { Signature } from '@/components/Wordmark'
 import { CURRENT, releaseName } from '@/lib/changelog'
 
 import { LOOKS, setLook, useLook } from './look'
+import { usePanel } from './usePanel'
 
 const ROW = 'flex min-h-11 w-full items-center gap-3 rounded-1 px-3 text-left text-sm font-semibold hover:bg-hover'
 
-/** Menünün altındaki hesap düğmesi ve paneli: görünüm, hesap, yönetim (yalnız site sahibi), rehber, kısayollar, yenilikler, çıkış. */
-export function AccountMenu({ name, owner, className, labelClassName, onGuide, onLogout }: { name: string; owner: boolean; className: string; labelClassName: string; onGuide: () => void; onLogout: () => void }): JSX.Element {
+/** Menünün altındaki hesap düğmesi ve paneli: görünüm, hesap, yönetim (site sahibi ve moderatör), rehber, kısayollar, yenilikler, çıkış. */
+export function AccountMenu({ name, staff, className, labelClassName, onGuide, onLogout }: { name: string; staff: boolean; className: string; labelClassName: string; onGuide: () => void; onLogout: () => void }): JSX.Element {
   const { t } = useTranslation(['studio', 'common'])
   const look = useLook()
   const { pathname } = useLocation()
-  const [openAt, setOpenAt] = useState<string | null>(null)
-  // Panel açıldığı sayfaya bağlıdır: bağlantıyla başka sayfaya geçince kendiliğinden kapanır.
-  const open = openAt === pathname
-  const box = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (!open) return undefined
-    const outside = (e: Event): void => {
-      if (!(e.target instanceof Node) || box.current?.contains(e.target) !== true) setOpenAt(null)
-    }
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return
-      setOpenAt(null)
-      trigger.current?.focus()
-    }
-    document.addEventListener('pointerdown', outside, true)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', outside, true)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+  const { open, toggle, close, box, trigger } = usePanel<HTMLDivElement>()
 
   const row = (icon: IconName, text: string): JSX.Element => (
     <>
@@ -54,9 +33,7 @@ export function AccountMenu({ name, owner, className, labelClassName, onGuide, o
         aria-expanded={open}
         aria-current={/^\/studio\/(account|admin)/.test(pathname) ? 'page' : undefined}
         title={name}
-        onClick={() => {
-          setOpenAt(open ? null : pathname)
-        }}
+        onClick={toggle}
       >
         <Icon name="user-circle" className="size-5.5" />
         <span className={labelClassName}>{t('nav.account')}</span>
@@ -88,7 +65,7 @@ export function AccountMenu({ name, owner, className, labelClassName, onGuide, o
           <Link to="/studio/account" className={ROW}>
             {row('settings', t('nav.account_settings'))}
           </Link>
-          {owner && (
+          {staff && (
             <Link to="/studio/admin" className={ROW}>
               {row('users', t('admin.title'))}
             </Link>
@@ -97,8 +74,7 @@ export function AccountMenu({ name, owner, className, labelClassName, onGuide, o
             type="button"
             className={ROW}
             onClick={() => {
-              setOpenAt(null)
-              trigger.current?.focus()
+              close()
               onGuide()
             }}
           >
@@ -108,8 +84,7 @@ export function AccountMenu({ name, owner, className, labelClassName, onGuide, o
             type="button"
             className={ROW}
             onClick={() => {
-              setOpenAt(null)
-              trigger.current?.focus()
+              close()
               document.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }))
             }}
           >

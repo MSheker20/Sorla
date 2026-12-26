@@ -4,6 +4,7 @@ import { apiDownload, apiRequest, apiUpload, saveBlob } from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
 import type {
   AccountGames,
+  AccountPatch,
   AdminAccount,
   AdminLoginResponse,
   AdminTokenResponse,
@@ -11,6 +12,7 @@ import type {
   Game,
   GameListItem,
   GameResults,
+  Capability,
   GameSummaryResponse,
   HostSessionCreated,
   HostSessionInfo,
@@ -21,9 +23,11 @@ import type {
   LiveGame,
   MediaPage,
   PasswordLink,
+  NotificationPage,
   PlatformEvent,
   OpenGameInput,
   OpenGameResult,
+  OverrideInput,
   Question,
   QuizSlide,
   SlideInput,
@@ -33,6 +37,8 @@ import type {
   QuizListItem,
   QuizInput,
   QuizPage,
+  QuizSharing,
+  SharingInput,
   QuizPatchInput,
   ReadinessReport,
   SessionSummary,
@@ -43,6 +49,9 @@ import type {
 
 export const studioKeys = {
   me: () => ['studio', 'me'] as const,
+  unread: () => ['studio', 'notifications', 'unread'] as const,
+  notifications: () => ['studio', 'notifications', 'list'] as const,
+  explore: () => ['studio', 'explore'] as const,
   quizzes: () => ['studio', 'quizzes'] as const,
   quizLists: () => ['studio', 'quizzes', 'list'] as const,
   quizList: (q: string) => ['studio', 'quizzes', 'list', q] as const,
@@ -88,6 +97,20 @@ export function getMe(signal?: AbortSignal): Promise<AdminUser> {
   return apiRequest<AdminUser>('/me', opts)
 }
 
+export function listNotifications(opts: { cursor?: string | null; limit: number }): Promise<NotificationPage> {
+  const query: Record<string, string | number> = { limit: opts.limit }
+  if (opts.cursor != null) query.cursor = opts.cursor
+  return apiRequest<NotificationPage>('/me/notifications', { auth: 'admin', query })
+}
+
+export async function readNotifications(upToId: number): Promise<void> {
+  await apiRequest('/me/notifications/read', { method: 'POST', auth: 'admin', body: { up_to_id: upToId } })
+}
+
+export async function renameMe(name: string): Promise<void> {
+  await apiRequest<Record<string, never>>('/me/name', { method: 'PUT', auth: 'admin', body: { name } })
+}
+
 /** Bağlantıdaki tek kullanımlık kodla şifre belirler (PC §8.2). Kimliksizdir; oturum açmaz ve kapatmaz. */
 export async function redeemPasswordLink(token: string, password: string): Promise<void> {
   await apiRequest<Record<string, never>>('/auth/password-link', { method: 'POST', body: { token, password } })
@@ -117,6 +140,19 @@ export function createAccount(input: { email: string; name: string }, currentPas
 
 export function createPasswordLink(id: string, currentPassword: string): Promise<PasswordLink> {
   return apiRequest<PasswordLink>(`/admin/accounts/${encodeURIComponent(id)}/password-link`, { method: 'POST', auth: 'admin', body: { current_password: currentPassword } })
+}
+
+export async function updateAccount(id: string, patch: AccountPatch): Promise<void> {
+  await apiRequest<Record<string, never>>(`/admin/accounts/${encodeURIComponent(id)}`, { method: 'PATCH', auth: 'admin', body: patch })
+}
+
+/** Aynı türdeki (süreli ya da kalıcı) eski istisnanın yerine geçer. */
+export async function setOverride(id: string, capability: Capability, input: OverrideInput): Promise<void> {
+  await apiRequest<Record<string, never>>(`/admin/accounts/${encodeURIComponent(id)}/overrides/${capability}`, { method: 'PUT', auth: 'admin', body: input })
+}
+
+export async function removeOverride(id: string, capability: Capability, kind: 'permanent' | 'temporary'): Promise<void> {
+  await apiRequest<Record<string, never>>(`/admin/accounts/${encodeURIComponent(id)}/overrides/${capability}`, { method: 'DELETE', auth: 'admin', query: { kind } })
 }
 
 export async function setAccountDisabled(id: string, disabled: boolean, currentPassword: string): Promise<void> {
@@ -187,6 +223,10 @@ export function patchQuiz(id: string, patch: QuizPatchInput): Promise<Quiz> {
 
 export function deleteQuiz(id: string, confirmTitle: string): Promise<Empty> {
   return apiRequest<Empty>(`/quizzes/${enc(id)}`, { method: 'DELETE', auth: 'admin', body: { confirm_title: confirmTitle } })
+}
+
+export function setSharing(id: string, input: SharingInput): Promise<QuizSharing> {
+  return apiRequest<QuizSharing>(`/quizzes/${enc(id)}/sharing`, { method: 'PUT', auth: 'admin', body: input })
 }
 
 export function getReadiness(id: string): Promise<ReadinessReport> {

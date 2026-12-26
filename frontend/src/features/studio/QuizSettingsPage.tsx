@@ -10,6 +10,7 @@ import { DownloadButton } from './DownloadButton'
 import { errorText } from './errorText'
 import { QuizForm } from './QuizForm'
 import { QuizFrame } from './QuizFrame'
+import { SharingPanel } from './SharingPanel'
 import { deleteQuiz, downloadBackup, patchQuiz, studioKeys } from './studioApi'
 import { confirmTitleOf, toPayload, valuesFromQuiz } from './studioLogic'
 import { btnDanger, errorCls, headingCls, helpCls, inputCls, labelCls, panelCls } from './ui'
@@ -45,6 +46,7 @@ function SettingsView({ quiz: q }: { quiz: Quiz }): JSX.Element {
           </p>
         )}
       </section>
+      <SharingPanel quiz={q} />
       <section aria-labelledby="backup-heading" className={`${panelCls} flex flex-col gap-3`}>
         <h2 id="backup-heading" className={headingCls}>
           {t('settings.backup')}

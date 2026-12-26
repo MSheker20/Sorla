@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { isApiError } from '@/api/client'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 
+import { AccountPlan } from './AccountPlan'
 import { ConfirmInline } from './ConfirmInline'
 import { errorText } from './errorText'
 import { PageTitle } from './PageTitle'
@@ -11,7 +12,7 @@ import { weakPassword } from './passwordRule'
 import { changePassword, revokeAllSessions } from './studioApi'
 import { btnPrimary, errorCls, headingCls, helpCls, inputCls, labelCls, panelCls } from './ui'
 
-/** Rota: /studio/account — şifre değiştirme ve tüm oturumları iptal. */
+/** Rota: /studio/account — ad, paket, şifre değiştirme ve tüm oturumları iptal. */
 export default function AccountPage(): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const { t: tc } = useTranslation()
@@ -75,6 +76,8 @@ export default function AccountPage(): JSX.Element {
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <PageTitle>{t('account.title')}</PageTitle>
+
+      <AccountPlan />
 
       <section aria-labelledby="pw-heading" className={`${panelCls} flex flex-col gap-3`}>
         <h2 id="pw-heading" className={headingCls}>

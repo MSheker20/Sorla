@@ -761,6 +761,50 @@ export interface AdminUser {
   last_login_at?: Timestamp | null
   /** Yalnız `GET /me` döner (S50). */
   is_platform_owner?: boolean
+  plan?: AccountPlan
+  capabilities?: AccountCapabilities
+  /** Kullanılan depolama; sunucu göndermiyorsa yalnız sınır gösterilir. */
+  media_bytes?: number
+  duty?: AccountDuty
+  /** Geçerli istisnalar; `reason` hesabın sahibine de görünür. */
+  overrides?: (Pick<AccountOverride, 'capability' | 'value' | 'expires_at'> & { reason?: string | null })[]
+}
+
+/** Stüdyo zilinin bildirimi. `data` türe göre değişir; bilinmeyen tür ya da eksik alan ekranı bozmamalıdır. */
+export interface AccountNotification {
+  id: number
+  kind: string
+  data: Record<string, unknown>
+  created_at: Timestamp
+  read_at: Timestamp | null
+}
+
+export interface NotificationPage {
+  items: AccountNotification[]
+  next_cursor: string | null
+  unread: number
+}
+
+export type AccountDuty = 'member' | 'moderator'
+export type AccountPlan = 'limited' | 'standard' | 'trusted' | 'institution'
+export type Capability = 'explore' | 'share' | 'media_quota_mb' | 'open_games' | 'teams_per_game'
+
+/** Etkin yetkiler; `open_games` null ise sınırsızdır. */
+export interface AccountCapabilities {
+  explore: boolean
+  share: boolean
+  media_quota_mb: number
+  open_games: number | null
+  teams_per_game: number
+}
+
+/** Geçerli istisna; `expires_at` null ise kalıcıdır. Aç/kapa yetkilerinde `value` 0 ya da 1'dir. */
+export interface AccountOverride {
+  capability: Capability
+  value: number | null
+  expires_at: Timestamp | null
+  reason: string | null
+  created_at: Timestamp
 }
 
 export interface AdminLoginResponse {
@@ -779,6 +823,25 @@ export interface AdminTokenResponse {
 
 export type JoinMode = 'open' | 'teams'
 
+export type QuizCategory = 'history' | 'science' | 'music' | 'film' | 'sports' | 'general' | 'geography' | 'literature' | 'math' | 'technology' | 'art' | 'language' | 'other'
+export type QuizAudience = 'child' | 'middle_school' | 'high_school' | 'adult' | 'everyone'
+/** Bildirme, kaldırma ve silme sebebi. */
+export type ReportReason = 'wrong_info' | 'inappropriate' | 'copyright' | 'personal_info' | 'spam' | 'other'
+
+/** Quizin Keşfet durumu. `hidden`: paylaşılmış ama hesabın paylaşma yetkisi kapalı; `removed`: kaldırılmış ve kilitli. */
+export interface QuizSharing {
+  status: 'private' | 'public' | 'hidden' | 'removed'
+  category: QuizCategory | null
+  audience: QuizAudience | null
+  shared_at: Timestamp | null
+  copy_count: number
+  removed_at: Timestamp | null
+  removed_reason: ReportReason | null
+  removed_note: string | null
+}
+
+export type SharingInput = { visibility: 'private' } | { visibility: 'public'; category: QuizCategory; audience: QuizAudience }
+
 export interface QuizListItem {
   id: Uuid
   title: LocalizedText
@@ -794,6 +857,126 @@ export interface QuizListItem {
   last_played_at: Timestamp | null
   open_game_id: Uuid | null
   updated_at: Timestamp
+  sharing?: QuizSharing
+}
+
+/** Keşfet kartı: hesap kimliği ve e-posta taşımaz. Sahibinin özel teması `theme_id: null` olarak gelir. */
+export interface ExploreCard {
+  id: Uuid
+  title: LocalizedText
+  account_name: string
+  category: QuizCategory
+  audience: QuizAudience
+  content_locales: Locale[]
+  default_locale: Locale
+  question_count: number
+  copy_count: number
+  cover_url: string | null
+  first_question: QuizListItem['first_question']
+  theme_id: Uuid | null
+  shared_at: Timestamp
+  mine: boolean
+}
+
+export type ExplorePage = CursorPage<ExploreCard>
+
+export interface ExploreVideo {
+  id: string
+  start_sec: number | null
+  end_sec: number | null
+  autoplay: boolean
+}
+
+/** Önizlemedeki soru; doğru cevap ve açıklama yoktur, onlar `/answers` ile istenir. */
+export interface ExploreQuestion {
+  id: Uuid
+  position: number
+  type: string
+  text: LocalizedText
+  passage: LocalizedText
+  time_limit_sec: number
+  points: number
+  image_url: string | null
+  theme_id: Uuid | null
+  audio_url: string | null
+  video: ExploreVideo | null
+  options: { id: Uuid; position: number; text: LocalizedText; audio_url: string | null }[]
+  entries?: { id: Uuid; position: number; text: LocalizedText; image_url: string | null }[]
+}
+
+export interface ExploreSlide {
+  id: Uuid
+  after_question_id: Uuid | null
+  position: number
+  title: LocalizedText
+  image_url: string | null
+  video: ExploreVideo | null
+}
+
+export interface ExploreQuiz extends ExploreCard {
+  description: LocalizedText
+  questions: ExploreQuestion[]
+  slides: ExploreSlide[]
+}
+
+/** `versus` sorusu listede yer almaz; `correct_value` yalnız değer tahmininde doludur. */
+export interface ExploreAnswer {
+  question_id: Uuid
+  correct_option_ids: Uuid[]
+  correct_value: number | null
+  explanation: LocalizedText
+}
+
+export interface QuizReport {
+  reason: ReportReason
+  note: string | null
+  created_at: Timestamp
+  outcome: 'dismissed' | 'removed' | null
+  /** Yalnız site sahibine gelir (X25). */
+  reporter_name?: string
+}
+
+/** Bildirilen quiz; `title` son bildirim anındaki başlıktır, `reports` en yeni 50 kayıttır. */
+export interface ReportedQuiz {
+  quiz_id: Uuid
+  title: LocalizedText
+  account_name: string
+  visible: boolean
+  locked: boolean
+  report_count: number
+  reports: QuizReport[]
+}
+
+export interface RemovedQuiz {
+  quiz_id: Uuid
+  title: LocalizedText
+  account_name: string
+  removed_at: Timestamp
+  removed_by_name: string | null
+  reason: ReportReason
+  note: string | null
+}
+
+export interface CursorPage<T> {
+  items: T[]
+  next_cursor: string | null
+}
+
+export interface LockedQuiz extends ExploreQuiz {
+  answers: ExploreAnswer[]
+}
+
+export interface CopyInput {
+  request_id: string
+  question_ids?: Uuid[]
+  target_quiz_id?: Uuid
+}
+
+export interface CopyResult {
+  quiz_id: Uuid
+  question_count: number
+  missing_media: number
+  theme_reset: boolean
 }
 
 export interface QuizPage {
@@ -821,6 +1004,7 @@ export interface Quiz {
   missing_default_count: number
   created_at: Timestamp
   updated_at: Timestamp
+  sharing?: QuizSharing
 }
 
 export interface QuizInput {
@@ -1278,6 +1462,23 @@ export interface AdminAccount {
   quiz_count: number
   media_bytes: number
   open_game_count: number
+  duty: AccountDuty
+  plan: AccountPlan
+  overrides: AccountOverride[]
+  capabilities: AccountCapabilities
+}
+
+export interface AccountPatch {
+  name?: string
+  duty?: AccountDuty
+  plan?: AccountPlan
+}
+
+/** `expires_in_days` yoksa istisna kalıcıdır. */
+export interface OverrideInput {
+  value: number | null
+  expires_in_days?: number
+  reason?: string
 }
 
 /** Tek kullanımlık şifre bağlantısı; `url` yalnız bu yanıtta bulunur. */
@@ -1290,9 +1491,31 @@ export interface PasswordLink {
 export interface PlatformEvent {
   id: number
   source: 'panel' | 'command' | 'link'
-  action: 'account_created' | 'password_link_created' | 'password_set' | 'password_reset' | 'account_disabled' | 'account_enabled' | 'owner_set'
+  action:
+    | 'account_created'
+    | 'password_link_created'
+    | 'password_set'
+    | 'password_reset'
+    | 'account_disabled'
+    | 'account_enabled'
+    | 'owner_set'
+    | 'name_changed'
+    | 'own_name_changed'
+    | 'duty_changed'
+    | 'plan_changed'
+    | 'override_set'
+    | 'override_removed'
+    | 'quiz_removed'
+    | 'quiz_unlocked'
+    | 'quiz_deleted'
+    | 'reports_dismissed'
+    | 'share_suspended'
   account_name: string
   account_email: string
+  /** İşlemi yapan; sunucu komutunda ve eski kayıtlarda null. */
+  actor_name?: string | null
+  /** Türe göre değişir: `{from, to}`, istisna uçları ya da quiz işleminin sebebi. */
+  detail?: Record<string, unknown> | null
   created_at: Timestamp
 }
 

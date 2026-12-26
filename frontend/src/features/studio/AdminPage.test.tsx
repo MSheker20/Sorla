@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
-import type { AdminAccount, LiveGame, PlatformEvent, SiteStatus } from '@/api/types'
+import type { AccountOverride, AdminAccount, LiveGame, PlatformEvent, SiteStatus } from '@/api/types'
 
 import { ME, mockApi, renderStudio, type Handler } from './studioTestUtils'
 
@@ -16,7 +16,11 @@ vi.mock('@/api/client', async (importOriginal) => {
 const URL_ = 'https://sorla.example/set-password#t=kod'
 const account = (over: Partial<AdminAccount>): AdminAccount => ({
   id: 'u2', name: 'Okul', email: 'okul@example.test', status: 'active', created_at: '2026-12-01T10:00:00Z',
-  last_login_at: null, quiz_count: 3, media_bytes: 2048, open_game_count: 0, ...over,
+  last_login_at: null, quiz_count: 3, media_bytes: 2048, open_game_count: 0,
+  duty: 'member', plan: 'standard', overrides: [], capabilities: { explore: true, share: true, media_quota_mb: 500, open_games: null, teams_per_game: 100 }, ...over,
+})
+const override = (over: Partial<AccountOverride>): AccountOverride => ({
+  capability: 'media_quota_mb', value: 2048, expires_at: null, reason: null, created_at: '2026-12-20T10:00:00Z', ...over,
 })
 const EVENTS: PlatformEvent[] = [
   { id: 1, source: 'command', action: 'account_disabled', account_name: 'Okul', account_email: 'okul@example.test', created_at: '2026-12-24T10:00:00Z' },
@@ -51,17 +55,46 @@ afterEach(() => {
 })
 
 describe('Yönetim sayfası', () => {
-  it('hesapları ve son işlemleri gösterir; kendi hesabında "Dondur", dondurulmuşta bağlantı düğmesi yoktur', async () => {
-    setup([account({ id: ME.id, name: 'Ben' }), account({}), account({ id: 'u3', name: 'Kulüp', status: 'disabled' }), account({ id: 'u4', name: 'Yeni', status: 'password_pending' })])
+  it('hesapları ve son işlemleri gösterir; satır ayrıntıya bağlanır', async () => {
+    setup(
+      [account({ duty: 'moderator', plan: 'trusted', overrides: [override({})] }), account({ id: 'u4', name: 'Yeni', status: 'password_pending' })],
+      { 'GET /admin/events': () => [...EVENTS, { ...EVENTS[0], id: 2, action: 'override_set', source: 'panel' }] },
+    )
     renderStudio('/studio/admin')
-    expect(await screen.findByRole('button', { name: 'Okul: hesabı dondur' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Ben: hesabı dondur' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Kulüp: hesabı yeniden aç' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Kulüp: şifre bağlantısı oluştur' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Okul: düzenle' })).toHaveAttribute('href', '/studio/admin/accounts/u2')
+    const [first] = within(screen.getByRole('list', { name: 'Hesaplar' })).getAllByRole('listitem')
+    expect(first).toHaveTextContent('EtkinModeratörGüvenilir1 istisna')
+    expect(first).toHaveTextContent('/ 500 MB')
     expect(screen.getByText('Şifre bekleniyor')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Site' }))
     const events = await screen.findByRole('list', { name: 'Son işlemler' })
     expect(within(events).getByText('Hesap donduruldu')).toBeInTheDocument()
     expect(within(events).getByText('Sunucu komutu')).toBeInTheDocument()
+    expect(within(events).getByText('İstisna kaydedildi')).toBeInTheDocument()
+  })
+
+  it('son işlemler eski → yeni değeri, sebebi ve yapanı gösterir; bilinmeyen işlem sayfayı bozmaz', async () => {
+    const base = { ...EVENTS[0], source: 'panel', actor_name: 'Yönetici' }
+    const until = { value: 0, expires_at: '2027-01-02T10:00:00Z', reason: 'Reklam' }
+    setup([account({})], {
+      'GET /admin/events': () => [
+        { ...base, id: 9, action: 'plan_changed', detail: { from: 'limited', to: 'trusted' } },
+        { ...base, id: 8, action: 'override_removed', detail: { capability: 'media_quota_mb', from: { value: 2048, expires_at: null }, to: null } },
+        { ...base, id: 7, action: 'share_suspended', detail: { capability: 'share', from: null, to: until, quiz_id: 'q' } },
+        { ...base, id: 6, action: 'quiz_removed', detail: { quiz_id: 'q', reason: 'spam' } },
+        { ...base, id: 5, action: 'yeni_islem', detail: { bir: 1 } },
+        { ...base, id: 4, action: 'account_created', actor_name: null, detail: null },
+      ],
+    })
+    renderStudio('/studio/admin?bolum=site')
+    const rows = within(await screen.findByRole('list', { name: 'Son işlemler' })).getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('Kısıtlı → Güvenilir')
+    expect(rows[0]).toHaveTextContent('Yapan: Yönetici · Panel')
+    expect(rows[1]).toHaveTextContent('Depolama: 2 GB → paketteki değer')
+    expect(rows[2]).toHaveTextContent(/Paylaşma: paketteki değer → Kapalı \(2 Oca 2027.* tarihine kadar\) · Sebep: Reklam/)
+    expect(rows[3]).toHaveTextContent('Sebep: Reklam/spam')
+    expect(rows[4]).toHaveTextContent('yeni_islem')
+    expect(rows[5]).not.toHaveTextContent('Yapan')
   })
 
   it('hesap açar ve bağlantıyı bir kez gösterir', async () => {
@@ -92,7 +125,7 @@ describe('Yönetim sayfası', () => {
       },
     })
     const user = userEvent.setup()
-    renderStudio('/studio/admin')
+    renderStudio('/studio/admin/accounts/u2')
     await user.click(await screen.findByRole('button', { name: 'Okul: hesabı dondur' }))
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText(/2 açık oyunu var/)).toBeInTheDocument()
@@ -136,7 +169,7 @@ describe('Yönetim sayfası', () => {
         game({ id: 'g3', account_name: 'Dernek', playing: false, status: '', stage: 0, question: 0, host_connected: false }),
       ],
     })
-    renderStudio('/studio/admin')
+    renderStudio('/studio/admin?bolum=site')
     const playing = within(await screen.findByRole('list', { name: 'Şu an oynanıyor' })).getAllByRole('listitem')
     expect(playing).toHaveLength(2)
     expect(playing[0]).toHaveTextContent('OkulSüre akıyor · Etap 2/3 · Soru 7/20Sunucu bağlı5 grup')
@@ -149,7 +182,7 @@ describe('Yönetim sayfası', () => {
   it('Durum sürümü, diski ve yedeğin sonucunu gösterir; uyarı yalnız yedek eskiyince ya da hiç yokken çıkar', async () => {
     let status = STATUS
     setup([account({})], { 'GET /admin/status': () => status })
-    const { qc } = renderStudio('/studio/admin')
+    const { qc } = renderStudio('/studio/admin?bolum=site')
     const region = await screen.findByRole('region', { name: 'Durum' })
     expect(await within(region).findByText(/\(abcdef1\)/)).toBeInTheDocument()
     expect(within(region).getByText('12.0 GiB / 40.0 GiB')).toBeInTheDocument()
@@ -166,5 +199,133 @@ describe('Yönetim sayfası', () => {
       expect(within(region).getByRole('alert')).toHaveTextContent('Başarılı bir gece yedeği kaydı yok.')
     })
     expect(within(region).queryByText('Doğrulandı')).not.toBeInTheDocument()
+  })
+})
+
+describe('Yönetim: hesap ayrıntısı', () => {
+  const at = '/studio/admin/accounts/u2'
+
+  it('kendi hesabında "Dondur" ve görev seçimi, dondurulmuşta bağlantı düğmesi yoktur', async () => {
+    setup([account({ id: ME.id, name: 'Ben' }), account({ status: 'disabled' })])
+    const { router } = renderStudio(`/studio/admin/accounts/${ME.id}`)
+    expect(await screen.findByText('Site sahibi')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ben: şifre bağlantısı oluştur' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ben: hesabı dondur' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Görev')).not.toBeInTheDocument()
+    await router.navigate(at)
+    expect(await screen.findByRole('button', { name: 'Okul: hesabı yeniden aç' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Okul: şifre bağlantısı oluştur' })).not.toBeInTheDocument()
+  })
+
+  it('yalnız değişen alanları gönderir; hata girilenleri silmez', async () => {
+    let fail = true
+    let row = account({})
+    const calls = setup([], {
+      'GET /admin/accounts': () => [row],
+      'PATCH /admin/accounts/u2': ({ body }) => {
+        if (fail) throw new ApiError('internal', 500)
+        row = { ...row, ...(body as Partial<AdminAccount>) }
+        return {}
+      },
+    })
+    const user = userEvent.setup()
+    renderStudio(at)
+    const name = await screen.findByLabelText('Ad')
+    const save = screen.getByRole('button', { name: 'Değişiklikleri kaydet' })
+    expect(save).toBeDisabled()
+    await user.clear(name)
+    expect(save).toBeDisabled()
+    await user.type(name, 'Yeni ad ')
+    await user.click(screen.getByRole('radio', { name: /Kısıtlı/ }))
+    await user.click(save)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(name).toHaveValue('Yeni ad ')
+    expect(screen.getByRole('radio', { name: /Kısıtlı/ })).toBeChecked()
+    fail = false
+    await user.click(save)
+    expect(await screen.findByText('Hesap güncellendi.')).toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'PATCH').at(-1)?.body).toEqual({ name: 'Yeni ad', plan: 'limited' })
+    expect(name).toHaveValue('Yeni ad')
+    expect(save).toBeDisabled()
+  })
+
+  it('etkin değeri ve kaynağını gösterir; süreli istisna süresizin önündedir ve ayrı kaldırılır', async () => {
+    let overrides = [override({ reason: 'Proje' }), override({ value: 100, expires_at: '2027-01-10T10:00:00Z' })]
+    const calls = setup([], {
+      'GET /admin/accounts': () => [account({ overrides, media_bytes: 300 * 1024 ** 2, capabilities: { ...account({}).capabilities, media_quota_mb: overrides.length === 2 ? 100 : 2048 } })],
+      'DELETE /admin/accounts/u2/overrides/media_quota_mb': () => {
+        overrides = overrides.slice(0, 1)
+        return {}
+      },
+    })
+    const user = userEvent.setup()
+    renderStudio(at)
+    const row = (await screen.findByRole('heading', { name: 'Depolama' })).closest('li') as HTMLElement
+    expect(row).toHaveTextContent('100 MB (süreli istisna)')
+    expect(row).toHaveTextContent('2 GB · Süresiz · Sebep: Proje')
+    expect(row).toHaveTextContent('Hesap 300 MB kullanıyor')
+    await user.click(within(row).getByRole('button', { name: 'Depolama: süreli istisnayı kaldır' }))
+    await waitFor(() => {
+      expect(row).toHaveTextContent('2 GB (süresiz istisna)')
+    })
+    expect(calls.find((c) => c.method === 'DELETE')?.query).toEqual({ kind: 'temporary' })
+    await waitFor(() => {
+      expect(within(row).getByRole('button', { name: 'Depolama: istisnayı değiştir' })).toHaveFocus()
+    })
+  })
+
+  it('depolamayı serbest sayı olarak yazar; geçersiz değer ve hata girileni silmez', async () => {
+    let fail = true
+    const calls = setup([account({})], {
+      'PUT /admin/accounts/u2/overrides/media_quota_mb': () => {
+        if (fail) throw new ApiError('internal', 500)
+        return {}
+      },
+    })
+    const user = userEvent.setup()
+    renderStudio(at)
+    await user.click(await screen.findByRole('button', { name: 'Depolama: istisna ekle' }))
+    const dialog = screen.getByRole('dialog', { name: 'Depolama istisnası' })
+    const value = within(dialog).getByLabelText('Değer')
+    const save = within(dialog).getByRole('button', { name: 'İstisnayı kaydet' })
+    expect(value).toHaveFocus()
+    expect(value).toHaveValue('500')
+    await user.clear(value)
+    await user.click(save)
+    expect(value).toHaveFocus()
+    expect(value).toHaveAttribute('aria-invalid', 'true')
+    await user.type(value, '1,5')
+    await user.selectOptions(within(dialog).getByLabelText('Birim'), 'GB')
+    await user.selectOptions(within(dialog).getByLabelText('Süre'), '30 gün')
+    await user.type(within(dialog).getByLabelText('Sebep (isteğe bağlı)'), 'Proje')
+    await user.click(save)
+    expect(await within(dialog).findByText(/./, { selector: '[aria-live="assertive"] p' })).toBeInTheDocument()
+    expect(value).toHaveValue('1,5')
+    fail = false
+    await user.click(save)
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(calls.filter((c) => c.method === 'PUT').at(-1)?.body).toEqual({ value: 1536, expires_in_days: 30, reason: 'Proje' })
+  })
+
+  it('sınırsız açık oyun null gider; kapatma 0 gider', async () => {
+    const calls = setup([account({})], { 'PUT /admin/accounts/u2/overrides/(open_games|share)': () => ({}) })
+    const user = userEvent.setup()
+    renderStudio(at)
+    await user.click(await screen.findByRole('button', { name: 'Açık oyun: istisna ekle' }))
+    await user.click(screen.getByRole('button', { name: 'İstisnayı kaydet' }))
+    await user.click(await screen.findByRole('button', { name: 'Paylaşma: istisna ekle' }))
+    await user.selectOptions(screen.getByLabelText('Değer'), 'Kapalı')
+    await user.click(screen.getByRole('button', { name: 'İstisnayı kaydet' }))
+    await waitFor(() => {
+      expect(calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([{ value: null }, { value: 0 }])
+    })
+  })
+
+  it('olmayan hesapta bulunamadı iletisi verir', async () => {
+    setup([account({})])
+    renderStudio('/studio/admin/accounts/yok')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Bu hesap bulunamadı.')
   })
 })
