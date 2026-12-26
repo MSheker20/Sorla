@@ -25,6 +25,7 @@ const readySearch = async (): Promise<HTMLElement> => {
 const NAV = { timeout: 5000 }
 
 beforeEach(() => {
+  vi.restoreAllMocks()
   vi.clearAllMocks()
   setSession('admin', 'tok')
   mockApi({
@@ -61,6 +62,18 @@ describe('stüdyo kısayolları', () => {
     // Ctrl ile birlikte yok sayılır.
     key('KeyT', { altKey: true, ctrlKey: true })
     expect(router.state.location.pathname).toBe('/studio/quizzes')
+  })
+
+  it("Mac'te yazı alanındaki Option+Q '@' yazar, sayfa değiştirmez; alan dışında gezdirir", async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)')
+    const { router } = renderStudio('/studio/quizzes')
+    const search = await readySearch()
+    expect(fireEvent.keyDown(search, { code: 'KeyT', key: '₺', altKey: true })).toBe(true)
+    expect(router.state.location.pathname).toBe('/studio/quizzes')
+    key('KeyT', { altKey: true })
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/studio/themes')
+    }, NAV)
   })
 
   it('/ aramaya odaklanır; alan odaktayken "/" yazıya karışmaz', async () => {

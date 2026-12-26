@@ -14,3 +14,10 @@ export function installSelectEscape(): void {
     true,
   )
 }
+
+const TEXT_FIELD = 'textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])'
+
+/** Mac'te Option karakter yazar (Türkçe Q'da Option+Q = "@"); yazı alanında Alt'lı harf ve rakam kısayolu çalışmaz. */
+export function optionTypes(e: { altKey: boolean; code: string; target: EventTarget | null }): boolean {
+  return e.altKey && /^(Key|Digit)/.test(e.code) && /Mac/.test(navigator.userAgent) && e.target instanceof Element && e.target.closest(TEXT_FIELD) !== null
+}

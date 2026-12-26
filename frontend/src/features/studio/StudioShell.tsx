@@ -7,6 +7,7 @@ import { Icon, type IconName } from '@/components/Icon'
 import { LogoMark, Wordmark } from '@/components/Wordmark'
 import { BetaBadge } from '@/components/ReleaseInfo'
 import { ShortcutHelp } from '@/components/ShortcutHelp'
+import { optionTypes } from '@/lib/keyboard'
 
 import { AccountMenu } from './AccountMenu'
 import { ContextMenuProvider } from './ContextMenu'
@@ -52,10 +53,10 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
   const openMenu = useContextMenu()
   const inEditor = EDITOR.test(pathname)
   const small = useMenuCollapsed() ?? inEditor
-  // Alt+Q / Alt+Y / Alt+T / Alt+H: Quizler / Temalar / Hesap (DESIGN §5.5); alan odaktayken de çalışır.
+  // Alt+Q / Alt+Y / Alt+T / Alt+H: Quizler / Temalar / Hesap (DESIGN §5.5); alan odaktayken de çalışır (Mac'te yazı alanı hariç).
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat) return
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat || optionTypes(e)) return
       const to = NAV_KEYS[e.code]
       if (to === undefined) return
       e.preventDefault()

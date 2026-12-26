@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 
 import { isApiError } from '@/api/client'
 import { Icon } from '@/components/Icon'
+import { optionTypes } from '@/lib/keyboard'
 
 import { errorText } from './errorText'
 import { RoundPlay } from './LibraryCard'
@@ -36,7 +37,7 @@ export function PlayActions({ quizId, openGameId, shortcut = false, name, look =
   useEffect(() => {
     if (!shortcut) return undefined
     const onKey = (e: KeyboardEvent): void => {
-      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyP') {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyP' && !optionTypes(e)) {
         e.preventDefault()
         setOpen(true)
       }
