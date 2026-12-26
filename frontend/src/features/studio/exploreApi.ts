@@ -1,7 +1,7 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 
 import { apiRequest } from '@/api/client'
-import type { CopyInput, CopyResult, ExploreAnswer, ExplorePage, ExploreQuiz } from '@/api/types'
+import type { CopyInput, CopyResult, CursorPage, ExploreAnswer, ExplorePage, ExploreQuiz, LockedQuiz, RemovedQuiz, ReportedQuiz } from '@/api/types'
 
 import type { ReasonInput } from './explore'
 import { studioKeys } from './studioApi'
@@ -18,9 +18,15 @@ export interface ExploreFilters {
   sort: 'recent' | 'most_added'
 }
 
+export type ReportStatus = 'open' | 'closed'
+
 export const exploreKeys = {
   list: (f: ExploreFilters) => [...studioKeys.explore(), 'list', f] as const,
   quiz: (id: string) => [...studioKeys.explore(), 'quiz', id] as const,
+  /** Yönetim listeleri de `explore` altındadır: her işlem hepsini birden tazeler. */
+  reports: (status: ReportStatus) => [...studioKeys.explore(), 'reports', status] as const,
+  removed: () => [...studioKeys.explore(), 'removed'] as const,
+  locked: (id: string) => [...studioKeys.explore(), 'locked', id] as const,
   answers: (id: string) => [...studioKeys.explore(), 'answers', id] as const,
 }
 
@@ -45,4 +51,33 @@ export function copyExploreQuiz(id: string, input: CopyInput): Promise<CopyResul
 
 export async function reportQuiz(id: string, input: ReasonInput): Promise<void> {
   await apiRequest(`/explore/quizzes/${enc(id)}/reports`, { method: 'POST', auth: 'admin', body: input })
+}
+
+// ---- Yönetim: moderatör ve site sahibi ----
+
+const cursorQuery = (cursor: string | null): Record<string, string> => (cursor === null ? {} : { cursor })
+
+export function listReports(status: ReportStatus, cursor: string | null): Promise<CursorPage<ReportedQuiz>> {
+  return apiRequest<CursorPage<ReportedQuiz>>('/moderation/reports', { auth: 'admin', query: { status, ...cursorQuery(cursor) } })
+}
+
+export function listRemoved(cursor: string | null): Promise<CursorPage<RemovedQuiz>> {
+  return apiRequest<CursorPage<RemovedQuiz>>('/admin/explore/removed', { auth: 'admin', query: cursorQuery(cursor) })
+}
+
+export function getLockedQuiz(id: string): Promise<LockedQuiz> {
+  return apiRequest<LockedQuiz>(`/admin/quizzes/${enc(id)}`, { auth: 'admin' })
+}
+
+const act = async (path: string, body?: unknown): Promise<void> => {
+  await apiRequest(path, { method: 'POST', auth: 'admin', ...(body !== undefined && { body }) })
+}
+
+export const dismissReports = (id: string): Promise<void> => act(`/moderation/quizzes/${enc(id)}/dismiss-reports`)
+export const removeQuiz = (id: string, input: ReasonInput): Promise<void> => act(`/moderation/quizzes/${enc(id)}/remove`, input)
+export const suspendSharing = (id: string, days: number, reason: string): Promise<void> => act(`/moderation/quizzes/${enc(id)}/suspend-sharing`, { days, ...(reason !== '' && { reason }) })
+export const unlockQuiz = (id: string): Promise<void> => act(`/admin/quizzes/${enc(id)}/unlock`)
+
+export async function deleteQuizCompletely(id: string, confirmTitle: string, input: ReasonInput): Promise<void> {
+  await apiRequest(`/admin/quizzes/${enc(id)}`, { method: 'DELETE', auth: 'admin', body: { confirm_title: confirmTitle, ...input } })
 }

@@ -206,7 +206,8 @@
     "revoke": "Tüm oturumları iptal et",
     "revoke_confirm": "Bu cihaz dışındaki tüm oturumlar, host ekranları ve projeksiyon ekranları kapanır; oradakiler yeniden giriş yapmak zorunda kalır.",
     "revoke_yes": "Evet, iptal et",
-    "revoked": "Diğer tüm oturumlar iptal edildi."
+    "revoked": "Diğer tüm oturumlar iptal edildi.",
+    "name_help": "Keşfet’te paylaştığınız quizlerde bu ad görünür."
   },
   "team": {
     "new": "Yeni grup",
@@ -1225,7 +1226,7 @@
       "identity": "Ad ve görev",
       "duty": "Görev",
       "owner": "Site sahibi",
-      "duty_help": "Moderatör görevi şimdilik ek bir yetki vermez.",
+      "duty_help": "Moderatör bildirimleri yönetir, Keşfet’ten kaldırır, paylaşmayı 7 ya da 30 gün kapatır. Üye yalnız kendi içeriğini yönetir.",
       "plan": "Paket",
       "save": "Değişiklikleri kaydet",
       "saved": "Hesap güncellendi.",
@@ -1300,7 +1301,6 @@
     "teams_per_game": "Oyun başına en çok {{n}}",
     "until": "{{date}} tarihine kadar",
     "special": "hesabınıza özel",
-    "explore_note": "Keşfet ve paylaşma henüz açılmadı; bu iki satır açıldığında geçerli olur.",
     "summary": {
       "open_games": "{{n}} açık oyun",
       "open_games_unlimited": "sınırsız açık oyun",
@@ -1492,5 +1492,67 @@
       "hidden": "Keşfet’te gizli",
       "removed": "Keşfet’ten kaldırıldı"
     }
+  },
+  "moderation": {
+    "tabs": "Yönetim bölümleri",
+    "tab": {
+      "reports": "Bildirilenler",
+      "removed": "Kaldırılanlar",
+      "site": "Site"
+    },
+    "owner_actions": "Site sahibi işlemleri",
+    "moderator_actions": "Moderatör işlemleri",
+    "reports": "Bildirilen quizler",
+    "status": "Bildirim durumu",
+    "open": "Açık",
+    "closed": "Kapatılan",
+    "no_reports": "Burada bildirim yok.",
+    "reasons": "Sebepler",
+    "more_reports": "Son {{shown}} bildirim gösteriliyor; toplam {{total}}.",
+    "outcome": {
+      "dismissed": "bildirim kapatıldı",
+      "removed": "quiz kaldırıldı"
+    },
+    "hidden": "Quiz şu anda Keşfet’te görünmüyor.",
+    "locked": "Quiz Keşfet’ten kaldırıldı.",
+    "review": "Quizi incele",
+    "review_named": "{{title}}: quizi incele",
+    "removed": "Keşfet’ten kaldırılanlar",
+    "no_removed": "Kaldırılmış quiz yok.",
+    "removed_by": "Kaldıran: {{name}}",
+    "note": "Not: {{note}}",
+    "back_removed": "Kaldırılanlara dön",
+    "not_locked": "Bu quiz artık kaldırılanlar arasında değil.",
+    "dismiss": {
+      "button": "Bildirimi kapat",
+      "text": "{{title}} Keşfet’te kalır. Bildirim kapatılanlara taşınır.",
+      "done": "Bildirim kapatıldı."
+    },
+    "suspend": {
+      "button": "Paylaşmasını kapat",
+      "text": "{{account}} hesabının bütün paylaşımları Keşfet’te gizlenir. Süre dolunca kısıtlama kendiliğinden kalkar.",
+      "how_long": "Ne kadar?",
+      "days": "{{count}} gün",
+      "done": "Hesabın paylaşması kapatıldı."
+    },
+    "remove": {
+      "button": "Keşfet’ten kaldır",
+      "text": "{{title}} Keşfet’ten kalkar ve kilitlenir. Sahibi quizi kullanmaya devam eder ama yeniden paylaşamaz.",
+      "done": "Quiz Keşfet’ten kaldırıldı."
+    },
+    "unlock": {
+      "button": "Kilidi aç",
+      "text": "{{title}} quizinin kilidi kalkar; sahibi yeniden paylaşabilir.",
+      "done": "Kilit açıldı."
+    },
+    "delete": {
+      "button": "Tamamen sil",
+      "title": "Quizi tamamen sil",
+      "warning": "Geri alınamaz. Sorular, oyunlar ve sonuçları kalıcı olarak silinir.",
+      "text": "Quiz sahibinin hesabından da gider. Başkalarının kopyaları kalır.",
+      "label": "Onaylamak için quiz adını yazın: {{title}}",
+      "done": "Quiz tamamen silindi."
+    },
+    "reason_owner_sees": "Sebep (sahibi görür)"
   }
 }

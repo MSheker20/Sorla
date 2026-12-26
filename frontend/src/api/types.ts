@@ -878,10 +878,7 @@ export interface ExploreCard {
   mine: boolean
 }
 
-export interface ExplorePage {
-  items: ExploreCard[]
-  next_cursor: string | null
-}
+export type ExplorePage = CursorPage<ExploreCard>
 
 export interface ExploreVideo {
   id: string
@@ -928,6 +925,45 @@ export interface ExploreAnswer {
   correct_option_ids: Uuid[]
   correct_value: number | null
   explanation: LocalizedText
+}
+
+export interface QuizReport {
+  reason: ReportReason
+  note: string | null
+  created_at: Timestamp
+  outcome: 'dismissed' | 'removed' | null
+  /** Yalnız site sahibine gelir (X25). */
+  reporter_name?: string
+}
+
+/** Bildirilen quiz; `title` son bildirim anındaki başlıktır, `reports` en yeni 50 kayıttır. */
+export interface ReportedQuiz {
+  quiz_id: Uuid
+  title: LocalizedText
+  account_name: string
+  visible: boolean
+  locked: boolean
+  report_count: number
+  reports: QuizReport[]
+}
+
+export interface RemovedQuiz {
+  quiz_id: Uuid
+  title: LocalizedText
+  account_name: string
+  removed_at: Timestamp
+  removed_by_name: string | null
+  reason: ReportReason
+  note: string | null
+}
+
+export interface CursorPage<T> {
+  items: T[]
+  next_cursor: string | null
+}
+
+export interface LockedQuiz extends ExploreQuiz {
+  answers: ExploreAnswer[]
 }
 
 export interface CopyInput {

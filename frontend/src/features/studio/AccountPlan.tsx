@@ -74,12 +74,15 @@ function NameForm({ name }: { name: string }): JSX.Element {
           autoComplete="organization"
           value={value}
           aria-invalid={next === '' || error !== null}
-          aria-describedby="acc-name-msg"
+          aria-describedby="acc-name-help acc-name-msg"
           className={`${inputCls} max-w-sm`}
           onChange={(e) => {
             setDraft(e.target.value)
           }}
         />
+        <p id="acc-name-help" className={helpCls}>
+          {t('account.name_help')}
+        </p>
         <div id="acc-name-msg">
           <ErrorAlert error={error} />
         </div>
@@ -132,7 +135,6 @@ function PlanPanel({ me }: { me: AdminUser }): JSX.Element | null {
           </div>
         ))}
       </dl>
-      <p className={helpCls}>{t('limits.explore_note')}</p>
       <p className={helpCls}>{t('account.plan_help')}</p>
     </section>
   )

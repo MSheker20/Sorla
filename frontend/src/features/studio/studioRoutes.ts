@@ -32,6 +32,7 @@ export const studioRoute: RouteObject = {
     { path: 'themes/new', lazy: async () => ({ Component: (await import('./ThemeEditorPage')).default }) },
     { path: 'themes/:themeId', lazy: async () => ({ Component: (await import('./ThemeEditorPage')).default }) },
     { path: 'admin', lazy: async () => ({ Component: (await import('./AdminPage')).default }) },
+    { path: 'admin/quizzes/:quizId', lazy: async () => ({ Component: (await import('./LockedQuizPage')).default }) },
     { path: 'admin/accounts/:accountId', lazy: async () => ({ Component: (await import('./AdminAccountPage')).default }) },
     {
       path: 'help',

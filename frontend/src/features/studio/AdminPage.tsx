@@ -14,57 +14,97 @@ import { eventDetail } from './eventDetail'
 import { formatDateTime, formatRelative } from './formatDate'
 import { LoadFailed } from './LoadFailed'
 import { formatBytes } from './mediaLogic'
+import { Removed, Reports } from './Moderation'
 import { PageTitle } from './PageTitle'
+import { SectionTabs } from './SectionTabs'
 import { getSiteStatus, listAccounts, listLiveGames, listPlatformEvents, studioKeys } from './studioApi'
 import { btnPrimary, btnSecondary, headingCls, helpCls, panelCls } from './ui'
+import { useMe } from './useMe'
 
 /** Canlı oyun listesi bu aralıkla tazelenir. */
 const GAMES_POLL_MS = 15_000
 
-/** Rota: /studio/admin — yalnız site sahibi (S50). Başka hesapta uçlar 404 döner ve sayfa bunu gösterir. */
+/** Rota: /studio/admin — site sahibi (S50) bütün bölümleri, moderatör yalnız bildirimleri görür. Başka hesapta uçlar 404 döner. */
 export default function AdminPage(): JSX.Element {
   const { t } = useTranslation('studio')
-  const accounts = useQuery({ queryKey: studioKeys.adminAccounts(), queryFn: ({ signal }) => listAccounts(signal), retry: false })
-  const [creating, setCreating] = useState(false)
-
+  const me = useMe()
+  const moderator = me.data?.is_platform_owner !== true && me.data?.duty === 'moderator'
   return (
     <div className="flex flex-col gap-6">
       <PageTitle>{t('admin.title')}</PageTitle>
-      {accounts.isPending && (
+      {me.isPending ? (
         <p role="status" className="text-ink-muted">
           {t('status.loading')}
         </p>
+      ) : moderator ? (
+        <Reports owner={false} />
+      ) : (
+        <OwnerSections />
       )}
-      {accounts.isError && <LoadFailed error={accounts.error} retry={() => void accounts.refetch()} />}
-      {accounts.data !== undefined && (
-        <>
-          <section aria-labelledby="admin-accounts" className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id="admin-accounts" className={headingCls}>
-                {t('admin.accounts')}
-              </h2>
-              <button
-                type="button"
-                className={btnPrimary}
-                onClick={() => {
-                  setCreating(true)
-                }}
-              >
-                <Icon name="plus" />
-                {t('admin.create')}
-              </button>
-            </div>
-            <ul aria-labelledby="admin-accounts" className="flex flex-col gap-4">
-              {accounts.data.map((a) => (
-                <AccountRow key={a.id} account={a} />
-              ))}
-            </ul>
-          </section>
-          <LiveGames />
-          <Status />
-          <Events />
-        </>
-      )}
+    </div>
+  )
+}
+
+function OwnerSections(): JSX.Element {
+  const { t } = useTranslation('studio')
+  // Hesap listesi aynı zamanda yetki denetimidir: site sahibi olmayan 404 alır ve bölümler hiç çizilmez.
+  const accounts = useQuery({ queryKey: studioKeys.adminAccounts(), queryFn: ({ signal }) => listAccounts(signal), retry: false })
+  if (accounts.data === undefined) {
+    if (accounts.isError) return <LoadFailed error={accounts.error} retry={() => void accounts.refetch()} />
+    return (
+      <p role="status" className="text-ink-muted">
+        {t('status.loading')}
+      </p>
+    )
+  }
+  return (
+    <SectionTabs
+      label={t('moderation.tabs')}
+      tabs={[
+        { id: 'hesaplar', label: t('admin.accounts'), content: <Accounts accounts={accounts.data} /> },
+        { id: 'bildirilenler', label: t('moderation.tab.reports'), content: <Reports owner /> },
+        { id: 'kaldirilanlar', label: t('moderation.tab.removed'), content: <Removed /> },
+        {
+          id: 'site',
+          label: t('moderation.tab.site'),
+          content: (
+            <>
+              <LiveGames />
+              <Status />
+              <Events />
+            </>
+          ),
+        },
+      ]}
+    />
+  )
+}
+
+function Accounts({ accounts }: { accounts: readonly AdminAccount[] }): JSX.Element {
+  const { t } = useTranslation('studio')
+  const [creating, setCreating] = useState(false)
+  return (
+    <section aria-labelledby="admin-accounts" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="admin-accounts" className={headingCls}>
+          {t('admin.accounts')}
+        </h2>
+        <button
+          type="button"
+          className={btnPrimary}
+          onClick={() => {
+            setCreating(true)
+          }}
+        >
+          <Icon name="plus" />
+          {t('admin.create')}
+        </button>
+      </div>
+      <ul aria-labelledby="admin-accounts" className="flex flex-col gap-4">
+        {accounts.map((a) => (
+          <AccountRow key={a.id} account={a} />
+        ))}
+      </ul>
       {creating && (
         <AccountActionDialog
           action={{ kind: 'create' }}
@@ -74,7 +114,7 @@ export default function AdminPage(): JSX.Element {
           }}
         />
       )}
-    </div>
+    </section>
   )
 }
 

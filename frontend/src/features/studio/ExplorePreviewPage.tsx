@@ -17,6 +17,7 @@ import { localeNames } from './errorText'
 import { exploreKeys, getExploreAnswers, useExploreQuiz } from './exploreApi'
 import { ExploreClosed } from './ExplorePage'
 import { LoadFailed } from './LoadFailed'
+import { ModerationButtons, type ModeratedQuiz } from './Moderation'
 import { PageHeader } from './PageHeader'
 import { QuizCover } from './QuizCard'
 import { ReportDialog } from './ReportDialog'
@@ -35,7 +36,8 @@ export default function ExplorePreviewPage(): JSX.Element {
   if (isApiError(quiz.error) && quiz.error.status === 404) {
     return (
       <div className="flex flex-col items-start gap-4">
-        <h1 className="text-xl font-extrabold">{t('explore.gone')}</h1>
+        {/* İşlemden sonra açan düğme yok olur; odak başlıkta sürer. */}
+        <h1 tabIndex={-1} ref={(el) => { el?.focus() }} className="text-xl font-extrabold">{t('explore.gone')}</h1>
         <Link to="/studio/explore" className={btnSecondary}>
           {t('explore.back')}
         </Link>
@@ -67,7 +69,7 @@ function Preview({ quiz: q }: { quiz: ExploreQuiz }): JSX.Element {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   // Seçim quizin sorularına göre okunur: önizleme tazelenince silinmiş soru gönderilmez.
   const chosen = q.questions.filter((x) => selected.has(x.id)).map((x) => x.id)
-  const wide = 'max-sm:flex-1'
+  const wide = 'max-sm:flex-auto max-sm:whitespace-nowrap'
   const rows: [string, string][] = [
     [t('explore.category_label'), t(`explore.category.${q.category}`)],
     [t('explore.audience_label'), t(`explore.audience.${q.audience}`)],
@@ -81,6 +83,7 @@ function Preview({ quiz: q }: { quiz: ExploreQuiz }): JSX.Element {
         back="/studio/explore"
         backLabel={t('explore.back')}
         morph={`explore-${q.id}`}
+        stacked
         sub={
           <>
             {q.account_name} · {t('quizzes.questions', { count: q.question_count })} · {localeNames(i18n, q.content_locales)}
@@ -140,20 +143,18 @@ function Preview({ quiz: q }: { quiz: ExploreQuiz }): JSX.Element {
         </div>
       </section>
 
-      <Questions
-        quiz={q}
-        selected={selected}
-        onSelect={setSelected}
-      />
+      <StaffActions quiz={{ id: q.id, title, account_name: q.account_name }} />
+
+      <Questions quiz={q} selected={selected} onSelect={setSelected} />
 
       {chosen.length > 0 && (
-        <div className="sticky bottom-5 z-(--z-sticky) flex items-center gap-2 self-center rounded-pill border-(length:--bw-2) border-edge bg-paper py-1.5 pr-1.5 pl-5 shadow-(--shadow-stamp) max-md:bottom-19 max-sm:justify-between max-sm:self-stretch">
+        <div className="sticky bottom-5 z-(--z-sticky) flex items-center gap-2 self-center rounded-pill border-(length:--bw-2) border-edge bg-paper py-1.5 pr-1.5 pl-5 whitespace-nowrap shadow-(--shadow-stamp) max-md:bottom-19 max-sm:justify-between max-sm:self-stretch max-sm:pl-4">
           <span role="status" className="text-sm font-bold">
             {t('explore.selected', { count: chosen.length })}
           </span>
           <button
             type="button"
-            className={`${btnSecondary} border-transparent`}
+            className={`${btnSecondary} border-transparent max-sm:px-2`}
             onClick={() => {
               setSelected(new Set())
               document.getElementById('explore-select-all')?.focus()
@@ -194,7 +195,23 @@ function Preview({ quiz: q }: { quiz: ExploreQuiz }): JSX.Element {
   )
 }
 
-/** Sorular ve ara slaytlar; `onSelect` yoksa (ya da quiz kişinin kendisininse) seçim kutusu çizilmez. */
+/** Moderatör ve site sahibinin işlemleri; bildirim olmadan da kaldırabilirler (X25). */
+function StaffActions({ quiz }: { quiz: ModeratedQuiz }): JSX.Element | null {
+  const { t } = useTranslation('studio')
+  const me = useMe().data
+  const owner = me?.is_platform_owner === true
+  if (!owner && me?.duty !== 'moderator') return null
+  return (
+    <section aria-labelledby="explore-staff" className={`${panelCls} flex flex-wrap items-center gap-3`}>
+      <h2 id="explore-staff" className={`${headingCls} flex-1`}>
+        {t(owner ? 'moderation.owner_actions' : 'moderation.moderator_actions')}
+      </h2>
+      <ModerationButtons quiz={quiz} actions={owner ? ['remove', 'delete'] : ['remove']} />
+    </section>
+  )
+}
+
+/** Sorular ve ara slaytlar; kişinin kendi quizinde seçim kutusu çizilmez. */
 function Questions({ quiz: q, selected, onSelect }: { quiz: ExploreQuiz; selected: ReadonlySet<string>; onSelect: (ids: ReadonlySet<string>) => void }): JSX.Element {
   const { t } = useTranslation('studio')
   const [shown, setShown] = useState(false)

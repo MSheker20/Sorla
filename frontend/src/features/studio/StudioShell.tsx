@@ -169,7 +169,7 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
             <span className={label}>{small ? t('nav.expand') : t('nav.collapse')}</span>
           </button>
           <NotificationBell className={`${item} max-md:hidden`} labelClassName={label} />
-          <AccountMenu name={me.data === undefined ? '' : me.data.name !== '' ? me.data.name : me.data.email} owner={me.data?.is_platform_owner === true} className={item} labelClassName={label} onGuide={() => { setGuide('open') }} onLogout={onLogout} />
+          <AccountMenu name={me.data === undefined ? '' : me.data.name !== '' ? me.data.name : me.data.email} staff={me.data?.is_platform_owner === true || me.data?.duty === 'moderator'} className={item} labelClassName={label} onGuide={() => { setGuide('open') }} onLogout={onLogout} />
         </aside>
         <main id="studio-main" tabIndex={-1} className="min-w-0 flex-1 p-5 focus:outline-none max-md:pb-28 lg:p-8">
           <div className="mx-auto w-full max-w-375">

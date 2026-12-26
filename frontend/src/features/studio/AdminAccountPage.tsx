@@ -71,7 +71,6 @@ function Detail({ account: a }: { account: AdminAccount }): JSX.Element {
           {t('admin.detail.limits')}
         </h2>
         <p className={helpCls}>{t('admin.detail.limits_help')}</p>
-        <p className={helpCls}>{t('limits.explore_note')}</p>
         <ul aria-labelledby="acc-limits" className="flex flex-col divide-y divide-line">
           {CAPABILITIES.map((c) => (
             <LimitRow key={c} account={a} capability={c} />

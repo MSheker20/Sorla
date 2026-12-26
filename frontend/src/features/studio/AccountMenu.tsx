@@ -11,8 +11,8 @@ import { usePanel } from './usePanel'
 
 const ROW = 'flex min-h-11 w-full items-center gap-3 rounded-1 px-3 text-left text-sm font-semibold hover:bg-hover'
 
-/** Menünün altındaki hesap düğmesi ve paneli: görünüm, hesap, yönetim (yalnız site sahibi), rehber, kısayollar, yenilikler, çıkış. */
-export function AccountMenu({ name, owner, className, labelClassName, onGuide, onLogout }: { name: string; owner: boolean; className: string; labelClassName: string; onGuide: () => void; onLogout: () => void }): JSX.Element {
+/** Menünün altındaki hesap düğmesi ve paneli: görünüm, hesap, yönetim (site sahibi ve moderatör), rehber, kısayollar, yenilikler, çıkış. */
+export function AccountMenu({ name, staff, className, labelClassName, onGuide, onLogout }: { name: string; staff: boolean; className: string; labelClassName: string; onGuide: () => void; onLogout: () => void }): JSX.Element {
   const { t } = useTranslation(['studio', 'common'])
   const look = useLook()
   const { pathname } = useLocation()
@@ -65,7 +65,7 @@ export function AccountMenu({ name, owner, className, labelClassName, onGuide, o
           <Link to="/studio/account" className={ROW}>
             {row('settings', t('nav.account_settings'))}
           </Link>
-          {owner && (
+          {staff && (
             <Link to="/studio/admin" className={ROW}>
               {row('users', t('admin.title'))}
             </Link>

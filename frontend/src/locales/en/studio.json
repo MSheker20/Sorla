@@ -206,7 +206,8 @@
     "revoke": "Revoke all sessions",
     "revoke_confirm": "All sessions except this device, all host screens and all big screens close; anyone signed in elsewhere must sign in again.",
     "revoke_yes": "Yes, revoke",
-    "revoked": "All other sessions were revoked."
+    "revoked": "All other sessions were revoked.",
+    "name_help": "This name appears on the quizzes you share in Explore."
   },
   "team": {
     "new": "New team",
@@ -1225,7 +1226,7 @@
       "identity": "Name and role",
       "duty": "Role",
       "owner": "Site owner",
-      "duty_help": "The moderator role does not give any extra permission yet.",
+      "duty_help": "A moderator handles reports, removes quizzes from Explore and turns off sharing for 7 or 30 days. A member only manages their own content.",
       "plan": "Plan",
       "save": "Save changes",
       "saved": "Account updated.",
@@ -1300,7 +1301,6 @@
     "teams_per_game": "At most {{n}} per game",
     "until": "until {{date}}",
     "special": "specific to your account",
-    "explore_note": "Explore and sharing are not open yet; these two rows take effect once they are.",
     "summary": {
       "open_games": "{{n}} open game",
       "open_games_unlimited": "unlimited open games",
@@ -1492,5 +1492,67 @@
       "hidden": "Hidden in Explore",
       "removed": "Removed from Explore"
     }
+  },
+  "moderation": {
+    "tabs": "Management sections",
+    "tab": {
+      "reports": "Reported",
+      "removed": "Removed",
+      "site": "Site"
+    },
+    "owner_actions": "Site owner actions",
+    "moderator_actions": "Moderator actions",
+    "reports": "Reported quizzes",
+    "status": "Report status",
+    "open": "Open",
+    "closed": "Closed",
+    "no_reports": "There are no reports here.",
+    "reasons": "Reasons",
+    "more_reports": "Showing the latest {{shown}} of {{total}} reports.",
+    "outcome": {
+      "dismissed": "report closed",
+      "removed": "quiz removed"
+    },
+    "hidden": "This quiz is not visible in Explore right now.",
+    "locked": "This quiz was removed from Explore.",
+    "review": "Review the quiz",
+    "review_named": "{{title}}: review the quiz",
+    "removed": "Removed from Explore",
+    "no_removed": "No quizzes have been removed.",
+    "removed_by": "Removed by: {{name}}",
+    "note": "Note: {{note}}",
+    "back_removed": "Back to removed quizzes",
+    "not_locked": "This quiz is no longer among the removed ones.",
+    "dismiss": {
+      "button": "Close the report",
+      "text": "{{title}} stays in Explore. The report moves to the closed ones.",
+      "done": "The report was closed."
+    },
+    "suspend": {
+      "button": "Turn off their sharing",
+      "text": "Everything {{account}} shares is hidden from Explore. The restriction ends by itself when the time is up.",
+      "how_long": "For how long?",
+      "days": "{{count}} days",
+      "done": "Sharing was turned off for the account."
+    },
+    "remove": {
+      "button": "Remove from Explore",
+      "text": "{{title}} leaves Explore and is locked. The owner can keep using the quiz but cannot share it again.",
+      "done": "The quiz was removed from Explore."
+    },
+    "unlock": {
+      "button": "Unlock",
+      "text": "{{title}} is unlocked and its owner can share it again.",
+      "done": "The quiz was unlocked."
+    },
+    "delete": {
+      "button": "Delete completely",
+      "title": "Delete the quiz completely",
+      "warning": "This cannot be undone. The questions, games and results are deleted permanently.",
+      "text": "It also disappears from the owner’s account. Copies other people made stay.",
+      "label": "Type the quiz name to confirm: {{title}}",
+      "done": "The quiz was deleted completely."
+    },
+    "reason_owner_sees": "Reason (the owner sees it)"
   }
 }

@@ -66,6 +66,7 @@ describe('Yönetim sayfası', () => {
     expect(first).toHaveTextContent('EtkinModeratörGüvenilir1 istisna')
     expect(first).toHaveTextContent('/ 500 MB')
     expect(screen.getByText('Şifre bekleniyor')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Site' }))
     const events = await screen.findByRole('list', { name: 'Son işlemler' })
     expect(within(events).getByText('Hesap donduruldu')).toBeInTheDocument()
     expect(within(events).getByText('Sunucu komutu')).toBeInTheDocument()
@@ -85,7 +86,7 @@ describe('Yönetim sayfası', () => {
         { ...base, id: 4, action: 'account_created', actor_name: null, detail: null },
       ],
     })
-    renderStudio('/studio/admin')
+    renderStudio('/studio/admin?bolum=site')
     const rows = within(await screen.findByRole('list', { name: 'Son işlemler' })).getAllByRole('listitem')
     expect(rows[0]).toHaveTextContent('Kısıtlı → Güvenilir')
     expect(rows[0]).toHaveTextContent('Yapan: Yönetici · Panel')
@@ -168,7 +169,7 @@ describe('Yönetim sayfası', () => {
         game({ id: 'g3', account_name: 'Dernek', playing: false, status: '', stage: 0, question: 0, host_connected: false }),
       ],
     })
-    renderStudio('/studio/admin')
+    renderStudio('/studio/admin?bolum=site')
     const playing = within(await screen.findByRole('list', { name: 'Şu an oynanıyor' })).getAllByRole('listitem')
     expect(playing).toHaveLength(2)
     expect(playing[0]).toHaveTextContent('OkulSüre akıyor · Etap 2/3 · Soru 7/20Sunucu bağlı5 grup')
@@ -181,7 +182,7 @@ describe('Yönetim sayfası', () => {
   it('Durum sürümü, diski ve yedeğin sonucunu gösterir; uyarı yalnız yedek eskiyince ya da hiç yokken çıkar', async () => {
     let status = STATUS
     setup([account({})], { 'GET /admin/status': () => status })
-    const { qc } = renderStudio('/studio/admin')
+    const { qc } = renderStudio('/studio/admin?bolum=site')
     const region = await screen.findByRole('region', { name: 'Durum' })
     expect(await within(region).findByText(/\(abcdef1\)/)).toBeInTheDocument()
     expect(within(region).getByText('12.0 GiB / 40.0 GiB')).toBeInTheDocument()
