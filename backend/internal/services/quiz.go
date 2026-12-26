@@ -843,6 +843,9 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 	if err != nil {
 		return nil, nil, err
 	}
+	if in.demo { // demo hesabın sınırlarına takılmaz
+		caps.OpenGames, caps.TeamsPerGame = nil, maxOpenTeams
+	}
 	var plan *gamePlan
 	var teams []models.CompetitionTeam
 	if competition != nil {
@@ -854,7 +857,7 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 			return nil, nil, ErrCompetitionNotReady
 		}
 		if in.demo { // fazla grup demoyu engellemez
-			plan.teams = plan.teams[:min(len(plan.teams), maxTeamsPerStage, caps.TeamsPerGame)]
+			plan.teams = plan.teams[:min(len(plan.teams), maxTeamsPerStage)]
 		}
 		teams, err = pickTeams(plan.teams, in, caps.TeamsPerGame)
 		if err != nil {
@@ -867,7 +870,7 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 		}
 	}
 	// Hesap kilidi quiz kilitlerinden sonra alınır; ters sıra, aynı quiz'i açan istekle kilitlenmeye yol açar.
-	if !in.demo && caps.OpenGames != nil {
+	if caps.OpenGames != nil {
 		n, err := r.LockOpenGames(owner)
 		if err != nil {
 			return nil, nil, err

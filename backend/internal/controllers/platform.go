@@ -29,6 +29,9 @@ func registerPlatform(api, g *gin.RouterGroup, reg *registrar, d Deps, lim, pw g
 	reg.add(g, http.MethodPut, "/me/name", AuthAdmin, lim,
 		middleware.RateLimit(d.Limiter, middleware.ByPrincipal("admname"), 5.0/60.0, 5), p.rename)
 
+	reg.add(g, http.MethodGet, "/me/notifications", AuthAdmin, lim, p.notifications)
+	reg.add(g, http.MethodPost, "/me/notifications/read", AuthAdmin, lim, p.readNotifications)
+
 	o := g.Group("/admin", middleware.RequirePlatformOwner(), lim)
 	reg.add(o, http.MethodGet, "/accounts", AuthOwner, p.accounts)
 	reg.add(o, http.MethodPost, "/accounts", AuthOwner, pw, p.createAccount)
@@ -200,7 +203,7 @@ func (p *platformController) rename(c *gin.Context) {
 		return
 	}
 	me, name := middleware.AdminFrom(c).UserID, strings.TrimSpace(body.Name)
-	if err := p.d.Accounts.Update(c.Request.Context(), services.PanelActor(me), me, services.AccountPatch{Name: &name}); err != nil {
+	if err := p.d.Accounts.Rename(c.Request.Context(), me, name); err != nil {
 		Fail(c, err)
 		return
 	}
@@ -286,7 +289,7 @@ func (p *platformController) events(c *gin.Context) {
 	out := make([]gin.H, 0, len(rows))
 	for _, e := range rows {
 		out = append(out, gin.H{"id": e.ID, "source": e.Source, "action": e.Action, "account_name": e.AccountName,
-			"account_email": e.AccountEmail, "created_at": e.CreatedAt})
+			"account_email": e.AccountEmail, "detail": e.Detail, "created_at": e.CreatedAt})
 	}
 	Respond(c, http.StatusOK, out)
 }

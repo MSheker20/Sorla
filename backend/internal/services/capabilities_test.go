@@ -24,6 +24,10 @@ func TestEffectiveCapabilities(t *testing.T) {
 		assert.Equal(t, want, effectiveCapabilities(plan, nil, t0, 700*mb), plan)
 	}
 
+	for _, plan := range []string{models.PlanTrusted, models.PlanInstitution} {
+		assert.Equal(t, 5000*mb, effectiveCapabilities(plan, nil, t0, 5000*mb).MediaQuota, "standard'dan az olmaz")
+	}
+
 	// Süreli > kalıcı > paket; satırların sırası önemsizdir.
 	temp := models.AccountOverride{Capability: models.CapTeamsPerGame, Value: n(10), ExpiresAt: at(time.Hour)}
 	perm := models.AccountOverride{Capability: models.CapTeamsPerGame, Value: n(50)}

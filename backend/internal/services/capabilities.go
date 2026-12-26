@@ -1,6 +1,7 @@
 package services
 
 import (
+	"slices"
 	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/models"
@@ -32,9 +33,9 @@ func planCapabilities(plan string, standardQuota int64) Capabilities {
 		one := 1
 		c.Share, c.MediaQuota, c.OpenGames, c.TeamsPerGame = false, 100<<20, &one, 20
 	case models.PlanTrusted:
-		c.MediaQuota = 1024 << 20
+		c.MediaQuota = max(1024<<20, standardQuota)
 	case models.PlanInstitution:
-		c.MediaQuota = 3072 << 20
+		c.MediaQuota = max(3072<<20, standardQuota)
 	}
 	return c
 }
@@ -58,6 +59,10 @@ func validOverride(capability string, value *int) bool {
 
 func overrideActive(o models.AccountOverride, now time.Time) bool {
 	return o.ExpiresAt == nil || now.Before(*o.ExpiresAt)
+}
+
+func activeOverrides(all []models.AccountOverride, now time.Time) []models.AccountOverride {
+	return slices.DeleteFunc(all, func(o models.AccountOverride) bool { return !overrideActive(o, now) })
 }
 
 // effectiveCapabilities etkin yetkilerin tek hesabıdır: süreli istisna > kalıcı istisna > paket.

@@ -143,11 +143,15 @@ const (
 	PlatformLinkCreated     = "password_link_created"
 	PlatformPasswordSet     = "password_set"
 	PlatformNameChanged     = "name_changed"
+	PlatformOwnNameChanged  = "own_name_changed" // kişi kendi adını değiştirdi; panel işlemi değildir
 	PlatformDutyChanged     = "duty_changed"
 	PlatformPlanChanged     = "plan_changed"
 	PlatformOverrideSet     = "override_set"
 	PlatformOverrideRemoved = "override_removed"
 )
+
+// NotifyOverrideExpired süreli istisna doldu bildirimidir; öbür bildirim türleri Platform* işlem adlarıdır.
+const NotifyOverrideExpired = "override_expired"
 
 // Hesap görevleri. Site sahibi ayrı bir işarettir (User.IsPlatformOwner).
 const (
@@ -215,6 +219,16 @@ type AccountOverride struct {
 	CreatedAt  time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
+// AccountNotification stüdyodaki zilin bir satırıdır; Data türe göre değişir ve işlemi yapanı içermez.
+type AccountNotification struct {
+	ID        int64      `gorm:"primaryKey"`
+	UserID    uuid.UUID  `gorm:"type:uuid;not null"`
+	Kind      string     `gorm:"type:varchar(32);not null"`
+	Data      JSON       `gorm:"type:jsonb;not null"`
+	CreatedAt time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	ReadAt    *time.Time `gorm:"type:timestamptz"`
+}
+
 // AccountLink hesabın bekleyen tek şifre belirleme bağlantısıdır (PC §3.2b); kullanılınca satır silinir.
 type AccountLink struct {
 	UserID    uuid.UUID `gorm:"type:uuid;primaryKey"`
@@ -230,6 +244,7 @@ type PlatformEvent struct {
 	ActorID   *uuid.UUID `gorm:"type:uuid"`
 	Action    string     `gorm:"type:varchar(24);not null"`
 	AccountID uuid.UUID  `gorm:"type:uuid;not null"`
+	Detail    JSON       `gorm:"type:jsonb"` // eski ve yeni değer; değeri olmayan işlemde boştur
 	CreatedAt time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
@@ -820,6 +835,6 @@ func All() []any {
 		&HostSession{}, &GameSession{}, &SessionQuestion{}, &Answer{}, &ScoreEvent{}, &PlayerDevice{},
 		&AccessTicket{}, &DisplaySession{}, &SessionTransition{}, &QuizSlide{}, &GameSlide{}, &SessionSlide{},
 		&QuestionEntry{}, &GameEntry{}, &VersusMatch{}, &VersusVote{},
-		&PlatformEvent{}, &AccountLink{}, &AccountOverride{},
+		&PlatformEvent{}, &AccountLink{}, &AccountOverride{}, &AccountNotification{},
 	}
 }

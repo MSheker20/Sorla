@@ -200,24 +200,29 @@ func (r *Repo) ListAccountOverrides(users ...uuid.UUID) ([]models.AccountOverrid
 	return out, nil
 }
 
-// DeleteAccountOverride yetkinin kalıcı ya da süreli istisnasını siler; kayıt var mıydı döner.
-func (r *Repo) DeleteAccountOverride(user uuid.UUID, capability string, temporary bool) (bool, error) {
-	res := r.db.Where("user_id = ? AND capability = ? AND (expires_at IS NOT NULL) = ?", user, capability, temporary).Delete(&models.AccountOverride{})
-	if res.Error != nil {
-		return false, fmt.Errorf("delete account override: %w", res.Error)
+// DeleteAccountOverride yetkinin kalıcı ya da süreli istisnasını siler ve sileneni döner; yoksa nil.
+func (r *Repo) DeleteAccountOverride(user uuid.UUID, capability string, temporary bool) (*models.AccountOverride, error) {
+	var gone []models.AccountOverride
+	if err := r.db.Clauses(clause.Returning{}).Where("user_id = ? AND capability = ? AND (expires_at IS NOT NULL) = ?", user, capability, temporary).
+		Delete(&gone).Error; err != nil {
+		return nil, fmt.Errorf("delete account override: %w", err)
 	}
-	return res.RowsAffected > 0, nil
+	if len(gone) == 0 {
+		return nil, nil
+	}
+	return &gone[0], nil
 }
 
-// PutAccountOverride istisnayı yazar; aynı türdeki (kalıcı/süreli) eskisinin yerine geçer.
-func (r *Repo) PutAccountOverride(o *models.AccountOverride) error {
-	if _, err := r.DeleteAccountOverride(o.UserID, o.Capability, o.ExpiresAt != nil); err != nil {
-		return err
+// PutAccountOverride istisnayı yazar; aynı türdeki (kalıcı/süreli) eskisinin yerine geçer ve onu döner (yoksa nil).
+func (r *Repo) PutAccountOverride(o *models.AccountOverride) (*models.AccountOverride, error) {
+	old, err := r.DeleteAccountOverride(o.UserID, o.Capability, o.ExpiresAt != nil)
+	if err != nil {
+		return nil, err
 	}
 	if err := r.db.Create(o).Error; err != nil {
-		return fmt.Errorf("put account override: %w", err)
+		return nil, fmt.Errorf("put account override: %w", err)
 	}
-	return nil
+	return old, nil
 }
 
 // AddPlatformEvent hesap işlemini değişmez kayda ekler (PC §3.2a).
@@ -232,13 +237,14 @@ type PlatformEventRow struct {
 	Action       string
 	AccountName  string
 	AccountEmail string
+	Detail       models.JSON
 	CreatedAt    time.Time
 }
 
 // ListPlatformEvents son limit kaydı yeniden eskiye döner.
 func (r *Repo) ListPlatformEvents(limit int) ([]PlatformEventRow, error) {
 	var rows []PlatformEventRow
-	err := r.db.Raw(`SELECT e.id, e.source, e.action, u.name AS account_name, u.email AS account_email, e.created_at
+	err := r.db.Raw(`SELECT e.id, e.source, e.action, u.name AS account_name, u.email AS account_email, e.detail, e.created_at
 FROM platform_events e JOIN users u ON u.id = e.account_id ORDER BY e.id DESC LIMIT ?`, limit).Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("list platform events: %w", err)

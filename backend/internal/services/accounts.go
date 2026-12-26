@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/mail"
@@ -322,10 +323,8 @@ func (a *Accounts) List(ctx context.Context) ([]Account, error) {
 	}
 	now := a.clock.Now()
 	byUser := map[uuid.UUID][]models.AccountOverride{}
-	for _, o := range overrides {
-		if overrideActive(o, now) {
-			byUser[o.UserID] = append(byUser[o.UserID], o)
-		}
+	for _, o := range activeOverrides(overrides, now) {
+		byUser[o.UserID] = append(byUser[o.UserID], o)
 	}
 	out := make([]Account, 0, len(rows))
 	for _, row := range rows {
@@ -335,9 +334,27 @@ func (a *Accounts) List(ctx context.Context) ([]Account, error) {
 	return out, nil
 }
 
-// Capabilities hesabın şu an geçerli yetkileridir.
-func (a *Accounts) Capabilities(ctx context.Context, u *models.User) (Capabilities, error) {
-	return loadCapabilities(a.store.Repo(ctx), u, a.clock.Now(), a.quota)
+// OwnAccount hesabın kendine gösterilen sınırları ve kullanımıdır.
+type OwnAccount struct {
+	Capabilities Capabilities
+	Overrides    []models.AccountOverride // yalnız geçerli olanlar
+	MediaBytes   int64
+}
+
+// Own hesabın şu an geçerli yetkilerini, istisnalarını ve kullandığı depolamayı döner.
+func (a *Accounts) Own(ctx context.Context, u *models.User) (*OwnAccount, error) {
+	r := a.store.Repo(ctx)
+	overrides, err := r.ListAccountOverrides(u.ID)
+	if err != nil {
+		return nil, err
+	}
+	used, err := r.MediaBytes(u.ID)
+	if err != nil {
+		return nil, err
+	}
+	now := a.clock.Now()
+	overrides = activeOverrides(overrides, now)
+	return &OwnAccount{Capabilities: effectiveCapabilities(u.Plan, overrides, now, a.quota), Overrides: overrides, MediaBytes: used}, nil
 }
 
 // AccountPatch değişecek hesap alanlarıdır; nil olan aynı kalır. Site sahibi işareti bilerek yoktur (SetOwner).
@@ -371,12 +388,74 @@ func (a *Accounts) Update(ctx context.Context, by AccountActor, id uuid.UUID, p 
 			if err := r.UpdateUser(id, map[string]any{f.column: *f.next, "updated_at": a.clock.Now().UTC()}); err != nil {
 				return fmt.Errorf("update account %s: %w", f.column, err)
 			}
-			if err := a.record(r, by, f.action, id); err != nil {
+			change := valueChange{From: f.old, To: *f.next}
+			if err := a.recordDetail(r, by, f.action, id, change); err != nil {
+				return err
+			}
+			if err := a.notifyChange(r, by, id, f.action, change); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
+}
+
+// Rename hesabın kendi adını değiştirmesidir (PUT /me/name): ayrı işlem adıyla yazılır, bildirim üretmez.
+func (a *Accounts) Rename(ctx context.Context, id uuid.UUID, name string) error {
+	if err := validateAccountName(name); err != nil {
+		return err
+	}
+	return a.change(ctx, id, func(r *repository.Repo, u *models.User) error {
+		if u.Name == name {
+			return nil
+		}
+		if err := r.UpdateUser(id, map[string]any{"name": name, "updated_at": a.clock.Now().UTC()}); err != nil {
+			return fmt.Errorf("rename account: %w", err)
+		}
+		return a.recordDetail(r, PanelActor(id), models.PlatformOwnNameChanged, id, valueChange{From: u.Name, To: name})
+	})
+}
+
+// valueChange ad, görev ve paket değişikliğinin ayrıntısıdır.
+type valueChange struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// overrideChange istisna değişikliğinin ayrıntısıdır; From nil ise önceden yoktu, To nil ise kaldırıldı ya da doldu.
+type overrideChange struct {
+	Capability string         `json:"capability"`
+	From       *overrideState `json:"from"`
+	To         *overrideState `json:"to"`
+}
+
+type overrideState struct {
+	Value     *int       `json:"value"`
+	ExpiresAt *time.Time `json:"expires_at"`
+	Reason    *string    `json:"reason,omitempty"` // yalnız platform_events'te; hesabın bildirimine girmez
+}
+
+func toOverrideState(o *models.AccountOverride, withReason bool) *overrideState {
+	if o == nil {
+		return nil
+	}
+	s := &overrideState{Value: o.Value}
+	if o.ExpiresAt != nil {
+		until := o.ExpiresAt.UTC() // veritabanından yerel dilimle okunur; kayıtta tek biçim dursun
+		s.ExpiresAt = &until
+	}
+	if withReason {
+		s.Reason = o.Reason
+	}
+	return s
+}
+
+// overrideChanged istisna işlemini hem değişmez kayda hem hesabın bildirimlerine yazar.
+func (a *Accounts) overrideChanged(r *repository.Repo, by AccountActor, action string, id uuid.UUID, capability string, from, to *models.AccountOverride) error {
+	if err := a.recordDetail(r, by, action, id, overrideChange{capability, toOverrideState(from, true), toOverrideState(to, true)}); err != nil {
+		return err
+	}
+	return a.notifyChange(r, by, id, action, overrideChange{capability, toOverrideState(from, false), toOverrideState(to, false)})
 }
 
 // OverrideInput bir yetkinin istisnasıdır. Value nil yalnız open_games'te geçerlidir (sınırsız); Days nil ise kalıcıdır.
@@ -401,10 +480,14 @@ func (a *Accounts) SetOverride(ctx context.Context, admin, id uuid.UUID, in Over
 			until := now.Add(time.Duration(*in.Days) * 24 * time.Hour)
 			o.ExpiresAt = &until
 		}
-		if err := r.PutAccountOverride(&o); err != nil {
+		if err := a.notifyExpired(r, id); err != nil { // dolmuş kaydın yerine yazılırsa bildirimi kaybolmasın
 			return err
 		}
-		return a.record(r, PanelActor(admin), models.PlatformOverrideSet, id)
+		old, err := r.PutAccountOverride(&o)
+		if err != nil {
+			return err
+		}
+		return a.overrideChanged(r, PanelActor(admin), models.PlatformOverrideSet, id, in.Capability, old, &o)
 	})
 }
 
@@ -414,11 +497,14 @@ func (a *Accounts) RemoveOverride(ctx context.Context, admin, id uuid.UUID, capa
 		return ErrValidation
 	}
 	return a.change(ctx, id, func(r *repository.Repo, _ *models.User) error {
-		removed, err := r.DeleteAccountOverride(id, capability, temporary)
-		if err != nil || !removed {
+		if err := a.notifyExpired(r, id); err != nil {
 			return err
 		}
-		return a.record(r, PanelActor(admin), models.PlatformOverrideRemoved, id)
+		old, err := r.DeleteAccountOverride(id, capability, temporary)
+		if err != nil || old == nil {
+			return err
+		}
+		return a.overrideChanged(r, PanelActor(admin), models.PlatformOverrideRemoved, id, capability, old, nil)
 	})
 }
 
@@ -459,7 +545,19 @@ func (a *Accounts) change(ctx context.Context, id uuid.UUID, fn func(*repository
 }
 
 func (a *Accounts) record(r *repository.Repo, by AccountActor, action string, account uuid.UUID) error {
+	return a.recordDetail(r, by, action, account, nil)
+}
+
+// recordDetail kaydı eski ve yeni değeriyle ekler; detail nil ise boş kalır.
+func (a *Accounts) recordDetail(r *repository.Repo, by AccountActor, action string, account uuid.UUID, detail any) error {
 	e := models.PlatformEvent{Source: by.Source, ActorID: by.UserID, Action: action, AccountID: account, CreatedAt: a.clock.Now().UTC()}
+	if detail != nil {
+		b, err := json.Marshal(detail)
+		if err != nil {
+			return fmt.Errorf("platform event detail: %w", err)
+		}
+		e.Detail = b
+	}
 	if err := r.AddPlatformEvent(&e); err != nil {
 		return fmt.Errorf("platform event: %w", err)
 	}

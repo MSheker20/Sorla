@@ -189,6 +189,10 @@ func schemaExtras() []string {
 		check("account_overrides", "value", "CASE WHEN value IS NULL THEN capability = 'open_games' WHEN capability IN ('explore','share') THEN value IN (0,1) ELSE value >= 0 END"),
 		`CREATE UNIQUE INDEX IF NOT EXISTS account_overrides_one_per_kind ON account_overrides (user_id, capability, (expires_at IS NULL))`,
 
+		// --- account_notifications
+		fk("account_notifications", "user_id", "users", "CASCADE"),
+		`CREATE INDEX IF NOT EXISTS account_notifications_user_idx ON account_notifications (user_id, id DESC)`,
+
 		// --- platform_events
 		fk("platform_events", "actor_id", "users", "RESTRICT"),
 		fk("platform_events", "account_id", "users", "RESTRICT"),

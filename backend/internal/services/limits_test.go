@@ -189,8 +189,13 @@ func TestTeamLimitFrozenAtOpen(t *testing.T) {
 	_, err = e.start(c, true)
 	require.ErrorIs(t, err, ErrPlanTeamLimit)
 	demo, err := e.studio.StartDemo(e.ctx, e.owner, DemoInput{CompetitionID: &c}, Client{})
-	require.NoError(t, err, "fazla grup demoyu engellemez")
-	assert.Len(t, demo.Bots, 3)
+	require.NoError(t, err)
+	assert.Len(t, demo.Bots, 4, "demo grup sınırına takılmaz")
+	open, err := e.studio.StartDemo(e.ctx, e.owner, DemoInput{}, Client{})
+	require.NoError(t, err)
+	for range 4 {
+		require.NoError(t, join(open))
+	}
 }
 
 // Kota paketten ve istisnadan gelir; aşan hesapta dosya silinmez, yalnız yeni yükleme (yedekten de) reddedilir.
@@ -235,4 +240,39 @@ func TestMediaQuotaFollowsCapabilities(t *testing.T) {
 	e.clock.Advance(7 * 24 * time.Hour)
 	_, err = up()
 	require.ErrorIs(t, err, ErrStorageQuota, "istisna dolunca paket kotasına döner")
+}
+
+// Eşzamanlı okumalar dolan istisnayı bir kez bildirir; okunmadan yerine yazılan dolmuş istisna da bildirilir.
+func TestExpiredOverrideNotifiedOnce(t *testing.T) {
+	e := newLimitEnv(t, models.PlanStandard)
+	expired := func() (n int) {
+		t.Helper()
+		page, err := e.accounts.Notifications(e.ctx, e.owner, "", 0)
+		require.NoError(t, err)
+		for _, it := range page.Items {
+			if it.Kind == models.NotifyOverrideExpired {
+				n++
+			}
+		}
+		return n
+	}
+	e.override(models.CapShare, ptr(0), ptr(1))
+	assert.Zero(t, expired())
+	e.clock.Advance(24 * time.Hour)
+	errs := make(chan error, 8)
+	for range 8 {
+		go func() { _, err := e.accounts.Notifications(e.ctx, e.owner, "", 0); errs <- err }()
+	}
+	for range 8 {
+		require.NoError(t, <-errs)
+	}
+	assert.Equal(t, 1, expired())
+
+	e.override(models.CapShare, ptr(0), ptr(1))
+	e.clock.Advance(24 * time.Hour)
+	e.override(models.CapShare, ptr(0), ptr(1))
+	assert.Equal(t, 2, expired())
+	e.clock.Advance(24 * time.Hour)
+	require.NoError(t, e.accounts.RemoveOverride(e.ctx, testOwner, e.owner, models.CapShare, true))
+	assert.Equal(t, 3, expired())
 }
