@@ -42,6 +42,7 @@ func (r *Repo) CloseQuizReports(quiz, by uuid.UUID, outcome string, now time.Tim
 // ReportedQuizRow bildirim listesinin öğesidir; ReportCount ve LastAt istenen durumdaki bildirimlerindir.
 type ReportedQuizRow struct {
 	ID            uuid.UUID
+	OwnerID       uuid.UUID
 	AccountName   string
 	Visible       bool
 	Locked        bool
@@ -69,7 +70,7 @@ func (r *Repo) ListReportedQuizzes(closed bool, afterTime *time.Time, afterID *u
 		args["at"], args["id"] = *afterTime, *afterID
 	}
 	var out []ReportedQuizRow
-	err := r.db.Raw(`SELECT quizzes.id, users.name AS account_name, (`+exploreVisible+`) AS visible, quizzes.removed_at IS NOT NULL AS locked,
+	err := r.db.Raw(`SELECT quizzes.id, quizzes.owner_id, users.name AS account_name, (`+exploreVisible+`) AS visible, quizzes.removed_at IS NOT NULL AS locked,
   a.report_count, a.last_at, quizzes.default_locale,
   CASE WHEN quizzes.visibility = 'public' OR quizzes.removed_at IS NOT NULL THEN quizzes.title END AS current_title,
   (SELECT o.expires_at FROM account_overrides o WHERE o.user_id = users.id AND o.capability = 'share' AND o.value = 0 AND o.expires_at > @now) AS share_suspended_until

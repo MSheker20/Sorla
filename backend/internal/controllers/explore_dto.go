@@ -206,6 +206,7 @@ type reportedQuizDTO struct {
 	ConfirmTitle        *string         `json:"confirm_title,omitempty"`
 	ShareSuspendedUntil *time.Time      `json:"share_suspended_until"`
 	AccountName         string          `json:"account_name"`
+	Mine                bool            `json:"mine"` // bakan hesabın kendi quizi
 	Visible             bool            `json:"visible"`
 	Locked              bool            `json:"locked"`
 	ReportCount         int             `json:"report_count"`
@@ -221,8 +222,8 @@ type quizReportDTO struct {
 	ReporterName *string `json:"reporter_name,omitempty"`
 }
 
-func toReportedQuizDTO(q services.ReportedQuiz, owner bool) reportedQuizDTO {
-	out := reportedQuizDTO{QuizID: q.ID, Title: q.Title, AccountName: q.AccountName, Visible: q.Visible, Locked: q.Locked, ReportCount: q.ReportCount,
+func toReportedQuizDTO(q services.ReportedQuiz, me uuid.UUID, owner bool) reportedQuizDTO {
+	out := reportedQuizDTO{QuizID: q.ID, Title: q.Title, AccountName: q.AccountName, Mine: q.OwnerID == me, Visible: q.Visible, Locked: q.Locked, ReportCount: q.ReportCount,
 		DefaultLocale: q.DefaultLocale, ShareSuspendedUntil: utcPtr(q.ShareSuspendedUntil), Reports: make([]quizReportDTO, len(q.Reports))}
 	if owner && q.CurrentTitle != nil {
 		confirm := services.ConfirmTitle(q.CurrentTitle, q.DefaultLocale)

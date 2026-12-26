@@ -298,7 +298,7 @@ func TestDeleteSharedQuiz(t *testing.T) {
 	assert.True(t, left(both), "öbür quizde kullanılıyor")
 	assert.True(t, left(foreign), "sahibinin olmayan medyaya dokunulmaz")
 	assert.Equal(t, 1, e.countRows(`SELECT count(*) FROM account_notifications WHERE user_id = ? AND kind = 'quiz_deleted' AND data->'quiz_id' IS NULL`, e.owner))
-	assert.Equal(t, 1, e.countRows(`SELECT count(*) FROM platform_events WHERE account_id = ? AND action = 'quiz_deleted' AND detail = jsonb_build_object('quiz_id', ?::text, 'reason', 'copyright')`, e.owner, id.String()))
+	assert.Equal(t, 1, e.countRows(`SELECT count(*) FROM platform_events WHERE account_id = ? AND action = 'quiz_deleted' AND detail = jsonb_build_object('quiz_id', ?::text, 'reason', 'copyright', 'quiz_title', '{"tr":"Q","en":"Q"}'::jsonb)`, e.owner, id.String()))
 }
 
 // Medya, sahibi onu başka quiz'e bağlarken silinirse ne kayıp ne iç hata olur.

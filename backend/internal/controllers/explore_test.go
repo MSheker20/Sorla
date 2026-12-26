@@ -460,6 +460,21 @@ func TestExploreReportEndpoints(t *testing.T) {
 	assert.Contains(t, note["data"], "quiz_title")
 	require.NoError(t, testDB.Model(&e.sharer).Update("duty", "moderator").Error)
 	errCode(t, e.do(http.MethodPost, e.moderation+"/suspend-sharing", e.tokM, obj{"days": 30}), http.StatusConflict, "account_is_staff")
+
+	// Moderatör kendi quizini listede ayırt eder, bildirimlerini kapatamaz.
+	mine := func(tok string) any {
+		return data(t, e.do(http.MethodGet, "/moderation/reports?limit=1&status=closed", tok, nil), http.StatusOK)["items"].([]any)[0].(obj)["mine"]
+	}
+	assert.Equal(t, []any{true, false, false}, []any{mine(e.tokS), mine(e.tokM), mine(e.tokO)})
+	errCode(t, e.do(http.MethodPost, e.moderation+"/dismiss-reports", e.tokS, nil), http.StatusConflict, "own_quiz_reports")
+	data(t, e.do(http.MethodPost, e.moderation+"/dismiss-reports", e.tokM, nil), http.StatusOK)
+
+	// İşlem kaydındaki başlık yalnız site sahibindedir.
+	events := e.do(http.MethodGet, "/admin/events", e.tokO, nil)
+	require.Equal(t, http.StatusOK, events.Code)
+	assert.Contains(t, events.Body.String(), `"quiz_title"`)
+	assert.Contains(t, events.Body.String(), e.quiz.Title["tr"])
+	errCode(t, e.do(http.MethodGet, "/admin/events", e.tokM, nil), http.StatusNotFound, "not_found")
 }
 
 // Keşfet'ten demo: açan hesap oyunu yönetir; quizin sahibi ve ötekiler oyunun hiçbir ucuna erişemez, hiçbir listede görmez.

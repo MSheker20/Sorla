@@ -524,10 +524,12 @@ func (m *Removal) validate() error {
 	return nil
 }
 
-// quizEvent quiz işlemlerinin değişmez kayıttaki ayrıntısıdır; başlık ve not bilerek yoktur.
+// quizEvent quiz işlemlerinin değişmez kayıttaki ayrıntısıdır; QuizTitle o anki başlıktır (quiz silinse de okunur). Not yazılmaz.
+// Kaydı yalnız site sahibi görür.
 type quizEvent struct {
-	QuizID uuid.UUID `json:"quiz_id"`
-	Reason string    `json:"reason,omitempty"`
+	QuizID    uuid.UUID            `json:"quiz_id"`
+	QuizTitle models.LocalizedText `json:"quiz_title"`
+	Reason    string               `json:"reason,omitempty"`
 }
 
 // quizNotice sahibine giden bildirimdir; işlemi yapan söylenmez.
@@ -579,7 +581,7 @@ func (x *Explore) Remove(ctx context.Context, by, id uuid.UUID, in Removal) erro
 		if _, err := x.closeReports(r, by, id, models.ReportRemoved); err != nil {
 			return err
 		}
-		if err := x.accounts.recordDetail(r, PanelActor(by), models.PlatformQuizRemoved, q.OwnerID, quizEvent{id, in.Reason}); err != nil {
+		if err := x.accounts.recordDetail(r, PanelActor(by), models.PlatformQuizRemoved, q.OwnerID, quizEvent{id, q.Title, in.Reason}); err != nil {
 			return err
 		}
 		return x.accounts.notifyChange(r, PanelActor(by), q.OwnerID, models.PlatformQuizRemoved,
@@ -640,7 +642,7 @@ func (x *Explore) Unlock(ctx context.Context, by, id uuid.UUID) error {
 		if err := r.UpdateQuizSharing(id, map[string]any{"removed_at": nil, "removed_by": nil, "removed_reason": nil, "removed_note": nil}); err != nil {
 			return err
 		}
-		if err := x.accounts.recordDetail(r, PanelActor(by), models.PlatformQuizUnlocked, q.OwnerID, quizEvent{QuizID: id}); err != nil {
+		if err := x.accounts.recordDetail(r, PanelActor(by), models.PlatformQuizUnlocked, q.OwnerID, quizEvent{QuizID: id, QuizTitle: q.Title}); err != nil {
 			return err
 		}
 		return x.accounts.notifyChange(r, PanelActor(by), q.OwnerID, models.PlatformQuizUnlocked, quizNotice{&id, q.Title})
@@ -679,7 +681,7 @@ func (x *Explore) Delete(ctx context.Context, by, id uuid.UUID, confirmTitle str
 		if files, err = r.DeleteUnusedMedia(quiz.OwnerID, used); err != nil {
 			return err
 		}
-		if err := x.accounts.recordDetail(r, PanelActor(by), models.PlatformQuizDeleted, quiz.OwnerID, quizEvent{id, in.Reason}); err != nil {
+		if err := x.accounts.recordDetail(r, PanelActor(by), models.PlatformQuizDeleted, quiz.OwnerID, quizEvent{id, quiz.Title, in.Reason}); err != nil {
 			return err
 		}
 		return x.accounts.notifyChange(r, PanelActor(by), quiz.OwnerID, models.PlatformQuizDeleted,

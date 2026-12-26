@@ -210,7 +210,7 @@ func (e *exploreController) reports(c *gin.Context) {
 	}
 	items := make([]reportedQuizDTO, len(page.Items))
 	for i, q := range page.Items {
-		items[i] = toReportedQuizDTO(q, middleware.AdminFrom(c).PlatformOwner)
+		items[i] = toReportedQuizDTO(q, middleware.AdminFrom(c).UserID, middleware.AdminFrom(c).PlatformOwner)
 	}
 	Respond(c, http.StatusOK, gin.H{"items": items, "next_cursor": nextCursor(page.NextCursor)})
 }

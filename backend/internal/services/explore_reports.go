@@ -17,6 +17,7 @@ import (
 var (
 	ErrAccountIsStaff   = newErr("account_is_staff")
 	ErrSuspensionLonger = newErr("suspension_longer")
+	ErrOwnQuizReports   = newErr("own_quiz_reports")
 )
 
 const (
@@ -63,18 +64,28 @@ func (x *Explore) closeReports(r *repository.Repo, by, quiz uuid.UUID, outcome s
 	return len(closed), nil
 }
 
-// DismissReports açık bildirimleri quiz'e dokunmadan kapatır. Açık bildirim yoksa hiçbir şey yazmaz.
+// DismissReports açık bildirimleri quiz'e dokunmadan kapatır. Açık bildirim yoksa hiçbir şey yazmaz. Moderatör kendi quiz'inin
+// bildirimlerini kapatamaz; site sahibi kapatabilir.
 func (x *Explore) DismissReports(ctx context.Context, by, id uuid.UUID) error {
 	return x.studio.store.InTx(ctx, func(r *repository.Repo) error {
 		q, err := x.moderated(r, id)
 		if err != nil {
 			return err
 		}
+		if q.OwnerID == by {
+			u, err := r.FindUserByID(by)
+			if err != nil {
+				return mapRepoErr(err)
+			}
+			if !u.IsPlatformOwner {
+				return ErrOwnQuizReports
+			}
+		}
 		n, err := x.closeReports(r, by, id, models.ReportDismissed)
 		if err != nil || n == 0 {
 			return err
 		}
-		return x.accounts.recordDetail(r, PanelActor(by), models.PlatformReportsDismissed, q.OwnerID, quizEvent{QuizID: id})
+		return x.accounts.recordDetail(r, PanelActor(by), models.PlatformReportsDismissed, q.OwnerID, quizEvent{QuizID: id, QuizTitle: q.Title})
 	})
 }
 
@@ -142,7 +153,8 @@ type SuspensionInput struct {
 // suspensionEvent istisna kaydına kısıtlamanın hangi quiz üzerinden verildiğini ekler.
 type suspensionEvent struct {
 	overrideChange
-	QuizID uuid.UUID `json:"quiz_id"`
+	QuizID    uuid.UUID            `json:"quiz_id"`
+	QuizTitle models.LocalizedText `json:"quiz_title"`
 }
 
 // SuspendSharing quiz sahibinin paylaşma yetkisini süreli kapatır ve bitişini döner. Öbür süreli share istisnasının yerine
@@ -186,7 +198,7 @@ func (x *Explore) SuspendSharing(ctx context.Context, by, id uuid.UUID, in Suspe
 			return err
 		}
 		change := overrideChange{models.CapShare, toOverrideState(old), toOverrideState(&o)}
-		if err := x.accounts.recordDetail(r, PanelActor(by), models.PlatformShareSuspended, owner.ID, suspensionEvent{change, id}); err != nil {
+		if err := x.accounts.recordDetail(r, PanelActor(by), models.PlatformShareSuspended, owner.ID, suspensionEvent{change, id, q.Title}); err != nil {
 			return err
 		}
 		return x.accounts.notifyChange(r, PanelActor(by), owner.ID, models.PlatformOverrideSet, change)

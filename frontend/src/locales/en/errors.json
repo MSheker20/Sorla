@@ -159,5 +159,6 @@
   "own_quiz": "This quiz is already yours.",
   "account_is_staff": "This account belongs to a staff member, so its sharing can't be turned off here.",
   "suspension_longer": "Sharing is already turned off for longer on this account.",
+  "own_quiz_reports": "You can't dismiss reports about your own quiz. The site owner can.",
   "account_name_email": "Your account name contains an email address. Change your name before sharing."
 }
