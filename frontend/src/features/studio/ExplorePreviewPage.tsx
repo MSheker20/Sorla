@@ -203,7 +203,7 @@ function StaffActions({ quiz }: { quiz: ModeratedQuiz }): JSX.Element | null {
   if (!owner && me?.duty !== 'moderator') return null
   return (
     <section aria-labelledby="explore-staff" className={`${panelCls} flex flex-wrap items-center gap-3`}>
-      <h2 id="explore-staff" className={`${headingCls} flex-1`}>
+      <h2 id="explore-staff" className={`${headingCls} flex-1 max-sm:basis-full`}>
         {t(owner ? 'moderation.owner_actions' : 'moderation.moderator_actions')}
       </h2>
       <ModerationButtons quiz={quiz} actions={owner ? ['remove', 'delete'] : ['remove']} />
