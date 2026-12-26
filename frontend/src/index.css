@@ -667,6 +667,58 @@
   background: linear-gradient(120deg, var(--c-nav), var(--c-paper) 95%);
   box-shadow: inset 0 0 0 1px var(--c-nav-edge);
 }
+/* Seçim kutusunun açılan listesi stüdyo menüsü gibi görünür. Desteklemeyen tarayıcıda sistemin kendi listesi açılır. */
+@utility select-menu {
+  @supports (appearance: base-select) {
+    &,
+    &::picker(select) {
+      appearance: base-select;
+    }
+    align-items: center;
+    gap: var(--s-2);
+    &::picker-icon {
+      content: '';
+      width: 7px;
+      height: 7px;
+      margin-inline-start: auto;
+      border: solid currentColor;
+      border-width: 0 var(--bw-2) var(--bw-2) 0;
+      rotate: 45deg;
+      translate: -2px -2px;
+    }
+    &::picker(select) {
+      min-width: max(anchor-size(width), 12rem);
+      max-height: min(24rem, 60dvh);
+      margin-block: var(--s-1);
+      padding: 6px;
+      border: var(--bw-2) solid var(--c-edge);
+      border-radius: var(--r-2);
+      background: var(--c-paper);
+      color: var(--c-ink);
+      box-shadow: var(--shadow-stamp);
+    }
+    & option {
+      min-height: 44px;
+      padding-inline: var(--s-3);
+      border-radius: var(--r-1);
+      font-weight: 600;
+    }
+    & option:is(:hover, :focus-visible) {
+      background: var(--c-hover);
+    }
+    & option:focus-visible {
+      outline-offset: -2px;
+      box-shadow: none;
+    }
+    & option:checked {
+      color: var(--c-accent);
+    }
+    & option::checkmark {
+      order: 1;
+      margin-inline-start: auto;
+    }
+  }
+}
 /* Editör araç çubuğunun paneli çubuğun içinden yükselir. */
 @utility pop-up {
   @media (prefers-reduced-motion: no-preference) {
