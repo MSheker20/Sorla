@@ -2,14 +2,16 @@
 
 Önceki varsayım yanlıştı: "tek yönetici hesabı" değil, **birden çok hesap** olacak (okul, kulüp, kurum ya da kişi). Hesabı yalnız platform sahibi açar, şimdilik sunucuda komutla. Açık kayıt yok.
 
+> **2026-12-26'da değişenler (Keşfet, [EXPLORE.md](EXPLORE.md)):** A2, A4 ve "Kapsam dışı" aşağıda işaretlidir. Görev, paket ve hesap istisnaları PC §3.2 ve §3.2c'dedir.
+
 ## Kararlar
 
 | # | Karar |
 |---|---|
 | A1 | **Hesap = kullanıcı.** Her hesabın tek girişi (e-posta + şifre) var. Ayrı "kurum" tablosu yok; bir kuruma birden çok üye ileride gerekirse eklenir. |
-| A2 | Quiz, tema, medya ve bunlardan doğan her şey (soru, hazır grup, oyun, oturum, puan, sonuç) **hesaba özel**. Başka hesabın kaydı `not_found` döner; varlığı bile sızmaz. |
+| A2 | Quiz, tema, medya ve bunlardan doğan her şey (soru, hazır grup, oyun, oturum, puan, sonuç) **hesaba özel**. Başka hesabın kaydı `not_found` döner; varlığı bile sızmaz. **Değişti (S54, 2026-12-26):** tek istisna, sahibinin "Herkese açık" yaptığı quizdir. Öbür hesaplar onu yalnız `/explore` uçlarından salt okunur görür, kopyalar ve canlı demoda dener; quizin stüdyo uçları onlara yine `not_found` döner. Tema, hazır grup, yarışma, oyun ve sonuç paylaşılmaz. |
 | A3 | **Hazır temalar ortak:** `owner_id IS NULL` olan temalar (ve onların medyası) sistem temasıdır. Her hesap bunları seçebilir; stüdyoda salt okunurdur (düzenleme ve silme yok). Seed ile oluşturulur. |
-| A4 | **Değişti (S50, 2026-12-25).** Eski karar: süper yönetici arayüzü yok, hesap yönetimi yalnız `cmd/seed` ile. Yeni karar: site sahibi (`users.is_platform_owner`, en çok bir hesap) stüdyoda yalnız kendisinin gördüğü "Yönetim" panelini kullanır; işareti yalnız `seed account set-owner` verir ya da taşır. İçerik yine hesaba özeldir: panel başka hesabın quizini, sorusunu ya da sonucunu göstermez. |
+| A4 | **Değişti (S50, 2026-12-25).** Eski karar: süper yönetici arayüzü yok, hesap yönetimi yalnız `cmd/seed` ile. Yeni karar: site sahibi (`users.is_platform_owner`, en çok bir hesap) stüdyoda yalnız kendisinin gördüğü "Yönetim" panelini kullanır; işareti yalnız `seed account set-owner` verir ya da taşır. İçerik yine hesaba özeldir: panel başka hesabın quizini, sorusunu ya da sonucunu göstermez. **Kısmen değişti (S56, S57, 2026-12-26):** site sahibinin yanına moderatör görevi (`users.duty`) gelir. İkisi paylaşılmış quizi görür ve Keşfet'ten kaldırır; site sahibi onu tamamen silebilir. Hiç paylaşılmamış quiz ve sonuçlar ikisine de kapalıdır. |
 | A5 | Hesap **dondurulabilir** (`disabled_at`): giriş kapanır, mevcut stüdyo oturumları düşer (`token_version++`). Açık oyunlar sürer (host/display/play token'ları oyuna bağlıdır). Veri silinmez; hesap silme komutu yoktur. |
 | A6 | Host, display ve play akışları değişmez: hepsi oyun token'ıyla çalışır. Oyun PIN'i ve grup kart kodu zaten küresel olarak benzersizdir. |
 
@@ -80,4 +82,6 @@ go run ./cmd/seed account set-owner --email ben@ornek.test   # site sahibi işar
 
 ## Kapsam dışı (şimdilik)
 
-Kurum içi çoklu üye ve roller, açık kayıt, hesap başına quiz sayısı kotası (depolama kotası var: PC §9.6), hesap silme, hesaplar arası quiz kopyalama, sistem temasını kopyalayıp düzenleme.
+Kurum içi çoklu üye ve roller, açık kayıt, hesap başına quiz sayısı kotası (depolama kotası var: PC §9.6), hesap silme, sistem temasını kopyalayıp düzenleme.
+
+**Değişti (2026-12-26):** "hesaplar arası quiz kopyalama" artık kapsamdadır (S54, S55). Site düzeyinde moderatör görevi (S57) ve hesap paketleri (S58) da geldi; kurum içi çoklu üye ve roller ile quiz sayısı kotası kapsam dışı kalır.
