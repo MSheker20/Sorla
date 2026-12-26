@@ -142,6 +142,41 @@ const (
 	PlatformOwnerSet        = "owner_set"
 	PlatformLinkCreated     = "password_link_created"
 	PlatformPasswordSet     = "password_set"
+	PlatformNameChanged     = "name_changed"
+	PlatformDutyChanged     = "duty_changed"
+	PlatformPlanChanged     = "plan_changed"
+	PlatformOverrideSet     = "override_set"
+	PlatformOverrideRemoved = "override_removed"
+)
+
+// Hesap görevleri. Site sahibi ayrı bir işarettir (User.IsPlatformOwner).
+const (
+	DutyMember    = "member"
+	DutyModerator = "moderator"
+)
+
+// Hesap paketleri; sınırları services/capabilities.go'dadır.
+const (
+	PlanLimited     = "limited"
+	PlanStandard    = "standard"
+	PlanTrusted     = "trusted"
+	PlanInstitution = "institution"
+)
+
+// Paketin belirlediği, istisnayla değişebilen yetkiler.
+const (
+	CapExplore      = "explore"
+	CapShare        = "share"
+	CapMediaQuotaMB = "media_quota_mb"
+	CapOpenGames    = "open_games"
+	CapTeamsPerGame = "teams_per_game"
+)
+
+// Duties, Plans ve AccountCapabilities kabul edilen değerlerdir.
+var (
+	Duties              = []string{DutyMember, DutyModerator}
+	Plans               = []string{PlanLimited, PlanStandard, PlanTrusted, PlanInstitution}
+	AccountCapabilities = []string{CapExplore, CapShare, CapMediaQuotaMB, CapOpenGames, CapTeamsPerGame}
 )
 
 // User yöneticidir (PC §3.2).
@@ -161,8 +196,23 @@ type User struct {
 	IsPlatformOwner bool `gorm:"not null;default:false" json:"-"`
 	// PasswordPending panelden açılan hesabın sahibi şifresini henüz belirlemedi (S50).
 	PasswordPending bool      `gorm:"not null;default:false" json:"-"`
+	Duty            string    `gorm:"type:varchar(16);not null;default:member" json:"-"`
+	Plan            string    `gorm:"type:varchar(16);not null;default:standard" json:"-"`
 	CreatedAt       time.Time `gorm:"type:timestamptz;not null;default:now()" json:"created_at"`
 	UpdatedAt       time.Time `gorm:"type:timestamptz;not null;default:now()" json:"updated_at"`
+}
+
+// AccountOverride hesabın paketinden ayrılan tek yetkisidir; ExpiresAt doluysa sürelidir. Yetki başına en çok
+// bir kalıcı ve bir süreli kayıt durur.
+type AccountOverride struct {
+	ID         int64      `gorm:"primaryKey"`
+	UserID     uuid.UUID  `gorm:"type:uuid;not null"`
+	Capability string     `gorm:"type:varchar(16);not null"`
+	Value      *int       `gorm:"type:integer"` // anahtarlarda 0/1; NULL yalnız open_games'te: sınırsız
+	ExpiresAt  *time.Time `gorm:"type:timestamptz"`
+	Reason     *string    `gorm:"type:varchar(200)"`
+	CreatedBy  uuid.UUID  `gorm:"type:uuid;not null"`
+	CreatedAt  time.Time  `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 // AccountLink hesabın bekleyen tek şifre belirleme bağlantısıdır (PC §3.2b); kullanılınca satır silinir.
@@ -769,6 +819,6 @@ func All() []any {
 		&HostSession{}, &GameSession{}, &SessionQuestion{}, &Answer{}, &ScoreEvent{}, &PlayerDevice{},
 		&AccessTicket{}, &DisplaySession{}, &SessionTransition{}, &QuizSlide{}, &GameSlide{}, &SessionSlide{},
 		&QuestionEntry{}, &GameEntry{}, &VersusMatch{}, &VersusVote{},
-		&PlatformEvent{}, &AccountLink{},
+		&PlatformEvent{}, &AccountLink{}, &AccountOverride{},
 	}
 }

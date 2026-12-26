@@ -604,7 +604,8 @@ func TestEveryRouteDeclaresAuth(t *testing.T) {
 	assert.ElementsMatch(t, []string{"GET /api/v1/admin/accounts", "POST /api/v1/admin/accounts",
 		"POST /api/v1/admin/accounts/:id/password-link", "POST /api/v1/admin/accounts/:id/disable",
 		"POST /api/v1/admin/accounts/:id/enable", "GET /api/v1/admin/events",
-		"GET /api/v1/admin/games", "GET /api/v1/admin/status"}, ownerRoutes)
+		"GET /api/v1/admin/games", "GET /api/v1/admin/status", "PATCH /api/v1/admin/accounts/:id",
+		"PUT /api/v1/admin/accounts/:id/overrides/:capability", "DELETE /api/v1/admin/accounts/:id/overrides/:capability"}, ownerRoutes)
 	assert.Equal(t, controllers.AuthPublic, declared["POST /api/v1/auth/password-link"])
 	assert.Equal(t, controllers.AuthPublic, declared["POST /api/v1/auth/login"])
 	for k := range declared {

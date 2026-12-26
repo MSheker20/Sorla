@@ -122,12 +122,14 @@ type AccountRow struct {
 	PasswordPending bool
 	MediaBytes      int64
 	OpenGames       int
+	Duty            string
+	Plan            string
 }
 
 // ListAccounts bütün hesapları açılış sırasıyla döner.
 func (r *Repo) ListAccounts() ([]AccountRow, error) {
 	var rows []AccountRow
-	err := r.db.Raw(`SELECT u.id, u.email, u.name, u.created_at, u.last_login_at, u.disabled_at, u.password_pending,
+	err := r.db.Raw(`SELECT u.id, u.email, u.name, u.created_at, u.last_login_at, u.disabled_at, u.password_pending, u.duty, u.plan,
   (SELECT count(*) FROM quizzes q WHERE q.owner_id = u.id AND NOT q.is_demo) AS quizzes,
   (SELECT coalesce(sum(m.size_bytes), 0) FROM media_assets m WHERE m.owner_id = u.id) AS media_bytes,
   (SELECT count(*) FROM games g LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id = g.competition_id
@@ -178,6 +180,44 @@ WHERE g.status = ? AND NOT g.is_demo ORDER BY last_activity_at DESC, g.id`, mode
 		return nil, fmt.Errorf("list open game activity: %w", err)
 	}
 	return rows, nil
+}
+
+// UpdateUser hesap alanlarını yazar.
+func (r *Repo) UpdateUser(id uuid.UUID, fields map[string]any) error {
+	return r.db.Model(&models.User{}).Where("id = ?", id).Updates(fields).Error
+}
+
+// ListAccountOverrides hesapların istisnalarını döner (süresi dolanlar dahil); users boşsa bütün hesaplarınkini.
+func (r *Repo) ListAccountOverrides(users ...uuid.UUID) ([]models.AccountOverride, error) {
+	q := r.db.Order("id")
+	if len(users) > 0 {
+		q = q.Where("user_id IN ?", users)
+	}
+	var out []models.AccountOverride
+	if err := q.Find(&out).Error; err != nil {
+		return nil, fmt.Errorf("list account overrides: %w", err)
+	}
+	return out, nil
+}
+
+// DeleteAccountOverride yetkinin kalıcı ya da süreli istisnasını siler; kayıt var mıydı döner.
+func (r *Repo) DeleteAccountOverride(user uuid.UUID, capability string, temporary bool) (bool, error) {
+	res := r.db.Where("user_id = ? AND capability = ? AND (expires_at IS NOT NULL) = ?", user, capability, temporary).Delete(&models.AccountOverride{})
+	if res.Error != nil {
+		return false, fmt.Errorf("delete account override: %w", res.Error)
+	}
+	return res.RowsAffected > 0, nil
+}
+
+// PutAccountOverride istisnayı yazar; aynı türdeki (kalıcı/süreli) eskisinin yerine geçer.
+func (r *Repo) PutAccountOverride(o *models.AccountOverride) error {
+	if _, err := r.DeleteAccountOverride(o.UserID, o.Capability, o.ExpiresAt != nil); err != nil {
+		return err
+	}
+	if err := r.db.Create(o).Error; err != nil {
+		return fmt.Errorf("put account override: %w", err)
+	}
+	return nil
 }
 
 // AddPlatformEvent hesap işlemini değişmez kayda ekler (PC §3.2a).

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/mail"
+	"slices"
 	"time"
 	"unicode/utf8"
 
@@ -66,6 +67,7 @@ type Accounts struct {
 	store   *repository.Store
 	clock   Clock
 	revoker Revoker
+	quota   int64
 }
 
 // NewAccounts Accounts üretir; clock nil ise gerçek saat.
@@ -73,7 +75,13 @@ func NewAccounts(store *repository.Store, clock Clock) *Accounts {
 	if clock == nil {
 		clock = RealClock{}
 	}
-	return &Accounts{store: store, clock: clock, revoker: nopRevoker{}}
+	return &Accounts{store: store, clock: clock, revoker: nopRevoker{}, quota: defaultMediaQuota}
+}
+
+// WithMediaQuota standard paketin medya kotasını (MEDIA_QUOTA_MB, bayt) ayarlar ve a'yı döner.
+func (a *Accounts) WithMediaQuota(bytes int64) *Accounts {
+	a.quota = bytes
+	return a
 }
 
 // WithRevoker iptal bildirimlerini r'ye bağlar ve a'yı döner.
@@ -95,7 +103,11 @@ func (n NewAccount) validateIdentity() error {
 	if err != nil || addr.Address != n.Email || len(n.Email) > emailMaxLen {
 		return ErrInvalidEmail
 	}
-	if c := utf8.RuneCountInString(n.Name); c < 1 || c > nameMaxRunes {
+	return validateAccountName(n.Name)
+}
+
+func validateAccountName(name string) error {
+	if c := utf8.RuneCountInString(name); c < 1 || c > nameMaxRunes {
 		return ErrInvalidName
 	}
 	return nil
@@ -290,9 +302,124 @@ func (a *Accounts) FindByEmail(ctx context.Context, email string) (*models.User,
 	return u, mapRepoErr(err)
 }
 
+// Account hesap listesi satırıdır; Overrides yalnız geçerli istisnalardır.
+type Account struct {
+	repository.AccountRow
+	Overrides    []models.AccountOverride
+	Capabilities Capabilities
+}
+
 // List bütün hesapları döner.
-func (a *Accounts) List(ctx context.Context) ([]repository.AccountRow, error) {
-	return a.store.Repo(ctx).ListAccounts()
+func (a *Accounts) List(ctx context.Context) ([]Account, error) {
+	r := a.store.Repo(ctx)
+	rows, err := r.ListAccounts()
+	if err != nil {
+		return nil, err
+	}
+	overrides, err := r.ListAccountOverrides()
+	if err != nil {
+		return nil, err
+	}
+	now := a.clock.Now()
+	byUser := map[uuid.UUID][]models.AccountOverride{}
+	for _, o := range overrides {
+		if overrideActive(o, now) {
+			byUser[o.UserID] = append(byUser[o.UserID], o)
+		}
+	}
+	out := make([]Account, 0, len(rows))
+	for _, row := range rows {
+		own := byUser[row.ID]
+		out = append(out, Account{AccountRow: row, Overrides: own, Capabilities: effectiveCapabilities(row.Plan, own, now, a.quota)})
+	}
+	return out, nil
+}
+
+// Capabilities hesabın şu an geçerli yetkileridir.
+func (a *Accounts) Capabilities(ctx context.Context, u *models.User) (Capabilities, error) {
+	return loadCapabilities(a.store.Repo(ctx), u, a.clock.Now(), a.quota)
+}
+
+// AccountPatch değişecek hesap alanlarıdır; nil olan aynı kalır. Site sahibi işareti bilerek yoktur (SetOwner).
+type AccountPatch struct {
+	Name, Duty, Plan *string
+}
+
+// Update hesabın adını, görevini ve paketini değiştirir. Her gerçek değişiklik ayrı kayda geçer.
+func (a *Accounts) Update(ctx context.Context, by AccountActor, id uuid.UUID, p AccountPatch) error {
+	if p == (AccountPatch{}) || (p.Duty != nil && !slices.Contains(models.Duties, *p.Duty)) || (p.Plan != nil && !slices.Contains(models.Plans, *p.Plan)) {
+		return ErrValidation
+	}
+	if p.Name != nil {
+		if err := validateAccountName(*p.Name); err != nil {
+			return err
+		}
+	}
+	return a.change(ctx, id, func(r *repository.Repo, u *models.User) error {
+		for _, f := range []struct {
+			column, old string
+			next        *string
+			action      string
+		}{
+			{"name", u.Name, p.Name, models.PlatformNameChanged},
+			{"duty", u.Duty, p.Duty, models.PlatformDutyChanged},
+			{"plan", u.Plan, p.Plan, models.PlatformPlanChanged},
+		} {
+			if f.next == nil || *f.next == f.old {
+				continue
+			}
+			if err := r.UpdateUser(id, map[string]any{f.column: *f.next, "updated_at": a.clock.Now().UTC()}); err != nil {
+				return fmt.Errorf("update account %s: %w", f.column, err)
+			}
+			if err := a.record(r, by, f.action, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// OverrideInput bir yetkinin istisnasıdır. Value nil yalnız open_games'te geçerlidir (sınırsız); Days nil ise kalıcıdır.
+type OverrideInput struct {
+	Capability string
+	Value      *int
+	Days       *int
+	Reason     string
+}
+
+// SetOverride istisnayı yazar; aynı türdeki (kalıcı/süreli) eskisinin yerine geçer.
+func (a *Accounts) SetOverride(ctx context.Context, admin, id uuid.UUID, in OverrideInput) error {
+	reason, ok := cleanText(in.Reason, false)
+	if !ok || utf8.RuneCountInString(reason) > maxOverrideReasonRunes || !validOverride(in.Capability, in.Value) ||
+		(in.Days != nil && (*in.Days < 1 || *in.Days > maxOverrideDays)) {
+		return ErrValidation
+	}
+	return a.change(ctx, id, func(r *repository.Repo, _ *models.User) error {
+		now := a.clock.Now().UTC()
+		o := models.AccountOverride{UserID: id, Capability: in.Capability, Value: in.Value, Reason: optional(reason), CreatedBy: admin, CreatedAt: now}
+		if in.Days != nil {
+			until := now.Add(time.Duration(*in.Days) * 24 * time.Hour)
+			o.ExpiresAt = &until
+		}
+		if err := r.PutAccountOverride(&o); err != nil {
+			return err
+		}
+		return a.record(r, PanelActor(admin), models.PlatformOverrideSet, id)
+	})
+}
+
+// RemoveOverride kalıcı ya da süreli istisnayı kaldırır. Zaten yoksa hiçbir şey yazılmaz.
+func (a *Accounts) RemoveOverride(ctx context.Context, admin, id uuid.UUID, capability string, temporary bool) error {
+	if !slices.Contains(models.AccountCapabilities, capability) {
+		return ErrValidation
+	}
+	return a.change(ctx, id, func(r *repository.Repo, _ *models.User) error {
+		removed, err := r.DeleteAccountOverride(id, capability, temporary)
+		if err != nil || !removed {
+			return err
+		}
+		return a.record(r, PanelActor(admin), models.PlatformOverrideRemoved, id)
+	})
 }
 
 // Events son hesap işlemlerini yeniden eskiye döner.

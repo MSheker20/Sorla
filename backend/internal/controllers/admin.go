@@ -144,9 +144,14 @@ func (a *adminController) me(c *gin.Context) {
 		Fail(c, err)
 		return
 	}
+	caps, err := a.d.Accounts.Capabilities(c.Request.Context(), u)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
 	v := toUserView(*u)
 	Respond(c, http.StatusOK, gin.H{"id": v.ID, "email": v.Email, "name": v.Name, "ui_locale": v.UILocale,
-		"is_platform_owner": u.IsPlatformOwner})
+		"is_platform_owner": u.IsPlatformOwner, "duty": u.Duty, "plan": u.Plan, "capabilities": toCapabilitiesView(caps)})
 }
 
 func (a *adminController) changePassword(c *gin.Context) {

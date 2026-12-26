@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/middleware"
-	"github.com/MSheker20/Sorla/backend/internal/repository"
 	"github.com/MSheker20/Sorla/backend/internal/services"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -26,12 +25,19 @@ func registerPlatform(api, g *gin.RouterGroup, reg *registrar, d Deps, lim, pw g
 	reg.add(api, http.MethodPost, "/auth/password-link", AuthPublic, middleware.NoStore(),
 		middleware.RateLimit(d.Limiter, middleware.ByIP("pwlink"), 10.0/60.0, 10), p.useLink)
 
+	// Ad değişikliği silinmeyen kayıt yazar: hesap başına dakikada 5.
+	reg.add(g, http.MethodPut, "/me/name", AuthAdmin, lim,
+		middleware.RateLimit(d.Limiter, middleware.ByPrincipal("admname"), 5.0/60.0, 5), p.rename)
+
 	o := g.Group("/admin", middleware.RequirePlatformOwner(), lim)
 	reg.add(o, http.MethodGet, "/accounts", AuthOwner, p.accounts)
 	reg.add(o, http.MethodPost, "/accounts", AuthOwner, pw, p.createAccount)
 	reg.add(o, http.MethodPost, "/accounts/:id/password-link", AuthOwner, pw, p.createLink)
 	reg.add(o, http.MethodPost, "/accounts/:id/disable", AuthOwner, pw, p.setDisabled(true))
 	reg.add(o, http.MethodPost, "/accounts/:id/enable", AuthOwner, pw, p.setDisabled(false))
+	reg.add(o, http.MethodPatch, "/accounts/:id", AuthOwner, p.updateAccount)
+	reg.add(o, http.MethodPut, "/accounts/:id/overrides/:capability", AuthOwner, p.setOverride)
+	reg.add(o, http.MethodDelete, "/accounts/:id/overrides/:capability", AuthOwner, p.removeOverride)
 	reg.add(o, http.MethodGet, "/events", AuthOwner, p.events)
 	reg.add(o, http.MethodGet, "/games", AuthOwner, p.liveGames)
 	reg.add(o, http.MethodGet, "/status", AuthOwner, p.status)
@@ -47,9 +53,36 @@ type accountView struct {
 	QuizCount   int        `json:"quiz_count"`
 	MediaBytes  int64      `json:"media_bytes"`
 	OpenGames   int        `json:"open_game_count"`
+
+	Duty         string           `json:"duty"`
+	Plan         string           `json:"plan"`
+	Overrides    []overrideView   `json:"overrides"`
+	Capabilities capabilitiesView `json:"capabilities"`
 }
 
-func toAccountView(a repository.AccountRow) accountView {
+// overrideView geçerli istisnadır; expires_at null ise kalıcıdır.
+type overrideView struct {
+	Capability string     `json:"capability"`
+	Value      *int       `json:"value"`
+	ExpiresAt  *time.Time `json:"expires_at"`
+	Reason     *string    `json:"reason"`
+	CreatedAt  time.Time  `json:"created_at"`
+}
+
+// capabilitiesView hesabın etkin yetkileridir; open_games null ise sınırsızdır.
+type capabilitiesView struct {
+	Explore      bool  `json:"explore"`
+	Share        bool  `json:"share"`
+	MediaQuotaMB int64 `json:"media_quota_mb"`
+	OpenGames    *int  `json:"open_games"`
+	TeamsPerGame int   `json:"teams_per_game"`
+}
+
+func toCapabilitiesView(c services.Capabilities) capabilitiesView {
+	return capabilitiesView{Explore: c.Explore, Share: c.Share, MediaQuotaMB: c.MediaQuota >> 20, OpenGames: c.OpenGames, TeamsPerGame: c.TeamsPerGame}
+}
+
+func toAccountView(a services.Account) accountView {
 	status := "active"
 	switch {
 	case a.DisabledAt != nil:
@@ -57,8 +90,13 @@ func toAccountView(a repository.AccountRow) accountView {
 	case a.PasswordPending:
 		status = "password_pending"
 	}
+	overrides := make([]overrideView, 0, len(a.Overrides))
+	for _, o := range a.Overrides {
+		overrides = append(overrides, overrideView{Capability: o.Capability, Value: o.Value, ExpiresAt: o.ExpiresAt, Reason: o.Reason, CreatedAt: o.CreatedAt})
+	}
 	return accountView{ID: a.ID, Name: a.Name, Email: a.Email, Status: status, CreatedAt: a.CreatedAt, LastLoginAt: a.LastLoginAt,
-		QuizCount: a.Quizzes, MediaBytes: a.MediaBytes, OpenGames: a.OpenGames}
+		QuizCount: a.Quizzes, MediaBytes: a.MediaBytes, OpenGames: a.OpenGames,
+		Duty: a.Duty, Plan: a.Plan, Overrides: overrides, Capabilities: toCapabilitiesView(a.Capabilities)}
 }
 
 func (p *platformController) accounts(c *gin.Context) {
@@ -151,6 +189,92 @@ func (p *platformController) setDisabled(disabled bool) gin.HandlerFunc {
 		}
 		Respond(c, http.StatusOK, gin.H{})
 	}
+}
+
+// rename PUT /me/name: hesap kendi adını değiştirir.
+func (p *platformController) rename(c *gin.Context) {
+	var body struct {
+		Name string `json:"name"`
+	}
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	me, name := middleware.AdminFrom(c).UserID, strings.TrimSpace(body.Name)
+	if err := p.d.Accounts.Update(c.Request.Context(), services.PanelActor(me), me, services.AccountPatch{Name: &name}); err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{})
+}
+
+func (p *platformController) updateAccount(c *gin.Context) {
+	var body struct {
+		Name *string `json:"name"`
+		Duty *string `json:"duty"`
+		Plan *string `json:"plan"`
+	}
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	if body.Name != nil {
+		*body.Name = strings.TrimSpace(*body.Name)
+	}
+	if body.Name == nil && body.Duty == nil && body.Plan == nil {
+		invalid(c)
+		return
+	}
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	if err := p.d.Accounts.Update(c.Request.Context(), services.PanelActor(middleware.AdminFrom(c).UserID), id,
+		services.AccountPatch{Name: body.Name, Duty: body.Duty, Plan: body.Plan}); err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{})
+}
+
+func (p *platformController) setOverride(c *gin.Context) {
+	var body struct {
+		Value  services.Opt[*int] `json:"value"` // null sınırsızdır; alan yoksa istek geçersizdir
+		Days   *int               `json:"expires_in_days"`
+		Reason string             `json:"reason"`
+	}
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	if !body.Value.Set {
+		invalid(c)
+		return
+	}
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	if err := p.d.Accounts.SetOverride(c.Request.Context(), middleware.AdminFrom(c).UserID, id,
+		services.OverrideInput{Capability: c.Param("capability"), Value: body.Value.Val, Days: body.Days, Reason: body.Reason}); err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{})
+}
+
+func (p *platformController) removeOverride(c *gin.Context) {
+	kind := c.Query("kind")
+	if kind != "permanent" && kind != "temporary" {
+		invalid(c)
+		return
+	}
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	if err := p.d.Accounts.RemoveOverride(c.Request.Context(), middleware.AdminFrom(c).UserID, id, c.Param("capability"), kind == "temporary"); err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{})
 }
 
 func (p *platformController) events(c *gin.Context) {
