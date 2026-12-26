@@ -256,6 +256,15 @@ FOR EACH STATEMENT EXECUTE FUNCTION sorla_platform_events_immutable()`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintQuizCopyRequest + ` ON quiz_copies (account_id, request_id)`,
 		`CREATE INDEX IF NOT EXISTS quiz_copies_source_idx ON quiz_copies (source_quiz_id, account_id)`,
 
+		// --- quiz_reports
+		fk("quiz_reports", "quiz_id", "quizzes", "CASCADE"),
+		fk("quiz_reports", "reporter_id", "users", "RESTRICT"),
+		fk("quiz_reports", "closed_by", "users", "RESTRICT"),
+		check("quiz_reports", "reason", inList("reason", RemovalReasons...)),
+		check("quiz_reports", "closed", "(closed_at IS NULL AND closed_by IS NULL AND outcome IS NULL) OR (closed_at IS NOT NULL AND closed_by IS NOT NULL AND outcome IS NOT NULL AND "+inList("outcome", ReportDismissed, ReportRemoved)+")"),
+		`CREATE UNIQUE INDEX IF NOT EXISTS quiz_reports_open_key ON quiz_reports (quiz_id, reporter_id) WHERE closed_at IS NULL`,
+		`CREATE INDEX IF NOT EXISTS quiz_reports_quiz_idx ON quiz_reports (quiz_id, created_at DESC, id DESC)`,
+
 		// --- competition_teams
 		fk("competition_teams", "competition_id", "competitions", "CASCADE"),
 		fk("competition_teams", "logo_asset_id", "media_assets", "RESTRICT"),

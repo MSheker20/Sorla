@@ -261,7 +261,7 @@ func TestExploreInvisibleIsNotFound(t *testing.T) {
 			}
 			n++
 		}
-		require.GreaterOrEqual(t, n, 3)
+		require.GreaterOrEqual(t, n, 4)
 	}
 	id := e.quiz.ID.String()
 	check("hiç yok", uuid.NewString())
@@ -281,7 +281,7 @@ func exploreBody(path string) any {
 	if strings.HasSuffix(path, "/copy") {
 		return obj{"request_id": uuid.NewString()}
 	}
-	return nil
+	return obj{"reason": "spam"}
 }
 
 func TestExploreRoles(t *testing.T) {
@@ -297,6 +297,9 @@ func TestExploreRoles(t *testing.T) {
 	}
 	// Sıradan hesap moderatör uçlarını, moderatör site sahibinin uçlarını göremez.
 	for _, tok := range []string{e.tokB, e.tokS} {
+		errCode(t, e.do(http.MethodGet, "/moderation/reports", tok, nil), http.StatusNotFound, "not_found")
+		errCode(t, e.do(http.MethodPost, e.moderation+"/dismiss-reports", tok, nil), http.StatusNotFound, "not_found")
+		errCode(t, e.do(http.MethodPost, e.moderation+"/suspend-sharing", tok, obj{"days": 7}), http.StatusNotFound, "not_found")
 		errCode(t, e.do(http.MethodPost, e.moderation+"/remove", tok, remove), http.StatusNotFound, "not_found")
 	}
 	for _, tok := range []string{e.tokS, e.tokM} {
@@ -360,4 +363,60 @@ func TestExploreCopyEndpoint(t *testing.T) {
 	assert.Equal(t, obj{"quiz_id": e.quiz.ID.String(), "quiz_title": note["data"].(obj)["quiz_title"], "count": 1.0}, note["data"])
 	assert.NotContains(t, bell.Body.String(), e.userB.ID.String())
 	assert.NotContains(t, bell.Body.String(), e.userB.Name)
+}
+
+// Bildirme ve moderatör uçları: bildirenin adı yalnız site sahibindedir; hiç paylaşılmamış quiz moderatöre de 404'tür.
+func TestExploreReportEndpoints(t *testing.T) {
+	e := newExploreEnv(t)
+	require.NoError(t, testDB.Model(&e.userB).Update("name", "GIZLI-BILDIREN").Error)
+	for path, body := range map[string]any{"/remove": obj{"reason": "spam"}, "/dismiss-reports": nil, "/suspend-sharing": obj{"days": 7}} {
+		for _, tok := range []string{e.tokM, e.tokO} {
+			errCode(t, e.do(http.MethodPost, e.moderation+path, tok, body), http.StatusNotFound, "not_found")
+		}
+	}
+	e.share()
+	body := obj{"reason": "copyright", "note": "Kapak bana ait"}
+	errCode(t, e.do(http.MethodPost, e.path+"/reports", e.tokS, body), http.StatusConflict, "own_quiz")
+	errCode(t, e.do(http.MethodPost, e.path+"/reports", e.tokB, obj{"reason": "x"}), http.StatusBadRequest, "validation_failed")
+	assert.Empty(t, data(t, e.do(http.MethodPost, e.path+"/reports", e.tokB, body), http.StatusCreated))
+	assert.Empty(t, data(t, e.do(http.MethodPost, e.path+"/reports", e.tokB, body), http.StatusOK))
+
+	// Sahibi açık bildirimi hiçbir yerde görmez.
+	assert.NotContains(t, e.do(http.MethodGet, "/quizzes/"+e.quiz.ID.String(), e.tokS, nil).Body.String(), "report")
+	assert.Empty(t, data(t, e.do(http.MethodGet, "/me/notifications", e.tokS, nil), http.StatusOK)["items"])
+
+	list := func(tok, status string) string {
+		rec := e.do(http.MethodGet, "/moderation/reports?limit=1&status="+status, tok, nil)
+		item := data(t, rec, http.StatusOK)["items"].([]any)[0].(obj)
+		require.Equal(t, e.quiz.ID.String(), item["quiz_id"])
+		return rec.Body.String()
+	}
+	mod, owner := list(e.tokM, "open"), list(e.tokO, "open")
+	e.exploreLeak("reports", mod, false)
+	e.exploreLeak("reports_owner", owner, false)
+	assert.NotContains(t, mod, "GIZLI-BILDIREN")
+	assert.NotContains(t, mod, "reporter")
+	assert.Contains(t, owner, "GIZLI-BILDIREN")
+	errCode(t, e.do(http.MethodGet, "/moderation/reports?status=x", e.tokM, nil), http.StatusBadRequest, "validation_failed")
+
+	errCode(t, e.do(http.MethodPost, e.moderation+"/suspend-sharing", e.tokM, obj{"days": 8}), http.StatusBadRequest, "validation_failed")
+	rec := e.do(http.MethodPost, e.moderation+"/suspend-sharing", e.tokM, obj{"days": 30, "reason": "GIZLI-SEBEP"})
+	e.exploreLeak("suspend", rec.Body.String(), false)
+	errCode(t, e.do(http.MethodPost, e.moderation+"/suspend-sharing", e.tokM, obj{"days": 7}), http.StatusConflict, "suspension_longer")
+	data(t, e.do(http.MethodPost, e.moderation+"/remove", e.tokM, obj{"reason": "spam"}), http.StatusOK)
+	assert.NotContains(t, list(e.tokM, "closed"), "GIZLI-MODERATOR")
+
+	// Zil: sahibine sebep ve yapan, bildirene sonuç gitmez.
+	bell := e.do(http.MethodGet, "/me/notifications", e.tokS, nil).Body.String()
+	for _, s := range []string{"GIZLI", e.mod.ID.String(), e.userB.ID.String(), "@"} {
+		assert.NotContains(t, bell, s)
+	}
+	reviewed := data(t, e.do(http.MethodGet, "/me/notifications", e.tokB, nil), http.StatusOK)["items"].([]any)
+	require.Len(t, reviewed, 1)
+	note := reviewed[0].(obj)
+	assert.Equal(t, "report_reviewed", note["kind"])
+	assert.Len(t, note["data"], 1)
+	assert.Contains(t, note["data"], "quiz_title")
+	require.NoError(t, testDB.Model(&e.sharer).Update("duty", "moderator").Error)
+	errCode(t, e.do(http.MethodPost, e.moderation+"/suspend-sharing", e.tokM, obj{"days": 30}), http.StatusConflict, "account_is_staff")
 }

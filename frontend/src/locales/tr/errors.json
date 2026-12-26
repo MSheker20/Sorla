@@ -157,5 +157,7 @@
   "capability_disabled": "Bu özellik hesabınızda kapalı.",
   "quiz_share_locked": "Bu quiz Keşfet'ten kaldırıldı ve kilitli; yeniden paylaşılamaz.",
   "own_quiz": "Bu quiz zaten sizin.",
+  "account_is_staff": "Bu hesap görevli; paylaşma yetkisi buradan kapatılamaz.",
+  "suspension_longer": "Bu hesabın paylaşma yetkisi zaten daha uzun süre kapalı.",
   "account_name_email": "Hesap adınız bir e-posta adresi içeriyor. Paylaşmadan önce adınızı değiştirin."
 }

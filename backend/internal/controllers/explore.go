@@ -35,9 +35,13 @@ func registerExplore(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.Handler
 	reg.add(x, http.MethodGet, "/quizzes/:id", AuthExplore, e.preview)
 	reg.add(x, http.MethodGet, "/quizzes/:id/answers", AuthExplore, e.answers)
 	reg.add(x, http.MethodPost, copyPath, AuthExplore, middleware.RateLimit(d.Limiter, middleware.ByPrincipal("copy"), 10.0/60.0, 10), e.copyQuiz)
+	reg.add(x, http.MethodPost, "/quizzes/:id/reports", AuthExplore, middleware.RateLimit(d.Limiter, middleware.ByPrincipal("report"), 10.0/60.0, 10), e.report)
 
 	m := g.Group("/moderation", middleware.RequireModerator(), lim)
 	reg.add(m, http.MethodPost, "/quizzes/:id/remove", AuthModerator, e.remove)
+	reg.add(m, http.MethodGet, "/reports", AuthModerator, e.reports)
+	reg.add(m, http.MethodPost, "/quizzes/:id/dismiss-reports", AuthModerator, e.dismissReports)
+	reg.add(m, http.MethodPost, "/quizzes/:id/suspend-sharing", AuthModerator, e.suspendSharing)
 
 	o := g.Group("/admin", middleware.RequirePlatformOwner(), lim)
 	reg.add(o, http.MethodGet, "/explore/removed", AuthOwner, e.removed)
@@ -175,6 +179,61 @@ func (e *exploreController) copyQuiz(c *gin.Context) {
 		status = http.StatusOK
 	}
 	Respond(c, status, gin.H{"quiz_id": res.ResultQuizID, "question_count": res.QuestionCount, "missing_media": res.MissingMedia, "theme_reset": res.ThemeReset})
+}
+
+func (e *exploreController) report(c *gin.Context) {
+	var body services.Removal
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	created, err := e.x.Report(c.Request.Context(), middleware.AdminFrom(c).UserID, exploreQuiz(c).ID, body)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	Respond(c, status, gin.H{})
+}
+
+func (e *exploreController) reports(c *gin.Context) {
+	limit, ok := queryLimit(c)
+	if !ok {
+		return
+	}
+	page, err := e.x.Reports(c.Request.Context(), c.Query("status"), limit, c.Query("cursor"))
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	items := make([]reportedQuizDTO, len(page.Items))
+	for i, q := range page.Items {
+		items[i] = toReportedQuizDTO(q, middleware.AdminFrom(c).PlatformOwner)
+	}
+	Respond(c, http.StatusOK, gin.H{"items": items, "next_cursor": nextCursor(page.NextCursor)})
+}
+
+func (e *exploreController) dismissReports(c *gin.Context) {
+	e.act(c, func(by, id uuid.UUID) error { return e.x.DismissReports(c.Request.Context(), by, id) })
+}
+
+func (e *exploreController) suspendSharing(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	var body services.SuspensionInput
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	until, err := e.x.SuspendSharing(c.Request.Context(), middleware.AdminFrom(c).UserID, id, body)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	Respond(c, http.StatusOK, gin.H{"expires_at": until})
 }
 
 func (e *exploreController) remove(c *gin.Context) {

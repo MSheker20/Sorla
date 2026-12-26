@@ -471,7 +471,7 @@ type removalNotice struct {
 	Note   *string `json:"note"`
 }
 
-// moderated moderatörün işlem yapabileceği quiz'i kilitler: Keşfet'te görünen ya da kilitli. Ötekiler ErrNotFound'dur;
+// moderated moderatörün işlem yapabileceği quiz'i kilitler: Keşfet'te görünen, kilitli ya da bildirilmiş. Ötekiler ErrNotFound'dur;
 // hiç paylaşılmamış quiz'in varlığı söylenmez.
 func (x *Explore) moderated(r *repository.Repo, id uuid.UUID) (*models.Quiz, error) {
 	q, err := r.LockQuiz(id)
@@ -481,13 +481,17 @@ func (x *Explore) moderated(r *repository.Repo, id uuid.UUID) (*models.Quiz, err
 	if q.RemovedAt != nil {
 		return q, nil
 	}
+	reported, err := r.HasQuizReports(id)
+	if err != nil || reported {
+		return q, err
+	}
 	if _, err := r.FindVisibleQuiz(id, x.now()); err != nil {
 		return nil, mapRepoErr(err)
 	}
 	return q, nil
 }
 
-// Remove quiz'i Keşfet'ten kaldırır ve kilitler. Zaten kilitliyse hiçbir şey yazmaz.
+// Remove quiz'i Keşfet'ten kaldırır, kilitler ve açık bildirimlerini kapatır. Zaten kilitliyse hiçbir şey yazmaz.
 func (x *Explore) Remove(ctx context.Context, by, id uuid.UUID, in Removal) error {
 	if err := in.validate(); err != nil {
 		return err
@@ -499,6 +503,9 @@ func (x *Explore) Remove(ctx context.Context, by, id uuid.UUID, in Removal) erro
 		}
 		if err := r.UpdateQuizSharing(id, map[string]any{"visibility": models.VisibilityPrivate, "removed_at": x.now(),
 			"removed_by": by, "removed_reason": in.Reason, "removed_note": optional(in.Note)}); err != nil {
+			return err
+		}
+		if _, err := x.closeReports(r, by, id, models.ReportRemoved); err != nil {
 			return err
 		}
 		if err := x.accounts.recordDetail(r, PanelActor(by), models.PlatformQuizRemoved, q.OwnerID, quizEvent{id, in.Reason}); err != nil {
@@ -590,6 +597,9 @@ func (x *Explore) Delete(ctx context.Context, by, id uuid.UUID, confirmTitle str
 	}, func(r *repository.Repo, id uuid.UUID) error {
 		used, err := r.QuizMediaIDs(id)
 		if err != nil {
+			return err
+		}
+		if _, err := x.closeReports(r, by, id, models.ReportRemoved); err != nil { // satırlar CASCADE ile gitmeden önce haber verilir
 			return err
 		}
 		if err := r.PurgeQuiz(id); err != nil {

@@ -179,3 +179,35 @@ func toSharingDTO(q repository.QuizListRow, shareAllowed bool) sharingDTO {
 	return sharingDTO{Status: status, Category: q.Category, Audience: q.Audience, SharedAt: utcPtr(q.SharedAt), CopyCount: q.CopyCount,
 		RemovedAt: utcPtr(q.RemovedAt), RemovedReason: q.RemovedReason, RemovedNote: q.RemovedNote}
 }
+
+// reportedQuizDTO moderatörün bildirim listesi öğesidir; hesap kimliği ve e-posta yoktur.
+type reportedQuizDTO struct {
+	QuizID      uuid.UUID            `json:"quiz_id"`
+	Title       models.LocalizedText `json:"title"`
+	AccountName string               `json:"account_name"`
+	Visible     bool                 `json:"visible"`
+	Locked      bool                 `json:"locked"`
+	ReportCount int                  `json:"report_count"`
+	Reports     []quizReportDTO      `json:"reports"`
+}
+
+type quizReportDTO struct {
+	Reason    string    `json:"reason"`
+	Note      *string   `json:"note"`
+	CreatedAt time.Time `json:"created_at"`
+	Outcome   *string   `json:"outcome"`
+	// ReporterName yalnız site sahibine gider; moderatörün yanıtında alan hiç yoktur.
+	ReporterName *string `json:"reporter_name,omitempty"`
+}
+
+func toReportedQuizDTO(q services.ReportedQuiz, owner bool) reportedQuizDTO {
+	out := reportedQuizDTO{QuizID: q.ID, Title: q.Title, AccountName: q.AccountName, Visible: q.Visible, Locked: q.Locked, ReportCount: q.ReportCount,
+		Reports: make([]quizReportDTO, len(q.Reports))}
+	for i, r := range q.Reports {
+		out.Reports[i] = quizReportDTO{Reason: r.Reason, Note: r.Note, CreatedAt: r.CreatedAt.UTC(), Outcome: r.Outcome}
+		if owner {
+			out.Reports[i].ReporterName = &r.ReporterName
+		}
+	}
+	return out
+}

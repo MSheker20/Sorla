@@ -150,15 +150,18 @@ const (
 	PlatformOverrideRemoved = "override_removed"
 
 	// Keşfet işlemleri; hesap quizin sahibidir.
-	PlatformQuizRemoved  = "quiz_removed"
-	PlatformQuizUnlocked = "quiz_unlocked"
-	PlatformQuizDeleted  = "quiz_deleted"
+	PlatformQuizRemoved      = "quiz_removed"
+	PlatformQuizUnlocked     = "quiz_unlocked"
+	PlatformQuizDeleted      = "quiz_deleted"
+	PlatformReportsDismissed = "reports_dismissed"
+	PlatformShareSuspended   = "share_suspended"
 )
 
 // Yalnız bildirim olan türler; öbürleri Platform* işlem adlarıdır. NotifyQuizCopied okunmamış satırda toplanır.
 const (
 	NotifyOverrideExpired = "override_expired"
 	NotifyQuizCopied      = "quiz_copied"
+	NotifyReportReviewed  = "report_reviewed"
 )
 
 // Hesap görevleri. Site sahibi ayrı bir işarettir (User.IsPlatformOwner).
@@ -315,6 +318,27 @@ type QuizCopy struct {
 	MissingMedia  int       `gorm:"not null"`
 	ThemeReset    bool      `gorm:"not null"`
 	CreatedAt     time.Time `gorm:"type:timestamptz;not null;default:now()"`
+}
+
+// QuizReport.Outcome değerleri.
+const (
+	ReportDismissed = "dismissed"
+	ReportRemoved   = "removed"
+)
+
+// QuizReport Keşfet'teki bir quiz için hesabın bildirimidir. QuizTitle bildirim anındaki başlıktır. ReporterID yalnız site
+// sahibinin listesinde ada çevrilir.
+type QuizReport struct {
+	ID         uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	QuizID     uuid.UUID     `gorm:"type:uuid;not null"`
+	QuizTitle  LocalizedText `gorm:"type:jsonb;not null"`
+	ReporterID uuid.UUID     `gorm:"type:uuid;not null"`
+	Reason     string        `gorm:"type:varchar(16);not null"`
+	Note       *string       `gorm:"type:varchar(300)"`
+	CreatedAt  time.Time     `gorm:"type:timestamptz;not null;default:now()"`
+	ClosedAt   *time.Time    `gorm:"type:timestamptz"`
+	ClosedBy   *uuid.UUID    `gorm:"type:uuid"`
+	Outcome    *string       `gorm:"type:varchar(16)"`
 }
 
 type Competition struct {
@@ -880,6 +904,6 @@ func All() []any {
 		&HostSession{}, &GameSession{}, &SessionQuestion{}, &Answer{}, &ScoreEvent{}, &PlayerDevice{},
 		&AccessTicket{}, &DisplaySession{}, &SessionTransition{}, &QuizSlide{}, &GameSlide{}, &SessionSlide{},
 		&QuestionEntry{}, &GameEntry{}, &VersusMatch{}, &VersusVote{},
-		&PlatformEvent{}, &AccountLink{}, &AccountOverride{}, &AccountNotification{}, &QuizCopy{},
+		&PlatformEvent{}, &AccountLink{}, &AccountOverride{}, &AccountNotification{}, &QuizCopy{}, &QuizReport{},
 	}
 }

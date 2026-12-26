@@ -238,5 +238,43 @@
     "question_count",
     "quiz_id",
     "theme_reset"
+  ],
+  "reports": [
+    "items",
+    "items[].account_name",
+    "items[].locked",
+    "items[].quiz_id",
+    "items[].report_count",
+    "items[].reports",
+    "items[].reports[].created_at",
+    "items[].reports[].note",
+    "items[].reports[].outcome",
+    "items[].reports[].reason",
+    "items[].title",
+    "items[].title.en",
+    "items[].title.tr",
+    "items[].visible",
+    "next_cursor"
+  ],
+  "reports_owner": [
+    "items",
+    "items[].account_name",
+    "items[].locked",
+    "items[].quiz_id",
+    "items[].report_count",
+    "items[].reports",
+    "items[].reports[].created_at",
+    "items[].reports[].note",
+    "items[].reports[].outcome",
+    "items[].reports[].reason",
+    "items[].reports[].reporter_name",
+    "items[].title",
+    "items[].title.en",
+    "items[].title.tr",
+    "items[].visible",
+    "next_cursor"
+  ],
+  "suspend": [
+    "expires_at"
   ]
 }

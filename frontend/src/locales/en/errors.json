@@ -157,5 +157,7 @@
   "capability_disabled": "This feature is turned off for your account.",
   "quiz_share_locked": "This quiz was removed from Explore and is locked. It can't be shared again.",
   "own_quiz": "This quiz is already yours.",
+  "account_is_staff": "This account belongs to a staff member, so its sharing can't be turned off here.",
+  "suspension_longer": "Sharing is already turned off for longer on this account.",
   "account_name_email": "Your account name contains an email address. Change your name before sharing."
 }
