@@ -17,6 +17,21 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.17',
+    codename: 'Cetvel',
+    date: '2026-12-26',
+    items: {
+      tr: [
+        'Hesap adınızı “Hesap ayarları”ndan kendiniz değiştirebilirsiniz.',
+        'Aynı sayfada paketinizi, depolama sınırınızı, açık oyun ve grup sınırlarınızı görürsünüz.',
+      ],
+      en: [
+        'You can change your account name yourself in “Account settings”.',
+        'The same page shows your plan, your storage limit, and your open game and team limits.',
+      ],
+    },
+  },
+  {
     version: '2026.12.16',
     codename: 'Cetvel',
     date: '2026-12-25',

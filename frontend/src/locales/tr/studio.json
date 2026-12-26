@@ -183,6 +183,13 @@
   },
   "account": {
     "title": "Hesap",
+    "name_title": "Hesap adı",
+    "name": "Ad",
+    "name_submit": "Adı kaydet",
+    "name_changed": "Hesap adı değişti.",
+    "plan_title": "Paketiniz",
+    "plan_help": "Paketi ve sınırları site sahibi belirler.",
+    "storage_full": "Alanınız dolu. Dosyalarınız silinmez; yer açılana kadar yeni dosya yüklenemez.",
     "password_title": "Şifreyi değiştir",
     "current_password": "Mevcut şifre",
     "new_password": "Yeni şifre",
@@ -792,7 +799,12 @@
     "by_host": "Cevabı siz girersiniz",
     "side_won": "Seçtiği taraf kazandı",
     "side_lost": "Diğer taraf kazandı",
-    "teams": ["Martılar", "Kaplanlar", "Yıldızlar", "Rüzgâr"]
+    "teams": [
+      "Martılar",
+      "Kaplanlar",
+      "Yıldızlar",
+      "Rüzgâr"
+    ]
   },
   "home": {
     "title": "Anasayfa",
@@ -1132,7 +1144,13 @@
       "password_reset": "Şifre sıfırlandı",
       "account_disabled": "Hesap donduruldu",
       "account_enabled": "Hesap yeniden açıldı",
-      "owner_set": "Site sahibi yapıldı"
+      "owner_set": "Site sahibi yapıldı",
+      "name_changed": "Ad değiştirildi",
+      "duty_changed": "Görev değiştirildi",
+      "plan_changed": "Paket değiştirildi",
+      "override_set": "İstisna kaydedildi",
+      "override_removed": "İstisna kaldırıldı",
+      "own_name_changed": "Kendi adını değiştirdi"
     },
     "source": {
       "panel": "Panel",
@@ -1187,6 +1205,98 @@
       "no_code": "Bu sayfa yalnız size gönderilen bağlantıyla açılır.",
       "reopen": "Bağlantıyı size gönderilen iletiden yeniden açın.",
       "ask_new": "Bağlantıyı gönderen kişiden yenisini isteyin."
+    },
+    "overrides_one": "{{count}} istisna",
+    "overrides_other": "{{count}} istisna",
+    "edit": {
+      "button": "Düzenle",
+      "named": "{{name}}: düzenle"
+    },
+    "detail": {
+      "back": "Yönetime dön",
+      "not_found": "Bu hesap bulunamadı.",
+      "identity": "Ad ve görev",
+      "duty": "Görev",
+      "owner": "Site sahibi",
+      "duty_help": "Moderatör görevi şimdilik ek bir yetki vermez.",
+      "plan": "Paket",
+      "save": "Değişiklikleri kaydet",
+      "saved": "Hesap güncellendi.",
+      "limits": "Sınırlar ve istisnalar",
+      "limits_help": "İstisna yalnız bu hesapta geçerlidir ve paketin önüne geçer. Süreli istisna, süresi dolana kadar süresiz olanın da önüne geçer; sonra kendiliğinden kalkar. Süren oyunlar etkilenmez.",
+      "source": {
+        "plan": "paketten",
+        "permanent": "süresiz istisna",
+        "temporary": "süreli istisna"
+      },
+      "permanent": "Süresiz",
+      "until": "Bitiş: {{date}}",
+      "reason": "Sebep: {{reason}}",
+      "add": "İstisna ekle",
+      "change": "Değiştir",
+      "add_named": "{{limit}}: istisna ekle",
+      "change_named": "{{limit}}: istisnayı değiştir",
+      "remove": "Kaldır",
+      "remove_permanent": "{{limit}}: süresiz istisnayı kaldır",
+      "remove_temporary": "{{limit}}: süreli istisnayı kaldır",
+      "removed": "{{limit}} istisnası kaldırıldı.",
+      "over_quota": "Hesap {{size}} kullanıyor. Dosyaları silinmez, yeni yükleme durur.",
+      "sign_in": "Giriş"
+    },
+    "override": {
+      "title": "{{limit}} istisnası",
+      "value": "Değer",
+      "unit": "Birim",
+      "unlimited": "Sınırsız",
+      "limited": "En çok",
+      "duration": "Süre",
+      "permanent": "Süresiz",
+      "days": "{{n}} gün",
+      "until_date": "Tarihe kadar",
+      "date": "Bitiş tarihi",
+      "reason": "Sebep (isteğe bağlı)",
+      "reason_help": "Yalnız Yönetim’de görünür.",
+      "plan_value": "Paketteki değer: {{value}}",
+      "replaces": "Aynı türdeki (süreli ya da süresiz) eski istisnanın yerine geçer.",
+      "save": "İstisnayı kaydet",
+      "saved": "{{limit}} istisnası kaydedildi.",
+      "bad_date": "Yarından başlayıp en çok 365 gün sonrasına kadar bir tarih seçin.",
+      "bad_media_quota_mb": "0 ile 1.000.000 MB arasında bir değer yazın.",
+      "bad_open_games": "0 ile 1000 arasında bir tam sayı yazın.",
+      "bad_teams_per_game": "2 ile 100 arasında bir tam sayı yazın."
+    }
+  },
+  "limits": {
+    "duty": {
+      "member": "Üye",
+      "moderator": "Moderatör"
+    },
+    "plan": {
+      "limited": "Kısıtlı",
+      "standard": "Standart",
+      "trusted": "Güvenilir",
+      "institution": "Kurum"
+    },
+    "name": {
+      "explore": "Keşfet",
+      "share": "Paylaşma",
+      "media_quota_mb": "Depolama",
+      "open_games": "Açık oyun",
+      "teams_per_game": "Grup"
+    },
+    "on": "Açık",
+    "off": "Kapalı",
+    "unlimited": "Sınırsız",
+    "open_games": "En çok {{n}}",
+    "teams_per_game": "Oyun başına en çok {{n}}",
+    "until": "{{date}} tarihine kadar",
+    "special": "hesabınıza özel",
+    "explore_note": "Keşfet ve paylaşma henüz açılmadı; bu iki satır açıldığında geçerli olur.",
+    "summary": {
+      "open_games": "{{n}} açık oyun",
+      "open_games_unlimited": "sınırsız açık oyun",
+      "teams": "{{n}} grup",
+      "no_share": "paylaşma yok"
     }
   }
 }

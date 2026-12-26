@@ -4,6 +4,7 @@ import { apiDownload, apiRequest, apiUpload, saveBlob } from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
 import type {
   AccountGames,
+  AccountPatch,
   AdminAccount,
   AdminLoginResponse,
   AdminTokenResponse,
@@ -11,6 +12,7 @@ import type {
   Game,
   GameListItem,
   GameResults,
+  Capability,
   GameSummaryResponse,
   HostSessionCreated,
   HostSessionInfo,
@@ -24,6 +26,7 @@ import type {
   PlatformEvent,
   OpenGameInput,
   OpenGameResult,
+  OverrideInput,
   Question,
   QuizSlide,
   SlideInput,
@@ -88,6 +91,10 @@ export function getMe(signal?: AbortSignal): Promise<AdminUser> {
   return apiRequest<AdminUser>('/me', opts)
 }
 
+export async function renameMe(name: string): Promise<void> {
+  await apiRequest<Record<string, never>>('/me/name', { method: 'PUT', auth: 'admin', body: { name } })
+}
+
 /** Bağlantıdaki tek kullanımlık kodla şifre belirler (PC §8.2). Kimliksizdir; oturum açmaz ve kapatmaz. */
 export async function redeemPasswordLink(token: string, password: string): Promise<void> {
   await apiRequest<Record<string, never>>('/auth/password-link', { method: 'POST', body: { token, password } })
@@ -117,6 +124,19 @@ export function createAccount(input: { email: string; name: string }, currentPas
 
 export function createPasswordLink(id: string, currentPassword: string): Promise<PasswordLink> {
   return apiRequest<PasswordLink>(`/admin/accounts/${encodeURIComponent(id)}/password-link`, { method: 'POST', auth: 'admin', body: { current_password: currentPassword } })
+}
+
+export async function updateAccount(id: string, patch: AccountPatch): Promise<void> {
+  await apiRequest<Record<string, never>>(`/admin/accounts/${encodeURIComponent(id)}`, { method: 'PATCH', auth: 'admin', body: patch })
+}
+
+/** Aynı türdeki (süreli ya da kalıcı) eski istisnanın yerine geçer. */
+export async function setOverride(id: string, capability: Capability, input: OverrideInput): Promise<void> {
+  await apiRequest<Record<string, never>>(`/admin/accounts/${encodeURIComponent(id)}/overrides/${capability}`, { method: 'PUT', auth: 'admin', body: input })
+}
+
+export async function removeOverride(id: string, capability: Capability, kind: 'permanent' | 'temporary'): Promise<void> {
+  await apiRequest<Record<string, never>>(`/admin/accounts/${encodeURIComponent(id)}/overrides/${capability}`, { method: 'DELETE', auth: 'admin', query: { kind } })
 }
 
 export async function setAccountDisabled(id: string, disabled: boolean, currentPassword: string): Promise<void> {

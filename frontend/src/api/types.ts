@@ -761,6 +761,34 @@ export interface AdminUser {
   last_login_at?: Timestamp | null
   /** Yalnız `GET /me` döner (S50). */
   is_platform_owner?: boolean
+  plan?: AccountPlan
+  capabilities?: AccountCapabilities
+  /** Kullanılan depolama; sunucu göndermiyorsa yalnız sınır gösterilir. */
+  media_bytes?: number
+  /** Geçerli istisnalar (sebepsiz). */
+  overrides?: Pick<AccountOverride, 'capability' | 'value' | 'expires_at'>[]
+}
+
+export type AccountDuty = 'member' | 'moderator'
+export type AccountPlan = 'limited' | 'standard' | 'trusted' | 'institution'
+export type Capability = 'explore' | 'share' | 'media_quota_mb' | 'open_games' | 'teams_per_game'
+
+/** Etkin yetkiler; `open_games` null ise sınırsızdır. */
+export interface AccountCapabilities {
+  explore: boolean
+  share: boolean
+  media_quota_mb: number
+  open_games: number | null
+  teams_per_game: number
+}
+
+/** Geçerli istisna; `expires_at` null ise kalıcıdır. Aç/kapa yetkilerinde `value` 0 ya da 1'dir. */
+export interface AccountOverride {
+  capability: Capability
+  value: number | null
+  expires_at: Timestamp | null
+  reason: string | null
+  created_at: Timestamp
 }
 
 export interface AdminLoginResponse {
@@ -1278,6 +1306,23 @@ export interface AdminAccount {
   quiz_count: number
   media_bytes: number
   open_game_count: number
+  duty: AccountDuty
+  plan: AccountPlan
+  overrides: AccountOverride[]
+  capabilities: AccountCapabilities
+}
+
+export interface AccountPatch {
+  name?: string
+  duty?: AccountDuty
+  plan?: AccountPlan
+}
+
+/** `expires_in_days` yoksa istisna kalıcıdır. */
+export interface OverrideInput {
+  value: number | null
+  expires_in_days?: number
+  reason?: string
 }
 
 /** Tek kullanımlık şifre bağlantısı; `url` yalnız bu yanıtta bulunur. */
@@ -1290,7 +1335,20 @@ export interface PasswordLink {
 export interface PlatformEvent {
   id: number
   source: 'panel' | 'command' | 'link'
-  action: 'account_created' | 'password_link_created' | 'password_set' | 'password_reset' | 'account_disabled' | 'account_enabled' | 'owner_set'
+  action:
+    | 'account_created'
+    | 'password_link_created'
+    | 'password_set'
+    | 'password_reset'
+    | 'account_disabled'
+    | 'account_enabled'
+    | 'owner_set'
+    | 'name_changed'
+    | 'own_name_changed'
+    | 'duty_changed'
+    | 'plan_changed'
+    | 'override_set'
+    | 'override_removed'
   account_name: string
   account_email: string
   created_at: Timestamp

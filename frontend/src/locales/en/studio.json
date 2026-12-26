@@ -183,6 +183,13 @@
   },
   "account": {
     "title": "Account",
+    "name_title": "Account name",
+    "name": "Name",
+    "name_submit": "Save name",
+    "name_changed": "Account name changed.",
+    "plan_title": "Your plan",
+    "plan_help": "The site owner sets the plan and its limits.",
+    "storage_full": "Your storage is full. Your files are not deleted; you cannot upload new ones until you free up space.",
     "password_title": "Change password",
     "current_password": "Current password",
     "new_password": "New password",
@@ -792,7 +799,12 @@
     "by_host": "You enter the answer",
     "side_won": "Their side won",
     "side_lost": "The other side won",
-    "teams": ["Seagulls", "Tigers", "Stars", "Breeze"]
+    "teams": [
+      "Seagulls",
+      "Tigers",
+      "Stars",
+      "Breeze"
+    ]
   },
   "home": {
     "title": "Home",
@@ -1132,7 +1144,13 @@
       "password_reset": "Password reset",
       "account_disabled": "Account frozen",
       "account_enabled": "Account reopened",
-      "owner_set": "Made site owner"
+      "owner_set": "Made site owner",
+      "name_changed": "Name changed",
+      "duty_changed": "Role changed",
+      "plan_changed": "Plan changed",
+      "override_set": "Exception saved",
+      "override_removed": "Exception removed",
+      "own_name_changed": "Changed their own name"
     },
     "source": {
       "panel": "Panel",
@@ -1187,6 +1205,98 @@
       "no_code": "This page only opens with the link that was sent to you.",
       "reopen": "Open the link again from the message you received.",
       "ask_new": "Ask the person who sent the link for a new one."
+    },
+    "overrides_one": "{{count}} exception",
+    "overrides_other": "{{count}} exceptions",
+    "edit": {
+      "button": "Edit",
+      "named": "{{name}}: edit"
+    },
+    "detail": {
+      "back": "Back to administration",
+      "not_found": "This account was not found.",
+      "identity": "Name and role",
+      "duty": "Role",
+      "owner": "Site owner",
+      "duty_help": "The moderator role does not give any extra permission yet.",
+      "plan": "Plan",
+      "save": "Save changes",
+      "saved": "Account updated.",
+      "limits": "Limits and exceptions",
+      "limits_help": "An exception applies to this account only and overrides the plan. A temporary exception also overrides a permanent one until it ends, then goes away by itself. Games in progress are not affected.",
+      "source": {
+        "plan": "from the plan",
+        "permanent": "permanent exception",
+        "temporary": "temporary exception"
+      },
+      "permanent": "Permanent",
+      "until": "Ends: {{date}}",
+      "reason": "Reason: {{reason}}",
+      "add": "Add exception",
+      "change": "Change",
+      "add_named": "{{limit}}: add exception",
+      "change_named": "{{limit}}: change exception",
+      "remove": "Remove",
+      "remove_permanent": "{{limit}}: remove permanent exception",
+      "remove_temporary": "{{limit}}: remove temporary exception",
+      "removed": "{{limit}} exception removed.",
+      "over_quota": "This account uses {{size}}. Its files are not deleted, but new uploads stop.",
+      "sign_in": "Sign-in"
+    },
+    "override": {
+      "title": "{{limit}} exception",
+      "value": "Value",
+      "unit": "Unit",
+      "unlimited": "Unlimited",
+      "limited": "At most",
+      "duration": "Duration",
+      "permanent": "Permanent",
+      "days": "{{n}} days",
+      "until_date": "Until a date",
+      "date": "End date",
+      "reason": "Reason (optional)",
+      "reason_help": "Only shown in Administration.",
+      "plan_value": "Plan value: {{value}}",
+      "replaces": "Replaces the earlier exception of the same kind (temporary or permanent).",
+      "save": "Save exception",
+      "saved": "{{limit}} exception saved.",
+      "bad_date": "Choose a date from tomorrow up to 365 days ahead.",
+      "bad_media_quota_mb": "Enter a value between 0 and 1,000,000 MB.",
+      "bad_open_games": "Enter a whole number between 0 and 1000.",
+      "bad_teams_per_game": "Enter a whole number between 2 and 100."
+    }
+  },
+  "limits": {
+    "duty": {
+      "member": "Member",
+      "moderator": "Moderator"
+    },
+    "plan": {
+      "limited": "Limited",
+      "standard": "Standard",
+      "trusted": "Trusted",
+      "institution": "Institution"
+    },
+    "name": {
+      "explore": "Explore",
+      "share": "Sharing",
+      "media_quota_mb": "Storage",
+      "open_games": "Open games",
+      "teams_per_game": "Teams"
+    },
+    "on": "On",
+    "off": "Off",
+    "unlimited": "Unlimited",
+    "open_games": "At most {{n}}",
+    "teams_per_game": "At most {{n}} per game",
+    "until": "until {{date}}",
+    "special": "specific to your account",
+    "explore_note": "Explore and sharing are not open yet; these two rows take effect once they are.",
+    "summary": {
+      "open_games": "{{n}} open game",
+      "open_games_unlimited": "unlimited open games",
+      "teams": "{{n}} teams",
+      "no_share": "no sharing"
     }
   }
 }
