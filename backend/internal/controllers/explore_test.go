@@ -420,3 +420,57 @@ func TestExploreReportEndpoints(t *testing.T) {
 	require.NoError(t, testDB.Model(&e.sharer).Update("duty", "moderator").Error)
 	errCode(t, e.do(http.MethodPost, e.moderation+"/suspend-sharing", e.tokM, obj{"days": 30}), http.StatusConflict, "account_is_staff")
 }
+
+// Keşfet'ten demo: açan hesap oyunu yönetir; quizin sahibi ve ötekiler oyunun hiçbir ucuna erişemez, hiçbir listede görmez.
+func TestExploreDemoTenancy(t *testing.T) {
+	e := newExploreEnv(t)
+	body := obj{"quiz_id": e.quiz.ID}
+	errCode(t, e.do(http.MethodPost, "/demo", e.tokB, body), http.StatusNotFound, "not_found")
+	e.share()
+	rec := e.do(http.MethodPost, "/demo", e.tokB, body)
+	res := data(t, rec, http.StatusCreated)
+	for _, secret := range []string{"GIZLI", e.private.ID.String(), e.sharer.ID.String(), e.sharer.Email} {
+		assert.NotContains(t, rec.Body.String(), secret)
+	}
+	game := res["game"].(obj)["id"].(string)
+	var session string
+	require.NoError(t, testDB.Raw(`SELECT id FROM game_sessions WHERE game_id = ?`, game).Scan(&session).Error)
+	snapshot := func() string {
+		var out string
+		require.NoError(t, testDB.Raw(`SELECT row_to_json(g)::text || (SELECT json_agg(s ORDER BY s.id)::text FROM game_sessions s WHERE s.game_id = g.id) ||
+(SELECT json_agg(h ORDER BY h.id)::text FROM host_sessions h WHERE h.game_id = g.id) FROM games g WHERE g.id = ?`, game).Scan(&out).Error)
+		return out
+	}
+	before, n := snapshot(), 0
+	for _, ri := range e.routes {
+		path := strings.TrimPrefix(ri.Path, "/api/v1")
+		id := map[bool]string{true: game, false: session}[strings.HasPrefix(path, "/games/:id")]
+		if ri.Auth != controllers.AuthAdmin || (id == session && !strings.HasPrefix(path, "/sessions/:id")) {
+			continue
+		}
+		url := pathParam.ReplaceAllStringFunc(strings.Replace(path, ":id", id, 1), func(string) string { return uuid.NewString() })
+		for _, tok := range []string{e.tokS, e.tokM, e.tokO} {
+			errCode(t, e.do(ri.Method, url, tok, obj{"confirm": "x", "title": obj{"tr": "S"}}), http.StatusNotFound, "not_found")
+		}
+		n++
+	}
+	require.GreaterOrEqual(t, n, 8, "taranan oyun ve oturum ucu")
+	assert.Equal(t, before, snapshot())
+	for _, tok := range []string{e.tokS, e.tokB, e.tokO} {
+		assert.NotContains(t, e.do(http.MethodGet, "/games", tok, nil).Body.String(), game)
+	}
+	assert.NotContains(t, e.do(http.MethodGet, "/quizzes/"+e.quiz.ID.String()+"/games", e.tokS, nil).Body.String(), game)
+	live := e.do(http.MethodGet, "/admin/games", e.tokO, nil)
+	require.Equal(t, http.StatusOK, live.Code)
+	assert.NotContains(t, live.Body.String(), game)
+
+	rec = e.do(http.MethodGet, "/games/"+game, e.tokB, nil)
+	data(t, rec, http.StatusOK)
+	for _, secret := range []string{"GIZLI-dosya", "GIZLI-etiket", "GIZLI-tema", e.private.ID.String(), e.sharer.ID.String(), e.sharer.Email} {
+		assert.NotContains(t, rec.Body.String(), secret)
+	}
+	data(t, e.do(http.MethodDelete, "/demo", e.tokS, nil), http.StatusOK)
+	data(t, e.do(http.MethodGet, "/games/"+game, e.tokB, nil), http.StatusOK)
+	data(t, e.do(http.MethodDelete, "/demo", e.tokB, nil), http.StatusOK)
+	errCode(t, e.do(http.MethodGet, "/games/"+game, e.tokB, nil), http.StatusNotFound, "not_found")
+}

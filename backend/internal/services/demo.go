@@ -100,7 +100,8 @@ type DemoBot struct {
 	Token  string    `json:"token"`
 }
 
-// StartDemo hesabın önceki demosunu siler, yenisini açar. Kaynak başka hesabınsa ErrNotFound.
+// StartDemo hesabın önceki demosunu siler, yenisini açar. Kaynak başka hesabınsa yalnız Keşfet'te görünen quiz olabilir,
+// yoksa ErrNotFound; o oyunun sahibi demoyu açan hesaptır.
 func (s *Studio) StartDemo(ctx context.Context, owner uuid.UUID, in DemoInput, cl Client) (*OpenGameResult, error) {
 	if in.QuizID != nil && in.CompetitionID != nil {
 		return nil, ErrValidation
@@ -109,13 +110,23 @@ func (s *Studio) StartDemo(ctx context.Context, owner uuid.UUID, in DemoInput, c
 	if in.CompetitionID != nil {
 		kind, source = repository.OwnedCompetition, in.CompetitionID
 	}
+	var demoOwner *uuid.UUID
 	if source != nil {
 		of, found, err := s.store.Repo(ctx).OwnerOf(kind, *source)
 		if err != nil {
 			return nil, err
 		}
-		if !found || of == nil || *of != owner {
+		if !found || of == nil {
 			return nil, ErrNotFound
+		}
+		if *of != owner {
+			if in.QuizID == nil {
+				return nil, ErrNotFound
+			}
+			if err := s.canDemoShared(ctx, owner, *source); err != nil {
+				return nil, err
+			}
+			demoOwner = &owner
 		}
 	}
 	if err := s.EndDemo(ctx, owner); err != nil {
@@ -128,7 +139,76 @@ func (s *Studio) StartDemo(ctx context.Context, owner uuid.UUID, in DemoInput, c
 		}
 		source = &id
 	}
-	return s.OpenGame(ctx, *source, OpenGameInput{Competition: in.CompetitionID != nil, RequestID: uuid.New(), demo: true}, cl)
+	return s.OpenGame(ctx, *source, OpenGameInput{Competition: in.CompetitionID != nil, RequestID: uuid.New(), demo: true, demoOwner: demoOwner}, cl)
+}
+
+// canDemoShared hesabın Keşfet yetkisini ve quiz'in görünürlüğünü denetler; ikisi de aynı ErrNotFound'dur.
+func (s *Studio) canDemoShared(ctx context.Context, account, quiz uuid.UUID) error {
+	r, now := s.store.Repo(ctx), s.clock.Now().UTC()
+	u, err := r.FindUserByID(account)
+	if err != nil {
+		return mapRepoErr(err)
+	}
+	caps, err := loadCapabilities(r, u, now, 0) // medya kotası burada kullanılmaz
+	if err != nil {
+		return err
+	}
+	if !caps.Explore {
+		return ErrNotFound
+	}
+	_, err = r.FindVisibleQuiz(quiz, now)
+	return mapRepoErr(err)
+}
+
+// dropPrivateThemes quiz'in, soruların ve slaytların özel temalarını kaldırır: Keşfet demosunda sahibin teması görünmez.
+func (p *gamePlan) dropPrivateThemes(r *repository.Repo) error {
+	refs := []**uuid.UUID{&p.game.ThemeID}
+	for _, qs := range p.questions {
+		for i := range qs {
+			refs = append(refs, &qs[i].ThemeID)
+		}
+	}
+	for _, ss := range p.slides {
+		for i := range ss {
+			refs = append(refs, &ss[i].ThemeID)
+		}
+	}
+	ids := make([]*uuid.UUID, len(refs))
+	for i, ref := range refs {
+		ids[i] = *ref
+	}
+	system, err := systemThemes(r, ids)
+	if err != nil {
+		return err
+	}
+	for _, ref := range refs {
+		*ref = system(*ref)
+	}
+	return nil
+}
+
+// DeleteMedia medyayı siler. Onu yalnız başka hesapların Keşfet demosu kullanıyorsa o demolar kapatılır: sahibi göremediği
+// bir oyun yüzünden dosyasını silemez kalmaz.
+func (s *Studio) DeleteMedia(ctx context.Context, media *Media, id uuid.UUID) error {
+	for {
+		err := media.DeleteMedia(ctx, id)
+		var used *mediaInDemoError
+		if !errors.As(err, &used) {
+			return err
+		}
+		for _, game := range used.games {
+			g, err := s.store.Repo(ctx).FindGame(game)
+			if errors.Is(err, repository.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if err := s.deleteDemoGame(ctx, *g, systemActor); err != nil {
+				return err
+			}
+		}
+	}
 }
 
 func (s *Studio) createDemoQuiz(ctx context.Context, owner uuid.UUID, lang string) (uuid.UUID, error) {

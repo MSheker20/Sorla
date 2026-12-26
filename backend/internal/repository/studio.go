@@ -73,7 +73,7 @@ func (r *Repo) ListDemoGames(owner *uuid.UUID, before *time.Time) ([]models.Game
 		Joins("LEFT JOIN quizzes ON quizzes.id = games.quiz_id LEFT JOIN competitions ON competitions.id = games.competition_id").
 		Where("(games.is_demo OR quizzes.is_demo)")
 	if owner != nil {
-		q = q.Where("COALESCE(quizzes.owner_id, competitions.owner_id) = ?", *owner)
+		q = q.Where("COALESCE(games.demo_owner_id, quizzes.owner_id, competitions.owner_id) = ?", *owner)
 	}
 	if before != nil {
 		q = q.Where("games.started_at < ?", *before)
@@ -81,6 +81,15 @@ func (r *Repo) ListDemoGames(owner *uuid.UUID, before *time.Time) ([]models.Game
 	var out []models.Game
 	if err := q.Find(&out).Error; err != nil {
 		return nil, fmt.Errorf("list demo games: %w", err)
+	}
+	return out, nil
+}
+
+// ListSourceDemos quiz'in ya da yarışmanın demo oyunlarını, açan hesaptan bağımsız döner (demo tanımı ListDemoGames ile aynı).
+func (r *Repo) ListSourceDemos(source uuid.UUID) ([]models.Game, error) {
+	var out []models.Game
+	if err := r.db.Where("(is_demo OR quiz_id IN (SELECT id FROM quizzes WHERE is_demo)) AND (quiz_id = ? OR competition_id = ?)", source, source).Find(&out).Error; err != nil {
+		return nil, fmt.Errorf("list source demos: %w", err)
 	}
 	return out, nil
 }

@@ -320,7 +320,7 @@ func (m *Media) ListMedia(ctx context.Context, owner uuid.UUID, kind string, lim
 	for i, r := range rows {
 		ids[i] = r.ID
 	}
-	counts, err := repo.MediaUsageCounts(ids)
+	counts, _, err := mediaUsage(repo, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -330,6 +330,28 @@ func (m *Media) ListMedia(ctx context.Context, owner uuid.UUID, kind string, lim
 	}
 	return page, nil
 }
+
+// mediaUsage medyanın sahibinin gördüğü kullanım sayılarıdır. Başka hesapların Keşfet demoları sayılmaz, ayrıca döner.
+func mediaUsage(r *repository.Repo, ids []uuid.UUID) (counts map[uuid.UUID]int, demos []uuid.UUID, err error) {
+	if counts, err = r.MediaUsageCounts(ids); err != nil {
+		return nil, nil, err
+	}
+	uses, err := r.DemoMediaUses(ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, u := range uses {
+		counts[u.ID] = max(0, counts[u.ID]-u.N) // iki sorgu arasında açılan demo sayıyı eksiye düşürmesin
+		demos = append(demos, u.GameID)
+	}
+	return counts, demos, nil
+}
+
+// mediaInDemoError medyayı yalnız başka hesapların Keşfet demoları kullanıyordur; Studio.DeleteMedia onları kapatıp yeniden dener.
+type mediaInDemoError struct{ games []uuid.UUID }
+
+func (e *mediaInDemoError) Error() string { return ErrMediaInUse.Code }
+func (e *mediaInDemoError) Unwrap() error { return ErrMediaInUse }
 
 // UpdateLabel etiketi değiştirir (boş → NULL).
 func (m *Media) UpdateLabel(ctx context.Context, id uuid.UUID, label string) (*MediaItem, error) {
@@ -345,7 +367,7 @@ func (m *Media) UpdateLabel(ctx context.Context, id uuid.UUID, label string) (*M
 	if err != nil {
 		return nil, mapRepoNotFound(err)
 	}
-	counts, err := repo.MediaUsageCounts([]uuid.UUID{id})
+	counts, _, err := mediaUsage(repo, []uuid.UUID{id})
 	if err != nil {
 		return nil, err
 	}
@@ -361,12 +383,15 @@ func (m *Media) DeleteMedia(ctx context.Context, id uuid.UUID) error {
 		if err != nil {
 			return mapRepoNotFound(err)
 		}
-		counts, err := r.MediaUsageCounts([]uuid.UUID{id})
+		counts, demos, err := mediaUsage(r, []uuid.UUID{id})
 		if err != nil {
 			return err
 		}
 		if n := counts[id]; n > 0 {
 			return &MediaInUseError{UsageCount: n}
+		}
+		if len(demos) > 0 {
+			return &mediaInDemoError{games: demos}
 		}
 		if err := r.DeleteMedia(id); err != nil {
 			if repository.IsForeignKeyViolation(err) {

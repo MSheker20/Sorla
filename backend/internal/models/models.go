@@ -394,6 +394,7 @@ type Game struct {
 	GrandFinal       bool          `gorm:"not null;default:false"` // host set_grand_final ile değiştirir; bütün etaplar için tektir
 	ThemeID          *uuid.UUID    `gorm:"type:uuid"`
 	IsDemo           bool          `gorm:"not null;default:false"`             // canlı demo: listelerde görünmez, kapanınca silinir (PC §3.3)
+	DemoOwnerID      *uuid.UUID    `gorm:"type:uuid"`                          // yalnız başka hesabın quizinden açılan demoda: demoyu açan hesap
 	MaxTeams         int16         `gorm:"type:smallint;not null;default:100"` // açılışta hesabın yetkisinden yazılır, sonra değişmez
 	StartedAt        time.Time     `gorm:"type:timestamptz;not null"`
 	FinishedAt       *time.Time    `gorm:"type:timestamptz"`

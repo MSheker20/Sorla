@@ -298,6 +298,8 @@ FOR EACH STATEMENT EXECUTE FUNCTION sorla_platform_events_immutable()`,
 
 		// --- games
 		fk("games", "competition_id", "competitions", "CASCADE"),
+		fk("games", "demo_owner_id", "users", "RESTRICT"),
+		check("games", "demo_owner", "demo_owner_id IS NULL OR is_demo"),
 		check("games", "source_mode", "(quiz_id IS NOT NULL AND join_mode = 'open') OR (competition_id IS NOT NULL AND join_mode = 'teams')"),
 		check("games", "source", "(quiz_id IS NULL) <> (competition_id IS NULL)"),
 		// Eski geliştirme veritabanındaki indeksler demoyu ayırmaz: yeniden kurulmak üzere silinir.

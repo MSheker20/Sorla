@@ -1,6 +1,7 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -476,7 +477,8 @@ func checkQuizDelete(r *repository.Repo, q *models.Quiz, confirmTitle string) er
 }
 
 // deleteSource quiz'i ya da yarışmayı oyunlarıyla siler. Açık demosu silmeye engel değildir ama önce düzgün kapatılır
-// (süre sayacı durur, ekranlar koparılır); denetim bu yüzden iki kez çalışır. check kaynağın sahibini döner.
+// (süre sayacı durur, ekranlar koparılır); denetim bu yüzden iki kez çalışır. Demolar açan hesaptan bağımsız kapatılır ve
+// kaynak kilitliyken yeniden aranır: arada açılan demo CASCADE ile habersiz gitmez. check kaynağın sahibini döner.
 func (s *Studio) deleteSource(ctx context.Context, id uuid.UUID, check func(*repository.Repo) (uuid.UUID, error), purge func(*repository.Repo, uuid.UUID) error) error {
 	var owner uuid.UUID
 	err := s.store.InTx(ctx, func(r *repository.Repo) (err error) {
@@ -486,24 +488,33 @@ func (s *Studio) deleteSource(ctx context.Context, id uuid.UUID, check func(*rep
 	if err != nil {
 		return err
 	}
-	demos, err := s.store.Repo(ctx).ListDemoGames(&owner, nil)
-	if err != nil {
-		return err
-	}
-	for _, g := range demos {
-		if (g.QuizID != nil && *g.QuizID == id) || (g.CompetitionID != nil && *g.CompetitionID == id) {
+	for {
+		demos, err := s.store.Repo(ctx).ListSourceDemos(id)
+		if err != nil {
+			return err
+		}
+		for _, g := range demos {
 			if err := s.deleteDemoGame(ctx, g, AdminActor(owner)); err != nil {
 				return err
 			}
 		}
-	}
-	return s.store.InTx(ctx, func(r *repository.Repo) error {
-		if _, err := check(r); err != nil {
+		err = s.store.InTx(ctx, func(r *repository.Repo) error {
+			if _, err := check(r); err != nil {
+				return err
+			}
+			if demos, err := r.ListSourceDemos(id); err != nil || len(demos) > 0 {
+				return cmp.Or(err, errDemoOpened)
+			}
+			return mapRepoErr(purge(r, id))
+		})
+		if !errors.Is(err, errDemoOpened) {
 			return err
 		}
-		return mapRepoErr(purge(r, id))
-	})
+	}
 }
+
+// errDemoOpened demolar kapatıldıktan sonra yenisi açıldı; deleteSource baştan dener.
+var errDemoOpened = errors.New("demo opened meanwhile")
 
 // ---- oynanabilirlik
 
@@ -750,6 +761,7 @@ type OpenGameInput struct {
 	HostLabel   string      `json:"host_label"`
 	RequestID   uuid.UUID   `json:"request_id"`
 	demo        bool        // canlı demo; yalnız StartDemo koyar
+	demoOwner   *uuid.UUID  // başka hesabın quizinden açılan demoda açan hesap
 }
 
 // OpenGameResult açılan oyun ve (yalnız ilk yanıtta) host token'ıdır.
@@ -884,6 +896,14 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 		if err != nil {
 			return nil, nil, err
 		}
+		if in.demoOwner != nil {
+			if _, err := r.FindVisibleQuiz(sourceID, now); err != nil { // StartDemo'nun denetiminden sonra kaldırılmış olabilir
+				return nil, nil, mapRepoErr(err)
+			}
+			if err := plan.dropPrivateThemes(r); err != nil {
+				return nil, nil, err
+			}
+		}
 	}
 	// Hesap kilidi quiz kilitlerinden sonra alınır; ters sıra, aynı quiz'i açan istekle kilitlenmeye yol açar.
 	if caps.OpenGames != nil {
@@ -896,7 +916,7 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 		}
 	}
 	g := &plan.game
-	g.IsDemo, g.MaxTeams = in.demo, int16(caps.TeamsPerGame)
+	g.IsDemo, g.DemoOwnerID, g.MaxTeams = in.demo, in.demoOwner, int16(caps.TeamsPerGame)
 	g.ID, g.Status, g.StartedAt, g.CreatedAt, g.UpdatedAt = uuid.New(), models.GameOpen, now, now, now
 	stages := plan.stages
 	if pin != "" {
