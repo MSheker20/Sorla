@@ -29,6 +29,15 @@ func (r *Repo) HasQuizReports(quiz uuid.UUID) (bool, error) {
 	return ok, nil
 }
 
+// LastReportedTitle quiz'in son bildirim anındaki başlığıdır; bildirimi yoksa ErrNotFound.
+func (r *Repo) LastReportedTitle(quiz uuid.UUID) (models.LocalizedText, error) {
+	var q models.QuizReport
+	if err := r.db.Select("quiz_title").Where("quiz_id = ?", quiz).Order("created_at DESC, id DESC").Take(&q).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return q.QuizTitle, nil
+}
+
 // CloseQuizReports quiz'in açık bildirimlerini kapatır ve kapananları döner.
 func (r *Repo) CloseQuizReports(quiz, by uuid.UUID, outcome string, now time.Time) ([]models.QuizReport, error) {
 	var out []models.QuizReport

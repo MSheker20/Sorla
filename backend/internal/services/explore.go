@@ -538,6 +538,16 @@ type quizNotice struct {
 	QuizTitle models.LocalizedText `json:"quiz_title"`
 }
 
+// eventTitle işlem kaydına yazılacak başlıktır. Sahibi quiz'i özele aldıysa güncel adı değil, son bildirimdeki adı döner:
+// özel içerik kayda geçmez.
+func eventTitle(r *repository.Repo, q *models.Quiz) (models.LocalizedText, error) {
+	if q.Visibility == models.VisibilityPublic || q.RemovedAt != nil {
+		return q.Title, nil
+	}
+	title, err := r.LastReportedTitle(q.ID)
+	return title, mapRepoErr(err)
+}
+
 type removalNotice struct {
 	quizNotice
 	Reason string  `json:"reason"`
@@ -574,6 +584,10 @@ func (x *Explore) Remove(ctx context.Context, by, id uuid.UUID, in Removal) erro
 		if err != nil || q.RemovedAt != nil {
 			return err
 		}
+		title, err := eventTitle(r, q)
+		if err != nil {
+			return err
+		}
 		if err := r.UpdateQuizSharing(id, map[string]any{"visibility": models.VisibilityPrivate, "removed_at": x.now(),
 			"removed_by": by, "removed_reason": in.Reason, "removed_note": optional(in.Note)}); err != nil {
 			return err
@@ -581,7 +595,7 @@ func (x *Explore) Remove(ctx context.Context, by, id uuid.UUID, in Removal) erro
 		if _, err := x.closeReports(r, by, id, models.ReportRemoved); err != nil {
 			return err
 		}
-		if err := x.accounts.recordDetail(r, PanelActor(by), models.PlatformQuizRemoved, q.OwnerID, quizEvent{id, q.Title, in.Reason}); err != nil {
+		if err := x.accounts.recordDetail(r, PanelActor(by), models.PlatformQuizRemoved, q.OwnerID, quizEvent{id, title, in.Reason}); err != nil {
 			return err
 		}
 		return x.accounts.notifyChange(r, PanelActor(by), q.OwnerID, models.PlatformQuizRemoved,

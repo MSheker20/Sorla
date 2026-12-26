@@ -85,7 +85,11 @@ func (x *Explore) DismissReports(ctx context.Context, by, id uuid.UUID) error {
 		if err != nil || n == 0 {
 			return err
 		}
-		return x.accounts.recordDetail(r, PanelActor(by), models.PlatformReportsDismissed, q.OwnerID, quizEvent{QuizID: id, QuizTitle: q.Title})
+		title, err := eventTitle(r, q)
+		if err != nil {
+			return err
+		}
+		return x.accounts.recordDetail(r, PanelActor(by), models.PlatformReportsDismissed, q.OwnerID, quizEvent{QuizID: id, QuizTitle: title})
 	})
 }
 
@@ -198,7 +202,11 @@ func (x *Explore) SuspendSharing(ctx context.Context, by, id uuid.UUID, in Suspe
 			return err
 		}
 		change := overrideChange{models.CapShare, toOverrideState(old), toOverrideState(&o)}
-		if err := x.accounts.recordDetail(r, PanelActor(by), models.PlatformShareSuspended, owner.ID, suspensionEvent{change, id, q.Title}); err != nil {
+		title, err := eventTitle(r, q)
+		if err != nil {
+			return err
+		}
+		if err := x.accounts.recordDetail(r, PanelActor(by), models.PlatformShareSuspended, owner.ID, suspensionEvent{change, id, title}); err != nil {
 			return err
 		}
 		return x.accounts.notifyChange(r, PanelActor(by), owner.ID, models.PlatformOverrideSet, change)

@@ -259,3 +259,17 @@ func TestQuizEventsKeepTitle(t *testing.T) {
 	assert.Equal(t, 5, e.countRows(`SELECT count(*) FROM platform_events WHERE account_id = ? AND detail->>'quiz_id' = ?
 AND detail->'quiz_title' = jsonb_build_object('tr', 'Ad ' || action)`, e.owner, id.String()))
 }
+
+// Sahibi quiz'i özele alıp adını değiştirdiyse kayda yeni ad değil, son bildirimdeki ad geçer.
+func TestQuizEventsHidePrivateTitle(t *testing.T) {
+	e := newExploreEnv(t)
+	id := e.shared()
+	require.NoError(t, e.report(e.account("Bildiren"), id))
+	require.NoError(t, testStore.DB().Exec(`UPDATE quizzes SET visibility = 'private', title = '{"tr":"Gizli"}' WHERE id = ?`, id).Error)
+	_, err := e.x.SuspendSharing(e.ctx, e.mod, id, SuspensionInput{Days: 7})
+	require.NoError(t, err)
+	require.NoError(t, e.x.DismissReports(e.ctx, e.mod, id))
+	require.NoError(t, e.x.Remove(e.ctx, e.mod, id, Removal{Reason: "spam"}))
+	assert.Equal(t, 3, e.countRows(`SELECT count(*) FROM platform_events WHERE account_id = ? AND detail->>'quiz_id' = ?
+AND detail->'quiz_title' = '{"tr":"Q","en":"Q"}'::jsonb`, e.owner, id.String()))
+}
