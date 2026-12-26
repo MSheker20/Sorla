@@ -49,6 +49,17 @@ test('sorunun teması ekran ve telefonda soruyla değişir; arada Sorla görünm
     await expect(phone.locator('html')).not.toHaveAttribute('data-style')
     const logs = await Promise.all(screens.map(watchStyle))
 
+    // Stil tören ortasında değişince geçiş animasyonları baştan başlamaz (perde ikinci kez kapanmaz).
+    await display.evaluate(() => {
+      const times: number[] = []
+      Object.assign(window, { introTimes: times })
+      new MutationObserver(() => {
+        requestAnimationFrame(() => {
+          for (const a of document.querySelector('[data-testid="question-intro"]')?.getAnimations({ subtree: true }) ?? []) times.push(Number(a.currentTime))
+        })
+      }).observe(document.documentElement, { attributeFilter: ['data-style'] })
+    })
+
     for (const style of ['chalk', 'space', 'arcade']) {
       await hostAct(request, game.hostToken, 'show_question')
       await expect(display.locator('[data-option-id]')).toHaveCount(4)
@@ -69,6 +80,9 @@ test('sorunun teması ekran ve telefonda soruyla değişir; arada Sorla görünm
     expect(closed.length).toBeGreaterThanOrEqual(3)
     for (const b of closed) expect(b).not.toMatch(/correct/i)
     for (const b of rec.bodies()) expect(b).not.toMatch(/quokka|walrus/i)
+    const introTimes = await display.evaluate(() => (window as unknown as { introTimes: number[] }).introTimes)
+    expect(introTimes.length).toBeGreaterThan(0)
+    expect(Math.min(...introTimes), 'tören kaldığı yerden sürer').toBeGreaterThan(600)
     expect(await logs[0]?.()).toEqual(['chalk', 'space', 'arcade'])
     expect(await logs[1]?.()).toEqual([null, 'chalk', 'space', 'arcade'])
   } finally {

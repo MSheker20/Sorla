@@ -131,9 +131,10 @@ export function QuestionStage({ state, receivedAt, audioBlocked, onUnlockAudio, 
   const stamp = lockStamp(status, session.remaining_ms)
 
   const numeric = question.type === 'numeric'
-  // Açılışta şeridin yeri korunur (açıklama oraya yazılır), yoksa sahne yeniden ölçeklenir. Eksi boşluk şık ızgarasının alt payını karşılar.
+  // Açılışta şeridin yeri korunur (açıklama oraya yazılır; iki satırı 6rem baştan ayrılır), yoksa sahne yeniden ölçeklenir.
+  // Eksi boşluk şık ızgarasının alt payını karşılar. Sınıf adı `${`'e bitişik yazılmaz: Tailwind onu üretmez.
   const footer = (
-    <div className={`grid shrink-0 *:[grid-area:1/1]${hasPassage ? ' min-w-0 flex-1 items-center' : numeric || optionsHidden ? '' : ' -mt-[2.25rem]'}`}>
+    <div className={`grid shrink-0 *:[grid-area:1/1] ${hasPassage ? 'min-w-0 flex-1 items-center' : numeric || optionsHidden ? '' : '-mt-[2.25rem] min-h-[6rem] content-start'}`}>
       {!(revealed && numeric) && !optionsHidden && (
         <div className={revealed ? 'invisible' : undefined}>
           <AnswerStrip teams={stripTeams} answered={answeredCount} enabled={status !== 'question_shown'} />
@@ -465,16 +466,20 @@ function OptionCard({
       className={`${motion} rounded-2 ${base} ${surface}`}
     >
       {/* Açılışta alta gelen grup adlarının yeri (3.75rem) baştan ayrılır: uzun şıkta kart açılınca büyümez. */}
-      <div className={`flex flex-1 items-center gap-5 ${revealed ? '' : 'py-[1.875rem]'}`}>
+      <div className={`flex flex-1 items-center gap-5 ${revealed ? 'd-make-room' : 'py-[1.875rem]'}`}>
         <span
           aria-hidden="true"
           data-opt={verdict === undefined ? String(optionPos(index)) : undefined}
-          className={`d-letter flex h-[4.5rem] shrink-0 items-center justify-center gap-2 rounded-1 border-[length:var(--bw-2)] border-current px-3 font-mono text-d-option leading-none font-semibold ${
+          className={`d-letter relative flex h-[4.5rem] shrink-0 items-center justify-center gap-2 rounded-1 border-[length:var(--bw-2)] border-current px-3 font-mono text-d-option leading-none font-semibold ${
             verdict === undefined ? 'bg-opt text-opt-on' : ''
           }`}
         >
-          {verdict === undefined && <OptionShape index={index} size="2.5rem" />}
-          {verdict === 'correct' ? '✓' : verdict === 'wrong' ? '✕' : option.label}
+          {/* Açılışta şekil ve harf yerini korur, işaret üstüne gelir: kutu daralıp şık metnini sola çekmez. */}
+          <span className={`flex items-center gap-2 ${verdict === undefined ? '' : 'invisible'}`}>
+            <OptionShape index={index} size="2.5rem" />
+            {option.label}
+          </span>
+          {verdict !== undefined && <span className="absolute inset-0 flex items-center justify-center">{verdict === 'correct' ? '✓' : '✕'}</span>}
         </span>
         <span className="sr-only">{option.label}</span>
         <span className={`${size} min-w-0 flex-1 leading-[1.1] ${baseWeight(options.map((o) => o.text.text).join('\n'), 'font-bold')}`} lang={option.text.locale}>
@@ -482,8 +487,8 @@ function OptionCard({
         </span>
         {/* Yazılı "DOĞRU" damgası yok (DESIGN §5.1.5); ✓ + dolgu + kalkma görsel, bu metin ekran okuyucu için. */}
         {verdict === 'correct' && <span className="sr-only">{t('state.correct')}</span>}
-        {/* Kilit simgesi ve sayı aynı ayrılmış yere gelir; açılışta harfin yanından kalkan şeklin 3rem'i de buraya eklenir: metnin genişliği (satır sayısı) durumdan duruma değişmez. */}
-        <span className={`flex shrink-0 justify-end ${revealed ? 'min-w-[6rem]' : 'min-w-[3rem]'}`}>
+        {/* Kilit simgesi ve sayı (en çok üç hane) aynı ayrılmış yere gelir: metnin genişliği (satır sayısı) durumdan duruma değişmez. */}
+        <span className="flex min-w-[4.5rem] shrink-0 justify-end">
           {speaking ? <SoundWave /> : locked && <LockIcon />}
           {revealed && (
             <span className="font-mono text-d-meta font-semibold tabular-nums" aria-label={t('reveal.count', { count })}>

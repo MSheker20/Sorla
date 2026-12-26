@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-27 — Tema geçişlerinde tek karelik kaymalar
+
+**Yapılanlar:** yedi stil ve soru başına tema değişen oyun canlı oynatılıp her karede öğe konumları kaydedildi. Cevap açılışında harf kutusu artık daralmıyor (şekil ve harf yerini korur, ✓/✕ üstüne gelir), metin eski yerinden yukarı kayıyor (`d-make-room`), kart kilitteki yerinden kalkıp düşüyor. Stillerin harf kutusu ölçüleri `[data-opt]`'tan `.d-letter`'a alındı: açılışta `data-opt` kalkınca ölçü değişiyordu. Cevap sayacı PIN'in solunda, yeri soru boyunca ayrılmış. Etap sonucu tablosu baştan giriyor. Telefonda süre satırının yeri kilitte ve sonuçta kalıyor.
+**Kök neden (açıklamalı sorular):** `*:[grid-area:1/1]${…}` sınıfı `${`'e bitişik yazıldığı için Tailwind onu hiç üretmemişti; açıklama şeridin üstüne değil altına ekleniyor, `FitToHeight` bütün sahneyi yeniden ölçekliyordu. Şerit iki satır açıklama için 6 rem ayırır.
+**Soru başına tema:** stil tören ortasında değişince CSS animasyonları baştan başlıyordu (perde açılıp yeniden kapanıyordu); `QuestionIntro` yeni animasyonları törenin o anına sarar. Büyük finaldeki “puanlar kapalı” ekranında sıradaki soru satırının yeri kalır.
+**Test:** `stageLayout` (e2e) kilit ile cevap açılışı arasında yatay düzeni karşılaştırır; altı hazır stilde ve görselli + açıklamalı soruda koşar.
+**Açık konular:** lobide her katılımda grup paneli ortadan büyüdüğü için adlar yarım satır yukarı kayar; panelin yeri sabitlenecekse görünüm kararı gerekir.
+
 ## 2026-12-27 — Keşfet'te kaybolan tıklama
 
 **Yapılanlar:** aramayı yazıp hemen karta tıklayınca sayfa bazen açılmıyordu (`explore.spec.ts` arada bir düşüyordu). `useUrlSearch` artık süre dolduğunda yönlendiricinin o anki durumuna bakar; quiz ve yarışma listeleri de aynı kancayı kullanır.

@@ -253,7 +253,7 @@
 @keyframes d-fall {
   from {
     opacity: 1;
-    transform: none;
+    transform: translateY(0.375rem); /* kilitteki yeri (d-settle) */
   }
 }
 .d-fall {
@@ -263,7 +263,7 @@
 }
 @keyframes d-rise {
   0% {
-    transform: none;
+    transform: translateY(0.375rem);
   }
   55% {
     transform: translateY(-1rem);
@@ -273,6 +273,15 @@
   /* Büyütme yok: şıkları saran FitToHeight kabı overflow-hidden, kenar sütunda büyüyen kart kırpılır. */
   transform: translateY(-0.5rem);
   animation: d-rise 520ms var(--ease-out) 260ms both;
+}
+/* Grup adlarına yer açılır: şık metni eski yerinden (ayrılan 3.75rem'in yarısı) yukarı kayar, sıçramaz. */
+@keyframes d-make-room {
+  from {
+    transform: translateY(1.875rem);
+  }
+}
+.d-make-room {
+  animation: d-make-room var(--dur-base) var(--ease-out);
 }
 @keyframes d-ring {
   0% {
@@ -374,6 +383,7 @@
   .d-lock-thud,
   .d-fall,
   .d-rise,
+  .d-make-room,
   .d-shake,
   .d-lead,
   .d-lead-badge {

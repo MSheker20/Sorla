@@ -130,7 +130,7 @@ export function QuestionPanel({
   return (
     <div className="flex flex-1 flex-col gap-4">
       {timed && remaining !== null && (
-        <div className="flex items-center gap-3" data-testid="timer">
+        <div className="flex min-h-[1.875rem] items-center gap-3" data-testid="timer">
           <div
             aria-hidden="true"
             className="h-[6px] flex-1 bg-paper-2"
@@ -156,12 +156,15 @@ export function QuestionPanel({
 
       {chip !== null && (
         <p
-          className="self-start border-ink bg-paper-2 px-3 py-1 text-sm font-bold"
+          className="min-h-[1.875rem] self-start border-ink bg-paper-2 px-3 py-1 text-sm font-bold"
           style={{ borderWidth: 'var(--bw-1)' }}
         >
           {chip}
         </p>
       )}
+
+      {/* Süre bitince satırın yeri kalır: altındakiler yukarı sıçramaz. */}
+      {(status === 'locked' || revealed) && <div aria-hidden="true" className="h-[1.875rem]" />}
 
       <p className="text-sm text-ink-muted">
         {state.tie !== undefined

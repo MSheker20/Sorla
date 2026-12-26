@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
-import { API, adminToken, bearer, createQuiz, hostAct, importQuestions, joinWithPin, newScreen, openGame, optionButton, readEnvelope, recordResponses, uniq } from './helpers.ts'
+import { API, adminToken, bearer, createQuiz, hostAct, importQuestions, joinWithPin, newScreen, openGame, optionButton, readEnvelope, recordResponses, stageLayout, uniq } from './helpers.ts'
 
 // Tema stilleri (DESIGN §4.1a): stil cevabı ele vermez, ekran 1080p/4K'da kırpılmaz, telefonla ekran aynı şık kimliğini gösterir.
 
@@ -108,8 +108,10 @@ for (const { style, theme } of STYLES) {
         for (const b of rec.bodies()) expect(b, where).not.toMatch(/correct|quokka|walrus/i)
       }
 
+      const before = await stageLayout(display)
       await hostAct(request, game.hostToken, 'reveal')
       await expect(display.locator('[data-verdict="correct"]')).toHaveCount(1)
+      expect(await stageLayout(display), 'açılışta düzen kaymaz').toEqual(before)
       await sizes('cevap')
       await hostAct(request, game.hostToken, 'show_scoreboard')
       await expect(display.getByRole('heading', { level: 1 })).toBeVisible()

@@ -29,7 +29,7 @@
   border-radius: var(--r-1);
 }
 [data-style='minimal'] .d-letter[data-opt] {
-  border: 0;
+  border-color: transparent; /* genişlik açılışta değişmez */
 }
 [data-style='minimal'] :is(.font-title, .d-chip) {
   letter-spacing: 0;

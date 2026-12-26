@@ -64,6 +64,9 @@
 [data-style='arcade'] [data-option-id]:not([data-verdict='correct']) {
   clip-path: var(--pixel);
 }
+[data-style='arcade'] .d-letter {
+  padding-inline: calc(1.25rem - var(--bw-2));
+}
 [data-style='arcade'] .d-letter[data-opt] {
   border: 0;
   padding-inline: 1.25rem;
@@ -118,6 +121,7 @@
 @keyframes arcade-dim {
   from {
     opacity: 1;
+    transform: translateY(0.375rem);
   }
 }
 @media (prefers-reduced-motion: no-preference) {

@@ -73,9 +73,11 @@
   opacity: 0.4;
   pointer-events: none;
 }
-[data-style='chalk'] .d-letter[data-opt] {
+[data-style='chalk'] .d-letter {
   margin-left: 0.5rem;
   padding-inline: 1.25rem;
+}
+[data-style='chalk'] .d-letter[data-opt] {
   border-color: transparent;
   border-radius: 47% 53% 44% 56% / 58% 46% 54% 42%;
 }
@@ -133,6 +135,7 @@
 @keyframes chalk-dim {
   from {
     opacity: 1;
+    transform: translateY(0.375rem);
   }
 }
 @keyframes chalk-circle {
