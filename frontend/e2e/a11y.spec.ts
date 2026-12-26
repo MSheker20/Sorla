@@ -120,6 +120,8 @@ test('axe: stüdyo sayfaları ve "Oyna" diyaloğu', async ({ browser, request })
     await page.getByRole('button', { name: 'Play', exact: true }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
     await expectNoSevereViolations(page, 'oyna diyaloğu')
+    // Tarama site sahibinin hız sınırını (60 istek + saniyede 5) bitirir; sonraki testler aynı hesabı kullanır.
+    await page.waitForTimeout(12_000)
   } finally {
     await ctx.close()
   }

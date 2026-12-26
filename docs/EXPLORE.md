@@ -65,9 +65,9 @@ Kullanıcı önerileri 2026-12-26'da onayladı; bu dosya 3–5. adımların söz
 | Güvenilir (`trusted`) | 1 | 1 | sınırsız | 100 |
 | Kurum (`institution`) | 1 | 1 | sınırsız | 100 |
 
-Güvenilir ve Kurum'un sınırları bugün Standart'la aynıdır.
+Güvenilir ve Kurum'un sınırları bugün Standart'la aynıdır. Dördünün de kalması kullanıcı kararıdır (2026-12-26).
 
-**Depolama (`media_quota_mb`)** pakette yoktur (X44). Geçerli değer: süresi dolmamış süreli istisna → kalıcı istisna → site varsayılanı. Varsayılan veritabanında tutulur ve her istekte okunur; hiç ayarlanmamışsa `MEDIA_QUOTA_MB` (500) geçerlidir. İstisnası olmayan bütün hesaplar yeni değeri hemen alır.
+**Depolama (`media_quota_mb`)** pakette yoktur (X44). Geçerli değer: süresi dolmamış süreli istisna → kalıcı istisna → site varsayılanı. Varsayılan veritabanında tutulur ve her istekte okunur; hiç ayarlanmamışsa `MEDIA_QUOTA_MB` (500) geçerlidir. İstisnası olmayan bütün hesaplar yeni değeri hemen alır. Bu değişiklikte bildirim gitmez (kullanıcı kararı).
 
 `teams_per_game` var olan ürün sınırlarını yükseltmez: hazır gruplu oyun yine en çok 40, açık giriş en çok 100 gruptur (PC §3.6). Değer oyun açılırken `games.max_teams`'e yazılır; sonraki paket değişikliği süren oyunu etkilemez. Demoda sınır uygulanmaz.
 
