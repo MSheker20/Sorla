@@ -47,6 +47,9 @@ Kullanıcı önerileri 2026-12-26'da onayladı; bu dosya 3–5. adımların söz
 | X35 | `explore` yetkisi kapalı hesapta Keşfet menüsü gizlenir. |
 | X36 | **Görev, paket ve istisna değiştirme ile "tamamen sil" şifre istemez;** silmede quizin adı yazılır. Bugün şifre isteyen işlemler (hesap açma, bağlantı, dondurma) değişmez. |
 | X37 | **Stüdyo bildirimleri (zil):** hesabı ya da quizi hakkında yapılan işlem kişiye bildirilir. İşlemi yapan hep "Sorla ekibi"dir; kimliği gitmez. Kişinin kendi yaptığı değişiklik bildirim üretmez. E-posta sonraki iştir. |
+| X38 | **İstisna ve kısıtlamanın sebebini hesap sahibi görür:** bildiriminde ve Hesap ekranında. Yönetim'de ve moderatörün kısıtlama penceresinde alanın yanında "hesap sahibi görür" yazar. |
+| X39 | **Zil** masaüstünde sol menüde Hesap'ın üstünde, telefonda sayfa başlığının sağındadır. Listeyi açmak hepsini okundu sayar; o açılışta yeniler işaretli görünür. |
+| X40 | **Keşfet bütün olarak yayınlanır;** adımlar ayrı ayrı yayına çıkmaz. |
 
 **Paketler**
 
@@ -120,7 +123,7 @@ Yetkinin süresi istek anında değerlendirildiği için paylaşımlar kısıtla
 | Yöntem | Yol | Rol | Not |
 |---|---|---|---|
 | PUT | `/me/name` | admin | `{name}` → `{}`; 1–80 rune, 5/dk. E-posta biçimindeki ad 400 `invalid_name` (X4, X34); aynı kural `PATCH`'te de geçerlidir |
-| GET | `/me` | admin | `duty`, `plan`, `capabilities` eklenir. `capabilities` beş yetkinin geçerli değeridir (`explore` ve `share` true/false); `open_games` sınırsızsa `null` |
+| GET | `/me` | admin | `duty`, `plan`, `capabilities` eklenir. `capabilities` beş yetkinin geçerli değeridir (`explore` ve `share` true/false); `open_games` sınırsızsa `null`. `overrides`: hesabın geçerli istisnaları, `[{capability, value, expires_at, reason}]`; verenin kimliği yoktur. `media_bytes`: kullanılan depolama |
 | PATCH | `/admin/accounts/:id` | owner | `{name?, duty?, plan?}` → `{}` |
 | PUT | `/admin/accounts/:id/overrides/:capability` | owner | `{value, expires_in_days?, reason?}` → `{}`; gün (1–365) verilirse süreli, verilmezse kalıcı kayıt. `value` zorunludur, `null` yalnız `open_games`'te |
 | DELETE | `/admin/accounts/:id/overrides/:capability?kind=permanent\|temporary` | owner | Kalan kayda ya da pakete döner; kayıt yoksa da 200 |
@@ -213,10 +216,11 @@ Hesap türleri (1. adım):
 | `kind` | `data` |
 |---|---|
 | `name_changed`, `duty_changed`, `plan_changed` | `{from, to}` |
-| `override_set`, `override_removed`, `override_expired` | `{capability, from, to}`; uçlar `{value, expires_at}` ya da `null`. `reason` yoktur (aşağıdaki açık soru) |
+| `override_set`, `override_removed`, `override_expired` | `{capability, from, to}`; uçlar `{value, expires_at, reason}` ya da `null` (X38) |
 
-Moderatörün verdiği kısıtlama da hesaba `override_set` olarak gider (`capability: "share"`, `to.value: 0`).
+Moderatörün verdiği kısıtlama da hesaba `override_set` olarak gider (`capability: "share"`, `to.value: 0`, `to.reason`).
 
+- **Zil** `unread` sayısını gösterir. Liste açılınca istemci ilk sayfayı alır ve en büyük `id` ile `read` çağırır; daha eskiler de okundu olur. Yeniler, `read` çağrısından **önce** alınan yanıttaki `read_at = null` değerinden işaretlenir ve liste kapanana kadar işaretli kalır.
 - **Aynı transaction:** bildirim, işlemle birlikte yazılır; işlem geri alınırsa bildirim de yoktur. `quiz_title` anlık kopyadır (`LocalizedText`), quiz silinse de okunur.
 - **Kimlik:** `data` işlemi yapanın adını, kimliğini ya da görevini taşımaz; arayüz "Sorla ekibi" yazar.
 - **Kendi işlemi:** işlemi yapan ile alıcı aynı hesapsa bildirim yazılmaz.
@@ -313,14 +317,14 @@ Oyun içi sızıntı yasağı (PC §5) aynen sürer. Keşfet ona şunları ekler
 
 ## Adımlar
 
-Main'e birleşen her PR yayına çıkar. Bu yüzden her adım tek başına yayınlanabilir; menü girişi ve paylaşma düğmesi, bildirme ve kaldırma hazır olmadan açılmaz.
+Main'e birleşen her PR yayına çıkar. Bu yüzden adımlar tek tek main'e birleşmez: 1–7 bitince Keşfet bütün olarak birlikte yayınlanır (X40).
 
 1. **Görev, paket, sınırlar ve hesap adı (sunucu):** `users.duty`, `users.plan`, `account_overrides`, sınırların uygulanması, yukarıdaki hesap uçları, `account_notifications` ve hesap bildirimleri. *(Ayrı oturumda sürüyor.)*
 2. **Yönetim ve Hesap ekranları:** görev, paket, istisna, ad değiştirme; dolan sınırların iletileri, bildirim zili.
 3. **Paylaşma ve Keşfet okuma (sunucu):** quiz alanları, görünürlük süzgeci, `/quizzes/:id/sharing`, liste, önizleme, cevaplar, sızıntı ve kiracı testleri.
 4. **Kopyalama ve demo (sunucu):** `quiz_copies`, kopya akışı, `quiz_copied` bildirimi, `games.demo_owner_id`.
 5. **Bildirme ve kaldırma (sunucu):** `quiz_reports`, `RequireModerator`, kaldırma, kilit, tamamen silme, kayıtlar, ilgili bildirimler.
-6. **Stüdyo ekranları:** Keşfet menüsü, kart ve önizleme, kopyalama, paylaşma penceresi, "Bildir", moderatörün bildirim listesi, site sahibinin kaldırılanlar listesi. Tek PR'da açılır.
+6. **Stüdyo ekranları:** Keşfet menüsü, kart ve önizleme, kopyalama, paylaşma penceresi, "Bildir", moderatörün bildirim listesi, site sahibinin kaldırılanlar listesi.
 7. **Kapanış:** e2e, erişilebilirlik ve arayüz denetimi, yardım sayfası, sürüm notu (TR+EN), DEVLOG.
 
 Bağımlılık: 3 ve 4, 1'deki `share` ve kota değerlerini kullanır; 5, 3'ten sonra; 6, 3–5'ten sonra. 2, 1'den sonra her an yapılabilir.
@@ -328,11 +332,3 @@ Bağımlılık: 3 ve 4, 1'deki `share` ve kota değerlerini kullanır; 5, 3'ten 
 ## Kapsam dışı
 
 Destek talebi (ticket), yarışma paylaşma, yorum ve puanlama, bağlantıyla paylaşma, giriş yapmadan görüntüleme, bildirimlerin e-postayla gönderilmesi (sonraki iş). Şimdilik istenmeyen, bu yüzden yazılmayanlar: yazar sayfası, moderatöre yeni bildirim haberi, belli sayıda bildirimde kendiliğinden gizleme.
-
-## Açık soru
-
-| Soru | Öneri | Etkisi |
-|---|---|---|
-| Site sahibinin ya da moderatörün istisna ve kısıtlamaya yazdığı `reason`, hesabın bildiriminde görünür mü? | Evet; panelde alanın yanında "hesap sahibi görür" yazar | 1. adımın hesap bildirimleri, `suspend-sharing` |
-
-Cevaplanana kadar `reason` bildirime konmaz: sonradan eklemek kolaydır, gönderilmiş bir iç not geri alınamaz.

@@ -331,7 +331,7 @@ flowchart LR
 
 ## Faz 5.6 — Keşfet (hesaplar arası paylaşım, görev ve paketler)
 
-**Kapsam:** `docs/EXPLORE.md` (X1–X37; PC S54–S65). Hesaplar quizlerini herkese açar, başkaları önizler, dener ve kopyalar. Yanında moderatör görevi, hesap paketleri, bildirme ve kaldırma, stüdyo bildirimleri (zil).
+**Kapsam:** `docs/EXPLORE.md` (X1–X40; PC S54–S67). Hesaplar quizlerini herkese açar, başkaları önizler, dener ve kopyalar. Yanında moderatör görevi, hesap paketleri, bildirme ve kaldırma, stüdyo bildirimleri (zil). Adımlar main'e tek tek birleşmez; Keşfet bütün olarak yayınlanır (S67).
 
 **İşler**
 - [ ] 1: görev, paket, sınırlar, hesap adı ve hesap bildirimleri (sunucu)
@@ -339,7 +339,7 @@ flowchart LR
 - [ ] 3: paylaşma, liste, önizleme, cevaplar (sunucu)
 - [ ] 4: kopyalama ve Keşfet demosu (sunucu)
 - [ ] 5: bildirme, kaldırma ve kilit, tamamen silme (sunucu)
-- [ ] 6: stüdyo ekranları; Keşfet menüsü ve paylaşma bu adımla birlikte açılır
+- [ ] 6: stüdyo ekranları (Keşfet menüsü, paylaşma, bildirme, kaldırılanlar)
 - [ ] 7: e2e, arayüz denetimi, yardım, sürüm notu
 
 **Kabul kriterleri**
