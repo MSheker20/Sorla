@@ -131,7 +131,7 @@ Genel kurallar:
 | `actor_id` | UUID | FK → `users.id` RESTRICT; yalnız ve her zaman `panel`'de dolu |
 | `action` | VARCHAR(24) | NOT NULL; `account_created`, `password_link_created`, `password_set` (bağlantı kullanıldı), `password_reset`, `account_disabled`, `account_enabled`, `owner_set`; Faz 5.6 ile `name_changed`, `own_name_changed` (kişi kendi adını değiştirdi), `duty_changed`, `plan_changed`, `override_set`, `override_removed`, `quiz_removed`, `quiz_unlocked`, `quiz_deleted`, `reports_dismissed`, `share_suspended` |
 | `account_id` | UUID | NOT NULL; FK → `users.id` RESTRICT; işlemin yapıldığı hesap (quiz işlemlerinde quizin sahibi) |
-| `detail` | JSONB | NULL; eski ve yeni değer (Faz 5.6). Ad, görev, paket: `{from, to}`; istisna: `{capability, from, to}`, uçlar `{value, expires_at, reason}` ya da `null`; quiz işlemlerinde `{quiz_id, reason}`. Quiz başlığı ve bildiren hesap yazılmaz |
+| `detail` | JSONB | NULL; eski ve yeni değer (Faz 5.6). Ad, görev, paket: `{from, to}`; istisna: `{capability, from, to}`, uçlar `{value, expires_at, reason}` ya da `null`; quiz işlemlerinde `{quiz_id, quiz_title, reason}`, ad işlem anındakidir (S70). Bildiren hesap ve notlar yazılmaz |
 | `created_at` | TIMESTAMPTZ | NOT NULL |
 
 - İşlemle aynı transaction'da yazılır; şifre ve bağlantı yazılmaz. Durumu değiştirmeyen istek (zaten dondurulmuş hesabı dondurmak) kayıt üretmez.
@@ -1301,7 +1301,7 @@ Açık kayıt ve hesap silme ucu yoktur. Hesapları yalnız site sahibi yönetir
 - Hesap açan, bağlantı üreten, donduran ve açan uçlar site sahibinin kendi şifresini ister; ad, görev, paket, istisna ve quiz silme istemez (S64). Şifreli uçlar şifreyi denetler (400 `wrong_password`) ve `PUT /me/password` ile aynı dakikada 5 sayacını kullanır.
 - Hedef hesabın durumu hiçbir zaman 401 döndürmez: istemci 401'de kendi oturumunu siler.
 - `url` = `<origin>/set-password#t=<kod>`; kod sorguya, loga ve kayda yazılmaz. Sayfa kodu okur okumaz adresten siler ve isteği kimliksiz gönderir: 401 `invalid_ticket` aynı sekmedeki stüdyo oturumunu düşürmez. Kayıttan sonra giriş sayfasına gider; sekmede başka bir hesabın oturumu açıksa (`GET /me` hâlâ geçerli) gitmez, uyarıyla kalır.
-- Bu tablodaki yanıtlar hiçbir oyun ya da quiz içeriği taşımaz, yalnız sayılar ve durum. Quiz ve etap adı, soru, sonuç, grup adı ve PIN girmez (izin listesi testi). Panelden oyuna müdahale yoktur. İstisna (S56): site sahibi paylaşılmış ya da kaldırılmış bir quizi tamamen silebilir (§8.3b); hiç paylaşılmamış quize erişemez.
+- Bu tablodaki yanıtlar hiçbir oyun ya da quiz içeriği taşımaz, yalnız sayılar ve durum. Quiz ve etap adı, soru, sonuç, grup adı ve PIN girmez (izin listesi testi). Panelden oyuna müdahale yoktur. İstisna (S56): site sahibi paylaşılmış ya da kaldırılmış bir quizi tamamen silebilir (§8.3b); hiç paylaşılmamış quize erişemez. Bu quiz işlemlerinin kaydı (`GET /admin/events` `detail`) quizin adını taşır (S70).
 - **Canlı oyun:** son işlem, unutulan oyunun kapanmasındaki tanımdır (oyun, oturum, katılan grup). Son 30 dakikada işlem varsa `playing`. `status` en son açılan etabın oturum durumudur, hiç etap başlamadıysa boştur. `team_count` çekilenleri saymaz. `host_connected` hub'dan oyun kimliğiyle okunur (15 sn tolerans, §4.9).
 - **Gece yedeği:** `STATUS_DIR` klasöründeki iki dosyadan okunur; `ops/backup.sh daily` başarısızlıkta da yazar (DEPLOY §10). Başarılı = doğrulandı ve sunucu dışına kopyalandı. Son başarı 26 saatten eski ya da hiç yoksa `backup_stale`.
 
@@ -1355,9 +1355,9 @@ Gövdeler, yanıtlar ve hata kodları `docs/EXPLORE.md` "API" bölümündedir; b
 |---|---|---|
 | `PUT /quizzes/:id/sharing` | admin (sahibi) | Özel / Herkese açık, kategori, kitle |
 | `GET /explore/quizzes`, `GET /explore/quizzes/:id`, `GET /explore/quizzes/:id/answers` | admin + `explore` | Liste, cevapsız önizleme, cevaplar |
-| `POST /explore/quizzes/:id/copy` | admin + `explore` | Tamamını ya da seçilen soruları kendi hesabına kopyalama |
+| `POST /explore/quizzes/:id/copy` | admin + `explore` | Tamamını ya da seçilen soruları kendi hesabına kopyalama; seçili sorularla açılan yeni quize isteğe bağlı `title` |
 | `POST /explore/quizzes/:id/reports` | admin + `explore` | Bildirme |
-| `GET /moderation/reports`, `POST /moderation/quizzes/:id/dismiss-reports`, `…/remove`, `…/suspend-sharing` | moderator, owner | Bildirimler, kaldırma ve kilit, sahibinin paylaşma yetkisini 7/30 gün kapatma |
+| `GET /moderation/reports`, `POST /moderation/quizzes/:id/dismiss-reports`, `…/remove`, `…/suspend-sharing` | moderator, owner | Bildirimler, kaldırma ve kilit, sahibinin paylaşma yetkisini 7/30 gün kapatma. Moderatör kendi quizinin bildirimlerini kapatamaz (S68) |
 | `GET /admin/explore/removed`, `GET /admin/quizzes/:id`, `POST /admin/quizzes/:id/unlock`, `DELETE /admin/quizzes/:id` | owner | Kaldırılanlar, kilitli quizin içeriği, kilidi açma, tamamen silme (`{confirm_title, reason, note?}`; 409 `game_open`, `quiz_in_competition` aynen) |
 
 Keşfet'te görünmeyen quiz (özel, gizli, kaldırılmış, yok) her Keşfet ucunda aynı 404 `not_found`'dur.
@@ -1908,3 +1908,6 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S65 | İstisna ve kısıtlama sebebini hesap sahibi görür mü? | Karar (2026-12-26) | Evet: `override_*` bildirimlerinde ve `/me` `overrides`'ta `reason` döner. Yönetim'de ve moderatörün kısıtlama penceresinde alanın yanında "hesap sahibi görür" yazar. |
 | S66 | Zil nerede durur, bildirim ne zaman okunmuş sayılır? | Karar (2026-12-26) | Masaüstünde sol menüde Hesap'ın üstünde, telefonda sayfa başlığının sağında. Listeyi açmak hepsini okundu sayar (`up_to_id`); o açılışta yeniler işaretli görünür. |
 | S67 | Keşfet nasıl yayınlanır? | Karar (2026-12-26) | Bütün olarak, birlikte. Adımlar ayrı ayrı yayına çıkmaz. |
+| S68 | Moderatör kendi quizinin bildirimlerini kapatabilir mi? | Karar (2026-12-26) | Hayır; site sahibi kapatabilir. Moderatörün kendi quizini Keşfet'ten kaldırması serbesttir. |
+| S69 | Kaldırılan quiz yedekten yüklenip yeniden paylaşılabilir mi? | Karar (2026-12-26) | Evet, engellenmez; bilinen sınırdır. Çözümü yeniden kaldırma ve paylaşma kısıtlamasıdır. |
+| S70 | Son işlemler quizin adını tutar mı? | Karar (2026-12-26) | Evet, quiz işlemlerinde işlem anındaki ad `platform_events.detail`'e yazılır; yalnız site sahibi görür. |
