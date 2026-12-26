@@ -147,7 +147,8 @@ function DisplayScene({
   const answered = state.teams.filter((team) => team.answered === true).length
   // Lobi dışında küçük PIN çipi: geç gelenler katılım için PIN'e bakabilir (lobide büyük PIN var).
   const showPin = view !== 'lobby' && view !== 'empty'
-  const showProgress = view === 'question' && status !== 'question_shown' && status !== 'revealed' && state.question?.type !== 'versus'
+  const progressOn = view === 'question' && state.question !== undefined && state.question.type !== 'versus'
+  const showProgress = progressOn && status !== 'question_shown' && status !== 'revealed'
   const screenKind = displayScreenOf(status, stage)
   // Tema görseli yalnız lobi ve finalde zemin olur, üstüne %85 kâğıt örtü (DESIGN §5.1.1); soru/puan ekranında yok.
   const backdrop = screenKind === 'stage_intro' || screenKind === 'final' ? themeBackgroundUrl(state.theme) : null
@@ -177,14 +178,15 @@ function DisplayScene({
           center={center}
           right={
             <>
-              {showPin && state.join !== undefined && (
-                <span data-testid="pin-chip" className="d-chip font-mono text-d-meta tabular-nums">
-                  {t('pin_chip', { pin: state.join.pin })}
+              {/* Sayaç PIN'in solunda ve yeri soru boyunca ayrılmış: süre başlarken/biterken PIN ve orta başlık kaymaz. */}
+              {progressOn && (
+                <span className={`font-mono text-d-meta font-semibold whitespace-nowrap tabular-nums ${showProgress ? '' : 'invisible'}`}>
+                  {t('answers.count', { answered, total: expectedTeams(state.teams).length })}
                 </span>
               )}
-              {showProgress && (
-                <span className="font-mono text-d-meta font-semibold tabular-nums">
-                  {t('answers.count', { answered, total: expectedTeams(state.teams).length })}
+              {showPin && state.join !== undefined && (
+                <span data-testid="pin-chip" className="d-chip font-mono text-d-meta whitespace-nowrap tabular-nums">
+                  {t('pin_chip', { pin: state.join.pin })}
                 </span>
               )}
             </>
@@ -259,7 +261,8 @@ function ScoresView({
   const session = state.session
   const nextUp = session === null ? null : { next: session.ordinal + 1, total: session.total_questions }
   if (session?.scores_closed === true) return <ScoresClosed nextUp={status === 'scoreboard' ? nextUp : null} />
-  return <Board status={status} teams={state.teams} rankBefore={rankBefore} stage={stage} nextUp={nextUp} />
+  // key: puan tablosundan etap sonucuna geçişte satırlar yeni boya sıçramaz, tablo baştan girer.
+  return <Board key={status} status={status} teams={state.teams} rankBefore={rankBefore} stage={stage} nextUp={nextUp} />
 }
 
 /** Büyük final: puan tablosu ve etap sonucunun yerine; takım ve sıra hiç çizilmez (DESIGN §5.1.6). */
@@ -269,10 +272,13 @@ function ScoresClosed({ nextUp }: { nextUp: { next: number; total: number } | nu
     <section data-testid="scores-closed" className="flex min-h-0 flex-1 flex-col items-center justify-center gap-8 text-center">
       <h1 className="d-stamp text-[7rem] leading-none font-title font-extrabold uppercase [font-stretch:118%]">{t('closed.title')}</h1>
       <p className="text-d-score font-semibold text-ink-muted">{t('closed.hint')}</p>
-      {nextUp !== null && (
+      {nextUp !== null ? (
         <p data-testid="next-up" className="font-mono text-d-meta font-semibold text-ink-muted">
           {nextUp.next <= nextUp.total ? t('board.next_up', nextUp) : t('board.stage_done')}
         </p>
+      ) : (
+        // Satırın yeri kalır: etap sonucuna geçince ortalanan yazı kaymaz.
+        <p aria-hidden="true" className="font-mono text-d-meta">{'\u00a0'}</p>
       )}
     </section>
   )

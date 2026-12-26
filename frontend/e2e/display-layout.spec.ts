@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { API, adminToken, bearer, createCompetition, createQuiz, createTeams, hostAct, newScreen, openGame, png, readEnvelope, setupGame, uniq, uploadImage } from './helpers.ts'
+import { API, adminToken, bearer, createCompetition, createQuiz, createTeams, hostAct, newScreen, openGame, png, readEnvelope, setupGame, stageLayout, uniq, uploadImage } from './helpers.ts'
 
 // ROADMAP Faz 4.5 kabul: display düzeni 1080p ve 4K'da aynı oranda; dikey, yatay ve çok küçük görsel taşmaz.
 
@@ -31,6 +31,7 @@ test('display düzeni: QR kartı oranı ve görsel kutusu 1080p/4K', async ({ br
       data: {
         text: { en: `Image question ${String(i + 1)}` },
         image_asset_id: assetId,
+        explanation: { en: 'A longer explanation that needs two lines on the projector. '.repeat(3) },
         options: [
           { text: { en: 'Yes' }, is_correct: true },
           { text: { en: 'No' }, is_correct: false },
@@ -71,7 +72,13 @@ test('display düzeni: QR kartı oranı ve görsel kutusu 1080p/4K', async ({ br
     const sizes: { width: number; height: number }[] = []
     for (const [i, img] of IMAGES.entries()) {
       if (i > 0) {
-        for (const a of ['start_timer', 'close', 'reveal', 'show_question']) await hostAct(request, game.hostToken, a)
+        for (const a of ['start_timer', 'close']) await hostAct(request, game.hostToken, a)
+        await expect(display.locator('main[data-status="locked"]')).toBeAttached()
+        const before = await stageLayout(display)
+        await hostAct(request, game.hostToken, 'reveal')
+        await expect(display.locator('[data-verdict="correct"]')).toHaveCount(1)
+        expect(await stageLayout(display), 'açıklama gelince sahne yeniden ölçeklenmez').toEqual(before)
+        await hostAct(request, game.hostToken, 'show_question')
       } else await hostAct(request, game.hostToken, 'show_question')
       await expect(display.getByRole('heading', { name: `Image question ${String(i + 1)}` })).toBeVisible()
       for (const s of SIZES) {

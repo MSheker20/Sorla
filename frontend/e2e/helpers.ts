@@ -262,6 +262,20 @@ export function optionButton(page: Page, letter: string): ReturnType<Page['getBy
 
 // ---- Yardımcılar ----
 
+/** Soru sahnesinin yatay düzeni ve soru kutusunun boyu: kilitten cevap açılışına hiçbiri değişmemeli (tek karelik sıçrama). */
+export async function stageLayout(display: Page): Promise<number[][]> {
+  await display.evaluate(() =>
+    Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished)),
+  )
+  return display.locator('[data-testid="pin-chip"], .d-question, [data-option-id] [lang]:not([data-team-id] *)').evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect()
+      // Şık kartı açılışta kalkar/düşer: orada yalnız yatay konum ve genişlik karşılaştırılır.
+      return (el.closest('[data-option-id]') === null ? [r.x, r.y, r.width, r.height] : [(el as HTMLElement).offsetLeft, (el as HTMLElement).offsetWidth]).map(Math.round)
+    }),
+  )
+}
+
 /** Bir SSE akışını arka planda okur ve ham metni biriktirir (sızıntı kontrolü için). */
 export function collectSse(path: string, token: string): { text: () => string; stop: () => void } {
   const ctrl = new AbortController()

@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import { useLayoutEffect, useRef, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { DisplayState } from '@/api/types'
@@ -16,8 +16,21 @@ export function QuestionIntro({ state }: { state: DisplayState }): JSX.Element {
   const ordinal = state.question?.ordinal ?? state.session?.ordinal ?? 0
   const total = state.question?.total ?? state.session?.total_questions ?? 0
   const logo = themeLogoUrl(state.theme)
+  const root = useRef<HTMLDivElement>(null)
+  // Sorunun kendi teması varsa stil tören ortasında (kart ekranı örtünce) değişir ve CSS animasyonları baştan başlardı:
+  // perde açılıp yeniden kapanmasın diye yeni stilin animasyonları törenin o anına sarılır (gözlemci çizimden önce çalışır).
+  useLayoutEffect(() => {
+    const start = performance.now()
+    const observer = new MutationObserver(() => {
+      for (const animation of root.current?.getAnimations({ subtree: true }) ?? []) animation.currentTime = performance.now() - start
+    })
+    observer.observe(document.documentElement, { attributeFilter: ['data-style'] })
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
   return (
-    <div aria-hidden="true" data-testid="question-intro" className="fixed inset-0 z-(--z-overlay) overflow-hidden">
+    <div ref={root} aria-hidden="true" data-testid="question-intro" className="fixed inset-0 z-(--z-overlay) overflow-hidden">
       {/* Maske kapları şeridin ortasıyla birlikte kayar, içleri ters kayar: kart yerinde durur, kenarı şeride kilitli silinir. */}
       <div className="d-wipe-in absolute inset-y-0 left-[-200vw] w-[300vw] overflow-hidden">
         <div className="d-wipe-in-inner absolute inset-y-0 left-[200vw] w-screen">
