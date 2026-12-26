@@ -36,7 +36,7 @@ type Config struct {
 	PublicOrigin string
 	// MediaDecodeConcurrency aynı anda çözülen görsel sayısıdır (bellek koruması; PC §9.6). Varsayılan 1.
 	MediaDecodeConcurrency int
-	// MediaQuotaMB hesap başına toplam medya sınırıdır (MiB). Varsayılan 500.
+	// MediaQuotaMB hesap başına toplam medya sınırıdır (MiB), site sahibi yönetimden ayarlayana dek. Varsayılan 500.
 	MediaQuotaMB int
 	// Warnings başlangıçta loglanması gereken kurtarılabilir uyarılardır.
 	Warnings []string

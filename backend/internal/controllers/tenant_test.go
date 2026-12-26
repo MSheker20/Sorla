@@ -29,6 +29,7 @@ import (
 type tenantEnv struct {
 	*rich
 	r      *gin.Engine
+	files  *mediaproc.Storage
 	routes []controllers.RouteInfo
 	ids    map[string]uuid.UUID // kaynak türü → A'nın kaydı
 	tokA   string
@@ -62,7 +63,7 @@ func newTenantEnv(t *testing.T) *tenantEnv {
 	rw.create(&comp)
 	sess := rw.startGame(rw.hostLogin())
 
-	e := &tenantEnv{rich: rw, r: r, routes: routes, ids: map[string]uuid.UUID{
+	e := &tenantEnv{rich: rw, r: r, files: st, routes: routes, ids: map[string]uuid.UUID{
 		repository.OwnedCompetition:     comp.ID,
 		repository.OwnedQuiz:            rw.quiz.ID,
 		repository.OwnedCompetitionTeam: rw.qteams[0].ID,

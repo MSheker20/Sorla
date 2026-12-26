@@ -2,6 +2,7 @@ package controllers_test
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -78,7 +79,7 @@ func TestAccountPlanDutyAndOverrides(t *testing.T) {
 	data(t, e.do(http.MethodPatch, path, tok, obj{"name": "Yeni Okul", "plan": "limited"}), http.StatusOK) // aynı değer: kayıt yok
 	acc := e.account(tok, u.ID.String())
 	assert.Equal(t, []any{"Yeni Okul", "moderator", "limited", []any{}}, []any{acc["name"], acc["duty"], acc["plan"], acc["overrides"]})
-	limited := obj{"explore": true, "share": false, "media_quota_mb": 100.0, "open_games": 1.0, "teams_per_game": 20.0}
+	limited := obj{"explore": true, "share": false, "media_quota_mb": 500.0, "open_games": 1.0, "teams_per_game": 20.0}
 	assert.Equal(t, limited, caps())
 	// Moderatör yönetim uçlarına erişemez.
 	errCode(t, e.do(http.MethodGet, "/admin/accounts", userTok, nil), http.StatusNotFound, "not_found")
@@ -251,4 +252,38 @@ func TestAccountNotifications(t *testing.T) {
 		assert.ElementsMatch(t, []string{"id", "kind", "data", "created_at", "read_at"}, keys)
 	}
 	assert.Empty(t, containsAny(rec.Body.String(), []string{owner.ID.String(), owner.Email, ownerName, "actor", "owner"}))
+}
+
+// Site varsayılanı hemen her hesaba yansır, istisnalı hesaba dokunmaz; eski ve yeni değer kayda geçer.
+func TestDefaultMediaQuota(t *testing.T) {
+	e := newAdm(t)
+	owner, tok := e.owner()
+	t.Cleanup(func() { require.NoError(t, testDB.Exec(`DELETE FROM site_settings`).Error) })
+	plain, special := makeAdmin(t, uniqueEmail("kota"), adminPass), makeAdmin(t, uniqueEmail("kota"), adminPass)
+	data(t, e.do(http.MethodPut, "/admin/accounts/"+special.ID.String()+"/overrides/media_quota_mb", tok, obj{"value": 900}), http.StatusOK)
+	quotas := func() []any {
+		t.Helper()
+		out := []any{data(t, e.do(http.MethodGet, "/admin/settings", tok, nil), http.StatusOK)["media_quota_mb"]}
+		for _, u := range []models.User{plain, special} {
+			out = append(out, e.account(tok, u.ID.String())["capabilities"].(obj)["media_quota_mb"])
+		}
+		return out
+	}
+	put := func(body any) *httptest.ResponseRecorder { return e.do(http.MethodPut, "/admin/settings", tok, body) }
+	assert.Equal(t, []any{500.0, 500.0, 900.0}, quotas(), "ayarlanmamışken MEDIA_QUOTA_MB")
+	for _, body := range []obj{{}, {"media_quota_mb": nil}, {"media_quota_mb": -1}, {"media_quota_mb": 1_000_001}, {"media_quota_mb": 5, "x": 1}} {
+		errCode(t, put(body), http.StatusBadRequest, "validation_failed")
+	}
+	before := len(e.detailsOf(tok, owner.Email))
+	data(t, put(obj{"media_quota_mb": 500}), http.StatusOK) // aynı değer: kayıt yok
+	data(t, put(obj{"media_quota_mb": 300}), http.StatusOK)
+	assert.Equal(t, []any{300.0, 300.0, 900.0}, quotas())
+	data(t, put(obj{"media_quota_mb": 0}), http.StatusOK)
+	assert.Equal(t, []any{0.0, 0.0, 900.0}, quotas())
+	details := e.detailsOf(tok, owner.Email)
+	require.Len(t, details, before+2)
+	assert.Equal(t, []any{obj{"from": 300.0, "to": 0.0}, obj{"from": 500.0, "to": 300.0}}, details[:2])
+	assert.Equal(t, "panel default_quota_changed", e.eventsOf(tok, owner.Email)[0])
+	userTok, _ := e.login(plain.Email, adminPass)
+	assert.Empty(t, data(t, e.do(http.MethodGet, "/me/notifications", userTok, nil), http.StatusOK)["items"])
 }

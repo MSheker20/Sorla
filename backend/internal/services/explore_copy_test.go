@@ -3,6 +3,7 @@ package services
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -227,6 +228,20 @@ func TestCopySelectedQuestions(t *testing.T) {
 	assert.False(t, out.ThemeReset, "özel temalı soru seçilmedi")
 	assert.Equal(t, 5, e.mediaOf(b))
 
+	// Ad: yalnız seçilen sorulardan yeni quizde; kaynağın varsayılan dilinde (en) ve quiz adı kuralıyla. Bildirim kaynağın adını taşır.
+	pick := &[]uuid.UUID{ids[0]}
+	for name, in := range map[string]CopyInput{"tam kopya": {Title: ptrTo("Ad")}, "hedefli": {Title: ptrTo("Ad"), QuestionIDs: pick, TargetQuizID: &src},
+		"uzun": {Title: ptrTo(strings.Repeat("ş", ruleTitle.max+1)), QuestionIDs: pick}} {
+		_, err := do(in)
+		assert.ErrorIs(t, err, ErrValidation, name)
+	}
+	_, err = do(CopyInput{Title: ptrTo("  "), QuestionIDs: pick})
+	assert.ErrorIs(t, err, ErrMissingDefaultLocale)
+	out, err = do(CopyInput{Title: ptrTo(" Seçtiklerim "), QuestionIDs: pick})
+	require.NoError(t, err)
+	assert.Equal(t, models.LocalizedText{"en": "Seçtiklerim"}, e.quizRow(out.ResultQuizID).Title)
+	assert.Zero(t, e.countRows(`SELECT count(*) FROM account_notifications WHERE user_id = ? AND data::text LIKE '%Seçtiklerim%'`, e.owner))
+
 	// Hedef: kişinin kendi quizi, sona eklenir. Başkasının ve olmayanın yanıtı aynıdır.
 	mine, err := e.studio.CreateQuiz(e.ctx, b, QuizInput{Title: tx("Benim", "Mine"), ContentLocales: []string{"tr", "en"}, DefaultLocale: "tr"})
 	require.NoError(t, err)
@@ -394,4 +409,60 @@ func TestCopyRaces(t *testing.T) {
 			assert.Equal(t, 1, quizzes)
 		}
 	}
+}
+
+// Önizlemedeki bayt, kopyanın hesaba gerçekten eklediğidir: seçilen sorularda ve tam kopyada.
+func TestPreviewMediaBytesMatchCopy(t *testing.T) {
+	e := newExploreEnv(t)
+	src, system, _, media := e.rich()
+	b, c := e.account("Tam"), e.account("Seçen")
+	var ids []uuid.UUID
+	require.NoError(t, testStore.DB().Raw(`SELECT id FROM questions WHERE quiz_id = ? ORDER BY position`, src).Scan(&ids).Error)
+	// Aynı içerik iki soruda ve farklı kayıtla geçse de bir kez sayılır; diskte olmayan sayılmaz.
+	img := media[1]
+	twin := models.MediaAsset{Kind: img.Kind, Mime: img.Mime, SizeBytes: img.SizeBytes, SHA256: img.SHA256, OriginalName: "x", OwnerID: &e.owner}
+	require.NoError(t, e.x.media.save(e.ctx, &twin, "jpg", []byte(strings.Repeat("x", img.SizeBytes))))
+	require.NoError(t, testStore.DB().Exec(`UPDATE question_entries SET image_asset_id = ? WHERE question_id = ? AND image_asset_id IS NULL`, twin.ID, ids[2]).Error)
+	require.NoError(t, e.x.media.storage.Remove(media[5].StorageKey))
+	preview := func(account uuid.UUID) *ExplorePreview {
+		row, err := e.x.Visible(e.ctx, src)
+		require.NoError(t, err)
+		p, err := e.x.Preview(e.ctx, account, *row)
+		require.NoError(t, err)
+		return p
+	}
+	cost := func(p *ExplorePreview, counts func(AddedMedia) bool) (n int) {
+		for _, m := range p.AddedMedia {
+			if counts(m) {
+				n += m.Bytes
+			}
+		}
+		return n
+	}
+	all := func(AddedMedia) bool { return true }
+	stored := func(account uuid.UUID) int {
+		return e.countRows(`SELECT COALESCE(sum(size_bytes), 0) FROM media_assets WHERE owner_id = ?`, account)
+	}
+
+	p := preview(b)
+	assert.True(t, p.HasCustomTheme)
+	assert.Equal(t, 1500, cost(p, all))
+	e.copyAll(b, src)
+	assert.Equal(t, 1500, stored(b))
+	assert.Empty(t, preview(b).AddedMedia, "hesapta hepsi var")
+
+	picked := []uuid.UUID{ids[1], ids[2]}
+	want := cost(preview(c), func(m AddedMedia) bool {
+		return m.Cover || slices.ContainsFunc(m.QuestionIDs, func(id uuid.UUID) bool { return slices.Contains(picked, id) })
+	})
+	assert.Equal(t, 100+200+500, want)
+	_, _, err := e.x.Copy(e.ctx, c, src, CopyInput{RequestID: uuid.New(), QuestionIDs: &picked})
+	require.NoError(t, err)
+	assert.Equal(t, want, stored(c))
+	assert.Equal(t, 1500-want, cost(preview(c), all))
+
+	for _, table := range []string{"questions", "quiz_slides"} {
+		require.NoError(t, testStore.DB().Exec(`UPDATE `+table+` SET theme_id = ? WHERE quiz_id = ?`, system.ID, src).Error)
+	}
+	assert.False(t, preview(c).HasCustomTheme)
 }

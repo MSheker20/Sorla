@@ -204,3 +204,58 @@ func TestModerationRaces(t *testing.T) {
 		require.NoError(t, e.accounts.RemoveOverride(e.ctx, testOwner, e.owner, models.CapShare, true))
 	}
 }
+
+// Moderatör kendi quizinin bildirimlerini kapatamaz ama quizini kaldırabilir; site sahibi kendi quizinde de kapatır.
+func TestDismissOwnReports(t *testing.T) {
+	e := newExploreEnv(t)
+	db, a := testStore.DB(), e.account("Bildiren")
+	open := func(id uuid.UUID) int {
+		return e.countRows(`SELECT count(*) FROM quiz_reports WHERE quiz_id = ? AND closed_at IS NULL`, id)
+	}
+	id := e.shared()
+	require.NoError(t, e.report(a, id))
+	require.NoError(t, db.Exec(`UPDATE users SET duty = 'moderator' WHERE id = ?`, e.owner).Error)
+	assert.ErrorIs(t, e.x.DismissReports(e.ctx, e.owner, id), ErrOwnQuizReports)
+	assert.Equal(t, 1, open(id))
+	assert.Zero(t, e.events("reports_dismissed"))
+	require.NoError(t, e.x.Remove(e.ctx, e.owner, id, Removal{Reason: "spam"}))
+	assert.Zero(t, open(id))
+
+	id = e.shared()
+	require.NoError(t, e.report(a, id))
+	require.NoError(t, db.Exec(`UPDATE users SET is_platform_owner = false WHERE is_platform_owner`).Error)
+	require.NoError(t, db.Exec(`UPDATE users SET duty = 'member', is_platform_owner = true WHERE id = ?`, e.owner).Error)
+	defer func() {
+		require.NoError(t, db.Exec(`UPDATE users SET is_platform_owner = false WHERE id = ?`, e.owner).Error)
+	}()
+	require.NoError(t, e.x.DismissReports(e.ctx, e.owner, id))
+	assert.Zero(t, open(id))
+}
+
+// İşlem kaydı quizin o anki adını tutar: ad değişse, quiz silinse de eski kayıt değişmez.
+func TestQuizEventsKeepTitle(t *testing.T) {
+	e := newExploreEnv(t)
+	id := e.shared()
+	require.NoError(t, e.report(e.account("Bildiren"), id))
+	rename := func(title string) {
+		require.NoError(t, testStore.DB().Exec(`UPDATE quizzes SET title = jsonb_build_object('tr', ?::text) WHERE id = ?`, title, id).Error)
+	}
+	for _, step := range []struct {
+		action string
+		do     func() error
+	}{
+		{"reports_dismissed", func() error { return e.x.DismissReports(e.ctx, e.mod, id) }},
+		{"share_suspended", func() error { _, err := e.x.SuspendSharing(e.ctx, e.mod, id, SuspensionInput{Days: 7}); return err }},
+		{"quiz_removed", func() error { return e.x.Remove(e.ctx, e.mod, id, Removal{Reason: "spam"}) }},
+		{"quiz_unlocked", func() error { return e.x.Unlock(e.ctx, e.mod, id) }},
+		{"quiz_deleted", func() error {
+			require.NoError(t, testStore.DB().Exec(`UPDATE quizzes SET visibility = 'public' WHERE id = ?`, id).Error)
+			return e.x.Delete(e.ctx, e.mod, id, "Ad quiz_deleted", Removal{Reason: "spam"})
+		}},
+	} {
+		rename("Ad " + step.action)
+		require.NoError(t, step.do(), step.action)
+	}
+	assert.Equal(t, 5, e.countRows(`SELECT count(*) FROM platform_events WHERE account_id = ? AND detail->>'quiz_id' = ?
+AND detail->'quiz_title' = jsonb_build_object('tr', 'Ad ' || action)`, e.owner, id.String()))
+}

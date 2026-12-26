@@ -367,6 +367,7 @@ func TestNoUserManagementEndpoints(t *testing.T) {
 	}{
 		{http.MethodGet, "/admin/accounts", nil}, {http.MethodGet, "/admin/events", nil},
 		{http.MethodGet, "/admin/games", nil}, {http.MethodGet, "/admin/status", nil},
+		{http.MethodGet, "/admin/settings", nil}, {http.MethodPut, "/admin/settings", obj{"media_quota_mb": 1}},
 		{http.MethodPost, "/admin/accounts", obj{"email": newEmail, "name": "X", "current_password": adminPass}},
 		{http.MethodPost, target + "/password-link", confirm}, {http.MethodPost, target + "/disable", confirm},
 		{http.MethodPost, target + "/enable", confirm},
@@ -422,7 +423,7 @@ func TestStudioErrorStatusMapping(t *testing.T) {
 		services.ErrGameOpen: 409, services.ErrOpenGameLimit: 409, services.ErrPlanTeamLimit: 409, services.ErrTeamLimit: 409, services.ErrGameFinished: 409,
 		services.ErrQuizNotReady: 422, services.ErrInvalidTicket: 401, services.ErrInvalidPIN: 404, services.ErrTeamNameTaken: 409,
 		services.ErrGameFull: 409, services.ErrGameNotJoinable: 409, services.ErrJoinClosed: 409, services.ErrTeamIdentityTaken: 409, services.ErrStageNotEditable: 409,
-		services.ErrCapabilityDisabled: 403, services.ErrQuizShareLocked: 409, services.ErrOwnQuiz: 409, services.ErrAccountIsStaff: 409, services.ErrSuspensionLonger: 409, services.ErrAccountNameEmail: 409,
+		services.ErrCapabilityDisabled: 403, services.ErrQuizShareLocked: 409, services.ErrOwnQuiz: 409, services.ErrAccountIsStaff: 409, services.ErrSuspensionLonger: 409, services.ErrOwnQuizReports: 409, services.ErrAccountNameEmail: 409,
 		services.ErrQuestionLimit: 409, services.ErrQuestionAlreadyPlayed: 409, services.ErrStageNotPending: 409, services.ErrSessionOpen: 409,
 	}
 	for err, status := range want {
@@ -611,7 +612,7 @@ func TestEveryRouteDeclaresAuth(t *testing.T) {
 	assert.ElementsMatch(t, []string{"GET /api/v1/admin/accounts", "POST /api/v1/admin/accounts",
 		"POST /api/v1/admin/accounts/:id/password-link", "POST /api/v1/admin/accounts/:id/disable",
 		"POST /api/v1/admin/accounts/:id/enable", "GET /api/v1/admin/events",
-		"GET /api/v1/admin/games", "GET /api/v1/admin/status", "PATCH /api/v1/admin/accounts/:id",
+		"GET /api/v1/admin/settings", "PUT /api/v1/admin/settings", "GET /api/v1/admin/games", "GET /api/v1/admin/status", "PATCH /api/v1/admin/accounts/:id",
 		"PUT /api/v1/admin/accounts/:id/overrides/:capability", "DELETE /api/v1/admin/accounts/:id/overrides/:capability",
 		"GET /api/v1/admin/explore/removed", "GET /api/v1/admin/quizzes/:id", "POST /api/v1/admin/quizzes/:id/unlock", "DELETE /api/v1/admin/quizzes/:id"}, ownerRoutes)
 	assert.Equal(t, controllers.AuthPublic, declared["POST /api/v1/auth/password-link"])

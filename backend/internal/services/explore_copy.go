@@ -19,15 +19,18 @@ import (
 // ErrOwnQuiz kişi kendi quiz'ini kopyalayamaz ve bildiremez.
 var ErrOwnQuiz = newErr("own_quiz")
 
-// CopyInput POST /explore/quizzes/:id/copy gövdesidir. QuestionIDs nil ise quiz'in tamamı kopyalanır.
+// CopyInput POST /explore/quizzes/:id/copy gövdesidir. QuestionIDs nil ise quiz'in tamamı kopyalanır. Title yalnız seçilen
+// sorulardan yeni quiz açılırken verilir ve kaynağın varsayılan dilindeki addır; nil ise kaynağın adı kullanılır.
 type CopyInput struct {
 	RequestID    uuid.UUID    `json:"request_id"`
 	QuestionIDs  *[]uuid.UUID `json:"question_ids"`
 	TargetQuizID *uuid.UUID   `json:"target_quiz_id"`
+	Title        *string      `json:"title"`
 }
 
 func (in CopyInput) validate() error {
-	if in.RequestID == uuid.Nil || (in.TargetQuizID != nil && in.QuestionIDs == nil) {
+	if in.RequestID == uuid.Nil || (in.TargetQuizID != nil && in.QuestionIDs == nil) ||
+		(in.Title != nil && (in.QuestionIDs == nil || in.TargetQuizID != nil)) {
 		return ErrValidation
 	}
 	if in.QuestionIDs == nil {
@@ -47,6 +50,7 @@ func (in CopyInput) validate() error {
 // copySource kopyalanacak içeriktir; temalar okunurken sistem temasına indirilmiştir.
 type copySource struct {
 	quiz    models.Quiz
+	title   models.LocalizedText // kopyanın adı; quiz.Title kaynağın adı kalır, sahibine giden bildirim onu kullanır
 	content *quizContent
 	slides  []models.QuizSlide
 	assets  []models.MediaAsset
@@ -128,7 +132,13 @@ func (x *Explore) readCopySource(ctx context.Context, account, id uuid.UUID, in 
 		if q.OwnerID == account {
 			return ErrOwnQuiz
 		}
-		src = &copySource{quiz: *q}
+		src = &copySource{quiz: *q, title: q.Title}
+		if in.Title != nil {
+			def := q.DefaultLocale
+			if src.title, err = normalizeText(models.LocalizedText{def: *in.Title}, ruleTitle, []string{def}, def); err != nil {
+				return err
+			}
+		}
 		if src.content, err = loadQuizContent(r, id); err != nil {
 			return err
 		}
@@ -151,7 +161,7 @@ func (x *Explore) readCopySource(ctx context.Context, account, id uuid.UUID, in 
 		if err != nil {
 			return err
 		}
-		src.reset = slices.ContainsFunc(themes, func(t *uuid.UUID) bool { return t != nil && system(t) == nil })
+		src.reset = hasCustomTheme(themes, system)
 		src.quiz.ThemeID = system(q.ThemeID)
 		for i := range src.content.questions {
 			src.content.questions[i].ThemeID = system(src.content.questions[i].ThemeID)
@@ -248,7 +258,7 @@ func (x *Explore) writeCopy(r *repository.Repo, account uuid.UUID, in CopyInput,
 		out.ResultQuizID = target.ID
 	} else {
 		s := src.quiz
-		q := models.Quiz{ID: uuid.New(), OwnerID: account, Title: s.Title, Description: s.Description, ContentLocales: s.ContentLocales, DefaultLocale: s.DefaultLocale,
+		q := models.Quiz{ID: uuid.New(), OwnerID: account, Title: src.title, Description: s.Description, ContentLocales: s.ContentLocales, DefaultLocale: s.DefaultLocale,
 			AnswerMode: s.AnswerMode, PlayersEnabled: s.PlayersEnabled, OptionsWithTimer: s.OptionsWithTimer, GrandFinal: s.GrandFinal,
 			ThemeID: s.ThemeID, CoverAssetID: asset(s.CoverAssetID), Visibility: models.VisibilityPrivate, CreatedAt: now, UpdatedAt: now}
 		if err := r.CreateQuiz(&q); err != nil {

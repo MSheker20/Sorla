@@ -140,6 +140,28 @@ SELECT id, game_id, count(*) AS n FROM (
 	return out, nil
 }
 
+// MediaContent medyanın içeriğidir; hesapta aynısı varsa kopyalanmaz (FindMediaBySHA ile aynı anahtar).
+type MediaContent struct {
+	Kind   string
+	SHA256 string `gorm:"column:sha256"`
+}
+
+// OwnedMediaContent shas'tan hesapta bulunan içerikleri döner.
+func (r *Repo) OwnedMediaContent(owner uuid.UUID, shas []string) (map[MediaContent]bool, error) {
+	out := map[MediaContent]bool{}
+	if len(shas) == 0 {
+		return out, nil
+	}
+	var rows []MediaContent
+	if err := r.db.Model(&models.MediaAsset{}).Select("kind, sha256").Where("owner_id = ? AND sha256 IN ?", owner, shas).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("owned media content: %w", err)
+	}
+	for _, c := range rows {
+		out[c] = true
+	}
+	return out, nil
+}
+
 // UpdateMediaLabel etiketi yazar (nil = NULL).
 func (r *Repo) UpdateMediaLabel(id uuid.UUID, label *string) error {
 	res := r.db.Model(&models.MediaAsset{}).Where("id = ?", id).Update("label", label)

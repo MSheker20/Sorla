@@ -3,6 +3,7 @@ package services
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -17,6 +18,9 @@ const (
 	backupSuccessFile = "backup-last-success.json"
 	backupMaxAge      = 26 * time.Hour
 )
+
+// minFreeDisk yeni medya dosyasından sonra diskte kalması gereken boş yerdir: veritabanı ve yedek yersiz kalmasın.
+const minFreeDisk = 2 << 30
 
 // Site sitenin durumunu okur: sürüm, boş disk ve gece yedeği (PC §8.2a).
 type Site struct {
@@ -40,11 +44,26 @@ type DiskSpace struct {
 	TotalBytes uint64 `json:"total_bytes"`
 }
 
+// MeasureDisk yolun bulunduğu diskin yerini ölçer.
+func MeasureDisk(path string) (DiskSpace, error) {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(path, &st); err != nil {
+		return DiskSpace{}, fmt.Errorf("disk space: %w", err)
+	}
+	block := uint64(st.Bsize)
+	return DiskSpace{FreeBytes: st.Bavail * block, TotalBytes: st.Blocks * block}, nil
+}
+
+// refuses size baytlık dosyadan sonra minFreeDisk'ten az yer kalacağını söyler.
+func (d DiskSpace) refuses(size int) bool { return d.FreeBytes < minFreeDisk+uint64(size) }
+
 // SiteStatus panelin Durum bölümüdür. Okunamayan parça null'dır.
 type SiteStatus struct {
-	Version           string     `json:"version"`
-	BuiltAt           string     `json:"built_at"`
-	Disk              *DiskSpace `json:"disk"`
+	Version string     `json:"version"`
+	BuiltAt string     `json:"built_at"`
+	Disk    *DiskSpace `json:"disk"`
+	// UploadsBlocked boş yer minFreeDisk'in altında olduğu için yeni medya dosyası yazılmıyor demektir.
+	UploadsBlocked    bool       `json:"uploads_blocked"`
 	LastBackup        *BackupRun `json:"last_backup"`
 	LastBackupSuccess *time.Time `json:"last_backup_success_at"`
 	// BackupStale son başarılı gece yedeği 26 saatten eski ya da hiç yok demektir.
@@ -58,12 +77,10 @@ func (s Site) Status(now time.Time) SiteStatus {
 		out.LastBackupSuccess = &ok.FinishedAt
 		out.BackupStale = now.Sub(ok.FinishedAt) > backupMaxAge
 	}
-	var st syscall.Statfs_t
-	if err := syscall.Statfs(s.DiskPath, &st); err != nil {
+	if disk, err := MeasureDisk(s.DiskPath); err != nil {
 		slog.Warn("disk space unavailable", "err", err)
 	} else {
-		block := uint64(st.Bsize)
-		out.Disk = &DiskSpace{FreeBytes: st.Bavail * block, TotalBytes: st.Blocks * block}
+		out.Disk, out.UploadsBlocked = &disk, disk.refuses(0)
 	}
 	return out
 }
