@@ -67,7 +67,7 @@ function ExploreList(): JSX.Element {
   const select = (key: string, label: string, value: string, options: readonly (readonly [string, string])[]): JSX.Element => (
     <select
       aria-label={label}
-      className="select-menu min-h-11 rounded-pill border-(length:--bw-2) border-field-edge bg-field px-3 text-sm font-semibold max-sm:w-full"
+      className="min-h-11 rounded-pill border-(length:--bw-2) border-field-edge bg-field px-3 text-sm font-semibold max-sm:w-full"
       value={value}
       onChange={(e) => {
         const { value: next } = e.target
