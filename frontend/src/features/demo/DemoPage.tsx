@@ -7,6 +7,7 @@ import { isApiError } from '@/api/client'
 import type { HostState } from '@/api/types'
 import { competitionKeys, listAllCompetitions } from '@/features/studio/competitionApi'
 import { errorText } from '@/features/studio/errorText'
+import { useExploreQuiz } from '@/features/studio/exploreApi'
 import { PageTitle } from '@/features/studio/PageTitle'
 import { listAllQuizzes, studioKeys } from '@/features/studio/studioApi'
 import { resolveText } from '@/features/studio/studioLogic'
@@ -57,11 +58,15 @@ export default function DemoPage(): JSX.Element {
   const [params, setParams] = useSearchParams()
   const quizzes = useQuery({ queryKey: studioKeys.allQuizzes(), queryFn: listAllQuizzes, retry: false })
   const competitions = useQuery({ queryKey: competitionKeys.listAll(), queryFn: listAllCompetitions, retry: false })
-  const loading = quizzes.isPending || competitions.isPending
-  const listError = quizzes.error ?? competitions.error
+  // Keşfet'ten gelindiyse o quiz de seçenektir; hesaba eklenmeden denenir (X10).
+  const exploreParam = params.get('explore') ?? ''
+  const explored = useExploreQuiz(exploreParam)
+  const loading = quizzes.isPending || competitions.isPending || (exploreParam !== '' && explored.isPending)
+  const listError = quizzes.error ?? competitions.error ?? explored.error
+  const exploreId = explored.data?.id
   const quizId = quizzes.data?.find((q) => q.id === params.get('quiz'))?.id
   const competitionId = competitions.data?.find((c) => c.id === params.get('competition'))?.id
-  const source: DemoSource = quizId !== undefined ? { quiz_id: quizId } : competitionId !== undefined ? { competition_id: competitionId } : null
+  const source: DemoSource = exploreId !== undefined ? { quiz_id: exploreId } : quizId !== undefined ? { quiz_id: quizId } : competitionId !== undefined ? { competition_id: competitionId } : null
   const title = (item: { title: Parameters<typeof resolveText>[0] }): string => resolveText(item.title, [i18n.language, 'tr', 'en'])
 
   const start = async (): Promise<void> => {
@@ -114,13 +119,18 @@ export default function DemoPage(): JSX.Element {
               id="demo-source"
               className={inputCls}
               disabled={loading || pending}
-              value={quizId !== undefined ? `quiz=${quizId}` : competitionId !== undefined ? `competition=${competitionId}` : ''}
+              value={exploreId !== undefined ? `explore=${exploreId}` : quizId !== undefined ? `quiz=${quizId}` : competitionId !== undefined ? `competition=${competitionId}` : ''}
               onChange={(e) => {
                 setError(null)
                 setParams(e.target.value, { replace: true })
               }}
             >
               <option value="">{loading ? t('status.loading') : t('demo.ready_made')}</option>
+              {explored.data !== undefined && (
+                <optgroup label={t('demo.explore_source')}>
+                  <option value={`explore=${explored.data.id}`}>{title(explored.data) || t('quizzes.untitled')}</option>
+                </optgroup>
+              )}
               {quizzes.data !== undefined && quizzes.data.length > 0 && (
                 <optgroup label={t('nav.quizzes')}>
                   {quizzes.data.map((q) => (
@@ -153,7 +163,7 @@ export default function DemoPage(): JSX.Element {
           {error !== null && (
             <div role="alert" className="flex flex-col items-start gap-2">
               <p className={errorCls}>{errorText(i18n, error)}</p>
-              {source !== null && (
+              {source !== null && exploreId === undefined && (
                 <Link to={quizId !== undefined ? `/studio/quizzes/${quizId}` : `/studio/competitions/${competitionId ?? ''}`} className={btnSecondary}>
                   {t(quizId !== undefined ? 'demo.edit_quiz' : 'demo.edit_competition')}
                 </Link>

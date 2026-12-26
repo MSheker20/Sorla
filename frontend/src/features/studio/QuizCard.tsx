@@ -15,7 +15,7 @@ import { resolveText } from './studioLogic'
 import { useThemeLook } from './useThemeLook'
 
 /** Kapak: yüklenen görsel; yoksa ilk soru kendi temasıyla çizilir. */
-export function QuizCover({ item }: { item: QuizListItem }): JSX.Element {
+export function QuizCover({ item }: { item: Pick<QuizListItem, 'cover_url' | 'first_question' | 'theme_id'> }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const first = item.first_question
   const look = useThemeLook(first?.theme_id ?? item.theme_id)

@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { useEffect, useState, type JSX } from 'react'
+import { type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 
 import { isApiError } from '@/api/client'
 import { Icon } from '@/components/Icon'
@@ -16,6 +16,7 @@ import { PageTitle } from './PageTitle'
 import { ThemeDot } from './QuestionScene'
 import { resolveText } from './studioLogic'
 import { useThemeLook } from './useThemeLook'
+import { useUrlSearch } from './useUrlSearch'
 import { btnPrimary, btnSecondary, libraryGrid } from './ui'
 
 type ThemeLook = ReturnType<typeof useThemeLook>
@@ -118,22 +119,7 @@ function CompetitionCard({ item }: { item: CompetitionListItem }): JSX.Element {
 /** Rota: /studio/competitions — yarışma kütüphanesi (DESIGN §5.4 Yarışmalar). */
 export default function CompetitionsPage(): JSX.Element {
   const { t, i18n } = useTranslation('studio')
-  const [params, setParams] = useSearchParams()
-  const q = params.get('q') ?? ''
-  const [input, setInput] = useState(q)
-
-  useEffect(() => {
-    if (input === q) return undefined
-    const id = setTimeout(() => {
-      const next = new URLSearchParams(params)
-      if (input.trim() === '') next.delete('q')
-      else next.set('q', input.trim())
-      setParams(next, { replace: true })
-    }, 300)
-    return () => {
-      clearTimeout(id)
-    }
-  }, [input, q, params, setParams])
+  const { q, input, setInput } = useUrlSearch()
 
   const query = useInfiniteQuery({
     queryKey: competitionKeys.list(q),

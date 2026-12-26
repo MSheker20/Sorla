@@ -19,9 +19,10 @@ import { ToastProvider } from './Toast'
 import { useMe } from './useMe'
 import { WhatsNew } from './WhatsNew'
 
-const NAV_LINKS: readonly (readonly ['quizzes' | 'competitions' | 'themes' | 'media', string, IconName])[] = [
+const NAV_LINKS: readonly (readonly ['quizzes' | 'competitions' | 'explore' | 'themes' | 'media', string, IconName])[] = [
   ['quizzes', '/studio/quizzes', 'list-check'],
   ['competitions', '/studio/competitions', 'trophy'],
+  ['explore', '/studio/explore', 'compass'],
   ['themes', '/studio/themes', 'palette'],
   ['media', '/studio/media', 'photo'],
 ]
@@ -136,7 +137,7 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
             )}
           </div>
           <nav aria-label={t('nav.label')} className="contents">
-            {NAV_LINKS.map(([key, to, icon]) => (
+            {NAV_LINKS.filter(([key]) => key !== 'explore' || me.data?.capabilities?.explore !== false).map(([key, to, icon]) => (
               <NavLink
                 key={key}
                 to={to}

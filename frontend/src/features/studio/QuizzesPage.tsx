@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { useEffect, useState, type CSSProperties, type JSX } from 'react'
+import { useEffect, type CSSProperties, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 
 import { isApiError } from '@/api/client'
 import type { QuizPage } from '@/api/types'
@@ -17,6 +17,7 @@ import { RestoreButton } from './RestoreButton'
 import { listQuizzes, QUIZ_PAGE_SIZE, studioKeys } from './studioApi'
 import { resolveText } from './studioLogic'
 import { useThemeLook } from './useThemeLook'
+import { useUrlSearch } from './useUrlSearch'
 import { btnPrimary, btnSecondary, libraryGrid } from './ui'
 
 /** Üstteki "Açık oyun" şeridi: en son başlatılan oyuna tek dokunuşla dönülür. */
@@ -57,9 +58,7 @@ function ResumeStrip({ resume }: { resume: NonNullable<QuizPage['resume']> }): J
 /** Rota: /studio/quizzes — kart kütüphanesi: arama, imleç sayfalama, "Yeni quiz" (DESIGN §5.4). */
 export default function QuizzesPage(): JSX.Element {
   const { t, i18n } = useTranslation('studio')
-  const [params, setParams] = useSearchParams()
-  const q = params.get('q') ?? ''
-  const [input, setInput] = useState(q)
+  const { q, input, setInput } = useUrlSearch()
   const navigate = useNavigate()
 
   // `/` aramaya odaklanır, `N` yeni quiz, `P` odaktaki kartın "Oyna"/"Devam" düğmesini tetikler (DESIGN §5.5).
@@ -81,20 +80,6 @@ export default function QuizzesPage(): JSX.Element {
       document.removeEventListener('keydown', onKey)
     }
   }, [navigate])
-
-  // Yazma durunca aranır (300 ms); adres çubuğundaki `q` kaynaktır.
-  useEffect(() => {
-    if (input === q) return undefined
-    const id = setTimeout(() => {
-      const next = new URLSearchParams(params)
-      if (input.trim() === '') next.delete('q')
-      else next.set('q', input.trim())
-      setParams(next, { replace: true })
-    }, 300)
-    return () => {
-      clearTimeout(id)
-    }
-  }, [input, q, params, setParams])
 
   const query = useInfiniteQuery({
     queryKey: studioKeys.quizList(q),

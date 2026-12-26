@@ -860,6 +860,89 @@ export interface QuizListItem {
   sharing?: QuizSharing
 }
 
+/** Keşfet kartı: hesap kimliği ve e-posta taşımaz. Sahibinin özel teması `theme_id: null` olarak gelir. */
+export interface ExploreCard {
+  id: Uuid
+  title: LocalizedText
+  account_name: string
+  category: QuizCategory
+  audience: QuizAudience
+  content_locales: Locale[]
+  default_locale: Locale
+  question_count: number
+  copy_count: number
+  cover_url: string | null
+  first_question: QuizListItem['first_question']
+  theme_id: Uuid | null
+  shared_at: Timestamp
+  mine: boolean
+}
+
+export interface ExplorePage {
+  items: ExploreCard[]
+  next_cursor: string | null
+}
+
+export interface ExploreVideo {
+  id: string
+  start_sec: number | null
+  end_sec: number | null
+  autoplay: boolean
+}
+
+/** Önizlemedeki soru; doğru cevap ve açıklama yoktur, onlar `/answers` ile istenir. */
+export interface ExploreQuestion {
+  id: Uuid
+  position: number
+  type: string
+  text: LocalizedText
+  passage: LocalizedText
+  time_limit_sec: number
+  points: number
+  image_url: string | null
+  theme_id: Uuid | null
+  audio_url: string | null
+  video: ExploreVideo | null
+  options: { id: Uuid; position: number; text: LocalizedText; audio_url: string | null }[]
+  entries?: { id: Uuid; position: number; text: LocalizedText; image_url: string | null }[]
+}
+
+export interface ExploreSlide {
+  id: Uuid
+  after_question_id: Uuid | null
+  position: number
+  title: LocalizedText
+  image_url: string | null
+  video: ExploreVideo | null
+}
+
+export interface ExploreQuiz extends ExploreCard {
+  description: LocalizedText
+  questions: ExploreQuestion[]
+  slides: ExploreSlide[]
+}
+
+/** `versus` sorusu listede yer almaz; `correct_value` yalnız değer tahmininde doludur. */
+export interface ExploreAnswer {
+  question_id: Uuid
+  correct_option_ids: Uuid[]
+  correct_value: number | null
+  explanation: LocalizedText
+}
+
+export interface CopyInput {
+  request_id: string
+  question_ids?: Uuid[]
+  target_quiz_id?: Uuid
+}
+
+export interface CopyResult {
+  quiz_id: Uuid
+  question_count: number
+  missing_media: number
+  theme_reset: boolean
+}
+
 export interface QuizPage {
   items: QuizListItem[]
   next_cursor: string | null
