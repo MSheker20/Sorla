@@ -131,7 +131,7 @@ Genel kurallar:
 | `actor_id` | UUID | FK → `users.id` RESTRICT; yalnız ve her zaman `panel`'de dolu |
 | `action` | VARCHAR(24) | NOT NULL; `account_created`, `password_link_created`, `password_set` (bağlantı kullanıldı), `password_reset`, `account_disabled`, `account_enabled`, `owner_set`; Faz 5.6 ile `name_changed`, `own_name_changed` (kişi kendi adını değiştirdi), `duty_changed`, `plan_changed`, `override_set`, `override_removed`, `quiz_removed`, `quiz_unlocked`, `quiz_deleted`, `reports_dismissed`, `share_suspended` |
 | `account_id` | UUID | NOT NULL; FK → `users.id` RESTRICT; işlemin yapıldığı hesap (quiz işlemlerinde quizin sahibi) |
-| `detail` | JSONB | NULL; eski ve yeni değer (Faz 5.6). Ad, görev, paket: `{from, to}`; istisna: `{capability, from, to}`, uçlar `{value, expires_at, reason}` ya da `null`; quiz işlemlerinde `{quiz_id, reason}`. Quiz başlığı ve bildiren hesap yazılmaz |
+| `detail` | JSONB | NULL; eski ve yeni değer (Faz 5.6). Ad, görev, paket: `{from, to}`; istisna: `{capability, from, to}`, uçlar `{value, expires_at, reason}` ya da `null`; quiz işlemlerinde `{quiz_id, quiz_title, reason}`, ad işlem anındakidir (S70). Bildiren hesap ve notlar yazılmaz |
 | `created_at` | TIMESTAMPTZ | NOT NULL |
 
 - İşlemle aynı transaction'da yazılır; şifre ve bağlantı yazılmaz. Durumu değiştirmeyen istek (zaten dondurulmuş hesabı dondurmak) kayıt üretmez.
@@ -151,28 +151,30 @@ Genel kurallar:
 
 #### 3.2c Paket ve `AccountOverride` (hesap sınırları, S58)
 
-Hesabın beş yetkisi vardır. Paketin değerleri kodda tek yerde sabittir:
+Hesabın beş yetkisi vardır. Depolama dışındaki dördünü paket belirler; değerleri kodda tek yerde sabittir:
 
-| Paket | `explore` | `share` | `media_quota_mb` | `open_games` | `teams_per_game` |
-|---|---|---|---|---|---|
-| `limited` (Kısıtlı) | 1 | 0 | 100 | 1 | 20 |
-| `standard` (Standart) | 1 | 1 | `MEDIA_QUOTA_MB` | sınırsız | 100 |
-| `trusted` (Güvenilir) | 1 | 1 | max(1024, `MEDIA_QUOTA_MB`) | sınırsız | 100 |
-| `institution` (Kurum) | 1 | 1 | max(3072, `MEDIA_QUOTA_MB`) | sınırsız | 100 |
+| Paket | `explore` | `share` | `open_games` | `teams_per_game` |
+|---|---|---|---|---|
+| `limited` (Kısıtlı) | 1 | 0 | 1 | 20 |
+| `standard` (Standart) | 1 | 1 | sınırsız | 100 |
+| `trusted` (Güvenilir) | 1 | 1 | sınırsız | 100 |
+| `institution` (Kurum) | 1 | 1 | sınırsız | 100 |
 
-`account_overrides` pakete istisna ya da kısıtlama yazar:
+`media_quota_mb` pakette yoktur (S71).
+
+`account_overrides` pakete ya da site varsayılanına istisna ya da kısıtlama yazar:
 
 | Alan | Tip | Kural |
 |---|---|---|
 | `user_id` | UUID | NOT NULL; FK → `users.id` |
-| `capability` | VARCHAR(16) | NOT NULL; CHECK ∈ yukarıdaki beş ad |
+| `capability` | VARCHAR(16) | NOT NULL; CHECK ∈ `explore`, `share`, `media_quota_mb`, `open_games`, `teams_per_game` |
 | `value` | INTEGER | `explore`/`share` için 0 ya da 1; NULL yalnız `open_games`'te (sınırsız) |
 | `expires_at` | TIMESTAMPTZ | NULL = kalıcı kayıt, dolu = süreli kayıt |
 | `reason` | VARCHAR(200) | NULL |
 | `created_by`, `created_at` | | kaydı yazan hesap ve zaman |
 
-- Bir yetkide en çok bir kalıcı ve bir süreli kayıt birlikte durabilir. **Geçerli değer:** süresi dolmamış süreli kayıt → kalıcı kayıt → paket. İstek anında hesaplanır; süre dolunca kendiliğinden döner. Dolan kayıt, bildirimi yazılırken silinir (§3.2d).
-- Depolama paketten bağımsız serbest sayı olarak da verilebilir (`media_quota_mb` istisnası, 0–1.000.000).
+- Bir yetkide en çok bir kalıcı ve bir süreli kayıt birlikte durabilir. **Geçerli değer:** süresi dolmamış süreli kayıt → kalıcı kayıt → paket (depolamada site varsayılanı). İstek anında hesaplanır; süre dolunca kendiliğinden döner. Dolan kayıt, bildirimi yazılırken silinir (§3.2d).
+- **Depolama varsayılanı:** site sahibi Yönetim'den değiştirir, veritabanında tutulur, yeniden başlatma gerekmez; hiç ayarlanmamışsa `MEDIA_QUOTA_MB` (500). Değişiklik `platform_events`'e yazılır. `media_quota_mb` istisnası 0–1.000.000 arasıdır.
 - Sınırın küçülmesi veri silmez ve süren oyunu kesmez: dosyalar kalır, yalnız yeni yükleme, yeni oyun ve yeni paylaşım durur.
 - `teams_per_game` ürünün kendi sınırlarını (§3.6: hazır grup 40, açık giriş 100) yükseltmez. Değer açılışta `games.max_teams`'e yazılır. Demo ne açık oyun ne grup sınırına takılır.
 
@@ -1255,7 +1257,7 @@ data: {"reason":"revoked"}
 - Her yanıtta `X-Request-ID` başlığı (istemci gönderdiyse ve UUID ise o, değilse yeni).
 - Kimlik başlığı: `Authorization: Bearer <token>`. Token türü önekle ayrılır: admin JWT (önek yok, üç parçalı), `shk_` host, `spk_` player, `sdk_` display. Başka rolün token'ı 403 `forbidden` alır (kimlik geçerli, yetki yok); SSE istemcisi 401 ve 403'te yeniden bağlanmaz.
 - Gövde sınırı: yükleme uçları hariç 64 KiB; soru içe aktarma ucunda 1 MiB + 64 KiB, quiz yedeği yükleme ucunda 100 MiB + 64 KiB (aşarsa 413 `body_too_large`).
-- Ortak kodlar: 401 `unauthorized`, 403 `forbidden`, 404 `not_found`, 409 (aşağıda belirtilen kodlar), 413, 415, 422 `quiz_not_ready`, 429 `rate_limited` (+ `Retry-After`), 503 `stream_limit` / `db_unavailable`, 409 `storage_quota` (hesabın medya kotası doldu; `POST /media`, yedekten yükleme ve Keşfet'ten kopyalama, §9.6), 507 `storage_full` (disk dolu, E37).
+- Ortak kodlar: 401 `unauthorized`, 403 `forbidden`, 404 `not_found`, 409 (aşağıda belirtilen kodlar), 413, 415, 422 `quiz_not_ready`, 429 `rate_limited` (+ `Retry-After`), 503 `stream_limit` / `db_unavailable`, 409 `storage_quota` (hesabın medya kotası doldu; `POST /media`, yedekten yükleme ve Keşfet'ten kopyalama, §9.6), 507 `storage_full` (disk dolu ya da boş alan 2 GB'ın altında, E37).
 - Sayfalama: liste uçları `?limit=` (1–200, varsayılan 50) ve `?cursor=` (opak); yanıt `{items, next_cursor}`. Quiz ve oyun içi listeler (sorular, gruplar, etaplar) sayfalanmaz (üst sınırlar küçüktür).
 
 ### 8.2 Kimlik (admin)
@@ -1294,14 +1296,14 @@ Açık kayıt ve hesap silme ucu yoktur. Hesapları yalnız site sahibi yönetir
 | DELETE | `/admin/accounts/:id/overrides/:capability?kind=permanent\|temporary` | owner | seçilen kaydı kaldırır; şifre istemez | 400, 404 |
 | GET | `/admin/events` | owner | → son 50 kayıt, yeniden eskiye: `[{id, source, action, detail, actor_name, account_name, account_email, created_at}]` | — |
 | GET | `/admin/games` | owner | → açık oyunlar, son işleme göre: `[{id, account_name, started_at, playing, status, stage, stage_count, question, question_count, tiebreak, team_count, last_activity_at, host_connected}]` | — |
-| GET | `/admin/status` | owner | → `{version, built_at, disk: {free_bytes, total_bytes}, last_backup: {finished_at, verified, offsite}, last_backup_success_at, backup_stale}`; okunamayan parça `null` | — |
+| GET | `/admin/status` | owner | → `{version, built_at, disk: {free_bytes, total_bytes}, last_backup: {finished_at, verified, offsite}, last_backup_success_at, backup_stale}`; okunamayan parça `null`. Boş alan 2 GB'ın altındaysa Durum uyarı gösterir (S72); bunu taşıyan alanın adı sunucu işiyle kesinleşir | — |
 
 - **Yetki:** admin JWT + `users.is_platform_owner`. İşaret her istekte kullanıcı satırından okunur, JWT'de rol yoktur. Başka hesap 404 `not_found` alır; belirteçsiz 401; host, play ve display belirteci 403. Moderatör `/admin` uçlarını kullanamaz; onun uçları `/moderation` altındadır (§8.3b).
 - Ad, görev, paket ve istisna değişikliklerinin hepsi eski ve yeni değeriyle `platform_events`'e (§3.2a) ve hesabın bildirimlerine (§3.2d) yazılır.
 - Hesap açan, bağlantı üreten, donduran ve açan uçlar site sahibinin kendi şifresini ister; ad, görev, paket, istisna ve quiz silme istemez (S64). Şifreli uçlar şifreyi denetler (400 `wrong_password`) ve `PUT /me/password` ile aynı dakikada 5 sayacını kullanır.
 - Hedef hesabın durumu hiçbir zaman 401 döndürmez: istemci 401'de kendi oturumunu siler.
 - `url` = `<origin>/set-password#t=<kod>`; kod sorguya, loga ve kayda yazılmaz. Sayfa kodu okur okumaz adresten siler ve isteği kimliksiz gönderir: 401 `invalid_ticket` aynı sekmedeki stüdyo oturumunu düşürmez. Kayıttan sonra giriş sayfasına gider; sekmede başka bir hesabın oturumu açıksa (`GET /me` hâlâ geçerli) gitmez, uyarıyla kalır.
-- Bu tablodaki yanıtlar hiçbir oyun ya da quiz içeriği taşımaz, yalnız sayılar ve durum. Quiz ve etap adı, soru, sonuç, grup adı ve PIN girmez (izin listesi testi). Panelden oyuna müdahale yoktur. İstisna (S56): site sahibi paylaşılmış ya da kaldırılmış bir quizi tamamen silebilir (§8.3b); hiç paylaşılmamış quize erişemez.
+- Bu tablodaki yanıtlar hiçbir oyun ya da quiz içeriği taşımaz, yalnız sayılar ve durum. Quiz ve etap adı, soru, sonuç, grup adı ve PIN girmez (izin listesi testi). Panelden oyuna müdahale yoktur. İstisna (S56): site sahibi paylaşılmış ya da kaldırılmış bir quizi tamamen silebilir (§8.3b); hiç paylaşılmamış quize erişemez. Bu quiz işlemlerinin kaydı (`GET /admin/events` `detail`) quizin adını taşır (S70).
 - **Canlı oyun:** son işlem, unutulan oyunun kapanmasındaki tanımdır (oyun, oturum, katılan grup). Son 30 dakikada işlem varsa `playing`. `status` en son açılan etabın oturum durumudur, hiç etap başlamadıysa boştur. `team_count` çekilenleri saymaz. `host_connected` hub'dan oyun kimliğiyle okunur (15 sn tolerans, §4.9).
 - **Gece yedeği:** `STATUS_DIR` klasöründeki iki dosyadan okunur; `ops/backup.sh daily` başarısızlıkta da yazar (DEPLOY §10). Başarılı = doğrulandı ve sunucu dışına kopyalandı. Son başarı 26 saatten eski ya da hiç yoksa `backup_stale`.
 
@@ -1355,9 +1357,9 @@ Gövdeler, yanıtlar ve hata kodları `docs/EXPLORE.md` "API" bölümündedir; b
 |---|---|---|
 | `PUT /quizzes/:id/sharing` | admin (sahibi) | Özel / Herkese açık, kategori, kitle |
 | `GET /explore/quizzes`, `GET /explore/quizzes/:id`, `GET /explore/quizzes/:id/answers` | admin + `explore` | Liste, cevapsız önizleme, cevaplar |
-| `POST /explore/quizzes/:id/copy` | admin + `explore` | Tamamını ya da seçilen soruları kendi hesabına kopyalama |
+| `POST /explore/quizzes/:id/copy` | admin + `explore` | Tamamını ya da seçilen soruları kendi hesabına kopyalama; seçili sorularla açılan yeni quize isteğe bağlı `title` |
 | `POST /explore/quizzes/:id/reports` | admin + `explore` | Bildirme |
-| `GET /moderation/reports`, `POST /moderation/quizzes/:id/dismiss-reports`, `…/remove`, `…/suspend-sharing` | moderator, owner | Bildirimler, kaldırma ve kilit, sahibinin paylaşma yetkisini 7/30 gün kapatma |
+| `GET /moderation/reports`, `POST /moderation/quizzes/:id/dismiss-reports`, `…/remove`, `…/suspend-sharing` | moderator, owner | Bildirimler, kaldırma ve kilit, sahibinin paylaşma yetkisini 7/30 gün kapatma. Moderatör kendi quizinin bildirimlerini kapatamaz (S68) |
 | `GET /admin/explore/removed`, `GET /admin/quizzes/:id`, `POST /admin/quizzes/:id/unlock`, `DELETE /admin/quizzes/:id` | owner | Kaldırılanlar, kilitli quizin içeriği, kilidi açma, tamamen silme (`{confirm_title, reason, note?}`; 409 `game_open`, `quiz_in_competition` aynen) |
 
 Keşfet'te görünmeyen quiz (özel, gizli, kaldırılmış, yok) her Keşfet ucunda aynı 404 `not_found`'dur.
@@ -1705,7 +1707,8 @@ Bellek sınırı: kova ve başarısızlık haritalarının her biri en çok 100.
 - Olduğu gibi saklanan ses ve yazı tipi dosyalarında biçimlendirme/betik imzası (`<script`, `<html`, `<svg`, `<?php`, `<!doctype`, `<iframe`, `<body`, `javascript:`; büyük/küçük harf duyarsız) bulunursa 415 (polyglot savunması; asıl savunma nginx `nosniff` + CSP `sandbox`). Görsellerde yeniden kodlama dosya sonuna eklenmiş içeriği zaten atar.
 - Görsel sınırları: uzun kenar ≤ 4096, toplam piksel ≤ 16.000.000, kısa kenar ≥ 16, çözme belleği ≤ 128 MB (başlıktan hesaplanır: 16 bit PNG ve kademeli JPEG piksel başına daha çok yer tutar; aşan 400 `image_too_large_dimensions`); yeniden kodlanmış çıktı ≤ 20 MiB (WebP → PNG büyümesi), aşan 413 `file_too_large`. Çözücü paniği 400 `corrupt_file`'dır.
 - Dosya adı `crypto/rand` ile üretilen 32 hex + imzadan türetilen uzantı (`jpg`, `png`, `mp3`, `ogg`, `wav`, `m4a`, `woff2`; WebP PNG'ye dönüştüğü için `webp` yazılmaz); kullanıcı dosya adı yolda hiç kullanılmaz (yol gezinmesi imkânsız). Orijinal ad son yol bileşenine indirgenir, kontrol/biçim karakterleri (NUL, CR/LF, yön geçersiz kılma) ve geçersiz UTF-8 atılır, 120 rune'a kısaltılır (boşsa `upload`). Yazma: önce aynı dizinde `.tmp-*` geçici dosya, `fsync`, sonra `rename`; her hata yolunda geçici dosya silinir, kayıt yazılamazsa son dosya da silinir. Anahtar `^[0-9a-f]{32}\.(uzantı)$` dışında reddedilir, alt dizin sembolik bağsa yazılmaz, kök `EvalSymlinks` ile sabitlenir. İzinler: dosya 0640, dizin 0750 (nginx grup üzerinden okur; DEPLOY §6 `user: 65532:101`).
-- Hesap kotası: hesabın `media_assets.size_bytes` toplamı geçerli `media_quota_mb` değerini (§3.2c; Standart pakette `MEDIA_QUOTA_MB`, varsayılan 500 MiB) aşamaz; aşan dosya 409 `storage_quota` alır ve diske bırakılmaz. Denetim hesap satırı kilitliyken yapılır (eşzamanlı yüklemeler sınırı aşamaz), saklanan (yeniden kodlanmış) boyut sayılır. Yedekten yükleme aynı yoldan geçer; sığmayan yedek bütünüyle geri alınır; Keşfet'ten kopyalama da aynıdır ve kopyalayanın kotasından düşer. Kotası küçülen hesabın dosyaları silinmez. Sistem medyası sayılmaz.
+- **Az boş disk (S72):** uploads diskindeki boş alan 2 GB'ın altındaysa yeni medya dosyası yazan işler (`POST /media`, yedekten yükleme, Keşfet'ten kopyalama) 507 `storage_full` alır ve iz bırakmaz. Dosya yazmayan işler (oyunlar, metin düzenleme) sürer. Boş alan ölçülemezse engellenmez.
+- Hesap kotası: hesabın `media_assets.size_bytes` toplamı geçerli `media_quota_mb` değerini (§3.2c; istisna yoksa site varsayılanı, o da ayarlanmamışsa `MEDIA_QUOTA_MB`, 500 MiB) aşamaz; aşan dosya 409 `storage_quota` alır ve diske bırakılmaz. Denetim hesap satırı kilitliyken yapılır (eşzamanlı yüklemeler sınırı aşamaz), saklanan (yeniden kodlanmış) boyut sayılır. Yedekten yükleme aynı yoldan geçer; sığmayan yedek bütünüyle geri alınır; Keşfet'ten kopyalama da aynıdır ve kopyalayanın kotasından düşer. Kotası küçülen hesabın dosyaları silinmez. Sistem medyası sayılmaz.
 - Multipart okuma `http.MaxBytesReader` ile 12 MiB + 64 KiB sınırlı; aşan istek gövdesi okunmadan 413.
 - Aynı anda çözülen görsel sayısı semaforla sınırlıdır (bellek koruması): varsayılan **1**, `MEDIA_DECODE_CONCURRENCY` ile 1–8 ayarlanır (görsel başına ≤ 128 MB; 256 MiB'lık API'de 1'de kalmalıdır). Medya yükleme, geri yükleme ve soru/grup içe aktarma da gövdeyi belleğe almadan önce aynı sayıda ortak yuvadan birini bekler.
 - `/uploads` volume'ü nginx tarafından `X-Content-Type-Options: nosniff`, uzantıya göre sabit `Content-Type` ve `Content-Security-Policy: default-src 'none'; sandbox` başlıklarıyla sunulur; `autoindex off`.
@@ -1811,7 +1814,7 @@ Cross-Origin-Opener-Policy: same-origin
 | E34 | Admin oyun sürerken quiz'in `content_locales`'ını değiştiriyor | İzinli; oyun açılıştaki dil ayarlarının kopyasıyla devam eder (§3.3). |
 | E35 | İstemci saati yanlış (dakikalarca ileri/geri) | Geri sayım `server_now` ofsetiyle çizildiği için doğru görünür; karar zaten sunucuda. |
 | E36 | Çok uzun süre `paused` kalan oturum | 12 saat işlem görmeyen oyun kendiliğinden biter, açılmış soru varsa sonuçları saklanır (§4.10). |
-| E37 | Yükleme sırasında disk dolu | Geçici dosya yazımı hata verir → disk dolu/kota (`ENOSPC`/`EDQUOT`) 507 `storage_full`, diğer yazma hataları 500 `internal_error`; geçici dosya silinir, kayıt açılmaz. `/health/ready` disk durumunu denetlemez (S20). |
+| E37 | Yükleme sırasında disk dolu ya da boş alan 2 GB'ın altında | Boş alan 2 GB'ın altındaysa 507 `storage_full` (S72). Yazarken dolarsa: geçici dosya yazımı hata verir → disk dolu/kota (`ENOSPC`/`EDQUOT`) 507 `storage_full`, diğer yazma hataları 500 `internal_error`; geçici dosya silinir, kayıt açılmaz. `/health/ready` disk durumunu denetlemez (S20). |
 | E38 | Kullanıcı medyayı silmeye çalışıyor ama soru kullanıyor | 409 `media_in_use` + `usage_count`. |
 | E39 | Display bağlantısı (bilet) yanlışlıkla paylaşıldı | Bilet tek kullanımlık ve 5 dk ömürlüdür; kullanılmışsa işe yaramaz. Display yalnızca herkese açık görünümü verir (doğru cevap reveal'dan önce yok); risk düşük. Host display oturumunu iptal eder → `revoked`. |
 | E40 | Bir soru `skip` edildikten sonra yeniden gösteriliyor | Aynı `SessionQuestion` satırı `shown`'a döner, `ordinal` değişmez; önceki iptal edilmiş cevaplar geçersiz kalır, gruplar yeniden cevap verir. |
@@ -1898,7 +1901,7 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S55 | Paylaşılan quiz nasıl alınır? | Karar (2026-12-26) | Tamamı ya da seçilen sorular kopyalanır; kopya bağımsızdır, medyası kopyalayanın kotasından düşer. Özel tema varsayılana döner ve söylenir, sistem teması korunur. Önizleme salt okunurdur, cevaplar "Cevapları göster" ile gelir. Seçilen sorular yeni quize ya da var olan bir quizin sonuna eklenir; ara slaytlar yalnız tam kopyada gelir. Eklenme sayısı farklı hesap sayısıdır. Kopya yeniden paylaşılabilir. |
 | S56 | Uygunsuz paylaşım nasıl ele alınır? | Karar (2026-12-26) | Sebep seçerek bildirme; bildirenin kimliği quiz sahibine gösterilmez. Keşfet'ten kaldırma kilitler, sahibi sebebi görür, kilidi yalnız site sahibi açar. "Tamamen sil" ayrıdır, yalnız site sahibindedir: ad yazılarak onaylanır, oyun, sonuç ve başka yerde kullanılmayan medya da gider, açık oyun ve yarışma engeli korunur. Bildireni yalnız site sahibi görür. Kilit açılınca quiz özel kalır. |
 | S57 | Site sahibinden başka görev olacak mı? | Karar (2026-12-26) | Evet: üye, moderatör, site sahibi. Moderatör bildirimleri kapatır, quizi Keşfet'ten kaldırır, paylaşma yetkisini 7 ya da 30 gün kapatır. Kilidi açamaz, silemez, hesap ve paket yönetemez; özel quiz, sonuç ve e-posta göremez. Bildirim olmadan da kaldırabilir; görevlilerin paylaşma yetkisini kapatamaz, verilen kısıtlamayı kaldıramaz ve kısaltamaz. İşlemleri Son işlemler'e yazılır. |
-| S58 | Hesap sınırları nasıl belirlenir? | Karar (2026-12-26; sayılar öneri) | Görevden ayrı dört paket: Kısıtlı, Standart, Güvenilir, Kurum (§3.2c). Mevcut hesaplar Standart olur, hak kaybetmez. Hesaba kalıcı ya da süreli istisna verilir, süreli olan kendiliğinden kalkar. Sınır küçülünce veri silinmez, süren oyun kesilmez. Güvenilir ve Kurum, Standart'tan az depolama vermez. Depolama serbest sayı olarak yazılabilir. Demo sınırlara takılmaz. |
+| S58 | Hesap sınırları nasıl belirlenir? | Karar (2026-12-26; sayılar öneri) | Görevden ayrı dört paket: Kısıtlı, Standart, Güvenilir, Kurum (§3.2c). Mevcut hesaplar Standart olur, hak kaybetmez. Hesaba kalıcı ya da süreli istisna verilir, süreli olan kendiliğinden kalkar. Sınır küçülünce veri silinmez, süren oyun kesilmez. Depolama paketten ayrıdır (S71). Demo sınırlara takılmaz. |
 | S59 | Paylaşma yetkisi kapanınca paylaşımlar ne olur? | Karar (2026-12-26) | Hepsi gizlenir, yetki geri gelince yeniden görünür. Quiz kayıtları değişmez, görünürlük istek anında hesaplanır. |
 | S60 | Hesap adını kim değiştirir? | Karar (2026-12-26) | Kişinin kendisi (`PUT /me/name`) ve site sahibi. |
 | S61 | Keşfet'teki quiz kopyalanmadan denenebilir mi? | Karar (2026-12-26) | Evet, canlı demoyla (S52, S53). Demo açan hesaba aittir, quiz sahibi görmez (`games.demo_owner_id`). |
@@ -1908,3 +1911,8 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S65 | İstisna ve kısıtlama sebebini hesap sahibi görür mü? | Karar (2026-12-26) | Evet: `override_*` bildirimlerinde ve `/me` `overrides`'ta `reason` döner. Yönetim'de ve moderatörün kısıtlama penceresinde alanın yanında "hesap sahibi görür" yazar. |
 | S66 | Zil nerede durur, bildirim ne zaman okunmuş sayılır? | Karar (2026-12-26) | Masaüstünde sol menüde Hesap'ın üstünde, telefonda sayfa başlığının sağında. Listeyi açmak hepsini okundu sayar (`up_to_id`); o açılışta yeniler işaretli görünür. |
 | S67 | Keşfet nasıl yayınlanır? | Karar (2026-12-26) | Bütün olarak, birlikte. Adımlar ayrı ayrı yayına çıkmaz. |
+| S68 | Moderatör kendi quizinin bildirimlerini kapatabilir mi? | Karar (2026-12-26) | Hayır; site sahibi kapatabilir. Moderatörün kendi quizini Keşfet'ten kaldırması serbesttir. |
+| S69 | Kaldırılan quiz yedekten yüklenip yeniden paylaşılabilir mi? | Karar (2026-12-26) | Evet, engellenmez; bilinen sınırdır. Çözümü yeniden kaldırma ve paylaşma kısıtlamasıdır. |
+| S70 | Son işlemler quizin adını tutar mı? | Karar (2026-12-26) | Evet, quiz işlemlerinde işlem anındaki ad `platform_events.detail`'e yazılır; yalnız site sahibi görür. Quiz o anda özel ve kilitsizse güncel ad değil, son bildirimdeki ad yazılır. |
+| S71 | Hesabın depolama alanını ne belirler? | Karar (2026-12-26) | Paket değil: süreli istisna, yoksa kalıcı istisna, yoksa site varsayılanı. Varsayılanı site sahibi Yönetim'den değiştirir, yeniden başlatma gerekmez; hiç ayarlanmamışsa `MEDIA_QUOTA_MB` (500). Son işlemler'e yazılır. Düşürmek dosya silmez. |
+| S72 | Disk dolmaya yaklaşınca ne olur? | Karar (2026-12-26) | Boş alan 2 GB'ın altına inince yeni medya dosyası yazan işler 507 `storage_full` ile durur; oyunlar ve dosyasız düzenleme çalışır. Ölçülemezse engellenmez. Yönetim > Durum uyarı gösterir. S20 değişmez: `/health/ready` diski denetlemez. |
