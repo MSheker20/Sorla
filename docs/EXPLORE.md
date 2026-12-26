@@ -54,6 +54,7 @@ Kullanıcı önerileri 2026-12-26'da onayladı; bu dosya 3–5. adımların söz
 | X42 | **Kaldırılan quizin yedekten yeniden paylaşılması engellenmez;** bilinen sınırdır. Çözümü yeniden kaldırma ve paylaşma kısıtlamasıdır. |
 | X43 | **Son işlemler quizin adını tutar;** yalnız site sahibi görür. |
 | X44 | **Depolama paketten ayrıdır:** paket değişince alan değişmez. Hesabın alanı süreli istisna, yoksa kalıcı istisna, yoksa **site varsayılanıdır**. Varsayılanı site sahibi Yönetim'den değiştirir; yeniden başlatma gerekmez, Son işlemler'e yazılır, düşürmek dosya silmez. |
+| X45 | **Boş disk 2 GB'ın altına inince yeni medya dosyası yazılmaz:** yükleme, yedekten yükleme ve Keşfet kopyası 507 `storage_full` ile durur. Oyunlar ve dosyasız düzenleme çalışır. Boş alan ölçülemezse engellenmez. Yönetim > Durum uyarı gösterir. |
 
 **Paketler**
 
@@ -302,6 +303,7 @@ Oyun içi sızıntı yasağı (PC §5) aynen sürer. Keşfet ona şunları ekler
 | Durum | Davranış |
 |---|---|
 | Önizleme açıkken quiz özel yapıldı ya da kaldırıldı | Sonraki istek 404; arayüz "Bu quiz artık Keşfet'te değil" der. Başlamış kopya tamamlanır; quiz silindiyse 404 ve iz kalmaz |
+| Boş disk 2 GB'ın altında (X45) | Yeni dosya yazacak kopya 507 `storage_full` alır, iz kalmaz. Medyası olmayan ya da medyası hesapta zaten bulunan quiz kopyalanır |
 | Kopyalarken kota doldu | 409 `storage_quota`; quiz ve eklenen medya kalmaz |
 | Kaynağın bir medya dosyası diskte yok | Kopya sürer, `missing_media` sayılır ve söylenir (yedekle aynı) |
 | Seçilen soru o arada silindi | 400 `validation_failed`; kısmi kopya yok |
@@ -329,6 +331,7 @@ Oyun içi sızıntı yasağı (PC §5) aynen sürer. Keşfet ona şunları ekler
 - **İzin listesi:** her Keşfet ve bildirim yanıtının anahtarları birebir listeye eşittir. Değer taraması: önizlemenin ham baytlarında açıklama metni ve `is_correct`, hiçbir yanıtta e-posta yoktur; `reporter_name` yalnız site sahibinin yanıtındadır. Özel temanın kimliği hiçbir Keşfet yanıtında geçmez.
 - **Yetki tablosu:** üye, moderatör, site sahibi × her `/moderation` ve `/admin` ucu.
 - **Depolama:** paket değişince aynı kalır; süreli, kalıcı, varsayılan ve ayarlanmamış varsayılan sırası; varsayılan değişince yeniden başlatmadan geçerli; düşürünce dosya silinmez.
+- **Az boş disk:** eşiğin altında yükleme, yedekten yükleme ve medyalı kopya 507, iz kalmaz; dosyasız düzenleme ve oyun açma çalışır; ölçülemeyen alanda yükleme geçer.
 - **Yetkinin geçerli değeri:** paket, kalıcı, süreli, süresi dolmuş birleşimleri (sahte saatle); süre dolunca paylaşım satırına dokunulmadan geri görünür.
 - **Kopya:** bütün soru tipleri, slaytlar ve medya; tekrar kopyada kota artmaz; kota aşımında iz kalmaz; aynı adlı özel temaya bağlanmaz; sistem teması üç düzeyde korunur; kaynak silinince kopya oynanır; aynı `request_id` tek quiz açar.
 - **Demo:** açan hesap yönetir ve kapatır; quiz sahibi listede görmez ve 404 alır; quiz silinince `revoked` gider; başka hesabın demosu medya silmeyi engellemez; `L1`–`L10` Keşfet demosunda da geçer.
