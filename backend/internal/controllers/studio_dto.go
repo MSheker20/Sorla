@@ -31,9 +31,10 @@ type quizDTO struct {
 	OpenGameID       *uuid.UUID           `json:"open_game_id"`
 	LastPlayedAt     *time.Time           `json:"last_played_at"`
 	// MissingDefaultCount varsayılan dilde eksik zorunlu metin sayısıdır (PC §3.1).
-	MissingDefaultCount int       `json:"missing_default_count"`
-	CreatedAt           time.Time `json:"created_at"`
-	UpdatedAt           time.Time `json:"updated_at"`
+	MissingDefaultCount int        `json:"missing_default_count"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
+	Sharing             sharingDTO `json:"sharing"`
 }
 
 func toQuizDTO(r services.QuizResult) quizDTO {
@@ -42,7 +43,8 @@ func toQuizDTO(r services.QuizResult) quizDTO {
 		DefaultLocale: q.DefaultLocale, AnswerMode: q.AnswerMode, PlayersEnabled: q.PlayersEnabled, OptionsWithTimer: q.OptionsWithTimer, GrandFinal: q.GrandFinal,
 		ThemeID: q.ThemeID, CoverAssetID: q.CoverAssetID, QuestionCount: q.QuestionCount,
 		OpenGameID: q.OpenGameID, LastPlayedAt: utcPtr(q.LastPlayedAt),
-		MissingDefaultCount: r.MissingDefaultCount, CreatedAt: q.CreatedAt.UTC(), UpdatedAt: q.UpdatedAt.UTC()}
+		MissingDefaultCount: r.MissingDefaultCount, CreatedAt: q.CreatedAt.UTC(), UpdatedAt: q.UpdatedAt.UTC(),
+		Sharing: toSharingDTO(q, r.ShareAllowed)}
 }
 
 type quizListItemDTO struct {
@@ -57,6 +59,7 @@ type quizListItemDTO struct {
 	LastPlayedAt    *time.Time           `json:"last_played_at"`
 	OpenGameID      *uuid.UUID           `json:"open_game_id"`
 	UpdatedAt       time.Time            `json:"updated_at"`
+	Sharing         sharingDTO           `json:"sharing"`
 }
 
 // cardQuestionDTO kapak çizimi içindir; doğru şık bilgisi bilerek yoktur.
@@ -66,10 +69,11 @@ type cardQuestionDTO struct {
 	Options []models.LocalizedText `json:"options"`
 }
 
-func toQuizListItemDTO(r services.QuizCard, media map[uuid.UUID]string) quizListItemDTO {
+func toQuizListItemDTO(r services.QuizCard, shareAllowed bool, media map[uuid.UUID]string) quizListItemDTO {
 	out := quizListItemDTO{ID: r.ID, Title: r.Title, ThemeID: r.ThemeID, ThemeCount: r.ThemeCount,
 		QuestionCount: r.QuestionCount, IncompleteCount: r.IncompleteCount,
-		LastPlayedAt: utcPtr(r.LastPlayedAt), OpenGameID: r.OpenGameID, UpdatedAt: r.UpdatedAt.UTC()}
+		LastPlayedAt: utcPtr(r.LastPlayedAt), OpenGameID: r.OpenGameID, UpdatedAt: r.UpdatedAt.UTC(),
+		Sharing: toSharingDTO(r.QuizListRow, shareAllowed)}
 	if r.First != nil {
 		out.FirstQuestion = &cardQuestionDTO{ThemeID: r.First.ThemeID, Text: r.First.Text, Options: r.First.Options}
 	}

@@ -125,6 +125,8 @@ type QuizPatch struct {
 type QuizResult struct {
 	Row                 repository.QuizListRow
 	MissingDefaultCount int
+	// ShareAllowed hesabın geçerli paylaşma yetkisidir; kapalıysa paylaşılmış quiz gizlidir.
+	ShareAllowed bool
 }
 
 // QuizPage liste sayfasıdır; NextCursor boşsa son sayfadır.
@@ -133,6 +135,8 @@ type QuizPage struct {
 	NextCursor string
 	// Resume en son başlatılan açık oyun ve quizidir; yalnız aramasız ilk sayfada dolar.
 	Resume *ResumeCard
+	// ShareAllowed QuizResult'taki ile aynıdır.
+	ShareAllowed bool
 }
 
 // QuizCard liste kartıdır. Yalnız yöneticiye gider; yine de doğru cevap taşımaz.
@@ -209,7 +213,7 @@ func quizCards(r *repository.Repo, rows []repository.QuizListRow) ([]QuizCard, e
 	return out, nil
 }
 
-func loadQuizResult(r *repository.Repo, id uuid.UUID) (*QuizResult, error) {
+func loadQuizResult(r *repository.Repo, id uuid.UUID, now time.Time) (*QuizResult, error) {
 	row, err := r.FindQuizRow(id)
 	if err != nil {
 		return nil, mapRepoErr(err)
@@ -218,7 +222,11 @@ func loadQuizResult(r *repository.Repo, id uuid.UUID) (*QuizResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &QuizResult{Row: *row, MissingDefaultCount: n}, nil
+	share, err := r.OwnerShares(row.OwnerID, now)
+	if err != nil {
+		return nil, err
+	}
+	return &QuizResult{Row: *row, MissingDefaultCount: n, ShareAllowed: share}, nil
 }
 
 // ListQuizzes quiz'leri başlık aramasıyla sayfalı döner (PC §8.3: limit 1–200, opak imleç).
@@ -251,6 +259,9 @@ func (s *Studio) ListQuizzes(ctx context.Context, owner uuid.UUID, q string, lim
 	if page.Items, err = quizCards(r, rows); err != nil {
 		return nil, err
 	}
+	if page.ShareAllowed, err = r.OwnerShares(owner, s.clock.Now()); err != nil {
+		return nil, err
+	}
 	if q == "" && cursor == "" {
 		if page.Resume, err = resumeCard(r, owner); err != nil {
 			return nil, err
@@ -277,7 +288,7 @@ func resumeCard(r *repository.Repo, owner uuid.UUID) (*ResumeCard, error) {
 
 // GetQuiz quiz'i sayılarıyla döner.
 func (s *Studio) GetQuiz(ctx context.Context, id uuid.UUID) (*QuizResult, error) {
-	return loadQuizResult(s.store.Repo(ctx), id)
+	return loadQuizResult(s.store.Repo(ctx), id, s.clock.Now())
 }
 
 // CreateQuiz quiz'i oluşturur.
@@ -291,7 +302,7 @@ func (s *Studio) CreateQuiz(ctx context.Context, owner uuid.UUID, in QuizInput) 
 		if err := insertQuiz(r, q); err != nil {
 			return err
 		}
-		out, err = loadQuizResult(r, q.ID)
+		out, err = loadQuizResult(r, q.ID, s.clock.Now())
 		return err
 	})
 	if err != nil {
@@ -422,7 +433,7 @@ func (s *Studio) PatchQuiz(ctx context.Context, id uuid.UUID, in QuizPatch) (*Qu
 			}
 			return fmt.Errorf("update quiz: %w", err)
 		}
-		out, err = loadQuizResult(r, id)
+		out, err = loadQuizResult(r, id, s.clock.Now())
 		return err
 	})
 	if err != nil {
@@ -439,24 +450,29 @@ func (s *Studio) DeleteQuiz(ctx context.Context, id uuid.UUID, confirmTitle stri
 		if err != nil {
 			return uuid.Nil, mapRepoErr(err)
 		}
-		if g, err := r.FindOpenGameOfQuiz(id); err == nil {
-			return uuid.Nil, &GameOpenError{GameID: g.ID}
-		} else if !errors.Is(err, repository.ErrNotFound) {
-			return uuid.Nil, err
-		}
-		want, _ := q.Title.Resolve(q.DefaultLocale, q.DefaultLocale)
-		if strings.TrimSpace(confirmTitle) != want {
-			return uuid.Nil, ErrConfirmationMismatch
-		}
-		refs, err := r.CompetitionsUsingQuiz(q.OwnerID, id)
-		if err != nil {
-			return uuid.Nil, fmt.Errorf("find competitions using quiz: %w", err)
-		}
-		if len(refs) > 0 {
-			return uuid.Nil, &QuizInCompetitionError{Competitions: refs}
-		}
-		return q.OwnerID, nil
+		return q.OwnerID, checkQuizDelete(r, q, confirmTitle)
 	}, (*repository.Repo).PurgeQuiz)
+}
+
+// checkQuizDelete silmenin engellerini denetler; q kilitlidir.
+func checkQuizDelete(r *repository.Repo, q *models.Quiz, confirmTitle string) error {
+	if g, err := r.FindOpenGameOfQuiz(q.ID); err == nil {
+		return &GameOpenError{GameID: g.ID}
+	} else if !errors.Is(err, repository.ErrNotFound) {
+		return err
+	}
+	want, _ := q.Title.Resolve(q.DefaultLocale, q.DefaultLocale)
+	if strings.TrimSpace(confirmTitle) != want {
+		return ErrConfirmationMismatch
+	}
+	refs, err := r.CompetitionsUsingQuiz(q.OwnerID, q.ID)
+	if err != nil {
+		return fmt.Errorf("find competitions using quiz: %w", err)
+	}
+	if len(refs) > 0 {
+		return &QuizInCompetitionError{Competitions: refs}
+	}
+	return nil
 }
 
 // deleteSource quiz'i ya da yarışmayı oyunlarıyla siler. Açık demosu silmeye engel değildir ama önce düzgün kapatılır

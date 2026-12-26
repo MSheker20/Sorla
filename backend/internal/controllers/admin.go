@@ -48,6 +48,7 @@ func registerAdmin(api *gin.RouterGroup, reg *registrar, d Deps) {
 	reg.add(g, http.MethodPost, "/me/sessions/revoke-all", AuthAdmin, lim, pw, a.revokeAll)
 	registerPlatform(api, g, reg, d, lim, pw)
 	registerStudio(g, reg, d, lim)
+	registerExplore(g, reg, d, lim)
 }
 
 type userView struct {

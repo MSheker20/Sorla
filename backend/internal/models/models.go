@@ -148,6 +148,11 @@ const (
 	PlatformPlanChanged     = "plan_changed"
 	PlatformOverrideSet     = "override_set"
 	PlatformOverrideRemoved = "override_removed"
+
+	// Keşfet işlemleri; hesap quizin sahibidir.
+	PlatformQuizRemoved  = "quiz_removed"
+	PlatformQuizUnlocked = "quiz_unlocked"
+	PlatformQuizDeleted  = "quiz_deleted"
 )
 
 // NotifyOverrideExpired süreli istisna doldu bildirimidir; öbür bildirim türleri Platform* işlem adlarıdır.
@@ -174,6 +179,19 @@ const (
 	CapMediaQuotaMB = "media_quota_mb"
 	CapOpenGames    = "open_games"
 	CapTeamsPerGame = "teams_per_game"
+)
+
+// Quizin Keşfet'teki görünürlüğü.
+const (
+	VisibilityPrivate = "private"
+	VisibilityPublic  = "public"
+)
+
+// Keşfet'in sabit listeleri. RemovalReasons bildirme ve kaldırmada ortaktır.
+var (
+	QuizCategories = []string{"history", "science", "music", "film", "sports", "general", "geography", "literature", "math", "technology", "art", "language", "other"}
+	QuizAudiences  = []string{"child", "middle_school", "high_school", "adult", "everyone"}
+	RemovalReasons = []string{"wrong_info", "inappropriate", "copyright", "personal_info", "spam", "other"}
 )
 
 // Duties, Plans ve AccountCapabilities kabul edilen değerlerdir.
@@ -267,9 +285,33 @@ type Quiz struct {
 	ThemeID      *uuid.UUID `gorm:"type:uuid"`
 	CoverAssetID *uuid.UUID `gorm:"type:uuid"`
 	// IsDemo canlı demonun geçici quiz'idir: listelerde görünmez, oyunuyla birlikte silinir (PC §3.3).
-	IsDemo    bool      `gorm:"not null;default:false"`
-	CreatedAt time.Time `gorm:"type:timestamptz;not null;default:now()"`
-	UpdatedAt time.Time `gorm:"type:timestamptz;not null;default:now()"`
+	IsDemo bool `gorm:"not null;default:false"`
+	// Paylaşım alanları updated_at'i ilerletmez. SharedAt ilk paylaşımdır ve değişmez; RemovedAt doluysa quiz
+	// kilitlidir. RemovedBy sahibine hiçbir yanıtta gitmez.
+	Visibility    string     `gorm:"type:varchar(8);not null;default:private"`
+	Category      *string    `gorm:"type:varchar(24)"`
+	Audience      *string    `gorm:"type:varchar(16)"`
+	SharedAt      *time.Time `gorm:"type:timestamptz"`
+	RemovedAt     *time.Time `gorm:"type:timestamptz"`
+	RemovedBy     *uuid.UUID `gorm:"type:uuid" json:"-"`
+	RemovedReason *string    `gorm:"type:varchar(16)"`
+	RemovedNote   *string    `gorm:"type:varchar(300)"`
+	CreatedAt     time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+	UpdatedAt     time.Time  `gorm:"type:timestamptz;not null;default:now()"`
+}
+
+// QuizCopy Keşfet'ten bir kopyalamadır; eklenme sayısı farklı hesapların sayısıdır. Kopya silinmiş olabileceği için
+// ResultQuizID'nin yabancı anahtarı yoktur.
+type QuizCopy struct {
+	ID            uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	SourceQuizID  uuid.UUID `gorm:"type:uuid;not null"`
+	AccountID     uuid.UUID `gorm:"type:uuid;not null"`
+	RequestID     uuid.UUID `gorm:"type:uuid;not null"`
+	ResultQuizID  uuid.UUID `gorm:"type:uuid;not null"`
+	QuestionCount int       `gorm:"not null"`
+	MissingMedia  int       `gorm:"not null"`
+	ThemeReset    bool      `gorm:"not null"`
+	CreatedAt     time.Time `gorm:"type:timestamptz;not null;default:now()"`
 }
 
 type Competition struct {
@@ -835,6 +877,6 @@ func All() []any {
 		&HostSession{}, &GameSession{}, &SessionQuestion{}, &Answer{}, &ScoreEvent{}, &PlayerDevice{},
 		&AccessTicket{}, &DisplaySession{}, &SessionTransition{}, &QuizSlide{}, &GameSlide{}, &SessionSlide{},
 		&QuestionEntry{}, &GameEntry{}, &VersusMatch{}, &VersusVote{},
-		&PlatformEvent{}, &AccountLink{}, &AccountOverride{}, &AccountNotification{},
+		&PlatformEvent{}, &AccountLink{}, &AccountOverride{}, &AccountNotification{}, &QuizCopy{},
 	}
 }

@@ -21,9 +21,13 @@ type QuizListRow struct {
 	QuestionCount int
 	OpenGameID    *uuid.UUID
 	LastPlayedAt  *time.Time
+	// CopyCount quiz'i Keşfet'ten kopyalayan farklı hesapların sayısıdır.
+	CopyCount int
 }
 
-const quizListSelect = `quizzes.*,
+const quizCopyCount = `(SELECT count(DISTINCT qc.account_id) FROM quiz_copies qc WHERE qc.source_quiz_id = quizzes.id)`
+
+const quizListSelect = `quizzes.*, ` + quizCopyCount + ` AS copy_count,
 (SELECT count(*) FROM questions q WHERE q.quiz_id = quizzes.id) AS question_count,
 (SELECT g.id FROM games g WHERE g.quiz_id = quizzes.id AND g.status = 'open' AND NOT g.is_demo) AS open_game_id,
 (SELECT max(g.started_at) FROM games g WHERE g.quiz_id = quizzes.id AND NOT g.is_demo) AS last_played_at`
@@ -34,8 +38,7 @@ const quizListSelect = `quizzes.*,
 func (r *Repo) ListQuizzes(owner uuid.UUID, search string, afterTime *time.Time, afterID *uuid.UUID, limit int) ([]QuizListRow, error) {
 	q := r.db.Model(&models.Quiz{}).Select(quizListSelect).Where("quizzes.owner_id = ? AND NOT quizzes.is_demo", owner)
 	if search != "" {
-		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(search) + "%"
-		q = q.Where("EXISTS (SELECT 1 FROM jsonb_each_text(quizzes.title) t WHERE t.value ILIKE ?)", like)
+		q = q.Where("EXISTS (SELECT 1 FROM jsonb_each_text(quizzes.title) t WHERE t.value ILIKE ?)", likePattern(search))
 	}
 	if afterTime != nil && afterID != nil {
 		q = q.Where("(quizzes.updated_at, quizzes.id) < (?, ?)", *afterTime, *afterID)

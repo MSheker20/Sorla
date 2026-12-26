@@ -25,6 +25,7 @@ const (
 	ConstraintStageTeamUnique         = "stage_teams_stage_team_key"
 	ConstraintVoteOneValid            = "versus_votes_one_valid_per_team"
 	ConstraintVoteRequest             = "versus_votes_match_request_key"
+	ConstraintQuizCopyRequest         = "quiz_copies_account_request_key"
 )
 
 // Migrate şemayı kurar: AutoMigrate + GORM etiketiyle ifade edilemeyen FK, CHECK,
@@ -240,6 +241,19 @@ FOR EACH STATEMENT EXECUTE FUNCTION sorla_platform_events_immutable()`,
 		fk("quizzes", "cover_asset_id", "media_assets", "RESTRICT"),
 		fk("quizzes", "owner_id", "users", "RESTRICT"),
 		`CREATE INDEX IF NOT EXISTS quizzes_owner_updated_idx ON quizzes (owner_id, updated_at DESC, id DESC)`,
+		fk("quizzes", "removed_by", "users", "RESTRICT"),
+		check("quizzes", "visibility", inList("visibility", VisibilityPrivate, VisibilityPublic)),
+		check("quizzes", "category", inList("category", QuizCategories...)),
+		check("quizzes", "audience", inList("audience", QuizAudiences...)),
+		check("quizzes", "removed_reason", inList("removed_reason", RemovalReasons...)),
+		check("quizzes", "public", "visibility <> 'public' OR (category IS NOT NULL AND audience IS NOT NULL AND shared_at IS NOT NULL AND removed_at IS NULL AND NOT is_demo)"),
+		`CREATE INDEX IF NOT EXISTS quizzes_public_shared_idx ON quizzes (shared_at DESC, id DESC) WHERE visibility = 'public'`,
+
+		// --- quiz_copies
+		fk("quiz_copies", "source_quiz_id", "quizzes", "CASCADE"),
+		fk("quiz_copies", "account_id", "users", "RESTRICT"),
+		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintQuizCopyRequest + ` ON quiz_copies (account_id, request_id)`,
+		`CREATE INDEX IF NOT EXISTS quiz_copies_source_idx ON quiz_copies (source_quiz_id, account_id)`,
 
 		// --- competition_teams
 		fk("competition_teams", "competition_id", "competitions", "CASCADE"),

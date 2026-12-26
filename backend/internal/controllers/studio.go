@@ -134,11 +134,11 @@ func (s *studioController) listQuizzes(c *gin.Context) {
 	}
 	items := make([]quizListItemDTO, len(page.Items))
 	for i, card := range page.Items {
-		items[i] = toQuizListItemDTO(card, media)
+		items[i] = toQuizListItemDTO(card, page.ShareAllowed, media)
 	}
 	var resume any
 	if r := page.Resume; r != nil {
-		resume = gin.H{"quiz": toQuizListItemDTO(r.Card, media), "question": r.Game.Question, "team_count": r.Game.TeamCount}
+		resume = gin.H{"quiz": toQuizListItemDTO(r.Card, page.ShareAllowed, media), "question": r.Game.Question, "team_count": r.Game.TeamCount}
 	}
 	Respond(c, http.StatusOK, gin.H{"items": items, "next_cursor": next, "resume": resume})
 }
