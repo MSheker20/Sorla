@@ -77,13 +77,13 @@ UPDATE host_sessions SET revoked_at = @now WHERE id IN (SELECT id FROM tree) AND
 func (r *Repo) RevokeOwnerSessions(owner uuid.UUID, now time.Time) (hosts, displays []uuid.UUID, err error) {
 	var locked []uuid.UUID
 	err = r.db.Raw(`SELECT g.id FROM games g LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id = g.competition_id
-WHERE g.status = 'open' AND COALESCE(q.owner_id,c.owner_id) = ? ORDER BY g.id FOR NO KEY UPDATE OF g`, owner).Scan(&locked).Error
+WHERE g.status = 'open' AND `+gameOwner+` = ? ORDER BY g.id FOR NO KEY UPDATE OF g`, owner).Scan(&locked).Error
 	if err != nil {
 		return nil, nil, fmt.Errorf("lock owner games: %w", err)
 	}
 	for table, out := range map[string]*[]uuid.UUID{"host_sessions": &hosts, "display_sessions": &displays} {
 		err = r.db.Raw(`UPDATE `+table+` SET revoked_at = ? WHERE revoked_at IS NULL
-AND game_id IN (SELECT g.id FROM games g LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id = g.competition_id WHERE COALESCE(q.owner_id,c.owner_id) = ?)
+AND game_id IN (SELECT g.id FROM games g LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id = g.competition_id WHERE `+gameOwner+` = ?)
 RETURNING id`, now, owner).Scan(out).Error
 		if err != nil {
 			return nil, nil, fmt.Errorf("revoke owner %s: %w", table, err)

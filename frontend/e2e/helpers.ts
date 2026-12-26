@@ -52,6 +52,14 @@ export async function adminToken(request: APIRequestContext): Promise<string> {
   return cachedAdmin
 }
 
+/** Stüdyoya arayüzden giriş. */
+export async function signIn(page: Page, email: string, password: string): Promise<void> {
+  await page.goto('/studio')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(password)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+}
+
 let seq = 0
 /** Testler arası çakışmayan kısa ek (başlıklar ve ad çakışmaları için). */
 export function uniq(): string {
@@ -72,8 +80,9 @@ export function questionsCsv(count: number): string {
   return `${rows.join('\n')}\n`
 }
 
-export async function createQuiz(request: APIRequestContext, title: string): Promise<string> {
-  const token = await adminToken(request)
+/** `as`: başka hesabın token'ı; verilmezse site sahibi. */
+export async function createQuiz(request: APIRequestContext, title: string, as?: string): Promise<string> {
+  const token = as ?? (await adminToken(request))
   const res = await request.post(`${API}/quizzes`, {
     headers: bearer(token),
     data: { title: { en: title }, content_locales: ['en'], default_locale: 'en' },
@@ -81,8 +90,8 @@ export async function createQuiz(request: APIRequestContext, title: string): Pro
   return (await ok<{ id: string }>(res, 'quiz oluşturma')).id
 }
 
-export async function importQuestions(request: APIRequestContext, quizId: string, count: number): Promise<void> {
-  const token = await adminToken(request)
+export async function importQuestions(request: APIRequestContext, quizId: string, count: number, as?: string): Promise<void> {
+  const token = as ?? (await adminToken(request))
   const res = await request.post(`${API}/quizzes/${quizId}/questions/import`, {
     headers: bearer(token),
     params: { mode: 'commit' },
@@ -314,4 +323,23 @@ export async function uploadImage(request: APIRequestContext, name: string, data
     multipart: { file: { name, mimeType: 'image/png', buffer: data }, label: name },
   })
   return (await ok<{ id: string }>(res, 'görsel yükleme')).id
+}
+
+export interface Account {
+  name: string
+  email: string
+  password: string
+  token: string
+}
+
+/** Site sahibi hesabı açar, kişi bağlantıdaki kodla şifresini belirler; arayüzü `admin.spec.ts` sınar. */
+export async function createAccount(request: APIRequestContext, name: string): Promise<Account> {
+  const email = `account-${uniq()}@example.test`
+  const password = `e2e-local-pass-${uniq()}`
+  const created = await request.post(`${API}/admin/accounts`, { headers: bearer(await adminToken(request)), data: { name, email, current_password: E2E_ADMIN_PASSWORD } })
+  const { url } = await ok<{ url: string }>(created, 'hesap açma')
+  const token = new URL(url).hash.replace('#t=', '')
+  await ok(await request.post(`${API}/auth/password-link`, { data: { token, password } }), 'şifre belirleme')
+  const login = await ok<{ token: string }>(await request.post(`${API}/auth/login`, { data: { email, password } }), 'hesap girişi')
+  return { name, email, password, token: login.token }
 }

@@ -14,12 +14,14 @@ interface Props {
   sub?: ReactNode
   /** Kartla paylaşılan başlık geçişinin adı (`quiz-<id>`). */
   morph?: string
+  /** Telefonda düğmeler başlığın altına iner. */
+  stacked?: boolean
   /** Sağdaki düğmeler. */
   children?: ReactNode
 }
 
 /** Alt sayfaların başlığı: geri oku, başlık, özet satırı ve sağda düğmeler (DESIGN §5.4). */
-export function PageHeader({ title, back, backLabel, sub, morph, children }: Props): JSX.Element {
+export function PageHeader({ title, back, backLabel, sub, morph, stacked = false, children }: Props): JSX.Element {
   const heading = (
     <h1 className="truncate text-xl font-extrabold" title={title}>
       {title}
@@ -30,7 +32,7 @@ export function PageHeader({ title, back, backLabel, sub, morph, children }: Pro
       <Link to={back} className={btnIcon} aria-label={backLabel} title={backLabel}>
         <Icon name="arrow-left" />
       </Link>
-      <div className="min-w-0 flex-1 basis-48 max-sm:basis-28">
+      <div className={`min-w-0 flex-1 basis-48 ${stacked ? 'max-sm:basis-3/5' : 'max-sm:basis-28'}`}>
         {morph === undefined ? (
           heading
         ) : (

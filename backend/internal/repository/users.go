@@ -122,12 +122,14 @@ type AccountRow struct {
 	PasswordPending bool
 	MediaBytes      int64
 	OpenGames       int
+	Duty            string
+	Plan            string
 }
 
 // ListAccounts bütün hesapları açılış sırasıyla döner.
 func (r *Repo) ListAccounts() ([]AccountRow, error) {
 	var rows []AccountRow
-	err := r.db.Raw(`SELECT u.id, u.email, u.name, u.created_at, u.last_login_at, u.disabled_at, u.password_pending,
+	err := r.db.Raw(`SELECT u.id, u.email, u.name, u.created_at, u.last_login_at, u.disabled_at, u.password_pending, u.duty, u.plan,
   (SELECT count(*) FROM quizzes q WHERE q.owner_id = u.id AND NOT q.is_demo) AS quizzes,
   (SELECT coalesce(sum(m.size_bytes), 0) FROM media_assets m WHERE m.owner_id = u.id) AS media_bytes,
   (SELECT count(*) FROM games g LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id = g.competition_id
@@ -180,6 +182,69 @@ WHERE g.status = ? AND NOT g.is_demo ORDER BY last_activity_at DESC, g.id`, mode
 	return rows, nil
 }
 
+// UpdateUser hesap alanlarını yazar.
+func (r *Repo) UpdateUser(id uuid.UUID, fields map[string]any) error {
+	return r.db.Model(&models.User{}).Where("id = ?", id).Updates(fields).Error
+}
+
+// ListAccountOverrides hesapların istisnalarını döner (süresi dolanlar dahil); users boşsa bütün hesaplarınkini.
+func (r *Repo) ListAccountOverrides(users ...uuid.UUID) ([]models.AccountOverride, error) {
+	q := r.db.Order("id")
+	if len(users) > 0 {
+		q = q.Where("user_id IN ?", users)
+	}
+	var out []models.AccountOverride
+	if err := q.Find(&out).Error; err != nil {
+		return nil, fmt.Errorf("list account overrides: %w", err)
+	}
+	return out, nil
+}
+
+// DeleteAccountOverride yetkinin kalıcı ya da süreli istisnasını siler ve sileneni döner; yoksa nil.
+func (r *Repo) DeleteAccountOverride(user uuid.UUID, capability string, temporary bool) (*models.AccountOverride, error) {
+	var gone []models.AccountOverride
+	if err := r.db.Clauses(clause.Returning{}).Where("user_id = ? AND capability = ? AND (expires_at IS NOT NULL) = ?", user, capability, temporary).
+		Delete(&gone).Error; err != nil {
+		return nil, fmt.Errorf("delete account override: %w", err)
+	}
+	if len(gone) == 0 {
+		return nil, nil
+	}
+	return &gone[0], nil
+}
+
+// PutAccountOverride istisnayı yazar; aynı türdeki (kalıcı/süreli) eskisinin yerine geçer ve onu döner (yoksa nil).
+func (r *Repo) PutAccountOverride(o *models.AccountOverride) (*models.AccountOverride, error) {
+	old, err := r.DeleteAccountOverride(o.UserID, o.Capability, o.ExpiresAt != nil)
+	if err != nil {
+		return nil, err
+	}
+	if err := r.db.Create(o).Error; err != nil {
+		return nil, fmt.Errorf("put account override: %w", err)
+	}
+	return old, nil
+}
+
+// DefaultMediaQuotaMB sitenin depolama varsayılanıdır; hiç ayarlanmamışsa nil.
+func (r *Repo) DefaultMediaQuotaMB() (*int, error) {
+	var out []int
+	if err := r.db.Model(&models.SiteSettings{}).Pluck("media_quota_mb", &out).Error; err != nil {
+		return nil, fmt.Errorf("default media quota: %w", err)
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	return &out[0], nil
+}
+
+// PutDefaultMediaQuotaMB sitenin depolama varsayılanını yazar.
+func (r *Repo) PutDefaultMediaQuotaMB(mb int, now time.Time) error {
+	if err := r.db.Clauses(clause.OnConflict{UpdateAll: true}).Create(&models.SiteSettings{ID: 1, MediaQuotaMB: mb, UpdatedAt: now}).Error; err != nil {
+		return fmt.Errorf("put default media quota: %w", err)
+	}
+	return nil
+}
+
 // AddPlatformEvent hesap işlemini değişmez kayda ekler (PC §3.2a).
 func (r *Repo) AddPlatformEvent(e *models.PlatformEvent) error {
 	return r.db.Create(e).Error
@@ -192,14 +257,16 @@ type PlatformEventRow struct {
 	Action       string
 	AccountName  string
 	AccountEmail string
+	ActorName    *string // yalnız panel işlemlerinde
+	Detail       models.JSON
 	CreatedAt    time.Time
 }
 
 // ListPlatformEvents son limit kaydı yeniden eskiye döner.
 func (r *Repo) ListPlatformEvents(limit int) ([]PlatformEventRow, error) {
 	var rows []PlatformEventRow
-	err := r.db.Raw(`SELECT e.id, e.source, e.action, u.name AS account_name, u.email AS account_email, e.created_at
-FROM platform_events e JOIN users u ON u.id = e.account_id ORDER BY e.id DESC LIMIT ?`, limit).Scan(&rows).Error
+	err := r.db.Raw(`SELECT e.id, e.source, e.action, u.name AS account_name, u.email AS account_email, a.name AS actor_name, e.detail, e.created_at
+FROM platform_events e JOIN users u ON u.id = e.account_id LEFT JOIN users a ON a.id = e.actor_id ORDER BY e.id DESC LIMIT ?`, limit).Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("list platform events: %w", err)
 	}

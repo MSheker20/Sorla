@@ -24,7 +24,7 @@ import (
 // Bu dosya soru içe aktarma, sonuç dosyası ve quiz yedeği uçlarıdır (PC §8.5, §8.12). Hepsi AuthAdmin.
 
 func registerStudioIO(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.HandlerFunc) {
-	s := &studioController{d: d}
+	s := &studioController{d: d, restores: &reg.busy}
 	add := func(method, path string, h gin.HandlerFunc) { reg.add(g, method, path, AuthAdmin, lim, h) }
 
 	add(http.MethodPost, "/quizzes/:id/questions/import", s.importQuestions)

@@ -115,7 +115,7 @@
   "theme_in_use": "This theme is in use and cannot be deleted.",
   "theme_name_taken": "This theme name is already taken.",
   "media_in_use": "This file is in use and cannot be deleted.",
-  "storage_full": "Storage is full.",
+  "storage_full": "The server is low on space, so new files can’t be added right now. Please try again later.",
   "storage_quota": "Your account’s storage is full. Delete files you don’t use from the media library and try again.",
   "image_too_large_dimensions": "The image dimensions are outside the allowed range.",
   "corrupt_file": "The file is corrupt or cannot be read.",
@@ -149,7 +149,16 @@
   "rejoin_pending": "There is already a request waiting for this team.",
   "rejoin_denied": "The host declined or the request timed out.",
   "invalid_email": "Enter a valid email address.",
-  "invalid_name": "The name must be 1–80 characters.",
+  "invalid_name": "The name must be 1–80 characters and must not contain an email address.",
   "account_frozen": "This account is frozen. Reopen it before creating a link.",
-  "own_account": "You cannot freeze your own account."
+  "own_account": "You cannot freeze your own account.",
+  "open_game_limit": "Your account has reached its open game limit. End an open game to start a new one.",
+  "plan_team_limit": "This is more teams than your account allows in one game. Select fewer teams and try again.",
+  "capability_disabled": "This feature is turned off for your account.",
+  "quiz_share_locked": "This quiz was removed from Explore and is locked. It can't be shared again.",
+  "own_quiz": "This quiz is already yours.",
+  "account_is_staff": "This account belongs to a staff member, so its sharing can't be turned off here.",
+  "suspension_longer": "Sharing is already turned off for longer on this account.",
+  "own_quiz_reports": "You can't dismiss reports about your own quiz. The site owner can.",
+  "account_name_email": "Your account name contains an email address. Change your name before sharing."
 }

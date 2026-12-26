@@ -157,6 +157,17 @@ func RequirePlatformOwner() gin.HandlerFunc {
 	}
 }
 
+// RequireModerator RequireAdmin'den sonra moderatör ya da site sahibi ister. Başka hesap 404 alır.
+func RequireModerator() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if p := AdminFrom(c); p == nil || !p.Moderator {
+			abort(c, http.StatusNotFound, "not_found")
+			return
+		}
+		c.Next()
+	}
+}
+
 // RequireAdminOrHost admin JWT ya da host oturum belirteci ister (PC §8.1: "admin, host" uçları).
 // Admin JWT gelirse AdminFrom, host belirteci gelirse HostFrom dolar. a nil ise admin JWT kabul
 // edilmez (403). Player/display belirteci 403, eksik/tanınmayan 401.
@@ -230,6 +241,13 @@ var statusByCode = map[string]int{
 	"email_taken":                  http.StatusConflict,
 	"account_frozen":               http.StatusConflict,
 	"own_account":                  http.StatusConflict,
+	"capability_disabled":          http.StatusForbidden,
+	"quiz_share_locked":            http.StatusConflict,
+	"own_quiz":                     http.StatusConflict,
+	"account_is_staff":             http.StatusConflict,
+	"suspension_longer":            http.StatusConflict,
+	"own_quiz_reports":             http.StatusConflict,
+	"account_name_email":           http.StatusConflict,
 	"not_revealed":                 http.StatusForbidden, // iç kapı hatası; controllers.Fail istemciye `forbidden` döner
 	"team_not_in_stage":            http.StatusForbidden,
 	"not_found":                    http.StatusNotFound,
@@ -325,6 +343,8 @@ var statusByCode = map[string]int{
 	"invalid_pin":                http.StatusNotFound,
 	"team_name_taken":            http.StatusConflict,
 	"game_full":                  http.StatusConflict,
+	"open_game_limit":            http.StatusConflict,
+	"plan_team_limit":            http.StatusConflict,
 	"game_not_joinable":          http.StatusConflict,
 	"join_closed":                http.StatusConflict,
 	"rejoin_unavailable":         http.StatusConflict,

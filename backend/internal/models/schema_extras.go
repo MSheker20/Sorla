@@ -25,6 +25,7 @@ const (
 	ConstraintStageTeamUnique         = "stage_teams_stage_team_key"
 	ConstraintVoteOneValid            = "versus_votes_one_valid_per_team"
 	ConstraintVoteRequest             = "versus_votes_match_request_key"
+	ConstraintQuizCopyRequest         = "quiz_copies_account_request_key"
 )
 
 // Migrate şemayı kurar: AutoMigrate + GORM etiketiyle ifade edilemeyen FK, CHECK,
@@ -179,6 +180,25 @@ func schemaExtras() []string {
 
 		`CREATE UNIQUE INDEX IF NOT EXISTS users_one_platform_owner ON users (is_platform_owner) WHERE is_platform_owner`,
 
+		check("users", "duty", inList("duty", Duties...)),
+		check("users", "plan", inList("plan", Plans...)),
+
+		// --- account_overrides
+		fk("account_overrides", "user_id", "users", "CASCADE"),
+		fk("account_overrides", "created_by", "users", "RESTRICT"),
+		check("account_overrides", "capability", inList("capability", AccountCapabilities...)),
+		check("account_overrides", "value", "CASE WHEN value IS NULL THEN capability = 'open_games' WHEN capability IN ('explore','share') THEN value IN (0,1) ELSE value >= 0 END"),
+		`CREATE UNIQUE INDEX IF NOT EXISTS account_overrides_one_per_kind ON account_overrides (user_id, capability, (expires_at IS NULL))`,
+
+		// --- account_notifications
+		fk("account_notifications", "user_id", "users", "CASCADE"),
+		`CREATE INDEX IF NOT EXISTS account_notifications_user_idx ON account_notifications (user_id, id DESC)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS account_notifications_quiz_copied_key ON account_notifications (user_id, (data ->> 'quiz_id')) WHERE kind = '` + NotifyQuizCopied + `' AND read_at IS NULL`,
+
+		// --- site_settings
+		check("site_settings", "single", "id = 1"),
+		check("site_settings", "media_quota", "media_quota_mb >= 0"),
+
 		// --- platform_events
 		fk("platform_events", "actor_id", "users", "RESTRICT"),
 		fk("platform_events", "account_id", "users", "RESTRICT"),
@@ -226,6 +246,28 @@ FOR EACH STATEMENT EXECUTE FUNCTION sorla_platform_events_immutable()`,
 		fk("quizzes", "cover_asset_id", "media_assets", "RESTRICT"),
 		fk("quizzes", "owner_id", "users", "RESTRICT"),
 		`CREATE INDEX IF NOT EXISTS quizzes_owner_updated_idx ON quizzes (owner_id, updated_at DESC, id DESC)`,
+		fk("quizzes", "removed_by", "users", "RESTRICT"),
+		check("quizzes", "visibility", inList("visibility", VisibilityPrivate, VisibilityPublic)),
+		check("quizzes", "category", inList("category", QuizCategories...)),
+		check("quizzes", "audience", inList("audience", QuizAudiences...)),
+		check("quizzes", "removed_reason", inList("removed_reason", RemovalReasons...)),
+		check("quizzes", "public", "visibility <> 'public' OR (category IS NOT NULL AND audience IS NOT NULL AND shared_at IS NOT NULL AND removed_at IS NULL AND NOT is_demo)"),
+		`CREATE INDEX IF NOT EXISTS quizzes_public_shared_idx ON quizzes (shared_at DESC, id DESC) WHERE visibility = 'public'`,
+
+		// --- quiz_copies
+		fk("quiz_copies", "source_quiz_id", "quizzes", "CASCADE"),
+		fk("quiz_copies", "account_id", "users", "RESTRICT"),
+		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintQuizCopyRequest + ` ON quiz_copies (account_id, request_id)`,
+		`CREATE INDEX IF NOT EXISTS quiz_copies_source_idx ON quiz_copies (source_quiz_id, account_id)`,
+
+		// --- quiz_reports
+		fk("quiz_reports", "quiz_id", "quizzes", "CASCADE"),
+		fk("quiz_reports", "reporter_id", "users", "RESTRICT"),
+		fk("quiz_reports", "closed_by", "users", "RESTRICT"),
+		check("quiz_reports", "reason", inList("reason", RemovalReasons...)),
+		check("quiz_reports", "closed", "(closed_at IS NULL AND closed_by IS NULL AND outcome IS NULL) OR (closed_at IS NOT NULL AND closed_by IS NOT NULL AND outcome IS NOT NULL AND "+inList("outcome", ReportDismissed, ReportRemoved)+")"),
+		`CREATE UNIQUE INDEX IF NOT EXISTS quiz_reports_open_key ON quiz_reports (quiz_id, reporter_id) WHERE closed_at IS NULL`,
+		`CREATE INDEX IF NOT EXISTS quiz_reports_quiz_idx ON quiz_reports (quiz_id, created_at DESC, id DESC)`,
 
 		// --- competition_teams
 		fk("competition_teams", "competition_id", "competitions", "CASCADE"),
@@ -260,6 +302,8 @@ FOR EACH STATEMENT EXECUTE FUNCTION sorla_platform_events_immutable()`,
 
 		// --- games
 		fk("games", "competition_id", "competitions", "CASCADE"),
+		fk("games", "demo_owner_id", "users", "RESTRICT"),
+		check("games", "demo_owner", "demo_owner_id IS NULL OR is_demo"),
 		check("games", "source_mode", "(quiz_id IS NOT NULL AND join_mode = 'open') OR (competition_id IS NOT NULL AND join_mode = 'teams')"),
 		check("games", "source", "(quiz_id IS NULL) <> (competition_id IS NULL)"),
 		// Eski geliştirme veritabanındaki indeksler demoyu ayırmaz: yeniden kurulmak üzere silinir.
@@ -274,6 +318,7 @@ END $$`,
 		fk("games", "theme_id", "themes", "SET NULL"),
 		check("games", "join_mode", inList("join_mode", JoinOpen, JoinTeams)),
 		check("games", "status", inList("status", GameOpen, GameFinished)),
+		check("games", "max_teams", "max_teams BETWEEN 2 AND 100"),
 		check("games", "pin", "(join_mode = 'teams' AND pin IS NULL) OR (join_mode = 'open' AND (status <> 'open' OR pin ~ '^[0-9]{6}$'))"),
 		check("games", "answer_mode", inList("answer_mode", modes...)),
 		`CREATE UNIQUE INDEX IF NOT EXISTS ` + ConstraintGameOpenPerQuiz + ` ON games (quiz_id) WHERE status = 'open' AND NOT is_demo`,

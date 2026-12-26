@@ -1,148 +1,150 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useId, useRef, useState, type JSX, type SyntheticEvent } from 'react'
+import { useId, useState, type JSX, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 
-import { isApiError, type ApiError } from '@/api/client'
-import type { AdminAccount, LiveGame, PasswordLink } from '@/api/types'
-import { Dialog } from '@/components/Dialog'
+import type { AdminAccount, LiveGame, PlatformEvent } from '@/api/types'
 import { Icon } from '@/components/Icon'
 import { RELEASES } from '@/lib/changelog'
 
+import { AccountActionDialog } from './AccountActionDialog'
+import { formatStorage, parseLimit, storageUse } from './accountLimits'
 import { ErrorAlert } from './ErrorAlert'
+import { studioText } from './errorText'
+import { eventDetail } from './eventDetail'
 import { formatDateTime, formatRelative } from './formatDate'
+import { LoadFailed } from './LoadFailed'
 import { formatBytes } from './mediaLogic'
+import { Removed, Reports } from './Moderation'
 import { PageTitle } from './PageTitle'
-import {
-  createAccount,
-  createPasswordLink,
-  getMe,
-  getSiteStatus,
-  listAccounts,
-  listLiveGames,
-  listPlatformEvents,
-  setAccountDisabled,
-  studioKeys,
-} from './studioApi'
+import { SectionTabs } from './SectionTabs'
+import { getSiteSettings, getSiteStatus, listAccounts, listLiveGames, listPlatformEvents, studioKeys, updateSiteSettings } from './studioApi'
 import { useToast } from './toastContext'
-import { btnDanger, btnPrimary, btnSecondary, errorCls, headingCls, helpCls, inputCls, labelCls, panelCls } from './ui'
+import { btnPrimary, btnSecondary, errorCls, headingCls, helpCls, inputCls, labelCls, panelCls } from './ui'
+import { useMe } from './useMe'
 
 /** Canlı oyun listesi bu aralıkla tazelenir. */
 const GAMES_POLL_MS = 15_000
 
-/** Açık diyalog. Hesap kimlikle tutulur: diyalog açıkken tazelenen satırı (açık oyun sayısı) gösterir. */
-type Action = { kind: 'create' } | { kind: 'link' | 'disable' | 'enable'; id: string }
-
-/** Rota: /studio/admin — yalnız site sahibi (S50). Başka hesapta uçlar 404 döner ve sayfa bunu gösterir. */
+/** Rota: /studio/admin — site sahibi (S50) bütün bölümleri, moderatör yalnız bildirimleri görür. Başka hesapta uçlar 404 döner. */
 export default function AdminPage(): JSX.Element {
   const { t } = useTranslation('studio')
-  const qc = useQueryClient()
-  const accounts = useQuery({ queryKey: studioKeys.adminAccounts(), queryFn: ({ signal }) => listAccounts(signal), retry: false })
-  const [action, setAction] = useState<Action | null>(null)
-
-  const open = (next: Action): void => {
-    // Dondurma onayı güncel açık oyun sayısını söylesin.
-    if (next.kind === 'disable') void qc.invalidateQueries({ queryKey: studioKeys.adminAccounts() })
-    setAction(next)
-  }
-
+  const me = useMe()
+  const moderator = me.data?.is_platform_owner !== true && me.data?.duty === 'moderator'
   return (
     <div className="flex flex-col gap-6">
       <PageTitle>{t('admin.title')}</PageTitle>
-      {accounts.isPending && (
+      {me.isPending ? (
         <p role="status" className="text-ink-muted">
           {t('status.loading')}
         </p>
+      ) : moderator ? (
+        <Reports owner={false} />
+      ) : (
+        <OwnerSections />
       )}
-      {accounts.isError && <Failed error={accounts.error} retry={() => void accounts.refetch()} />}
-      {accounts.data !== undefined && (
-        <>
-          <section aria-labelledby="admin-accounts" className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id="admin-accounts" className={headingCls}>
-                {t('admin.accounts')}
-              </h2>
-              <button
-                type="button"
-                className={btnPrimary}
-                onClick={() => {
-                  open({ kind: 'create' })
-                }}
-              >
-                <Icon name="plus" />
-                {t('admin.create')}
-              </button>
-            </div>
-            <ul aria-labelledby="admin-accounts" className="flex flex-col gap-4">
-              {accounts.data.map((a) => (
-                <AccountRow key={a.id} account={a} onAction={open} />
-              ))}
-            </ul>
-          </section>
-          <LiveGames />
-          <Status />
-          <Events />
-        </>
-      )}
-      {action !== null && (
-        <ActionDialog
-          action={action}
-          account={action.kind === 'create' ? undefined : accounts.data?.find((a) => a.id === action.id)}
+    </div>
+  )
+}
+
+function OwnerSections(): JSX.Element {
+  const { t } = useTranslation('studio')
+  // Hesap listesi aynı zamanda yetki denetimidir: site sahibi olmayan 404 alır ve bölümler hiç çizilmez.
+  const accounts = useQuery({ queryKey: studioKeys.adminAccounts(), queryFn: ({ signal }) => listAccounts(signal), retry: false })
+  if (accounts.data === undefined) {
+    if (accounts.isError) return <LoadFailed error={accounts.error} retry={() => void accounts.refetch()} />
+    return (
+      <p role="status" className="text-ink-muted">
+        {t('status.loading')}
+      </p>
+    )
+  }
+  return (
+    <SectionTabs
+      label={t('moderation.tabs')}
+      tabs={[
+        { id: 'hesaplar', label: t('admin.accounts'), content: <Accounts accounts={accounts.data} /> },
+        { id: 'bildirilenler', label: t('moderation.tab.reports'), content: <Reports owner /> },
+        { id: 'kaldirilanlar', label: t('moderation.tab.removed'), content: <Removed /> },
+        {
+          id: 'site',
+          label: t('moderation.tab.site'),
+          content: (
+            <>
+              <LiveGames />
+              <Status />
+              <Events />
+            </>
+          ),
+        },
+      ]}
+    />
+  )
+}
+
+function Accounts({ accounts }: { accounts: readonly AdminAccount[] }): JSX.Element {
+  const { t } = useTranslation('studio')
+  const [creating, setCreating] = useState(false)
+  return (
+    <section aria-labelledby="admin-accounts" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="admin-accounts" className={headingCls}>
+          {t('admin.accounts')}
+        </h2>
+        <button
+          type="button"
+          className={btnPrimary}
+          onClick={() => {
+            setCreating(true)
+          }}
+        >
+          <Icon name="plus" />
+          {t('admin.create')}
+        </button>
+      </div>
+      <ul aria-labelledby="admin-accounts" className="flex flex-col gap-4">
+        {accounts.map((a) => (
+          <AccountRow key={a.id} account={a} />
+        ))}
+      </ul>
+      {creating && (
+        <AccountActionDialog
+          action={{ kind: 'create' }}
+          account={undefined}
           onClose={() => {
-            setAction(null)
+            setCreating(false)
           }}
         />
       )}
-    </div>
+    </section>
   )
 }
 
-function Failed({ error, retry }: { error: Error; retry: () => void }): JSX.Element {
-  const { t } = useTranslation('studio')
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <ErrorAlert error={error} />
-      {!(isApiError(error) && error.status === 404) && (
-        <button type="button" className={btnSecondary} onClick={retry}>
-          {t('status.retry')}
-        </button>
-      )}
-    </div>
-  )
-}
-
-function AccountRow({ account: a, onAction }: { account: AdminAccount; onAction: (action: Action) => void }): JSX.Element {
+function AccountRow({ account: a }: { account: AdminAccount }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
-  const me = useQuery({ queryKey: studioKeys.me(), queryFn: ({ signal }) => getMe(signal), retry: false, staleTime: 5 * 60_000 })
-  const button = (kind: 'link' | 'disable' | 'enable', cls: string): JSX.Element => (
-    <button
-      type="button"
-      className={cls}
-      aria-label={t(`admin.${kind}.named`, { name: a.name })}
-      onClick={() => {
-        onAction({ kind, id: a.id })
-      }}
-    >
-      {t(`admin.${kind}.button`)}
-    </button>
-  )
+  const chip = 'rounded-1 border-(length:--bw-1) border-edge px-2 text-xs font-bold'
   return (
-    <li className={`${panelCls} flex flex-col gap-3`}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <h3 className="min-w-0 font-bold wrap-anywhere">{a.name}</h3>
-        <p className="min-w-0 text-sm text-ink-muted wrap-anywhere">{a.email}</p>
-        <span className="rounded-1 border-(length:--bw-1) border-edge px-2 text-xs font-bold uppercase">{t(`admin.status.${a.status}`)}</span>
+    <li className={`${panelCls} flex flex-wrap items-center gap-3`}>
+      <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
+        <h3 className="font-bold wrap-anywhere">{a.name}</h3>
+        <p className="text-sm text-ink-muted wrap-anywhere">{a.email}</p>
+        <p className="text-sm">
+          {a.last_login_at === null ? t('admin.never_signed_in') : t('admin.last_login', { date: formatDateTime(i18n.language, a.last_login_at) })}
+          {' · '}
+          {t('admin.quizzes', { count: a.quiz_count })}
+          {' · '}
+          {t('admin.media', { size: storageUse(i18n.language, a.media_bytes, a.capabilities.media_quota_mb) })}
+        </p>
       </div>
-      <p className="text-sm">
-        {a.last_login_at === null ? t('admin.never_signed_in') : t('admin.last_login', { date: formatDateTime(i18n.language, a.last_login_at) })}
-        {' · '}
-        {t('admin.quizzes', { count: a.quiz_count })}
-        {' · '}
-        {t('admin.media', { size: formatBytes(a.media_bytes) })}
+      <p className="flex flex-wrap gap-1.5">
+        <span className={chip}>{t(`admin.status.${a.status}`)}</span>
+        {a.duty !== 'member' && <span className={chip}>{t(`limits.duty.${a.duty}`)}</span>}
+        <span className={chip}>{t(`limits.plan.${a.plan}`)}</span>
+        {a.overrides.length > 0 && <span className={chip}>{t('admin.overrides', { count: a.overrides.length })}</span>}
       </p>
-      <div className="flex flex-wrap gap-2">
-        {a.status !== 'disabled' && button('link', btnSecondary)}
-        {a.status === 'disabled' ? button('enable', btnSecondary) : me.data !== undefined && me.data.id !== a.id && button('disable', btnDanger)}
-      </div>
+      <Link to={`/studio/admin/accounts/${a.id}`} className={btnSecondary} aria-label={t('admin.edit.named', { name: a.name })}>
+        {t('admin.edit.button')}
+      </Link>
     </li>
   )
 }
@@ -160,7 +162,7 @@ function LiveGames(): JSX.Element {
           {t('status.loading')}
         </p>
       )}
-      {games.isError && <Failed error={games.error} retry={() => void games.refetch()} />}
+      {games.isError && <LoadFailed error={games.error} retry={() => void games.refetch()} />}
       {games.data?.length === 0 && <p className={helpCls}>{t('admin.games.empty')}</p>}
       {(['playing', 'quiet'] as const).map((group) => {
         const rows = (games.data ?? []).filter((g) => g.playing === (group === 'playing'))
@@ -233,7 +235,12 @@ function Status(): JSX.Element {
           {t('status.loading')}
         </p>
       )}
-      {status.isError && <Failed error={status.error} retry={() => void status.refetch()} />}
+      {status.isError && <LoadFailed error={status.error} retry={() => void status.refetch()} />}
+      {s?.uploads_blocked === true && (
+        <p role="alert" className="rounded-1 border-(length:--bw-1) border-warn p-3 font-semibold text-warn">
+          {t('admin.site.uploads_blocked')}
+        </p>
+      )}
       {s?.backup_stale === true && (
         <p role="alert" className="font-semibold text-warn">
           {s.last_backup_success_at === null
@@ -249,7 +256,88 @@ function Status(): JSX.Element {
           </div>
         ))}
       </dl>
+      <DefaultQuota />
     </section>
+  )
+}
+
+/** Site varsayılanı: kendine özel değeri olmayan her hesabın depolama sınırı. */
+function DefaultQuota(): JSX.Element {
+  const { t, i18n } = useTranslation('studio')
+  const qc = useQueryClient()
+  const notify = useToast()
+  const uid = useId()
+  const settings = useQuery({ queryKey: studioKeys.adminSettings(), queryFn: ({ signal }) => getSiteSettings(signal), retry: false })
+  const [draft, setDraft] = useState<string | null>(null)
+  const [invalid, setInvalid] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const [pending, setPending] = useState(false)
+  if (settings.data === undefined) return settings.isError ? <LoadFailed error={settings.error} retry={() => void settings.refetch()} /> : <></>
+  const current = settings.data.media_quota_mb
+  const text = draft ?? String(current)
+
+  const onSubmit = async (e: SyntheticEvent<HTMLFormElement>): Promise<void> => {
+    e.preventDefault()
+    if (pending) return
+    const mb = parseLimit('media_quota_mb', text, 'MB')
+    setInvalid(mb === null)
+    if (mb === null) {
+      e.currentTarget.querySelector('input')?.focus()
+      return
+    }
+    setPending(true)
+    setError(null)
+    try {
+      await updateSiteSettings({ media_quota_mb: mb })
+      // Kendi sınırı da değişmiş olabilir.
+      await Promise.all([qc.invalidateQueries({ queryKey: studioKeys.admin() }), qc.invalidateQueries({ queryKey: studioKeys.me() })])
+      setDraft(null)
+      notify(t('admin.site.quota_saved', { value: formatStorage(i18n.language, mb) }))
+    } catch (err) {
+      setError(err)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-2 border-t border-line pt-3"
+      noValidate
+      onSubmit={(e) => {
+        void onSubmit(e)
+      }}
+    >
+      <label htmlFor={uid} className={labelCls}>
+        {t('admin.site.quota')}
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <input
+          id={uid}
+          inputMode="numeric"
+          autoComplete="off"
+          value={text}
+          aria-invalid={invalid}
+          aria-describedby={`${uid}-msg ${uid}-help`}
+          className={`${inputCls} max-w-40`}
+          onChange={(e) => {
+            setDraft(e.target.value)
+          }}
+        />
+        <button type="submit" className={btnSecondary} disabled={pending || text.trim() === String(current)}>
+          {t('admin.site.quota_save')}
+        </button>
+      </div>
+      {invalid && (
+        <p id={`${uid}-msg`} role="alert" className={errorCls}>
+          {t('admin.override.bad_media_quota_mb')}
+        </p>
+      )}
+      <p id={`${uid}-help`} className={helpCls}>
+        {t('admin.site.quota_help')}
+      </p>
+      <ErrorAlert error={error} />
+    </form>
   )
 }
 
@@ -266,7 +354,7 @@ function Events(): JSX.Element {
           {t('status.loading')}
         </p>
       )}
-      {events.isError && <Failed error={events.error} retry={() => void events.refetch()} />}
+      {events.isError && <LoadFailed error={events.error} retry={() => void events.refetch()} />}
       {events.data?.length === 0 && <p className={helpCls}>{t('admin.no_events')}</p>}
       {events.data !== undefined && events.data.length > 0 && (
         <ul aria-labelledby="admin-events" className="flex flex-col divide-y divide-line">
@@ -275,11 +363,15 @@ function Events(): JSX.Element {
               <time dateTime={e.created_at} className="text-ink-muted">
                 {formatDateTime(i18n.language, e.created_at)}
               </time>
-              <strong>{t(`admin.event.${e.action}`)}</strong>
+              <strong>{studioText(i18n, `admin.event.${e.action}`, { defaultValue: e.action })}</strong>
               <span className="min-w-0 wrap-anywhere">
                 {e.account_name} ({e.account_email})
               </span>
-              <span className="text-ink-muted">{t(`admin.source.${e.source}`)}</span>
+              <EventDetail event={e} />
+              <span className="text-ink-muted">
+                {e.actor_name != null && `${t('admin.event_by', { name: e.actor_name })} · `}
+                {t(`admin.source.${e.source}`)}
+              </span>
             </li>
           ))}
         </ul>
@@ -288,162 +380,9 @@ function Events(): JSX.Element {
   )
 }
 
-/** Hesap değiştiren işlemin onayı: her seferinde site sahibinin kendi şifresini ister (PC §8.2a). */
-function ActionDialog({ action, account, onClose }: { action: Action; account: AdminAccount | undefined; onClose: () => void }): JSX.Element {
-  const { t } = useTranslation('studio')
-  const qc = useQueryClient()
-  const notify = useToast()
-  const uid = useId()
-  const [email, setEmail] = useState('')
-  const [name, setName] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState<ApiError | 'unknown' | null>(null)
-  const [link, setLink] = useState<PasswordLink | null>(null)
-  const [pending, setPending] = useState(false)
-  const busy = useRef(false)
-  const { kind } = action
-  const code = error === null || error === 'unknown' ? error : error.code
-
-  const onSubmit = async (e: SyntheticEvent): Promise<void> => {
-    e.preventDefault()
-    if (busy.current) return
-    busy.current = true
-    setPending(true)
-    setError(null)
-    try {
-      if (action.kind === 'create') setLink(await createAccount({ email: email.trim(), name: name.trim() }, password))
-      else if (action.kind === 'link') setLink(await createPasswordLink(action.id, password))
-      else {
-        await setAccountDisabled(action.id, action.kind === 'disable', password)
-        notify(t(`admin.${action.kind}.done`, { name: account?.name ?? '' }))
-        onClose()
-      }
-    } catch (err) {
-      setError(isApiError(err) ? err : 'unknown')
-    } finally {
-      busy.current = false
-      setPending(false)
-      void qc.invalidateQueries({ queryKey: studioKeys.admin() })
-    }
-  }
-
-  if (link !== null) return <LinkDialog link={link} onClose={onClose} />
-
-  const field = (id: 'email' | 'name' | 'password', value: string, set: (v: string) => void, invalid: boolean): JSX.Element => (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={`${uid}-${id}`} className={labelCls}>
-        {t(`admin.field.${id}`)}
-      </label>
-      <input
-        id={`${uid}-${id}`}
-        type={id === 'name' ? 'text' : id}
-        autoComplete={id === 'password' ? 'current-password' : 'off'}
-        value={value}
-        aria-invalid={invalid}
-        aria-describedby={`${uid}-msg`}
-        {...(id === (kind === 'create' ? 'name' : 'password') ? { 'data-autofocus': true } : {})}
-        className={inputCls}
-        onChange={(e) => {
-          set(e.target.value)
-        }}
-      />
-    </div>
-  )
-
-  return (
-    <Dialog title={kind === 'create' ? t('admin.create') : t(`admin.${kind}.named`, { name: account?.name ?? '' })} onClose={onClose}>
-      <form
-        className="flex flex-col gap-4"
-        noValidate
-        onSubmit={(e) => {
-          void onSubmit(e)
-        }}
-      >
-        <p className={helpCls}>{kind === 'create' ? t('admin.create_help') : t(`admin.${kind}.help`)}</p>
-        {kind === 'disable' && account !== undefined && account.open_game_count > 0 && (
-          <p role="status" className="font-semibold text-warn">
-            {t('admin.open_games', { count: account.open_game_count })}
-          </p>
-        )}
-        {kind === 'create' && (
-          <>
-            {field('name', name, setName, code === 'invalid_name')}
-            {field('email', email, setEmail, code === 'invalid_email' || code === 'email_taken')}
-          </>
-        )}
-        {field('password', password, setPassword, code === 'wrong_password')}
-        <div id={`${uid}-msg`}>
-          {code === 'rate_limited' && error !== null && error !== 'unknown' ? (
-            <p role="alert" className={errorCls}>
-              {t('admin.rate_limited', { count: error.retryAfterSec ?? 60 })}
-            </p>
-          ) : (
-            <ErrorAlert error={error} />
-          )}
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="submit"
-            className={kind === 'disable' ? btnDanger : btnPrimary}
-            disabled={pending || password === '' || (kind === 'create' && (email.trim() === '' || name.trim() === ''))}
-          >
-            {kind === 'create' ? t('admin.create') : t(`admin.${kind}.button`)}
-          </button>
-          <button type="button" className={btnSecondary} onClick={onClose}>
-            {t('common.cancel')}
-          </button>
-        </div>
-      </form>
-    </Dialog>
-  )
-}
-
-/** Üretilen bağlantı yalnız burada görünür; sunucu yalnız özetini saklar. */
-function LinkDialog({ link, onClose }: { link: PasswordLink; onClose: () => void }): JSX.Element {
-  const { t, i18n } = useTranslation('studio')
-  const uid = useId()
-  const input = useRef<HTMLInputElement>(null)
-  const [copied, setCopied] = useState<'yes' | 'no' | null>(null)
-
-  const copy = async (): Promise<void> => {
-    // Pano yalnız güvenli bağlamda (https/localhost) vardır.
-    const clipboard = navigator.clipboard as Clipboard | undefined
-    try {
-      if (clipboard === undefined) throw new Error('no clipboard')
-      await clipboard.writeText(link.url)
-      setCopied('yes')
-    } catch {
-      setCopied('no')
-      input.current?.select()
-    }
-  }
-
-  return (
-    <Dialog key="link" title={t('admin.link_ready')} onClose={onClose}>
-      <p className={helpCls}>{t('admin.link_help', { date: formatDateTime(i18n.language, link.expires_at) })}</p>
-      <label htmlFor={`${uid}-url`} className={labelCls}>
-        {t('admin.field.link')}
-      </label>
-      <input id={`${uid}-url`} ref={input} readOnly value={link.url} className={inputCls} />
-      <p role="status" className="text-sm font-semibold">
-        {copied === null ? '' : copied === 'yes' ? t('admin.copied') : t('admin.copy_failed')}
-      </p>
-      <div className="flex flex-wrap gap-3">
-        <button
-          type="button"
-          data-autofocus
-          className={btnPrimary}
-          onClick={() => {
-            void copy()
-          }}
-        >
-          <Icon name="copy" />
-          {t('admin.copy')}
-        </button>
-        <button type="button" className={btnSecondary} onClick={onClose}>
-          {t('common.close')}
-        </button>
-      </div>
-    </Dialog>
-  )
+/** Eski → yeni değer ve sebep; ayrıntısı olmayan işlemde boştur. */
+function EventDetail({ event }: { event: PlatformEvent }): JSX.Element | null {
+  const { i18n } = useTranslation('studio')
+  const text = eventDetail(i18n, event)
+  return text === '' ? null : <span className="min-w-0 wrap-anywhere">{text}</span>
 }

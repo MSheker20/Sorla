@@ -17,6 +17,33 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.17',
+    codename: 'Cetvel',
+    date: '2026-12-26',
+    items: {
+      tr: [
+        'Yeni “Keşfet” sayfası: başka hesapların paylaştığı quizleri arayın, kategori, kitle ve dile göre süzün, sorularını inceleyin ve demo olarak deneyin.',
+        'Beğendiğiniz quizi “Quizlerime ekle” ile hesabınıza kopyalayın ya da yalnız seçtiğiniz soruları yeni bir quize veya kendi quizinizin sonuna ekleyin. Kopya sizindir; asıl quiz değişse de etkilenmez.',
+        'Kendi quizinizi ayarlarındaki “Paylaşım” bölümünden Keşfet’e açabilir, istediğiniz an yeniden özel yapabilirsiniz. Siz paylaşmadıkça quizleriniz özel kalır.',
+        'Uygun olmayan bir quizi “Bildir” ile haber verebilirsiniz; quizin sahibi kimin bildirdiğini görmez.',
+        'Bildirim zili: hesabınız ya da paylaştığınız quizler hakkında bir işlem yapılınca haberiniz olur.',
+        'Hesap adınızı “Hesap ayarları”ndan kendiniz değiştirebilirsiniz.',
+        'Aynı sayfada paketinizi, açık oyun ve grup sınırlarınızı, ayrı bir bölümde de depolama alanınızın ne kadarının dolu olduğunu görürsünüz.',
+        'Sorla’nın diskinde yer çok azalırsa yeni dosya yükleme bir süre durur; oyunlar etkilenmez.',
+      ],
+      en: [
+        'New “Explore” page: search the quizzes other accounts share, filter by category, audience and language, look through the questions and try them as a demo.',
+        'Copy a quiz you like with “Add to my quizzes”, or add only the questions you select to a new quiz or to the end of one of your own. The copy is yours and stays the same if the original changes.',
+        'Share your own quiz in Explore from the “Sharing” section of its settings, and make it private again whenever you like. Your quizzes stay private unless you share them.',
+        'Use “Report” to tell us about an unsuitable quiz; its owner does not see who reported it.',
+        'Notification bell: you are told when something is done about your account or the quizzes you share.',
+        'You can change your account name yourself in “Account settings”.',
+        'The same page shows your plan with your open game and team limits, and a separate section shows how much of your storage is used.',
+        'If Sorla’s disk is almost full, new uploads pause for a while; games are not affected.',
+      ],
+    },
+  },
+  {
     version: '2026.12.16',
     codename: 'Cetvel',
     date: '2026-12-25',

@@ -48,6 +48,7 @@ func registerAdmin(api *gin.RouterGroup, reg *registrar, d Deps) {
 	reg.add(g, http.MethodPost, "/me/sessions/revoke-all", AuthAdmin, lim, pw, a.revokeAll)
 	registerPlatform(api, g, reg, d, lim, pw)
 	registerStudio(g, reg, d, lim)
+	registerExplore(g, reg, d, lim)
 }
 
 type userView struct {
@@ -144,9 +145,19 @@ func (a *adminController) me(c *gin.Context) {
 		Fail(c, err)
 		return
 	}
+	own, err := a.d.Accounts.Own(c.Request.Context(), u)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	overrides := make([]gin.H, 0, len(own.Overrides)) // işlemi yapan kişiye gösterilmez
+	for _, o := range own.Overrides {
+		overrides = append(overrides, gin.H{"capability": o.Capability, "value": o.Value, "expires_at": o.ExpiresAt, "reason": o.Reason})
+	}
 	v := toUserView(*u)
 	Respond(c, http.StatusOK, gin.H{"id": v.ID, "email": v.Email, "name": v.Name, "ui_locale": v.UILocale,
-		"is_platform_owner": u.IsPlatformOwner})
+		"is_platform_owner": u.IsPlatformOwner, "duty": u.Duty, "plan": u.Plan, "capabilities": toCapabilitiesView(own.Capabilities),
+		"overrides": overrides, "media_bytes": own.MediaBytes})
 }
 
 func (a *adminController) changePassword(c *gin.Context) {

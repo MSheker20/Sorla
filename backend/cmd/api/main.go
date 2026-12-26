@@ -191,7 +191,7 @@ func run() error {
 		studio := services.NewStudio(services.StudioOptions{Store: store, Access: access, Game: game, Revoker: notifier})
 		media := newMedia(store, cfg)
 		deps = &controllers.Deps{Game: game, Access: access, Auth: auth, Studio: studio, Media: media,
-			Accounts:     services.NewAccounts(store, nil).WithRevoker(notifier),
+			Accounts:     services.NewAccounts(store, nil).WithRevoker(notifier).WithMediaQuota(mediaQuota(cfg)),
 			Site:         services.Site{Version: version, BuiltAt: builtAt, DiskPath: uploadDir(cfg), StatusDir: os.Getenv("STATUS_DIR")},
 			ServeUploads: media != nil && !cfg.IsProduction(), Limiter: middleware.NewLimiter(nil),
 			Presence: notifier, PublicOrigin: cfg.PublicOrigin}
@@ -271,8 +271,11 @@ func newMedia(store *repository.Store, cfg config.Config) *services.Media {
 		return nil
 	}
 	return services.NewMedia(services.MediaOptions{Store: store, Storage: st, DecodeSlots: cfg.MediaDecodeConcurrency,
-		QuotaBytes: int64(cfg.MediaQuotaMB) << 20})
+		QuotaBytes: mediaQuota(cfg), Disk: func() (services.DiskSpace, error) { return services.MeasureDisk(uploadDir(cfg)) }})
 }
+
+// mediaQuota site varsayılanı ayarlanmamışken geçerli medya kotasıdır (bayt).
+func mediaQuota(cfg config.Config) int64 { return int64(cfg.MediaQuotaMB) << 20 }
 
 // schemaGate /health/ready'yi şema kurulana dek 503 tutar: migration başarısızsa dağıtım
 // (compose --wait, web healthcheck) sürümü sağlıklı saymaz.

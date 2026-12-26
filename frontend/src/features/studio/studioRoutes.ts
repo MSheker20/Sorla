@@ -25,11 +25,15 @@ export const studioRoute: RouteObject = {
     { path: 'competitions/:competitionId/teams/cards', lazy: async () => ({ Component: (await import('./TeamCardsPage')).default }) },
     { path: 'competitions/:competitionId/games', lazy: async () => ({ Component: (await import('./CompetitionGamesPage')).default }) },
     { path: 'competitions/:competitionId', lazy: async () => ({ Component: (await import('./CompetitionEditorPage')).default }) },
+    { path: 'explore', lazy: async () => ({ Component: (await import('./ExplorePage')).default }) },
+    { path: 'explore/:quizId', lazy: async () => ({ Component: (await import('./ExplorePreviewPage')).default }) },
     { path: 'media', lazy: async () => ({ Component: (await import('./MediaPage')).default }) },
     { path: 'themes', lazy: async () => ({ Component: (await import('./ThemesPage')).default }) },
     { path: 'themes/new', lazy: async () => ({ Component: (await import('./ThemeEditorPage')).default }) },
     { path: 'themes/:themeId', lazy: async () => ({ Component: (await import('./ThemeEditorPage')).default }) },
     { path: 'admin', lazy: async () => ({ Component: (await import('./AdminPage')).default }) },
+    { path: 'admin/quizzes/:quizId', lazy: async () => ({ Component: (await import('./LockedQuizPage')).default }) },
+    { path: 'admin/accounts/:accountId', lazy: async () => ({ Component: (await import('./AdminAccountPage')).default }) },
     {
       path: 'help',
       lazy: async (): Promise<{ Component: ComponentType }> => {

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -79,5 +79,55 @@ describe('hesap sayfası', () => {
     expect(await screen.findByText('Diğer tüm oturumlar iptal edildi.')).toBeInTheDocument()
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ current_password: 'eski-sifre-123' })
     expect(getToken('admin')).toBe('fresh')
+  })
+
+  it('adı değiştirir; hata girilen adı silmez', async () => {
+    let fail = true
+    let name = 'Aylin'
+    const calls = mockApi({
+      'GET /me': () => ({ ...ME, name }),
+      'PUT /me/name': () => {
+        if (fail) throw new ApiError('rate_limited', 429)
+        name = 'Kulüp'
+        return {}
+      },
+    })
+    const user = userEvent.setup()
+    renderStudio('/studio/account')
+    const input = await screen.findByLabelText('Ad')
+    const save = screen.getByRole('button', { name: 'Adı kaydet' })
+    expect(save).toBeDisabled()
+    await user.clear(input)
+    expect(save).toBeDisabled()
+    await user.type(input, ' Kulüp ')
+    await user.click(save)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(input).toHaveValue(' Kulüp ')
+    fail = false
+    await user.click(save)
+    expect(await screen.findByText('Hesap adı değişti.')).toBeInTheDocument()
+    expect(input).toHaveValue('Kulüp')
+    expect(calls.filter((c) => c.method === 'PUT').at(-1)?.body).toEqual({ name: 'Kulüp' })
+  })
+
+  it('paketi, kullanımı ve kısıtlamanın bitişini gösterir; sunucu kullanımı göndermezse yalnız sınır yazar', async () => {
+    const base = { ...ME, plan: 'limited', capabilities: { explore: true, share: false, media_quota_mb: 100, open_games: 1, teams_per_game: 20 } }
+    let me: object = { ...base, media_bytes: 100 * 1024 ** 2, overrides: [{ capability: 'share', value: 0, expires_at: '2027-01-10T10:00:00Z', reason: 'Üst üste reklam' }] }
+    mockApi({ 'GET /me': () => me })
+    const { qc } = renderStudio('/studio/account')
+    const plan = await screen.findByRole('region', { name: 'Paketiniz' })
+    expect(plan).toHaveTextContent('Kısıtlı')
+    expect(plan).not.toHaveTextContent('MB')
+    const storage = screen.getByRole('region', { name: 'Depolama' })
+    expect(storage).toHaveTextContent('100 MB / 100 MB')
+    expect(storage).toHaveTextContent('Alanınız dolu.')
+    expect(plan).toHaveTextContent('Sebep: Üst üste reklam')
+    expect(plan).toHaveTextContent(/Kapalı \(10 Oca 2027.* tarihine kadar\)/)
+    me = base
+    await qc.invalidateQueries({ queryKey: ['studio', 'me'] })
+    await waitFor(() => {
+      expect(storage).not.toHaveTextContent('/ 100 MB')
+    })
+    expect(storage).toHaveTextContent('100 MB')
   })
 })

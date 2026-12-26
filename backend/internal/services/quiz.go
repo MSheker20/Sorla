@@ -1,6 +1,7 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -125,6 +126,8 @@ type QuizPatch struct {
 type QuizResult struct {
 	Row                 repository.QuizListRow
 	MissingDefaultCount int
+	// ShareAllowed hesabın geçerli paylaşma yetkisidir; kapalıysa paylaşılmış quiz gizlidir.
+	ShareAllowed bool
 }
 
 // QuizPage liste sayfasıdır; NextCursor boşsa son sayfadır.
@@ -133,6 +136,8 @@ type QuizPage struct {
 	NextCursor string
 	// Resume en son başlatılan açık oyun ve quizidir; yalnız aramasız ilk sayfada dolar.
 	Resume *ResumeCard
+	// ShareAllowed QuizResult'taki ile aynıdır.
+	ShareAllowed bool
 }
 
 // QuizCard liste kartıdır. Yalnız yöneticiye gider; yine de doğru cevap taşımaz.
@@ -209,7 +214,7 @@ func quizCards(r *repository.Repo, rows []repository.QuizListRow) ([]QuizCard, e
 	return out, nil
 }
 
-func loadQuizResult(r *repository.Repo, id uuid.UUID) (*QuizResult, error) {
+func loadQuizResult(r *repository.Repo, id uuid.UUID, now time.Time) (*QuizResult, error) {
 	row, err := r.FindQuizRow(id)
 	if err != nil {
 		return nil, mapRepoErr(err)
@@ -218,7 +223,11 @@ func loadQuizResult(r *repository.Repo, id uuid.UUID) (*QuizResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &QuizResult{Row: *row, MissingDefaultCount: n}, nil
+	share, err := r.OwnerShares(row.OwnerID, now)
+	if err != nil {
+		return nil, err
+	}
+	return &QuizResult{Row: *row, MissingDefaultCount: n, ShareAllowed: share}, nil
 }
 
 // ListQuizzes quiz'leri başlık aramasıyla sayfalı döner (PC §8.3: limit 1–200, opak imleç).
@@ -251,6 +260,9 @@ func (s *Studio) ListQuizzes(ctx context.Context, owner uuid.UUID, q string, lim
 	if page.Items, err = quizCards(r, rows); err != nil {
 		return nil, err
 	}
+	if page.ShareAllowed, err = r.OwnerShares(owner, s.clock.Now()); err != nil {
+		return nil, err
+	}
 	if q == "" && cursor == "" {
 		if page.Resume, err = resumeCard(r, owner); err != nil {
 			return nil, err
@@ -277,7 +289,7 @@ func resumeCard(r *repository.Repo, owner uuid.UUID) (*ResumeCard, error) {
 
 // GetQuiz quiz'i sayılarıyla döner.
 func (s *Studio) GetQuiz(ctx context.Context, id uuid.UUID) (*QuizResult, error) {
-	return loadQuizResult(s.store.Repo(ctx), id)
+	return loadQuizResult(s.store.Repo(ctx), id, s.clock.Now())
 }
 
 // CreateQuiz quiz'i oluşturur.
@@ -291,7 +303,7 @@ func (s *Studio) CreateQuiz(ctx context.Context, owner uuid.UUID, in QuizInput) 
 		if err := insertQuiz(r, q); err != nil {
 			return err
 		}
-		out, err = loadQuizResult(r, q.ID)
+		out, err = loadQuizResult(r, q.ID, s.clock.Now())
 		return err
 	})
 	if err != nil {
@@ -422,7 +434,7 @@ func (s *Studio) PatchQuiz(ctx context.Context, id uuid.UUID, in QuizPatch) (*Qu
 			}
 			return fmt.Errorf("update quiz: %w", err)
 		}
-		out, err = loadQuizResult(r, id)
+		out, err = loadQuizResult(r, id, s.clock.Now())
 		return err
 	})
 	if err != nil {
@@ -439,28 +451,39 @@ func (s *Studio) DeleteQuiz(ctx context.Context, id uuid.UUID, confirmTitle stri
 		if err != nil {
 			return uuid.Nil, mapRepoErr(err)
 		}
-		if g, err := r.FindOpenGameOfQuiz(id); err == nil {
-			return uuid.Nil, &GameOpenError{GameID: g.ID}
-		} else if !errors.Is(err, repository.ErrNotFound) {
-			return uuid.Nil, err
-		}
-		want, _ := q.Title.Resolve(q.DefaultLocale, q.DefaultLocale)
-		if strings.TrimSpace(confirmTitle) != want {
-			return uuid.Nil, ErrConfirmationMismatch
-		}
-		refs, err := r.CompetitionsUsingQuiz(q.OwnerID, id)
-		if err != nil {
-			return uuid.Nil, fmt.Errorf("find competitions using quiz: %w", err)
-		}
-		if len(refs) > 0 {
-			return uuid.Nil, &QuizInCompetitionError{Competitions: refs}
-		}
-		return q.OwnerID, nil
+		return q.OwnerID, checkQuizDelete(r, q, confirmTitle)
 	}, (*repository.Repo).PurgeQuiz)
 }
 
+// ConfirmTitle silme onayına yazılması gereken addır.
+func ConfirmTitle(title models.LocalizedText, defaultLocale string) string {
+	want, _ := title.Resolve(defaultLocale, defaultLocale)
+	return want
+}
+
+// checkQuizDelete silmenin engellerini denetler; q kilitlidir.
+func checkQuizDelete(r *repository.Repo, q *models.Quiz, confirmTitle string) error {
+	if g, err := r.FindOpenGameOfQuiz(q.ID); err == nil {
+		return &GameOpenError{GameID: g.ID}
+	} else if !errors.Is(err, repository.ErrNotFound) {
+		return err
+	}
+	if strings.TrimSpace(confirmTitle) != ConfirmTitle(q.Title, q.DefaultLocale) {
+		return ErrConfirmationMismatch
+	}
+	refs, err := r.CompetitionsUsingQuiz(q.OwnerID, q.ID)
+	if err != nil {
+		return fmt.Errorf("find competitions using quiz: %w", err)
+	}
+	if len(refs) > 0 {
+		return &QuizInCompetitionError{Competitions: refs}
+	}
+	return nil
+}
+
 // deleteSource quiz'i ya da yarışmayı oyunlarıyla siler. Açık demosu silmeye engel değildir ama önce düzgün kapatılır
-// (süre sayacı durur, ekranlar koparılır); denetim bu yüzden iki kez çalışır. check kaynağın sahibini döner.
+// (süre sayacı durur, ekranlar koparılır); denetim bu yüzden iki kez çalışır. Demolar açan hesaptan bağımsız kapatılır ve
+// kaynak kilitliyken yeniden aranır: arada açılan demo CASCADE ile habersiz gitmez. check kaynağın sahibini döner.
 func (s *Studio) deleteSource(ctx context.Context, id uuid.UUID, check func(*repository.Repo) (uuid.UUID, error), purge func(*repository.Repo, uuid.UUID) error) error {
 	var owner uuid.UUID
 	err := s.store.InTx(ctx, func(r *repository.Repo) (err error) {
@@ -470,24 +493,33 @@ func (s *Studio) deleteSource(ctx context.Context, id uuid.UUID, check func(*rep
 	if err != nil {
 		return err
 	}
-	demos, err := s.store.Repo(ctx).ListDemoGames(&owner, nil)
-	if err != nil {
-		return err
-	}
-	for _, g := range demos {
-		if (g.QuizID != nil && *g.QuizID == id) || (g.CompetitionID != nil && *g.CompetitionID == id) {
+	for {
+		demos, err := s.store.Repo(ctx).ListSourceDemos(id)
+		if err != nil {
+			return err
+		}
+		for _, g := range demos {
 			if err := s.deleteDemoGame(ctx, g, AdminActor(owner)); err != nil {
 				return err
 			}
 		}
-	}
-	return s.store.InTx(ctx, func(r *repository.Repo) error {
-		if _, err := check(r); err != nil {
+		err = s.store.InTx(ctx, func(r *repository.Repo) error {
+			if _, err := check(r); err != nil {
+				return err
+			}
+			if demos, err := r.ListSourceDemos(id); err != nil || len(demos) > 0 {
+				return cmp.Or(err, errDemoOpened)
+			}
+			return mapRepoErr(purge(r, id))
+		})
+		if !errors.Is(err, errDemoOpened) {
 			return err
 		}
-		return mapRepoErr(purge(r, id))
-	})
+	}
 }
+
+// errDemoOpened demolar kapatıldıktan sonra yenisi açıldı; deleteSource baştan dener.
+var errDemoOpened = errors.New("demo opened meanwhile")
 
 // ---- oynanabilirlik
 
@@ -734,6 +766,7 @@ type OpenGameInput struct {
 	HostLabel   string      `json:"host_label"`
 	RequestID   uuid.UUID   `json:"request_id"`
 	demo        bool        // canlı demo; yalnız StartDemo koyar
+	demoOwner   *uuid.UUID  // başka hesabın quizinden açılan demoda açan hesap
 }
 
 // OpenGameResult açılan oyun ve (yalnız ilk yanıtta) host token'ıdır.
@@ -828,6 +861,24 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 			return nil, nil, err
 		}
 	}
+	now := s.clock.Now()
+	var owner uuid.UUID
+	if competition != nil {
+		owner = competition.OwnerID
+	} else {
+		owner = quiz.OwnerID
+	}
+	account, err := r.FindUserByID(owner)
+	if err != nil {
+		return nil, nil, fmt.Errorf("find owner: %w", err)
+	}
+	caps, err := loadCapabilities(r, account, now, 0) // medya kotası burada kullanılmaz
+	if err != nil {
+		return nil, nil, err
+	}
+	if in.demo { // demo hesabın sınırlarına takılmaz
+		caps.OpenGames, caps.TeamsPerGame = nil, maxOpenTeams
+	}
 	var plan *gamePlan
 	var teams []models.CompetitionTeam
 	if competition != nil {
@@ -841,7 +892,7 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 		if in.demo { // fazla grup demoyu engellemez
 			plan.teams = plan.teams[:min(len(plan.teams), maxTeamsPerStage)]
 		}
-		teams, err = pickTeams(plan.teams, in)
+		teams, err = pickTeams(plan.teams, in, caps.TeamsPerGame)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -850,10 +901,27 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 		if err != nil {
 			return nil, nil, err
 		}
+		if in.demoOwner != nil {
+			if _, err := r.FindVisibleQuiz(sourceID, now); err != nil { // StartDemo'nun denetiminden sonra kaldırılmış olabilir
+				return nil, nil, mapRepoErr(err)
+			}
+			if err := plan.dropPrivateThemes(r); err != nil {
+				return nil, nil, err
+			}
+		}
 	}
-	now := s.clock.Now()
+	// Hesap kilidi quiz kilitlerinden sonra alınır; ters sıra, aynı quiz'i açan istekle kilitlenmeye yol açar.
+	if caps.OpenGames != nil {
+		n, err := r.LockOpenGames(owner)
+		if err != nil {
+			return nil, nil, err
+		}
+		if n >= *caps.OpenGames {
+			return nil, nil, ErrOpenGameLimit
+		}
+	}
 	g := &plan.game
-	g.IsDemo = in.demo
+	g.IsDemo, g.DemoOwnerID, g.MaxTeams = in.demo, in.demoOwner, int16(caps.TeamsPerGame)
 	g.ID, g.Status, g.StartedAt, g.CreatedAt, g.UpdatedAt = uuid.New(), models.GameOpen, now, now, now
 	stages := plan.stages
 	if pin != "" {
@@ -970,8 +1038,9 @@ func (s *Studio) openGameTx(r *repository.Repo, sourceID uuid.UUID, in OpenGameI
 }
 
 // pickTeams hazır modda oyuna kopyalanacak hazır grupları seçer: team_ids yoksa hepsi (konum
-// sırasıyla), varsa verilen sırayla. En az 2, ilk etapta en çok 20 grup.
-func pickTeams(all []models.CompetitionTeam, in OpenGameInput) ([]models.CompetitionTeam, error) {
+// sırasıyla), varsa verilen sırayla. En az 2, ilk etapta en çok maxTeamsPerStage grup;
+// limit hesabın yetkisidir ve bunu yalnız daraltır.
+func pickTeams(all []models.CompetitionTeam, in OpenGameInput, limit int) ([]models.CompetitionTeam, error) {
 	picked := all
 	if in.TeamIDs != nil {
 		if hasDuplicate(in.TeamIDs) {
@@ -995,6 +1064,9 @@ func pickTeams(all []models.CompetitionTeam, in OpenGameInput) ([]models.Competi
 	}
 	if len(picked) > maxTeamsPerStage {
 		return nil, ErrStageTeamLimit
+	}
+	if len(picked) > limit {
+		return nil, ErrPlanTeamLimit
 	}
 	return picked, nil
 }

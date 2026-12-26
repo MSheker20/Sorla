@@ -12,11 +12,11 @@ interface Props {
   tint: string
   cover: ReactNode
   /** Kapağın sağ alt köşesindeki yuvarlak Oyna/Devam düğmesi. */
-  play: ReactNode
-  detail: string
+  play?: ReactNode
+  detail: ReactNode
   footer: ReactNode
-  /** ⋯ düğmesi ve sağ tık aynı menüyü açar. */
-  onMenu: (e: MouseEvent) => void
+  /** ⋯ düğmesi ve sağ tık aynı menüyü açar; verilmezse düğme de yoktur (Keşfet). */
+  onMenu?: (e: MouseEvent) => void
   /** Düzenleyicideki başlıkla paylaşılan geçişin adı. */
   morph?: string
 }
@@ -41,8 +41,8 @@ export function LibraryCard({ title, to, tint, cover, play, detail, footer, onMe
       style={{ '--tint': tint } as CSSProperties}
     >
       <div className="rounded-1">{cover}</div>
-      <div className="relative h-0">{play}</div>
-      <div className="flex items-start gap-1 pt-6.5 pl-2">
+      {play !== undefined && <div className="relative h-0">{play}</div>}
+      <div className={`flex items-start gap-1 pl-2 ${play === undefined ? 'pt-3 pr-2' : 'pt-6.5'}`}>
         <div className="min-w-0 flex-1">
           {morph === undefined ? (
             heading
@@ -51,13 +51,15 @@ export function LibraryCard({ title, to, tint, cover, play, detail, footer, onMe
               {heading}
             </ViewTransition>
           )}
-          <p className="text-sm text-ink-muted">{detail}</p>
+          <div className="text-sm text-ink-muted">{detail}</div>
         </div>
-        <button type="button" className={`${btnIcon} relative -mt-2 shrink-0 border-transparent`} aria-label={t('quizzes.more', { title })} aria-haspopup="menu" onClick={onMenu}>
-          <Icon name="dots" />
-        </button>
+        {onMenu !== undefined && (
+          <button type="button" className={`${btnIcon} relative -mt-2 shrink-0 border-transparent`} aria-label={t('quizzes.more', { title })} aria-haspopup="menu" onClick={onMenu}>
+            <Icon name="dots" />
+          </button>
+        )}
       </div>
-      <p className="mt-auto flex items-center gap-1.5 px-2 pt-3 pb-1 text-sm text-ink-muted">{footer}</p>
+      <p className="mt-auto flex flex-wrap items-center gap-1.5 px-2 pt-3 pb-1 text-sm text-ink-muted">{footer}</p>
     </li>
   )
 }
@@ -93,7 +95,7 @@ export function RoundPlay({ openGameId, label, name, disabled, onClick }: RoundP
 }
 
 /** Kütüphane sayfalarının çerçevesiz arama kutusu. */
-export function SearchField({ id, label, value, onChange, shortcut }: { id: string; label: string; value: string; onChange: (v: string) => void; shortcut?: string }): JSX.Element {
+export function SearchField({ id, label, value, onChange, shortcut, maxLength }: { id: string; label: string; value: string; onChange: (v: string) => void; shortcut?: string; maxLength?: number }): JSX.Element {
   return (
     <div className="relative w-full max-w-85 flex-1 basis-60 max-sm:order-last max-sm:max-w-none max-sm:basis-full">
       <label htmlFor={id} className="sr-only">
@@ -108,6 +110,7 @@ export function SearchField({ id, label, value, onChange, shortcut }: { id: stri
         className="min-h-11 w-full rounded-pill bg-paper-2 pr-4 pl-11 text-md placeholder:text-ink-muted"
         value={value}
         autoComplete="off"
+        maxLength={maxLength}
         onChange={(e) => {
           onChange(e.target.value)
         }}

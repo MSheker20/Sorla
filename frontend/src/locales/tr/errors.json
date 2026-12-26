@@ -115,7 +115,7 @@
   "theme_in_use": "Bu tema kullanımda olduğu için silinemez.",
   "theme_name_taken": "Bu tema adı zaten kullanılıyor.",
   "media_in_use": "Bu dosya kullanımda olduğu için silinemez.",
-  "storage_full": "Depolama alanı dolu.",
+  "storage_full": "Sunucuda yer azaldığı için şu anda yeni dosya eklenemiyor. Lütfen daha sonra yeniden deneyin.",
   "storage_quota": "Hesabınızın depolama alanı doldu. Medya kütüphanesinden kullanmadığınız dosyaları silip yeniden deneyin.",
   "image_too_large_dimensions": "Görsel boyutları izin verilen sınırı aşıyor ya da çok küçük.",
   "corrupt_file": "Dosya bozuk ya da okunamıyor.",
@@ -149,7 +149,16 @@
   "rejoin_pending": "Bu grup için zaten onay bekleyen bir istek var.",
   "rejoin_denied": "Host onaylamadı ya da süre doldu.",
   "invalid_email": "Geçerli bir e-posta adresi girin.",
-  "invalid_name": "Ad 1–80 karakter olmalı.",
+  "invalid_name": "Ad 1–80 karakter olmalı ve e-posta adresi içermemeli.",
   "account_frozen": "Bu hesap dondurulmuş. Bağlantı oluşturmak için önce hesabı yeniden açın.",
-  "own_account": "Kendi hesabınızı donduramazsınız."
+  "own_account": "Kendi hesabınızı donduramazsınız.",
+  "open_game_limit": "Hesabınızın açık oyun sınırı doldu. Yeni oyun için açık oyunlardan birini bitirin.",
+  "plan_team_limit": "Hesabınızın bir oyundaki grup sınırı aşıldı. Daha az grup seçip yeniden deneyin.",
+  "capability_disabled": "Bu özellik hesabınızda kapalı.",
+  "quiz_share_locked": "Bu quiz Keşfet'ten kaldırıldı ve kilitli; yeniden paylaşılamaz.",
+  "own_quiz": "Bu quiz zaten sizin.",
+  "account_is_staff": "Bu hesap görevli; paylaşma yetkisi buradan kapatılamaz.",
+  "suspension_longer": "Bu hesabın paylaşma yetkisi zaten daha uzun süre kapalı.",
+  "own_quiz_reports": "Kendi quizinizle ilgili bildirimleri kapatamazsınız; bunu site sahibi yapabilir.",
+  "account_name_email": "Hesap adınız bir e-posta adresi içeriyor. Paylaşmadan önce adınızı değiştirin."
 }

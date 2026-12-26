@@ -21,9 +21,13 @@ type QuizListRow struct {
 	QuestionCount int
 	OpenGameID    *uuid.UUID
 	LastPlayedAt  *time.Time
+	// CopyCount quiz'i Keşfet'ten kopyalayan farklı hesapların sayısıdır.
+	CopyCount int
 }
 
-const quizListSelect = `quizzes.*,
+const quizCopyCount = `(SELECT count(DISTINCT qc.account_id) FROM quiz_copies qc WHERE qc.source_quiz_id = quizzes.id)`
+
+const quizListSelect = `quizzes.*, ` + quizCopyCount + ` AS copy_count,
 (SELECT count(*) FROM questions q WHERE q.quiz_id = quizzes.id) AS question_count,
 (SELECT g.id FROM games g WHERE g.quiz_id = quizzes.id AND g.status = 'open' AND NOT g.is_demo) AS open_game_id,
 (SELECT max(g.started_at) FROM games g WHERE g.quiz_id = quizzes.id AND NOT g.is_demo) AS last_played_at`
@@ -34,8 +38,7 @@ const quizListSelect = `quizzes.*,
 func (r *Repo) ListQuizzes(owner uuid.UUID, search string, afterTime *time.Time, afterID *uuid.UUID, limit int) ([]QuizListRow, error) {
 	q := r.db.Model(&models.Quiz{}).Select(quizListSelect).Where("quizzes.owner_id = ? AND NOT quizzes.is_demo", owner)
 	if search != "" {
-		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(search) + "%"
-		q = q.Where("EXISTS (SELECT 1 FROM jsonb_each_text(quizzes.title) t WHERE t.value ILIKE ?)", like)
+		q = q.Where("EXISTS (SELECT 1 FROM jsonb_each_text(quizzes.title) t WHERE t.value ILIKE ?)", likePattern(search))
 	}
 	if afterTime != nil && afterID != nil {
 		q = q.Where("(quizzes.updated_at, quizzes.id) < (?, ?)", *afterTime, *afterID)
@@ -70,7 +73,7 @@ func (r *Repo) ListDemoGames(owner *uuid.UUID, before *time.Time) ([]models.Game
 		Joins("LEFT JOIN quizzes ON quizzes.id = games.quiz_id LEFT JOIN competitions ON competitions.id = games.competition_id").
 		Where("(games.is_demo OR quizzes.is_demo)")
 	if owner != nil {
-		q = q.Where("COALESCE(quizzes.owner_id, competitions.owner_id) = ?", *owner)
+		q = q.Where("COALESCE(games.demo_owner_id, quizzes.owner_id, competitions.owner_id) = ?", *owner)
 	}
 	if before != nil {
 		q = q.Where("games.started_at < ?", *before)
@@ -78,6 +81,15 @@ func (r *Repo) ListDemoGames(owner *uuid.UUID, before *time.Time) ([]models.Game
 	var out []models.Game
 	if err := q.Find(&out).Error; err != nil {
 		return nil, fmt.Errorf("list demo games: %w", err)
+	}
+	return out, nil
+}
+
+// ListSourceDemos quiz'in ya da yarışmanın demo oyunlarını, açan hesaptan bağımsız döner (demo tanımı ListDemoGames ile aynı).
+func (r *Repo) ListSourceDemos(source uuid.UUID) ([]models.Game, error) {
+	var out []models.Game
+	if err := r.db.Where("(is_demo OR quiz_id IN (SELECT id FROM quizzes WHERE is_demo)) AND (quiz_id = ? OR competition_id = ?)", source, source).Find(&out).Error; err != nil {
+		return nil, fmt.Errorf("list source demos: %w", err)
 	}
 	return out, nil
 }
@@ -194,6 +206,20 @@ func (r *Repo) FindOpenGameOfQuiz(quizID uuid.UUID) (*models.Game, error) {
 		return nil, notFound(err)
 	}
 	return &g, nil
+}
+
+// LockOpenGames hesabın açık oyun sayısını döner (canlı demo sayılmaz) ve transaction bitene dek aynı hesabın
+// eşzamanlı sayımlarını bekletir. NO KEY UPDATE: hesaba bağlı kayıt ekleyen işlemleri durdurmaz.
+func (r *Repo) LockOpenGames(owner uuid.UUID) (int, error) {
+	if err := r.db.Exec(`SELECT 1 FROM users WHERE id = ? FOR NO KEY UPDATE`, owner).Error; err != nil {
+		return 0, fmt.Errorf("lock account: %w", err)
+	}
+	var n int
+	if err := r.db.Raw(`SELECT count(*) FROM games g LEFT JOIN quizzes q ON q.id = g.quiz_id LEFT JOIN competitions c ON c.id = g.competition_id
+WHERE g.status = ? AND NOT g.is_demo AND COALESCE(q.owner_id, c.owner_id) = ?`, models.GameOpen, owner).Scan(&n).Error; err != nil {
+		return 0, fmt.Errorf("count open games: %w", err)
+	}
+	return n, nil
 }
 
 // CreateGame oyunu yazar (açık oyun/PIN çakışması IsUniqueViolation ile ayırt edilir).

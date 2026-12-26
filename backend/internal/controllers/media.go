@@ -238,7 +238,12 @@ func (m *mediaController) remove(c *gin.Context) {
 	if !ok {
 		return
 	}
-	err := m.d.Media.DeleteMedia(c.Request.Context(), id)
+	var err error
+	if m.d.Studio != nil {
+		err = m.d.Studio.DeleteMedia(c.Request.Context(), m.d.Media, id)
+	} else {
+		err = m.d.Media.DeleteMedia(c.Request.Context(), id)
+	}
 	var inUse *services.MediaInUseError
 	if errors.As(err, &inUse) {
 		c.JSON(http.StatusConflict, gin.H{"success": false, "error": "media_in_use", "usage_count": inUse.UsageCount})

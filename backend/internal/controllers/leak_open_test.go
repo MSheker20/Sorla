@@ -46,6 +46,12 @@ func TestLeakOpenMode(t *testing.T) {
 	lc2 := newChecker(rw2, cl2)
 	runPlayersOffFlow(t, rw2, cl2, lc2.check)
 
+	// Aynı akış Keşfet'ten açılan demoda da aynı izin listesine uyar.
+	rw3 := buildRich(t, worldCfg{joinMode: models.JoinOpen, requestLog: true, exploreDemo: true})
+	pin3 := *rw3.gm.PIN
+	cl3 := rw3.clients()
+	runMainLeakFlow(t, rw3, cl3, newChecker(rw3, cl3).check)
+
 	for _, s := range leakStates {
 		assert.True(t, lc.seenPlay[s] || lc2.seenOff[s], "open play %s durumu L1'de üretilmedi", s)
 		assert.True(t, lc.seenDisp[s] || lc2.seenDisp[s], "open display %s durumu L1'de üretilmedi", s)
@@ -54,8 +60,8 @@ func TestLeakOpenMode(t *testing.T) {
 	// L7: açık giriş akışında da PIN, belirteçler ve doğru cevap loglara düşmez.
 	logs := buf.String()
 	require.Contains(t, logs, "/api/v1/play/join", "istek logu yakalanmadı")
-	banned := []string{`is_correct`, `correct_option_id`, pin, pin2, "shk_", "spk_", "sdk_", "stk_"}
-	for _, w := range []*rich{rw, rw2} {
+	banned := []string{`is_correct`, `correct_option_id`, pin, pin2, pin3, "shk_", "spk_", "sdk_", "stk_"}
+	for _, w := range []*rich{rw, rw2, rw3} {
 		for j, q := range w.qs {
 			banned = append(banned, w.secret[q.ID]...)
 			banned = append(banned, w.correctID(j))

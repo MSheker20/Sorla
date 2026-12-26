@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, ViewTransition, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
@@ -13,14 +13,16 @@ import { ContextMenuProvider } from './ContextMenu'
 import { guideSeenKey } from './guideSteps'
 import { setMenuCollapsed, useMenuCollapsed } from './look'
 import { useContextMenu } from './menuContext'
-import { getMe, studioKeys } from './studioApi'
+import { NotificationBell } from './NotificationBell'
 import { StudioGuide } from './StudioGuide'
 import { ToastProvider } from './Toast'
+import { useMe } from './useMe'
 import { WhatsNew } from './WhatsNew'
 
-const NAV_LINKS: readonly (readonly ['quizzes' | 'competitions' | 'themes' | 'media', string, IconName])[] = [
+const NAV_LINKS: readonly (readonly ['quizzes' | 'competitions' | 'explore' | 'themes' | 'media', string, IconName])[] = [
   ['quizzes', '/studio/quizzes', 'list-check'],
   ['competitions', '/studio/competitions', 'trophy'],
+  ['explore', '/studio/explore', 'compass'],
   ['themes', '/studio/themes', 'palette'],
   ['media', '/studio/media', 'photo'],
 ]
@@ -71,7 +73,7 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
     },
     [queryClient],
   )
-  const me = useQuery({ queryKey: studioKeys.me(), queryFn: ({ signal }) => getMe(signal), retry: false, staleTime: 5 * 60_000 })
+  const me = useMe()
   const userId = me.data?.id
   // `auto`: hesap rehberi görmediyse kendiliğinden açılır; otomasyon tarayıcısında (Playwright) açılmaz.
   const [guide, setGuide] = useState<'auto' | 'open' | 'closed'>('auto')
@@ -135,7 +137,7 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
             )}
           </div>
           <nav aria-label={t('nav.label')} className="contents">
-            {NAV_LINKS.map(([key, to, icon]) => (
+            {NAV_LINKS.filter(([key]) => key !== 'explore' || me.data?.capabilities?.explore !== false).map(([key, to, icon]) => (
               <NavLink
                 key={key}
                 to={to}
@@ -166,7 +168,8 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
             <Icon name={small ? 'layout-sidebar-left-expand' : 'layout-sidebar-left-collapse'} className="size-5.5" />
             <span className={label}>{small ? t('nav.expand') : t('nav.collapse')}</span>
           </button>
-          <AccountMenu name={me.data === undefined ? '' : me.data.name !== '' ? me.data.name : me.data.email} owner={me.data?.is_platform_owner === true} className={item} labelClassName={label} onGuide={() => { setGuide('open') }} onLogout={onLogout} />
+          <NotificationBell className={`${item} max-md:hidden`} labelClassName={label} />
+          <AccountMenu name={me.data === undefined ? '' : me.data.name !== '' ? me.data.name : me.data.email} staff={me.data?.is_platform_owner === true || me.data?.duty === 'moderator'} className={item} labelClassName={label} onGuide={() => { setGuide('open') }} onLogout={onLogout} />
         </aside>
         <main id="studio-main" tabIndex={-1} className="min-w-0 flex-1 p-5 focus:outline-none max-md:pb-28 lg:p-8">
           <div className="mx-auto w-full max-w-375">

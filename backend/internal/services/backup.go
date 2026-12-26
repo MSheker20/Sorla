@@ -408,7 +408,7 @@ func (s *Studio) RestoreBackup(ctx context.Context, media *Media, owner uuid.UUI
 		if err := s.restoreContent(r, quiz, m, assets, find); err != nil {
 			return err
 		}
-		res.Quiz, err = loadQuizResult(r, quiz.ID)
+		res.Quiz, err = loadQuizResult(r, quiz.ID, s.clock.Now())
 		return err
 	})
 	if err != nil {

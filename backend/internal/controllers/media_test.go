@@ -497,6 +497,10 @@ func resetMedia(t *testing.T) {
 		"UPDATE competitions SET cover_asset_id = NULL",
 		"UPDATE game_questions SET audio_asset_id = NULL, image_asset_id = NULL",
 		"UPDATE game_options SET audio_asset_id = NULL",
+		"UPDATE question_entries SET image_asset_id = NULL",
+		"UPDATE game_entries SET image_asset_id = NULL",
+		"UPDATE quiz_slides SET image_asset_id = NULL",
+		"UPDATE game_slides SET image_asset_id = NULL",
 		"DELETE FROM theme_assets",
 		"DELETE FROM media_assets",
 	} {

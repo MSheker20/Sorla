@@ -29,6 +29,7 @@ import (
 type tenantEnv struct {
 	*rich
 	r      *gin.Engine
+	files  *mediaproc.Storage
 	routes []controllers.RouteInfo
 	ids    map[string]uuid.UUID // kaynak türü → A'nın kaydı
 	tokA   string
@@ -48,7 +49,7 @@ func newTenantEnv(t *testing.T) *tenantEnv {
 	r := gin.New()
 	r.Use(middleware.RequestID(), middleware.Recovery(), middleware.BodyLimit(middleware.DefaultBodyLimit))
 	routes := controllers.Register(r.Group("/api/v1"), controllers.Deps{Game: rw.game, Access: rw.access, Auth: rw.auth,
-		Studio: rw.studio, Media: media, Limiter: lim, PublicOrigin: "https://sorla.test"})
+		Studio: rw.studio, Media: media, Accounts: services.NewAccounts(repository.New(testDB), nil), Limiter: lim, PublicOrigin: "https://sorla.test"})
 
 	q := models.Question{QuizID: rw.quiz.ID, Type: "multiple_choice", Text: models.LocalizedText{"tr": "A'nın sorusu"},
 		TimeLimitSec: 20, Points: 10, Position: 0}
@@ -62,7 +63,7 @@ func newTenantEnv(t *testing.T) *tenantEnv {
 	rw.create(&comp)
 	sess := rw.startGame(rw.hostLogin())
 
-	e := &tenantEnv{rich: rw, r: r, routes: routes, ids: map[string]uuid.UUID{
+	e := &tenantEnv{rich: rw, r: r, files: st, routes: routes, ids: map[string]uuid.UUID{
 		repository.OwnedCompetition:     comp.ID,
 		repository.OwnedQuiz:            rw.quiz.ID,
 		repository.OwnedCompetitionTeam: rw.qteams[0].ID,
@@ -297,6 +298,8 @@ func TestRestoreOnePerAccount(t *testing.T) {
 	}()
 	_, err := pw.Write([]byte("--x\r\n")) // dönünce ilk istek gövdeyi okuyordur
 	require.NoError(t, err)
+	// Keşfet kopyası aynı kilidi paylaşır.
+	errCode(t, e.do(http.MethodPost, "/explore/quizzes/"+uuid.NewString()+"/copy", e.tokA, obj{"request_id": uuid.NewString()}), http.StatusTooManyRequests, "rate_limited")
 	errCode(t, send(e.tokA, strings.NewReader("")), http.StatusTooManyRequests, "rate_limited")
 	assert.NotEqual(t, http.StatusTooManyRequests, send(e.tokB, strings.NewReader("")).Code, "başka hesap beklemez")
 	require.NoError(t, pw.Close())
