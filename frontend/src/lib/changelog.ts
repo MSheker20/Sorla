@@ -34,6 +34,7 @@ export const RELEASES: readonly Release[] = [
         'Süre başlarken ve biterken PIN ile telefondaki yazılar kaymaz.',
         'Puan tablosundan etap sonucuna geçiş yumuşadı.',
         'Kendi teması olan soruya geçerken perde artık iki kez açılıp kapanmaz.',
+        'Stüdyoda arama yazıp hemen bir karta tıklayınca sayfa artık her seferinde açılır.',
       ],
       en: [
         'New “Explore” page: search the quizzes other accounts share, filter by category, audience and language, look through the questions and try them as a demo.',
@@ -48,6 +49,7 @@ export const RELEASES: readonly Release[] = [
         'The PIN and the text on phones no longer shift when the timer starts or ends.',
         'The change from the scoreboard to the stage results is smoother.',
         'The curtain no longer plays twice when moving to a question with its own theme.',
+        'Typing a search in the studio and clicking a card right away now always opens it.',
       ],
     },
   },
