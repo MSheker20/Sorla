@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-27 — Keşfet'te kaybolan tıklama
+
+**Yapılanlar:** aramayı yazıp hemen karta tıklayınca sayfa bazen açılmıyordu (`explore.spec.ts` arada bir düşüyordu). `useUrlSearch` artık süre dolduğunda yönlendiricinin o anki durumuna bakar; quiz ve yarışma listeleri de aynı kancayı kullanır.
+**Kök neden:** `useNavigation` durumu React geçişiyle, gecikerek yansır. Arada dolan 300 ms'lik arama zamanlayıcısı `setParams` ile başlamış sayfa geçişini iptal ediyordu.
+**Neden `UNSAFE_DataRouterContext`:** React Router anlık durumu başka yoldan vermiyor; `App.tsx`'teki `router`'ı içe aktarmak döngü kurardı.
+
 ## 2026-12-26 — Keşfet şartnamesi
 
 **Yapılanlar:** `docs/EXPLORE.md` (kararlar, veri modeli, API, sızıntı kuralları, 7 adım); şartname §3.2c, §8.3b, S54–S72; ROADMAP Faz 5.6. ACCOUNTS A2, A4 ve "Kapsam dışı", S42 ve S50 "değişti" diye işaretlendi. Kod yok.
