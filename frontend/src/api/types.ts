@@ -917,6 +917,11 @@ export interface ExploreQuiz extends ExploreCard {
   description: LocalizedText
   questions: ExploreQuestion[]
   slides: ExploreSlide[]
+  /** Tam kopyanın bakan hesaba ekleyeceği bayt; hesapta zaten olan dosya sayılmaz. */
+  media_bytes: number
+  /** Eklenecek dosyalar ve kullanıldıkları yer; ikisi de boşsa yalnız ara slayttadır. */
+  added_media: { bytes: number; cover: boolean; question_ids: Uuid[] }[]
+  has_custom_theme: boolean
 }
 
 /** `versus` sorusu listede yer almaz; `correct_value` yalnız değer tahmininde doludur. */
@@ -940,6 +945,12 @@ export interface QuizReport {
 export interface ReportedQuiz {
   quiz_id: Uuid
   title: LocalizedText
+  default_locale: Locale
+  /** Silme onayının beklediği güncel ad; yalnız site sahibine ve quiz silinebiliyorsa gelir. */
+  confirm_title?: string
+  share_suspended_until: Timestamp | null
+  /** Bakan kişinin kendi quizi. */
+  mine: boolean
   account_name: string
   visible: boolean
   locked: boolean
@@ -950,6 +961,8 @@ export interface ReportedQuiz {
 export interface RemovedQuiz {
   quiz_id: Uuid
   title: LocalizedText
+  default_locale: Locale
+  confirm_title: string
   account_name: string
   removed_at: Timestamp
   removed_by_name: string | null
@@ -970,6 +983,8 @@ export interface CopyInput {
   request_id: string
   question_ids?: Uuid[]
   target_quiz_id?: Uuid
+  /** Yalnız seçilen sorulardan yeni quiz açılırken; kaynağın varsayılan dilindeki ad. */
+  title?: string
 }
 
 export interface CopyResult {
@@ -1510,6 +1525,7 @@ export interface PlatformEvent {
     | 'quiz_deleted'
     | 'reports_dismissed'
     | 'share_suspended'
+    | 'default_quota_changed'
   account_name: string
   account_email: string
   /** İşlemi yapan; sunucu komutunda ve eski kayıtlarda null. */
@@ -1550,10 +1566,17 @@ export interface LiveGame {
   host_connected: boolean
 }
 
+/** Site sahibinin ayarları; `media_quota_mb` istisnası olmayan her hesabın depolama sınırıdır. */
+export interface SiteSettings {
+  media_quota_mb: number
+}
+
 export interface SiteStatus {
   version: string
   built_at: string
   disk: { free_bytes: number; total_bytes: number } | null
+  /** Boş yer azaldığı için yeni medya dosyası yazılmıyor. */
+  uploads_blocked: boolean
   last_backup: { finished_at: Timestamp; verified: boolean; offsite: boolean } | null
   last_backup_success_at: Timestamp | null
   backup_stale: boolean

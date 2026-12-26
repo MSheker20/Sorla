@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useNavigation, useSearchParams } from 'react-router'
 
 interface UrlSearch {
   q: string
@@ -12,8 +12,10 @@ export function useUrlSearch(): UrlSearch {
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
   const [input, setInput] = useState(q)
+  // Yazıp hemen bir karta tıklanınca bekleyen arama, açılmakta olan sayfayı iptal etmesin.
+  const leaving = useNavigation().state !== 'idle'
   useEffect(() => {
-    if (input === q) return undefined
+    if (input === q || leaving) return undefined
     const id = setTimeout(() => {
       const next = new URLSearchParams(params)
       if (input.trim() === '') next.delete('q')
@@ -23,6 +25,6 @@ export function useUrlSearch(): UrlSearch {
     return () => {
       clearTimeout(id)
     }
-  }, [input, q, params, setParams])
+  }, [input, q, leaving, params, setParams])
   return { q, input, setInput }
 }

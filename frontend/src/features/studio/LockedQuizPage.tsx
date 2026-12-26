@@ -37,7 +37,7 @@ export default function LockedQuizPage(): JSX.Element {
   return (
     <div className="flex max-w-4xl flex-col gap-5">
       <PageHeader title={title} back={REMOVED} backLabel={t('moderation.back_removed')} stacked sub={q === undefined ? undefined : `${q.account_name} · ${t('quizzes.questions', { count: q.question_count })}`}>
-        {q !== undefined && <ModerationButtons quiz={{ id: q.id, title, account_name: q.account_name }} actions={['unlock', 'delete']} />}
+        {q !== undefined && <ModerationButtons quiz={{ id: q.id, title, account_name: q.account_name, confirm_title: resolveText(q.title, [q.default_locale]) }} actions={['unlock', 'delete']} />}
       </PageHeader>
       {quiz.isPending && (
         <p role="status" className="text-ink-muted">

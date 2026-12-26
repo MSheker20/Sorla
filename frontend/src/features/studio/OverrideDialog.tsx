@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState, type JSX, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -7,7 +7,7 @@ import { Dialog } from '@/components/Dialog'
 
 import { capabilityValue, daysUntil, formatCapability, formatStorage, isNumberCapability, isOverQuota, localDate, parseLimit, PLANS } from './accountLimits'
 import { ErrorAlert } from './ErrorAlert'
-import { setOverride, studioKeys } from './studioApi'
+import { getSiteSettings, setOverride, studioKeys } from './studioApi'
 import { useToast } from './toastContext'
 import { btnPrimary, btnSecondary, errorCls, helpCls, inputCls, labelCls } from './ui'
 
@@ -29,6 +29,7 @@ export function OverrideDialog({ account: a, capability, current, onClose }: { a
   const limit = t(`limits.name.${capability}`)
   const numeric = isNumberCapability(capability)
   const storage = capability === 'media_quota_mb'
+  const settings = useQuery({ queryKey: studioKeys.adminSettings(), queryFn: ({ signal }) => getSiteSettings(signal), retry: false, enabled: storage })
   const initial = capabilityValue(a.capabilities, capability)
   const inGB = storage && initial !== null && initial >= 1024 && initial % 1024 === 0
 
@@ -158,7 +159,9 @@ export function OverrideDialog({ account: a, capability, current, onClose }: { a
             {invalid === 'value' && numeric && t(`admin.override.bad_${capability}`)}
           </p>
           <p id={`${uid}-value-help`} className={helpCls}>
-            {t('admin.override.plan_value', { value: formatCapability(i18n, capability, capabilityValue(PLANS[a.plan], capability)) })}
+            {capability !== 'media_quota_mb'
+              ? t('admin.override.plan_value', { value: formatCapability(i18n, capability, capabilityValue(PLANS[a.plan], capability)) })
+              : settings.data !== undefined && t('admin.override.site_value', { value: formatStorage(i18n.language, settings.data.media_quota_mb) })}
           </p>
           <div aria-live="polite" className="empty:-mt-2">
             {storage && parsed !== null && isOverQuota(a.media_bytes, parsed) && (

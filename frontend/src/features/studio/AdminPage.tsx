@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
-import { useState, type JSX } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useId, useState, type JSX, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
@@ -8,7 +8,8 @@ import { Icon } from '@/components/Icon'
 import { RELEASES } from '@/lib/changelog'
 
 import { AccountActionDialog } from './AccountActionDialog'
-import { storageUse } from './accountLimits'
+import { formatStorage, parseLimit, storageUse } from './accountLimits'
+import { ErrorAlert } from './ErrorAlert'
 import { studioText } from './errorText'
 import { eventDetail } from './eventDetail'
 import { formatDateTime, formatRelative } from './formatDate'
@@ -17,8 +18,9 @@ import { formatBytes } from './mediaLogic'
 import { Removed, Reports } from './Moderation'
 import { PageTitle } from './PageTitle'
 import { SectionTabs } from './SectionTabs'
-import { getSiteStatus, listAccounts, listLiveGames, listPlatformEvents, studioKeys } from './studioApi'
-import { btnPrimary, btnSecondary, headingCls, helpCls, panelCls } from './ui'
+import { getSiteSettings, getSiteStatus, listAccounts, listLiveGames, listPlatformEvents, studioKeys, updateSiteSettings } from './studioApi'
+import { useToast } from './toastContext'
+import { btnPrimary, btnSecondary, errorCls, headingCls, helpCls, inputCls, labelCls, panelCls } from './ui'
 import { useMe } from './useMe'
 
 /** Canlı oyun listesi bu aralıkla tazelenir. */
@@ -234,6 +236,11 @@ function Status(): JSX.Element {
         </p>
       )}
       {status.isError && <LoadFailed error={status.error} retry={() => void status.refetch()} />}
+      {s?.uploads_blocked === true && (
+        <p role="alert" className="rounded-1 border-(length:--bw-1) border-warn p-3 font-semibold text-warn">
+          {t('admin.site.uploads_blocked')}
+        </p>
+      )}
       {s?.backup_stale === true && (
         <p role="alert" className="font-semibold text-warn">
           {s.last_backup_success_at === null
@@ -249,7 +256,88 @@ function Status(): JSX.Element {
           </div>
         ))}
       </dl>
+      <DefaultQuota />
     </section>
+  )
+}
+
+/** Site varsayılanı: kendine özel değeri olmayan her hesabın depolama sınırı. */
+function DefaultQuota(): JSX.Element {
+  const { t, i18n } = useTranslation('studio')
+  const qc = useQueryClient()
+  const notify = useToast()
+  const uid = useId()
+  const settings = useQuery({ queryKey: studioKeys.adminSettings(), queryFn: ({ signal }) => getSiteSettings(signal), retry: false })
+  const [draft, setDraft] = useState<string | null>(null)
+  const [invalid, setInvalid] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const [pending, setPending] = useState(false)
+  if (settings.data === undefined) return settings.isError ? <LoadFailed error={settings.error} retry={() => void settings.refetch()} /> : <></>
+  const current = settings.data.media_quota_mb
+  const text = draft ?? String(current)
+
+  const onSubmit = async (e: SyntheticEvent<HTMLFormElement>): Promise<void> => {
+    e.preventDefault()
+    if (pending) return
+    const mb = parseLimit('media_quota_mb', text, 'MB')
+    setInvalid(mb === null)
+    if (mb === null) {
+      e.currentTarget.querySelector('input')?.focus()
+      return
+    }
+    setPending(true)
+    setError(null)
+    try {
+      await updateSiteSettings({ media_quota_mb: mb })
+      // Kendi sınırı da değişmiş olabilir.
+      await Promise.all([qc.invalidateQueries({ queryKey: studioKeys.admin() }), qc.invalidateQueries({ queryKey: studioKeys.me() })])
+      setDraft(null)
+      notify(t('admin.site.quota_saved', { value: formatStorage(i18n.language, mb) }))
+    } catch (err) {
+      setError(err)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-2 border-t border-line pt-3"
+      noValidate
+      onSubmit={(e) => {
+        void onSubmit(e)
+      }}
+    >
+      <label htmlFor={uid} className={labelCls}>
+        {t('admin.site.quota')}
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <input
+          id={uid}
+          inputMode="numeric"
+          autoComplete="off"
+          value={text}
+          aria-invalid={invalid}
+          aria-describedby={`${uid}-msg ${uid}-help`}
+          className={`${inputCls} max-w-40`}
+          onChange={(e) => {
+            setDraft(e.target.value)
+          }}
+        />
+        <button type="submit" className={btnSecondary} disabled={pending || text.trim() === String(current)}>
+          {t('admin.site.quota_save')}
+        </button>
+      </div>
+      {invalid && (
+        <p id={`${uid}-msg`} role="alert" className={errorCls}>
+          {t('admin.override.bad_media_quota_mb')}
+        </p>
+      )}
+      <p id={`${uid}-help`} className={helpCls}>
+        {t('admin.site.quota_help')}
+      </p>
+      <ErrorAlert error={error} />
+    </form>
   )
 }
 

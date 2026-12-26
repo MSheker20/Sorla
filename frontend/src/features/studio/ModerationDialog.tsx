@@ -1,17 +1,13 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { apiRequest, isApiError } from '@/api/client'
-import type { ExploreQuiz } from '@/api/types'
-
 import { ActionDialog } from './ActionDialog'
 import { reasonInput, type ReasonDraft } from './explore'
-import { deleteQuizCompletely, dismissReports, getLockedQuiz, removeQuiz, suspendSharing, unlockQuiz } from './exploreApi'
+import { deleteQuizCompletely, dismissReports, removeQuiz, suspendSharing, unlockQuiz } from './exploreApi'
 import { formatDateTime } from './formatDate'
 import { ReasonFields } from './ReasonFields'
 import { studioKeys } from './studioApi'
-import { resolveText } from './studioLogic'
 import { useToast } from './toastContext'
 import { choiceCls, helpCls, inputCls, labelCls, radioCls } from './ui'
 
@@ -21,26 +17,12 @@ export interface ModeratedQuiz {
   id: string
   title: string
   account_name: string
+  /** Silmede yazılacak ad: varsayılan dildeki güncel başlık. Yoksa silme sunulmaz. */
+  confirm_title?: string | undefined
 }
 
 /** Kısıtlama sebebi istisna sebebidir; sınırı da odur. */
 const MAX_SUSPEND_REASON = 200
-
-/**
- * Silme onayı quizin varsayılan dildeki şimdiki başlığını ister; listelerdeki başlık eski olabilir.
- * Quiz görünürse Keşfet'ten, kilitliyse Yönetim'den okunur; ikisi de değilse null.
- */
-async function currentTitle(id: string): Promise<string | null> {
-  for (const read of [() => apiRequest<ExploreQuiz>(`/explore/quizzes/${encodeURIComponent(id)}`, { auth: 'admin' }), () => getLockedQuiz(id)]) {
-    try {
-      const q = await read()
-      return resolveText(q.title, [q.default_locale])
-    } catch (err) {
-      if (!isApiError(err) || (err.status !== 404 && err.status !== 403)) throw err
-    }
-  }
-  return null
-}
 
 /** Yönetim işlemlerinin penceresi. Hiçbiri şifre istemez (X36). */
 export function ModerationDialog({ action, quiz, onClose, onDone }: { action: ModerationAction; quiz: ModeratedQuiz; onClose: () => void; onDone: () => void }): JSX.Element {
@@ -53,8 +35,7 @@ export function ModerationDialog({ action, quiz, onClose, onDone }: { action: Mo
   const [why, setWhy] = useState('')
   const [typed, setTyped] = useState('')
   const [now] = useState(() => Date.now())
-  const title = useQuery({ queryKey: [...studioKeys.explore(), 'title', quiz.id], queryFn: () => currentTitle(quiz.id), retry: false, staleTime: 0, enabled: action === 'delete' })
-  const expected = title.data ?? quiz.title
+  const expected = quiz.confirm_title ?? quiz.title
   const input = reasonInput(draft)
   const needsReason = action === 'remove' || action === 'delete'
 
@@ -73,7 +54,7 @@ export function ModerationDialog({ action, quiz, onClose, onDone }: { action: Mo
       title={t(action === 'delete' ? 'moderation.delete.title' : `moderation.${action}.button`)}
       submitLabel={t(`moderation.${action}.button`)}
       danger={action !== 'dismiss' && action !== 'unlock'}
-      disabled={(needsReason && input === null) || (action === 'delete' && (title.isPending || typed.trim() !== expected))}
+      disabled={(needsReason && input === null) || (action === 'delete' && typed.trim() !== expected)}
       onClose={onClose}
       onSubmit={run}
     >
@@ -89,7 +70,7 @@ export function ModerationDialog({ action, quiz, onClose, onDone }: { action: Mo
       {action === 'delete' && (
         <div className="flex flex-col gap-2">
           <label htmlFor={`${uid}-title`} className={`${labelCls} wrap-anywhere`}>
-            {title.isPending ? t('status.loading') : t('moderation.delete.label', { title: expected })}
+            {t('moderation.delete.label', { title: expected })}
           </label>
           <input
             id={`${uid}-title`}

@@ -107,7 +107,7 @@ test('axe: stüdyo sayfaları ve "Oyna" diyaloğu', async ({ browser, request })
     for (const path of [
       '/studio', '/studio/quizzes', '/studio/quizzes/new', quiz, `${quiz}/games`, `${quiz}/settings`,
       '/studio/competitions', '/studio/competitions/new', competition, `${competition}/teams/cards`, `${competition}/games`,
-      '/studio/media', '/studio/themes', '/studio/account', '/studio/admin',
+      '/studio/media', '/studio/themes', '/studio/account', '/studio/admin', '/studio/admin?bolum=bildirilenler', '/studio/admin?bolum=kaldirilanlar', '/studio/explore',
     ]) {
       await page.goto(path)
       await page.waitForLoadState('networkidle')

@@ -31,7 +31,7 @@ const game = (over: Partial<LiveGame>): LiveGame => ({
   tiebreak: false, team_count: 5, last_activity_at: '2026-12-25T10:30:00Z', host_connected: true, ...over,
 })
 const STATUS: SiteStatus = {
-  version: 'abcdef1234567', built_at: '2026-12-25T09:00:00Z', disk: { free_bytes: 12 * 1024 ** 3, total_bytes: 40 * 1024 ** 3 },
+  version: 'abcdef1234567', built_at: '2026-12-25T09:00:00Z', disk: { free_bytes: 12 * 1024 ** 3, total_bytes: 40 * 1024 ** 3 }, uploads_blocked: false,
   last_backup: { finished_at: '2026-12-25T00:16:00Z', verified: true, offsite: false }, last_backup_success_at: '2026-12-24T00:16:00Z', backup_stale: false,
 }
 
@@ -42,6 +42,7 @@ function setup(accounts: AdminAccount[], more: Record<string, Handler> = {}): Re
     'GET /admin/events': () => EVENTS,
     'GET /admin/games': () => [],
     'GET /admin/status': () => STATUS,
+    'GET /admin/settings': () => ({ media_quota_mb: 500 }),
     ...more,
   })
 }
@@ -81,20 +82,23 @@ describe('Yönetim sayfası', () => {
         { ...base, id: 9, action: 'plan_changed', detail: { from: 'limited', to: 'trusted' } },
         { ...base, id: 8, action: 'override_removed', detail: { capability: 'media_quota_mb', from: { value: 2048, expires_at: null }, to: null } },
         { ...base, id: 7, action: 'share_suspended', detail: { capability: 'share', from: null, to: until, quiz_id: 'q' } },
-        { ...base, id: 6, action: 'quiz_removed', detail: { quiz_id: 'q', reason: 'spam' } },
+        { ...base, id: 6, action: 'quiz_removed', detail: { quiz_id: 'q', quiz_title: { tr: 'Şarkılar' }, reason: 'spam' } },
         { ...base, id: 5, action: 'yeni_islem', detail: { bir: 1 } },
         { ...base, id: 4, action: 'account_created', actor_name: null, detail: null },
+        { ...base, id: 3, action: 'default_quota_changed', detail: { from: 500, to: 1024 } },
       ],
     })
     renderStudio('/studio/admin?bolum=site')
     const rows = within(await screen.findByRole('list', { name: 'Son işlemler' })).getAllByRole('listitem')
     expect(rows[0]).toHaveTextContent('Kısıtlı → Güvenilir')
     expect(rows[0]).toHaveTextContent('Yapan: Yönetici · Panel')
-    expect(rows[1]).toHaveTextContent('Depolama: 2 GB → paketteki değer')
+    expect(rows[1]).toHaveTextContent('Depolama: 2 GB → site varsayılanı')
     expect(rows[2]).toHaveTextContent(/Paylaşma: paketteki değer → Kapalı \(2 Oca 2027.* tarihine kadar\) · Sebep: Reklam/)
-    expect(rows[3]).toHaveTextContent('Sebep: Reklam/spam')
+    expect(rows[3]).toHaveTextContent('Şarkılar · Sebep: Reklam/spam')
     expect(rows[4]).toHaveTextContent('yeni_islem')
     expect(rows[5]).not.toHaveTextContent('Yapan')
+    expect(rows[6]).toHaveTextContent('Depolama varsayılanı değiştirildi')
+    expect(rows[6]).toHaveTextContent('500 MB → 1 GB')
   })
 
   it('hesap açar ve bağlantıyı bir kez gösterir', async () => {
@@ -179,7 +183,7 @@ describe('Yönetim sayfası', () => {
     expect(quiet).toHaveTextContent('DernekEtap başlamadıSunucu bağlı değil')
   })
 
-  it('Durum sürümü, diski ve yedeğin sonucunu gösterir; uyarı yalnız yedek eskiyince ya da hiç yokken çıkar', async () => {
+  it('Durum sürümü, diski ve yedeğin sonucunu gösterir; uyarı disk dolmak üzereyken ve yedek eskiyince ya da hiç yokken çıkar', async () => {
     let status = STATUS
     setup([account({})], { 'GET /admin/status': () => status })
     const { qc } = renderStudio('/studio/admin?bolum=site')
@@ -190,15 +194,55 @@ describe('Yönetim sayfası', () => {
     expect(within(region).getByText('Dışarı kopyalandı').nextSibling).toHaveTextContent('Hayır')
     expect(within(region).queryByRole('alert')).not.toBeInTheDocument()
 
+    status = { ...STATUS, uploads_blocked: true }
+    await qc.invalidateQueries({ queryKey: ['studio', 'admin'] })
+    expect(await within(region).findByRole('alert')).toHaveTextContent('Disk dolmak üzere; yeni yüklemeler durdu, oyunlar çalışıyor.')
     status = { ...STATUS, backup_stale: true }
     await qc.invalidateQueries({ queryKey: ['studio', 'admin'] })
-    expect(await within(region).findByRole('alert')).toHaveTextContent('26 saatten eski')
+    expect(await within(region).findByText(/26 saatten eski/)).toHaveRole('alert')
     status = { ...STATUS, disk: null, last_backup: null, last_backup_success_at: null, backup_stale: true }
     await qc.invalidateQueries({ queryKey: ['studio', 'admin'] })
     await waitFor(() => {
       expect(within(region).getByRole('alert')).toHaveTextContent('Başarılı bir gece yedeği kaydı yok.')
     })
     expect(within(region).queryByText('Doğrulandı')).not.toBeInTheDocument()
+  })
+})
+
+describe('Yönetim: site varsayılanı', () => {
+  it('depolama varsayılanını değiştirir; geçersiz değer ve hata girileni silmez', async () => {
+    let mb = 500
+    let fail = true
+    const calls = setup([account({})], {
+      'GET /admin/settings': () => ({ media_quota_mb: mb }),
+      'PUT /admin/settings': ({ body }) => {
+        if (fail) throw new ApiError('internal', 500)
+        mb = (body as { media_quota_mb: number }).media_quota_mb
+        return {}
+      },
+    })
+    const user = userEvent.setup()
+    renderStudio('/studio/admin?bolum=site')
+    const input = await screen.findByLabelText(/site varsayılanı/)
+    const save = screen.getByRole('button', { name: 'Varsayılanı kaydet' })
+    expect(input).toHaveValue('500')
+    expect(input).toHaveAccessibleDescription(/Düşürmek dosya silmez/)
+    expect(save).toBeDisabled()
+    await user.clear(input)
+    await user.click(save)
+    expect(input).toHaveFocus()
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+    await user.type(input, '300')
+    await user.click(save)
+    expect(await screen.findByText(/./, { selector: '[aria-live="assertive"] p' })).toBeInTheDocument()
+    expect(input).toHaveValue('300')
+    fail = false
+    await user.click(save)
+    expect(await screen.findByText('Site varsayılanı 300 MB oldu.')).toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'PUT').at(-1)?.body).toEqual({ media_quota_mb: 300 })
+    expect(input).toHaveValue('300')
+    expect(save).toBeDisabled()
   })
 })
 
@@ -260,13 +304,13 @@ describe('Yönetim: hesap ayrıntısı', () => {
     })
     const user = userEvent.setup()
     renderStudio(at)
-    const row = (await screen.findByRole('heading', { name: 'Depolama' })).closest('li') as HTMLElement
-    expect(row).toHaveTextContent('100 MB (süreli istisna)')
+    const row = (await screen.findByRole('heading', { name: 'Kullanım' })).closest('li') as HTMLElement
+    expect(row).toHaveTextContent('300 MB / 100 MB (süreli istisna)')
     expect(row).toHaveTextContent('2 GB · Süresiz · Sebep: Proje')
     expect(row).toHaveTextContent('Hesap 300 MB kullanıyor')
     await user.click(within(row).getByRole('button', { name: 'Depolama: süreli istisnayı kaldır' }))
     await waitFor(() => {
-      expect(row).toHaveTextContent('2 GB (süresiz istisna)')
+      expect(row).toHaveTextContent('300 MB / 2 GB (süresiz istisna)')
     })
     expect(calls.find((c) => c.method === 'DELETE')?.query).toEqual({ kind: 'temporary' })
     await waitFor(() => {
@@ -290,6 +334,7 @@ describe('Yönetim: hesap ayrıntısı', () => {
     const save = within(dialog).getByRole('button', { name: 'İstisnayı kaydet' })
     expect(value).toHaveFocus()
     expect(value).toHaveValue('500')
+    expect(await within(dialog).findByText('Site varsayılanı: 500 MB')).toBeInTheDocument()
     await user.clear(value)
     await user.click(save)
     expect(value).toHaveFocus()
@@ -307,6 +352,17 @@ describe('Yönetim: hesap ayrıntısı', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
     expect(calls.filter((c) => c.method === 'PUT').at(-1)?.body).toEqual({ value: 1536, expires_in_days: 30, reason: 'Proje' })
+  })
+
+  it('depolama paketten ayrıdır: kartlarda yazmaz, kaynağı site varsayılanıdır', async () => {
+    setup([account({ media_bytes: 300 * 1024 ** 2 })])
+    renderStudio(at)
+    const plans = await screen.findByRole('radiogroup', { name: 'Paket' })
+    expect(plans).not.toHaveTextContent(/MB|GB/)
+    await userEvent.click(within(plans).getByRole('radio', { name: /Kısıtlı/ }))
+    expect(screen.queryByText(/yeni yükleme durur/)).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Depolama' })).toHaveTextContent('300 MB / 500 MB (site varsayılanı)')
+    expect(screen.getByRole('region', { name: 'Sınırlar ve istisnalar' })).not.toHaveTextContent('Depolama')
   })
 
   it('sınırsız açık oyun null gider; kapatma 0 gider', async () => {

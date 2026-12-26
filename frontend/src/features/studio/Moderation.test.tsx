@@ -22,11 +22,11 @@ afterEach(() => {
 })
 
 const report = (over: Partial<QuizReport> = {}): QuizReport => ({ reason: 'copyright', note: 'Sayfa 3', created_at: '2026-12-20T10:00:00Z', outcome: null, ...over })
-const reported = (over: Partial<ReportedQuiz> = {}): ReportedQuiz => ({ quiz_id: 'q1', title: { tr: 'Eski başlık' }, account_name: 'Bilgi Kulübü', visible: true, locked: false, report_count: 1, reports: [report()], ...over })
-const REMOVED: RemovedQuiz = { quiz_id: 'q2', title: { tr: 'Şarkılar' }, account_name: 'Kulüp', removed_at: '2026-12-21T10:00:00Z', removed_by_name: 'Yönetici', reason: 'spam', note: 'Tekrar etmesin' }
+const reported = (over: Partial<ReportedQuiz> = {}): ReportedQuiz => ({ quiz_id: 'q1', title: { tr: 'Eski başlık' }, default_locale: 'tr', share_suspended_until: null, mine: false, account_name: 'Bilgi Kulübü', visible: true, locked: false, report_count: 1, reports: [report()], ...over })
+const REMOVED: RemovedQuiz = { quiz_id: 'q2', title: { tr: 'Şarkılar' }, default_locale: 'en', confirm_title: 'Songs', account_name: 'Kulüp', removed_at: '2026-12-21T10:00:00Z', removed_by_name: 'Yönetici', reason: 'spam', note: 'Tekrar etmesin' }
 const LOCKED: LockedQuiz = {
   id: 'q2', title: { en: 'Songs', tr: 'Şarkılar' }, account_name: 'Kulüp', category: 'music', audience: 'adult', content_locales: ['en', 'tr'], default_locale: 'en', question_count: 1, copy_count: 0,
-  cover_url: null, first_question: null, theme_id: null, shared_at: '2026-12-01T10:00:00Z', mine: false, description: {}, slides: [],
+  cover_url: null, first_question: null, theme_id: null, shared_at: '2026-12-01T10:00:00Z', mine: false, description: {}, slides: [], media_bytes: 0, added_media: [], has_custom_theme: false,
   questions: [{ id: 's1', position: 0, type: 'multiple_choice', text: { tr: 'Hangisi?' }, passage: {}, time_limit_sec: 20, points: 10, image_url: null, theme_id: null, audio_url: null, video: null, options: [{ id: 'a', position: 0, text: { tr: 'Bir' }, audio_url: null }] }],
   answers: [{ question_id: 's1', correct_option_ids: ['a'], correct_value: null, explanation: {} }],
 }
@@ -47,6 +47,19 @@ describe('Moderatör', () => {
     expect(calls.some((c) => c.path.startsWith('/admin'))).toBe(false)
     await userEvent.click(screen.getByRole('button', { name: 'Hesap' }))
     expect(screen.getByRole('link', { name: 'Yönetim' })).toBeInTheDocument()
+  })
+
+  it('kendi quizinin bildirimini kapatamaz; kısıtlı hesabın bitiş tarihini görür', async () => {
+    api(MOD, {
+      'GET /moderation/reports': () => ({ items: [reported({ mine: true }), reported({ quiz_id: 'q3', visible: false, share_suspended_until: '2027-01-02T10:00:00Z' })], next_cursor: null }),
+    })
+    renderStudio('/studio/admin')
+    const rows = [...(await screen.findByRole('list', { name: 'Bildirilen quizler' })).children] as HTMLElement[]
+    const [own, other] = rows as [HTMLElement, HTMLElement]
+    expect(own).toHaveTextContent('Bu sizin quiziniz')
+    expect(within(own).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keşfet’ten kaldır'])
+    expect(other).toHaveTextContent(/paylaşması 2 Oca 2027.* tarihine kadar kapalı/)
+    expect(within(other).getByRole('button', { name: 'Bildirimi kapat' })).toBeInTheDocument()
   })
 
   it('bildirimi kapatır; satır gidince odak başlığa geçer', async () => {
@@ -98,12 +111,15 @@ describe('Site sahibi', () => {
   it('bildireni görür; kapatılanlarda sonuç yazar, işlem düğmesi yoktur', async () => {
     api(OWNER, {
       'GET /admin/accounts': () => [],
-      'GET /moderation/reports': ({ query }) => ({ items: [query?.status === 'closed' ? reported({ reports: [report({ outcome: 'removed' })], locked: true, visible: false }) : reported({ reports: [report({ reporter_name: 'Deniz Okulu' })], report_count: 60 })], next_cursor: null }),
+      'GET /moderation/reports': ({ query }) => ({ items: [query?.status === 'closed' ? reported({ reports: [report({ outcome: 'removed' })], locked: true, visible: false }) : reported({ reports: [report({ reporter_name: 'Deniz Okulu' })], report_count: 60, mine: true })], next_cursor: null }),
     })
     const user = userEvent.setup()
     renderStudio('/studio/admin')
     await user.click(await screen.findByRole('tab', { name: 'Bildirilenler' }))
     expect(await screen.findByText(/Deniz Okulu/)).toBeInTheDocument()
+    // Site sahibi kendi quizinin bildirimini kapatabilir; silinemeyen quizde (güncel ad yok) silme sunulmaz.
+    expect(screen.getByRole('button', { name: 'Bildirimi kapat' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tamamen sil' })).toBeNull()
     expect(screen.getByText('Son 1 bildirim gösteriliyor; toplam 60.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Kapatılan' }))
     expect(await screen.findByText(/quiz kaldırıldı/)).toBeInTheDocument()
@@ -114,7 +130,6 @@ describe('Site sahibi', () => {
     const calls = api(OWNER, {
       'GET /admin/accounts': () => [],
       'GET /admin/explore/removed': () => ({ items: [REMOVED], next_cursor: null }),
-      'GET /admin/quizzes/q2': () => LOCKED,
       'DELETE /admin/quizzes/q2': () => ({}),
     })
     const user = userEvent.setup()

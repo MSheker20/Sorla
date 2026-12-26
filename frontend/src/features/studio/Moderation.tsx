@@ -55,6 +55,16 @@ export function ModerationButtons({ quiz, actions, focusId }: { quiz: ModeratedQ
   )
 }
 
+/** Sunucunun geri çevireceği işlem sunulmaz: moderatör kendi quizinin bildirimini kapatamaz, görevlinin paylaşması kapatılamaz. */
+function reportActions(r: ReportedQuiz, owner: boolean): ModerationAction[] {
+  const out: ModerationAction[] = []
+  if (owner || !r.mine) out.push('dismiss')
+  if (!r.mine) out.push('suspend')
+  if (!r.locked) out.push('remove')
+  if (owner && r.confirm_title !== undefined) out.push('delete')
+  return out
+}
+
 /** Bildirilen quizler. Bildirenin adını sunucu yalnız site sahibine yollar (X25). */
 export function Reports({ owner }: { owner: boolean }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
@@ -90,7 +100,7 @@ export function Reports({ owner }: { owner: boolean }): JSX.Element {
       </div>
       <Pages query={query} empty={t('moderation.no_reports')} labelledBy="mod-reports">
         {(r: ReportedQuiz) => {
-          const title = resolveText(r.title, [i18n.language, 'tr', 'en']) || t('quizzes.untitled')
+          const title = resolveText(r.title, [i18n.language, r.default_locale]) || t('quizzes.untitled')
           const review = r.visible ? `/studio/explore/${r.quiz_id}` : r.locked && owner ? `/studio/admin/quizzes/${r.quiz_id}` : null
           return (
             <li key={r.quiz_id} className={`${panelCls} flex flex-col gap-3`}>
@@ -118,7 +128,12 @@ export function Reports({ owner }: { owner: boolean }): JSX.Element {
               {r.report_count > r.reports.length && <p className={helpCls}>{t('moderation.more_reports', { shown: r.reports.length, total: r.report_count })}</p>}
               {status === 'open' && (
                 <>
-                  {!r.visible && <p className="text-sm font-semibold text-warn">{t(r.locked ? 'moderation.locked' : 'moderation.hidden')}</p>}
+                  {r.share_suspended_until !== null ? (
+                    <p className="text-sm font-semibold text-warn">{t('moderation.suspended', { date: formatDateTime(i18n.language, r.share_suspended_until) })}</p>
+                  ) : (
+                    !r.visible && <p className="text-sm font-semibold text-warn">{t(r.locked ? 'moderation.locked' : 'moderation.hidden')}</p>
+                  )}
+                  {r.mine && !owner && <p className={helpCls}>{t('moderation.own')}</p>}
                   <div className="flex flex-wrap gap-2">
                     {review !== null && (
                       <Link to={review} className={btnSecondary} aria-label={t('moderation.review_named', { title })}>
@@ -127,9 +142,9 @@ export function Reports({ owner }: { owner: boolean }): JSX.Element {
                       </Link>
                     )}
                     <ModerationButtons
-                      quiz={{ id: r.quiz_id, title, account_name: r.account_name }}
+                      quiz={{ id: r.quiz_id, title, account_name: r.account_name, confirm_title: r.confirm_title }}
                       focusId="mod-reports"
-                      actions={['dismiss', 'suspend', ...(r.locked ? [] : ['remove' as const]), ...(owner ? ['delete' as const] : [])]}
+                      actions={reportActions(r, owner)}
                     />
                   </div>
                 </>
@@ -159,7 +174,7 @@ export function Removed(): JSX.Element {
       </h2>
       <Pages query={query} empty={t('moderation.no_removed')} labelledBy="mod-removed">
         {(r: RemovedQuiz) => {
-          const title = resolveText(r.title, [i18n.language, 'tr', 'en']) || t('quizzes.untitled')
+          const title = resolveText(r.title, [i18n.language, r.default_locale]) || t('quizzes.untitled')
           return (
             <li key={r.quiz_id} className={`${panelCls} flex flex-col gap-3`}>
               <div>
@@ -176,7 +191,7 @@ export function Removed(): JSX.Element {
                   <Icon name="eye" />
                   {t('moderation.review')}
                 </Link>
-                <ModerationButtons quiz={{ id: r.quiz_id, title, account_name: r.account_name }} focusId="mod-removed" actions={['unlock', 'delete']} />
+                <ModerationButtons quiz={{ id: r.quiz_id, title, account_name: r.account_name, confirm_title: r.confirm_title }} focusId="mod-removed" actions={['unlock', 'delete']} />
               </div>
             </li>
           )

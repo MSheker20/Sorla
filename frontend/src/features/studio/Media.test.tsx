@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/api/client'
+import errors from '@/locales/tr/errors.json'
 import * as client from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
 import type { MediaAsset } from '@/api/types'
@@ -95,7 +96,7 @@ describe('Medya kütüphanesi', () => {
     [413, 'file_too_large', 'Dosya çok büyük.'],
     [400, 'image_too_large_dimensions', 'Görsel boyutları izin verilen sınırı aşıyor ya da çok küçük.'],
     [400, 'corrupt_file', 'Dosya bozuk ya da okunamıyor.'],
-    [507, 'storage_full', 'Sunucuda yer azaldığı için şu anda yeni dosya eklenemiyor. Lütfen daha sonra yeniden deneyin.'],
+    [507, 'storage_full', errors.storage_full],
     [409, 'storage_quota', 'Hesabınızın depolama alanı doldu. Medya kütüphanesinden kullanmadığınız dosyaları silip yeniden deneyin.'],
   ])('sunucu %i %s hatasını çevirir', async (status, code, text) => {
     mockApi({ 'GET /me': () => ME, 'GET /media': () => ({ items, next_cursor: null }) })

@@ -50,7 +50,7 @@
         "Yüklediğiniz dosyalar “Medya” sayfasında durur; başka sorularda yeniden seçebilirsiniz."
       ],
       "notes": [
-        "Görsel PNG, JPEG ya da WebP olmalı ve 5 MB’ı geçmemelidir. Ses MP3, OGG, WAV ya da M4A olabilir, sınırı 10 MB’tır. Hesabın toplam alanı 500 MB’tır.",
+        "Görsel PNG, JPEG ya da WebP olmalı ve 5 MB’ı geçmemelidir. Ses MP3, OGG, WAV ya da M4A olabilir, sınırı 10 MB’tır. Hesabın toplam alanı sınırlıdır; ne kadar yeriniz kaldığını “Hesap” sayfasında görürsünüz.",
         "Bir soruda görsel ve video birlikte kullanılamaz."
       ]
     },
