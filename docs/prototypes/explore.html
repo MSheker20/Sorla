@@ -24,7 +24,7 @@ html{font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;scroll
 body{margin:0;background:var(--c-paper);color:var(--c-ink);font:500 16px/1.35 Archivo,system-ui,sans-serif}
 h1,h2,h3,p,ul,dl,dd,fieldset{margin:0;padding:0;border:0}ul{list-style:none}
 h1,h2,h3{text-wrap:balance}p{text-wrap:pretty;overflow-wrap:anywhere}
-button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}a{color:inherit;text-decoration:none}
 :focus-visible{outline:2px solid var(--c-focus);outline-offset:3px;box-shadow:0 0 0 7px var(--c-paper)}
 h1:focus-visible,main:focus-visible{outline:none;box-shadow:none}
 .i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -55,6 +55,12 @@ main{flex:1;padding:32px}main>div{max-width:1500px;margin:0 auto}.w4{max-width:8
 .acc{position:fixed;left:12px;bottom:68px;z-index:100;width:320px;display:flex;flex-direction:column;border:1px solid var(--c-edge);border-radius:var(--r-2);background:var(--c-paper);padding:4px;box-shadow:var(--shadow)}
 .acc>a,.acc>button{display:flex;min-height:44px;align-items:center;gap:12px;border-radius:var(--r-1);padding:0 12px;font-size:14px;font-weight:600;text-align:left}.acc>a:hover,.acc>button:hover{background:var(--c-hover)}
 .seg{display:flex;gap:4px;border-radius:99px;background:var(--c-paper-2);padding:4px}.seg button{flex:1;min-height:40px;border-radius:99px;padding:0 12px;font-size:14px;font-weight:600;white-space:nowrap}.seg button:hover{background:var(--c-hover)}.seg button[aria-pressed=true]{background:var(--c-paper);box-shadow:0 0 0 1px var(--c-field-edge)}
+
+/* Bildirim zili */
+.bi{position:relative;display:grid}.cnt{position:absolute;left:12px;top:-8px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;display:grid;place-items:center;background:var(--c-accent);color:var(--c-on-accent);font-size:11px;line-height:1;box-shadow:0 0 0 2px var(--c-paper)}
+.nav .bi,.nav .bi .cnt{background-clip:border-box}.btn.mob,.mob .lb{display:none}
+.ntf{width:380px;bottom:118px;max-height:min(560px,calc(100dvh - var(--strip) - 140px))}.nl{overflow-y:auto;overscroll-behavior:contain}
+.nl button{display:flex;gap:10px;width:100%;min-height:44px;padding:10px 12px;border-radius:var(--r-1);text-align:left}.nl button:hover{background:var(--c-hover)}.nl button:focus-visible{outline-offset:-2px;box-shadow:none}.nl i{width:9px;height:9px;margin-top:6px;flex:none;border-radius:9px}.nl i.un{background:var(--c-accent)}
 
 /* Ortak parçalar (features/studio/ui.ts) */
 h1{font-size:32px;font-weight:800;line-height:1.15}h1.h{font-size:24px}h2{font-size:16px;font-weight:700}h2.l{font-size:20px}
@@ -102,7 +108,7 @@ dialog{width:calc(100% - 32px);max-width:512px;max-height:calc(100dvh - 32px);ov
 @media(max-width:767px){
 .strip>b{display:none}.strip label{flex:1}.strip label>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.strip select{width:100%}
 .side{position:fixed;inset:auto 0 0;top:auto;width:auto;height:64px;flex-direction:row;gap:2px;padding:4px;border-right:0;border-top:1px solid var(--c-edge)}
-.brand,.side .sp,.nav.pc{display:none}.nav{flex:1;flex-direction:column;justify-content:center;gap:2px;padding:0;border-radius:var(--r-1);font-size:11px;min-height:0}
+.brand,.side .sp,.nav.pc{display:none}.btn.mob{display:inline-flex}.ntf.acc{top:calc(var(--strip) + 72px);bottom:auto;left:8px;width:auto;max-height:calc(100dvh - var(--strip) - 152px)}.nav{flex:1;flex-direction:column;justify-content:center;gap:2px;padding:0;border-radius:var(--r-1);font-size:11px;min-height:0}
 .mark{display:block}main{padding:20px 20px 112px}.acc{left:auto;right:8px;bottom:72px;max-width:calc(100vw - 16px)}
 h1{font-size:24px}.search{flex-basis:100%;max-width:none}.filters{display:grid;grid-template-columns:1fr 1fr}.filters .inp{width:100%}
 .head{grid-template-columns:1fr;gap:16px}.panel{padding:18px}.q ol,.two{grid-template-columns:1fr}
@@ -126,6 +132,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`)
 const P={
 'arrow-left':'M5 12l14 0 M5 12l6 6 M5 12l6 -6',check:'M5 12l5 5l10 -10',
 compass:'M8 16l2 -6l6 -2l-2 6l-6 2 M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 3l0 2 M12 19l0 2 M3 12l2 0 M19 12l2 0',
+bell:'M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1',
 flag:'M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9z M5 21v-7',
 lock:'M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6z M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4',
 world:'M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18',
@@ -148,8 +155,9 @@ const I=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n
 const MARK='<svg class="mark" viewBox="0 0 64 62" role="img" aria-label="Sorla"><rect x="2" y="9" width="60" height="51" rx="25.5" fill="#7c2300"/><rect x="2" y="4" width="60" height="50" rx="25" fill="#c73700"/><path d="M20 29 L28 37 L44 20" fill="none" stroke="#f6f1e8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
 /* ---------- Örnek veri ---------- */
-const CATS=['Tarih','Bilim','Müzik','Film','Spor','Genel kültür'],AUDS=['Çocuk','Ortaokul','Lise','Yetişkin','Herkes']
+const CATS=['Tarih','Bilim','Müzik','Film','Spor','Genel kültür','Coğrafya','Edebiyat','Matematik','Teknoloji','Sanat','Dil','Diğer'],AUDS=['Çocuk','Ortaokul','Lise','Yetişkin','Herkes']
 const REASONS=['Uygunsuz içerik','Yanlış bilgi ya da cevap','Telif hakkı','Kişisel bilgi içeriyor','Reklam ya da spam']
+/* Bildirirken “Diğer” de seçilir; kaldırma sebebini sahibi gördüğü için orada yoktur. */
 const ROLES={uye:'Üye',mod:'Moderatör',sahip:'Site sahibi'}
 const INF=Infinity
 const PACKS={kisitli:{n:'Kısıtlı',explore:1,share:0,mb:100,games:1,groups:20},standart:{n:'Standart',explore:1,share:1,mb:500,games:INF,groups:100},guvenilir:{n:'Güvenilir',explore:1,share:1,mb:1024,games:INF,groups:100},kurum:{n:'Kurum',explore:1,share:1,mb:3072,games:INF,groups:100}}
@@ -163,7 +171,7 @@ const plus=n=>new Date(2026,11,26+n)
 const T={sorla:['Sorla','#fbf7ee','#f1ebdc','#1f1a14','#b8431a','#ff6a2b',0],uzay:['Uzay','#070b1a','#141c38','#eef2ff','#6d9bff','#5b86ff',1],tahta:['Kara tahta','#20382c','#2b4839','#f5f2e4','#e9cf6a','#3fae74',1],arcade:['Retro arcade','#1c0b2e','#321650','#fff3b0','#ff4fa0','#ff4fa0',1],studyo:['TV stüdyosu','#10263d','#1b3b5c','#f3f8ff','#ff8a4c','#ff8a4c',1],minimal:['Minimal','#ffffff','#eef0f2','#16181c','#5f7186','#9a9ea4',0]}
 const acct=(id,n,role,pack,used,exc={},st='Etkin')=>({id,n,mail:`iletisim@${id}.example`,role,pack,used,exc,st})
 let ACC=[
-acct('merkez-ortaokulu','Merkez Ortaokulu','sahip','standart',312),
+acct('merkez-ortaokulu','Merkez Ortaokulu','sahip','guvenilir',1900,{mb:{v:2048,num:2,unit:'GB',dur:'0'}}),
 acct('genclik-merkezi','Gençlik Merkezi','mod','standart',140),
 acct('bilim-kulubu','Bilim Kulübü','uye','guvenilir',620),
 acct('sinema-toplulugu','Sinema Topluluğu','uye','standart',455),
@@ -171,7 +179,7 @@ acct('kultur-evi','Mahalle Kültür Evi','uye','kisitli',38,{share:{v:1,dur:'0'}
 acct('anadolu-lisesi','Cumhuriyet Anadolu Lisesi','uye','kurum',1240),
 acct('satranc-kulubu','Satranç Kulübü','uye','standart',22,{share:{v:0,dur:'d',date:'2027-01-10'}}),
 ]
-/* o: hesap, n: kaç kez eklendi, mb: medya, u: güncelleme sırası, block: silinemez sebebi */
+/* o: hesap, n: kaç hesap ekledi, mb: medya, u: güncelleme sırası, block: silinemez sebebi */
 let QZ=[
 {id:'osmanli',t:'Osmanlı Tarihi',o:'anadolu-lisesi',cat:'Tarih',aud:'Ortaokul',l:['Türkçe'],n:148,mb:6,u:3,games:9,th:'sorla',d:'Kuruluştan Tanzimat’a kısa bir tekrar. Ders sonu için uygundur.',q:[
 ['Osmanlı Devleti’nin kurucusu kimdir?',['Orhan Bey','Osman Bey','I. Murad','Fatih Sultan Mehmed'],1],
@@ -179,7 +187,7 @@ let QZ=[
 ['Mohaç Meydan Muharebesi hangi padişah döneminde yapıldı?',['Yavuz Sultan Selim','II. Bayezid','Kanuni Sultan Süleyman','III. Murad'],2],
 ['Selimiye Camii hangi şehirdedir?',['Bursa','İstanbul','Konya','Edirne'],3],
 ['Tanzimat Fermanı hangi yıl ilan edildi?',['1808','1839','1876','1908'],1]]},
-{id:'doksanlar',t:'90’lar Müziği',o:'genclik-merkezi',cat:'Müzik',aud:'Yetişkin',l:['Türkçe'],n:211,mb:48,u:8,games:14,th:'arcade',own:1,d:'Parti ve kafe geceleri için. Yerli ve yabancı karışık.',q:[
+{id:'doksanlar',t:'90’lar Müziği',o:'genclik-merkezi',cat:'Müzik',aud:'Yetişkin',l:['Türkçe'],n:211,mb:48,u:8,games:14,th:'sorla',own:1,d:'Parti ve kafe geceleri için. Yerli ve yabancı karışık.',q:[
 ['“Şımarık” şarkısını kim söyledi?',['Mustafa Sandal','Tarkan','Kenan Doğulu','Serdar Ortaç'],1],
 ['“Abone” hangi sanatçının şarkısıdır?',['Yonca Evcimik','Sertab Erener','Aşkın Nur Yengi','İzel'],0],
 ['Nirvana’nın “Nevermind” albümü hangi yıl çıktı?',['1989','1994','1997','1991'],3],
@@ -197,7 +205,7 @@ let QZ=[
 ['İlk Dünya Kupası hangi ülkede yapıldı?',['Brezilya','İtalya','Uruguay','Fransa'],2],
 ['Türkiye 2002 Dünya Kupası’nı kaçıncı bitirdi?',['Üçüncü','Dördüncü','İkinci','Sekizinci'],0],
 ['2022 Dünya Kupası’nı hangi ülke kazandı?',['Fransa','Hırvatistan','Fas','Arjantin'],3]]},
-{id:'hayvanlar',t:'Hayvanlar Âlemi',o:'bilim-kulubu',cat:'Bilim',aud:'Çocuk',l:['Türkçe'],n:87,mb:12,u:7,games:6,th:'sorla',d:'İlkokul çağı için kolay sorular.',q:[
+{id:'hayvanlar',t:'Hayvanlar Âlemi',o:'bilim-kulubu',cat:'Bilim',aud:'Çocuk',l:['Türkçe'],n:87,mb:12,u:7,games:6,th:'arcade',d:'İlkokul çağı için kolay sorular.',q:[
 ['En hızlı koşan kara hayvanı hangisidir?',['Aslan','Çita','At','Tavşan'],1],
 ['Ahtapotun kaç kolu vardır?',['Altı','On','Sekiz','Dört'],2],
 ['Hangisi memelidir?',['Yunus','Köpek balığı','Penguen','Kurbağa'],0]]},
@@ -212,31 +220,55 @@ let QZ=[
 {id:'acilislar',t:'Satranç Açılışları',o:'satranc-kulubu',cat:'Genel kültür',aud:'Herkes',l:['Türkçe'],n:18,mb:4,u:4,games:1,th:'tahta',d:'',q:[['1.e4 c5 hangi savunmadır?',['Fransız','Sicilya','Caro-Kann','İskandinav'],1]]},
 ]
 let MINE=[
-{id:'senlik',t:'Okul Şenliği Yarışması',qs:8,th:'studyo',cat:'',aud:'',vis:'ozel',saved:'ozel',lock:null,n:12,q0:['Okulumuz hangi yıl açıldı?',['1968','1975','1982','1990'],1]},
-{id:'tarih7',t:'7. Sınıf Tarih Tekrarı',qs:24,th:'sorla',cat:'Tarih',aud:'Ortaokul',vis:'acik',saved:'acik',lock:null,n:37,q0:['Malazgirt Meydan Muharebesi hangi yıl yapıldı?',['1071','1176','1243','1299'],0]},
+{id:'senlik',t:'Okul Şenliği Yarışması',th:'studyo',cat:'',aud:'',vis:'ozel',saved:'ozel',lock:null,bad:0,n:12,u:10,games:2,q:[['Okulumuz hangi yıl açıldı?',['1968','1975','1982','1990'],1],['Şenlik hangi ayda yapılır?',['Mart','Nisan','Mayıs','Haziran'],2],['Bir voleybol takımı sahaya kaç kişiyle çıkar?',['Altı','Beş','Yedi','On bir'],0]]},
+{id:'tarih7',t:'7. Sınıf Tarih Tekrarı',th:'sorla',cat:'Tarih',aud:'Ortaokul',vis:'acik',saved:'acik',lock:null,bad:0,n:37,u:11,games:8,q:[['Malazgirt Meydan Muharebesi hangi yıl yapıldı?',['1071','1176','1243','1299'],0],['Osmanlı Devleti’nin ilk başkenti hangi şehirdir?',['Edirne','İstanbul','Bursa','Konya'],2],['Matbaayı Avrupa’da yaygınlaştıran kimdir?',['Galileo','Gutenberg','Kopernik','Newton'],1]]},
 ]
+/* by: [bildiren hesap, sebep, not]. Hesabı yalnız site sahibi görür. */
 let REP=[
-{id:'r1',q:'yesilcam',why:{'Telif hakkı':3},on:'25 Aralık 2026'},
-{id:'r2',q:'genelkultur',why:{'Yanlış bilgi ya da cevap':2,'Reklam ya da spam':1},on:'24 Aralık 2026'},
-{id:'r3',q:'dunyakupasi',why:{'Yanlış bilgi ya da cevap':1},on:'22 Aralık 2026'},
-{id:'r0',q:'hayvanlar',why:{'Uygunsuz içerik':1},on:'12 Aralık 2026',done:'Bildirim kapatıldı'},
+{id:'r1',q:'yesilcam',on:'25 Aralık 2026',by:[['kultur-evi','Telif hakkı','İkinci sorudaki görsel film afişinden alınmış.'],['bilim-kulubu','Telif hakkı',''],['genclik-merkezi','Telif hakkı','']]},
+{id:'r2',q:'genelkultur',on:'24 Aralık 2026',by:[['anadolu-lisesi','Yanlış bilgi ya da cevap',''],['bilim-kulubu','Diğer','Sorular başka bir quizle aynı.']]},
+{id:'r3',q:'dunyakupasi',on:'22 Aralık 2026',by:[['sinema-toplulugu','Yanlış bilgi ya da cevap','']]},
+{id:'r0',q:'hayvanlar',on:'12 Aralık 2026',by:[['kultur-evi','Uygunsuz içerik','']],done:'Bildirim kapatıldı'},
 ]
 let REM=[{id:'gizli',t:'Şarkı Sözü Tamamlama',o:'sinema-toplulugu',why:'Telif hakkı',on:'18 Aralık 2026',by:'Moderatör',games:4}]
+let LOG=[
+['24 Aralık 2026','Paket değişti','Merkez Ortaokulu','Standart → Güvenilir','Site sahibi'],
+['24 Aralık 2026','Depolama değişti','Merkez Ortaokulu','Paketteki gibi (1 GB) → 2 GB','Site sahibi'],
+['18 Aralık 2026','Keşfet’ten kaldırıldı','Sinema Topluluğu','Şarkı Sözü Tamamlama: Telif hakkı','Moderatör'],
+]
+/* Zil: başlık, ayrıntı, zaman, Sorla ekibi mi yaptı, gidilecek ekran, okunmadı mı */
+const N=[
+['7. Sınıf Tarih Tekrarı quizinizi 3 hesap ekledi','','2 saat önce',0,'onizleme/tarih7',1],
+['Depolama alanınız 2 GB oldu','','2 gün önce',1,'hesap',1],
+['Paketiniz Güvenilir oldu','','2 gün önce',1,'hesap',1],
+['Bildirdiğiniz quiz incelendi','Dünya Kupası Tarihi','3 gün önce',1,'',1],
+['Quizinizin kilidi açıldı','Okul Şenliği Yarışması. Yeniden paylaşabilirsiniz.','4 gün önce',1,'ayar/senlik',0],
+['Kısıtlamanız sona erdi','Quizlerinizi yeniden paylaşabilirsiniz.','7 gün önce',0,'hesap',0],
+['Quiziniz Keşfet’ten kaldırıldı','Okul Şenliği Yarışması. Sebep: Telif hakkı','8 gün önce',1,'ayar/senlik',0],
+['Paylaşmanız 7 gün kapatıldı','19 Aralık 2026 tarihine kadar','14 gün önce',1,'hesap',0],
+['Quiziniz silindi','Eski Deneme Quizi','20 gün önce',1,'',0],
+].map(([t,d,w,team,to,un])=>({t,d,w,team,to,un}))
 
 /* ---------- Durum ---------- */
-const S={role:'uye',menu:false,f:{s:'',cat:'',aud:'',lang:'',sort:'n'},sel:new Set(),ans:false,quiz:null,plan:'std',rep:'open',draft:null,err:{}}
+const S={role:'uye',menu:false,bell:false,nempty:false,f:{s:'',cat:'',aud:'',lang:'',sort:'u'},sel:new Set(),ans:false,quiz:null,plan:'std',rep:'open',draft:null,err:{}}
 const ME=()=>ACC[0]
-const A=id=>ACC.find(a=>a.id===id),Q=id=>QZ.find(q=>q.id===id)
+const A=id=>ACC.find(a=>a.id===id),Q=id=>[...QZ,...pub(MINE)].find(q=>q.id===id)
+const own=q=>q.o===ACC[0].id
+const pub=l=>l.map(m=>({...m,o:ACC[0].id,l:['Türkçe'],mb:0,d:''}))
 const until=e=>!e||e.dur==='0'?null:e.dur==='d'?(e.date?new Date(e.date+'T00:00'):null):plus(+e.dur)
 const eff=(a,k)=>a.exc[k]?a.exc[k].v:PACKS[a.pack][k]
-const shown=()=>QZ.filter(q=>!q.removed&&eff(A(q.o),'share'))
-/* Hesap ve paylaşım ekranlarında denenen plan: std, kisitli, sureli, dolu */
-const mine=()=>{const p=S.plan,a=ME();return p==='std'?a:{...a,pack:p==='kisitli'?'kisitli':a.pack,used:p==='kisitli'?64:p==='dolu'?540:a.used,exc:p==='sureli'?{share:{v:0,dur:'d',date:'2027-01-10'}}:p==='dolu'?{mb:{v:400,dur:'0'}}:{}}}
+const shown=()=>[...QZ.filter(q=>!q.removed&&eff(A(q.o),'share')),...(eff(mine(),'share')?pub(MINE.filter(m=>m.saved==='acik'&&!m.lock&&!m.bad)):[])]
+const log=(what,o,d)=>LOG.unshift([date(TODAY),what,esc(A(o).n),d,ROLES[S.role]])
+/* Hesap ve paylaşım ekranlarında denenen plan: std, kisitli, sureli, dolu, gizli */
+const mine=()=>{const p=S.plan,a=ME(),mb=a.exc.mb&&{mb:a.exc.mb};return p==='std'?a:{...a,...(p==='kisitli'?{pack:p,used:64,exc:{}}:p==='dolu'?{used:2150}:{exc:{...mb,...(p==='sureli'?{share:{v:0,dur:'d',date:'2027-01-10'}}:{explore:{v:0,dur:'0'}})}})}}
 
 /* ---------- Parçalar ---------- */
 const letter=k=>`<span data-opt="${k}" aria-hidden="true">${'ABCD'[k]}</span>`
 const scene=(th,q)=>{const[,bg,sf,ink,pr,,dk]=T[th];return`<span class="sc" aria-hidden="true" data-theme="${dk?'ink':'paper'}" style="background:${bg};color:${ink}"><span><span class="t">${esc(q[0])}</span><span class="o">${q[1].map((o,k)=>`<span style="background:${sf}">${letter(k)}${esc(o)}</span>`).join('')}</span><span style="height:1.6cqw;width:64%;border-radius:9px;background:${pr}"></span></span></span>`}
-const title=t=>`<div class="row nw" style="gap:10px">${MARK}<h1 tabindex="-1">${t}</h1></div>`
+const unread=()=>S.nempty?0:N.filter(n=>n.un).length
+const bell=(id,c)=>{const u=unread();return`<button class="${c}" id="${id}" data-a="bell" aria-expanded="${S.bell}" aria-label="Bildirimler${u?`, ${u} okunmamış`:''}"><span class="bi">${I('bell')}${u?`<b class="cnt">${u}</b>`:''}</span><span class="lb">Bildirimler</span></button>`}
+const nPanel=()=>`<div class="acc ntf" role="group" aria-labelledby="nth"><div class="row nw" style="padding:8px 8px 8px 12px"><h2 class="grow" id="nth" tabindex="-1">Bildirimler</h2>${unread()?'<button class="btn" data-a="readall">Tümünü okundu say</button>':''}</div>${S.nempty?'<p class="sm mut" style="padding:8px 12px 20px">Henüz bildirim yok.</p>':`<ul class="nl">${N.map((n,i)=>`<li><button id="n${i}" data-a="ntf" data-v="${i}"><i class="${n.un?'un':''}" aria-hidden="true"></i><span class="grow col"><span class="${n.un?'b':''}">${n.un?'<span class="sr">Okunmamış: </span>':''}${n.t}</span>${n.d?`<span class="sm">${n.d}</span>`:''}<span class="sm mut">${n.team?'Sorla ekibi · ':''}${n.w}</span></span></button></li>`).join('')}</ul>`}<div class="proto sm" style="margin:4px"><button class="link" id="nmt" data-a="nempty">Taslak: ${S.nempty?'dolu':'boş'} hâlini göster</button></div></div>`
+const title=t=>`<div class="row nw" style="gap:10px">${MARK}<h1 class="grow" tabindex="-1">${t}</h1>${bell('bellm','btn ico mob')}</div>`
 const header=(t,back,lbl,sub,acts='')=>`<div class="row"><a class="btn ico" href="${back}" aria-label="${lbl}" title="${lbl}">${I('arrow-left')}</a><div class="grow" style="flex-basis:190px"><h1 class="h wa" tabindex="-1">${esc(t)}</h1><p class="sm mut">${sub}</p></div>${acts}</div>`
 const opts=(l,v,first)=>(first!==undefined?`<option value="">${first}</option>`:'')+l.map(x=>{const[a,b]=Array.isArray(x)?x:[x,x];return`<option value="${a}" ${String(a)===String(v)?'selected':''}>${b}</option>`}).join('')
 const sel=(id,label,l,v,first)=>`<label class="sr" for="${id}">${label}</label><select class="inp" id="${id}">${opts(l,v,first)}</select>`
@@ -245,38 +277,39 @@ const note=(icon,html,w)=>`<div class="note ${w?'w':''}">${I(icon)}<div class="c
 const radios=(name,l,v)=>l.map(([k,t,s,off])=>`<label class="opt"><input type="radio" name="${name}" value="${k}" ${k===v?'checked':''} ${off?'disabled':''}><span class="col"><span class="b">${t}</span>${s?`<span class="sm mut">${s}</span>`:''}</span></label>`).join('')
 
 /* ---------- Keşfet ---------- */
-const card=q=>`<li class="card" style="--tint:${T[q.th][5]}">${scene(q.th,q.q[0])}<div class="in"><h2><a href="#onizleme/${q.id}">${esc(q.t)}</a></h2><p class="sm b wa">${esc(A(q.o).n)}</p><p class="sm mut">${q.q.length} soru · ${q.l.join(', ')}</p></div><p class="ft"><span>${q.cat} · ${q.aud}</span><span>${q.n} kez eklendi</span></p></li>`
+const card=q=>`<li class="card" style="--tint:${T[q.th][5]}">${scene(q.th,q.q[0])}<div class="in"><h2><a href="#onizleme/${q.id}">${esc(q.t)}</a></h2><p class="sm b wa row nw" style="gap:6px"><span>${esc(A(q.o).n)}</span>${own(q)?'<span class="chip">Sizin</span>':''}</p><p class="sm mut">${q.q.length} soru · ${q.l.join(', ')}</p></div><p class="ft"><span>${q.cat} · ${q.aud}</span><span>${q.n} hesap ekledi</span></p></li>`
 const results=()=>{const f=S.f,s=f.s.trim().toLocaleLowerCase('tr')
 const l=shown().filter(q=>(!s||`${q.t} ${A(q.o).n}`.toLocaleLowerCase('tr').includes(s))&&(!f.cat||q.cat===f.cat)&&(!f.aud||q.aud===f.aud)&&(!f.lang||q.l.includes(f.lang))).sort((a,b)=>b[f.sort]-a[f.sort])
 return l.length?`<p class="sr" role="status">${l.length} quiz</p><ul class="lib" aria-label="Keşfet">${l.map(card).join('')}</ul>`:`<div class="panel col g3" style="align-items:flex-start"><p role="status" style="font-size:20px" class="b">Bu aramaya uyan quiz yok.</p><p class="sm mut">Başka bir sözcük deneyin ya da süzgeçleri kaldırın.</p><button class="btn" data-a="clear">Süzgeçleri temizle</button></div>`}
-const vExplore=()=>`<div class="col g5"><div class="row"><div class="grow" style="flex-basis:112px">${title('Keşfet')}</div><div class="search"><label class="sr" for="s">Quiz ya da hesap ara</label>${I('search')}<input id="s" type="search" placeholder="Quiz ya da hesap ara" autocomplete="off" value="${esc(S.f.s)}"></div></div>
-<div class="filters" role="group" aria-label="Süzgeç ve sıralama">${sel('f-cat','Kategori',CATS,S.f.cat,'Tüm kategoriler')}${sel('f-aud','Kitle',AUDS,S.f.aud,'Tüm kitleler')}${sel('f-lang','Dil',['Türkçe','İngilizce'],S.f.lang,'Tüm diller')}${sel('f-sort','Sıralama',[['n','En çok eklenen'],['u','En yeni']],S.f.sort)}</div><div id="res">${results()}</div></div>`
+const noEx=()=>gone('Keşfet hesabınızda kapalı.','#quizler','Quizlere dön')
+const vExplore=()=>!eff(mine(),'explore')?noEx():`<div class="col g5"><div class="row"><div class="grow" style="flex-basis:112px">${title('Keşfet')}</div><div class="search"><label class="sr" for="s">Quiz ya da hesap ara</label>${I('search')}<input id="s" type="search" placeholder="Quiz ya da hesap ara" autocomplete="off" value="${esc(S.f.s)}"></div></div>
+<div class="filters" role="group" aria-label="Süzgeç ve sıralama">${sel('f-cat','Kategori',CATS,S.f.cat,'Tüm kategoriler')}${sel('f-aud','Kitle',AUDS,S.f.aud,'Tüm kitleler')}${sel('f-lang','Dil',['Türkçe','İngilizce'],S.f.lang,'Tüm diller')}${sel('f-sort','Sıralama',[['u','En yeni'],['n','En çok eklenen']],S.f.sort)}</div><div id="res">${results()}</div></div>`
 
 /* ---------- Önizleme ---------- */
-const dock=()=>S.sel.size?`<span class="sm b" role="status">${S.sel.size} soru seçildi</span><span class="row nw" style="gap:4px"><button class="btn" style="border-color:transparent" data-a="unsel">Temizle</button><button class="btn pri" id="addq" data-a="addq">Quize ekle</button></span>`:''
-const vPreview=id=>{const q=Q(id);if(!q||!shown().includes(q))return gone('Bu quiz artık Keşfet’te değil.','#kesfet','Keşfet’e dön')
+const dock=()=>S.sel.size?`<span class="sm b" role="status">${S.sel.size} soru seçildi</span><span class="row nw" style="gap:4px"><button class="btn" style="border-color:transparent" data-a="unsel">Temizle</button><button class="btn pri" id="addq" data-a="addq">Quizlerime ekle</button></span>`:''
+const vPreview=id=>{if(!eff(mine(),'explore'))return noEx();const q=Q(id),my=q&&own(q);if(!q||!shown().some(x=>x.id===id))return gone('Bu quiz artık Keşfet’te değil.','#kesfet','Keşfet’e dön')
 if(S.quiz!==id){S.quiz=id;S.sel.clear();S.ans=false}
-return`<div class="col g5 w4">${header(q.t,'#kesfet','Keşfet’e dön',`${esc(A(q.o).n)} · ${q.q.length} soru · ${q.l.join(', ')}`,`<button class="btn wide" id="demo" data-a="demo">${I('bulb')}Demo olarak dene</button><button class="btn pri wide" id="copy" data-a="copy" data-v="${id}">${I('plus')}Quizlerime ekle</button>`)}
-<section class="panel head" aria-label="Quiz bilgisi" style="background:linear-gradient(135deg,color-mix(in oklab,${T[q.th][5]} var(--mix),var(--c-card)) 8%,var(--c-paper) 72%)"><div>${scene(q.th,q.q[0])}</div><div class="col g3"><p>${esc(q.d)}</p><dl class="d"><dt>Kategori</dt><dd>${q.cat}</dd><dt>Kitle</dt><dd>${q.aud}</dd><dt>Tema</dt><dd>${q.own?'Hesabın özel teması':T[q.th][0]}</dd><dt>Eklenme</dt><dd>${q.n} kez</dd></dl><div><button class="btn" id="report" data-a="report" data-v="${id}">${I('flag')}Bildir</button></div></div></section>
+return`<div class="col g5 w4">${header(q.t,'#kesfet','Keşfet’e dön',`${esc(A(q.o).n)} · ${q.q.length} soru · ${q.l.join(', ')}${my?' · <b>Sizin quiziniz</b>':''}`,`<button class="btn wide" id="demo" data-a="demo">${I('bulb')}Demo olarak dene</button>${my?`<a class="btn wide" href="#ayar/${id}">${I('settings')}Paylaşım ayarı</a>`:`<button class="btn pri wide" id="copy" data-a="copy" data-v="${id}">${I('plus')}Quizlerime ekle</button>`}`)}
+<section class="panel head" aria-label="Quiz bilgisi" style="background:linear-gradient(135deg,color-mix(in oklab,${T[q.th][5]} var(--mix),var(--c-card)) 8%,var(--c-paper) 72%)"><div>${scene(q.th,q.q[0])}</div><div class="col g3">${q.d?`<p>${esc(q.d)}</p>`:''}<dl class="d"><dt>Kategori</dt><dd>${q.cat}</dd><dt>Kitle</dt><dd>${q.aud}</dd><dt>Tema</dt><dd>${T[q.th][0]}${q.own?' <span class="mut">(sahibinin özel teması burada, demoda ve kopyada kullanılmaz)</span>':''}</dd><dt>Ekleyen</dt><dd>${q.n} hesap</dd></dl>${my?'':`<div><button class="btn" id="report" data-a="report" data-v="${id}">${I('flag')}Bildir</button></div>`}</div></section>
 ${S.role==='uye'?'':`<section class="panel row" aria-label="Yönetim işlemleri"><h2 class="grow">${ROLES[S.role]} işlemleri</h2>${modBtns(q)}</section>`}
 <section class="col g2" aria-labelledby="qh"><div class="row"><h2 class="l grow" id="qh">Sorular</h2><button class="btn" id="ans" data-a="ans" aria-pressed="${S.ans}">${I('eye')}Cevapları göster</button></div>
-<label class="row sm b" style="min-height:44px"><input type="checkbox" id="all" ${S.sel.size===q.q.length?'checked':''}>Tüm soruları seç</label>
-<ul class="div" style="border-top:1px solid var(--c-line)">${q.q.map((x,i)=>`<li class="q"><input type="checkbox" class="pick" id="k${i}" value="${i}" aria-labelledby="t${i}" ${S.sel.has(i)?'checked':''}><div class="grow col g3"><label for="k${i}" id="t${i}" class="b">${i+1}. ${esc(x[0])}</label><ol>${x[1].map((o,k)=>`<li class="${S.ans&&k===x[2]?'c':''}">${letter(k)}<span class="grow"><span class="sr">${'ABCD'[k]}: </span>${esc(o)}</span>${S.ans&&k===x[2]?`<b class="ok row nw" style="gap:4px">${I('check')}Doğru</b>`:''}</li>`).join('')}</ol></div></li>`).join('')}</ul></section>
+${my?'':`<label class="row sm b" style="min-height:44px"><input type="checkbox" id="all" ${S.sel.size===q.q.length?'checked':''}>Tüm soruları seç</label>`}
+<ul class="div" style="border-top:1px solid var(--c-line)">${q.q.map((x,i)=>`<li class="q">${my?'':`<input type="checkbox" class="pick" id="k${i}" value="${i}" aria-labelledby="t${i}" ${S.sel.has(i)?'checked':''}>`}<div class="grow col g3"><label for="k${i}" id="t${i}" class="b">${i+1}. ${esc(x[0])}</label><ol>${x[1].map((o,k)=>`<li class="${S.ans&&k===x[2]?'c':''}">${letter(k)}<span class="grow"><span class="sr">${'ABCD'[k]}: </span>${esc(o)}</span>${S.ans&&k===x[2]?`<b class="ok row nw" style="gap:4px">${I('check')}Doğru</b>`:''}</li>`).join('')}</ol></div></li>`).join('')}</ul></section>
 <div class="dock" id="dock" ${S.sel.size?'':'hidden style="display:none"'}>${dock()}</div></div>`}
 const modBtns=q=>`<button class="btn dan" id="rm-${q.id}" data-a="remove" data-v="${q.id}">Keşfet’ten kaldır</button>${S.role==='sahip'?`<button class="btn dan" id="del-${q.id}" data-a="del" data-v="${q.id}">Tamamen sil</button>`:''}`
 const gone=(t,h,l)=>`<div class="col g3" style="align-items:flex-start"><h1 class="h" tabindex="-1">${t}</h1><a class="btn" href="${h}">${l}</a></div>`
 
 /* ---------- Quizler ve quiz ayarı ---------- */
-const vMine=()=>`<div class="col g5">${title('Quizler')}<ul class="lib" aria-label="Quizler">${MINE.map(q=>`<li class="card" style="--tint:${T[q.th][5]}">${scene(q.th,q.q0)}<div class="in"><h2><a href="#ayar/${q.id}">${esc(q.t)}</a></h2><p class="sm mut">${q.qs} soru</p></div><p class="ft"><span>${T[q.th][0]}</span>${q.lock?`<span class="warn b">Keşfet’ten kaldırıldı</span>`:q.saved==='acik'?'<span>Herkese açık</span>':''}</p></li>`).join('')}</ul></div>`
-const vSettings=id=>{const q=MINE.find(x=>x.id===id)||MINE[0],me=mine(),can=eff(me,'share'),off=q.lock||!can,st=q.lock?'kilitli':!can?'kapali':q.saved
+const vMine=()=>`<div class="col g5">${title('Quizler')}<ul class="lib" aria-label="Quizler">${MINE.map(q=>`<li class="card" style="--tint:${T[q.th][5]}">${scene(q.th,q.q[0])}<div class="in"><h2><a href="#ayar/${q.id}">${esc(q.t)}</a></h2><p class="sm mut">${q.q.length} soru</p></div><p class="ft"><span>${T[q.th][0]}</span>${q.lock?`<span class="warn b">Keşfet’ten kaldırıldı</span>`:q.saved==='acik'?'<span>Herkese açık</span>':''}</p></li>`).join('')}</ul></div>`
+const vSettings=id=>{const q=MINE.find(x=>x.id===id)||MINE[0],me=mine(),can=eff(me,'share'),off=q.lock||!can||q.bad,st=q.lock?'kilitli':!can?'kapali':q.bad?'eksik':q.saved
 const end=until(me.exc.share)
 const msg=q.lock?note('lock',`<b>Bu quiz Keşfet’ten kaldırıldı.</b><p>Sebep: ${q.lock.why}. Tarih: ${q.lock.on}.</p><p>Yeniden paylaşamazsınız; kilidi yalnız site sahibi açabilir. Quiz sizde durur ve oynatılabilir.</p>`,1)
-:!can?note('lock',end?`<b>Paylaşma yetkiniz ${date(end)} tarihine kadar kapalı.</b><p>Bu sürede paylaştığınız quizler Keşfet’te görünmez.</p>`:'<b>Paketinizde paylaşma yok.</b><p>Keşfet’teki quizleri kendi hesabınıza ekleyebilirsiniz.</p>',1):''
+:!can?note('lock',end?`<b>Paylaşma yetkiniz ${date(end)} tarihine kadar kapalı.</b><p>Bu sürede paylaştığınız quizler Keşfet’te görünmez.</p>`:'<b>Paketinizde paylaşma yok.</b><p>Keşfet’teki quizleri kendi hesabınıza ekleyebilirsiniz.</p>',1):q.bad?note('alert-triangle',`<b>${q.bad} soru eksik.</b><p>Paylaşmak için önce eksik soruları tamamlayın.</p>`,1):''
 const e=S.err
-return`<div class="col g5 w4">${header(q.t,'#quizler','Quizlere dön',`${q.qs} soru`,`<span class="btn ico on" role="img" aria-label="Ayarlar açık">${I('settings')}</span><button class="btn pri" data-a="na" data-v="Oyun başlatma penceresi">${I('player-play')}Oyna</button>`)}
-${proto('Bu bölümün dört hâli',[['ozel','Özel'],['acik','Yayında'],['kilitli','Kaldırıldı'],['kapali','Paylaşma kapalı']],st,'share')}
-<section class="panel col g4" aria-labelledby="ph"><div class="row"><h2 class="grow" id="ph">Paylaşım</h2>${st==='acik'?`<p class="sm"><b class="ok">Keşfet’te yayında</b> <span class="mut">· ${q.n} kez eklendi</span></p>`:''}</div>${msg}
-<form id="shareform" class="col g4" novalidate data-id="${q.id}"><fieldset class="two"><legend class="sr">Kimler görebilir?</legend>${radios('vis',[['ozel','Özel','Yalnız siz görürsünüz.',off],['acik','Herkese açık','Giriş yapan herkes Keşfet’te görür ve kopyalayabilir.',off]],off?(q.lock?'ozel':q.saved):q.vis)}</fieldset>
+return`<div class="col g5 w4">${header(q.t,'#quizler','Quizlere dön',`${q.q.length} soru`,`<span class="btn ico on" role="img" aria-label="Ayarlar açık">${I('settings')}</span><button class="btn pri" data-a="na" data-v="Oyun başlatma penceresi">${I('player-play')}Oyna</button>`)}
+${proto('Bu bölümün hâlleri',[['ozel','Özel'],['acik','Yayında'],['kilitli','Kaldırıldı'],['kapali','Paylaşma kapalı'],['eksik','Eksik soru']],st,'share')}
+<section class="panel col g4" aria-labelledby="ph"><div class="row"><h2 class="grow" id="ph">Paylaşım</h2>${st==='acik'?`<p class="sm"><b class="ok">Keşfet’te yayında</b> <span class="mut">· ${q.n} hesap ekledi</span></p>`:''}</div>${msg}
+<form id="shareform" class="col g4" novalidate data-id="${q.id}"><fieldset class="two"><legend class="sr">Kimler görebilir?</legend>${radios('vis',[['ozel','Özel','Yalnız siz görürsünüz.',off],['acik','Herkese açık','Giriş yapan herkes Keşfet’te görür ve kopyalayabilir.',off]],off?(q.lock||q.bad?'ozel':q.saved):q.vis)}</fieldset>
 ${!off&&q.vis==='acik'?`<div class="two"><div class="col g2"><label class="lab" for="cat">Kategori</label><select class="inp" id="cat" aria-invalid="${!!e.cat}" aria-describedby="cat-m">${opts(CATS,q.cat,'Seçin')}</select><p class="sm bad b" id="cat-m">${e.cat?'Kategori seçin.':''}</p></div><div class="col g2"><label class="lab" for="aud">Kitle</label><select class="inp" id="aud" aria-invalid="${!!e.aud}" aria-describedby="aud-m">${opts(AUDS,q.aud,'Seçin')}</select><p class="sm bad b" id="aud-m">${e.aud?'Kitle seçin.':''}</p></div></div>
 ${note('world',`<p>Kartta hesap adınız görünür: <b>${esc(me.n)}</b>. E-postanız görünmez. <a class="link" href="#hesap">Adı değiştir</a></p><p>Kaydedince hemen yayına girer. Quizde sonradan yaptığınız değişiklikler de Keşfet’e yansır.</p>`)}`:''}
 ${!off&&q.vis==='ozel'&&q.saved==='acik'?note('world','<p>Quiz Keşfet’ten kalkar. Daha önce eklenmiş kopyalar etkilenmez.</p>'):''}
@@ -286,46 +319,47 @@ ${off?'':'<div><button class="btn pri" id="savev">Kaydet</button></div>'}</form>
 /* ---------- Hesap ---------- */
 const usage=(a,x)=>{const m=eff(a,'mb'),full=a.used>=m;return`<div class="col g2"><span>${size(a.used)} / ${size(m)}${x}</span><span class="bar ${full?'full':''}" aria-hidden="true"><i style="width:${Math.min(100,a.used/m*100)}%"></i></span>${full?'<span class="warn">Alanınız dolu. Dosyalarınız silinmez; yer açılana kadar yeni dosya yüklenemez.</span>':''}</div>`}
 const vAccount=()=>{const a=mine(),ex=k=>a.exc[k]?` <span class="mut">(${until(a.exc[k])?`${date(until(a.exc[k]))} tarihine kadar`:'hesabınıza özel'})</span>`:''
-return`<div class="col g6 w2">${title('Hesap')}${proto('Paket bölümünün hâlleri',[['std','Standart'],['kisitli','Kısıtlı'],['sureli','Süreli kısıtlama'],['dolu','Alan dolu']],S.plan,'plan')}
+return`<div class="col g6 w2">${title('Hesap')}${proto('Paket bölümünün hâlleri',[['std','Güvenilir'],['kisitli','Kısıtlı'],['sureli','Süreli kısıtlama'],['dolu','Alan dolu'],['gizli','Keşfet kapalı']],S.plan,'plan')}
 <section class="panel" aria-labelledby="nh"><form id="nameform" class="col g2" novalidate><h2 id="nh" style="margin-bottom:4px">Hesap adı</h2><label class="lab" for="name">Ad</label><input class="inp" id="name" style="max-width:384px" autocomplete="organization" value="${esc(ME().n)}" aria-describedby="name-h" aria-invalid="${!!S.err.name}"><p class="sm ${S.err.name?'bad b':'mut'}" id="name-h">${S.err.name?'Ad boş olamaz.':'Keşfet’te paylaştığınız quizlerde bu ad görünür.'}</p><div style="margin-top:4px"><button class="btn pri" id="savename">Adı kaydet</button></div></form></section>
 <section class="panel col g4" aria-labelledby="pk"><div class="row"><h2 id="pk" class="grow">Paketiniz</h2><span class="chip">${PACKS[a.pack].n}</span></div><dl class="d"><dt>Keşfet</dt><dd>${val('explore',eff(a,'explore'))}${ex('explore')}</dd><dt>Paylaşma</dt><dd>${val('share',eff(a,'share'))}${ex('share')}</dd><dt>Depolama</dt><dd>${usage(a,ex('mb'))}</dd><dt>Açık oyun</dt><dd>${val('games',eff(a,'games'))}${ex('games')}</dd><dt>Grup</dt><dd>${val('groups',eff(a,'groups'))}${ex('groups')}</dd></dl><p class="sm mut">Paketi ve sınırları site sahibi belirler.</p></section>
 <p class="proto sm"><b>Taslak:</b> Şifre, dil ve oturum bölümleri bugünkü gibi altta kalır.</p></div>`}
 
 /* ---------- Yönetim ---------- */
-const TABS=[['hesaplar','Hesaplar'],['bildirimler','Bildirimler'],['kaldirilanlar','Kaldırılanlar'],['site','Site']]
+const TABS=[['hesaplar','Hesaplar'],['bildirimler','Bildirilenler'],['kaldirilanlar','Kaldırılanlar'],['site','Site']]
 const reports=()=>{const l=REP.filter(r=>S.rep==='open'?!r.done:r.done),n=REP.filter(r=>!r.done).length
-return`<section class="col g4" aria-labelledby="rh"><div class="row"><h2 class="grow" id="rh">Bildirimler</h2><div class="seg" role="group" aria-label="Bildirim durumu">${[['open',`Açık (${n})`],['done','Kapatılan']].map(([k,t])=>`<button id="rep-${k}" data-a="rep" data-v="${k}" aria-pressed="${S.rep===k}">${t}</button>`).join('')}</div></div>
-${l.length?`<ul class="col g4" aria-labelledby="rh">${l.map(r=>{const q=Q(r.q),a=A(q.o),paused=!eff(a,'share');return`<li class="panel col g3"><div class="row nw" style="align-items:flex-start"><div class="grow"><h3 class="b wa" style="font-size:16px">${esc(q.t)}</h3><p class="sm mut">${esc(a.n)} · ${q.n} kez eklendi</p></div><p class="sm mut" style="flex:none">${r.on}</p></div><ul class="row" aria-label="Sebepler">${Object.entries(r.why).map(([w,c])=>`<li class="chip">${w}${c>1?` · ${c} kişi`:''}</li>`).join('')}</ul>
+return`<section class="col g4" aria-labelledby="rh"><div class="row"><h2 class="grow" id="rh">Bildirilen quizler</h2><div class="seg" role="group" aria-label="Bildirim durumu">${[['open',`Açık (${n})`],['done','Kapatılan']].map(([k,t])=>`<button id="rep-${k}" data-a="rep" data-v="${k}" aria-pressed="${S.rep===k}">${t}</button>`).join('')}</div></div>
+${l.length?`<ul class="col g4" aria-labelledby="rh">${l.map(r=>{const q=Q(r.q),a=A(q.o),paused=!eff(a,'share');return`<li class="panel col g3"><div class="row nw" style="align-items:flex-start"><div class="grow"><h3 class="b wa" style="font-size:16px">${esc(q.t)}</h3><p class="sm mut">${esc(a.n)} · ${q.n} hesap ekledi</p></div><p class="sm mut" style="flex:none">${r.on}</p></div><ul class="col g1 sm" aria-label="Sebepler">${r.by.map(([o,w,t])=>`<li class="wa"><b>${w}</b>${t?`: ${esc(t)}`:''}${S.role==='sahip'?` <span class="mut">· ${esc(A(o).n)}</span>`:''}</li>`).join('')}</ul>
 ${r.done?`<p class="sm b">${r.done}</p>`:`${paused?`<p class="sm b warn">Hesabın paylaşması kapalı${until(a.exc.share)?`: ${date(until(a.exc.share))} tarihine kadar`:''}.</p>`:''}<div class="row" style="gap:8px">${paused?'':`<a class="btn" href="#onizleme/${q.id}">${I('eye')}Quizi incele</a>`}<button class="btn" id="close-${r.id}" data-a="closeRep" data-v="${r.id}">Bildirimi kapat</button>${paused?'':`<button class="btn dan" id="pause-${q.id}" data-a="pause" data-v="${a.id}">Paylaşmasını kapat</button>`}${modBtns(q)}</div>`}</li>`}).join('')}</ul>`:'<p class="sm mut">Burada bildirim yok.</p>'}</section>`}
 const accounts=()=>`<section class="col g4" aria-labelledby="ah"><div class="row"><h2 class="grow" id="ah">Hesaplar</h2><button class="btn pri" data-a="na" data-v="Hesap açma penceresi">${I('plus')}Hesap aç</button></div><ul class="col g3" aria-labelledby="ah">${ACC.map(a=>{const x=Object.keys(a.exc).length,e=a.exc.share&&!a.exc.share.v;return`<li class="panel row" style="padding:16px 20px"><div class="grow col g1" style="flex-basis:240px"><h3 class="b wa" style="font-size:16px">${esc(a.n)}</h3><p class="sm mut wa">${a.mail}</p><p class="sm">Son giriş: 24 Aralık 2026 · Medya: ${size(a.used)} / ${size(eff(a,'mb'))}${e?` · <b class="warn">Paylaşma ${until(a.exc.share)?date(until(a.exc.share))+' tarihine kadar ':''}kapalı</b>`:''}</p></div><p class="row" style="gap:6px"><span class="chip">${a.st}</span>${a.role==='uye'?'':`<span class="chip">${ROLES[a.role]}</span>`}<span class="chip">${PACKS[a.pack].n}</span>${x?`<span class="chip">${x} istisna</span>`:''}</p><a class="btn" href="#yonetim-hesap/${a.id}" aria-label="${esc(a.n)}: düzenle">Düzenle</a></li>`}).join('')}</ul></section>`
 const removed=()=>`<section class="col g4" aria-labelledby="kh"><h2 id="kh">Keşfet’ten kaldırılanlar</h2>${REM.length?`<ul class="col g4" aria-labelledby="kh">${REM.map(r=>`<li class="panel col g3"><div><h3 class="b wa" style="font-size:16px">${esc(r.t)}</h3><p class="sm mut">${esc(A(r.o).n)}</p></div><p class="sm">Sebep: <b>${r.why}</b> · ${r.on} · Kaldıran: ${r.by}</p><div class="row" style="gap:8px"><button class="btn" id="un-${r.id}" data-a="unlock" data-v="${r.id}">Kilidi aç</button><button class="btn dan" id="del-${r.id}" data-a="del" data-v="${r.id}">Tamamen sil</button></div></li>`).join('')}</ul>`:'<p class="sm mut">Kaldırılmış quiz yok.</p>'}</section>`
 const vAdmin=tab=>{if(S.role==='uye')return gone('Sayfa bulunamadı.','#kesfet','Keşfet’e dön')
 if(S.role==='mod')return`<div class="col g6">${title('Yönetim')}${reports()}</div>`
 tab=TABS.some(t=>t[0]===tab)?tab:'hesaplar'
-return`<div class="col g6">${title('Yönetim')}<div class="col g5"><div class="row" style="gap:8px" role="tablist" aria-label="Yönetim bölümleri">${TABS.map(([k,t])=>`<button class="btn" role="tab" id="tab-${k}" data-a="tab" data-v="${k}" aria-selected="${k===tab}" aria-controls="tp" tabindex="${k===tab?0:-1}">${t}</button>`).join('')}</div><div role="tabpanel" id="tp" aria-labelledby="tab-${tab}">${{hesaplar:accounts,bildirimler:reports,kaldirilanlar:removed,site:()=>'<p class="proto sm"><b>Taslak:</b> Canlı oyunlar, Durum ve Son işlemler bölümleri bugünkü hâliyle bu sekmeye taşınır.</p>'}[tab]()}</div></div></div>`}
+return`<div class="col g6">${title('Yönetim')}<div class="col g5"><div class="row" style="gap:8px" role="tablist" aria-label="Yönetim bölümleri">${TABS.map(([k,t])=>`<button class="btn" role="tab" id="tab-${k}" data-a="tab" data-v="${k}" aria-selected="${k===tab}" aria-controls="tp" tabindex="${k===tab?0:-1}">${t}</button>`).join('')}</div><div role="tabpanel" id="tp" aria-labelledby="tab-${tab}">${{hesaplar:accounts,bildirimler:reports,kaldirilanlar:removed,site:()=>`<div class="col g5"><p class="proto sm"><b>Taslak:</b> Canlı oyunlar ve Durum bölümleri bugünkü hâliyle bu sekmeye taşınır.</p><section class="panel col g3" aria-labelledby="lh"><h2 id="lh">Son işlemler</h2><ul class="div" aria-labelledby="lh">${LOG.map(([on,w,o,d,by])=>`<li class="row sm" style="padding:10px 0;gap:4px 16px"><span class="mut">${on}</span><b>${w}</b><span class="wa">${o}</span><span class="wa">${d}</span><span class="mut">${by}</span></li>`).join('')}</ul></section></div>`}[tab]()}</div></div></div>`}
 
 const limNotes=d=>{const n=[],sh=QZ.filter(q=>q.o===d.id&&!q.removed).length;if(d.used>eff(d,'mb'))n.push(`Hesap ${size(d.used)} kullanıyor. Dosyaları silinmez, yeni yükleme durur.`);if(!eff(d,'share')&&sh)n.push(`Hesabın ${sh} paylaşımı Keşfet’te gizlenir.`);return n.length?note('alert-triangle',n.map(x=>`<p>${x}</p>`).join(''),1):''}
 const limRow=(d,k)=>{const e=d.exc[k],p=PACKS[d.pack][k],bin=k==='explore'||k==='share'
 const choice=!e?'':bin?String(e.v):e.v===INF?'inf':'x'
 const l=bin?[['1','Açık'],['0','Kapalı']]:[...(k==='games'?[['inf','Sınırsız']]:[]),['x','Özel değer']]
-return`<div class="lim" role="group" aria-labelledby="l-${k}"><span class="lab" id="l-${k}">${LIM[k]}</span><div class="x"><label class="sr" for="v-${k}">${LIM[k]} değeri</label><select class="inp" id="v-${k}" data-lim="${k}">${opts(l,choice,`Paketteki gibi: ${val(k,p)}`)}</select>${choice==='x'?`<label class="sr" for="n-${k}">${LIM[k]}${k==='mb'?' (MB)':''}</label><input class="inp" type="number" min="1" id="n-${k}" data-num="${k}" value="${e.v}" style="width:96px;flex:none">${k==='mb'?'<span class="sm">MB</span>':''}`:''}</div>
+return`<div class="lim" role="group" aria-labelledby="l-${k}"><span class="lab" id="l-${k}">${LIM[k]}</span><div class="x"><label class="sr" for="v-${k}">${LIM[k]} değeri</label><select class="inp" id="v-${k}" data-lim="${k}">${opts(l,choice,`Paketteki gibi: ${val(k,p)}`)}</select>${choice==='x'?`<label class="sr" for="n-${k}">${LIM[k]}</label><input class="inp" type="number" min="1" id="n-${k}" data-num="${k}" ${k==='mb'?'step="any"':''} value="${k==='mb'?e.num??e.v:e.v}" style="width:88px;flex:none">${k==='mb'?`<label class="sr" for="u-mb">Birim</label><select class="inp" id="u-mb" style="width:84px;flex:none">${opts(['MB','GB'],e.unit||'MB')}</select>`:''}`:''}</div>
 ${e?`<div class="x"><label class="sr" for="d-${k}">${LIM[k]} istisnasının süresi</label><select class="inp" id="d-${k}" data-dur="${k}">${opts([['0','Süresiz'],['7','7 gün'],['30','30 gün'],['d','Tarihe kadar']],e.dur)}</select>${e.dur==='d'?`<label class="sr" for="t-${k}">Bitiş tarihi</label><input class="inp" type="date" id="t-${k}" data-date="${k}" min="2026-12-27" value="${e.date||''}">`:''}</div>`:'<span class="empty"></span>'}</div>`}
 const vDetail=id=>{if(S.role!=='sahip')return gone('Sayfa bulunamadı.','#kesfet','Keşfet’e dön')
 const a=A(id)||ACC[2];if(S.draft?.id!==a.id)S.draft=structuredClone(a);const d=S.draft
 return`<div class="col g5 w4">${header(a.n,'#yonetim/hesaplar','Hesaplara dön',`${a.mail} · ${a.st}`)}
 <form id="accform" class="col g5" novalidate><section class="panel col g4" aria-labelledby="d1"><h2 id="d1">Ad ve görev</h2><div class="two"><div class="col g2"><label class="lab" for="dn">Ad</label><input class="inp" id="dn" value="${esc(d.n)}" aria-invalid="${!!S.err.dn}" aria-describedby="dn-m"><p class="sm bad b" id="dn-m">${S.err.dn?'Ad boş olamaz.':''}</p></div><div class="col g2"><label class="lab" for="dr">Görev</label>${d.role==='sahip'?`<p id="dr" style="min-height:44px;display:flex;align-items:center">Site sahibi</p>`:`<select class="inp" id="dr">${opts([['uye','Üye'],['mod','Moderatör']],d.role)}</select><p class="sm mut">${d.role==='mod'?'Bildirimleri yönetir, Keşfet’ten kaldırır, paylaşmayı 7 ya da 30 gün kapatır.':'Yalnız kendi içeriğini yönetir.'}</p>`}</div></div></section>
 <section class="panel col g4" aria-labelledby="d2"><h2 id="d2">Paket</h2><fieldset class="packs"><legend class="sr">Paket</legend>${radios('pack',Object.entries(PACKS).map(([k,p])=>[k,p.n,`${size(p.mb)} · ${p.games===INF?'sınırsız açık oyun':p.games+' açık oyun'} · ${p.groups} grup${p.share?'':' · paylaşma yok'}`]),d.pack)}</fieldset></section>
-<section class="panel col g2" aria-labelledby="d3"><h2 id="d3">İstisna ve süreli kısıtlama</h2><p class="sm mut">Yalnız bu hesapta geçerlidir. Süreli olan, tarihi gelince kendiliğinden kalkar ve paketteki değer geri gelir.</p><div class="div">${Object.keys(LIM).map(k=>limRow(d,k)).join('')}</div><div id="limnotes" aria-live="polite">${limNotes(d)}</div></section>
+<section class="panel col g2" aria-labelledby="d3"><h2 id="d3">Sınırlar ve süreli kısıtlama</h2><p class="sm mut">Yalnız bu hesapta geçerlidir. Süreli olan, tarihi gelince kendiliğinden kalkar ve paketteki değer geri gelir.</p><div class="div">${Object.keys(LIM).map(k=>limRow(d,k)).join('')}</div><div id="limnotes" aria-live="polite">${limNotes(d)}</div></section>
 <div><button class="btn pri" id="saveacc">Değişiklikleri kaydet</button></div></form>
 <section class="panel col g3" aria-labelledby="d4"><h2 id="d4">Giriş</h2><div class="row"><button class="btn" data-a="na" data-v="Şifre bağlantısı penceresi">Şifre bağlantısı oluştur</button>${a.role==='sahip'?'':'<button class="btn dan" data-a="na" data-v="Dondurma penceresi">Dondur</button>'}</div></section></div>`}
 
 /* ---------- Kabuk ---------- */
-const SCREENS=[['kesfet','Keşfet'],['onizleme/doksanlar','Quiz önizleme'],['ayar/senlik','Quiz ayarı: paylaşım'],['hesap','Hesap'],['yonetim/bildirimler','Yönetim: bildirimler'],['yonetim/hesaplar','Yönetim: hesaplar'],['yonetim-hesap/kultur-evi','Yönetim: hesap ayrıntısı'],['yonetim/kaldirilanlar','Yönetim: kaldırılanlar'],['quizler','Quizler']]
+const SCREENS=[['kesfet','Keşfet'],['onizleme/doksanlar','Quiz önizleme'],['ayar/senlik','Quiz ayarı: paylaşım'],['hesap','Hesap'],['yonetim/bildirimler','Yönetim: bildirilenler'],['yonetim/hesaplar','Yönetim: hesaplar'],['yonetim-hesap/kultur-evi','Yönetim: hesap ayrıntısı'],['yonetim/kaldirilanlar','Yönetim: kaldırılanlar'],['yonetim/site','Yönetim: son işlemler'],['quizler','Quizler']]
 const route=()=>{const[p,x='']=decodeURIComponent(location.hash.slice(1)||'kesfet').split('/');return{p,x}}
 const vSide=()=>{const{p}=route(),on={quizler:'quizler',ayar:'quizler',kesfet:'kesfet',onizleme:'kesfet'}[p]||'hesap'
 const link=(k,ic,t)=>`<a class="nav" href="#${k}" ${on===k?'aria-current="page"':''}>${I(ic)}<span>${t}</span></a>`,na=(ic,t,c='')=>`<button class="nav ${c}" data-a="na" data-v="${t} ekranı">${I(ic)}<span>${t}</span></button>`
 return`<div class="brand"><span class="logo" role="img" aria-label="Sorla">s<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="currentColor"/><path d="M19 33 L28 42 L46 22" fill="none" stroke="#c73700" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>rla</span><span class="sm mut">Stüdyo</span></div>
-<nav aria-label="Stüdyo gezinmesi" style="display:contents">${link('quizler','list-check','Quizler')}${na('trophy','Yarışmalar')}${link('kesfet','compass','Keşfet')}${na('palette','Temalar')}${na('photo','Medya')}${na('book','Yardım','pc')}</nav><span class="grow sp"></span>
+<nav aria-label="Stüdyo gezinmesi" style="display:contents">${link('quizler','list-check','Quizler')}${na('trophy','Yarışmalar')}${eff(mine(),'explore')?link('kesfet','compass','Keşfet'):''}${na('palette','Temalar')}${na('photo','Medya')}${na('book','Yardım','pc')}</nav><span class="grow sp"></span>
+${bell('bell','nav pc')}${S.bell?nPanel():''}
 <button class="nav" id="acc" data-a="menu" aria-expanded="${S.menu}" ${on==='hesap'?'aria-current="page"':''}>${I('user-circle')}<span>Hesap</span></button>
 ${S.menu?`<div class="acc" role="group" aria-label="Hesap"><p class="sm mut" style="padding:8px 12px 0">${esc(ME().n)}</p><div class="seg" style="margin:8px" role="group" aria-label="Görünüm">${[['paper','Açık'],['ink','Koyu'],['','Cihaza göre']].map(([k,t])=>`<button id="look-${k}" data-a="look" data-v="${k}" aria-pressed="${(document.documentElement.dataset.theme||'')===k}">${t}</button>`).join('')}</div><a href="#hesap">${I('settings')}Hesap ayarları</a>${S.role==='uye'?'':`<a href="#yonetim">${I('users')}Yönetim</a>`}<button data-a="na" data-v="Çıkış">${I('logout')}Çıkış</button></div>`:''}`}
 const draw=()=>{const{p,x}=route(),id=document.activeElement?.id
@@ -342,54 +376,61 @@ const open=(t,body,submit,fn,cls='pri',off='')=>{onSubmit=fn;dlg.innerHTML=`<for
 const say=(t,link='')=>{clearTimeout(toastT);$('#toast').innerHTML=`<span>${t}</span>${link}`;toastT=setTimeout(()=>{$('#toast').innerHTML=''},8000)}
 const finish=(t,link)=>{const b=document.activeElement;dlg.close();draw();if(document.activeElement===document.body||document.activeElement===b)$('#view h1')?.focus({preventScroll:true});say(t,link)}
 const picked=n=>dlg.querySelector(`input[name=${n}]:checked`)?.value
-const need=n=>{dlg.addEventListener('change',()=>{const b=$('#dgo');if(b)b.disabled=!picked(n)},{once:true})}
-const reasonSet=(legend)=>`<fieldset class="col g2"><legend class="lab" style="margin-bottom:8px">${legend}</legend>${radios('why',REASONS.map(r=>[r,r]))}</fieldset>`
+const need=n=>{dlg.firstChild.addEventListener('change',()=>{$('#dgo').disabled=!picked(n)})}
+const reasonSet=(legend,more=[])=>`<fieldset class="col g2"><legend class="lab" style="margin-bottom:8px">${legend}</legend>${radios('why',[...REASONS,...more].map(r=>[r,r]))}</fieldset>`
 const media=mb=>{const a=mine(),free=Math.max(0,eff(a,'mb')-a.used),no=mb>free;return{no,html:!mb?'':no?note('alert-triangle',`<b>Depolama alanınız yetmiyor.</b><p>Bu quizin görsel ve sesleri ${size(mb)}; boş alanınız ${size(free)}.</p>`,1):`<p class="sm mut">Görsel ve sesler depolama alanınızdan ${size(mb)} kullanır. Boş alanınız: ${size(free)}.</p>`}}
+const make=(t,th,q)=>{const z={id:'k'+Date.now(),t,th,cat:'',aud:'',vis:'ozel',saved:'ozel',lock:null,bad:0,n:0,u:12,games:0,q:[...q]};MINE.unshift(z);return z}
 const use=mb=>{if(S.plan==='std')ME().used+=mb}
 
 const X={
 skip(){$('#studio-main').focus()},
 na(v){S.menu=false;draw();say(`${v} bu taslakta yok.`)},
-menu(){S.menu=!S.menu;draw()},
+menu(){S.menu=!S.menu;S.bell=false;draw()},
+bell(){S.bell=!S.bell;S.menu=false;draw();if(S.bell)$('#nth').focus()},
+ntf(i){const n=N[i];n.un=0;if(n.to){S.bell=false;if(location.hash==='#'+n.to)draw();else location.hash=n.to}else draw()},
+readall(){N.forEach(n=>{n.un=0});draw();$('#nth').focus()},
+nempty(){S.nempty=!S.nempty;draw()},
 look(v){if(v)document.documentElement.dataset.theme=v;else delete document.documentElement.dataset.theme;draw()},
 clear(){S.f={...S.f,s:'',cat:'',aud:'',lang:''};draw();$('#s').focus()},
 ans(){S.ans=!S.ans;draw()},
 unsel(){S.sel.clear();draw();$('#all').focus()},
 demo(){say('Canlı demo bu quizle açılır; hesabınıza bir şey eklenmez.')},
 copy(id){const q=Q(id),m=media(q.mb)
-open('Quizlerime ekle',`<p><b>${esc(q.t)}</b> quizinin ${q.q.length} sorusu hesabınıza kopyalanır.</p><p class="sm mut">Kopya sizindir. Asıl quiz değişse ya da kaldırılsa da kopyanız etkilenmez.</p>${q.own?note('palette','<b>Tema değişecek</b><p>Bu quiz özel bir tema kullanıyor. Kopyanız varsayılan Sorla temasıyla açılır.</p>'):''}${m.html}`,'Quizlerime ekle',()=>{q.n++;use(q.mb);const nid='k'+Date.now();MINE.unshift({id:nid,t:q.t,qs:q.q.length,th:q.own?'sorla':q.th,cat:'',aud:'',vis:'ozel',saved:'ozel',lock:null,n:0,q0:q.q[0]});finish('Quizlerinize eklendi.','<a href="#quizler">Quizlere git</a>')},'pri',m.no?'disabled':'')},
-addq(){const q=Q(S.quiz),n=S.sel.size,m=media(Math.round(q.mb*n/q.q.length))
-open(`${n} soruyu quize ekle`,`<fieldset class="col g2" style="max-height:260px;overflow-y:auto;padding:4px"><legend class="lab" style="margin-bottom:8px">Hangi quize?</legend>${radios('to',MINE.map(z=>[z.id,esc(z.t),`${z.qs} soru`]))}</fieldset><p class="sm mut">Sorular quizin sonuna eklenir.</p>${q.own?note('palette','<p>Bu quizin özel teması sorularla birlikte gelmez.</p>'):''}${m.html}`,'Soruları ekle',()=>{const z=MINE.find(k=>k.id===picked('to'));z.qs+=n;use(Math.round(q.mb*n/q.q.length));S.sel.clear();finish(`${n} soru “${esc(z.t)}” quizine eklendi.`,'<a href="#quizler">Quizlere git</a>')},'pri','disabled')
-if(!m.no)need('to')},
-report(id){open('Quizi bildir',`${reasonSet('Sebep nedir?')}<p class="sm mut">Quizin sahibi kimin bildirdiğini görmez.</p>`,'Bildir',()=>{const w=picked('why');let r=REP.find(k=>k.q===id&&!k.done);if(!r)REP.unshift(r={id:'r'+Date.now(),q:id,why:{},on:date(TODAY)});r.why[w]=(r.why[w]||0)+1;finish('Bildiriminiz alındı.')},'pri','disabled');need('why')},
-share(v){const q=cur();S.err={};S.plan=v==='kapali'?'sureli':'std';q.lock=v==='kilitli'?{why:'Telif hakkı',on:'18 Aralık 2026'}:null;if(v==='acik'){q.vis=q.saved='acik';q.cat||='Genel kültür';q.aud||='Herkes'}else if(v==='ozel'){q.vis=q.saved='ozel'}draw()},
+open('Quizlerime ekle',`<p><b>${esc(q.t)}</b> quizinin ${q.q.length} sorusu hesabınıza kopyalanır.</p><p class="sm mut">Kopya sizindir. Asıl quiz değişse ya da kaldırılsa da kopyanız etkilenmez.</p>${q.own?note('palette','<b>Tema değişecek</b><p>Sahibi özel bir tema kullanıyor. Kopyanız, önizlemedeki gibi varsayılan Sorla temasıyla açılır.</p>'):''}${m.html}`,'Quizlerime ekle',()=>{if(!q.added){q.added=1;q.n++}use(q.mb);make(q.t,q.th,q.q);finish('Quizlerinize eklendi.','<a href="#quizler">Quizlere git</a>')},'pri',m.no?'disabled':'')},
+addq(){const q=Q(S.quiz),n=S.sel.size,mb=Math.round(q.mb*n/q.q.length),m=media(mb)
+open(`${n} soruyu ekle`,`<fieldset class="col g2" style="max-height:300px;overflow-y:auto;padding:4px"><legend class="lab" style="margin-bottom:8px">Nereye?</legend>${radios('to',[['yeni','Yeni quiz','Seçtiğiniz sorularla yeni bir quiz açılır.'],...MINE.map(z=>[z.id,esc(z.t),`${z.q.length} soru · sorular sona eklenir`])],'yeni')}</fieldset><div class="col g2" id="nq"><label class="lab" for="nt">Yeni quizin adı</label><input class="inp" id="nt" autocomplete="off" value="${esc(q.t)}"></div>${q.own?note('palette','<p>Sahibinin özel teması sorularla birlikte gelmez.</p>'):''}${m.html}`,'Soruları ekle',()=>{const to=picked('to'),l=[...S.sel].sort((a,b)=>a-b).map(i=>q.q[i]),z=to==='yeni'?make($('#nt').value.trim(),q.th,l):MINE.find(k=>k.id===to);if(to!=='yeni')z.q=[...z.q,...l];use(mb);S.sel.clear();finish(`${n} soru “${esc(z.t)}” quizine eklendi.`,'<a href="#quizler">Quizlere git</a>')},'pri',m.no?'disabled':'')
+const f=()=>{const y=picked('to')==='yeni';$('#nq').style.display=y?'':'none';$('#dgo').disabled=m.no||y&&!$('#nt').value.trim()}
+dlg.firstChild.addEventListener('input',f)},
+report(id){open('Quizi bildir',`${reasonSet('Sebep nedir?',['Diğer'])}<div class="col g2"><label class="lab" for="rn">Not (isteğe bağlı)</label><textarea class="inp" id="rn" rows="2" maxlength="200" style="padding:8px 12px"></textarea></div><p class="sm mut">Quizin sahibi kimin bildirdiğini görmez.</p>`,'Bildir',()=>{const w=picked('why');let r=REP.find(k=>k.q===id&&!k.done);if(!r)REP.unshift(r={id:'r'+Date.now(),q:id,by:[],on:date(TODAY)});r.by.push([ME().id,w,$('#rn').value.trim()]);finish('Bildiriminiz alındı.')},'pri','disabled');need('why')},
+share(v){const q=cur();S.err={};S.plan=v==='kapali'?'sureli':'std';q.bad=v==='eksik'?2:0;q.lock=v==='kilitli'?{why:'Telif hakkı',on:'18 Aralık 2026'}:null;if(v==='acik'){q.vis=q.saved='acik';q.cat||='Genel kültür';q.aud||='Herkes'}else if(v==='ozel'){q.vis=q.saved='ozel'}draw()},
 plan(v){S.plan=v;draw()},
 rep(v){S.rep=v;draw()},
 tab(v){location.hash=`yonetim/${v}`},
 closeRep(id){const r=REP.find(k=>k.id===id);open('Bildirimi kapat',`<p><b>${esc(Q(r.q).t)}</b> Keşfet’te kalır. Bildirim kapatılanlara taşınır.</p>`,'Bildirimi kapat',()=>{r.done='Bildirim kapatıldı';finish('Bildirim kapatıldı.')})},
-pause(id){const a=A(id);open('Paylaşmasını kapat',`<p><b>${esc(a.n)}</b> hesabının bütün paylaşımları Keşfet’te gizlenir. Süre dolunca kısıtlama kendiliğinden kalkar.</p><fieldset class="two"><legend class="lab" style="margin-bottom:8px">Ne kadar?</legend>${radios('dur',[['7','7 gün',`${date(plus(7))} tarihine kadar`],['30','30 gün',`${date(plus(30))} tarihine kadar`]],'7')}</fieldset>`,'Paylaşmasını kapat',()=>{a.exc.share={v:0,dur:picked('dur')};S.draft=null;finish('Hesabın paylaşması kapatıldı.')},'dan')},
-remove(id){const q=Q(id);open('Keşfet’ten kaldır',`<p><b>${esc(q.t)}</b> Keşfet’ten kalkar ve kilitlenir. Sahibi quizi kullanmaya devam eder ama yeniden paylaşamaz.</p>${reasonSet('Sebep (sahibi görür)')}`,'Keşfet’ten kaldır',()=>{q.removed=1;REM.unshift({id,t:q.t,o:q.o,why:picked('why'),on:date(TODAY),by:ROLES[S.role]});REP.filter(r=>r.q===id&&!r.done).forEach(r=>{r.done='Quiz Keşfet’ten kaldırıldı'});finish('Quiz Keşfet’ten kaldırıldı.')},'dan','disabled');need('why')},
-unlock(id){const r=REM.find(k=>k.id===id);open('Kilidi aç',`<p><b>${esc(r.t)}</b> quizinin kilidi kalkar; sahibi yeniden paylaşabilir.</p>`,'Kilidi aç',()=>{REM=REM.filter(k=>k!==r);finish('Kilit açıldı.')})},
+pause(id){const a=A(id);open('Paylaşmasını kapat',`<p><b>${esc(a.n)}</b> hesabının bütün paylaşımları Keşfet’te gizlenir. Süre dolunca kısıtlama kendiliğinden kalkar.</p><fieldset class="two"><legend class="lab" style="margin-bottom:8px">Ne kadar?</legend>${radios('dur',[['7','7 gün',`${date(plus(7))} tarihine kadar`],['30','30 gün',`${date(plus(30))} tarihine kadar`]],'7')}</fieldset>`,'Paylaşmasını kapat',()=>{const e={v:0,dur:picked('dur')};a.exc.share=e;S.draft=null;log('Paylaşma değişti',id,`Açık → Kapalı (${date(until(e))} tarihine kadar)`);finish('Hesabın paylaşması kapatıldı.')},'dan')},
+remove(id){const q=Q(id);open('Keşfet’ten kaldır',`<p><b>${esc(q.t)}</b> Keşfet’ten kalkar ve kilitlenir. Sahibi quizi kullanmaya devam eder ama yeniden paylaşamaz.</p>${reasonSet('Sebep (sahibi görür)')}`,'Keşfet’ten kaldır',()=>{const w=picked('why'),m=MINE.find(k=>k.id===id);if(m){m.lock={why:w,on:date(TODAY)};m.vis=m.saved='ozel'}else q.removed=1;log('Keşfet’ten kaldırıldı',q.o,`${esc(q.t)}: ${w}`);REM.unshift({id,t:q.t,o:q.o,games:q.games,why:w,on:date(TODAY),by:ROLES[S.role]});REP.filter(r=>r.q===id&&!r.done).forEach(r=>{r.done='Quiz Keşfet’ten kaldırıldı'});finish('Quiz Keşfet’ten kaldırıldı.')},'dan','disabled');need('why')},
+unlock(id){const r=REM.find(k=>k.id===id);open('Kilidi aç',`<p><b>${esc(r.t)}</b> quizinin kilidi kalkar; sahibi yeniden paylaşabilir.</p>`,'Kilidi aç',()=>{REM=REM.filter(k=>k!==r);const m=MINE.find(k=>k.id===id);if(m)m.lock=null;log('Kilit açıldı',r.o,esc(r.t));finish('Kilit açıldı.')})},
 del(id){const r=REM.find(k=>k.id===id),q=Q(id)||r
 if(q.block)return open('Bu quiz silinemez',`${note('alert-triangle',`<p>${q.block}</p>`,1)}${q.removed?'':'<p class="sm mut">Şimdilik Keşfet’ten kaldırabilirsiniz.</p>'}`)
-open('Quizi tamamen sil',`<p class="b bad">Geri alınamaz. Sorular, ${q.games} oyun ve sonuçları kalıcı olarak silinir.</p><p class="sm mut">Quiz sahibinin hesabından da gider. Başkalarının kopyaları kalır.</p><div class="col g2"><label class="lab" for="dt">Onaylamak için quiz adını yazın: ${esc(q.t)}</label><input class="inp" id="dt" data-expect="${esc(q.t)}" autocomplete="off"></div>`,'Tamamen sil',()=>{QZ.filter(k=>k.id===id).forEach(k=>{k.removed=1});REM=REM.filter(k=>k.id!==id);REP.filter(k=>k.q===id&&!k.done).forEach(k=>{k.done='Quiz tamamen silindi'});finish('Quiz tamamen silindi.')},'dan','disabled')},
+open('Quizi tamamen sil',`<p class="b bad">Geri alınamaz. Sorular, ${q.games} oyun ve sonuçları kalıcı olarak silinir.</p><p class="sm mut">Quiz sahibinin hesabından da gider. Başkalarının kopyaları kalır.</p><div class="col g2"><label class="lab" for="dt">Onaylamak için quiz adını yazın: ${esc(q.t)}</label><input class="inp" id="dt" data-expect="${esc(q.t)}" autocomplete="off"></div>`,'Tamamen sil',()=>{QZ.filter(k=>k.id===id).forEach(k=>{k.removed=1});MINE=MINE.filter(k=>k.id!==id);log('Quiz tamamen silindi',q.o,esc(q.t));REM=REM.filter(k=>k.id!==id);REP.filter(k=>k.q===id&&!k.done).forEach(k=>{k.done='Quiz tamamen silindi'});finish('Quiz tamamen silindi.')},'dan','disabled')},
 cancel(){dlg.close()},
 }
+const setMb=(x,n,u)=>{x.num=n;x.unit=u;x.v=Math.max(1,Math.round((+n||0)*(u==='GB'?1024:1)))}
 const cur=()=>MINE.find(q=>q.id===route().x)||MINE[0]
 
 /* ---------- Olaylar ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]')
-if(b){if(b.tagName==='A')e.preventDefault();X[b.dataset.a](b.dataset.v);return}
-if(S.menu&&!e.target.closest('.acc')){S.menu=false;draw()}})
+if(b){if(S.bell&&!b.closest('.acc')&&b.dataset.a!=='bell'){S.bell=false;draw()}if(b.tagName==='A')e.preventDefault();X[b.dataset.a](b.dataset.v);return}
+if((S.menu||S.bell)&&!e.target.closest('.acc')){S.menu=S.bell=false;draw()}})
 document.addEventListener('keydown',e=>{
+if(e.key==='Escape'&&S.bell){S.bell=false;draw();($('#bellm')?.offsetParent?$('#bellm'):$('#bell')).focus();return}
 if(e.key==='Escape'&&S.menu){S.menu=false;draw();$('#acc').focus()}
 if(e.target.role==='tab'||e.target.getAttribute?.('role')==='tab'){const i=TABS.findIndex(t=>t[0]===e.target.dataset.v),n=TABS.length,to={ArrowRight:(i+1)%n,ArrowLeft:(i+n-1)%n,Home:0,End:n-1}[e.key];if(to===undefined)return;e.preventDefault();location.hash=`yonetim/${TABS[to][0]}`;S.focus=`tab-${TABS[to][0]}`}})
 document.addEventListener('input',e=>{const t=e.target,d=S.draft
 if(t.id==='s'){S.f.s=t.value;$('#res').innerHTML=results()}
 if(t.dataset.expect)$('#dgo').disabled=t.value.trim()!==t.dataset.expect
-if(t.id==='pw')$('#dgo').disabled=!t.value
 if(t.id==='dn')d.n=t.value
-if(t.dataset.num){d.exc[t.dataset.num].v=Math.max(1,Math.round(+t.value||1));$('#limnotes').innerHTML=limNotes(d)}
+if(t.dataset.num){{const x=d.exc[t.dataset.num];if(t.dataset.num==='mb')setMb(x,t.value,x.unit||'MB');else x.v=Math.max(1,Math.round(+t.value||1))}$('#limnotes').innerHTML=limNotes(d)}
 if(t.dataset.date)d.exc[t.dataset.date].date=t.value})
 document.addEventListener('change',e=>{const t=e.target,d=S.draft
 if(t.id==='go'){const v=t.value;if(v.startsWith('yonetim')){if(S.role==='uye'||!v.endsWith('bildirimler'))S.role='sahip'}if(route().p+'/'+route().x===v)draw();else location.hash=v;return}
@@ -399,6 +440,7 @@ if(t.id==='all'){S.sel=new Set(t.checked?Q(S.quiz).q.map((_,i)=>i):[]);draw();re
 if(t.classList.contains('pick')){t.checked?S.sel.add(+t.value):S.sel.delete(+t.value);draw();return}
 if(t.name==='vis'){cur().vis=t.value;S.err={};draw();document.querySelector(`[name=vis][value=${t.value}]`).focus();return}
 if(t.id==='cat'||t.id==='aud'){cur()[t.id]=t.value;return}
+if(t.id==='u-mb'){setMb(d.exc.mb,d.exc.mb.num??d.exc.mb.v,t.value);$('#limnotes').innerHTML=limNotes(d);return}
 if(t.id==='dr'){d.role=t.value;draw();return}
 if(t.name==='pack'){d.pack=t.value;draw();document.querySelector(`[name=pack][value=${t.value}]`).focus();return}
 if(t.dataset.lim){const k=t.dataset.lim,v=t.value,p=PACKS[d.pack][k];if(v==='')delete d.exc[k];else d.exc[k]={dur:'0',...d.exc[k],v:v==='inf'?INF:v==='x'?(p===INF?3:p):+v};draw();return}
@@ -409,13 +451,14 @@ if(f.id==='shareform'){const q=cur();S.err=q.vis==='acik'?{cat:!q.cat,aud:!q.aud
 if(f.id==='nameform'){const v=$('#name').value.trim();S.err={name:!v};if(v){ME().n=v;S.draft=null}draw();v?say('Hesap adı değişti.'):$('#name').focus()}
 if(f.id==='accform'){const d=S.draft,a=A(d.id);S.err={dn:!d.n.trim()};if(S.err.dn){draw();$('#dn').focus();return}
 const late=Object.keys(d.exc).find(k=>d.exc[k].dur==='d'&&!(until(d.exc[k])>TODAY));if(late){say('İleri bir bitiş tarihi seçin.');$(`#t-${late}`).focus();return}
-const c=[];if(d.n!==a.n)c.push(`Ad: ${esc(d.n)}`);if(d.role!==a.role)c.push(`Görev: ${ROLES[d.role]}`);if(d.pack!==a.pack)c.push(`Paket: ${PACKS[d.pack].n}`)
-const say1=(o,k)=>o.exc[k]?`${val(k,o.exc[k].v)}${until(o.exc[k])?`, ${date(until(o.exc[k]))} tarihine kadar`:', süresiz'}`:`paketteki gibi`
-Object.keys(LIM).forEach(k=>{if(say1(d,k)!==say1(a,k))c.push(`${LIM[k]}: ${say1(d,k)}`)})
+const c=[],arrow=(l,x,y)=>{if(x!==y)c.push([l,`${x} → ${y}`])}
+const lim1=(o,k)=>o.exc[k]?`${val(k,o.exc[k].v)}${until(o.exc[k])?` (${date(until(o.exc[k]))} tarihine kadar)`:''}`:`Paketteki gibi (${val(k,PACKS[o.pack][k])})`
+arrow('Ad',esc(a.n),esc(d.n.trim()));arrow('Görev',ROLES[a.role],ROLES[d.role]);arrow('Paket',PACKS[a.pack].n,PACKS[d.pack].n)
+Object.keys(LIM).forEach(k=>{if(a.exc[k]||d.exc[k])arrow(LIM[k],lim1(a,k),lim1(d,k))})
 if(!c.length){say('Değişiklik yok.');return}
-open('Değişiklikleri kaydet',`<ul class="note col g1">${c.map(x=>`<li>${x}</li>`).join('')}</ul>${limNotes(d)}<div class="col g2"><label class="lab" for="pw">Onaylamak için kendi şifreniz</label><input class="inp" id="pw" type="password" autocomplete="off"></div>`,'Kaydet',()=>{Object.assign(a,structuredClone(d),{n:d.n.trim()});S.draft=null;finish('Hesap güncellendi.')},'pri','disabled')}})
+open('Değişiklikleri kaydet',`<ul class="note col g1">${c.map(([l,x])=>`<li><b>${l}:</b> ${x}</li>`).join('')}</ul>${limNotes(d)}`,'Kaydet',()=>{Object.assign(a,structuredClone(d),{n:d.n.trim()});S.draft=null;c.forEach(([l,x])=>log(`${l} değişti`,a.id,x));finish('Hesap güncellendi.')})}})
 dlg.addEventListener('close',()=>{onSubmit=null})
-addEventListener('hashchange',()=>{if(location.hash==='#studio-main')return;S.menu=false;S.err={};if(route().p!=='yonetim-hesap')S.draft=null;draw();if(S.focus){document.getElementById(S.focus)?.focus();S.focus=null}else if(document.activeElement===document.body){scrollTo(0,0);$('#view h1')?.focus({preventScroll:true})}else if(document.activeElement.id!=='go'&&!document.activeElement.id.startsWith('tab-'))scrollTo(0,0)})
+addEventListener('hashchange',()=>{if(location.hash==='#studio-main')return;S.menu=S.bell=false;S.err={};if(route().p!=='yonetim-hesap')S.draft=null;draw();if(S.focus){document.getElementById(S.focus)?.focus();S.focus=null}else if(document.activeElement===document.body){scrollTo(0,0);$('#view h1')?.focus({preventScroll:true})}else if(document.activeElement.id!=='go'&&!document.activeElement.id.startsWith('tab-'))scrollTo(0,0)})
 draw()
 </script>
 </body>
