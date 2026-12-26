@@ -21,7 +21,7 @@ Oyun açılırken iki **katılım modundan** biri seçilir (§3.3):
 | Rol | Kimlik | Nasıl elde edilir | Yetki |
 |---|---|---|---|
 | `admin` | Stüdyo hesabı (e-posta + şifre); hesaplar birden çoktur, içerik hesaba özeldir (S42) | `POST /auth/login` → JWT | Tüm içerik (quiz, soru, medya, tema, hazır gruplar), oyun açma (açan cihaz için host oturumu üretilir), host/display/player oturumlarını iptal etme, sonuçları dışa aktarma. Oyun kontrol uçlarını JWT ile **çağıramaz** (S01); oyunu bir host oturumu üzerinden yönetir. |
-| `moderator` | `users.duty = moderator` olan stüdyo hesabı (S57) | Site sahibi verir | `admin`'in kendi hesabındaki yetkileri + Keşfet bildirimleri, Keşfet'ten kaldırma, paylaşma yetkisini 7/30 gün kapatma (EXPLORE.md). Hesap ve paket yönetemez; özel quiz, sonuç ve e-posta göremez. |
+| `moderator` | `users.duty = moderator` olan stüdyo hesabı (S57) | Site sahibi verir | `admin`'in kendi hesabındaki yetkileri + Keşfet bildirimleri, Keşfet'ten kaldırma, görevli olmayan hesabın paylaşma yetkisini 7/30 gün kapatma (EXPLORE.md). Bildirenin adını da göremez. Hesap ve paket yönetemez; özel quiz, sonuç ve e-posta göremez. |
 | `host` | Oyun başına host oturumu | Oyunu açan admin isteğiyle ya da `POST /games/:id/host-sessions` (admin) ya da tek kullanımlık telefon eşleştirme bağlantısı (§9.3) → opak host token | Bir oyunu yönetir: soru gösterme, süre, kapatma, cevabı açma, puan düzeltme, cevap girme (`host`/`both` modunda), grup çıkarma, etap bitirme, display bileti ve telefon eşleştirme bağlantısı üretme. İçeriği **düzenleyemez**. |
 | `player` | Grup cihazı | `POST /play/join` (açık girişte oyun PIN'i + grup adı; hazır modda grup kodu ya da QR) → opak player token | Yalnızca kendi grubunun adına, açık penceredeki soruya bir cevap gönderir; kendi grubunun durumunu ve genel skor tablosunu görür. |
 | `display` | Projeksiyon ekranı | Host'un ürettiği tek kullanımlık display biletinin (§9.3) değiş tokuşu → opak display token | Yalnızca okuma: oyunun herkese açık görünümü. Hiçbir değişiklik yapamaz. |
@@ -129,9 +129,9 @@ Genel kurallar:
 | `id` | BIGSERIAL | PK; ekleme sırası |
 | `source` | VARCHAR(8) | NOT NULL; CHECK ∈ (`panel`,`command`,`link`) |
 | `actor_id` | UUID | FK → `users.id` RESTRICT; yalnız ve her zaman `panel`'de dolu |
-| `action` | VARCHAR(24) | NOT NULL; `account_created`, `password_link_created`, `password_set` (bağlantı kullanıldı), `password_reset`, `account_disabled`, `account_enabled`, `owner_set`; Faz 5.6 ile `name_changed`, `duty_changed`, `plan_changed`, `override_set`, `override_removed`, `quiz_removed`, `quiz_unlocked`, `quiz_deleted`, `reports_dismissed`, `share_suspended` |
+| `action` | VARCHAR(24) | NOT NULL; `account_created`, `password_link_created`, `password_set` (bağlantı kullanıldı), `password_reset`, `account_disabled`, `account_enabled`, `owner_set`; Faz 5.6 ile `name_changed`, `own_name_changed` (kişi kendi adını değiştirdi), `duty_changed`, `plan_changed`, `override_set`, `override_removed`, `quiz_removed`, `quiz_unlocked`, `quiz_deleted`, `reports_dismissed`, `share_suspended` |
 | `account_id` | UUID | NOT NULL; FK → `users.id` RESTRICT; işlemin yapıldığı hesap (quiz işlemlerinde quizin sahibi) |
-| `detail` | JSONB | NULL; quiz işlemlerinde `{quiz_id, reason, days}`. Quiz başlığı ve bildiren hesap yazılmaz (Faz 5.6) |
+| `detail` | JSONB | NULL; eski ve yeni değer (Faz 5.6). Ad, görev, paket: `{from, to}`; istisna: `{capability, from, to}`, uçlar `{value, expires_at, reason}` ya da `null`; quiz işlemlerinde `{quiz_id, reason}`. Quiz başlığı ve bildiren hesap yazılmaz |
 | `created_at` | TIMESTAMPTZ | NOT NULL |
 
 - İşlemle aynı transaction'da yazılır; şifre ve bağlantı yazılmaz. Durumu değiştirmeyen istek (zaten dondurulmuş hesabı dondurmak) kayıt üretmez.
@@ -157,8 +157,8 @@ Hesabın beş yetkisi vardır. Paketin değerleri kodda tek yerde sabittir:
 |---|---|---|---|---|---|
 | `limited` (Kısıtlı) | 1 | 0 | 100 | 1 | 20 |
 | `standard` (Standart) | 1 | 1 | `MEDIA_QUOTA_MB` | sınırsız | 100 |
-| `trusted` (Güvenilir) | 1 | 1 | 1024 | sınırsız | 100 |
-| `institution` (Kurum) | 1 | 1 | 3072 | sınırsız | 100 |
+| `trusted` (Güvenilir) | 1 | 1 | max(1024, `MEDIA_QUOTA_MB`) | sınırsız | 100 |
+| `institution` (Kurum) | 1 | 1 | max(3072, `MEDIA_QUOTA_MB`) | sınırsız | 100 |
 
 `account_overrides` pakete istisna ya da kısıtlama yazar:
 
@@ -171,9 +171,23 @@ Hesabın beş yetkisi vardır. Paketin değerleri kodda tek yerde sabittir:
 | `reason` | VARCHAR(200) | NULL |
 | `created_by`, `created_at` | | kaydı yazan hesap ve zaman |
 
-- Bir yetkide en çok bir kalıcı ve bir süreli kayıt birlikte durabilir. **Geçerli değer:** süresi dolmamış süreli kayıt → kalıcı kayıt → paket. İstek anında hesaplanır; süre dolunca kendiliğinden döner.
+- Bir yetkide en çok bir kalıcı ve bir süreli kayıt birlikte durabilir. **Geçerli değer:** süresi dolmamış süreli kayıt → kalıcı kayıt → paket. İstek anında hesaplanır; süre dolunca kendiliğinden döner. Dolan kayıt, bildirimi yazılırken silinir (§3.2d).
+- Depolama paketten bağımsız serbest sayı olarak da verilebilir (`media_quota_mb` istisnası, 0–1.000.000).
 - Sınırın küçülmesi veri silmez ve süren oyunu kesmez: dosyalar kalır, yalnız yeni yükleme, yeni oyun ve yeni paylaşım durur.
-- `teams_per_game` ürünün kendi sınırlarını (§3.6: hazır grup 40, açık giriş 100) yükseltmez.
+- `teams_per_game` ürünün kendi sınırlarını (§3.6: hazır grup 40, açık giriş 100) yükseltmez. Değer açılışta `games.max_teams`'e yazılır. Demo ne açık oyun ne grup sınırına takılır.
+
+#### 3.2d `AccountNotification` (stüdyo zili, S63)
+
+| Alan | Tip | Kural |
+|---|---|---|
+| `id` | BIGSERIAL | PK; liste sırası ve imleç |
+| `user_id` | UUID | NOT NULL; FK → `users.id` CASCADE; bildirimi alan |
+| `kind` | VARCHAR(32) | NOT NULL; türler ve `data` biçimleri EXPLORE.md "Stüdyo bildirimleri" |
+| `data` | JSONB | NOT NULL; işlemi yapanı içermez. Quiz adı anlık kopyadır |
+| `created_at`, `read_at` | TIMESTAMPTZ | `read_at` NULL = okunmadı |
+
+- Bildirilen işlemle aynı transaction'da yazılır. Kişinin kendi yaptığı değişiklik bildirim üretmez.
+- Süre dolumu zamanlayıcısızdır: bildirimler okunurken bir kez yazılır.
 
 ### 3.3 `Quiz` ve `Game`
 
@@ -231,6 +245,7 @@ Hesabın beş yetkisi vardır. Paketin değerleri kodda tek yerde sabittir:
 | `options_with_timer` | BOOLEAN | NOT NULL DEFAULT false; açılıştaki quiz/yarışma değeri (her oturum bunu kopyalar) |
 | `grand_final` | BOOLEAN | NOT NULL DEFAULT false; açılıştaki quiz/yarışma değeri. Bütün etaplar için tektir, oturuma kopyalanmaz; host `set_grand_final` ile değiştirir. Özellikten önce açılmış oyunlarda false'tur, eskisi gibi biterler |
 | `theme_id` | UUID | NULL; FK → `themes.id` ON DELETE SET NULL; açılıştaki quiz temasının kimliği (tema kaydının kendisi kopyalanmaz; temada yapılan değişiklik açık oyuna yansır, §3.4) |
+| `max_teams` | SMALLINT | NOT NULL DEFAULT 100; 2–100; açılışta hesabın `teams_per_game` değerinden yazılır, sonra değişmez; demoda 100 (§3.2c) |
 | `demo_owner_id` | UUID | NULL; FK → `users.id`; yalnız başka hesabın quizinden açılan demoda dolu. Oyunun sahibi önce bu alandan, boşsa kaynaktan okunur (S61) |
 | `started_at` | TIMESTAMPTZ | NOT NULL |
 | `finished_at` | TIMESTAMPTZ | NULL |
@@ -356,7 +371,7 @@ Etaplar oyuna aittir. Hızlı oyunun (açık giriş) tek etabı vardır; çok et
 | `logo_asset_id` | UUID | NULL; FK → `media_assets.id` ON DELETE RESTRICT; hazır modda kopya, açık girişte NULL |
 | `created_at`, `updated_at` | | |
 
-- Oyun başına en fazla 40 grup (hazır mod), açık girişte 100 (101. katılım 409 `game_full`; çekilmiş gruplar sayılmaz, onlarla birlikte etapta en çok 500 satır). Hazır gruplu bir etapta ≤ 40 (`StageTeam`). Hesabın `teams_per_game` değeri daha küçükse o geçerlidir (§3.2c).
+- Oyun başına en fazla 40 grup (hazır mod), açık girişte 100 (101. katılım 409 `game_full`; çekilmiş gruplar sayılmaz, onlarla birlikte etapta en çok 500 satır). Hazır gruplu bir etapta ≤ 40 (`StageTeam`). `games.max_teams` daha küçükse o geçerlidir (§3.2c): hazır gruplu açılışta 409 `plan_team_limit`, açık girişte `game_full`.
 - Açık girişte UNIQUE(`game_id`, `name_key`) WHERE `name_key IS NOT NULL` — grup adı oyun içinde benzersizdir (karar S29; çakışma 409 `team_name_taken`). Ad 1–24 rune; satır sonu, kontrol ve biçim karakteri içeremez (400 `validation_failed`). Küfür filtresi yoktur; host grubu çıkarabilir (karar S28).
 - Grup kimliği üç ipucudur (DESIGN.md §3.1.4): **numara** = etaptaki `StageTeam.position + 1` (saklanmaz), **şekil** = `shape` + `fill`, **renk** = `color`. Aynı etabın `StageTeam` satırlarında aynı `color` ve aynı (`shape`, `fill`) iki kez bulunamaz; denetim etap satırı `FOR NO KEY UPDATE` ile kilitliyken yapılır (§3.7). Açık girişte kimlik bu kurala göre seçildiği için çakışma oluşmaz.
 - **Grup çıkarma (host, `DELETE /host/game/teams/:teamId`):** grubun hiç `Answer` ya da `ScoreEvent` kaydı yoksa (tipik olarak lobide) `GameTeam` silinir, cihazlarına `revoked` gider ve açık girişte ad yeniden kullanılabilir. Geçmişi varsa satır silinmez; güncel etapta `withdrawn` yapılır (§3.7) ve cihazları iptal edilir. Açık girişte `POST /host/game/teams/remove` seçilen grupları aynı kuralla tek işlemde çıkarır.
@@ -1250,7 +1265,9 @@ data: {"reason":"revoked"}
 | POST | `/auth/login` | — | `{email, password}` → `{token, expires_at, user}` | 401 `invalid_credentials` (e-posta yok ve şifre yanlış aynı kod), 423 `account_locked`, 429 |
 | POST | `/auth/password-link` | — | `{token, password}` → `{}`; kişi şifresini bağlantıyla belirler (§3.2b), oturum açılmaz | 401 `invalid_ticket` (yok, kullanılmış, yenilenmiş, süresi dolmuş, hesap dondurulmuş: hepsi aynı), 400 `weak_password` (bağlantı tükenmez), 429 |
 | GET | `/me` | admin | → `{id, email, name, ui_locale, is_platform_owner, duty, plan, capabilities}`; `capabilities` beş yetkinin geçerli değeridir (§3.2c; `explore` ve `share` true/false), sınırsız `open_games` `null` | 401 |
-| PUT | `/me/name` | admin | `{name}` → `{}`; hesap adı Keşfet kartında görünür (S60) | 400 `invalid_name` |
+| PUT | `/me/name` | admin | `{name}` → `{}`; hesap adı Keşfet kartında görünür (S60) | 400 `invalid_name` (e-posta biçimindeki ad dahil), 429 |
+| GET | `/me/notifications?cursor=&limit=` | admin | → `{items: [{id, kind, data, created_at, read_at}], next_cursor, unread}` (§3.2d) | 400 |
+| POST | `/me/notifications/read` | admin | `{up_to_id}` → `{}` | 400 |
 | PATCH | `/me` | admin | `{name?, ui_locale?}` → user | 400 |
 | PUT | `/me/password` | admin | `{current_password, new_password}` → `{token}` (yeni `tv` ile); hesabın tüm host oturumları da iptal edilir (`revoked`) | 400 `wrong_password`, 400 `weak_password` |
 | POST | `/me/sessions/revoke-all` | admin | `{current_password}` → `{token}`; `tv` artar, hesabın tüm host ve display oturumları da iptal edilir (`revoked`); şifre değişimiyle aynı hız sınırı | 400 `wrong_password` |
@@ -1272,16 +1289,16 @@ Açık kayıt ve hesap silme ucu yoktur. Hesapları yalnız site sahibi yönetir
 | POST | `/admin/accounts/:id/password-link` | owner | `{current_password}` → `{account_id, url, expires_at}`, 201; eski bağlantı geçersiz olur | 409 `account_frozen` |
 | POST | `/admin/accounts/:id/disable` | owner | `{current_password}` → `{}`; stüdyo oturumları düşer, açık oyunlar sürer | 409 `own_account` |
 | POST | `/admin/accounts/:id/enable` | owner | `{current_password}` → `{}` | — |
-| PATCH | `/admin/accounts/:id` | owner | `{name?, duty?, plan?}` | 400, 404 |
-| PUT | `/admin/accounts/:id/overrides/:capability` | owner | `{value, expires_in_days?, reason?}`; gün verilirse süreli, verilmezse kalıcı kayıt (§3.2c) | 400, 404 |
-| DELETE | `/admin/accounts/:id/overrides/:capability?kind=permanent\|temporary` | owner | seçilen kaydı kaldırır | 400, 404 |
-| GET | `/admin/events` | owner | → son 50 kayıt, yeniden eskiye: `[{id, source, action, account_name, account_email, created_at}]` | — |
+| PATCH | `/admin/accounts/:id` | owner | `{name?, duty?, plan?}` → `{}`; şifre istemez | 400 `validation_failed`, `invalid_name`, 404 |
+| PUT | `/admin/accounts/:id/overrides/:capability` | owner | `{value, expires_in_days?, reason?}`; gün (1–365) verilirse süreli, verilmezse kalıcı kayıt (§3.2c); şifre istemez | 400 `validation_failed`, 404 |
+| DELETE | `/admin/accounts/:id/overrides/:capability?kind=permanent\|temporary` | owner | seçilen kaydı kaldırır; şifre istemez | 400, 404 |
+| GET | `/admin/events` | owner | → son 50 kayıt, yeniden eskiye: `[{id, source, action, detail, actor_name, account_name, account_email, created_at}]` | — |
 | GET | `/admin/games` | owner | → açık oyunlar, son işleme göre: `[{id, account_name, started_at, playing, status, stage, stage_count, question, question_count, tiebreak, team_count, last_activity_at, host_connected}]` | — |
 | GET | `/admin/status` | owner | → `{version, built_at, disk: {free_bytes, total_bytes}, last_backup: {finished_at, verified, offsite}, last_backup_success_at, backup_stale}`; okunamayan parça `null` | — |
 
 - **Yetki:** admin JWT + `users.is_platform_owner`. İşaret her istekte kullanıcı satırından okunur, JWT'de rol yoktur. Başka hesap 404 `not_found` alır; belirteçsiz 401; host, play ve display belirteci 403. Moderatör `/admin` uçlarını kullanamaz; onun uçları `/moderation` altındadır (§8.3b).
-- Ad, görev, paket ve istisna değişikliklerinin hepsi `platform_events`'e yazılır (§3.2a).
-- Hesap değiştiren her uç site sahibinin kendi şifresini ister (400 `wrong_password`) ve `PUT /me/password` ile aynı dakikada 5 sayacını kullanır.
+- Ad, görev, paket ve istisna değişikliklerinin hepsi eski ve yeni değeriyle `platform_events`'e (§3.2a) ve hesabın bildirimlerine (§3.2d) yazılır.
+- Hesap açan, bağlantı üreten, donduran ve açan uçlar site sahibinin kendi şifresini ister; ad, görev, paket, istisna ve quiz silme istemez (S64). Şifreli uçlar şifreyi denetler (400 `wrong_password`) ve `PUT /me/password` ile aynı dakikada 5 sayacını kullanır.
 - Hedef hesabın durumu hiçbir zaman 401 döndürmez: istemci 401'de kendi oturumunu siler.
 - `url` = `<origin>/set-password#t=<kod>`; kod sorguya, loga ve kayda yazılmaz. Sayfa kodu okur okumaz adresten siler ve isteği kimliksiz gönderir: 401 `invalid_ticket` aynı sekmedeki stüdyo oturumunu düşürmez. Kayıttan sonra giriş sayfasına gider; sekmede başka bir hesabın oturumu açıksa (`GET /me` hâlâ geçerli) gitmez, uyarıyla kalır.
 - Bu tablodaki yanıtlar hiçbir oyun ya da quiz içeriği taşımaz, yalnız sayılar ve durum. Quiz ve etap adı, soru, sonuç, grup adı ve PIN girmez (izin listesi testi). Panelden oyuna müdahale yoktur. İstisna (S56): site sahibi paylaşılmış ya da kaldırılmış bir quizi tamamen silebilir (§8.3b); hiç paylaşılmamış quize erişemez.
@@ -1299,7 +1316,7 @@ Açık kayıt ve hesap silme ucu yoktur. Hesapları yalnız site sahibi yönetir
 | DELETE | `/quizzes/:id` | admin | `{confirm_title}` → `{}`; oyunlarıyla birlikte silinir (§3.19) | 409 `game_open`, 409 `quiz_in_competition` (+ `competitions`), 400 `confirmation_mismatch` |
 | GET | `/quizzes/:id/readiness` | admin | → `{ready: bool, problems: [{code, ref_type, ref_id}], warnings: [{code, ref_type, ref_id, locale?}]}`; `ready = problems boş`. `ref_type` ∈ `quiz`, `question`, `option`, `team`. Sorun kodları: `no_questions`, `missing_default_text`. Uyarı kodları: `missing_translation` (+`locale`) | 404 |
 | GET | `/quizzes/:id/games` | admin | → `[{id, join_mode, status, started_at, finished_at, team_count, stage_count, winner: {name} \| null}]` (`started_at` azalan, en çok 500) | 404 |
-| POST | `/quizzes/:id/games` | admin | `{host_label?, request_id}` → `{game, host_token, host_expires_at}`, 201. Hızlı oyun: her zaman `join_mode = open`, tek etap (§3.3). `join_mode`, `stages` ya da `team_ids` gönderilirse 400 `validation_failed`. Aynı `request_id` ile tekrar 200 + aynı oyun (yeni host oturumu üretilmez; `host_token` yalnızca ilk yanıtta döner, tekrarında `null`) | 409 `game_open` (+ `game_id`), 422 `quiz_not_ready`, 400 `validation_failed` |
+| POST | `/quizzes/:id/games` | admin | `{host_label?, request_id}` → `{game, host_token, host_expires_at}`, 201. Hızlı oyun: her zaman `join_mode = open`, tek etap (§3.3). `join_mode`, `stages` ya da `team_ids` gönderilirse 400 `validation_failed`. Aynı `request_id` ile tekrar 200 + aynı oyun (yeni host oturumu üretilmez; `host_token` yalnızca ilk yanıtta döner, tekrarında `null`) | 409 `game_open` (+ `game_id`), 409 `open_game_limit` (§3.2c), 422 `quiz_not_ready`, 400 `validation_failed` |
 | POST | `/demo?lang=` | admin | isteğe bağlı `{quiz_id}` ya da `{competition_id}` → `{game, host_token, host_expires_at, bots:[{team_id, token}]}`, 201; hesabın önceki demosunu silip yenisini açar (§3.3). `quiz_id` hesabın kendi quizi ya da Keşfet'te görünen bir quiz olabilir (S61). Kaynak yoksa hazır demo `lang` dilinde açılır (yoksa ya da desteklenmiyorsa `tr`). `bots` yalnız yarışmada doludur. İdempotent değildir, her istek yeni demo açar | Oyun açmanın hazırlık hataları; başkasının Keşfet'te görünmeyen kaynağı 404 |
 | DELETE | `/demo` | admin | → `{}`; hesabın demosunu iz bırakmadan siler, demo yoksa da 200 | — |
 | GET | `/games` | admin | → `{open: [...], finished: [...]}` stüdyo anasayfası: hesabın açık oyunları (en çok 20) ve son biten 5 oyunu, quiz ve yarışma birlikte, `started_at` azalan; öğe `{id, quiz_id, competition_id, title, join_mode, status, started_at, finished_at, team_count, stage_count, winner}` (`/quizzes/:id/games` ile aynı) | — |
@@ -1328,7 +1345,7 @@ Yarışma uçları quiz uçlarının desenini izler (sahiplik, imleçli liste, `
 | PUT | `/competitions/:id/stages` | admin | `{stages: [{quiz_id, title?, question_count?, advance_count?, carry_points?, answer_mode?, scoring_rule?}]}` (tam liste, sıra = dizi sırası) → stages | 400 `stage_limit`, `advance_without_next_stage`, `validation_failed` (dilim quiz'in kalan sorusunu aşıyor, başka hesabın quiz'i, bilinmeyen kural) |
 | GET | `/competitions/:id/readiness` | admin | → `{ready, problems, warnings}`; `ref_type` ∈ `competition`, `stage`, `question`, `option`, `team`. Sorunlar: `no_stages`, `stage_empty`, `not_enough_teams`, `missing_default_text`. Uyarı: `missing_translation` (+`locale`) | 404 |
 | GET | `/competitions/:id/games` | admin | → `/quizzes/:id/games` ile aynı şekil | 404 |
-| POST | `/competitions/:id/games` | admin | `{team_ids?: [competition_team_id…] (yoksa tüm gruplar, sıra = position), host_label?, request_id}` → `{game, host_token, host_expires_at}`, 201; açılış §3.3; idempotency `/quizzes/:id/games` ile aynı | 409 `game_open` (+ `game_id`), 422 `competition_not_ready`, 400 `validation_failed` (başka yarışmanın grubu, 2'den az grup), 409 `team_color_taken`, 409 `team_shape_taken` |
+| POST | `/competitions/:id/games` | admin | `{team_ids?: [competition_team_id…] (yoksa tüm gruplar, sıra = position), host_label?, request_id}` → `{game, host_token, host_expires_at}`, 201; açılış §3.3; idempotency `/quizzes/:id/games` ile aynı | 409 `game_open` (+ `game_id`), 409 `open_game_limit`, 409 `plan_team_limit` (§3.2c), 422 `competition_not_ready`, 400 `validation_failed` (başka yarışmanın grubu, 2'den az grup), 409 `team_color_taken`, 409 `team_shape_taken` |
 
 ### 8.3b Keşfet ve bildirimler (Faz 5.6)
 
@@ -1341,7 +1358,7 @@ Gövdeler, yanıtlar ve hata kodları `docs/EXPLORE.md` "API" bölümündedir; b
 | `POST /explore/quizzes/:id/copy` | admin + `explore` | Tamamını ya da seçilen soruları kendi hesabına kopyalama |
 | `POST /explore/quizzes/:id/reports` | admin + `explore` | Bildirme |
 | `GET /moderation/reports`, `POST /moderation/quizzes/:id/dismiss-reports`, `…/remove`, `…/suspend-sharing` | moderator, owner | Bildirimler, kaldırma ve kilit, sahibinin paylaşma yetkisini 7/30 gün kapatma |
-| `GET /admin/explore/removed`, `POST /admin/quizzes/:id/unlock`, `DELETE /admin/quizzes/:id` | owner | Kaldırılanlar, kilidi açma, tamamen silme (`{confirm_title}`; 409 `game_open`, `quiz_in_competition` aynen) |
+| `GET /admin/explore/removed`, `GET /admin/quizzes/:id`, `POST /admin/quizzes/:id/unlock`, `DELETE /admin/quizzes/:id` | owner | Kaldırılanlar, kilitli quizin içeriği, kilidi açma, tamamen silme (`{confirm_title, reason, note?}`; 409 `game_open`, `quiz_in_competition` aynen) |
 
 Keşfet'te görünmeyen quiz (özel, gizli, kaldırılmış, yok) her Keşfet ucunda aynı 404 `not_found`'dur.
 
@@ -1662,7 +1679,7 @@ Bellek sınırı: kova ve başarısızlık haritalarının her biri en çok 100.
 | `POST /auth/login` | IP başına 20/dk; IP+e-posta başına 5 hata → o IP'ye 15 dk kilit; e-posta başına toplam 100 hata → hesaba 15 dk kilit | 429 / 423 |
 | `POST /host/pair`, `POST /display/claim` | IP başına 10/dk | 429 |
 | `POST /auth/password-link` | IP başına 10/dk; geçersiz kod bcrypt'ten önce reddedilir | 429 |
-| `POST /admin/accounts…` (hesap değiştiren uçlar) | `PUT /me/password` ile ortak: hesap başına 5/dk | 429 |
+| `POST /admin/accounts…` (şifre isteyen uçlar) | `PUT /me/password` ile ortak: hesap başına 5/dk | 429 |
 | `POST /host/pairing-tickets`, `POST /host/display-tickets` | Host token başına 10/dk | 429 |
 | `POST /play/pin`, `POST /play/join` | §9.4 (PIN ve kod için ayrı başarısızlık sayaçları) | 429 |
 | `POST /play/rejoin` | `/play/join` ile aynı kova ve PIN sayacı | 429 |
@@ -1672,6 +1689,7 @@ Bellek sınırı: kova ve başarısızlık haritalarının her biri en çok 100.
 | `POST /media` | Admin başına 30/dk | 429 |
 | `POST /explore/quizzes/:id/copy` | Hesap başına 10/dk, aynı anda tek kopya (geri yüklemeyle ortak) | 429 |
 | `POST /explore/quizzes/:id/reports` | Hesap başına 10/dk | 429 |
+| `PUT /me/name` | Hesap başına 5/dk (her değişiklik silinmeyen kayıt yazar) | 429 |
 | Diğer admin uçları | Admin başına 300/dk | 429 |
 
 ### 9.6 Yükleme doğrulaması (`pkg/mediaproc`)
@@ -1877,11 +1895,14 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S52 | Yeni kullanıcı oyunu yönetmeyi nasıl öğrenir? | Karar (2026-12-25) | Canlı demo: hazır demo quizle açılan gerçek bir oyun; host ve yarışma ekranı tek sayfada, sahte gruplar kendiliğinden cevap verir. Listelerde görünmez, kapanınca silinir (§3.3). Kendi quiz ve yarışması için S53. Yanında herkese bir kez açılan stüdyo rehberi ve herkese açık yardım sayfası gelir (OGRENME_PLANI.md). |
 | S53 | Demo kullanıcının kendi içeriğiyle de açılır mı? | Karar (2026-12-25) | Evet, quiz ve yarışmayla; S24'ün "bot istemci yoktur" hükmünü değiştirir. Kart menüsünden, "Oyna" penceresinden ve demo sayfasındaki listeden seçilir. Gerçek telefonlar da katılabilir; telefonun girdiği grubun yerine sahte grup cevap vermez. Oyun soruları zaten dondurduğu için quiz kopyalanmaz, oyun işaretlenir (§3.3). |
 | S54 | Hesaplar birbirinin içeriğini görebilir mi? | Karar (2026-12-26) | Yalnız sahibinin paylaştığı quizi. Stüdyoda "Keşfet": quiz Özel ya da Herkese açıktır, varsayılan ve mevcutlar özeldir. Onaysız yayına girer, hep güncel hâli görünür, kartta hesap adı yazar, e-posta yazmaz. Kategori ve kitle sabit listeden seçilir. Giriş yapmadan görülmez. S42 ve S50'yi kısmen değiştirir. Ayrıntı `docs/EXPLORE.md`. |
-| S55 | Paylaşılan quiz nasıl alınır? | Karar (2026-12-26) | Tamamı ya da seçilen sorular kopyalanır; kopya bağımsızdır, medyası kopyalayanın kotasından düşer. Özel tema varsayılana döner ve söylenir, sistem teması korunur. Önizleme salt okunurdur, cevaplar "Cevapları göster" ile gelir. |
-| S56 | Uygunsuz paylaşım nasıl ele alınır? | Karar (2026-12-26) | Sebep seçerek bildirme; bildirenin kimliği quiz sahibine gösterilmez. Keşfet'ten kaldırma kilitler, sahibi sebebi görür, kilidi yalnız site sahibi açar. "Tamamen sil" ayrıdır, yalnız site sahibindedir: ad yazılarak onaylanır, oyun ve sonuçlar da gider, açık oyun ve yarışma engeli korunur. |
-| S57 | Site sahibinden başka görev olacak mı? | Karar (2026-12-26) | Evet: üye, moderatör, site sahibi. Moderatör bildirimleri kapatır, quizi Keşfet'ten kaldırır, paylaşma yetkisini 7 ya da 30 gün kapatır. Kilidi açamaz, silemez, hesap ve paket yönetemez; özel quiz, sonuç ve e-posta göremez. İşlemleri Son işlemler'e yazılır. |
-| S58 | Hesap sınırları nasıl belirlenir? | Karar (2026-12-26; sayılar öneri) | Görevden ayrı dört paket: Kısıtlı, Standart, Güvenilir, Kurum (§3.2c). Mevcut hesaplar Standart olur, hak kaybetmez. Hesaba kalıcı ya da süreli istisna verilir, süreli olan kendiliğinden kalkar. Sınır küçülünce veri silinmez, süren oyun kesilmez. |
+| S55 | Paylaşılan quiz nasıl alınır? | Karar (2026-12-26) | Tamamı ya da seçilen sorular kopyalanır; kopya bağımsızdır, medyası kopyalayanın kotasından düşer. Özel tema varsayılana döner ve söylenir, sistem teması korunur. Önizleme salt okunurdur, cevaplar "Cevapları göster" ile gelir. Seçilen sorular yeni quize ya da var olan bir quizin sonuna eklenir; ara slaytlar yalnız tam kopyada gelir. Eklenme sayısı farklı hesap sayısıdır. Kopya yeniden paylaşılabilir. |
+| S56 | Uygunsuz paylaşım nasıl ele alınır? | Karar (2026-12-26) | Sebep seçerek bildirme; bildirenin kimliği quiz sahibine gösterilmez. Keşfet'ten kaldırma kilitler, sahibi sebebi görür, kilidi yalnız site sahibi açar. "Tamamen sil" ayrıdır, yalnız site sahibindedir: ad yazılarak onaylanır, oyun, sonuç ve başka yerde kullanılmayan medya da gider, açık oyun ve yarışma engeli korunur. Bildireni yalnız site sahibi görür. Kilit açılınca quiz özel kalır. |
+| S57 | Site sahibinden başka görev olacak mı? | Karar (2026-12-26) | Evet: üye, moderatör, site sahibi. Moderatör bildirimleri kapatır, quizi Keşfet'ten kaldırır, paylaşma yetkisini 7 ya da 30 gün kapatır. Kilidi açamaz, silemez, hesap ve paket yönetemez; özel quiz, sonuç ve e-posta göremez. Bildirim olmadan da kaldırabilir; görevlilerin paylaşma yetkisini kapatamaz, verilen kısıtlamayı kaldıramaz ve kısaltamaz. İşlemleri Son işlemler'e yazılır. |
+| S58 | Hesap sınırları nasıl belirlenir? | Karar (2026-12-26; sayılar öneri) | Görevden ayrı dört paket: Kısıtlı, Standart, Güvenilir, Kurum (§3.2c). Mevcut hesaplar Standart olur, hak kaybetmez. Hesaba kalıcı ya da süreli istisna verilir, süreli olan kendiliğinden kalkar. Sınır küçülünce veri silinmez, süren oyun kesilmez. Güvenilir ve Kurum, Standart'tan az depolama vermez. Depolama serbest sayı olarak yazılabilir. Demo sınırlara takılmaz. |
 | S59 | Paylaşma yetkisi kapanınca paylaşımlar ne olur? | Karar (2026-12-26) | Hepsi gizlenir, yetki geri gelince yeniden görünür. Quiz kayıtları değişmez, görünürlük istek anında hesaplanır. |
 | S60 | Hesap adını kim değiştirir? | Karar (2026-12-26) | Kişinin kendisi (`PUT /me/name`) ve site sahibi. |
 | S61 | Keşfet'teki quiz kopyalanmadan denenebilir mi? | Karar (2026-12-26) | Evet, canlı demoyla (S52, S53). Demo açan hesaba aittir, quiz sahibi görmez (`games.demo_owner_id`). |
-| S62 | Keşfet'in kararlaştırılmamış ayrıntıları | Açık | EXPLORE.md "Açık sorular" (AS-1 … AS-18), önerileriyle. İlgili adım cevaplanmadan başlamaz; bu satır için varsayılan uygulanmaz. |
+| S62 | Keşfet'te ne, nasıl listelenir? | Karar (2026-12-26) | 13 kategori ve 5 kitle; başlık ve hesap adında arama; kategori, kitle, dil süzgeci; "en yeni" (varsayılan) ve "en çok eklenen". Oynanamayan quiz paylaşılamaz. Dondurulmuş hesabın paylaşımları gizlenir. Özel tema önizleme ve demoda görünmez. Adı e-posta biçiminde olan hesap paylaşamaz. Yetkisi kapalı hesapta menü gizlenir (EXPLORE.md X20–X35). |
+| S63 | Hesap, hakkında yapılan işlemi nasıl öğrenir? | Karar (2026-12-26) | Stüdyodaki zilden (§3.2d): quizi kaldırıldı, kilidi açıldı, silindi, eklendi (toplu, ad verilmeden); adı, görevi, paketi ya da sınırı değişti, kısıtlama doldu; bildirdiği quiz incelendi (sonuç söylenmez). İşlemi yapan "Sorla ekibi" görünür. E-posta sonraki iştir. |
+| S64 | Yönetim işlemlerinin hangisi şifre ister? | Karar (2026-12-26) | Bugün isteyenler (hesap açma, bağlantı, dondurma, açma) ister. Ad, görev, paket, istisna ve quizi tamamen silme istemez; silmede quizin adı yazılır. |
+| S65 | İstisna ve kısıtlama sebebi hesabın bildiriminde görünür mü? | Açık | Varsayılan: hayır, `reason` yalnız Son işlemler'de ve panelde durur. Öneri: evet, panelde "hesap sahibi görür" uyarısıyla (EXPLORE.md "Açık soru"). |

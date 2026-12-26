@@ -331,11 +331,11 @@ flowchart LR
 
 ## Faz 5.6 — Keşfet (hesaplar arası paylaşım, görev ve paketler)
 
-**Kapsam:** `docs/EXPLORE.md` (X1–X19; PC S54–S62). Hesaplar quizlerini herkese açar, başkaları önizler, dener ve kopyalar. Yanında moderatör görevi, hesap paketleri, bildirme ve kaldırma. Açık sorular (AS-1 … AS-18) ilgili adımdan önce cevaplanır.
+**Kapsam:** `docs/EXPLORE.md` (X1–X37; PC S54–S65). Hesaplar quizlerini herkese açar, başkaları önizler, dener ve kopyalar. Yanında moderatör görevi, hesap paketleri, bildirme ve kaldırma, stüdyo bildirimleri (zil).
 
 **İşler**
-- [ ] 1: görev, paket, sınırlar ve hesap adı (sunucu)
-- [ ] 2: Yönetim ve Hesap ekranları
+- [ ] 1: görev, paket, sınırlar, hesap adı ve hesap bildirimleri (sunucu)
+- [ ] 2: Yönetim ve Hesap ekranları, bildirim zili
 - [ ] 3: paylaşma, liste, önizleme, cevaplar (sunucu)
 - [ ] 4: kopyalama ve Keşfet demosu (sunucu)
 - [ ] 5: bildirme, kaldırma ve kilit, tamamen silme (sunucu)
@@ -344,7 +344,7 @@ flowchart LR
 
 **Kabul kriterleri**
 - [ ] Paylaşılmayan hiçbir içerik başka hesaba, moderatöre ya da site sahibine görünmez (kiracı ve izin listesi testleri)
-- [ ] Önizleme doğru cevap taşımaz; hiçbir Keşfet yanıtında e-posta, quiz sahibine giden hiçbir yanıtta bildirenin kimliği yoktur
+- [ ] Önizleme doğru cevap taşımaz; hiçbir Keşfet yanıtında e-posta, quiz sahibine giden hiçbir yanıtta bildirenin kimliği, hiçbir bildirimde işlemi yapanın kimliği yoktur
 - [ ] Mevcut hesaplar Standart, mevcut quizler özel olur; kimse hak kaybetmez (dolu veritabanı migration testi)
 - [ ] Paylaş → bul → dene → kopyala → oyna → bildir → kaldır akışı uçtan uca geçer (e2e)
 
