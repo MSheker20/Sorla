@@ -147,7 +147,7 @@ export default function CompetitionsPage(): JSX.Element {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3 max-sm:gap-x-2">
-        <div className="flex-1 basis-28">
+        <div className="flex-1 basis-28 max-md:basis-full">
           <PageTitle>{t('competitions.title')}</PageTitle>
         </div>
         <SearchField id="competition-search" label={t('competitions.search')} value={input} onChange={setInput} />

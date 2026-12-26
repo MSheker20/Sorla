@@ -765,8 +765,24 @@ export interface AdminUser {
   capabilities?: AccountCapabilities
   /** Kullanılan depolama; sunucu göndermiyorsa yalnız sınır gösterilir. */
   media_bytes?: number
-  /** Geçerli istisnalar (sebepsiz). */
-  overrides?: Pick<AccountOverride, 'capability' | 'value' | 'expires_at'>[]
+  duty?: AccountDuty
+  /** Geçerli istisnalar; `reason` hesabın sahibine de görünür. */
+  overrides?: (Pick<AccountOverride, 'capability' | 'value' | 'expires_at'> & { reason?: string | null })[]
+}
+
+/** Stüdyo zilinin bildirimi. `data` türe göre değişir; bilinmeyen tür ya da eksik alan ekranı bozmamalıdır. */
+export interface AccountNotification {
+  id: number
+  kind: string
+  data: Record<string, unknown>
+  created_at: Timestamp
+  read_at: Timestamp | null
+}
+
+export interface NotificationPage {
+  items: AccountNotification[]
+  next_cursor: string | null
+  unread: number
 }
 
 export type AccountDuty = 'member' | 'moderator'

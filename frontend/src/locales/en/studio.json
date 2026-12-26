@@ -1298,5 +1298,53 @@
       "teams": "{{n}} teams",
       "no_share": "no sharing"
     }
+  },
+  "notify": {
+    "title": "Notifications",
+    "unread_one": "Notifications, {{count}} unread",
+    "unread_other": "Notifications, {{count}} unread",
+    "empty": "No notifications yet.",
+    "new": "New:",
+    "more": "Show older",
+    "team": "The Sorla team",
+    "unknown": "You have a new notification",
+    "name_changed": "Your account name is now {{to}}",
+    "before": "Previously: {{from}}",
+    "duty_changed": "Your role is now {{to}}",
+    "plan_changed": "Your plan is now {{to}}",
+    "set": {
+      "explore_on": "Explore is now open to you",
+      "explore_off": "Explore is now closed to you",
+      "share_on": "Sharing is now on for you",
+      "share_off": "Sharing is now off for you",
+      "media_quota_mb": "Your storage is now {{value}}",
+      "open_games": "You can now have {{value}} open games at a time",
+      "open_games_unlimited": "You can now open unlimited games",
+      "teams_per_game": "Your limit is now {{value}} teams per game"
+    },
+    "until": "Until {{date}}",
+    "reason": "Reason: {{reason}}",
+    "override_removed": "{{limit}}: your account’s special setting was removed",
+    "override_expired": "{{limit}}: the temporary setting ended",
+    "share_restored": "Your restriction has ended",
+    "share_restored_detail": "You can share your quizzes again.",
+    "see_account": "Your current limits are on the Account page.",
+    "quiz_removed": "Your quiz was removed from Explore",
+    "quiz_unlocked": "Your quiz was unlocked",
+    "quiz_unlocked_detail": "You can share it again.",
+    "quiz_deleted": "Your quiz was deleted",
+    "report_reviewed": "The quiz you reported was reviewed",
+    "quiz_copied_one": "{{count}} account added your quiz {{title}}",
+    "quiz_copied_other": "{{count}} accounts added your quiz {{title}}"
+  },
+  "explore": {
+    "reason": {
+      "wrong_info": "Wrong information",
+      "inappropriate": "Inappropriate content",
+      "copyright": "Copyright",
+      "personal_info": "Personal information",
+      "spam": "Advertising/spam",
+      "other": "Other"
+    }
   }
 }

@@ -13,6 +13,7 @@ import { ContextMenuProvider } from './ContextMenu'
 import { guideSeenKey } from './guideSteps'
 import { setMenuCollapsed, useMenuCollapsed } from './look'
 import { useContextMenu } from './menuContext'
+import { NotificationBell } from './NotificationBell'
 import { getMe, studioKeys } from './studioApi'
 import { StudioGuide } from './StudioGuide'
 import { ToastProvider } from './Toast'
@@ -166,6 +167,7 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
             <Icon name={small ? 'layout-sidebar-left-expand' : 'layout-sidebar-left-collapse'} className="size-5.5" />
             <span className={label}>{small ? t('nav.expand') : t('nav.collapse')}</span>
           </button>
+          <NotificationBell className={`${item} max-md:hidden`} labelClassName={label} />
           <AccountMenu name={me.data === undefined ? '' : me.data.name !== '' ? me.data.name : me.data.email} owner={me.data?.is_platform_owner === true} className={item} labelClassName={label} onGuide={() => { setGuide('open') }} onLogout={onLogout} />
         </aside>
         <main id="studio-main" tabIndex={-1} className="min-w-0 flex-1 p-5 focus:outline-none max-md:pb-28 lg:p-8">

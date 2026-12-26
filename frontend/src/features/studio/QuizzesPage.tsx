@@ -109,7 +109,7 @@ export default function QuizzesPage(): JSX.Element {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3 max-sm:gap-x-2">
-        <div className="flex-1 basis-28">
+        <div className="flex-1 basis-28 max-md:basis-full">
           <PageTitle>{t('quizzes.title')}</PageTitle>
         </div>
         <SearchField id="quiz-search" label={t('quizzes.search')} value={input} shortcut="/" onChange={setInput} />

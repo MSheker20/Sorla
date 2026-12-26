@@ -1298,5 +1298,53 @@
       "teams": "{{n}} grup",
       "no_share": "paylaşma yok"
     }
+  },
+  "notify": {
+    "title": "Bildirimler",
+    "unread_one": "Bildirimler, {{count}} okunmamış",
+    "unread_other": "Bildirimler, {{count}} okunmamış",
+    "empty": "Henüz bildirim yok.",
+    "new": "Yeni:",
+    "more": "Daha eskiler",
+    "team": "Sorla ekibi",
+    "unknown": "Yeni bir bildiriminiz var",
+    "name_changed": "Hesap adınız {{to}} oldu",
+    "before": "Önceki: {{from}}",
+    "duty_changed": "Göreviniz {{to}} oldu",
+    "plan_changed": "Paketiniz {{to}} oldu",
+    "set": {
+      "explore_on": "Keşfet size açıldı",
+      "explore_off": "Keşfet size kapatıldı",
+      "share_on": "Paylaşmanız açıldı",
+      "share_off": "Paylaşmanız kapatıldı",
+      "media_quota_mb": "Depolama alanınız {{value}} oldu",
+      "open_games": "Aynı anda açabileceğiniz oyun sayısı {{value}} oldu",
+      "open_games_unlimited": "Artık sınırsız oyun açabilirsiniz",
+      "teams_per_game": "Oyun başına grup sınırınız {{value}} oldu"
+    },
+    "until": "{{date}} tarihine kadar",
+    "reason": "Sebep: {{reason}}",
+    "override_removed": "{{limit}}: hesabınıza özel ayar kaldırıldı",
+    "override_expired": "{{limit}}: süreli ayar sona erdi",
+    "share_restored": "Kısıtlamanız sona erdi",
+    "share_restored_detail": "Quizlerinizi yeniden paylaşabilirsiniz.",
+    "see_account": "Geçerli sınırlarınız Hesap sayfasında.",
+    "quiz_removed": "Quiziniz Keşfet’ten kaldırıldı",
+    "quiz_unlocked": "Quizinizin kilidi açıldı",
+    "quiz_unlocked_detail": "Yeniden paylaşabilirsiniz.",
+    "quiz_deleted": "Quiziniz silindi",
+    "report_reviewed": "Bildirdiğiniz quiz incelendi",
+    "quiz_copied_one": "{{title}} quizinizi {{count}} hesap ekledi",
+    "quiz_copied_other": "{{title}} quizinizi {{count}} hesap ekledi"
+  },
+  "explore": {
+    "reason": {
+      "wrong_info": "Yanlış bilgi",
+      "inappropriate": "Uygunsuz içerik",
+      "copyright": "Telif hakkı",
+      "personal_info": "Kişisel bilgi",
+      "spam": "Reklam/spam",
+      "other": "Diğer"
+    }
   }
 }

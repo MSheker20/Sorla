@@ -23,6 +23,7 @@ import type {
   LiveGame,
   MediaPage,
   PasswordLink,
+  NotificationPage,
   PlatformEvent,
   OpenGameInput,
   OpenGameResult,
@@ -46,6 +47,8 @@ import type {
 
 export const studioKeys = {
   me: () => ['studio', 'me'] as const,
+  unread: () => ['studio', 'notifications', 'unread'] as const,
+  notifications: () => ['studio', 'notifications', 'list'] as const,
   quizzes: () => ['studio', 'quizzes'] as const,
   quizLists: () => ['studio', 'quizzes', 'list'] as const,
   quizList: (q: string) => ['studio', 'quizzes', 'list', q] as const,
@@ -89,6 +92,16 @@ export function getMe(signal?: AbortSignal): Promise<AdminUser> {
   const opts: Parameters<typeof apiRequest>[1] = { auth: 'admin' }
   if (signal) opts.signal = signal
   return apiRequest<AdminUser>('/me', opts)
+}
+
+export function listNotifications(opts: { cursor?: string | null; limit: number }): Promise<NotificationPage> {
+  const query: Record<string, string | number> = { limit: opts.limit }
+  if (opts.cursor != null) query.cursor = opts.cursor
+  return apiRequest<NotificationPage>('/me/notifications', { auth: 'admin', query })
+}
+
+export async function readNotifications(upToId: number): Promise<void> {
+  await apiRequest('/me/notifications/read', { method: 'POST', auth: 'admin', body: { up_to_id: upToId } })
 }
 
 export async function renameMe(name: string): Promise<void> {
