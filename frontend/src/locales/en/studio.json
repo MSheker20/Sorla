@@ -1150,7 +1150,12 @@
       "plan_changed": "Plan changed",
       "override_set": "Exception saved",
       "override_removed": "Exception removed",
-      "own_name_changed": "Changed their own name"
+      "own_name_changed": "Changed their own name",
+      "quiz_removed": "Quiz removed from Explore",
+      "quiz_unlocked": "Quiz unlocked",
+      "quiz_deleted": "Quiz deleted for good",
+      "reports_dismissed": "Reports closed, no problem found",
+      "share_suspended": "Sharing turned off for a while"
     },
     "source": {
       "panel": "Panel",
@@ -1255,7 +1260,7 @@
       "until_date": "Until a date",
       "date": "End date",
       "reason": "Reason (optional)",
-      "reason_help": "Only shown in Administration.",
+      "reason_help": "The account owner sees this.",
       "plan_value": "Plan value: {{value}}",
       "replaces": "Replaces the earlier exception of the same kind (temporary or permanent).",
       "save": "Save exception",
@@ -1264,7 +1269,9 @@
       "bad_media_quota_mb": "Enter a value between 0 and 1,000,000 MB.",
       "bad_open_games": "Enter a whole number between 0 and 1000.",
       "bad_teams_per_game": "Enter a whole number between 2 and 100."
-    }
+    },
+    "event_by": "By: {{name}}",
+    "event_plan_value": "plan value"
   },
   "limits": {
     "duty": {

@@ -1365,8 +1365,17 @@ export interface PlatformEvent {
     | 'plan_changed'
     | 'override_set'
     | 'override_removed'
+    | 'quiz_removed'
+    | 'quiz_unlocked'
+    | 'quiz_deleted'
+    | 'reports_dismissed'
+    | 'share_suspended'
   account_name: string
   account_email: string
+  /** İşlemi yapan; sunucu komutunda ve eski kayıtlarda null. */
+  actor_name?: string | null
+  /** Türe göre değişir: `{from, to}`, istisna uçları ya da quiz işleminin sebebi. */
+  detail?: Record<string, unknown> | null
   created_at: Timestamp
 }
 

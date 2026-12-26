@@ -1150,7 +1150,12 @@
       "plan_changed": "Paket değiştirildi",
       "override_set": "İstisna kaydedildi",
       "override_removed": "İstisna kaldırıldı",
-      "own_name_changed": "Kendi adını değiştirdi"
+      "own_name_changed": "Kendi adını değiştirdi",
+      "quiz_removed": "Quiz Keşfet’ten kaldırıldı",
+      "quiz_unlocked": "Quizin kilidi açıldı",
+      "quiz_deleted": "Quiz tamamen silindi",
+      "reports_dismissed": "Bildirimler sorun yok diye kapatıldı",
+      "share_suspended": "Paylaşma bir süre kapatıldı"
     },
     "source": {
       "panel": "Panel",
@@ -1255,7 +1260,7 @@
       "until_date": "Tarihe kadar",
       "date": "Bitiş tarihi",
       "reason": "Sebep (isteğe bağlı)",
-      "reason_help": "Yalnız Yönetim’de görünür.",
+      "reason_help": "Hesap sahibi görür.",
       "plan_value": "Paketteki değer: {{value}}",
       "replaces": "Aynı türdeki (süreli ya da süresiz) eski istisnanın yerine geçer.",
       "save": "İstisnayı kaydet",
@@ -1264,7 +1269,9 @@
       "bad_media_quota_mb": "0 ile 1.000.000 MB arasında bir değer yazın.",
       "bad_open_games": "0 ile 1000 arasında bir tam sayı yazın.",
       "bad_teams_per_game": "2 ile 100 arasında bir tam sayı yazın."
-    }
+    },
+    "event_by": "Yapan: {{name}}",
+    "event_plan_value": "paketteki değer"
   },
   "limits": {
     "duty": {

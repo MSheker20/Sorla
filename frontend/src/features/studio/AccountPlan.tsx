@@ -102,6 +102,7 @@ function PlanPanel({ me }: { me: AdminUser }): JSX.Element | null {
     if (o === undefined) return ''
     return ` (${o.expires_at === null ? t('limits.special') : t('limits.until', { date: formatDateTime(i18n.language, o.expires_at) })})`
   }
+  const reason = (c: Capability): string => activeOverride(overrides, c)?.reason ?? ''
   return (
     <section aria-labelledby="plan-heading" className={`${panelCls} flex flex-col gap-4`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -119,6 +120,7 @@ function PlanPanel({ me }: { me: AdminUser }): JSX.Element | null {
                 {c === 'media_quota_mb' && used !== undefined ? storageUse(i18n.language, used, caps.media_quota_mb) : formatCapability(i18n, c, capabilityValue(caps, c))}
               </span>
               <span className="text-ink-muted">{note(c)}</span>
+              {reason(c) !== '' && <span className="block wrap-anywhere">{t('notify.reason', { reason: reason(c) })}</span>}
               {c === 'media_quota_mb' && used !== undefined && (
                 <span aria-hidden="true" className="mt-2 block h-2 max-w-sm overflow-hidden rounded-pill bg-paper-2">
                   <span className={`block h-full ${full ? 'bg-warn' : 'bg-accent'}`} style={{ width: `${String(full ? 100 : (used / (caps.media_quota_mb * 1024 ** 2)) * 100)}%` }} />

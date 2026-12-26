@@ -112,13 +112,14 @@ describe('hesap sayfası', () => {
 
   it('paketi, kullanımı ve kısıtlamanın bitişini gösterir; sunucu kullanımı göndermezse yalnız sınır yazar', async () => {
     const base = { ...ME, plan: 'limited', capabilities: { explore: true, share: false, media_quota_mb: 100, open_games: 1, teams_per_game: 20 } }
-    let me: object = { ...base, media_bytes: 100 * 1024 ** 2, overrides: [{ capability: 'share', value: 0, expires_at: '2027-01-10T10:00:00Z' }] }
+    let me: object = { ...base, media_bytes: 100 * 1024 ** 2, overrides: [{ capability: 'share', value: 0, expires_at: '2027-01-10T10:00:00Z', reason: 'Üst üste reklam' }] }
     mockApi({ 'GET /me': () => me })
     const { qc } = renderStudio('/studio/account')
     const plan = await screen.findByRole('region', { name: 'Paketiniz' })
     expect(plan).toHaveTextContent('Kısıtlı')
     expect(plan).toHaveTextContent('100 MB / 100 MB')
     expect(plan).toHaveTextContent('Alanınız dolu.')
+    expect(plan).toHaveTextContent('Sebep: Üst üste reklam')
     expect(plan).toHaveTextContent(/Kapalı \(10 Oca 2027.* tarihine kadar\)/)
     me = base
     await qc.invalidateQueries({ queryKey: ['studio', 'me'] })

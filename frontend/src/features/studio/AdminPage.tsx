@@ -3,12 +3,14 @@ import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
-import type { AdminAccount, LiveGame } from '@/api/types'
+import type { AdminAccount, LiveGame, PlatformEvent } from '@/api/types'
 import { Icon } from '@/components/Icon'
 import { RELEASES } from '@/lib/changelog'
 
 import { AccountActionDialog } from './AccountActionDialog'
 import { storageUse } from './accountLimits'
+import { studioText } from './errorText'
+import { eventDetail } from './eventDetail'
 import { formatDateTime, formatRelative } from './formatDate'
 import { LoadFailed } from './LoadFailed'
 import { formatBytes } from './mediaLogic'
@@ -233,15 +235,26 @@ function Events(): JSX.Element {
               <time dateTime={e.created_at} className="text-ink-muted">
                 {formatDateTime(i18n.language, e.created_at)}
               </time>
-              <strong>{t(`admin.event.${e.action}`)}</strong>
+              <strong>{studioText(i18n, `admin.event.${e.action}`, { defaultValue: e.action })}</strong>
               <span className="min-w-0 wrap-anywhere">
                 {e.account_name} ({e.account_email})
               </span>
-              <span className="text-ink-muted">{t(`admin.source.${e.source}`)}</span>
+              <EventDetail event={e} />
+              <span className="text-ink-muted">
+                {e.actor_name != null && `${t('admin.event_by', { name: e.actor_name })} · `}
+                {t(`admin.source.${e.source}`)}
+              </span>
             </li>
           ))}
         </ul>
       )}
     </section>
   )
+}
+
+/** Eski → yeni değer ve sebep; ayrıntısı olmayan işlemde boştur. */
+function EventDetail({ event }: { event: PlatformEvent }): JSX.Element | null {
+  const { i18n } = useTranslation('studio')
+  const text = eventDetail(i18n, event)
+  return text === '' ? null : <span className="min-w-0 wrap-anywhere">{text}</span>
 }
