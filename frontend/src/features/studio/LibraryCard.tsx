@@ -57,7 +57,7 @@ export function LibraryCard({ title, to, tint, cover, play, detail, footer, onMe
           <Icon name="dots" />
         </button>
       </div>
-      <p className="mt-auto flex items-center gap-1.5 px-2 pt-3 pb-1 text-sm text-ink-muted">{footer}</p>
+      <p className="mt-auto flex flex-wrap items-center gap-1.5 px-2 pt-3 pb-1 text-sm text-ink-muted">{footer}</p>
     </li>
   )
 }

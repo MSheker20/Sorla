@@ -12,13 +12,11 @@ import { formatDateTime } from './formatDate'
 import { LoadFailed } from './LoadFailed'
 import { OverrideDialog } from './OverrideDialog'
 import { PageHeader } from './PageHeader'
-import { getMe, listAccounts, removeOverride, studioKeys, updateAccount } from './studioApi'
+import { listAccounts, removeOverride, studioKeys, updateAccount } from './studioApi'
 import { useToast } from './toastContext'
-import { btnDanger, btnPrimary, btnSecondary, errorCls, headingCls, helpCls, inputCls, labelCls, panelCls } from './ui'
+import { btnDanger, btnPrimary, btnSecondary, choiceCls, errorCls, headingCls, helpCls, inputCls, labelCls, panelCls, radioCls } from './ui'
 import { UnsavedGuard } from './UnsavedChanges'
-
-const CHOICE =
-  'flex cursor-pointer items-start gap-3 rounded-1 border-(length:--bw-2) border-line p-3 has-checked:border-accent has-checked:bg-paper-2 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus'
+import { useMe } from './useMe'
 
 /** Rota: /studio/admin/accounts/:accountId — hesabın adı, görevi, paketi ve istisnaları; yalnız site sahibi. */
 export default function AdminAccountPage(): JSX.Element {
@@ -48,7 +46,7 @@ export default function AdminAccountPage(): JSX.Element {
 function Detail({ account: a }: { account: AdminAccount }): JSX.Element {
   const { t } = useTranslation('studio')
   const qc = useQueryClient()
-  const me = useQuery({ queryKey: studioKeys.me(), queryFn: ({ signal }) => getMe(signal), retry: false, staleTime: 5 * 60_000 })
+  const me = useMe()
   const [action, setAction] = useState<AccountAction | null>(null)
   const button = (kind: 'link' | 'disable' | 'enable', cls: string): JSX.Element => (
     <button
@@ -218,11 +216,11 @@ function AccountForm({ account: a, self }: { account: AdminAccount; self: boolea
         </h2>
         <div role="radiogroup" aria-labelledby={`${uid}-plan`} className="grid gap-3 sm:grid-cols-2">
           {PLAN_KEYS.map((p) => (
-            <label key={p} className={CHOICE}>
+            <label key={p} className={choiceCls}>
               <input
                 type="radio"
                 name={`${uid}-plan`}
-                className="mt-0.5 size-5 shrink-0 accent-accent"
+                className={radioCls}
                 checked={plan === p}
                 onChange={() => {
                   setDraft({ ...draft, plan: p })

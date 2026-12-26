@@ -1352,6 +1352,68 @@
       "personal_info": "Kişisel bilgi",
       "spam": "Reklam/spam",
       "other": "Diğer"
+    },
+    "category": {
+      "history": "Tarih",
+      "science": "Bilim",
+      "music": "Müzik",
+      "film": "Film",
+      "sports": "Spor",
+      "general": "Genel kültür",
+      "geography": "Coğrafya",
+      "literature": "Edebiyat",
+      "math": "Matematik",
+      "technology": "Teknoloji",
+      "art": "Sanat",
+      "language": "Dil",
+      "other": "Diğer"
+    },
+    "audience": {
+      "child": "Çocuk",
+      "middle_school": "Ortaokul",
+      "high_school": "Lise",
+      "adult": "Yetişkin",
+      "everyone": "Herkes"
+    },
+    "category_label": "Kategori",
+    "audience_label": "Kitle",
+    "copies_one": "{{count}} hesap ekledi",
+    "copies_other": "{{count}} hesap ekledi"
+  },
+  "sharing": {
+    "title": "Paylaşım",
+    "live": "Keşfet’te yayında",
+    "who": "Kimler görebilir?",
+    "private": "Özel",
+    "private_help": "Yalnız siz görürsünüz.",
+    "public": "Herkese açık",
+    "public_help": "Giriş yapan herkes Keşfet’te görür ve kopyalayabilir.",
+    "pick": "Seçin",
+    "need_category": "Kategori seçin.",
+    "need_audience": "Kitle seçin.",
+    "name_note": "Kartta hesap adınız görünür: {{name}}. E-postanız görünmez.",
+    "change_name": "Adı değiştir",
+    "publish_note": "Kaydedince hemen yayına girer. Quizde sonradan yaptığınız değişiklikler de Keşfet’e yansır.",
+    "withdraw_note": "Quiz Keşfet’ten kalkar. Daha önce eklenmiş kopyalar etkilenmez.",
+    "save": "Paylaşımı kaydet",
+    "saved_public": "Quiz Keşfet’te yayında.",
+    "saved_private": "Quiz artık özel.",
+    "removed_title": "Bu quiz Keşfet’ten kaldırıldı.",
+    "removed_why": "Sebep: {{reason}}. Tarih: {{date}}.",
+    "removed_note": "Not: {{note}}",
+    "removed_help": "Yeniden paylaşamazsınız; kilidi yalnız site sahibi açabilir. Quiz sizde durur ve oynatılabilir.",
+    "off_until": "Paylaşma yetkiniz {{date}} tarihine kadar kapalı.",
+    "off": "Hesabınızda paylaşma kapalı.",
+    "off_hidden": "Paylaştığınız quizler bu sürede Keşfet’te görünmez.",
+    "off_help": "Keşfet’teki quizleri kendi hesabınıza ekleyebilirsiniz.",
+    "not_ready_one": "Quizde {{count}} eksik var.",
+    "not_ready_other": "Quizde {{count}} eksik var.",
+    "not_ready_help": "Paylaşmak için önce eksikleri tamamlayın.",
+    "go_questions": "Sorulara git",
+    "card": {
+      "public": "Herkese açık",
+      "hidden": "Keşfet’te gizli",
+      "removed": "Keşfet’ten kaldırıldı"
     }
   }
 }

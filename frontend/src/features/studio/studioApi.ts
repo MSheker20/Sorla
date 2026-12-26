@@ -37,6 +37,8 @@ import type {
   QuizListItem,
   QuizInput,
   QuizPage,
+  QuizSharing,
+  SharingInput,
   QuizPatchInput,
   ReadinessReport,
   SessionSummary,
@@ -49,6 +51,7 @@ export const studioKeys = {
   me: () => ['studio', 'me'] as const,
   unread: () => ['studio', 'notifications', 'unread'] as const,
   notifications: () => ['studio', 'notifications', 'list'] as const,
+  explore: () => ['studio', 'explore'] as const,
   quizzes: () => ['studio', 'quizzes'] as const,
   quizLists: () => ['studio', 'quizzes', 'list'] as const,
   quizList: (q: string) => ['studio', 'quizzes', 'list', q] as const,
@@ -220,6 +223,10 @@ export function patchQuiz(id: string, patch: QuizPatchInput): Promise<Quiz> {
 
 export function deleteQuiz(id: string, confirmTitle: string): Promise<Empty> {
   return apiRequest<Empty>(`/quizzes/${enc(id)}`, { method: 'DELETE', auth: 'admin', body: { confirm_title: confirmTitle } })
+}
+
+export function setSharing(id: string, input: SharingInput): Promise<QuizSharing> {
+  return apiRequest<QuizSharing>(`/quizzes/${enc(id)}/sharing`, { method: 'PUT', auth: 'admin', body: input })
 }
 
 export function getReadiness(id: string): Promise<ReadinessReport> {

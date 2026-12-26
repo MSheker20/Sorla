@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, ViewTransition, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
@@ -14,9 +14,9 @@ import { guideSeenKey } from './guideSteps'
 import { setMenuCollapsed, useMenuCollapsed } from './look'
 import { useContextMenu } from './menuContext'
 import { NotificationBell } from './NotificationBell'
-import { getMe, studioKeys } from './studioApi'
 import { StudioGuide } from './StudioGuide'
 import { ToastProvider } from './Toast'
+import { useMe } from './useMe'
 import { WhatsNew } from './WhatsNew'
 
 const NAV_LINKS: readonly (readonly ['quizzes' | 'competitions' | 'themes' | 'media', string, IconName])[] = [
@@ -72,7 +72,7 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
     },
     [queryClient],
   )
-  const me = useQuery({ queryKey: studioKeys.me(), queryFn: ({ signal }) => getMe(signal), retry: false, staleTime: 5 * 60_000 })
+  const me = useMe()
   const userId = me.data?.id
   // `auto`: hesap rehberi görmediyse kendiliğinden açılır; otomasyon tarayıcısında (Playwright) açılmaz.
   const [guide, setGuide] = useState<'auto' | 'open' | 'closed'>('auto')

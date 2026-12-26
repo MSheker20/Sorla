@@ -1352,6 +1352,68 @@
       "personal_info": "Personal information",
       "spam": "Advertising/spam",
       "other": "Other"
+    },
+    "category": {
+      "history": "History",
+      "science": "Science",
+      "music": "Music",
+      "film": "Film",
+      "sports": "Sports",
+      "general": "General knowledge",
+      "geography": "Geography",
+      "literature": "Literature",
+      "math": "Maths",
+      "technology": "Technology",
+      "art": "Art",
+      "language": "Language",
+      "other": "Other"
+    },
+    "audience": {
+      "child": "Children",
+      "middle_school": "Middle school",
+      "high_school": "High school",
+      "adult": "Adults",
+      "everyone": "Everyone"
+    },
+    "category_label": "Category",
+    "audience_label": "Audience",
+    "copies_one": "Added by {{count}} account",
+    "copies_other": "Added by {{count}} accounts"
+  },
+  "sharing": {
+    "title": "Sharing",
+    "live": "Live in Explore",
+    "who": "Who can see it?",
+    "private": "Private",
+    "private_help": "Only you can see it.",
+    "public": "Public",
+    "public_help": "Everyone who is signed in can see it in Explore and copy it.",
+    "pick": "Choose",
+    "need_category": "Choose a category.",
+    "need_audience": "Choose an audience.",
+    "name_note": "The card shows your account name: {{name}}. Your email is not shown.",
+    "change_name": "Change name",
+    "publish_note": "It goes live as soon as you save. Later changes to the quiz also show in Explore.",
+    "withdraw_note": "The quiz leaves Explore. Copies people already added stay.",
+    "save": "Save sharing",
+    "saved_public": "The quiz is live in Explore.",
+    "saved_private": "The quiz is now private.",
+    "removed_title": "This quiz was removed from Explore.",
+    "removed_why": "Reason: {{reason}}. Date: {{date}}.",
+    "removed_note": "Note: {{note}}",
+    "removed_help": "You can’t share it again; only the site owner can unlock it. The quiz stays yours and can still be played.",
+    "off_until": "Sharing is off for you until {{date}}.",
+    "off": "Sharing is off for your account.",
+    "off_hidden": "Quizzes you shared don’t show in Explore while it is off.",
+    "off_help": "You can still add quizzes from Explore to your account.",
+    "not_ready_one": "{{count}} thing is missing in the quiz.",
+    "not_ready_other": "{{count}} things are missing in the quiz.",
+    "not_ready_help": "Complete them before you share.",
+    "go_questions": "Go to the questions",
+    "card": {
+      "public": "Public",
+      "hidden": "Hidden in Explore",
+      "removed": "Removed from Explore"
     }
   }
 }

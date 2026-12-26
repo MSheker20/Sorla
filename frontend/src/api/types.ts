@@ -823,6 +823,25 @@ export interface AdminTokenResponse {
 
 export type JoinMode = 'open' | 'teams'
 
+export type QuizCategory = 'history' | 'science' | 'music' | 'film' | 'sports' | 'general' | 'geography' | 'literature' | 'math' | 'technology' | 'art' | 'language' | 'other'
+export type QuizAudience = 'child' | 'middle_school' | 'high_school' | 'adult' | 'everyone'
+/** Bildirme, kaldırma ve silme sebebi. */
+export type ReportReason = 'wrong_info' | 'inappropriate' | 'copyright' | 'personal_info' | 'spam' | 'other'
+
+/** Quizin Keşfet durumu. `hidden`: paylaşılmış ama hesabın paylaşma yetkisi kapalı; `removed`: kaldırılmış ve kilitli. */
+export interface QuizSharing {
+  status: 'private' | 'public' | 'hidden' | 'removed'
+  category: QuizCategory | null
+  audience: QuizAudience | null
+  shared_at: Timestamp | null
+  copy_count: number
+  removed_at: Timestamp | null
+  removed_reason: ReportReason | null
+  removed_note: string | null
+}
+
+export type SharingInput = { visibility: 'private' } | { visibility: 'public'; category: QuizCategory; audience: QuizAudience }
+
 export interface QuizListItem {
   id: Uuid
   title: LocalizedText
@@ -838,6 +857,7 @@ export interface QuizListItem {
   last_played_at: Timestamp | null
   open_game_id: Uuid | null
   updated_at: Timestamp
+  sharing?: QuizSharing
 }
 
 export interface QuizPage {
@@ -865,6 +885,7 @@ export interface Quiz {
   missing_default_count: number
   created_at: Timestamp
   updated_at: Timestamp
+  sharing?: QuizSharing
 }
 
 export interface QuizInput {

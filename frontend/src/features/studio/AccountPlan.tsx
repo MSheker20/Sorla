@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type JSX, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -7,13 +7,14 @@ import type { AdminUser, Capability } from '@/api/types'
 import { activeOverride, CAPABILITIES, capabilityValue, formatCapability, isStorageFull, storageUse } from './accountLimits'
 import { ErrorAlert } from './ErrorAlert'
 import { formatDateTime } from './formatDate'
-import { getMe, renameMe, studioKeys } from './studioApi'
+import { renameMe, studioKeys } from './studioApi'
 import { useToast } from './toastContext'
 import { btnPrimary, headingCls, helpCls, inputCls, labelCls, panelCls } from './ui'
+import { useMe } from './useMe'
 
 /** Hesap sayfasının başındaki iki bölüm: ad ve (salt okunur) paket. */
 export function AccountPlan(): JSX.Element | null {
-  const me = useQuery({ queryKey: studioKeys.me(), queryFn: ({ signal }) => getMe(signal), retry: false, staleTime: 5 * 60_000 })
+  const me = useMe()
   if (me.data === undefined) return null
   return (
     <>
