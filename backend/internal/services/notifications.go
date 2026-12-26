@@ -28,6 +28,15 @@ func (a *Accounts) notify(r *repository.Repo, user uuid.UUID, kind string, data 
 	return r.AddNotification(&models.AccountNotification{UserID: user, Kind: kind, Data: b, CreatedAt: a.clock.Now().UTC()})
 }
 
+// notifyCopied quiz sahibine kopyayı bildirir; okunmamış satırda toplanır.
+func (a *Accounts) notifyCopied(r *repository.Repo, owner uuid.UUID, n copyNotice) error {
+	b, err := json.Marshal(n)
+	if err != nil {
+		return fmt.Errorf("notification data: %w", err)
+	}
+	return r.AddCopiedNotification(&models.AccountNotification{UserID: owner, Data: b, CreatedAt: a.clock.Now().UTC()})
+}
+
 // notifyChange hesabı değişiklikten haberdar eder; kişinin kendi değişikliği bildirilmez.
 func (a *Accounts) notifyChange(r *repository.Repo, by AccountActor, user uuid.UUID, kind string, data any) error {
 	if by.UserID != nil && *by.UserID == user {

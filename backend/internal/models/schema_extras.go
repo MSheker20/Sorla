@@ -193,6 +193,7 @@ func schemaExtras() []string {
 		// --- account_notifications
 		fk("account_notifications", "user_id", "users", "CASCADE"),
 		`CREATE INDEX IF NOT EXISTS account_notifications_user_idx ON account_notifications (user_id, id DESC)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS account_notifications_quiz_copied_key ON account_notifications (user_id, (data ->> 'quiz_id')) WHERE kind = '` + NotifyQuizCopied + `' AND read_at IS NULL`,
 
 		// --- platform_events
 		fk("platform_events", "actor_id", "users", "RESTRICT"),

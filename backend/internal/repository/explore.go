@@ -216,3 +216,38 @@ func (r *Repo) DeleteUnusedMedia(owner uuid.UUID, ids []uuid.UUID) ([]string, er
 	}
 	return keys, nil
 }
+
+// ShareLockQuiz quiz satırını okuma için kilitler: içerik düzenleme (LockQuiz) bekler, okuyanlar beklemez.
+func (r *Repo) ShareLockQuiz(id uuid.UUID) (*models.Quiz, error) {
+	var q models.Quiz
+	if err := r.db.Clauses(clause.Locking{Strength: "SHARE"}).Where("id = ?", id).Take(&q).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &q, nil
+}
+
+// FindQuizCopy hesabın bu istekle yaptığı kopyayı döner; yoksa ErrNotFound.
+func (r *Repo) FindQuizCopy(account, request uuid.UUID) (*models.QuizCopy, error) {
+	var c models.QuizCopy
+	if err := r.db.Where("account_id = ? AND request_id = ?", account, request).Take(&c).Error; err != nil {
+		return nil, notFound(err)
+	}
+	return &c, nil
+}
+
+// HasQuizCopy hesabın bu quiz'i daha önce kopyalayıp kopyalamadığını döner.
+func (r *Repo) HasQuizCopy(account, source uuid.UUID) (bool, error) {
+	var n int64
+	if err := r.db.Model(&models.QuizCopy{}).Where("account_id = ? AND source_quiz_id = ?", account, source).Limit(1).Count(&n).Error; err != nil {
+		return false, fmt.Errorf("has quiz copy: %w", err)
+	}
+	return n > 0, nil
+}
+
+// CreateQuizCopy kopya kaydını yazar.
+func (r *Repo) CreateQuizCopy(c *models.QuizCopy) error {
+	if err := r.db.Create(c).Error; err != nil {
+		return fmt.Errorf("create quiz copy: %w", err)
+	}
+	return nil
+}

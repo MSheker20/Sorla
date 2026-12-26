@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"log/slog"
+	"path/filepath"
 	"strings"
 	"time"
 	"unicode"
@@ -140,17 +143,7 @@ func (m *Media) Upload(ctx context.Context, in UploadInput) (*MediaItem, error) 
 	if in.Kind != "" && in.Kind != string(res.Format.Kind) {
 		return nil, ErrUnsupportedMediaType
 	}
-	key, err := mediaproc.NewKey(res.Format.Ext)
-	if err != nil {
-		return nil, fmt.Errorf("media key: %w", err)
-	}
-	if err := m.storage.Write(key, res.Data); err != nil {
-		if mediaproc.IsNoSpace(err) {
-			return nil, ErrStorageFull
-		}
-		return nil, fmt.Errorf("write media: %w", err)
-	}
-	asset := models.MediaAsset{Kind: string(res.Format.Kind), Mime: res.Format.Mime, StorageKey: key,
+	asset := models.MediaAsset{Kind: string(res.Format.Kind), Mime: res.Format.Mime,
 		SizeBytes: len(res.Data), SHA256: res.SHA256, OriginalName: mediaproc.SanitizeName(in.OriginalName), Label: label}
 	if in.OwnerID != uuid.Nil {
 		owner := in.OwnerID
@@ -160,13 +153,67 @@ func (m *Media) Upload(ctx context.Context, in UploadInput) (*MediaItem, error) 
 		w, h := res.Width, res.Height
 		asset.Width, asset.Height = &w, &h
 	}
-	if err := m.createWithinQuota(ctx, &asset); err != nil {
-		if rerr := m.storage.Remove(key); rerr != nil {
-			slog.WarnContext(ctx, "media cleanup after failed insert", "err", rerr)
-		}
+	if err := m.save(ctx, &asset, res.Format.Ext, res.Data); err != nil {
 		return nil, err
 	}
 	return &MediaItem{Asset: asset}, nil
+}
+
+// save dosyayı rastgele adla yazar ve kaydını kota içinde açar; kayıt açılamazsa dosyayı siler.
+func (m *Media) save(ctx context.Context, asset *models.MediaAsset, ext string, data []byte) error {
+	key, err := mediaproc.NewKey(ext)
+	if err != nil {
+		return fmt.Errorf("media key: %w", err)
+	}
+	if err := m.storage.Write(key, data); err != nil {
+		if mediaproc.IsNoSpace(err) {
+			return ErrStorageFull
+		}
+		return fmt.Errorf("write media: %w", err)
+	}
+	asset.StorageKey = key
+	if err := m.createWithinQuota(ctx, asset); err != nil {
+		if rerr := m.storage.Remove(key); rerr != nil {
+			slog.WarnContext(ctx, "media cleanup after failed insert", "err", rerr)
+		}
+		return err
+	}
+	return nil
+}
+
+// copyAsset başka hesabın medyasını bayt bayt kopyalar: yeniden kodlamak JPEG'i bozar, SHA'yı değiştirirdi. Hesapta aynı
+// içerik varsa onu döner (isNew=false). Özgün ad ve etiket kopyalanmaz. Dosya diskte yoksa ErrFileMissing.
+func (m *Media) copyAsset(ctx context.Context, owner uuid.UUID, src models.MediaAsset) (id uuid.UUID, isNew bool, err error) {
+	release, err := m.AcquireSlot(ctx)
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	defer release()
+	same, err := m.store.Repo(ctx).FindMediaBySHA(owner, src.Kind, src.SHA256)
+	if err == nil {
+		return same.ID, false, nil
+	}
+	if !errors.Is(err, repository.ErrNotFound) {
+		return uuid.Nil, false, err
+	}
+	f, err := m.storage.Open(src.StorageKey)
+	if errors.Is(err, fs.ErrNotExist) {
+		return uuid.Nil, false, ErrFileMissing
+	}
+	if err != nil {
+		return uuid.Nil, false, fmt.Errorf("open media: %w", err)
+	}
+	defer f.Close()
+	data, err := io.ReadAll(f)
+	if err != nil {
+		return uuid.Nil, false, fmt.Errorf("read media: %w", err)
+	}
+	asset := models.MediaAsset{Kind: src.Kind, Mime: src.Mime, SizeBytes: len(data), SHA256: src.SHA256, Width: src.Width, Height: src.Height,
+		OriginalName: mediaproc.SanitizeName(""), OwnerID: &owner}
+	if err := m.save(ctx, &asset, strings.TrimPrefix(filepath.Ext(src.StorageKey), "."), data); err != nil {
+		return uuid.Nil, false, err
+	}
+	return asset.ID, true, nil
 }
 
 // createWithinQuota kaydı hesabın kotası içinde açar. Hesap satırı kilitlenir: eşzamanlı yüklemeler aynı

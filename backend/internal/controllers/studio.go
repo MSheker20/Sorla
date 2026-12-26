@@ -17,7 +17,7 @@ import (
 
 type studioController struct {
 	d        Deps
-	restores sync.Map // süren geri yüklemeler (hesap kimliği)
+	restores *sync.Map // registrar.busy
 }
 
 func registerStudio(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.HandlerFunc) {

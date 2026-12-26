@@ -297,6 +297,8 @@ func TestRestoreOnePerAccount(t *testing.T) {
 	}()
 	_, err := pw.Write([]byte("--x\r\n")) // dönünce ilk istek gövdeyi okuyordur
 	require.NoError(t, err)
+	// Keşfet kopyası aynı kilidi paylaşır.
+	errCode(t, e.do(http.MethodPost, "/explore/quizzes/"+uuid.NewString()+"/copy", e.tokA, obj{"request_id": uuid.NewString()}), http.StatusTooManyRequests, "rate_limited")
 	errCode(t, send(e.tokA, strings.NewReader("")), http.StatusTooManyRequests, "rate_limited")
 	assert.NotEqual(t, http.StatusTooManyRequests, send(e.tokB, strings.NewReader("")).Code, "başka hesap beklemez")
 	require.NoError(t, pw.Close())

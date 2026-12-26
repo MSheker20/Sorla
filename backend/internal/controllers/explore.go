@@ -3,6 +3,7 @@ package controllers
 import (
 	"net/http"
 	"strconv"
+	"sync"
 
 	"github.com/MSheker20/Sorla/backend/internal/middleware"
 	"github.com/MSheker20/Sorla/backend/internal/repository"
@@ -17,14 +18,15 @@ import (
 const ctxExploreQuiz = "explore.quiz"
 
 type exploreController struct {
-	x *services.Explore
+	x    *services.Explore
+	busy *sync.Map // registrar.busy
 }
 
 func registerExplore(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.HandlerFunc) {
 	if d.Studio == nil || d.Accounts == nil {
 		return
 	}
-	e := &exploreController{x: services.NewExplore(d.Studio, d.Accounts, d.Media)}
+	e := &exploreController{x: services.NewExplore(d.Studio, d.Accounts, d.Media), busy: &reg.busy}
 	reg.visible = e.requireVisible
 	reg.add(g, http.MethodPut, "/quizzes/:id/sharing", AuthAdmin, lim, e.setSharing)
 
@@ -32,6 +34,7 @@ func registerExplore(g *gin.RouterGroup, reg *registrar, d Deps, lim gin.Handler
 	reg.add(x, http.MethodGet, "/quizzes", AuthExplore, e.list)
 	reg.add(x, http.MethodGet, "/quizzes/:id", AuthExplore, e.preview)
 	reg.add(x, http.MethodGet, "/quizzes/:id/answers", AuthExplore, e.answers)
+	reg.add(x, http.MethodPost, copyPath, AuthExplore, middleware.RateLimit(d.Limiter, middleware.ByPrincipal("copy"), 10.0/60.0, 10), e.copyQuiz)
 
 	m := g.Group("/moderation", middleware.RequireModerator(), lim)
 	reg.add(m, http.MethodPost, "/quizzes/:id/remove", AuthModerator, e.remove)
@@ -145,6 +148,33 @@ func (e *exploreController) answers(c *gin.Context) {
 		return
 	}
 	Respond(c, http.StatusOK, toExploreAnswerDTOs(as))
+}
+
+func (e *exploreController) copyQuiz(c *gin.Context) {
+	id, ok := pathUUID(c, "id")
+	if !ok {
+		return
+	}
+	var body services.CopyInput
+	if !bindJSON(c, &body, false) {
+		return
+	}
+	account := middleware.AdminFrom(c).UserID
+	if _, running := e.busy.LoadOrStore(account, struct{}{}); running {
+		middleware.RespondRateLimited(c, restoreRetryAfter)
+		return
+	}
+	defer e.busy.Delete(account)
+	res, replay, err := e.x.Copy(c.Request.Context(), account, id, body)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	status := http.StatusCreated
+	if replay {
+		status = http.StatusOK
+	}
+	Respond(c, status, gin.H{"quiz_id": res.ResultQuizID, "question_count": res.QuestionCount, "missing_media": res.MissingMedia, "theme_reset": res.ThemeReset})
 }
 
 func (e *exploreController) remove(c *gin.Context) {

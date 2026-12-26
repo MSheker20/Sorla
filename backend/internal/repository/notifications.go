@@ -56,3 +56,15 @@ func (r *Repo) TakeExpiredOverrides(user uuid.UUID, now time.Time) ([]models.Acc
 	}
 	return gone, nil
 }
+
+// AddCopiedNotification quiz_copied bildirimini yazar; aynı quiz'in okunmamış satırı varsa sayısını artırır. Satır yeni
+// kimlik alır: üste çıkar ve eski up_to_id ile gelen "okundu" görülmemiş artışı yutmaz.
+func (r *Repo) AddCopiedNotification(n *models.AccountNotification) error {
+	if err := r.db.Exec(`INSERT INTO account_notifications AS a (user_id, kind, data, created_at) VALUES (?, ?, ?, ?)
+ON CONFLICT (user_id, (data ->> 'quiz_id')) WHERE kind = 'quiz_copied' AND read_at IS NULL
+DO UPDATE SET id = EXCLUDED.id, created_at = EXCLUDED.created_at,
+  data = jsonb_set(EXCLUDED.data, '{count}', to_jsonb((a.data ->> 'count')::int + 1))`, n.UserID, models.NotifyQuizCopied, n.Data, n.CreatedAt).Error; err != nil {
+		return fmt.Errorf("add copied notification: %w", err)
+	}
+	return nil
+}

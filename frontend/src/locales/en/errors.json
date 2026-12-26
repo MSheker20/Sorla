@@ -156,5 +156,6 @@
   "plan_team_limit": "This is more teams than your account allows in one game. Select fewer teams and try again.",
   "capability_disabled": "This feature is turned off for your account.",
   "quiz_share_locked": "This quiz was removed from Explore and is locked. It can't be shared again.",
+  "own_quiz": "This quiz is already yours.",
   "account_name_email": "Your account name contains an email address. Change your name before sharing."
 }

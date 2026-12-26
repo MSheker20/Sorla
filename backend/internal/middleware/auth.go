@@ -243,6 +243,7 @@ var statusByCode = map[string]int{
 	"own_account":                  http.StatusConflict,
 	"capability_disabled":          http.StatusForbidden,
 	"quiz_share_locked":            http.StatusConflict,
+	"own_quiz":                     http.StatusConflict,
 	"account_name_email":           http.StatusConflict,
 	"not_revealed":                 http.StatusForbidden, // iç kapı hatası; controllers.Fail istemciye `forbidden` döner
 	"team_not_in_stage":            http.StatusForbidden,

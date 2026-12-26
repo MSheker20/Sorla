@@ -232,5 +232,11 @@
     "items[].read_at",
     "next_cursor",
     "unread"
+  ],
+  "copy": [
+    "missing_media",
+    "question_count",
+    "quiz_id",
+    "theme_reset"
   ]
 }

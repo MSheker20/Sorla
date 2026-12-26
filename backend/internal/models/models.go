@@ -155,8 +155,11 @@ const (
 	PlatformQuizDeleted  = "quiz_deleted"
 )
 
-// NotifyOverrideExpired süreli istisna doldu bildirimidir; öbür bildirim türleri Platform* işlem adlarıdır.
-const NotifyOverrideExpired = "override_expired"
+// Yalnız bildirim olan türler; öbürleri Platform* işlem adlarıdır. NotifyQuizCopied okunmamış satırda toplanır.
+const (
+	NotifyOverrideExpired = "override_expired"
+	NotifyQuizCopied      = "quiz_copied"
+)
 
 // Hesap görevleri. Site sahibi ayrı bir işarettir (User.IsPlatformOwner).
 const (

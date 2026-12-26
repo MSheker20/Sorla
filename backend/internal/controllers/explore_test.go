@@ -56,7 +56,7 @@ func newExploreEnv(t *testing.T) *exploreEnv {
 func (e *exploreEnv) media(owner uuid.UUID, kind string) *uuid.UUID {
 	e.t.Helper()
 	id, _ := e.newMedia(kind, "GIZLI-dosya")
-	require.NoError(e.t, testDB.Exec(`UPDATE media_assets SET owner_id = ?, label = 'GIZLI-etiket' WHERE id = ?`, owner, id).Error)
+	require.NoError(e.t, testDB.Exec(`UPDATE media_assets SET owner_id = ?, label = 'GIZLI-etiket', storage_key = storage_key || CASE kind WHEN 'audio' THEN '.mp3' ELSE '.png' END WHERE id = ?`, owner, id).Error)
 	return &id
 }
 
@@ -261,7 +261,7 @@ func TestExploreInvisibleIsNotFound(t *testing.T) {
 			}
 			n++
 		}
-		require.GreaterOrEqual(t, n, 2)
+		require.GreaterOrEqual(t, n, 3)
 	}
 	id := e.quiz.ID.String()
 	check("hiç yok", uuid.NewString())
@@ -277,7 +277,12 @@ func TestExploreInvisibleIsNotFound(t *testing.T) {
 }
 
 // exploreBody uç için geçerli bir gövdedir: 404 doğrulama hatasının arkasına saklanmasın.
-func exploreBody(string) any { return nil }
+func exploreBody(path string) any {
+	if strings.HasSuffix(path, "/copy") {
+		return obj{"request_id": uuid.NewString()}
+	}
+	return nil
+}
 
 func TestExploreRoles(t *testing.T) {
 	e := newExploreEnv(t)
@@ -326,4 +331,33 @@ func TestExploreRoles(t *testing.T) {
 	errCode(t, e.do(http.MethodDelete, e.adminURL, e.tokO, obj{"confirm_title": "x", "reason": "spam"}), http.StatusBadRequest, "confirmation_mismatch")
 	data(t, e.do(http.MethodDelete, e.adminURL, e.tokO, del), http.StatusOK)
 	errCode(t, e.do(http.MethodGet, "/quizzes/"+e.quiz.ID.String(), e.tokS, nil), http.StatusNotFound, "not_found")
+}
+
+// Kopyalama ucu: 201, yinelemede 200 ve aynı gövde; yanıt ve sahibine giden bildirim kopyalayanı söylemez.
+func TestExploreCopyEndpoint(t *testing.T) {
+	e := newExploreEnv(t)
+	e.share()
+	path, body := e.path+"/copy", obj{"request_id": uuid.NewString()}
+	errCode(t, e.do(http.MethodPost, path, e.tokB, obj{}), http.StatusBadRequest, "validation_failed")
+	errCode(t, e.do(http.MethodPost, path, e.tokB, obj{"request_id": "x"}), http.StatusBadRequest, "validation_failed")
+	errCode(t, e.do(http.MethodPost, path, e.tokS, body), http.StatusConflict, "own_quiz")
+	rec := e.do(http.MethodPost, path, e.tokB, body)
+	out := data(t, rec, http.StatusCreated)
+	e.exploreLeak("copy", rec.Body.String(), false)
+	assert.Equal(t, []any{3.0, true}, []any{out["question_count"], out["theme_reset"]})
+	copied := e.do(http.MethodGet, "/quizzes/"+out["quiz_id"].(string), e.tokB, nil)
+	assert.Equal(t, "private", data(t, copied, http.StatusOK)["sharing"].(obj)["status"])
+	assert.NotContains(t, copied.Body.String(), e.private.ID.String())
+
+	data(t, e.do(http.MethodPost, e.moderation+"/remove", e.tokM, obj{"reason": "spam"}), http.StatusOK)
+	assert.Equal(t, out, data(t, e.do(http.MethodPost, path, e.tokB, body), http.StatusOK))
+
+	bell := e.do(http.MethodGet, "/me/notifications", e.tokS, nil)
+	items := data(t, bell, http.StatusOK)["items"].([]any)
+	require.Len(t, items, 2)
+	note := items[1].(obj)
+	assert.Equal(t, "quiz_copied", note["kind"])
+	assert.Equal(t, obj{"quiz_id": e.quiz.ID.String(), "quiz_title": note["data"].(obj)["quiz_title"], "count": 1.0}, note["data"])
+	assert.NotContains(t, bell.Body.String(), e.userB.ID.String())
+	assert.NotContains(t, bell.Body.String(), e.userB.Name)
 }

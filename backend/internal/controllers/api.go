@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/middleware"
@@ -91,7 +92,12 @@ type registrar struct {
 	owners ownerLookup
 	// visible Keşfet rotalarındaki :id'nin görünürlük kuralına uyduğunu denetler.
 	visible gin.HandlerFunc
+	// busy hesabın süren geri yüklemesi ya da Keşfet kopyasıdır (hesap kimliği): aynı anda tek ağır iş.
+	busy sync.Map
 }
+
+// copyPath görünürlüğü kendisi denetler: yinelenen kopya isteği quiz kaldırılmış olsa da ilk yanıtı alır.
+const copyPath = "/quizzes/:id/copy"
 
 // ownedPrefixes admin yolundaki ilk `:id`'nin hangi kaynağın kimliği olduğunu söyler (S42).
 var ownedPrefixes = []struct{ prefix, kind string }{
@@ -113,7 +119,9 @@ func (r *registrar) add(g *gin.RouterGroup, method, path, auth string, h ...gin.
 		case AuthAdmin:
 			h = slices.Insert(slices.Clone(h), len(h)-1, r.ownerGuard(method, path))
 		case AuthExplore:
-			h = slices.Insert(slices.Clone(h), len(h)-1, r.visible)
+			if path != copyPath {
+				h = slices.Insert(slices.Clone(h), len(h)-1, r.visible)
+			}
 		}
 	}
 	g.Handle(method, path, h...)
