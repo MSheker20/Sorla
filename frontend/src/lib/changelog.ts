@@ -30,6 +30,7 @@ export const RELEASES: readonly Release[] = [
         'Hesap adınızı “Hesap ayarları”ndan kendiniz değiştirebilirsiniz.',
         'Aynı sayfada paketinizi, açık oyun ve grup sınırlarınızı, ayrı bir bölümde de depolama alanınızın ne kadarının dolu olduğunu görürsünüz.',
         'Sorla’nın diskinde yer çok azalırsa yeni dosya yükleme bir süre durur; oyunlar etkilenmez.',
+        'Stüdyoda arama yazıp hemen bir karta tıklayınca sayfa artık her seferinde açılır.',
       ],
       en: [
         'New “Explore” page: search the quizzes other accounts share, filter by category, audience and language, look through the questions and try them as a demo.',
@@ -40,6 +41,7 @@ export const RELEASES: readonly Release[] = [
         'You can change your account name yourself in “Account settings”.',
         'The same page shows your plan with your open game and team limits, and a separate section shows how much of your storage is used.',
         'If Sorla’s disk is almost full, new uploads pause for a while; games are not affected.',
+        'Typing a search in the studio and clicking a card right away now always opens it.',
       ],
     },
   },
