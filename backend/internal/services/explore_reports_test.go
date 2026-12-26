@@ -122,7 +122,7 @@ func TestSuspendSharing(t *testing.T) {
 	e := newExploreEnv(t)
 	id := e.shared()
 	suspend := func(days int) (time.Time, error) {
-		return e.x.SuspendSharing(e.ctx, e.mod, id, SuspensionInput{Days: days, Reason: "gizli sebep"})
+		return e.x.SuspendSharing(e.ctx, e.mod, id, SuspensionInput{Days: days, Reason: "aynı quiz üç kez"})
 	}
 	for _, d := range []int{0, 1, 8, 365} {
 		_, err := suspend(d)
@@ -144,9 +144,10 @@ func TestSuspendSharing(t *testing.T) {
 	}
 	assert.Equal(t, 1, kind("override_expired"))
 	assert.Equal(t, 3, kind("override_set"))
-	assert.Zero(t, e.countRows(`SELECT count(*) FROM account_notifications WHERE user_id = ? AND data::text LIKE '%gizli%'`, e.owner), "sebep bildirime konmaz")
+	assert.Equal(t, 1, e.countRows(`SELECT count(*) FROM account_notifications WHERE user_id = ? AND kind = 'override_set' AND data->'to'->>'reason' = 'aynı quiz üç kez'`, e.owner), "sebebi sahibi görür")
+	assert.Zero(t, e.countRows(`SELECT count(*) FROM account_notifications WHERE user_id = ? AND data::text LIKE ?`, e.owner, "%"+e.mod.String()+"%"), "yapan görünmez")
 	assert.Equal(t, 1, e.countRows(`SELECT count(*) FROM platform_events WHERE account_id = ? AND actor_id = ? AND action = 'share_suspended'
-AND detail->>'quiz_id' = ? AND detail->>'capability' = 'share' AND detail->'from' = 'null' AND detail->'to'->>'reason' = 'gizli sebep' AND detail->'to'->>'value' = '0'`, e.owner, e.mod, id.String()))
+AND detail->>'quiz_id' = ? AND detail->>'capability' = 'share' AND detail->'from' = 'null' AND detail->'to'->>'reason' = 'aynı quiz üç kez' AND detail->'to'->>'value' = '0'`, e.owner, e.mod, id.String()))
 
 	// Gizlenen quiz görünmediği için ancak bildirimi ya da kilidi varsa yeniden kısıtlanır; uzun olan kısalmaz.
 	_, err = suspend(7)

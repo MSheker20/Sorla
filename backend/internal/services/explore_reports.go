@@ -185,13 +185,11 @@ func (x *Explore) SuspendSharing(ctx context.Context, by, id uuid.UUID, in Suspe
 		if err != nil {
 			return err
 		}
-		change := func(withReason bool) overrideChange {
-			return overrideChange{models.CapShare, toOverrideState(old, withReason), toOverrideState(&o, withReason)}
-		}
-		if err := x.accounts.recordDetail(r, PanelActor(by), models.PlatformShareSuspended, owner.ID, suspensionEvent{change(true), id}); err != nil {
+		change := overrideChange{models.CapShare, toOverrideState(old), toOverrideState(&o)}
+		if err := x.accounts.recordDetail(r, PanelActor(by), models.PlatformShareSuspended, owner.ID, suspensionEvent{change, id}); err != nil {
 			return err
 		}
-		return x.accounts.notifyChange(r, PanelActor(by), owner.ID, models.PlatformOverrideSet, change(false))
+		return x.accounts.notifyChange(r, PanelActor(by), owner.ID, models.PlatformOverrideSet, change)
 	})
 	return until, err
 }

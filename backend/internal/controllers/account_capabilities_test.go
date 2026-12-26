@@ -112,7 +112,9 @@ func TestAccountPlanDutyAndOverrides(t *testing.T) {
 	assert.Equal(t, e.account(tok, u.ID.String())["media_bytes"], me["media_bytes"])
 	own := me["overrides"].([]any)
 	require.Len(t, own, 3)
-	assert.Equal(t, obj{"capability": "open_games", "value": 0.0, "expires_at": list[1].(obj)["expires_at"]}, own[1], "sebep dönmez")
+	assert.Equal(t, obj{"capability": "open_games", "value": 0.0, "expires_at": list[1].(obj)["expires_at"], "reason": "Çok oyun"}, own[1], "işlemi yapan dönmez")
+	assert.Contains(t, own[0], "reason")
+	assert.Nil(t, own[0].(obj)["reason"])
 	assert.NotNil(t, list[1].(obj)["expires_at"])
 
 	// Süre kendiliğinden dolar: süreli kalkınca kalıcıya (sınırsız), kalıcı yoksa pakete döner.
@@ -168,7 +170,7 @@ func TestAccountNotifications(t *testing.T) {
 	userTok, _ := e.login(u.Email, adminPass)
 	otherTok, _ := e.login(other.Email, adminPass)
 	path := "/admin/accounts/" + u.ID.String()
-	const reason = "GIZLI-SEBEP"
+	const reason = "Çok oyun açıldı"
 
 	assert.Equal(t, obj{"items": []any{}, "next_cursor": nil, "unread": 0.0}, e.bell(userTok, ""))
 	data(t, e.do(http.MethodPatch, path, tok, obj{"name": "Okul", "duty": "moderator", "plan": "limited"}), http.StatusOK)
@@ -179,8 +181,8 @@ func TestAccountNotifications(t *testing.T) {
 	data(t, e.do(http.MethodPut, path+"/overrides/share", tok, obj{"value": 1, "expires_in_days": 1, "reason": reason}), http.StatusOK)
 	until := e.clock.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339)
 
-	three, unlimited := obj{"value": 3.0, "expires_at": nil}, obj{"value": nil, "expires_at": nil}
-	share := obj{"value": 1.0, "expires_at": until}
+	three, unlimited := obj{"value": 3.0, "expires_at": nil, "reason": reason}, obj{"value": nil, "expires_at": nil, "reason": nil}
+	share := obj{"value": 1.0, "expires_at": until, "reason": reason}
 	change := func(capability string, from, to any) obj {
 		return obj{"capability": capability, "from": from, "to": to}
 	}
@@ -198,13 +200,13 @@ func TestAccountNotifications(t *testing.T) {
 	assert.Equal(t, kinds, pluck(page, "kind"))
 	assert.Equal(t, want, pluck(page, "data"))
 
-	// Kayıtta sebep de durur; dondurma gibi değeri olmayan işlemde ayrıntı boştur.
+	// Kayıttaki ayrıntı bildirimle aynıdır; dondurma gibi değeri olmayan işlemde ayrıntı boştur.
 	events, _ := decode(t, e.do(http.MethodGet, "/admin/events", tok, nil))["data"].([]any)
 	assert.Equal(t, ownerName, events[0].(obj)["actor_name"])
 	details := e.detailsOf(tok, u.Email)
 	require.Len(t, details, 7)
-	assert.Equal(t, change("share", nil, obj{"value": 1.0, "expires_at": until, "reason": reason}), details[0])
-	assert.Equal(t, change("open_games", obj{"value": 3.0, "expires_at": nil, "reason": reason}, unlimited), details[2])
+	assert.Equal(t, want[0], details[0])
+	assert.Equal(t, want[2], details[2])
 	data(t, e.panel(tok, "/"+u.ID.String()+"/disable", nil), http.StatusOK)
 	data(t, e.panel(tok, "/"+u.ID.String()+"/enable", nil), http.StatusOK)
 	assert.Nil(t, e.detailsOf(tok, u.Email)[0])
@@ -239,7 +241,7 @@ func TestAccountNotifications(t *testing.T) {
 		assert.Equal(t, change("share", share, nil), pluck(page, "data")[0])
 	}
 
-	// İzin listesi ve ham baytlar: işlemi yapan ve sebep yanıta girmez.
+	// İzin listesi ve ham baytlar: işlemi yapan yanıta girmez.
 	rec := e.do(http.MethodGet, "/me/notifications", userTok, nil)
 	for _, it := range page["items"].([]any) {
 		var keys []string
@@ -248,5 +250,5 @@ func TestAccountNotifications(t *testing.T) {
 		}
 		assert.ElementsMatch(t, []string{"id", "kind", "data", "created_at", "read_at"}, keys)
 	}
-	assert.Empty(t, containsAny(rec.Body.String(), []string{owner.ID.String(), owner.Email, ownerName, reason, "actor", "owner"}))
+	assert.Empty(t, containsAny(rec.Body.String(), []string{owner.ID.String(), owner.Email, ownerName, "actor", "owner"}))
 }

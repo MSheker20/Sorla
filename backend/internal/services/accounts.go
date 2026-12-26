@@ -445,30 +445,28 @@ type overrideChange struct {
 type overrideState struct {
 	Value     *int       `json:"value"`
 	ExpiresAt *time.Time `json:"expires_at"`
-	Reason    *string    `json:"reason,omitempty"` // yalnız platform_events'te; hesabın bildirimine girmez
+	Reason    *string    `json:"reason"` // hesap sahibi de görür
 }
 
-func toOverrideState(o *models.AccountOverride, withReason bool) *overrideState {
+func toOverrideState(o *models.AccountOverride) *overrideState {
 	if o == nil {
 		return nil
 	}
-	s := &overrideState{Value: o.Value}
+	s := &overrideState{Value: o.Value, Reason: o.Reason}
 	if o.ExpiresAt != nil {
 		until := o.ExpiresAt.UTC() // veritabanından yerel dilimle okunur; kayıtta tek biçim dursun
 		s.ExpiresAt = &until
-	}
-	if withReason {
-		s.Reason = o.Reason
 	}
 	return s
 }
 
 // overrideChanged istisna işlemini hem değişmez kayda hem hesabın bildirimlerine yazar.
 func (a *Accounts) overrideChanged(r *repository.Repo, by AccountActor, action string, id uuid.UUID, capability string, from, to *models.AccountOverride) error {
-	if err := a.recordDetail(r, by, action, id, overrideChange{capability, toOverrideState(from, true), toOverrideState(to, true)}); err != nil {
+	change := overrideChange{capability, toOverrideState(from), toOverrideState(to)}
+	if err := a.recordDetail(r, by, action, id, change); err != nil {
 		return err
 	}
-	return a.notifyChange(r, by, id, action, overrideChange{capability, toOverrideState(from, false), toOverrideState(to, false)})
+	return a.notifyChange(r, by, id, action, change)
 }
 
 // OverrideInput bir yetkinin istisnasıdır. Value nil yalnız open_games'te geçerlidir (sınırsız); Days nil ise kalıcıdır.

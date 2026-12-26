@@ -400,14 +400,15 @@ func TestExploreReportEndpoints(t *testing.T) {
 	errCode(t, e.do(http.MethodGet, "/moderation/reports?status=x", e.tokM, nil), http.StatusBadRequest, "validation_failed")
 
 	errCode(t, e.do(http.MethodPost, e.moderation+"/suspend-sharing", e.tokM, obj{"days": 8}), http.StatusBadRequest, "validation_failed")
-	rec := e.do(http.MethodPost, e.moderation+"/suspend-sharing", e.tokM, obj{"days": 30, "reason": "GIZLI-SEBEP"})
+	rec := e.do(http.MethodPost, e.moderation+"/suspend-sharing", e.tokM, obj{"days": 30, "reason": "Üç kez aynı içerik"})
 	e.exploreLeak("suspend", rec.Body.String(), false)
 	errCode(t, e.do(http.MethodPost, e.moderation+"/suspend-sharing", e.tokM, obj{"days": 7}), http.StatusConflict, "suspension_longer")
 	data(t, e.do(http.MethodPost, e.moderation+"/remove", e.tokM, obj{"reason": "spam"}), http.StatusOK)
 	assert.NotContains(t, list(e.tokM, "closed"), "GIZLI-MODERATOR")
 
-	// Zil: sahibine sebep ve yapan, bildirene sonuç gitmez.
+	// Zil: sahibine sebep gider, yapan gitmez; bildirene sonuç gitmez.
 	bell := e.do(http.MethodGet, "/me/notifications", e.tokS, nil).Body.String()
+	assert.Contains(t, bell, "Üç kez aynı içerik")
 	for _, s := range []string{"GIZLI", e.mod.ID.String(), e.userB.ID.String(), "@"} {
 		assert.NotContains(t, bell, s)
 	}

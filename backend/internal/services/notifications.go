@@ -53,7 +53,7 @@ func (a *Accounts) notifyExpired(r *repository.Repo, user uuid.UUID) error {
 		return err
 	}
 	for _, o := range gone {
-		if err := a.notify(r, user, models.NotifyOverrideExpired, overrideChange{Capability: o.Capability, From: toOverrideState(&o, false)}); err != nil {
+		if err := a.notify(r, user, models.NotifyOverrideExpired, overrideChange{Capability: o.Capability, From: toOverrideState(&o)}); err != nil {
 			return err
 		}
 	}

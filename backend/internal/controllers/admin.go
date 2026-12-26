@@ -150,9 +150,9 @@ func (a *adminController) me(c *gin.Context) {
 		Fail(c, err)
 		return
 	}
-	overrides := make([]gin.H, 0, len(own.Overrides)) // sebep ve işlemi yapan kişiye gösterilmez
+	overrides := make([]gin.H, 0, len(own.Overrides)) // işlemi yapan kişiye gösterilmez
 	for _, o := range own.Overrides {
-		overrides = append(overrides, gin.H{"capability": o.Capability, "value": o.Value, "expires_at": o.ExpiresAt})
+		overrides = append(overrides, gin.H{"capability": o.Capability, "value": o.Value, "expires_at": o.ExpiresAt, "reason": o.Reason})
 	}
 	v := toUserView(*u)
 	Respond(c, http.StatusOK, gin.H{"id": v.ID, "email": v.Email, "name": v.Name, "ui_locale": v.UILocale,
