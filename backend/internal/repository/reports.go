@@ -41,12 +41,16 @@ func (r *Repo) CloseQuizReports(quiz, by uuid.UUID, outcome string, now time.Tim
 
 // ReportedQuizRow bildirim listesinin öğesidir; ReportCount ve LastAt istenen durumdaki bildirimlerindir.
 type ReportedQuizRow struct {
-	ID          uuid.UUID
-	AccountName string
-	Visible     bool
-	Locked      bool
-	ReportCount int
-	LastAt      time.Time
+	ID            uuid.UUID
+	AccountName   string
+	Visible       bool
+	Locked        bool
+	ReportCount   int
+	LastAt        time.Time
+	DefaultLocale string
+	// CurrentTitle yalnız quiz paylaşılmış ya da kilitliyken doludur: özel quiz silinemez, adı da okunmaz.
+	CurrentTitle        models.LocalizedText `gorm:"type:jsonb"`
+	ShareSuspendedUntil *time.Time           // sahibinin süreli paylaşma kısıtlaması
 }
 
 func reportStatus(closed bool) string {
@@ -66,7 +70,9 @@ func (r *Repo) ListReportedQuizzes(closed bool, afterTime *time.Time, afterID *u
 	}
 	var out []ReportedQuizRow
 	err := r.db.Raw(`SELECT quizzes.id, users.name AS account_name, (`+exploreVisible+`) AS visible, quizzes.removed_at IS NOT NULL AS locked,
-  a.report_count, a.last_at
+  a.report_count, a.last_at, quizzes.default_locale,
+  CASE WHEN quizzes.visibility = 'public' OR quizzes.removed_at IS NOT NULL THEN quizzes.title END AS current_title,
+  (SELECT o.expires_at FROM account_overrides o WHERE o.user_id = users.id AND o.capability = 'share' AND o.value = 0 AND o.expires_at > @now) AS share_suspended_until
 FROM (SELECT quiz_id, count(*) AS report_count, max(created_at) AS last_at FROM quiz_reports WHERE `+reportStatus(closed)+` GROUP BY quiz_id) a
 JOIN quizzes ON quizzes.id = a.quiz_id JOIN users ON users.id = quizzes.owner_id `+where+`
 ORDER BY a.last_at DESC, quizzes.id DESC LIMIT @limit`, args).Scan(&out).Error

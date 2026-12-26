@@ -2,6 +2,7 @@ package controllers_test
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -57,6 +58,9 @@ func (e *exploreEnv) media(owner uuid.UUID, kind string) *uuid.UUID {
 	e.t.Helper()
 	id, _ := e.newMedia(kind, "GIZLI-dosya")
 	require.NoError(e.t, testDB.Exec(`UPDATE media_assets SET owner_id = ?, label = 'GIZLI-etiket', storage_key = storage_key || CASE kind WHEN 'audio' THEN '.mp3' ELSE '.png' END WHERE id = ?`, owner, id).Error)
+	var keys []string
+	require.NoError(e.t, testDB.Raw(`SELECT storage_key FROM media_assets WHERE id = ?`, id).Scan(&keys).Error)
+	require.NoError(e.t, e.files.Write(keys[0], []byte("x")))
 	return &id
 }
 
@@ -181,22 +185,29 @@ func TestExplorePaging(t *testing.T) {
 	}
 }
 
-// exploreLeak yanıtın anahtarlarını izin listesiyle birebir karşılaştırır ve gizli değer arar.
-func (e *exploreEnv) exploreLeak(name, body string, answers bool) {
+// allowed yanıtın anahtarlarını izin listesiyle birebir karşılaştırır.
+func (e *exploreEnv) allowed(name string, body any) {
 	e.t.Helper()
 	raw, err := os.ReadFile("testdata/explore_allowlist.json")
 	require.NoError(e.t, err)
 	var allow map[string][]string
 	require.NoError(e.t, json.Unmarshal(raw, &allow))
+	got, want := map[string]bool{}, map[string]bool{}
+	keyPaths(body, "", got)
+	key, own := strings.CutSuffix(name, "_own") // kendi quizinin önizlemesi: eklenecek medya boştur
+	for _, k := range allow[key] {
+		want[k] = !own || !strings.HasPrefix(k, "added_media[]")
+	}
+	maps.DeleteFunc(want, func(_ string, keep bool) bool { return !keep })
+	assert.Equal(e.t, want, got, name)
+}
+
+// exploreLeak yanıtın anahtarlarını izin listesiyle birebir karşılaştırır ve gizli değer arar.
+func (e *exploreEnv) exploreLeak(name, body string, answers bool) {
+	e.t.Helper()
 	var env struct{ Data any }
 	require.NoError(e.t, json.Unmarshal([]byte(body), &env))
-	got := map[string]bool{}
-	keyPaths(env.Data, "", got)
-	want := map[string]bool{}
-	for _, k := range allow[name] {
-		want[k] = true
-	}
-	assert.Equal(e.t, want, got, name)
+	e.allowed(name, env.Data)
 	secrets := []string{"GIZLI-dosya", "GIZLI-etiket", "GIZLI-tema", "GIZLI-MODERATOR", "GIZLI-SAHIP", e.private.ID.String(), e.sharer.ID.String(),
 		e.mod.ID.String(), e.boss.ID.String(), "@"}
 	if !answers {
@@ -217,13 +228,16 @@ func TestExploreLeak(t *testing.T) {
 	}
 	for _, tok := range []string{e.tokB, e.tokS, e.tokM, e.tokO} {
 		e.exploreLeak("list", get("/explore/quizzes?q="+url.QueryEscape(e.sharer.Name), tok), false)
-		e.exploreLeak("preview", get(e.path, tok), false)
+		e.exploreLeak(map[bool]string{true: "preview_own", false: "preview"}[tok == e.tokS], get(e.path, tok), false)
 		e.exploreLeak("answers", get(e.path+"/answers", tok), true)
 	}
 	p := data(t, e.do(http.MethodGet, e.path, e.tokB, nil), http.StatusOK)
 	qs := p["questions"].([]any)
 	assert.Equal(t, []any{e.system.ID.String(), nil, nil}, []any{qs[0].(obj)["theme_id"], qs[1].(obj)["theme_id"], qs[2].(obj)["theme_id"]})
 	assert.NotNil(t, qs[0].(obj)["image_url"])
+	assert.Equal(t, []any{10.0, true}, []any{p["media_bytes"], p["has_custom_theme"]}, "kapak, görsel, ses, 3 şık sesi, 3 giriş, slayt")
+	require.Len(t, p["added_media"], 10)
+	assert.Equal(t, 0.0, data(t, e.do(http.MethodGet, e.path, e.tokS, nil), http.StatusOK)["media_bytes"], "sahibinde hepsi var")
 	answers := listData(t, e.do(http.MethodGet, e.path+"/answers", e.tokB, nil))
 	require.Len(t, answers, 2, "versus listede yoktur")
 	assert.Equal(t, []any{e.correct.String()}, answers[0].(obj)["correct_option_ids"])
@@ -238,7 +252,12 @@ func TestExploreLeak(t *testing.T) {
 	bell := e.do(http.MethodGet, "/me/notifications", e.tokS, nil)
 	e.exploreLeak("notification", bell.Body.String(), false)
 	e.exploreLeak("locked", get(e.adminURL, e.tokO), true)
-	removed := data(t, e.do(http.MethodGet, "/admin/explore/removed", e.tokO, nil), http.StatusOK)["items"].([]any)[0].(obj)
+	rec = e.do(http.MethodGet, "/admin/explore/removed?limit=1", e.tokO, nil)
+	removed := data(t, rec, http.StatusOK)["items"].([]any)[0].(obj)
+	var keys struct{ Data any }
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &keys))
+	e.allowed("removed", keys.Data)
+	assert.Equal(t, []any{"tr", e.quiz.Title["tr"]}, []any{removed["default_locale"], removed["confirm_title"]})
 	assert.Equal(t, []any{e.quiz.ID.String(), "GIZLI-MODERATOR", "spam", "Açıklama", e.sharer.Name},
 		[]any{removed["quiz_id"], removed["removed_by_name"], removed["reason"], removed["note"], removed["account_name"]})
 }
@@ -397,11 +416,32 @@ func TestExploreReportEndpoints(t *testing.T) {
 	assert.NotContains(t, mod, "GIZLI-BILDIREN")
 	assert.NotContains(t, mod, "reporter")
 	assert.Contains(t, owner, "GIZLI-BILDIREN")
+
+	// Güncel ad yalnız site sahibinde, o da quiz silinebilirken; moderatör bildirim anındaki adı görmeyi sürdürür.
+	first := func(tok string) obj {
+		var env struct{ Data struct{ Items []obj } }
+		require.NoError(t, json.Unmarshal([]byte(list(tok, "open")), &env))
+		return env.Data.Items[0]
+	}
+	assert.Equal(t, []any{e.quiz.Title["tr"], "tr", nil}, []any{first(e.tokO)["confirm_title"], first(e.tokO)["default_locale"], first(e.tokO)["share_suspended_until"]})
+	require.NoError(t, testDB.Exec(`UPDATE quizzes SET title = '{"tr":"GIZLI-YENI-AD"}' WHERE id = ?`, e.quiz.ID).Error)
+	assert.Equal(t, "GIZLI-YENI-AD", first(e.tokO)["confirm_title"])
+	assert.NotContains(t, list(e.tokM, "open"), "GIZLI-YENI-AD")
+	require.NoError(t, testDB.Exec(`UPDATE quizzes SET visibility = 'private' WHERE id = ?`, e.quiz.ID).Error)
+	for _, tok := range []string{e.tokM, e.tokO} {
+		assert.NotContains(t, list(tok, "open"), "GIZLI-YENI-AD", "özel quizin adı kimseye gitmez")
+	}
+	require.NoError(t, testDB.Model(&models.Quiz{}).Where("id = ?", e.quiz.ID).Updates(map[string]any{"visibility": "public", "title": e.quiz.Title}).Error)
 	errCode(t, e.do(http.MethodGet, "/moderation/reports?status=x", e.tokM, nil), http.StatusBadRequest, "validation_failed")
 
 	errCode(t, e.do(http.MethodPost, e.moderation+"/suspend-sharing", e.tokM, obj{"days": 8}), http.StatusBadRequest, "validation_failed")
 	rec := e.do(http.MethodPost, e.moderation+"/suspend-sharing", e.tokM, obj{"days": 30, "reason": "Üç kez aynı içerik"})
 	e.exploreLeak("suspend", rec.Body.String(), false)
+	for _, tok := range []string{e.tokM, e.tokO} {
+		until, err := time.Parse(time.RFC3339Nano, first(tok)["share_suspended_until"].(string))
+		require.NoError(t, err)
+		assert.WithinDuration(t, time.Now().Add(30*24*time.Hour), until, time.Minute)
+	}
 	errCode(t, e.do(http.MethodPost, e.moderation+"/suspend-sharing", e.tokM, obj{"days": 7}), http.StatusConflict, "suspension_longer")
 	data(t, e.do(http.MethodPost, e.moderation+"/remove", e.tokM, obj{"reason": "spam"}), http.StatusOK)
 	assert.NotContains(t, list(e.tokM, "closed"), "GIZLI-MODERATOR")

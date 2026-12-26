@@ -137,7 +137,7 @@ func (e *exploreController) list(c *gin.Context) {
 }
 
 func (e *exploreController) preview(c *gin.Context) {
-	p, err := e.x.Preview(c.Request.Context(), *exploreQuiz(c))
+	p, err := e.x.Preview(c.Request.Context(), middleware.AdminFrom(c).UserID, *exploreQuiz(c))
 	if err != nil {
 		Fail(c, err)
 		return
@@ -286,7 +286,8 @@ func (e *exploreController) removed(c *gin.Context) {
 	}
 	items := make([]gin.H, len(page.Items))
 	for i, q := range page.Items {
-		items[i] = gin.H{"quiz_id": q.ID, "title": q.Title, "account_name": q.AccountName, "removed_at": q.RemovedAt.UTC(),
+		items[i] = gin.H{"quiz_id": q.ID, "title": q.Title, "default_locale": q.DefaultLocale,
+			"confirm_title": services.ConfirmTitle(q.Title, q.DefaultLocale), "account_name": q.AccountName, "removed_at": q.RemovedAt.UTC(),
 			"removed_by_name": q.RemovedByName, "reason": q.RemovedReason, "note": q.RemovedNote}
 	}
 	Respond(c, http.StatusOK, gin.H{"items": items, "next_cursor": nextCursor(page.NextCursor)})
@@ -304,7 +305,7 @@ func (e *exploreController) locked(c *gin.Context) {
 		Fail(c, err)
 		return
 	}
-	p, err := e.x.Preview(ctx, *row)
+	p, err := e.x.Preview(ctx, middleware.AdminFrom(c).UserID, *row)
 	if err != nil {
 		Fail(c, err)
 		return

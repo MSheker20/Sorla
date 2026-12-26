@@ -145,6 +145,7 @@ func (r *Repo) UpdateQuizSharing(id uuid.UUID, fields map[string]any) error {
 type RemovedQuizRow struct {
 	ID            uuid.UUID
 	Title         models.LocalizedText `gorm:"type:jsonb"`
+	DefaultLocale string
 	AccountName   string
 	RemovedAt     time.Time
 	RemovedByName string
@@ -155,7 +156,7 @@ type RemovedQuizRow struct {
 // ListRemovedQuizzes kilitli quiz'leri kaldırılma zamanına göre yeniden eskiye döner.
 func (r *Repo) ListRemovedQuizzes(afterTime *time.Time, afterID *uuid.UUID, limit int) ([]RemovedQuizRow, error) {
 	q := r.db.Model(&models.Quiz{}).
-		Select("quizzes.id, quizzes.title, users.name AS account_name, quizzes.removed_at, b.name AS removed_by_name, quizzes.removed_reason, quizzes.removed_note").
+		Select("quizzes.id, quizzes.title, quizzes.default_locale, users.name AS account_name, quizzes.removed_at, b.name AS removed_by_name, quizzes.removed_reason, quizzes.removed_note").
 		Joins("JOIN users ON users.id = quizzes.owner_id JOIN users b ON b.id = quizzes.removed_by").Where("quizzes.removed_at IS NOT NULL")
 	if afterTime != nil && afterID != nil {
 		q = q.Where("(quizzes.removed_at, quizzes.id) < (?, ?)", *afterTime, *afterID)

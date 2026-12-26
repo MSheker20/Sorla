@@ -455,6 +455,12 @@ func (s *Studio) DeleteQuiz(ctx context.Context, id uuid.UUID, confirmTitle stri
 	}, (*repository.Repo).PurgeQuiz)
 }
 
+// ConfirmTitle silme onayına yazılması gereken addır.
+func ConfirmTitle(title models.LocalizedText, defaultLocale string) string {
+	want, _ := title.Resolve(defaultLocale, defaultLocale)
+	return want
+}
+
 // checkQuizDelete silmenin engellerini denetler; q kilitlidir.
 func checkQuizDelete(r *repository.Repo, q *models.Quiz, confirmTitle string) error {
 	if g, err := r.FindOpenGameOfQuiz(q.ID); err == nil {
@@ -462,8 +468,7 @@ func checkQuizDelete(r *repository.Repo, q *models.Quiz, confirmTitle string) er
 	} else if !errors.Is(err, repository.ErrNotFound) {
 		return err
 	}
-	want, _ := q.Title.Resolve(q.DefaultLocale, q.DefaultLocale)
-	if strings.TrimSpace(confirmTitle) != want {
+	if strings.TrimSpace(confirmTitle) != ConfirmTitle(q.Title, q.DefaultLocale) {
 		return ErrConfirmationMismatch
 	}
 	refs, err := r.CompetitionsUsingQuiz(q.OwnerID, q.ID)

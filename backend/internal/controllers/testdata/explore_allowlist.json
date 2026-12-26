@@ -38,6 +38,10 @@
   ],
   "preview": [
     "account_name",
+    "added_media",
+    "added_media[].bytes",
+    "added_media[].cover",
+    "added_media[].question_ids",
     "audience",
     "category",
     "content_locales",
@@ -55,7 +59,9 @@
     "first_question.text.en",
     "first_question.text.tr",
     "first_question.theme_id",
+    "has_custom_theme",
     "id",
+    "media_bytes",
     "mine",
     "question_count",
     "questions",
@@ -129,6 +135,10 @@
   ],
   "locked": [
     "account_name",
+    "added_media",
+    "added_media[].bytes",
+    "added_media[].cover",
+    "added_media[].question_ids",
     "answers",
     "answers[].correct_option_ids",
     "answers[].correct_value",
@@ -153,7 +163,9 @@
     "first_question.text.en",
     "first_question.text.tr",
     "first_question.theme_id",
+    "has_custom_theme",
     "id",
+    "media_bytes",
     "mine",
     "question_count",
     "questions",
@@ -242,6 +254,7 @@
   "reports": [
     "items",
     "items[].account_name",
+    "items[].default_locale",
     "items[].locked",
     "items[].quiz_id",
     "items[].report_count",
@@ -250,6 +263,7 @@
     "items[].reports[].note",
     "items[].reports[].outcome",
     "items[].reports[].reason",
+    "items[].share_suspended_until",
     "items[].title",
     "items[].title.en",
     "items[].title.tr",
@@ -259,6 +273,8 @@
   "reports_owner": [
     "items",
     "items[].account_name",
+    "items[].confirm_title",
+    "items[].default_locale",
     "items[].locked",
     "items[].quiz_id",
     "items[].report_count",
@@ -268,6 +284,7 @@
     "items[].reports[].outcome",
     "items[].reports[].reason",
     "items[].reports[].reporter_name",
+    "items[].share_suspended_until",
     "items[].title",
     "items[].title.en",
     "items[].title.tr",
@@ -276,5 +293,20 @@
   ],
   "suspend": [
     "expires_at"
+  ],
+  "removed": [
+    "items",
+    "items[].account_name",
+    "items[].confirm_title",
+    "items[].default_locale",
+    "items[].note",
+    "items[].quiz_id",
+    "items[].reason",
+    "items[].removed_at",
+    "items[].removed_by_name",
+    "items[].title",
+    "items[].title.en",
+    "items[].title.tr",
+    "next_cursor"
   ]
 }

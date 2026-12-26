@@ -106,11 +106,28 @@ type explorePreviewDTO struct {
 	Description models.LocalizedText `json:"description"`
 	Questions   []exploreQuestionDTO `json:"questions"`
 	Slides      []exploreSlideDTO    `json:"slides"`
+	// MediaBytes tam kopyanın bakan hesaba ekleyeceği bayttır: AddedMedia'nın toplamı.
+	MediaBytes     int             `json:"media_bytes"`
+	AddedMedia     []addedMediaDTO `json:"added_media"`
+	HasCustomTheme bool            `json:"has_custom_theme"`
+}
+
+// addedMediaDTO hesaba eklenecek bir dosyadır. Seçilen soruların maliyeti, onlardan birinde ya da (yeni quizde) kapakta
+// geçen öğelerin toplamıdır; dosya birden çok soruda geçebildiği için soru başına sayı toplanamazdı.
+type addedMediaDTO struct {
+	Bytes       int         `json:"bytes"`
+	Cover       bool        `json:"cover"`
+	QuestionIDs []uuid.UUID `json:"question_ids"`
 }
 
 func toExplorePreviewDTO(p *services.ExplorePreview, me uuid.UUID) explorePreviewDTO {
 	out := explorePreviewDTO{exploreCardDTO: toExploreCardDTO(p.Card, me), Description: p.Card.Description,
-		Questions: make([]exploreQuestionDTO, len(p.Questions)), Slides: make([]exploreSlideDTO, len(p.Slides))}
+		Questions: make([]exploreQuestionDTO, len(p.Questions)), Slides: make([]exploreSlideDTO, len(p.Slides)),
+		AddedMedia: make([]addedMediaDTO, len(p.AddedMedia)), HasCustomTheme: p.HasCustomTheme}
+	for i, m := range p.AddedMedia {
+		out.AddedMedia[i] = addedMediaDTO(m)
+		out.MediaBytes += m.Bytes
+	}
 	for i, q := range p.Questions {
 		d := exploreQuestionDTO{ID: q.ID, Position: q.Position, Type: q.Type, Text: q.Text, Passage: q.Passage, TimeLimitSec: q.TimeLimitSec,
 			Points: q.Points, ImageURL: p.URL(q.ImageAssetID), ImageLayout: q.ImageLayout, TextSize: q.TextSize, Font: q.Font, ThemeID: q.ThemeID,
@@ -182,13 +199,17 @@ func toSharingDTO(q repository.QuizListRow, shareAllowed bool) sharingDTO {
 
 // reportedQuizDTO moderatörün bildirim listesi öğesidir; hesap kimliği ve e-posta yoktur.
 type reportedQuizDTO struct {
-	QuizID      uuid.UUID            `json:"quiz_id"`
-	Title       models.LocalizedText `json:"title"`
-	AccountName string               `json:"account_name"`
-	Visible     bool                 `json:"visible"`
-	Locked      bool                 `json:"locked"`
-	ReportCount int                  `json:"report_count"`
-	Reports     []quizReportDTO      `json:"reports"`
+	QuizID        uuid.UUID            `json:"quiz_id"`
+	Title         models.LocalizedText `json:"title"` // son bildirim anındaki başlık
+	DefaultLocale string               `json:"default_locale"`
+	// ConfirmTitle silme onayının beklediği güncel addır: yalnız site sahibine ve quiz silinebiliyorsa gider.
+	ConfirmTitle        *string         `json:"confirm_title,omitempty"`
+	ShareSuspendedUntil *time.Time      `json:"share_suspended_until"`
+	AccountName         string          `json:"account_name"`
+	Visible             bool            `json:"visible"`
+	Locked              bool            `json:"locked"`
+	ReportCount         int             `json:"report_count"`
+	Reports             []quizReportDTO `json:"reports"`
 }
 
 type quizReportDTO struct {
@@ -202,7 +223,11 @@ type quizReportDTO struct {
 
 func toReportedQuizDTO(q services.ReportedQuiz, owner bool) reportedQuizDTO {
 	out := reportedQuizDTO{QuizID: q.ID, Title: q.Title, AccountName: q.AccountName, Visible: q.Visible, Locked: q.Locked, ReportCount: q.ReportCount,
-		Reports: make([]quizReportDTO, len(q.Reports))}
+		DefaultLocale: q.DefaultLocale, ShareSuspendedUntil: utcPtr(q.ShareSuspendedUntil), Reports: make([]quizReportDTO, len(q.Reports))}
+	if owner && q.CurrentTitle != nil {
+		confirm := services.ConfirmTitle(q.CurrentTitle, q.DefaultLocale)
+		out.ConfirmTitle = &confirm
+	}
 	for i, r := range q.Reports {
 		out.Reports[i] = quizReportDTO{Reason: r.Reason, Note: r.Note, CreatedAt: r.CreatedAt.UTC(), Outcome: r.Outcome}
 		if owner {

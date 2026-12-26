@@ -312,6 +312,10 @@ func mediaURLs(r *repository.Repo, ids []*uuid.UUID) (func(*uuid.UUID) *string, 
 	if err != nil {
 		return nil, err
 	}
+	return assetURLs(assets), nil
+}
+
+func assetURLs(assets []models.MediaAsset) func(*uuid.UUID) *string {
 	urls := make(map[uuid.UUID]string, len(assets))
 	for _, a := range assets {
 		urls[a.ID] = MediaURL(a.StorageKey)
@@ -325,7 +329,7 @@ func mediaURLs(r *repository.Repo, ids []*uuid.UUID) (func(*uuid.UUID) *string, 
 			return nil
 		}
 		return &u
-	}, nil
+	}
 }
 
 func mediaAssets(r *repository.Repo, ids []*uuid.UUID) ([]models.MediaAsset, error) {
@@ -348,6 +352,16 @@ type ExplorePreview struct {
 	Options   map[uuid.UUID][]models.Option
 	Slides    []models.QuizSlide
 	URL       func(*uuid.UUID) *string
+	// AddedMedia tam kopyanın bakan hesaba ekleyeceği dosyalardır.
+	AddedMedia     []AddedMedia
+	HasCustomTheme bool // sahibin en az bir özel teması kullanılıyor; hangisi olduğu söylenmez
+}
+
+// AddedMedia kopyalanınca hesaba eklenecek bir dosya ve onu kullanan yerlerdir. İkisi de boşsa yalnız slayttadır.
+type AddedMedia struct {
+	Bytes       int
+	Cover       bool
+	QuestionIDs []uuid.UUID
 }
 
 // Visible görünürlük kuralına uyan quiz'i döner; ötekilerin hepsi ErrNotFound'dur.
@@ -356,8 +370,8 @@ func (x *Explore) Visible(ctx context.Context, id uuid.UUID) (*repository.Explor
 	return row, mapRepoErr(err)
 }
 
-// Preview quiz'in içeriğini döner; row Visible'dan gelir.
-func (x *Explore) Preview(ctx context.Context, row repository.ExploreRow) (*ExplorePreview, error) {
+// Preview quiz'in içeriğini account'un gözünden döner; row Visible'dan gelir.
+func (x *Explore) Preview(ctx context.Context, account uuid.UUID, row repository.ExploreRow) (*ExplorePreview, error) {
 	r := x.repo(ctx)
 	cards, err := exploreCards(r, []repository.ExploreRow{row})
 	if err != nil {
@@ -372,14 +386,21 @@ func (x *Explore) Preview(ctx context.Context, row repository.ExploreRow) (*Expl
 		return nil, err
 	}
 	p := &ExplorePreview{Card: cards[0], Questions: content.questions, Options: content.options, Slides: slides}
-	assets, themes := contentRefs(content, slides)
-	if p.URL, err = mediaURLs(r, assets); err != nil {
+	refs, themes := contentRefs(content, slides)
+	assets, err := mediaAssets(r, append(refs, row.CoverAssetID))
+	if err != nil {
 		return nil, err
 	}
+	p.URL = assetURLs(assets)
+	if p.AddedMedia, err = x.addedMedia(r, account, row.CoverAssetID, content, assets); err != nil {
+		return nil, err
+	}
+	themes = append(themes, row.ThemeID)
 	system, err := systemThemes(r, themes)
 	if err != nil {
 		return nil, err
 	}
+	p.HasCustomTheme = hasCustomTheme(themes, system)
 	for i := range p.Questions {
 		p.Questions[i].ThemeID = system(p.Questions[i].ThemeID)
 	}
@@ -387,6 +408,56 @@ func (x *Explore) Preview(ctx context.Context, row repository.ExploreRow) (*Expl
 		p.Slides[i].ThemeID = system(p.Slides[i].ThemeID)
 	}
 	return p, nil
+}
+
+// addedMedia kopyanın (copyMedia) hesaba ekleyeceği dosyaları bulur: hesapta aynı içerik, sistem medyası ve diskte olmayan
+// dosya sayılmaz; aynı içerik kaç yerde kullanılsa da birdir.
+func (x *Explore) addedMedia(r *repository.Repo, account uuid.UUID, cover *uuid.UUID, content *quizContent, assets []models.MediaAsset) ([]AddedMedia, error) {
+	out := []AddedMedia{}
+	if x.media == nil {
+		return out, nil
+	}
+	shas := make([]string, len(assets))
+	for i, a := range assets {
+		shas[i] = a.SHA256
+	}
+	have, err := r.OwnedMediaContent(account, shas)
+	if err != nil {
+		return nil, err
+	}
+	at := map[repository.MediaContent]int{} // içerik → out sırası
+	index := map[uuid.UUID]int{}            // medya → out sırası
+	for _, a := range assets {
+		key := repository.MediaContent{Kind: a.Kind, SHA256: a.SHA256}
+		if a.OwnerID == nil || have[key] || !x.media.storage.Exists(a.StorageKey) {
+			continue
+		}
+		i, ok := at[key]
+		if !ok {
+			i = len(out)
+			at[key], out = i, append(out, AddedMedia{Bytes: a.SizeBytes, QuestionIDs: []uuid.UUID{}})
+		}
+		index[a.ID] = i
+	}
+	if cover != nil {
+		if i, ok := index[*cover]; ok {
+			out[i].Cover = true
+		}
+	}
+	for _, q := range content.questions {
+		refs, _ := contentRefs(&quizContent{questions: []models.Question{q}, options: content.options}, nil)
+		for _, id := range present(refs) {
+			if i, ok := index[id]; ok && !slices.Contains(out[i].QuestionIDs, q.ID) {
+				out[i].QuestionIDs = append(out[i].QuestionIDs, q.ID)
+			}
+		}
+	}
+	return out, nil
+}
+
+// hasCustomTheme temalardan en az birinin sistem teması olmadığını döner; system systemThemes'ten gelir.
+func hasCustomTheme(themes []*uuid.UUID, system func(*uuid.UUID) *uuid.UUID) bool {
+	return slices.ContainsFunc(themes, func(t *uuid.UUID) bool { return t != nil && system(t) == nil })
 }
 
 // contentRefs içeriğin andığı medya ve temalardır.
