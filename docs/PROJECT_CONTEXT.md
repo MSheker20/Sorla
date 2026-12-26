@@ -151,28 +151,30 @@ Genel kurallar:
 
 #### 3.2c Paket ve `AccountOverride` (hesap sınırları, S58)
 
-Hesabın beş yetkisi vardır. Paketin değerleri kodda tek yerde sabittir:
+Hesabın beş yetkisi vardır. Depolama dışındaki dördünü paket belirler; değerleri kodda tek yerde sabittir:
 
-| Paket | `explore` | `share` | `media_quota_mb` | `open_games` | `teams_per_game` |
-|---|---|---|---|---|---|
-| `limited` (Kısıtlı) | 1 | 0 | 100 | 1 | 20 |
-| `standard` (Standart) | 1 | 1 | `MEDIA_QUOTA_MB` | sınırsız | 100 |
-| `trusted` (Güvenilir) | 1 | 1 | max(1024, `MEDIA_QUOTA_MB`) | sınırsız | 100 |
-| `institution` (Kurum) | 1 | 1 | max(3072, `MEDIA_QUOTA_MB`) | sınırsız | 100 |
+| Paket | `explore` | `share` | `open_games` | `teams_per_game` |
+|---|---|---|---|---|
+| `limited` (Kısıtlı) | 1 | 0 | 1 | 20 |
+| `standard` (Standart) | 1 | 1 | sınırsız | 100 |
+| `trusted` (Güvenilir) | 1 | 1 | sınırsız | 100 |
+| `institution` (Kurum) | 1 | 1 | sınırsız | 100 |
 
-`account_overrides` pakete istisna ya da kısıtlama yazar:
+`media_quota_mb` pakette yoktur (S71).
+
+`account_overrides` pakete ya da site varsayılanına istisna ya da kısıtlama yazar:
 
 | Alan | Tip | Kural |
 |---|---|---|
 | `user_id` | UUID | NOT NULL; FK → `users.id` |
-| `capability` | VARCHAR(16) | NOT NULL; CHECK ∈ yukarıdaki beş ad |
+| `capability` | VARCHAR(16) | NOT NULL; CHECK ∈ `explore`, `share`, `media_quota_mb`, `open_games`, `teams_per_game` |
 | `value` | INTEGER | `explore`/`share` için 0 ya da 1; NULL yalnız `open_games`'te (sınırsız) |
 | `expires_at` | TIMESTAMPTZ | NULL = kalıcı kayıt, dolu = süreli kayıt |
 | `reason` | VARCHAR(200) | NULL |
 | `created_by`, `created_at` | | kaydı yazan hesap ve zaman |
 
-- Bir yetkide en çok bir kalıcı ve bir süreli kayıt birlikte durabilir. **Geçerli değer:** süresi dolmamış süreli kayıt → kalıcı kayıt → paket. İstek anında hesaplanır; süre dolunca kendiliğinden döner. Dolan kayıt, bildirimi yazılırken silinir (§3.2d).
-- Depolama paketten bağımsız serbest sayı olarak da verilebilir (`media_quota_mb` istisnası, 0–1.000.000).
+- Bir yetkide en çok bir kalıcı ve bir süreli kayıt birlikte durabilir. **Geçerli değer:** süresi dolmamış süreli kayıt → kalıcı kayıt → paket (depolamada site varsayılanı). İstek anında hesaplanır; süre dolunca kendiliğinden döner. Dolan kayıt, bildirimi yazılırken silinir (§3.2d).
+- **Depolama varsayılanı:** site sahibi Yönetim'den değiştirir, veritabanında tutulur, yeniden başlatma gerekmez; hiç ayarlanmamışsa `MEDIA_QUOTA_MB` (500). Değişiklik `platform_events`'e yazılır. `media_quota_mb` istisnası 0–1.000.000 arasıdır.
 - Sınırın küçülmesi veri silmez ve süren oyunu kesmez: dosyalar kalır, yalnız yeni yükleme, yeni oyun ve yeni paylaşım durur.
 - `teams_per_game` ürünün kendi sınırlarını (§3.6: hazır grup 40, açık giriş 100) yükseltmez. Değer açılışta `games.max_teams`'e yazılır. Demo ne açık oyun ne grup sınırına takılır.
 
@@ -1705,7 +1707,7 @@ Bellek sınırı: kova ve başarısızlık haritalarının her biri en çok 100.
 - Olduğu gibi saklanan ses ve yazı tipi dosyalarında biçimlendirme/betik imzası (`<script`, `<html`, `<svg`, `<?php`, `<!doctype`, `<iframe`, `<body`, `javascript:`; büyük/küçük harf duyarsız) bulunursa 415 (polyglot savunması; asıl savunma nginx `nosniff` + CSP `sandbox`). Görsellerde yeniden kodlama dosya sonuna eklenmiş içeriği zaten atar.
 - Görsel sınırları: uzun kenar ≤ 4096, toplam piksel ≤ 16.000.000, kısa kenar ≥ 16, çözme belleği ≤ 128 MB (başlıktan hesaplanır: 16 bit PNG ve kademeli JPEG piksel başına daha çok yer tutar; aşan 400 `image_too_large_dimensions`); yeniden kodlanmış çıktı ≤ 20 MiB (WebP → PNG büyümesi), aşan 413 `file_too_large`. Çözücü paniği 400 `corrupt_file`'dır.
 - Dosya adı `crypto/rand` ile üretilen 32 hex + imzadan türetilen uzantı (`jpg`, `png`, `mp3`, `ogg`, `wav`, `m4a`, `woff2`; WebP PNG'ye dönüştüğü için `webp` yazılmaz); kullanıcı dosya adı yolda hiç kullanılmaz (yol gezinmesi imkânsız). Orijinal ad son yol bileşenine indirgenir, kontrol/biçim karakterleri (NUL, CR/LF, yön geçersiz kılma) ve geçersiz UTF-8 atılır, 120 rune'a kısaltılır (boşsa `upload`). Yazma: önce aynı dizinde `.tmp-*` geçici dosya, `fsync`, sonra `rename`; her hata yolunda geçici dosya silinir, kayıt yazılamazsa son dosya da silinir. Anahtar `^[0-9a-f]{32}\.(uzantı)$` dışında reddedilir, alt dizin sembolik bağsa yazılmaz, kök `EvalSymlinks` ile sabitlenir. İzinler: dosya 0640, dizin 0750 (nginx grup üzerinden okur; DEPLOY §6 `user: 65532:101`).
-- Hesap kotası: hesabın `media_assets.size_bytes` toplamı geçerli `media_quota_mb` değerini (§3.2c; Standart pakette `MEDIA_QUOTA_MB`, varsayılan 500 MiB) aşamaz; aşan dosya 409 `storage_quota` alır ve diske bırakılmaz. Denetim hesap satırı kilitliyken yapılır (eşzamanlı yüklemeler sınırı aşamaz), saklanan (yeniden kodlanmış) boyut sayılır. Yedekten yükleme aynı yoldan geçer; sığmayan yedek bütünüyle geri alınır; Keşfet'ten kopyalama da aynıdır ve kopyalayanın kotasından düşer. Kotası küçülen hesabın dosyaları silinmez. Sistem medyası sayılmaz.
+- Hesap kotası: hesabın `media_assets.size_bytes` toplamı geçerli `media_quota_mb` değerini (§3.2c; istisna yoksa site varsayılanı, o da ayarlanmamışsa `MEDIA_QUOTA_MB`, 500 MiB) aşamaz; aşan dosya 409 `storage_quota` alır ve diske bırakılmaz. Denetim hesap satırı kilitliyken yapılır (eşzamanlı yüklemeler sınırı aşamaz), saklanan (yeniden kodlanmış) boyut sayılır. Yedekten yükleme aynı yoldan geçer; sığmayan yedek bütünüyle geri alınır; Keşfet'ten kopyalama da aynıdır ve kopyalayanın kotasından düşer. Kotası küçülen hesabın dosyaları silinmez. Sistem medyası sayılmaz.
 - Multipart okuma `http.MaxBytesReader` ile 12 MiB + 64 KiB sınırlı; aşan istek gövdesi okunmadan 413.
 - Aynı anda çözülen görsel sayısı semaforla sınırlıdır (bellek koruması): varsayılan **1**, `MEDIA_DECODE_CONCURRENCY` ile 1–8 ayarlanır (görsel başına ≤ 128 MB; 256 MiB'lık API'de 1'de kalmalıdır). Medya yükleme, geri yükleme ve soru/grup içe aktarma da gövdeyi belleğe almadan önce aynı sayıda ortak yuvadan birini bekler.
 - `/uploads` volume'ü nginx tarafından `X-Content-Type-Options: nosniff`, uzantıya göre sabit `Content-Type` ve `Content-Security-Policy: default-src 'none'; sandbox` başlıklarıyla sunulur; `autoindex off`.
@@ -1898,7 +1900,7 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S55 | Paylaşılan quiz nasıl alınır? | Karar (2026-12-26) | Tamamı ya da seçilen sorular kopyalanır; kopya bağımsızdır, medyası kopyalayanın kotasından düşer. Özel tema varsayılana döner ve söylenir, sistem teması korunur. Önizleme salt okunurdur, cevaplar "Cevapları göster" ile gelir. Seçilen sorular yeni quize ya da var olan bir quizin sonuna eklenir; ara slaytlar yalnız tam kopyada gelir. Eklenme sayısı farklı hesap sayısıdır. Kopya yeniden paylaşılabilir. |
 | S56 | Uygunsuz paylaşım nasıl ele alınır? | Karar (2026-12-26) | Sebep seçerek bildirme; bildirenin kimliği quiz sahibine gösterilmez. Keşfet'ten kaldırma kilitler, sahibi sebebi görür, kilidi yalnız site sahibi açar. "Tamamen sil" ayrıdır, yalnız site sahibindedir: ad yazılarak onaylanır, oyun, sonuç ve başka yerde kullanılmayan medya da gider, açık oyun ve yarışma engeli korunur. Bildireni yalnız site sahibi görür. Kilit açılınca quiz özel kalır. |
 | S57 | Site sahibinden başka görev olacak mı? | Karar (2026-12-26) | Evet: üye, moderatör, site sahibi. Moderatör bildirimleri kapatır, quizi Keşfet'ten kaldırır, paylaşma yetkisini 7 ya da 30 gün kapatır. Kilidi açamaz, silemez, hesap ve paket yönetemez; özel quiz, sonuç ve e-posta göremez. Bildirim olmadan da kaldırabilir; görevlilerin paylaşma yetkisini kapatamaz, verilen kısıtlamayı kaldıramaz ve kısaltamaz. İşlemleri Son işlemler'e yazılır. |
-| S58 | Hesap sınırları nasıl belirlenir? | Karar (2026-12-26; sayılar öneri) | Görevden ayrı dört paket: Kısıtlı, Standart, Güvenilir, Kurum (§3.2c). Mevcut hesaplar Standart olur, hak kaybetmez. Hesaba kalıcı ya da süreli istisna verilir, süreli olan kendiliğinden kalkar. Sınır küçülünce veri silinmez, süren oyun kesilmez. Güvenilir ve Kurum, Standart'tan az depolama vermez. Depolama serbest sayı olarak yazılabilir. Demo sınırlara takılmaz. |
+| S58 | Hesap sınırları nasıl belirlenir? | Karar (2026-12-26; sayılar öneri) | Görevden ayrı dört paket: Kısıtlı, Standart, Güvenilir, Kurum (§3.2c). Mevcut hesaplar Standart olur, hak kaybetmez. Hesaba kalıcı ya da süreli istisna verilir, süreli olan kendiliğinden kalkar. Sınır küçülünce veri silinmez, süren oyun kesilmez. Depolama paketten ayrıdır (S71). Demo sınırlara takılmaz. |
 | S59 | Paylaşma yetkisi kapanınca paylaşımlar ne olur? | Karar (2026-12-26) | Hepsi gizlenir, yetki geri gelince yeniden görünür. Quiz kayıtları değişmez, görünürlük istek anında hesaplanır. |
 | S60 | Hesap adını kim değiştirir? | Karar (2026-12-26) | Kişinin kendisi (`PUT /me/name`) ve site sahibi. |
 | S61 | Keşfet'teki quiz kopyalanmadan denenebilir mi? | Karar (2026-12-26) | Evet, canlı demoyla (S52, S53). Demo açan hesaba aittir, quiz sahibi görmez (`games.demo_owner_id`). |
@@ -1910,4 +1912,5 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S67 | Keşfet nasıl yayınlanır? | Karar (2026-12-26) | Bütün olarak, birlikte. Adımlar ayrı ayrı yayına çıkmaz. |
 | S68 | Moderatör kendi quizinin bildirimlerini kapatabilir mi? | Karar (2026-12-26) | Hayır; site sahibi kapatabilir. Moderatörün kendi quizini Keşfet'ten kaldırması serbesttir. |
 | S69 | Kaldırılan quiz yedekten yüklenip yeniden paylaşılabilir mi? | Karar (2026-12-26) | Evet, engellenmez; bilinen sınırdır. Çözümü yeniden kaldırma ve paylaşma kısıtlamasıdır. |
-| S70 | Son işlemler quizin adını tutar mı? | Karar (2026-12-26) | Evet, quiz işlemlerinde işlem anındaki ad `platform_events.detail`'e yazılır; yalnız site sahibi görür. |
+| S70 | Son işlemler quizin adını tutar mı? | Karar (2026-12-26) | Evet, quiz işlemlerinde işlem anındaki ad `platform_events.detail`'e yazılır; yalnız site sahibi görür. Quiz o anda özel ve kilitsizse güncel ad değil, son bildirimdeki ad yazılır. |
+| S71 | Hesabın depolama alanını ne belirler? | Karar (2026-12-26) | Paket değil: süreli istisna, yoksa kalıcı istisna, yoksa site varsayılanı. Varsayılanı site sahibi Yönetim'den değiştirir, yeniden başlatma gerekmez; hiç ayarlanmamışsa `MEDIA_QUOTA_MB` (500). Son işlemler'e yazılır. Düşürmek dosya silmez. |

@@ -26,7 +26,7 @@ Kullanıcı önerileri 2026-12-26'da onayladı; bu dosya 3–5. adımların söz
 | X14 | **Görev ve paket ayrıdır.** Görev: üye, moderatör, site sahibi. Paket yalnız sınırları belirler. |
 | X15 | **Moderatör** bildirimleri görür ve kapatır, quizi Keşfet'ten kaldırır, hesabın paylaşma yetkisini 7 ya da 30 gün kapatır. Kilidi açamaz, tamamen silemez, hesap ve paket yönetemez; özel quiz, sonuç ve e-posta göremez. Her işlemi Son işlemler'e yazılır. |
 | X16 | **Paketler:** aşağıdaki tablo. Sayılar öneridir ve kodda tek yerde sabittir. Mevcut hesaplar Standart olur, hak kaybetmez. |
-| X17 | **Hesaba istisna verilebilir;** kalıcı ya da süreli. Süreli olan dolunca kendiliğinden kalkar. Depolama, paketten bağımsız serbest sayı olarak da yazılabilir (`media_quota_mb` istisnası). |
+| X17 | **Hesaba istisna verilebilir;** kalıcı ya da süreli. Süreli olan dolunca kendiliğinden kalkar. |
 | X18 | **Paylaşma yetkisi kapanınca** hesabın bütün paylaşımları gizlenir, yetki geri gelince yeniden görünür. |
 | X19 | Alanı küçülen hesabın dosyası silinmez, yalnız yeni yükleme durur. Sınır değişince süren oyun kesilmez. |
 | X20 | **Seçilen sorular** yeni quize (ad verilmezse kaynağın adıyla) ya da kişinin kendi quizlerinden birinin sonuna eklenir. Ara slaytlar yalnız quizin tamamı kopyalanınca gelir. |
@@ -53,15 +53,20 @@ Kullanıcı önerileri 2026-12-26'da onayladı; bu dosya 3–5. adımların söz
 | X41 | **Moderatör kendi quizinin bildirimlerini kapatamaz;** site sahibi kapatabilir (kendi quizininkini de). Moderatör kendi quizini Keşfet'ten kaldırabilir. |
 | X42 | **Kaldırılan quizin yedekten yeniden paylaşılması engellenmez;** bilinen sınırdır. Çözümü yeniden kaldırma ve paylaşma kısıtlamasıdır. |
 | X43 | **Son işlemler quizin adını tutar;** yalnız site sahibi görür. |
+| X44 | **Depolama paketten ayrıdır:** paket değişince alan değişmez. Hesabın alanı süreli istisna, yoksa kalıcı istisna, yoksa **site varsayılanıdır**. Varsayılanı site sahibi Yönetim'den değiştirir; yeniden başlatma gerekmez, Son işlemler'e yazılır, düşürmek dosya silmez. |
 
 **Paketler**
 
-| Paket (`users.plan`) | `explore` | `share` | `media_quota_mb` | `open_games` | `teams_per_game` |
-|---|---|---|---|---|---|
-| Kısıtlı (`limited`) | 1 | 0 | 100 | 1 | 20 |
-| Standart (`standard`) | 1 | 1 | `MEDIA_QUOTA_MB` (varsayılan 500) | sınırsız | 100 |
-| Güvenilir (`trusted`) | 1 | 1 | max(1024, `MEDIA_QUOTA_MB`) | sınırsız | 100 |
-| Kurum (`institution`) | 1 | 1 | max(3072, `MEDIA_QUOTA_MB`) | sınırsız | 100 |
+| Paket (`users.plan`) | `explore` | `share` | `open_games` | `teams_per_game` |
+|---|---|---|---|---|
+| Kısıtlı (`limited`) | 1 | 0 | 1 | 20 |
+| Standart (`standard`) | 1 | 1 | sınırsız | 100 |
+| Güvenilir (`trusted`) | 1 | 1 | sınırsız | 100 |
+| Kurum (`institution`) | 1 | 1 | sınırsız | 100 |
+
+Güvenilir ve Kurum'un sınırları bugün Standart'la aynıdır.
+
+**Depolama (`media_quota_mb`)** pakette yoktur (X44). Geçerli değer: süresi dolmamış süreli istisna → kalıcı istisna → site varsayılanı. Varsayılan veritabanında tutulur ve her istekte okunur; hiç ayarlanmamışsa `MEDIA_QUOTA_MB` (500) geçerlidir. İstisnası olmayan bütün hesaplar yeni değeri hemen alır.
 
 `teams_per_game` var olan ürün sınırlarını yükseltmez: hazır gruplu oyun yine en çok 40, açık giriş en çok 100 gruptur (PC §3.6). Değer oyun açılırken `games.max_teams`'e yazılır; sonraki paket değişikliği süren oyunu etkilemez. Demoda sınır uygulanmaz.
 
@@ -83,7 +88,7 @@ Kullanıcı önerileri 2026-12-26'da onayladı; bu dosya 3–5. adımların söz
 | `created_by`, `created_at` | kaydı yazan hesap ve zaman |
 
 - Hesap ve yetki başına en çok bir kalıcı ve bir süreli kayıt durur; yenisi aynı türdekinin yerine geçer.
-- **Geçerli değer** = süresi dolmamış süreli kayıt → yoksa kalıcı kayıt → yoksa paketin değeri. Her istekte hesaplanır. Dolan kaydı kaldıran bir zamanlayıcıya gerek yoktur.
+- **Geçerli değer** = süresi dolmamış süreli kayıt → yoksa kalıcı kayıt → yoksa paketin değeri (depolamada site varsayılanı, X44). Her istekte hesaplanır. Dolan kaydı kaldıran bir zamanlayıcıya gerek yoktur.
 
 **`quizzes`** (yeni sütunlar)
 
@@ -108,7 +113,7 @@ Kullanıcı önerileri 2026-12-26'da onayladı; bu dosya 3–5. adımların söz
 
 **`platform_events`**: yeni işlemler `quiz_removed`, `quiz_unlocked`, `quiz_deleted`, `reports_dismissed`, `share_suspended` (`action` en çok 24 karakterdir). `account_id` quizin sahibidir, `actor_id` işlemi yapandır.
 - `detail` JSONB NULL eklenir. Ad, görev, paket: `{from, to}`. İstisna: `{capability, from, to}`; iki uç da `{value, expires_at, reason}` ya da `null`. `share_suspended` istisna biçimine `quiz_id` ekler. Quiz işlemleri: `{quiz_id, quiz_title, reason}`.
-- `quiz_title` işlem anındaki addır (`LocalizedText`); quiz silinse de kayıtta kalır (X43). `share_suspended` da taşır. Quiz o anda özelse güncel ad değil, son bildirimdeki ad yazılır.
+- `quiz_title` işlem anındaki addır (`LocalizedText`); quiz silinse de kayıtta kalır (X43). `share_suspended` da taşır. Quiz o anda özel ve kilitsizse güncel ad değil, son bildirimdeki ad yazılır.
 - Notlar ve bildiren hesap yazılmaz: tablo değişmezdir, sonradan silinemez.
 - 1. adımın işlemleri: `name_changed`, `own_name_changed` (kişi kendi adını değiştirdi; panel işlemi değildir), `duty_changed`, `plan_changed`, `override_set`, `override_removed`.
 
@@ -130,9 +135,11 @@ Yetkinin süresi istek anında değerlendirildiği için paylaşımlar kısıtla
 | GET | `/me` | admin | `duty`, `plan`, `capabilities` eklenir. `capabilities` beş yetkinin geçerli değeridir (`explore` ve `share` true/false); `open_games` sınırsızsa `null`. `overrides`: hesabın geçerli istisnaları, `[{capability, value, expires_at, reason}]`; verenin kimliği yoktur. `media_bytes`: kullanılan depolama |
 | PATCH | `/admin/accounts/:id` | owner | `{name?, duty?, plan?}` → `{}` |
 | PUT | `/admin/accounts/:id/overrides/:capability` | owner | `{value, expires_in_days?, reason?}` → `{}`; gün (1–365) verilirse süreli, verilmezse kalıcı kayıt. `value` zorunludur, `null` yalnız `open_games`'te |
-| DELETE | `/admin/accounts/:id/overrides/:capability?kind=permanent\|temporary` | owner | Kalan kayda ya da pakete döner; kayıt yoksa da 200 |
+| DELETE | `/admin/accounts/:id/overrides/:capability?kind=permanent\|temporary` | owner | Kalan kayda, o da yoksa pakete (depolamada site varsayılanına) döner; kayıt yoksa da 200 |
 
-Hiçbiri şifre istemez (X36). Gerçek değişiklikler `platform_events`'e ve etkilenen hesabın bildirimlerine yazılır. Sınıra takılan oyun açma: 409 `open_game_limit`, 409 `plan_team_limit`.
+**Depolama varsayılanı:** site sahibi okur ve değiştirir. Uç yolu, alan adları, `platform_events` işlem adı ve değer aralığı sunucu işiyle kesinleşir; burada henüz yazılı değildir.
+
+Tablodaki uçlar şifre istemez (X36). Gerçek değişiklikler `platform_events`'e ve etkilenen hesabın bildirimlerine yazılır. Sınıra takılan oyun açma: 409 `open_game_limit`, 409 `plan_team_limit`.
 
 ### Paylaşma (quiz sahibi)
 
@@ -169,8 +176,8 @@ Rol: admin JWT + geçerli `explore` yetkisi; yoksa 403 `capability_disabled`. G�
 - **`answers`:** `correct_value` yalnız değer tahmininde doludur; `versus` sorusu listede yer almaz.
 - **Arama** `ILIKE` ile başlığın her dilinde ve hesap adında yapılır; `%` ve `_` kaçırılır (quiz aramasındaki yardımcı). `locale` süzgeci `content_locales` içinde arar.
 - **Sıralama:** `recent` = `shared_at` ↓, `id` ↓; `most_added` = `copy_count` ↓, `shared_at` ↓, `id` ↓. İmleç bu değerleri taşır. Sayı sayfalar arasında değişirse öğe yinelenebilir; istemci kimliğe göre ayıklar.
-- **Kopyada 400:** `request_id` yok; `question_ids` boş, yinelenen ya da bu quizin olmayan bir soruyu içeriyor; `target_quiz_id` var ama `question_ids` yok; `title` geçersiz, `question_ids` olmadan ya da `target_quiz_id` ile birlikte verilmiş. Hedef quiz başka hesabınsa ya da yoksa 404.
-- **`title`** (metin) yalnız seçili sorularla yeni quiz açılırken verilir ve kaynağın varsayılan dilindeki addır; verilmezse kaynağın adı kullanılır. Quiz sahibine giden bildirimde hep kaynağın adı yazar.
+- **Kopyada 400:** `request_id` yok; `question_ids` boş, yinelenen ya da bu quizin olmayan bir soruyu içeriyor; `target_quiz_id` var ama `question_ids` yok; `title` geçersiz, `question_ids` olmadan ya da `target_quiz_id` ile birlikte verilmiş. Boş `title` 400 `missing_default_locale`. Hedef quiz başka hesabınsa ya da yoksa 404.
+- **`title`** (metin) yalnız seçili sorularla yeni quiz açılırken verilir ve kaynağın varsayılan dilindeki addır, kopyanın öteki dillerinde ad boş kalır; verilmezse kaynağın adı kullanılır. Quiz sahibine giden bildirimde hep kaynağın adı yazar.
 - **Kopyayı yineleme:** aynı hesap ve `request_id` ile 200 ve ilk yanıtın `quiz_id`'si döner, yeni kopya ve bildirim oluşmaz. `question_count`, `missing_media` ve `theme_reset` o yanıtta da aynıdır; bu yüzden `quiz_copies`'te saklanır.
 
 ### Bildirme ve kaldırma (moderatör ve site sahibi)
@@ -180,7 +187,7 @@ Yeni ara katman `RequireModerator`: admin JWT + (`duty = 'moderator'` ya da `is_
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
 | GET | `/moderation/reports` | moderator | `?status=open\|closed&limit=&cursor=` → `{items, next_cursor}`, quiz başına bir öğe, son bildirime göre: `{quiz_id, title, default_locale, account_name, mine, visible, locked, share_suspended_until, report_count, reports: [{reason, note, created_at, outcome}]}`. `reports` en yeni 50 kayıttır | 400 `validation_failed` |
-| POST | `/moderation/quizzes/:id/dismiss-reports` | moderator | → `{}`; açık bildirimleri `dismissed` olarak kapatır. Açık bildirim yoksa hiçbir şey yazmaz. Moderatör kendi quizinde kullanamaz (X41) | 404, 409 `own_quiz` |
+| POST | `/moderation/quizzes/:id/dismiss-reports` | moderator | → `{}`; açık bildirimleri `dismissed` olarak kapatır. Açık bildirim yoksa hiçbir şey yazmaz. Moderatör kendi quizinde kullanamaz, açık bildirim olmasa da (X41) | 404, 409 `own_quiz_reports` |
 | POST | `/moderation/quizzes/:id/remove` | moderator | `{reason, note?}` → `{}`; kaldırır, kilitler, açık bildirimleri `removed` olarak kapatır. Bildirim gerekmez. Zaten kilitliyse hiçbir şey yazmaz | 400 `validation_failed`, 404 |
 | POST | `/moderation/quizzes/:id/suspend-sharing` | moderator | `{days: 7 \| 30, reason?}` → `{expires_at}`; quizin **sahibine** süreli `share = 0` kaydı yazar | 400 `validation_failed`, 404, 409 `account_is_staff`, 409 `suspension_longer` |
 | GET | `/admin/explore/removed` | owner | `?limit=&cursor=` → `{items, next_cursor}`; kilitli quizler, `removed_at` ↓: `{quiz_id, title, default_locale, confirm_title, account_name, removed_at, removed_by_name, reason, note}`; `title` güncel addır | — |
@@ -306,12 +313,13 @@ Oyun içi sızıntı yasağı (PC §5) aynen sürer. Keşfet ona şunları ekler
 | İki moderatör aynı anda kaldırdı | Quiz satırı kilitlenir; ikincisi değişiklik yapmaz, ikinci kayıt yazılmaz |
 | Kilitli quizin sahibi onu siliyor | Serbest; bildirimleri de gider, `platform_events` kaydı kalır |
 | Kaldırılan ya da silinen quizin kopyaları | Kalır (X8). Kopya da sorunluysa ve paylaşılırsa ayrıca bildirilir |
-| Paket Kısıtlı'ya indi | Paylaşımlar gizlenir, dosyalar ve açık oyunlar kalır; yeni oyun açık oyun sayısı sınırın altına inince açılır |
+| Depolama varsayılanı düştü ya da istisna kalktı | Dosyalar kalır; kullanım yeni sınırın altına inene kadar yalnız yeni yükleme durur |
+| Paket Kısıtlı'ya indi | Paylaşımlar gizlenir, alan değişmez, açık oyunlar kalır; yeni oyun açık oyun sayısı sınırın altına inince açılır |
 | Görevi ya da yetkisi alınan hesabın açık sayfası | Sonraki istek reddedilir; değerler JWT'de değildir |
 | Yedekten yükleme | Quiz özel açılır; yedek dosyası paylaşım alanlarını ve kilidi taşımaz (X42) |
 | Hesap adı değişti | Kartlarda hemen yeni ad görünür; ad kopyalanıp saklanmaz |
 | Kaldırılan quiz daha önce hiç paylaşılmadı | Olmaz: kaldırma yalnız görünen, kilitli ya da bildirilmiş quizde çalışır |
-| Moderatör kendi quizinin bildirimini kapatıyor | 409 `own_quiz`; site sahibi ya da başka bir moderatör kapatır |
+| Moderatör kendi quizinin bildirimini kapatıyor | 409 `own_quiz_reports`; site sahibi ya da başka bir moderatör kapatır |
 | Moderatör kendi quizini kaldırıyor | Serbest; bildirim üretmez, `platform_events` kaydı yazılır |
 | Sahibi quizi silerken açık bildirim var | Bildirimler gider; inceleme olmadığı için bildirene haber gitmez |
 
@@ -320,6 +328,7 @@ Oyun içi sızıntı yasağı (PC §5) aynen sürer. Keşfet ona şunları ekler
 - **Kiracı testi** (`tenant_test.go`) bozulmadan geçer. Ek olarak B hesabı, A'nın özel, gizli, kilitli ve dondurulmuş hesaba ait quizleriyle her `/explore` ucunu çağırır: hepsi aynı 404, A'nın verisi değişmez. Rotalar router'dan alınır; yeni uç kendiliğinden taramaya girer.
 - **İzin listesi:** her Keşfet ve bildirim yanıtının anahtarları birebir listeye eşittir. Değer taraması: önizlemenin ham baytlarında açıklama metni ve `is_correct`, hiçbir yanıtta e-posta yoktur; `reporter_name` yalnız site sahibinin yanıtındadır. Özel temanın kimliği hiçbir Keşfet yanıtında geçmez.
 - **Yetki tablosu:** üye, moderatör, site sahibi × her `/moderation` ve `/admin` ucu.
+- **Depolama:** paket değişince aynı kalır; süreli, kalıcı, varsayılan ve ayarlanmamış varsayılan sırası; varsayılan değişince yeniden başlatmadan geçerli; düşürünce dosya silinmez.
 - **Yetkinin geçerli değeri:** paket, kalıcı, süreli, süresi dolmuş birleşimleri (sahte saatle); süre dolunca paylaşım satırına dokunulmadan geri görünür.
 - **Kopya:** bütün soru tipleri, slaytlar ve medya; tekrar kopyada kota artmaz; kota aşımında iz kalmaz; aynı adlı özel temaya bağlanmaz; sistem teması üç düzeyde korunur; kaynak silinince kopya oynanır; aynı `request_id` tek quiz açar.
 - **Demo:** açan hesap yönetir ve kapatır; quiz sahibi listede görmez ve 404 alır; quiz silinince `revoked` gider; başka hesabın demosu medya silmeyi engellemez; `L1`–`L10` Keşfet demosunda da geçer.

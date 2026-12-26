@@ -108,7 +108,7 @@ sorla.msheker.dev {
 | `PUBLIC_ORIGIN` | api | Üretimde evet | `https://sorla.msheker.dev` | Açık giriş (`/play#p=<PIN>`), telefon eşleştirme (`/host/pair#t=…`) ve display (`/display#t=…`) bağlantılarının kökü; boşsa geliştirmede tarayıcının `Origin` başlığından türetilir; **üretimde zorunlu** (yoksa API başlamaz) |
 | `TRUSTED_PROXIES` | api | Hayır (ama üretimde **boş bırakılmaz**) | `172.16.0.0/12` | Gin'in güvendiği proxy ağı; gerçek istemci IP'si (oran sınırı, PIN/katılım kilidi, log) için gerekir. **UYARI:** `APP_ENV=production` iken boşsa API reddetmez, başlangıçta belirgin `warn` loglar: tüm istemciler vekilin IP'siyle görünür ve IP başına sınırlar herkesi birlikte vurur (PC §9.5) |
 | `MEDIA_DECODE_CONCURRENCY` | api | Hayır | `1` | Aynı anda çözülen görsel ve belleğe alınan yükleme/içe aktarma sayısı (1–8; PC §9.6). 256 MiB bellekte 1'de kalmalı |
-| `MEDIA_QUOTA_MB` | api | Hayır | `500` | Hesap başına toplam medya (MiB, 10–1000000). Dolunca yeni yükleme 409 `storage_quota` alır, var olan dosyalar kalır (PC §9.6) |
+| `MEDIA_QUOTA_MB` | api | Hayır | `500` | Hesap başına toplam medya (MiB, 10–1000000); Faz 5.6 ile yalnız Yönetim'den varsayılan ayarlanmamışsa geçerlidir (PC S71). Dolunca yeni yükleme 409 `storage_quota` alır, var olan dosyalar kalır (PC §9.6) |
 | `WEB_BIND` | compose | Hayır | `127.0.0.1:8080` | Host proxy kullanılırsa web'in bağlandığı adres |
 | `API_UPSTREAM` | web | Hayır | `api:8080` | nginx `upstream` sunucusu (`ana_makine:port`, şemasız; keepalive) |
 | `API_TAG`, `WEB_TAG` | compose | Evet | `<kısa-commit>` | Dağıtılan imaj etiketleri (`latest` kullanılmaz) |
