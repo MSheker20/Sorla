@@ -17,6 +17,21 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.20',
+    codename: 'Cetvel',
+    date: '2026-12-27',
+    items: {
+      tr: [
+        'Açılış sayfası yenilendi: kendi kendine oynayan küçük bir oyun var, telefondaki şıklara siz de basabilirsiniz.',
+        'Hesabı olmayanlar artık stüdyo girişindeki “Hesap isteyin” formuyla hesap isteyebilir.',
+      ],
+      en: [
+        'The home page has a new look: a small game plays by itself, and you can press the phone buttons too.',
+        'If you don’t have an account, you can now ask for one with the “Request an account” form on the studio sign-in.',
+      ],
+    },
+  },
+  {
     version: '2026.12.19',
     codename: 'Cetvel',
     date: '2026-12-27',
