@@ -89,7 +89,7 @@ test('açık giriş: ekranı aç, PIN ile katılım, ad çakışması, grup çı
     expect(res.body.error).toBe('invalid_pin')
     const { page: late } = await screen()
     await late.goto(`/play#p=${pin}`)
-    await expect(late.getByRole('alert')).toContainText('Incorrect PIN.')
+    await expect(late.getByRole('alert')).toContainText('No open game has this PIN.')
   } finally {
     await Promise.all(ctxs.map((c) => c.close()))
   }

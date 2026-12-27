@@ -1,8 +1,9 @@
 import type { JSX, MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 
 import type { LocalizedText, QuizListItem } from '@/api/types'
+import { Icon } from '@/components/Icon'
 import { plainText } from '@/lib/richText'
 import { safeAssetUrl } from '@/lib/theme'
 
@@ -12,6 +13,7 @@ import { openTab, useContextMenu } from './menuContext'
 import { PlayActions } from './PlayActions'
 import { QuestionScene, ThemeDot } from './QuestionScene'
 import { resolveText } from './studioLogic'
+import { btnSecondary } from './ui'
 import { useThemeLook } from './useThemeLook'
 
 /** Kapak: yüklenen görsel; yoksa ilk soru kendi temasıyla çizilir. */
@@ -33,6 +35,8 @@ export function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
   const played = when !== null ? t('quizzes.played', { when }) : t('quizzes.never_played')
   const count = t('quizzes.questions', { count: item.question_count })
   const base = `/studio/quizzes/${item.id}`
+  // Sorusu olmayan quiz oynanamaz: Oyna yerine ilk iş, soru eklemek.
+  const empty = item.question_count === 0 && item.open_game_id === null
   const navigate = useNavigate()
   const openMenu = useContextMenu()
   const go = (to: string) => () => {
@@ -44,15 +48,19 @@ export function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
       e,
       title,
       [
-        {
-          icon: item.open_game_id === null ? 'player-play' : 'player-track-next',
-          tone: 'main',
-          label: item.open_game_id === null ? t('play.open') : t('play.resume'),
-          onSelect: () => {
-            card?.querySelector<HTMLButtonElement>('button[data-play]')?.click()
-          },
-        },
-        { icon: 'bulb', label: t('demo.try'), onSelect: go(`/studio/demo?quiz=${item.id}`) },
+        ...(empty
+          ? [{ icon: 'plus' as const, tone: 'main' as const, label: t('question.add'), onSelect: go(base) }]
+          : [
+              {
+                icon: item.open_game_id === null ? ('player-play' as const) : ('player-track-next' as const),
+                tone: 'main' as const,
+                label: item.open_game_id === null ? t('play.open') : t('play.resume'),
+                onSelect: () => {
+                  card?.querySelector<HTMLButtonElement>('button[data-play]')?.click()
+                },
+              },
+              { icon: 'bulb' as const, label: t('demo.try'), onSelect: go(`/studio/demo?quiz=${item.id}`) },
+            ]),
         { icon: 'edit', label: t('quizzes.edit'), onSelect: go(base) },
         {
           icon: 'external-link',
@@ -88,14 +96,23 @@ export function QuizCard({ item }: { item: QuizListItem }): JSX.Element {
       to={base}
       tint={look.tint}
       cover={<QuizCover item={item} />}
-      play={<PlayActions quizId={item.id} openGameId={item.open_game_id} name={title} look="round" />}
+      play={
+        empty ? (
+          <Link to={base} className={btnSecondary} aria-label={`${t('question.add')}: ${title}`}>
+            <Icon name="plus" className="size-4.5" />
+            {t('question.add')}
+          </Link>
+        ) : (
+          <PlayActions quizId={item.id} openGameId={item.open_game_id} name={title} />
+        )
+      }
       detail={`${count} · ${played}`}
       morph={`quiz-${item.id}`}
       onMenu={menu}
       footer={
         <>
           {status}
-          {shared !== 'private' && <span className={`ml-auto ${shared === 'removed' ? 'font-semibold text-warn' : ''}`}>{t(`sharing.card.${shared}`)}</span>}
+          {shared !== 'private' && <span className={shared === 'removed' ? 'font-semibold text-warn' : undefined}>{t(`sharing.card.${shared}`)}</span>}
         </>
       }
     />

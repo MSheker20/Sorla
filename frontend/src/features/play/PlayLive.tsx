@@ -5,6 +5,7 @@ import { clearSession } from '@/api/session'
 import { isApiError, playPing } from '@/api/client'
 import type { PlayState } from '@/api/types'
 import { usePlayState } from '@/hooks/useLiveState'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { useScreenChrome } from '@/hooks/useScreenChrome'
 import { useWakeLock } from '@/hooks/useWakeLock'
 import { currentLanguage } from '@/i18n'
@@ -28,6 +29,7 @@ interface PlayLiveProps {
 /** Canlı durum bağlantısı: `usePlayState` + bağlantı/oturum yaşam döngüsü. */
 export function PlayLive({ onRevoked }: PlayLiveProps): JSX.Element {
   const { t, i18n } = useTranslation('play')
+  usePageTitle(t('title'))
   // İçerik dili `?lang=` ile arayüz dilinden istenir; sunucu içerik dilleri dışındakini yok sayıp
   // oturum diline döner (PC §10.3).
   const live = usePlayState(currentLanguage(i18n))

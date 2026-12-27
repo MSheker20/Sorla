@@ -17,7 +17,6 @@ import { StyleBackdrop } from '@/themes/StyleBackdrop'
 
 import {
   deriveView,
-  expectedTeams,
   isScoreStatus,
   displayScreenOf,
   PRE_REVEAL_STATUSES,
@@ -144,11 +143,8 @@ function DisplayScene({
   const center = [stageLabel, questionLabel].filter((part) => part !== undefined).join(' · ') || undefined
   const showSoundUnlock = sounds.blocked && !(view === 'question' && audio.blocked)
   const tieTeams = sortByNumber(state.teams.filter((team) => state.tie?.team_ids.includes(team.id) === true))
-  const answered = state.teams.filter((team) => team.answered === true).length
   // Lobi dışında küçük PIN çipi: geç gelenler katılım için PIN'e bakabilir (lobide büyük PIN var).
   const showPin = view !== 'lobby' && view !== 'empty'
-  const progressOn = view === 'question' && state.question !== undefined && state.question.type !== 'versus'
-  const showProgress = progressOn && status !== 'question_shown' && status !== 'revealed'
   const screenKind = displayScreenOf(status, stage)
   // Tema görseli yalnız lobi ve finalde zemin olur, üstüne %85 kâğıt örtü (DESIGN §5.1.1); soru/puan ekranında yok.
   const backdrop = screenKind === 'stage_intro' || screenKind === 'final' ? themeBackgroundUrl(state.theme) : null
@@ -178,12 +174,6 @@ function DisplayScene({
           center={center}
           right={
             <>
-              {/* Sayaç PIN'in solunda ve yeri soru boyunca ayrılmış: süre başlarken/biterken PIN ve orta başlık kaymaz. */}
-              {progressOn && (
-                <span className={`font-mono text-d-meta font-semibold whitespace-nowrap tabular-nums ${showProgress ? '' : 'invisible'}`}>
-                  {t('answers.count', { answered, total: expectedTeams(state.teams).length })}
-                </span>
-              )}
               {showPin && state.join !== undefined && (
                 <span data-testid="pin-chip" className="d-chip font-mono text-d-meta whitespace-nowrap tabular-nums">
                   {t('pin_chip', { pin: state.join.pin })}

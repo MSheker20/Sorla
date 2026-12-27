@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-27 — UX incelemesinin 12 küçük düzeltmesi
+
+**Yapılanlar:** sekme adları, paylaşım kartı, tek renkli açılış, ortak uyarı sayfası, tek hitap ve terim listesi (CODING_RULES §7.6), sade boyut ve şifre metinleri, yarışma silme metni, yarışma sayfalarında "Tekrar dene", kart düğmesinin kapaktan inmesi, telefonda tam quiz adı, büyük ekranda tek cevap sayısı, açıklayıcı PIN hatası. Ayrıntı DESIGN §5.0, §5.1, §5.4.
+**Karar:** telefonda "sen", yönetim tarafında "siz"; oyunu yöneten kişi "host", çünkü "sunucu" makineyle karışıyordu.
+**Açık konu:** paylaşım kartı tek dilde (Türkçe); bağlantıyı okuyan botlar dil bildirmediği için sayfa başına çeviri sunucu işi ister.
+
 ## 2026-12-27 — Etapsız oyunda tek "Oyunu bitir"
 
 **Yapılanlar:** tek etaplı oyunda son cevaptan podyuma 9 yerine 7, Büyük final kapalıyken 4 yerine 2 dokunuş. `end_stage` eylemi `finalize: true` alır, host durumu `session.stage_count` taşır; host, telefon ve büyük ekran etapsız oyunda "etap" yazmaz.

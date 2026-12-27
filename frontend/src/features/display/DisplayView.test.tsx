@@ -86,7 +86,7 @@ describe('soru durumları', () => {
       }),
     )
     expect(screen.getByRole('img', { name: 'Kalan süre 27 saniye' })).toBeInTheDocument()
-    expect(screen.getAllByText('2 / 3 yanıt').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('2 / 3 cevap')).toHaveLength(1)
     const strip = within(screen.getByTestId('answer-strip')).getAllByRole('listitem')
     expect(strip.map((li) => li.dataset.answered)).toEqual(['true', 'false', 'true'])
   })
@@ -453,13 +453,13 @@ describe('aborted ve host bağlantısı', () => {
 
   it('host_connected false iken içeriği örtmeyen gösterge çıkar', () => {
     renderView(state({ status: 'question_shown', question: question(), host_connected: false }))
-    expect(screen.getByText('Sunucu bağlantısı bekleniyor')).toBeInTheDocument()
+    expect(screen.getByText('Host bağlantısı bekleniyor')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Başkent neresidir?' })).toBeInTheDocument()
   })
 
   it('host bağlıyken gösterge yoktur', () => {
     renderView(state({ status: 'question_shown', question: question(), host_connected: true }))
-    expect(screen.queryByText('Sunucu bağlantısı bekleniyor')).not.toBeInTheDocument()
+    expect(screen.queryByText('Host bağlantısı bekleniyor')).not.toBeInTheDocument()
   })
 })
 

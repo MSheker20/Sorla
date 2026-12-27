@@ -75,7 +75,7 @@ describe('çoğul biçimleri', () => {
     const tr = i18n.t.bind(i18n) as (key: string, options: { count: number }) => string
     for (const count of [1, 5]) {
       expect(tr('play:announce.result_correct', { count })).toBe(`Doğru, artı ${String(count)} puan`)
-      expect(tr('play:announce.result_wrong_penalty', { count })).toBe(`Cevabınız yanlış, eksi ${String(count)} puan`)
+      expect(tr('play:announce.result_wrong_penalty', { count })).toBe(`Cevabın yanlış, eksi ${String(count)} puan`)
     }
     const flat = flatten(all.tr.play, 'play')
       .filter(([key]) => key.startsWith('play.announce.'))

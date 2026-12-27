@@ -3,12 +3,11 @@ import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 
-import { isApiError } from '@/api/client'
 import type { HostTeamCard } from '@/api/types'
 import { TeamCard } from '@/features/cards/TeamCard'
 
-import { errorText } from './errorText'
 import { competitionKeys, getCompetition, listCompetitionTeams } from './competitionApi'
+import { LoadFailed } from './LoadFailed'
 import { PageHeader } from './PageHeader'
 import { resolveText } from './studioLogic'
 import { btnPrimary } from './ui'
@@ -52,9 +51,15 @@ export default function TeamCardsPage(): JSX.Element {
         </p>
       )}
       {err !== null && (
-        <p role="alert" className="text-bad print:hidden">
-          {errorText(i18n, isApiError(err) ? err.code : 'unknown')}
-        </p>
+        <div className="print:hidden">
+          <LoadFailed
+            error={err}
+            retry={() => {
+              if (teamsQ.isError) void teamsQ.refetch()
+              if (quizQ.isError) void quizQ.refetch()
+            }}
+          />
+        </div>
       )}
       <div className="flex flex-wrap gap-4 overflow-x-auto print:block print:overflow-visible">
         {cards.map((card, i) => (

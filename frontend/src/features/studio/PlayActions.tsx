@@ -7,7 +7,6 @@ import { Icon } from '@/components/Icon'
 import { optionTypes } from '@/lib/keyboard'
 
 import { errorText } from './errorText'
-import { RoundPlay } from './LibraryCard'
 import { PlayDialog } from './PlayDialog'
 import { handOffToHost } from './studioApi'
 import { btnPrimary, errorCls } from './ui'
@@ -20,13 +19,11 @@ interface PlayActionsProps {
   shortcut?: boolean
   /** Erişilebilir ad için quiz adı (kart listesinde birden çok düğme vardır). */
   name?: string
-  /** `round`: kart kapağının köşesindeki yuvarlak düğme (`RoundPlay`). */
-  look?: 'button' | 'round'
   resumeLabel?: string
 }
 
 /** "Oyna" (diyalog) ya da açık oyun varsa "Devam" (yeni host oturumu ile host paneli). */
-export function PlayActions({ quizId, openGameId, shortcut = false, name, look = 'button', resumeLabel }: PlayActionsProps): JSX.Element {
+export function PlayActions({ quizId, openGameId, shortcut = false, name, resumeLabel }: PlayActionsProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -70,9 +67,6 @@ export function PlayActions({ quizId, openGameId, shortcut = false, name, look =
   }
   return (
     <>
-      {look === 'round' ? (
-        <RoundPlay openGameId={openGameId} label={label} name={name ?? ''} disabled={pending} onClick={act} />
-      ) : (
         <button
           type="button"
           data-play
@@ -85,7 +79,6 @@ export function PlayActions({ quizId, openGameId, shortcut = false, name, look =
           <Icon name={openGameId === null ? 'player-play' : 'player-track-next'} className="size-4.5" />
           {label}
         </button>
-      )}
       {error !== null && (
         <p role="alert" className={errorCls}>
           {errorText(i18n, error)}

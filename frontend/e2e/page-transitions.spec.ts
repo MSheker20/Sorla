@@ -79,7 +79,7 @@ test('stüdyo: kart başlığı düzenleyiciye büyür, menü yerinde kalır', a
   await page.locator('aside').evaluate((el) => {
     el.dataset.kept = 'yes'
   })
-  await page.getByRole('link', { name: title }).click()
+  await page.getByRole('link', { name: title, exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
   await expect.poll(async () => (await shots()).length).toBe(1)
   expect(has((await shots())[0], /group\(quiz-/)).toBe(true)

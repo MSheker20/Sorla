@@ -1,7 +1,9 @@
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
-import { isRouteErrorResponse, Link, useRouteError } from 'react-router'
+import { isRouteErrorResponse, useRouteError } from 'react-router'
 
+import { NoticeLink, NoticePage } from '@/components/NoticePage'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { useScreenChrome } from '@/hooks/useScreenChrome'
 
 /** Rota düzeyi hata sınırı (CODING_RULES 7.2). */
@@ -11,14 +13,12 @@ export function RouteError(): JSX.Element {
   const { t } = useTranslation(['errors', 'common'])
   const notFound = isRouteErrorResponse(error) && error.status === 404
 
+  const title = notFound ? t('errors:not_found') : t('errors:unknown')
+  usePageTitle()
+
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-paper p-5 text-ink">
-      <h1 className="text-2xl font-extrabold">
-        {notFound ? t('errors:not_found') : t('errors:unknown')}
-      </h1>
-      <Link to="/" className="font-bold text-accent underline underline-offset-4">
-        {t('common:actions.go_home')}
-      </Link>
-    </main>
+    <NoticePage title={title}>
+      <NoticeLink to="/">{t('common:actions.go_home')}</NoticeLink>
+    </NoticePage>
   )
 }

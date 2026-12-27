@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { useScreenChrome } from '@/hooks/useScreenChrome'
 
 import { JoinForm } from './JoinForm'
@@ -21,6 +22,7 @@ interface JoinScreenProps {
 export function JoinScreen({ revoked = false, ...form }: JoinScreenProps): JSX.Element {
   const { t } = useTranslation('play')
   useScreenChrome('home', 'system')
+  usePageTitle(t('title'))
   return (
     <JoinForm {...form}>
       {(body, waitingName) => (

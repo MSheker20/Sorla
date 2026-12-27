@@ -1,5 +1,6 @@
 {
-  "title": "Sunucu masası",
+  "tab": "Host",
+  "title": "Host ekranı",
   "skip_to_main": "Ana içeriğe geç",
   "logout": "Çıkış",
   "connection": {
@@ -325,7 +326,7 @@
     "hosts": "Kumandalar",
     "displays": "Ekranlar",
     "unnamed": "Adsız cihaz",
-    "unnamed_display": "Display",
+    "unnamed_display": "Salon ekranı",
     "connected": "bağlı",
     "offline": "bağlı değil",
     "self": "Bu cihaz",

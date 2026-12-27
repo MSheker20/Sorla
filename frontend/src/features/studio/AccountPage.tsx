@@ -10,7 +10,7 @@ import { AccountDevices } from './AccountDevices'
 import { ConfirmInline } from './ConfirmInline'
 import { errorText } from './errorText'
 import { PageTitle } from './PageTitle'
-import { weakPassword } from './passwordRule'
+import { passwordProblem } from './passwordRule'
 import { changePassword, revokeAllSessions, studioKeys } from './studioApi'
 import { btnPrimary, errorCls, headingCls, helpCls, inputCls, labelCls, panelCls } from './ui'
 
@@ -22,21 +22,23 @@ export default function AccountPage(): JSX.Element {
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [repeat, setRepeat] = useState('')
-  const [fieldError, setFieldError] = useState<'weak' | 'mismatch' | null>(null)
+  const [fieldError, setFieldError] = useState<'weak_password' | 'password_too_heavy' | 'mismatch' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [revokePassword, setRevokePassword] = useState('')
   const [revokeError, setRevokeError] = useState<string | null>(null)
   const [done, setDone] = useState<'password' | 'revoked' | null>(null)
   const [pending, setPending] = useState(false)
   const busy = useRef(false)
+  const weak = fieldError === 'weak_password' || fieldError === 'password_too_heavy'
 
   const onSubmit = async (e: SyntheticEvent): Promise<void> => {
     e.preventDefault()
     if (busy.current) return
     setError(null)
     setDone(null)
-    if (weakPassword(next)) {
-      setFieldError('weak')
+    const problem = passwordProblem(next)
+    if (problem !== null) {
+      setFieldError(problem)
       return
     }
     if (next !== repeat) {
@@ -117,15 +119,15 @@ export default function AccountPage(): JSX.Element {
             type="password"
             autoComplete="new-password"
             value={next}
-            aria-invalid={fieldError === 'weak' || error === 'weak_password'}
+            aria-invalid={weak || error === 'weak_password'}
             aria-describedby="pw-new-help"
             className={`${inputCls} max-w-sm`}
             onChange={(e) => {
               setNext(e.target.value)
             }}
           />
-          <p id="pw-new-help" className={fieldError === 'weak' ? errorCls : helpCls}>
-            {t('account.password_rule')}
+          <p id="pw-new-help" className={weak ? errorCls : helpCls}>
+            {weak ? errorText(i18n, fieldError) : t('account.password_rule')}
           </p>
           <label htmlFor="pw-repeat" className={labelCls}>
             {t('account.repeat_password')}

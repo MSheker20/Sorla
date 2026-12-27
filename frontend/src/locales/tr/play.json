@@ -13,12 +13,12 @@
     "name_label": "Grup adı",
     "name_hint": "Ekranda bu ad görünür.",
     "name_title": "Oyun: {{title}}",
-    "retry_after_one": "{{count}} saniye sonra tekrar deneyin.",
-    "retry_after_other": "{{count}} saniye sonra tekrar deneyin."
+    "retry_after_one": "{{count}} saniye sonra yeniden dene.",
+    "retry_after_other": "{{count}} saniye sonra yeniden dene."
   },
   "revoked": {
     "title": "Bu cihazın oturumu sonlandırıldı.",
-    "body": "Yeni kodu girin."
+    "body": "Yeni kodu gir."
   },
   "exit": {
     "open": "Oyundan çık",
@@ -36,7 +36,7 @@
   "waiting": {
     "lobby": "Soru bekleniyor",
     "no_session": "Oturum bekleniyor",
-    "slide": "Ekrana bakın",
+    "slide": "Ekrana bak",
     "scoreboard": "Puan durumu"
   },
   "chip": {
@@ -74,7 +74,7 @@
     "correct_is": "Doğru cevap: {{letter}}",
     "title": "Sonuç",
     "correct_value": "Doğru değer: {{value}}",
-    "your_value": "Tahmininiz: {{value}}"
+    "your_value": "Tahminin: {{value}}"
   },
   "rank": {
     "label": "Sıran",
@@ -89,7 +89,7 @@
     "finished_title": "Etap sonucu",
     "name": "Etap: {{name}}",
     "competition_finished": "Yarışma tamamlandı",
-    "tie_pending": "Eşitlik var. Sunucu bir eşitlik turu başlatabilir."
+    "tie_pending": "Eşitlik var. Host bir eşitlik turu başlatabilir."
   },
   "aborted": {
     "title": "Oyun bitti"
@@ -111,43 +111,43 @@
     "result_correct_one": "Doğru, artı {{count}} puan",
     "result_correct_other": "Doğru, artı {{count}} puan",
     "result_correct_no_points": "Doğru, puan yok",
-    "result_wrong": "Cevabınız yanlış",
-    "result_wrong_penalty_one": "Cevabınız yanlış, eksi {{count}} puan",
-    "result_wrong_penalty_other": "Cevabınız yanlış, eksi {{count}} puan",
-    "result_no_answer": "Cevap vermediniz. Puan yok",
+    "result_wrong": "Cevabın yanlış",
+    "result_wrong_penalty_one": "Cevabın yanlış, eksi {{count}} puan",
+    "result_wrong_penalty_other": "Cevabın yanlış, eksi {{count}} puan",
+    "result_no_answer": "Cevap vermedin. Puan yok",
     "result_no_points": "Puan yok",
-    "standings_one": "Sıralama: grubunuz {{teams}} içinde {{rank}}. sırada, {{count}} puan",
-    "standings_other": "Sıralama: grubunuz {{teams}} içinde {{rank}}. sırada, {{count}} puan",
+    "standings_one": "Sıralama: grubun {{teams}} içinde {{rank}}. sırada, {{count}} puan",
+    "standings_other": "Sıralama: grubun {{teams}} içinde {{rank}}. sırada, {{count}} puan",
     "result_correct_closed": "Doğru. Puanlar kapandı"
   },
   "leave": "Başka oyuna katıl",
   "studio_back": "Stüdyoya dön",
   "numeric": {
-    "label": "Tahmininiz",
+    "label": "Tahminin",
     "submit": "Gönder",
-    "invalid": "Geçerli bir sayı girin.",
-    "submitted": "Tahmininiz: {{value}} · kilitlendi"
+    "invalid": "Geçerli bir sayı gir.",
+    "submitted": "Tahminin: {{value}} · kilitlendi"
   },
   "tiebreak": {
-    "watching": "Eşitlik turu {{round}}: bu turda izliyorsunuz",
-    "watching_hint": "Yalnız eşit kalan gruplar cevap verir. Soruyu ekrandan takip edin.",
+    "watching": "Eşitlik turu {{round}}: bu turda izliyorsun",
+    "watching_hint": "Yalnız eşit kalan gruplar cevap verir. Soruyu ekrandan takip et.",
     "round": "Eşitlik turu {{round}}",
     "first_round": "Birincilik için eşitlik turu {{round}}",
-    "first_watching": "Birincilik için eşitlik turu {{round}}: bu turda izliyorsunuz"
+    "first_watching": "Birincilik için eşitlik turu {{round}}: bu turda izliyorsun"
   },
   "load_error": "Bağlanılamadı",
-  "load_error_hint": "Birkaç saniyede bir yeniden deneniyor; sayfayı kapatmayın.",
+  "load_error_hint": "Birkaç saniyede bir yeniden deneniyor; sayfayı kapatma.",
   "summary": {
-    "title": "Grubunuzun özeti",
+    "title": "Grubunun özeti",
     "rank": "Genel sıra",
     "correct": "Doğru cevap",
     "avg_time": "Ortalama süre",
     "seconds": "{{time}} sn",
     "streak": "En uzun doğru serisi",
-    "hardest_one": "En zor soruyu yalnız siz bildiniz!",
-    "hardest_other": "En zor soruyu bilen {{count}} gruptan biriydiniz!",
-    "hardest_numbered_one": "En zor soruyu ({{n}}. soru) yalnız siz bildiniz!",
-    "hardest_numbered_other": "En zor soruyu ({{n}}. soru) bilen {{count}} gruptan biriydiniz!"
+    "hardest_one": "En zor soruyu yalnız senin grubun bildi!",
+    "hardest_other": "En zor soruyu bilen {{count}} gruptan biri seninki!",
+    "hardest_numbered_one": "En zor soruyu ({{n}}. soru) yalnız senin grubun bildi!",
+    "hardest_numbered_other": "En zor soruyu ({{n}}. soru) bilen {{count}} gruptan biri seninki!"
   },
   "versus": {
     "group": "Oy ver",
@@ -175,6 +175,6 @@
   "closed": {
     "title": "Puanlar kapandı",
     "hint": "Sıralama oyunun sonunda ekranda açılacak.",
-    "won": "Kazandınız!"
+    "won": "Grubun kazandı!"
   }
 }

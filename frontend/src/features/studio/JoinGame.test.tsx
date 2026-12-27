@@ -76,7 +76,7 @@ describe('stüdyodan oyuna katılma', () => {
     const { router } = renderStudio('/studio/quizzes')
     const dialog = await openDialog()
     await userEvent.type(within(dialog).getByRole('textbox'), '000000{Enter}')
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('PIN hatalı.')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Bu PIN'le açık oyun yok. Ekrandaki 6 rakamı kontrol et.")
     expect(router.state.location.pathname).toBe('/studio/quizzes')
   })
 

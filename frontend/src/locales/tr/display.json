@@ -9,13 +9,13 @@
     "tiebreak_first": "Birincilik için eşitlik turu {{round}}"
   },
   "answers": {
-    "count": "{{answered}} / {{total}} yanıt",
-    "strip": "Yanıt veren gruplar"
+    "count": "{{answered}} / {{total}} cevap",
+    "strip": "Cevap veren gruplar"
   },
   "lobby": {
     "title": "Katılmak için",
     "empty_title": "Yarışma henüz başlamadı",
-    "empty_hint": "Sunucu oturumu açtığında gruplar burada görünecek.",
+    "empty_hint": "Host oturumu açtığında gruplar burada görünecek.",
     "code_label": "Kartındaki kod",
     "code_example": "Örnek",
     "slots": "Gruplar",
@@ -88,7 +88,7 @@
     "banner": "Bağlantı koptu · yeniden deneniyor",
     "attempt": "deneme {{count}}"
   },
-  "host_waiting": "Sunucu bağlantısı bekleniyor",
+  "host_waiting": "Host bağlantısı bekleniyor",
   "aborted": {
     "title": "Oyun bitti",
     "hint": "Katıldığınız için teşekkürler"
@@ -99,7 +99,7 @@
   },
   "problem": {
     "title": "Bir sorun oluştu",
-    "hint": "Yönetici ekranını kontrol edin."
+    "hint": "Host ekranını kontrol edin."
   },
   "stage": {
     "label": "Etap {{ordinal}}",
@@ -209,7 +209,7 @@
     "no_votes": "Oy verilmedi",
     "winner": "Kazanan",
     "by_coin": "Kura ile",
-    "by_host": "Sunucunun seçimi",
+    "by_host": "Host'un seçimi",
     "champion": "Şampiyon"
   },
   "closed": {

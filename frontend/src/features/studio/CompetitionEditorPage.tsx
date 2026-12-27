@@ -21,6 +21,7 @@ import {
 } from './competitionApi'
 import { CompetitionPlay } from './CompetitionPlay'
 import { errorText } from './errorText'
+import { LoadFailed } from './LoadFailed'
 import { LocalizedFields } from './LocalizedFields'
 import { PageHeader } from './PageHeader'
 import { QuizForm } from './QuizForm'
@@ -46,11 +47,14 @@ export default function CompetitionEditorPage(): JSX.Element {
     )
   }
   if (comp.isError || stages.isError) {
-    const err = comp.error ?? stages.error
     return (
-      <p role="alert" className="font-semibold text-bad">
-        {errorText(i18n, isApiError(err) ? err.code : 'unknown')}
-      </p>
+      <LoadFailed
+        error={comp.error ?? stages.error ?? new Error('unknown')}
+        retry={() => {
+          if (comp.isError) void comp.refetch()
+          if (stages.isError) void stages.refetch()
+        }}
+      />
     )
   }
   const c = comp.data
@@ -365,7 +369,7 @@ function DeleteSection({ competition: c }: { competition: Competition }): JSX.El
       <form className="flex flex-col gap-2" onSubmit={(e) => { void onDelete(e) }}>
         {c.open_game_id !== null && <p className={helpCls}>{t('danger.delete_open_game')}</p>}
         <label htmlFor="competition-delete-confirm" className={labelCls}>
-          {t('danger.delete_label', { title: expected })}
+          {t('competitions.delete_label', { title: expected })}
         </label>
         <input id="competition-delete-confirm" className={inputCls} autoComplete="off" value={text} disabled={c.open_game_id !== null} onChange={(e) => { setText(e.target.value) }} />
         {error !== null && (

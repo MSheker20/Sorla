@@ -566,11 +566,15 @@ Sunucu durumları `PROJECT_CONTEXT.md` §4.1'dedir ve tek kaynaktır. Tablo her 
 - `host_connected: false` göstergesi = display ve play yanıtındaki alan (bölüm 5.1.9, 5.3).
 - `players_disabled` = play yanıtında şık düğmeleri yerine gelen alan (play soru ve şık metni hiç almaz, PC §5) (bölüm 5.3).
 
+**Ortak uyarı sayfası** (`NoticePage`): bulunamayan sayfa, beklenmeyen hata, geçersiz eşleştirme, yetkisiz host ve oturumsuz büyük ekran aynı düzendedir: logo, ne olduğu, ne yapılacağı, varsa düğme. Uygulama görünümündedir (host'ta koyu); yazı ekran genişliğiyle büyür, telefonda 16 px'in altına inmez.
+
+**Sekme adı** (`usePageTitle`): "Quizler · Sorla", "Host · Quiz adı · Sorla"; giriş sayfasında yalnız "Sorla". **Yükleme ekranı** uygulamanın beyaz/siyah zeminindedir (`index.html` `data-screen="home"`). **Paylaşım kartı** `public/og.png`, `node scripts/og-image.mjs` ile üretilir.
+
 Bölüm 5.1–5.3'te geçen "ekran adları" (bekleme, soru, kilitli…) yukarıdaki durumların tasarım karşılığıdır.
 
 ### 5.1 DISPLAY (projeksiyon, 16:9; 1920×1080 tabanlı)
 
-Genel kural: tek ana mesaj, 80 px yatay ve 56 px dikey güvenli alan, kenar ızgarası 12 sütun. Zemin düz `paper`; arka plan deseni yalnız "iptal çizgileri" ve yalnız lobi/etap girişi ve final ekranında (bölüm 5.1.1, 5.1.8). Üst şerit sabit: sol = okul/kurum logosu levhası (yükseklik 4.5 rem), orta = "Etap 2 · Soru 7/12" mono 2.5 rem, sağ = grup cevap ilerlemesi (soru ekranında).
+Genel kural: tek ana mesaj, 80 px yatay ve 56 px dikey güvenli alan, kenar ızgarası 12 sütun. Zemin düz `paper`; arka plan deseni yalnız "iptal çizgileri" ve yalnız lobi/etap girişi ve final ekranında (bölüm 5.1.1, 5.1.8). Üst şerit sabit: sol = okul/kurum logosu levhası (yükseklik 4.5 rem), orta = "Etap 2 · Soru 7/12" mono 2.5 rem, sağ = PIN çipi. Cevap sayısı yalnız altta, grup yuvalarının yanındadır; üstte tekrarlanmaz.
 
 #### 5.1.1 Etap girişi ve lobi (`lobby`)
 
@@ -612,7 +616,7 @@ HAZIR GRUPLAR (join_mode = teams)
 - **20 gruptan fazlası (açık girişte 100'e dek):** grup paneli adları bırakır; her grubun yalnız pulu (2.25 rem, ad ekran okuyucu etiketinde) sıkı bir ızgarada damgalanır, bağlanmayan pul soluk kalır. Izgaranın altında açık girişte "Son katılanlar" (en son katılan 6 grup), hazır gruplarda "Bekleyen: N grup" (henüz bağlanmayan ilk 6 grup; hepsi bağlanınca liste kalkar); pul + ad, 2 sütun. Sayaç aynı.
 - Logo levhası bölüm 9.4; logo yoksa quiz adı levhada yazılır. Etap numarası `--c-accent-2`; açık girişte etap numarası yazılmaz (tek tur).
 - **Zemin:** düz `paper`. Temada `background_image` varsa yalnızca lobi ve final ekranında zemin olarak girer, üstüne düz `paper` örtü (%85 opaklık, gradyan yok) biner; soru, süre, puan ekranlarında görsel kullanılmaz. Etap girişinde üst ve alt güvenli-alan bandında dalgalı iptal çizgileri bulunur (5 çizgi, 0.25 rem, `--c-line`, gerçek SVG deseni).
-- **Lobi dışında PIN:** açık girişte geç katılım mümkün olduğu için (PC E44) soru, puan ve kilit ekranlarının üst şeridinde, yanıt sayacının solunda küçük "PIN 482 913" mono çipi (2.5 rem) durur; QR yalnız lobidedir.
+- **Lobi dışında PIN:** açık girişte geç katılım mümkün olduğu için (PC E44) soru, puan ve kilit ekranlarının üst şeridinde küçük "PIN 482 913" mono çipi (2.5 rem) durur; QR yalnız lobidedir.
 - Ağ sorunu varsa: `offline` katmanı (bölüm 5.1.9).
 
 #### 5.1.2 Soru (`question_shown`, `answering`)
@@ -789,13 +793,13 @@ Sıralama hesaplanmış, etap henüz kesinleşmemiştir.
 #### 5.1.9 Hata, bağlantı ve iptal (`aborted`)
 
 - **Bağlantı koptu (display'in kendi akışı):** son durum **solarak** (opaklık 0.55) kalır, tepede tam genişlik bant: `--c-warn` zemin, mono 3 rem, "BAĞLANTI KOPTU · YENİDEN DENENİYOR" + sayaç ("deneme 3"). Bant yükseklikten 7 rem yer kaplar, içerik altına itilmez (katman); `offline` sesi bir kez çalar. Doğru cevap hiçbir koşulda bu katmanda gösterilmez. Bağlantı gelince sunucudan tam durum çekilir (olaylar yalnız `changed` taşır), bant 220 ms'de kapanır.
-- **Host bağlantısı yok (`host_connected: false`):** PC'ye göre host akışı 0'a düştükten 15 sn sonra alan `false` olur. Display küçük, içeriği örtmeyen bir gösterge çizer: alt orta, sayfanın alt kenar payında (içeriğe binmez, içerik onun için küçülmez), `surface` zeminli çip, `--c-warn` kenarlık, mono 2.5 rem, "Sunucu bağlantısı bekleniyor" + duraklat benzeri bekleme simgesi (dönen animasyon yok). Ses yok. Süre ve durum **değişmez** (süre sunucuda işler); alan `true` olunca gösterge anında kalkar. Bu, display'in kendi bağlantı kopmasından ayrı bir göstergedir.
+- **Host bağlantısı yok (`host_connected: false`):** PC'ye göre host akışı 0'a düştükten 15 sn sonra alan `false` olur. Display küçük, içeriği örtmeyen bir gösterge çizer: alt orta, sayfanın alt kenar payında (içeriğe binmez, içerik onun için küçülmez), `surface` zeminli çip, `--c-warn` kenarlık, mono 2.5 rem, "Host bağlantısı bekleniyor" + duraklat benzeri bekleme simgesi (dönen animasyon yok). Ses yok. Süre ve durum **değişmez** (süre sunucuda işler); alan `true` olunca gösterge anında kalkar. Bu, display'in kendi bağlantı kopmasından ayrı bir göstergedir.
 - **Oturum iptal edildi (`aborted`, son durum):** tam ekran `paper`; ortada 8 rem daire içinde "✕" iptal damgası (−4° eğik) ve altında "OTURUM SONLANDIRILDI" (`--d-title`), `--d-meta` satırında "Oyunun devamı için host bekleniyor". Puan/sıralama gösterilmez (iptal edilen oturumun puanı hiçbir sıralamaya katılmaz, PC §4.3). Ses yok. Host yeni oturum açınca display lobiye döner.
-- **Sunucu hatası (sunum duruyor):** tam ekran `paper`, ortada 8 rem "!" pulu + iki satır açıklama: ne oldu, host'a ne yapılacak ("Yönetici ekranını kontrol edin"). Teknik ayrıntı gösterilmez (iç hata istemciye gitmez; kural `CLAUDE.md`).
+- **Sunucu hatası (sunum duruyor):** ortak uyarı sayfası (5.0): ne oldu, host'a ne yapılacak ("Host ekranını kontrol edin"). Teknik ayrıntı gösterilmez (iç hata istemciye gitmez; kural `CLAUDE.md`).
 - **Yükleniyor:** pul iskeleti: aynı yerleşim, yazı yerine `paper-2` blokları; kayan/parlayan iskelet yok (durağan). 3 s'den uzun sürerse bandı göster.
 - **Boş:** açık oturum yok (etaplar arası ya da `abort` sonrası: "Sonraki etap bekleniyor") = lobi yerleşimi, pul yuvaları boş.
 - **Oyun bitti (`game_finished`):** son etabın final ekranı kalır; oyun `finished` olduktan sonra display yeniden yüklenirse düz "Oyun bitti" ekranı (PIN çipi yok).
-- **Yetki:** display bileti geçersiz, kullanılmış ya da süresi dolmuşsa (`invalid_ticket`; bilet tek kullanımlık, 5 dk) ya da display oturumu iptal edilmişse (`revoked` olayı dahil) tam ekran: "Bu ekran bağlı değil" + "Host ekranında **Ekranı aç** (W) ile yeniden açın" yönergesi. Anahtar girme alanı yoktur. Sayfa yenilemede bilet yeniden gerekmez; `sorla.session.display` içindeki display token'ı kullanılır (PC §9.3).
+- **Yetki:** display bileti geçersiz, kullanılmış ya da süresi dolmuşsa (`invalid_ticket`; bilet tek kullanımlık, 5 dk) ya da display oturumu iptal edilmişse (`revoked` olayı dahil) ortak uyarı sayfası (5.0): "Bu ekran için oturum bulunamadı" ve "Ekranı aç" yönergesi. Anahtar girme alanı yoktur. Sayfa yenilemede bilet yeniden gerekmez; `sorla.session.display` içindeki display token'ı kullanılır (PC §9.3).
 - **Kısmi:** soru görseli yüklenmediyse görsel alanı kesikli çerçeveli pul + "görsel yüklenemedi" mono; soru ve şıklar etkilenmez.
 
 #### 5.1.10 "O mu bu mu" (`versus`)
@@ -942,7 +946,7 @@ Sol menü + kart kütüphanesi + soru editörü. Yoğun ama sakin, `--t-sm`/`--t
 
 **Görünüm (karar 2026-12-23: bütün uygulama ekranlarında ortak; `index.css`'te `data-screen` = `studio`, `host`, `home`):** açık temada beyaz, koyu temada siyah nötr zemin; ince kontur (`--c-edge`), damga gölgesi yok. Ana düğmeler turuncu (`--c-accent`), seçili sekme ve çip mürekkep zeminli. Kart (`card-fade`) sol üst köşeden sönen ışık taşır; quiz ve yarışma kartında ışık temanın rengine hafifçe çalar (`--tint`). Açık / koyu / cihaza göre seçimi hesap menüsündedir, ilk açılışta cihaza uyar.
 
-**Kabuk:** sol menü (228 px, küçültülünce 72 px simge şeridi; tercih cihazda saklanır): logo (tıklanınca anasayfa; telefonda sayfa başlığındaki logo), **Quizler**, **Yarışmalar**, **Temalar**, **Medya**; altta **Oyuna katıl**, menüyü küçült ve hesap. Telefonda menü alta iner (simge + yazı), soru editöründe gizlenir. Alt sayfaların başlığı ortaktır (`PageHeader`): yuvarlak geri oku, ad, özet satırı, sağda simge düğmeler ve "Oyna".
+**Kabuk:** sol menü (228 px, küçültülünce 72 px simge şeridi; tercih cihazda saklanır): logo (tıklanınca anasayfa; telefonda sayfa başlığındaki logo), **Quizler**, **Yarışmalar**, **Temalar**, **Medya**; altta **Oyuna katıl**, menüyü küçült ve hesap. Telefonda menü alta iner (simge + yazı), soru editöründe gizlenir. Alt sayfaların başlığı ortaktır (`PageHeader`): yuvarlak geri oku, ad, özet satırı, sağda simge düğmeler ve "Oyna". Telefonda ad iki satıra kadar yazılır, özet satırı alta iner; quizde geçmiş ve ayarlar `⋯` menüsündedir.
 
 **Quizler (kütüphane):**
 ```
@@ -958,7 +962,7 @@ Sol menü + kart kütüphanesi + soru editörü. Yoğun ama sakin, `--t-sm`/`--t
 ```
 - **Üst satır:** çerçevesiz arama kutusu, "Yedekten yükle" (.zip seçtirir, yeni quiz'e gider; eksik medya/tema toast'ta) ve "Yeni quiz". Yedek indirme quiz → Ayarlar → Yedek'tedir.
 - **Açık oyun şeridi:** açık oyun varsa ızgaranın üstünde en son başlatılan oyun durur: kaçıncı soruda kaldığı, grup sayısı, "Düzenle" ve "Oyuna dön".
-- **Quiz kartı:** 16:9 kapak (quiz `cover_asset_id`; yoksa ilk soru kendi temasıyla çizilir), kapağın sağ alt köşesinde yuvarlak Oyna (açık oyunda "Devam"; yazısı üzerine gelince, dokunmatikte hep görünür), ad (2 satır), soru sayısı ve son oynanma. Alt satırda sırayla ilk geçerli olan: açık oyun, eksik soru sayısı, tema adı. Kartın tamamı editöre gider; `⋯` ve sağ tık aynı menüyü açar.
+- **Quiz kartı:** 16:9 kapak (quiz `cover_asset_id`; yoksa ilk soru kendi temasıyla çizilir), ad (2 satır), soru sayısı ve son oynanma. Alt satırda solda sırayla ilk geçerli olan (açık oyun, eksik soru sayısı, tema adı), sağda "Oyna" (açık oyunda "Devam", sorusu olmayan quizde "Soru ekle"); düğme kapağın üstüne binmez. Kartın tamamı editöre gider; `⋯` ve sağ tık aynı menüyü açar.
 - Izgara genişliğe göre dizilir (kart en az 250 px); kartlar eşit yükseklik. Boş durum: tek eylemli "İlk quiz'ini oluştur".
 
 **Anasayfa (`/studio`):** üstte açık oyunlar (host paneline dön / "Bitir"), altında son quizler ve "Yeni quiz", en altta son biten oyunların sonuçları. Açık oyun yoksa o bölüm görünmez.

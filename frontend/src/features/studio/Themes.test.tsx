@@ -258,7 +258,7 @@ describe('tema ekranı', () => {
     await user.type(await screen.findByLabelText(/Tema adı/), 'X')
     await user.click(screen.getByRole('button', { name: 'Kaydet' }))
     expect(await screen.findByText('Tema renkleri yeterli kontrastı sağlamıyor.')).toBeInTheDocument()
-    const list = screen.getByRole('list', { name: 'Sunucunun reddettiği kontrast eşikleri' })
+    const list = screen.getByRole('list', { name: 'Kabul edilmeyen kontrast eşikleri' })
     expect(list).toHaveTextContent('S1 · Metin / Zemin: 3.21 : 1 (en az 4.5)')
   })
 

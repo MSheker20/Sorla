@@ -2,6 +2,7 @@ import { ViewTransition, type JSX, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { Icon } from '@/components/Icon'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 import { btnIcon, helpCls } from './ui'
 
@@ -22,8 +23,9 @@ interface Props {
 
 /** Alt sayfaların başlığı: geri oku, başlık, özet satırı ve sağda düğmeler (DESIGN §5.4). */
 export function PageHeader({ title, back, backLabel, sub, morph, stacked = false, children }: Props): JSX.Element {
+  usePageTitle(title)
   const heading = (
-    <h1 className="truncate text-xl font-extrabold" title={title}>
+    <h1 className={`min-w-0 text-xl font-extrabold sm:truncate max-sm:line-clamp-2 max-sm:flex-1 max-sm:text-lg max-sm:leading-tight max-sm:wrap-break-word ${stacked ? 'max-sm:basis-3/5' : 'max-sm:basis-28'}`} title={title}>
       {title}
     </h1>
   )
@@ -32,7 +34,8 @@ export function PageHeader({ title, back, backLabel, sub, morph, stacked = false
       <Link to={back} className={btnIcon} aria-label={backLabel} title={backLabel}>
         <Icon name="arrow-left" />
       </Link>
-      <div className={`min-w-0 flex-1 basis-48 ${stacked ? 'max-sm:basis-3/5' : 'max-sm:basis-28'}`}>
+      {/* Telefonda özet satırı düğmelerin altına iner; başlık onların yanında iki satıra kadar yazılır. */}
+      <div className="min-w-0 flex-1 basis-48 max-sm:contents">
         {morph === undefined ? (
           heading
         ) : (
@@ -40,7 +43,7 @@ export function PageHeader({ title, back, backLabel, sub, morph, stacked = false
             {heading}
           </ViewTransition>
         )}
-        {sub !== undefined && <p className={helpCls}>{sub}</p>}
+        {sub !== undefined && <p className={`${helpCls} max-sm:order-last max-sm:w-full`}>{sub}</p>}
       </div>
       {children}
     </div>

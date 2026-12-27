@@ -289,6 +289,12 @@ frontend/src/
 - Tarih/sayı biçimlendirmesi `Intl` ile yapılır, dilin yerel ayarıyla.
 - Anahtar ekleme/silme sonrası `i18n-sync` ile TR/EN eşitliği doğrulanır (Bölüm 11).
 
+**Dil ve terimler (TR metinler):**
+- Yarışmacının telefonunda "sen" (katılım, oyun, yalnız orada çıkan hatalar), diğer her yerde "siz". İki yerde de çıkan hata metni hitapsız yazılır.
+- Oyunu yöneten kişi **host**, ekranı **host ekranı**. "Sunucu" yalnız makine anlamındadır ve kullanıcı metninde geçmez (Yönetim paneli hariç).
+- **Cevap** (yanıt değil), **grup** (takım değil), **salon ekranı** ("display" değil), **oyun** (quiz'in oynanışı), **etap** yalnız çok etaplı yarışmada.
+- Boyut birimi KB/MB/GB yazılır. Teknik sınır (bayt, dosya türü) yalnız aşılınca söylenir.
+
 ### 7.7 Erişilebilirlik asgarileri
 - Anlamsal HTML (`button`, `nav`, `main`, `h1..`) kullanılır; tıklanabilir `div` yasaktır.
 - Her form alanının görünür veya programatik etiketi vardır; hata mesajı `aria-describedby` ile alana bağlanır.
