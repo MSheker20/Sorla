@@ -17,6 +17,27 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.18',
+    codename: 'Cetvel',
+    date: '2026-12-27',
+    items: {
+      tr: [
+        'Sorla’yı telefonunuzun ana ekranına ekleyebilirsiniz; simgesine dokununca tarayıcı çubukları olmadan açılır.',
+        'Oyun sürerken telefonların, sunucu masasının ve yarışma ekranının ışığı kendiliğinden kapanmaz.',
+        'Girişte “Bu cihazda oturumumu açık tut” kutusunu işaretlerseniz 30 gün boyunca yeniden şifre yazmazsınız. Oturumu açık cihazları “Hesap ayarları”nda görür, tek tek kapatabilirsiniz.',
+        'Stüdyodan çıkmadan bir oyuna katılın: menüdeki “Oyuna katıl”a basıp PIN’i ya da grup kodunu yazın. “Stüdyoya dön” ile ayrılsanız da grubunuz oyunda kalır.',
+        'Yardım sayfası yenilendi: konular resimli kartlarda durur, her konu kendi sayfasında videosu, numaralı adımları ve notlarıyla açılır.',
+      ],
+      en: [
+        'Add Sorla to your phone’s home screen; tap the icon and it opens without the browser bars.',
+        'Phones, the host desk and the big screen no longer go dark by themselves during a game.',
+        'Tick “Keep me signed in on this device” when you sign in and you won’t have to type your password again for 30 days. “Account settings” lists those devices, and you can sign out of each one.',
+        'Join a game without leaving the studio: choose “Join a game” in the menu and enter the PIN or team code. Your team stays in the game when you go “Back to studio”.',
+        'The help page has a new look: topics are shown as picture cards, and each one opens on its own page with its video, numbered steps and notes.',
+      ],
+    },
+  },
+  {
     version: '2026.12.17',
     codename: 'Cetvel',
     date: '2026-12-26',
