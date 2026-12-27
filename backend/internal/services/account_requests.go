@@ -29,13 +29,16 @@ type AccountRequestInput struct {
 }
 
 // RequestAccount isteği saklar ve site sahibine bildirir. Bekleyen isteği ya da hesabı olan e-posta da nil döner:
-// çağıran farkı göremez. Hatalı alan ErrValidation'dır.
+// çağıran farkı göremez.
 func (a *Accounts) RequestAccount(ctx context.Context, in AccountRequestInput) error {
 	name, nameOK := cleanText(in.Name, false)
 	note, noteOK := cleanText(in.Note, true)
 	if !nameOK || !noteOK || utf8.RuneCountInString(note) > maxRequestNoteRunes || !slices.Contains(models.AccountPlaces, in.Place) ||
-		(in.Locale != models.LocaleTR && in.Locale != models.LocaleEN) || (NewAccount{Email: in.Email, Name: name}).validateIdentity() != nil {
+		(in.Locale != models.LocaleTR && in.Locale != models.LocaleEN) {
 		return ErrValidation
+	}
+	if err := (NewAccount{Email: in.Email, Name: name}).validateIdentity(); err != nil {
+		return err
 	}
 	return a.store.InTx(ctx, func(r *repository.Repo) error {
 		if err := r.LockAccountRequests(); err != nil {

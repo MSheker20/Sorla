@@ -427,7 +427,7 @@ describe('Yönetim: hesap istekleri', () => {
     await user.type(password, 'benim-sifrem')
     await user.click(within(dialog).getByRole('button', { name: 'Hesabı aç' }))
     expect(await screen.findByLabelText('Bağlantı')).toHaveValue(URL_)
-    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ password: 'benim-sifrem' })
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ current_password: 'benim-sifrem' })
     expect(await screen.findByText('Bekleyen istek yok.')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'İstekler' })).toBeInTheDocument()
     expect(screen.getByLabelText('Bağlantı')).toHaveValue(URL_)

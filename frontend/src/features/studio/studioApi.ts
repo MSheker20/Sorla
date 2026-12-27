@@ -179,7 +179,7 @@ export function listAccountRequests(signal: AbortSignal): Promise<AccountRequest
 
 /** Yanıt `createAccount` ile aynıdır: tek kullanımlık şifre bağlantısı. */
 export function approveAccountRequest(id: string, password: string): Promise<PasswordLink> {
-  return apiRequest<PasswordLink>(`/admin/account-requests/${encodeURIComponent(id)}/approve`, { method: 'POST', auth: 'admin', body: { password } })
+  return apiRequest<PasswordLink>(`/admin/account-requests/${encodeURIComponent(id)}/approve`, { method: 'POST', auth: 'admin', body: { current_password: password } })
 }
 
 export async function rejectAccountRequest(id: string): Promise<void> {

@@ -1324,7 +1324,7 @@ Açık kayıt ve hesap silme ucu yoktur. Hesapları yalnız site sahibi yönetir
 |---|---|---|---|---|
 | GET | `/admin/accounts` | owner | → `[{id, name, email, status, created_at, last_login_at, quiz_count, media_bytes, open_game_count, duty, plan, overrides, capabilities}]`; `overrides` yalnız geçerli kayıtlardır: `{capability, value, expires_at, reason, created_at}`; `status` ∈ `active`, `password_pending`, `disabled` | — |
 | POST | `/admin/accounts` | owner | `{email, name, current_password}` → `{account_id, url, expires_at}`, 201 | 400 `invalid_email`, `invalid_name`, 409 `email_taken` |
-| POST | `/auth/account-request` | — | `{name, email, place, note?, locale}` → `{}`; hesap isteği (§3.2f). E-postanın hesabı ya da bekleyen isteği olsa da yanıt aynıdır | 400 `validation_failed` (ad ve e-posta dahil), 429 (IP sınırı ya da 200 bekleyen istek) |
+| POST | `/auth/account-request` | — | `{name, email, place, note?, locale}` → `{}`; hesap isteği (§3.2f). E-postanın hesabı ya da bekleyen isteği olsa da yanıt aynıdır | 400 `invalid_email`, `invalid_name`, `validation_failed`, 429 (IP sınırı ya da 200 bekleyen istek) |
 | GET | `/admin/account-requests` | owner | → bekleyenler, eskiden yeniye: `[{id, name, email, place, note, locale, created_at, email_taken}]` | — |
 | POST | `/admin/account-requests/:id/approve` | owner | `{current_password}` → `{account_id, url, expires_at}`, 201; hesabı açar, isteği siler | 409 `email_taken` (istek kalır), 404 |
 | POST | `/admin/account-requests/:id/reject` | owner | gövdesiz → `{}`; isteği siler, şifre istemez | 404 |

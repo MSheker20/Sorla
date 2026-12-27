@@ -119,7 +119,14 @@ func TestAccountRequestValidation(t *testing.T) {
 		}
 		rec := e.ask(body)
 		assert.Equal(t, http.StatusBadRequest, rec.Code, name)
-		assert.JSONEq(t, `{"success":false,"error":"validation_failed"}`, rec.Body.String(), name)
+		code := "validation_failed"
+		switch name {
+		case "e-posta bozuk", "e-posta boş", "e-posta uzun":
+			code = "invalid_email"
+		case "ad boş", "ad uzun":
+			code = "invalid_name"
+		}
+		assert.JSONEq(t, `{"success":false,"error":"`+code+`"}`, rec.Body.String(), name)
 	}
 	var n int64
 	require.NoError(t, testDB.Model(&models.AccountRequest{}).Count(&n).Error)
