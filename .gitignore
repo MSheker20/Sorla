@@ -28,5 +28,5 @@ graphify-out/
 /agy-*.md
 /.agents/
 .claude/launch.json
-# Tanıtım videosu çıktıları (kaynak feat/tanitim-videosu dalında)
+# Tanıtım videosu çıktıları (kaynak video/)
 /video/out/

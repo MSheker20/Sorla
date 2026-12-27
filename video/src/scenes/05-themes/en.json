@@ -1,0 +1,16 @@
+{
+  "voice": "[excited] Six new themes, six different worlds! Each one has its own look, its own motion, its own sound. Add your logo — the room is yours!",
+  "seconds": 10,
+  "eyebrow": "Themes & sound",
+  "title": "Six themes, six *different* worlds.",
+  "sub": "Each with its own look, motion and sound.",
+  "themes": [
+    "Minimal",
+    "Chalkboard",
+    "Cyberpunk",
+    "Retro arcade",
+    "TV studio",
+    "Space"
+  ],
+  "soundLabel": "Its own sounds"
+}
