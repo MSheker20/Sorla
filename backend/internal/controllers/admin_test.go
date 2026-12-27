@@ -567,8 +567,13 @@ func TestRoleMatrix(t *testing.T) {
 }
 
 // publicOK: public uç rol hatası üretmez; bilet uçları yalnız kendi 401 invalid_ticket kodunu verir.
+// Çerezle çalışan iki uç Origin başlığı olmayan isteği rolden bağımsız reddeder.
 func publicOK(t *testing.T, rec *httptest.ResponseRecorder, label string) {
 	t.Helper()
+	if strings.Contains(label, "/auth/refresh") || strings.Contains(label, "/auth/logout") {
+		assert.Equal(t, http.StatusForbidden, rec.Code, label)
+		return
+	}
 	assert.NotEqual(t, http.StatusForbidden, rec.Code, label)
 	if rec.Code == http.StatusUnauthorized {
 		assert.Contains(t, rec.Body.String(), `"invalid_ticket"`, label)

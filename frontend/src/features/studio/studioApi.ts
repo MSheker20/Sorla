@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 
 import { apiDownload, apiRequest, apiUpload, saveBlob } from '@/api/client'
-import { clearSession, setSession } from '@/api/session'
+import { clearSession, isRemembered, setRemembered, setSession } from '@/api/session'
 import type {
   AccountGames,
   AccountPatch,
@@ -30,6 +30,7 @@ import type {
   OverrideInput,
   Question,
   QuizSlide,
+  RememberedDevice,
   SlideInput,
   QuestionInput,
   QuestionValues,
@@ -69,6 +70,7 @@ export const studioKeys = {
   scoringRules: () => ['studio', 'scoring-rules'] as const,
   questions: (quizId: string) => ['studio', 'questions', quizId] as const,
   slides: (quizId: string) => ['studio', 'slides', quizId] as const,
+  devices: () => ['studio', 'devices'] as const,
   media: () => ['studio', 'media'] as const,
   mediaList: (kind: MediaKind | '') => ['studio', 'media', 'list', kind] as const,
   themes: () => ['studio', 'themes'] as const,
@@ -82,15 +84,29 @@ export const studioKeys = {
 
 // ---- Kimlik (PC §8.2) ----
 
-/** E-posta + şifre ile girer; JWT yalnız oturum deposuna yazılır, hiçbir yere loglanmaz. */
-export async function adminLogin(email: string, password: string): Promise<AdminUser> {
-  const res = await apiRequest<AdminLoginResponse>('/auth/login', { method: 'POST', body: { email, password } })
+/** E-posta + şifre ile girer; JWT yalnız oturum deposuna yazılır, hiçbir yere loglanmaz. `remember` cihazı hatırlatır. */
+export async function adminLogin(email: string, password: string, remember: boolean): Promise<AdminUser> {
+  const res = await apiRequest<AdminLoginResponse>('/auth/login', { method: 'POST', body: { email, password, ...(remember ? { remember } : {}) } })
+  setRemembered(remember) // sunucu önceki hatırlamayı her girişte siler
   setSession('admin', res.token)
   return res.user
 }
 
+/** Çıkış: sekme hemen kapanır; hatırlanan cihazsa sunucudaki kaydı ve çerezi de silinir. */
 export function adminLogout(): void {
+  if (isRemembered()) {
+    setRemembered(false)
+    apiRequest('/auth/logout', { method: 'POST', keepalive: true }).catch(() => undefined)
+  }
   clearSession('admin')
+}
+
+export function listDevices(signal?: AbortSignal): Promise<RememberedDevice[]> {
+  return apiRequest<RememberedDevice[]>('/me/sessions', { auth: 'admin', ...(signal ? { signal } : {}) })
+}
+
+export async function revokeDevice(id: string): Promise<void> {
+  await apiRequest<Record<string, never>>('/me/sessions/revoke', { method: 'POST', auth: 'admin', body: { id } })
 }
 
 export function getMe(signal?: AbortSignal): Promise<AdminUser> {

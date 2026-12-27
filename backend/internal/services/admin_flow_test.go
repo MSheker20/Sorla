@@ -67,19 +67,19 @@ func TestAdminLoginFlow(t *testing.T) {
 	require.ErrorIs(t, err, ErrUnauthorized, "başka anahtarla imzalı")
 
 	// Parola değişimi eski belirteçleri düşürür.
-	_, err = a.ChangePassword(ctx, u.ID, "yanlis", "yeni-parola-2026")
+	_, err = a.ChangePassword(ctx, u.ID, uuid.Nil, "yanlis", "yeni-parola-2026")
 	require.ErrorIs(t, err, ErrWrongPassword)
-	_, err = a.ChangePassword(ctx, u.ID, "dogru-parola-2026", "kisa")
+	_, err = a.ChangePassword(ctx, u.ID, uuid.Nil, "dogru-parola-2026", "kisa")
 	require.ErrorIs(t, err, ErrWeakPassword)
-	_, err = a.ChangePassword(ctx, uuid.New(), "dogru-parola-2026", "yeni-parola-2026")
+	_, err = a.ChangePassword(ctx, uuid.New(), uuid.Nil, "dogru-parola-2026", "yeni-parola-2026")
 	require.ErrorIs(t, err, ErrUnauthorized)
-	fresh, err := a.ChangePassword(ctx, u.ID, "dogru-parola-2026", "yeni-parola-2026")
+	fresh, err := a.ChangePassword(ctx, u.ID, uuid.Nil, "dogru-parola-2026", "yeni-parola-2026")
 	require.NoError(t, err)
 	_, err = a.AuthenticateAdmin(ctx, res.Token)
 	require.ErrorIs(t, err, ErrUnauthorized)
 	_, err = a.AuthenticateAdmin(ctx, fresh.Token)
 	require.NoError(t, err)
-	_, err = a.RevokeAll(ctx, uuid.New(), "x")
+	_, err = a.RevokeAll(ctx, uuid.New(), uuid.Nil, "x")
 	require.ErrorIs(t, err, ErrUnauthorized)
 
 	// Süresi dolan belirteç.

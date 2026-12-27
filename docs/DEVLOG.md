@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-27 — Stüdyo oturumunu açık tutma
+
+**Yapılanlar:** girişte "Bu cihazda oturumumu açık tut" kutusu, sessiz yenileme, Hesap sayfasında cihaz listesi. `admin_sessions`, migration `0037`; `/auth/refresh`, `/auth/logout`, `/me/sessions`; şartname §3.2e, §8.2, §9.2, S73.
+**Kararlar (kullanıcı):** kutu boş gelir; son kullanımdan 30 gün, en çok 90 gün.
+**Neden uzun ömürlü JWT değil:** `localStorage`'daki anahtarı sayfaya sızan kod kopyalayabilirdi ve tek cihaz kapatılamazdı.
+**Neden anahtar her yenilemede değişmiyor:** birlikte açılan sekmeler aynı çerezle yeniler; değişseydi geç kalan sekme düşerdi.
+**Geri alma güvenli mi:** evet. Eski sürüm `sid`'i ve tabloyu yok sayar; hatırlanan cihazlar yeniden giriş ister.
+
 ## 2026-12-27 — Tema geçişlerinde tek karelik kaymalar
 
 **Yapılanlar:** yedi stil ve soru başına tema değişen oyun canlı oynatılıp her karede öğe konumları kaydedildi. Cevap açılışında harf kutusu artık daralmıyor (şekil ve harf yerini korur, ✓/✕ üstüne gelir), metin eski yerinden yukarı kayıyor (`d-make-room`), kart kilitteki yerinden kalkıp düşüyor. Stillerin harf kutusu ölçüleri `[data-opt]`'tan `.d-letter`'a alındı: açılışta `data-opt` kalkınca ölçü değişiyordu. Cevap sayacı PIN'in solunda, yeri soru boyunca ayrılmış. Etap sonucu tablosu baştan giriyor. Telefonda süre satırının yeri kilitte ve sonuçta kalıyor.

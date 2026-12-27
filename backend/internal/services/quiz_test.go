@@ -1177,7 +1177,7 @@ func TestRevokeAllRevokesOpenGameHosts(t *testing.T) {
 	other := models.User{Email: "rev-" + randHex(6) + "@x.test", Name: "a", PasswordHash: string(hash), TokenVersion: 1}
 	require.NoError(t, testStore.DB().Create(&other).Error)
 	require.NoError(t, testStore.DB().Model(&models.User{}).Where("id = ?", testOwner).Update("password_hash", string(hash)).Error)
-	_, err = auth.RevokeAll(se.ctx, other.ID, "parola-2026")
+	_, err = auth.RevokeAll(se.ctx, other.ID, uuid.Nil, "parola-2026")
 	require.NoError(t, err)
 	_, err = se.access.AuthenticateHost(se.ctx, *res.HostToken)
 	require.NoError(t, err)
@@ -1188,12 +1188,12 @@ func TestRevokeAllRevokesOpenGameHosts(t *testing.T) {
 	require.NoError(t, err)
 
 	// Yanlış şifre hiçbir şeyi iptal etmez.
-	_, err = auth.RevokeAll(se.ctx, testOwner, "yanlis")
+	_, err = auth.RevokeAll(se.ctx, testOwner, uuid.Nil, "yanlis")
 	require.ErrorIs(t, err, ErrWrongPassword)
 	_, err = se.access.AuthenticateHost(se.ctx, *res.HostToken)
 	require.NoError(t, err)
 
-	tok, err := auth.RevokeAll(se.ctx, testOwner, "parola-2026") // quiz'in sahibi
+	tok, err := auth.RevokeAll(se.ctx, testOwner, uuid.Nil, "parola-2026") // quiz'in sahibi
 	require.NoError(t, err)
 	assert.NotEmpty(t, tok.Token)
 	_, err = se.access.AuthenticateHost(se.ctx, *res.HostToken)
@@ -1261,11 +1261,11 @@ func TestPasswordChangeRevokesAllHosts(t *testing.T) {
 	auth, err := NewAuth(AuthOptions{Store: testStore, Clock: se.clock, Secret: strings.Repeat("s", 32), BcryptCost: 4, Revoker: se.rev})
 	require.NoError(t, err)
 
-	_, err = auth.ChangePassword(se.ctx, owner.ID, "yanlis-parola", "yeni-parola-2026")
+	_, err = auth.ChangePassword(se.ctx, owner.ID, uuid.Nil, "yanlis-parola", "yeni-parola-2026")
 	require.ErrorIs(t, err, ErrWrongPassword)
 	hosts := []uuid.UUID{se.hostPrincipal(*live.HostToken).SessionID, se.hostPrincipal(*done.HostToken).SessionID}
 
-	_, err = auth.ChangePassword(se.ctx, owner.ID, "eski-parola-2026", "yeni-parola-2026")
+	_, err = auth.ChangePassword(se.ctx, owner.ID, uuid.Nil, "eski-parola-2026", "yeni-parola-2026")
 	require.NoError(t, err)
 	for _, tok := range []string{*live.HostToken, *done.HostToken} {
 		_, err = se.access.AuthenticateHost(se.ctx, tok)
@@ -1294,7 +1294,7 @@ func TestRevokeAllVsPairHost(t *testing.T) {
 		var pairErr, claimErr, revErr error
 		wg.Go(func() { _, claimErr = se.access.ClaimDisplay(se.ctx, dt.Ticket) })
 		wg.Go(func() { _, pairErr = se.access.PairHost(se.ctx, tk.Ticket, "", Client{}) })
-		wg.Go(func() { _, revErr = auth.RevokeAll(se.ctx, owner.ID, "parola-2026") })
+		wg.Go(func() { _, revErr = auth.RevokeAll(se.ctx, owner.ID, uuid.Nil, "parola-2026") })
 		wg.Wait()
 		require.NoError(t, revErr)
 		require.True(t, allowedCode(pairErr, ErrInvalidTicket.Code), "%v", pairErr)

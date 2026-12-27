@@ -17,6 +17,19 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.18',
+    codename: 'Cetvel',
+    date: '2026-12-27',
+    items: {
+      tr: [
+        'Girişte “Bu cihazda oturumumu açık tut” kutusunu işaretlerseniz 30 gün boyunca yeniden şifre yazmazsınız. Oturumu açık cihazları “Hesap ayarları”nda görür, tek tek kapatabilirsiniz.',
+      ],
+      en: [
+        'Tick “Keep me signed in on this device” when you sign in and you won’t have to type your password again for 30 days. “Account settings” lists those devices, and you can sign out of each one.',
+      ],
+    },
+  },
+  {
     version: '2026.12.17',
     codename: 'Cetvel',
     date: '2026-12-26',

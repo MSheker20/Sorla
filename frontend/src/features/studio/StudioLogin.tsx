@@ -18,6 +18,7 @@ export function StudioLogin({ expired }: { expired: boolean }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [remember, setRemember] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Kilit için kalan saniye yalnız görsel; karar sunucudadır (423 + Retry-After).
@@ -44,7 +45,7 @@ export function StudioLogin({ expired }: { expired: boolean }): JSX.Element {
     setPending(true)
     setError(null)
     try {
-      await adminLogin(email.trim(), password)
+      await adminLogin(email.trim(), password, remember)
     } catch (err) {
       const code = isApiError(err) ? err.code : 'unknown'
       if (code === 'account_locked') {
@@ -116,6 +117,22 @@ export function StudioLogin({ expired }: { expired: boolean }): JSX.Element {
               setPassword(e.target.value)
             }}
           />
+          <div>
+            <label className="flex min-h-11 items-center gap-2 font-semibold">
+              <input
+                type="checkbox"
+                checked={remember}
+                aria-describedby="studio-remember-help"
+                onChange={(e) => {
+                  setRemember(e.target.checked)
+                }}
+              />
+              {t('login.remember')}
+            </label>
+            <p id="studio-remember-help" className={helpCls}>
+              {t('login.remember_help')}
+            </p>
+          </div>
           <div id="studio-login-msg" aria-live="assertive">
             {message !== null && (
               <p role="alert" className={errorCls}>

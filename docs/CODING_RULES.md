@@ -184,7 +184,7 @@ Doğru cevap, host "cevabı aç" demeden `play` ve `display` istemcilerine gitme
 
 ### 5.2 Kimlik doğrulama ve yetki
 - Parolalar bcrypt/argon2 gibi uyarlanabilir bir algoritmayla saklanır; düz metin veya hızlı özet yasaktır.
-- JWT'nin imza algoritması sabitlenir (algoritma karıştırma kabul edilmez), sona erme süresi zorunludur (sabit 12 saat); claim'ler `sub`, `tv`, `iat`, `exp`'tir, rol claim'i yoktur: rol ve kullanıcı her istekte sunucuda yeniden doğrulanır (`tv` uyuşmazlığı 401). Detay: `docs/PROJECT_CONTEXT.md` "Kimlik (admin)" ve "Şifreler ve JWT" bölümleri.
+- JWT'nin imza algoritması sabitlenir (algoritma karıştırma kabul edilmez), sona erme süresi zorunludur (sabit 12 saat); claim'ler `sub`, `tv`, `iat`, `exp` ve hatırlanan cihazda `sid`'dir (yenileme: PC §9.2), rol claim'i yoktur: rol ve kullanıcı her istekte sunucuda yeniden doğrulanır (`tv` uyuşmazlığı 401). Detay: `docs/PROJECT_CONTEXT.md` "Kimlik (admin)" ve "Şifreler ve JWT" bölümleri.
 - Host PIN'i (6–8 hane) bcrypt ile saklanır (pepper yok), karşılaştırması bcrypt ile yapılır; yarışma başına 5 ardışık hatada 15 dk kilit (423) ve IP oran sınırı uygulanır; PIN loglanmaz.
 - Grup kodları tahmin edilemez uzunlukta ve rastgele (`crypto/rand`) üretilir; kod girişi oran sınırlıdır.
 - Oyuncu, yalnızca kendi grubu için cevap gönderebilir; grup kimliği gövdeden değil kimlik bilgisinden türetilir.

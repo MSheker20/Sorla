@@ -1,4 +1,4 @@
-import { clearSession, getToken, setSession, type AnyRole } from './session'
+import { clearSession, getToken, isRemembered, setRemembered, setSession, type AnyRole } from './session'
 import type {
   ApiEnvelope,
   DisplayClaimResponse,
@@ -123,18 +123,82 @@ export async function decodeEnvelope<T>(res: Response): Promise<T> {
   throw new ApiError(fallbackCode(res.status), res.status, retryAfter)
 }
 
-export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' }
-  let tokenSent = false
-  if (opts.auth) {
-    const token = getToken(opts.auth)
-    if (token !== null) {
-      headers.Authorization = `Bearer ${token}`
-      tokenSent = true
+/** Belirtecin hesabı (`sub`); okunamazsa null. Yalnız karşılaştırılır, yetki kararı sunucudadır. */
+function subjectOf(token: string): string | null {
+  try {
+    const claims: unknown = JSON.parse(atob((token.split('.')[1] ?? '').replace(/-/g, '+').replace(/_/g, '/')))
+    return typeof claims === 'object' && claims !== null && 'sub' in claims && typeof claims.sub === 'string' ? claims.sub : null
+  } catch {
+    return null
+  }
+}
+
+let resuming: Promise<boolean> | null = null
+
+async function requestAdminToken(): Promise<boolean> {
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}/auth/refresh`, { method: 'POST', headers: { Accept: 'application/json' }, cache: 'no-store' })
+  } catch {
+    throw new ApiError('network_error', 0)
+  }
+  let token: string
+  try {
+    token = (await decodeEnvelope<{ token: string }>(res)).token
+  } catch (err) {
+    if (!(err instanceof ApiError && err.status === 401)) throw err
+    setRemembered(false)
+    return false
+  }
+  if (!isRemembered()) return false // bu arada çıkış yapıldı
+  // Tarayıcı artık başka hesabı hatırlıyorsa bu sekme sessizce o hesaba geçmez.
+  const old = getToken('admin')
+  if (old !== null && subjectOf(old) !== subjectOf(token)) return false
+  setSession('admin', token)
+  return true
+}
+
+/**
+ * Hatırlanan cihazda yeni stüdyo belirteci alır. `false`: sunucu reddetti, giriş gerekir. Ağ ve sunucu hatası
+ * fırlatılır; oturum silinmez. Aynı sekmedeki eşzamanlı çağrılar tek isteği bekler.
+ */
+export function resumeAdmin(): Promise<boolean> {
+  resuming ??= requestAdminToken().finally(() => {
+    resuming = null
+  })
+  return resuming
+}
+
+/**
+ * Yetkili istek. Hatırlanan cihazda belirteç yoksa ya da süresi dolmuşsa önce yenilenir ve istek bir kez tekrarlanır
+ * (401 alan istek sunucuda işlenmemiştir). `tokenSent`: 401 oturumu kapatmalı mı.
+ */
+async function send(url: string, init: RequestInit, headers: Record<string, string>, auth: AnyRole | undefined): Promise<{ res: Response; tokenSent: boolean }> {
+  const attempt = async (): Promise<{ res: Response; token: string | null }> => {
+    const token = auth === undefined ? null : getToken(auth)
+    const sent = token === null ? headers : { ...headers, Authorization: `Bearer ${token}` }
+    try {
+      return { res: await fetch(url, { ...init, headers: sent, cache: 'no-store' }), token }
+    } catch (err) {
+      if (init.signal?.aborted === true) throw err
+      throw new ApiError('network_error', 0)
     }
   }
+  const resumable = auth === 'admin' && isRemembered()
+  if (resumable && getToken('admin') === null) await resumeAdmin()
+  let { res, token } = await attempt()
+  if (res.status === 401 && resumable && token !== null) {
+    // Başka istek belirteci bu arada yenilemiş olabilir.
+    const current = getToken('admin')
+    if ((current !== null && current !== token) || (await resumeAdmin())) ({ res, token } = await attempt())
+  }
+  return { res, tokenSent: token !== null }
+}
+
+export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
   if (opts.token !== undefined) headers.Authorization = `Bearer ${opts.token}`
-  const init: RequestInit = { method: opts.method ?? 'GET', headers, cache: 'no-store' }
+  const init: RequestInit = { method: opts.method ?? 'GET' }
   if (opts.keepalive === true) init.keepalive = true
   if (opts.body !== undefined) {
     headers['Content-Type'] = 'application/json'
@@ -142,13 +206,7 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
   }
   if (opts.signal) init.signal = opts.signal
 
-  let res: Response
-  try {
-    res = await fetch(buildUrl(path, opts.query), init)
-  } catch (err) {
-    if (opts.signal?.aborted === true) throw err
-    throw new ApiError('network_error', 0)
-  }
+  const { res, tokenSent } = await send(buildUrl(path, opts.query), init, headers, opts.auth)
   try {
     return await decodeEnvelope<T>(res)
   } catch (err) {
@@ -156,15 +214,6 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
     if (err instanceof ApiError && err.status === 401 && tokenSent && opts.auth) clearSession(opts.auth)
     throw err
   }
-}
-
-/** Yükleme (multipart) ve indirme için ortak: yönetici belirteci başlığı. */
-function bearer(auth: AnyRole | undefined, headers: Record<string, string>): boolean {
-  if (!auth) return false
-  const token = getToken(auth)
-  if (token === null) return false
-  headers.Authorization = `Bearer ${token}`
-  return true
 }
 
 export interface UploadOptions {
@@ -178,17 +227,9 @@ export interface UploadOptions {
  * zarfı apiRequest ile aynı çözülür; 422 gibi hata gövdelerindeki ek alanlar `ApiError.details`'e düşer.
  */
 export async function apiUpload<T>(path: string, form: FormData, opts: UploadOptions): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' }
-  const tokenSent = bearer(opts.auth, headers)
-  const init: RequestInit = { method: 'POST', headers, body: form, cache: 'no-store' }
+  const init: RequestInit = { method: 'POST', body: form }
   if (opts.signal) init.signal = opts.signal
-  let res: Response
-  try {
-    res = await fetch(buildUrl(path, opts.query), init)
-  } catch (err) {
-    if (opts.signal?.aborted === true) throw err
-    throw new ApiError('network_error', 0)
-  }
+  const { res, tokenSent } = await send(buildUrl(path, opts.query), init, { Accept: 'application/json' }, opts.auth)
   try {
     return await decodeEnvelope<T>(res)
   } catch (err) {
@@ -215,17 +256,9 @@ export function filenameFromDisposition(header: string | null): string | null {
 
 /** Kimlikli GET ile dosya indirir (başlık gerektiği için `<a href>` yetmez). Hata yanıtı zarftan çözülür. */
 export async function apiDownload(path: string, opts: { auth: AnyRole; signal?: AbortSignal }): Promise<DownloadResult> {
-  const headers: Record<string, string> = { Accept: '*/*' }
-  const tokenSent = bearer(opts.auth, headers)
-  const init: RequestInit = { method: 'GET', headers, cache: 'no-store' }
+  const init: RequestInit = { method: 'GET' }
   if (opts.signal) init.signal = opts.signal
-  let res: Response
-  try {
-    res = await fetch(buildUrl(path, undefined), init)
-  } catch (err) {
-    if (opts.signal?.aborted === true) throw err
-    throw new ApiError('network_error', 0)
-  }
+  const { res, tokenSent } = await send(buildUrl(path, undefined), init, { Accept: '*/*' }, opts.auth)
   if (!res.ok) {
     try {
       await decodeEnvelope<unknown>(res)
