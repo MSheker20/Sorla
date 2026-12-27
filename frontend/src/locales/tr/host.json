@@ -354,11 +354,6 @@
     "teams_count": "Gruplar {{answered}}/{{total}}"
   },
   "cards": {
-    "title": "Grup kartları",
-    "print": "Yazdır",
-    "hint": "Her kart bir gruba aittir ve gizli koddur: yalnız ilgili gruba verin. Yazdırırken A6 kâğıdı seçin (sayfa başına 2 kart).",
-    "loading": "Kartlar yükleniyor",
-    "empty": "Henüz grup yok.",
     "team_no": "Grup {{n}}",
     "code_label": "Grup kodu",
     "qr_label": "{{name}} için katılım QR kodu",
