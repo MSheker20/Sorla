@@ -1,0 +1,19 @@
+{
+  "voice": "[excited] Çoktan seçmeli, doğru-yanlış, tahmin… Görsel, video, ses — hepsi var. Telefonda sadece renkli harfler!",
+  "seconds": 6,
+  "eyebrow": "Sorular",
+  "title": "Soru ekranda, *cevap* elde.",
+  "question": "Hangi gezegenin halkaları en belirgindir?",
+  "options": [
+    "Mars",
+    "Satürn",
+    "Venüs",
+    "Merkür"
+  ],
+  "types": [
+    "Çoktan seçmeli",
+    "Doğru / yanlış",
+    "Tahmin"
+  ],
+  "media": "Görsel · Video · Ses"
+}

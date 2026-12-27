@@ -1,0 +1,116 @@
+{
+  "tr": {
+    "01-intro": {
+      "file": "voice/tr/01-intro.mp3",
+      "seconds": 4.06,
+      "hash": "34a0b7c6f7b47bdd"
+    },
+    "02-screens": {
+      "file": "voice/tr/02-screens.mp3",
+      "seconds": 7.13,
+      "hash": "617691904c676d30"
+    },
+    "03-join": {
+      "file": "voice/tr/03-join.mp3",
+      "seconds": 5.43,
+      "hash": "a31d3185dfffdd29"
+    },
+    "05-themes": {
+      "file": "voice/tr/05-themes.mp3",
+      "seconds": 9.2,
+      "hash": "ee7bbeeb02c37e7f"
+    },
+    "06-competition": {
+      "file": "voice/tr/06-competition.mp3",
+      "seconds": 6.33,
+      "hash": "e201cfe40a4b3a32"
+    },
+    "07-host": {
+      "file": "voice/tr/07-host.mp3",
+      "seconds": 5.22,
+      "hash": "058cb0646baffc7e"
+    },
+    "08-this-or-that": {
+      "file": "voice/tr/08-this-or-that.mp3",
+      "seconds": 5.49,
+      "hash": "695a424cb1065104"
+    },
+    "09-summary": {
+      "file": "voice/tr/09-summary.mp3",
+      "seconds": 7.93,
+      "hash": "b3b8cc0e0be03eb2"
+    },
+    "10-data": {
+      "file": "voice/tr/10-data.mp3",
+      "seconds": 3.65,
+      "hash": "b56ff98b3e6fe599"
+    },
+    "11-outro": {
+      "file": "voice/tr/11-outro.mp3",
+      "seconds": 4.41,
+      "hash": "9ffb9fdc7f5e16c7"
+    },
+    "04-questions": {
+      "file": "voice/tr/04-questions.mp3",
+      "seconds": 7.93,
+      "hash": "5f615ddd6708c0ad"
+    }
+  },
+  "en": {
+    "01-intro": {
+      "file": "voice/en/01-intro.mp3",
+      "seconds": 3.67,
+      "hash": "3fe1e68c1918a6e6"
+    },
+    "02-screens": {
+      "file": "voice/en/02-screens.mp3",
+      "seconds": 7.6,
+      "hash": "52f77454a715cbd6"
+    },
+    "03-join": {
+      "file": "voice/en/03-join.mp3",
+      "seconds": 5.28,
+      "hash": "710895b9436b3500"
+    },
+    "04-questions": {
+      "file": "voice/en/04-questions.mp3",
+      "seconds": 8.49,
+      "hash": "169c1d0e4e23d5cb"
+    },
+    "06-competition": {
+      "file": "voice/en/06-competition.mp3",
+      "seconds": 6.73,
+      "hash": "eacde7591de6c382"
+    },
+    "07-host": {
+      "file": "voice/en/07-host.mp3",
+      "seconds": 5.99,
+      "hash": "f9f546a1d836b837"
+    },
+    "08-this-or-that": {
+      "file": "voice/en/08-this-or-that.mp3",
+      "seconds": 5.34,
+      "hash": "5e9a1ea270f338bc"
+    },
+    "09-summary": {
+      "file": "voice/en/09-summary.mp3",
+      "seconds": 8.61,
+      "hash": "6ca4abec42330b00"
+    },
+    "10-data": {
+      "file": "voice/en/10-data.mp3",
+      "seconds": 3.76,
+      "hash": "1462a4c21082d09f"
+    },
+    "11-outro": {
+      "file": "voice/en/11-outro.mp3",
+      "seconds": 5,
+      "hash": "a4d5fef23da4df85"
+    },
+    "05-themes": {
+      "file": "voice/en/05-themes.mp3",
+      "seconds": 9.2,
+      "hash": "b320e5bb8ed516cd"
+    }
+  }
+}
