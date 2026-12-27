@@ -101,7 +101,7 @@ Hesaplanan kontrastlar (WCAG):
 | warn / paper | 4.87 : 1 | 9.82 : 1 |
 | focus / paper | 5.27 : 1 | 9.36 : 1 |
 
-Doğru ve yanlış renkleri aynı parlaklık bandında olduğundan ayrımı **renk taşımaz**: doğru = dolu zemin + onay işareti (✓) + kalın kontur + öne kalkma (ekran okuyucu için gizli "Doğru" metni); yanlış = çapraz çizgi deseni + (✕) + ince kesikli kontur + soluk metin. (Bölüm 5.1.5)
+Doğru ve yanlış renkleri aynı parlaklık bandında olduğundan ayrımı **renk taşımaz**: doğru = dolu zemin + onay işareti (✓) + kalın kontur + öne kalkma (ekran okuyucu için gizli "Doğru" metni); yanlış = çapraz çizgi deseni + (✕) + ince kesikli kontur + ikincil metin rengi (kart solmaz). (Bölüm 5.1.5)
 
 #### 3.1.2 Marka (yönetici DEĞİŞTİREBİLİR: tema anahtarları `primary`, `on_primary`, `accent`)
 
@@ -684,14 +684,14 @@ Soru girişi (P-M2 prototipi, `docs/prototypes/motion-question-flow.html`): yeni
 ```
 │  ┌─────────────────────────────┐   ┌─────────────────────────────┐        │
 │  │▌A  İstanbul, Vankulu Lügati │ ✓ │ B  Edirne, Kuran-ı Kerim ╱╱╱│ ✕      │
-│  │   kalkık, kalın kontur      │   │ çapraz desen, soluk         │        │
+│  │   kalkık, kalın kontur      │   │ çapraz desen                │        │
 │  └─────────────────────────────┘   └─────────────────────────────┘        │
 │   Her şıkkın altında ilk cevap veren grupların şekli ve adı, kalanlar "+N": │
 │   A: [● Mavi Kartallar] [■ Yeşil Vadi] … +5    B: [◆ Zirve]    C: —        │
 ```
 
 - Doğru şık: dolgu `--c-ok` (açık: `#007742`), kontur `--bw-3` `--c-ink`, sol harf pulu yerine ✓ simgeli pul. Yazılı "DOĞRU" damgası yoktur (P-M1 prototipi, 2026-12-10): açılış hareketi "zincir tepkimesi"dir (bölüm 6). Yanlış şıklar eğilip düşer, doğru şık öne kalkar, çevresinden halka dalgası yayılır, tahta hafifçe sarsılır. Yazı: `--c-paper` / `--c-ok` ≥ 4.5 : 1 (açık 4.94, koyu 9.79).
-- Yanlış şıklar: 45° çapraz çizgi deseni (`repeating-linear-gradient`, 0.125 rem çizgi, 0.5 rem aralık, `--c-line`), ✕ simgesi, yazı `--c-ink-muted`. Desen ve simge tek başına yeter; renk yardımcıdır.
+- Yanlış şıklar: 45° çapraz çizgi deseni (`repeating-linear-gradient`, 0.125 rem çizgi, 0.5 rem aralık, `--c-line`), ✕ simgesi, yazı `--c-ink-muted`. Kart saydamlaştırılmaz: yazı projeksiyonda okunur kalır (≥ 4.5 : 1). Desen ve simge tek başına yeter; renk yardımcıdır.
 - Seçen gruplar: şıkkın altında, **ilk cevap verenden başlayarak** (`answer_order`) en çok 5 grubun şekli (2.25 rem) ve adı (`--d-meta`, yazı genişliği %80); en çok 2 satır, sığmayanlar "+N" (son adla birlikte sarar). Tek satır yetiyorsa ikinci satır açılmaz; iki ad kalınca uzun ad "…" ile kırpılır. Yanlış şıklarda da aynıdır. Cevabı host giriyorsa sıra, giriş sırasıdır. Değer tahmininde doğruya en yakın 6 grup şekil + ad + tahminle, kalanlar "+N".
 - Bu durum görsel olarak yalnız durum `revealed` olarak çekilince render edilir (anti-spoiler); öncesinde DOM'da doğru/yanlış sınıfı ya da `data-correct` yoktur.
 - Doğru cevap açıklaması (varsa) şık ızgarasının altında tek satır, `--d-meta`, en çok 2 satır.
@@ -772,8 +772,8 @@ Sıralama hesaplanmış, etap henüz kesinleşmemiştir.
 ```
 
 - Sıra 3 → 2 → 1 olarak her birinin pulu **damgalanır** (800 ms ara, toplam `--dur-final` 2400 ms içinde); 1.'nin damgası "1" yazılı büyük daire iptal damgasıdır, 360 px. Ses: `final`.
-- Basamak yükseklikleri puan ölçeğine göre değil sıraya göre (podyum alanının %40 / %29 / %22'si; 1080p'de pul + ad + puan başlığa taşmasın), böylece uzaktan sıra okunur. Basamak üstünde pul 9 rem, ad `--d-score`.
-- Kalan sıralar şeridi 10. sıraya dek ad yazar; gerisi "+N grup daha" ile sayılır.
+- Basamak yükseklikleri puan ölçeğine göre değil sıraya göre (podyum alanının %40 / %29 / %22'si; 1080p'de pul + ad + puan başlığa taşmasın), böylece uzaktan sıra okunur. Basamak üstünde pul 9 rem, ad `--d-score`; 16 karakterden uzun ad 3 rem ve en çok iki satırdır, "…" ile kesilmez. Uzun ad ve 3'ten kalabalık alt şerit birlikteyse pul 6 rem, basamaklar %34 / %26 / %20 olur.
+- Kalan sıralar şeridi 10. sıraya dek adı dar yazıyla (genişlik %80) tam yazar; gerisi "+N grup daha" ile sayılır.
 - Konfeti, havai fişek, ışık efekti yok. Final ekranı hareketi yalnızca damga serisi ve iptal çizgilerinin yavaş (24 s döngü, 4 px) yatay kayması; azaltılmış harekette durağan.
 - Beraberlik: aynı basamağa iki pul yan yana; ikisi de damga alır. Bir basamakta 3'ten fazla grup eşitse ilk 3 pul + "+N grup"; başlıktaki birinciler satırı en çok 5 ad yazar, gerisi "+N grup".
 - **Büyük final adımları** (`final_view`, PC §6.7; yalnız ileri, host açar). Yenilenen sayfa aynı adımı girişsiz çizer:
@@ -922,7 +922,7 @@ Adresler: `/play` (PIN ya da kod girişi), `/play#p=<PIN>` (display lobisindeki 
   - **Mod `host` (oyuncu girişi açık ama etkin mod host):** düğmeler devre dışı, çip "Cevabı host giriyor".
   - **`players_disabled`:** yanıtta şık listesi yoktur (`{"players_disabled": true}`). Kimlik şeridi + ortada tek kart "Cevap girişi kapalı. Cevapları host alıyor." + sıran ve puanın kartı.
   - **`locked`:** düğmeler kilit simgeli; alt bant "Süre doldu. Sonuç ekranda"; kendi cevabın işaretli kalır.
-  - **`revealed`:** tam ekran sonuç kartı: doğruysa ✓ + "DOĞRU" damgası + "+10 puan"; yanlışsa ✕ + desen + "Doğru cevap: C" (yalnız harf ve kimlik; metin yok); cevapsızsa "Cevap vermedin". Renk + simge + metin.
+  - **`revealed`:** tam ekran sonuç kartı, üç durum uzaktan ayrılır: doğruysa dolu `--c-ok` zemin, ✓, "DOĞRU" ve "+10 puan" (kart bir kez damgalanır); yanlışsa `--c-bad` kontur, ✕, çapraz desen ve "Doğru cevap: C" (yalnız harf ve kimlik; metin yok); cevapsızsa desensiz kart ve "Bu soruda cevap vermedin" başlığı. Renk + simge + metin.
   - **`stage_results`:** "Etap bitti. Sonuç bekleniyor" + sıran (kesinleşmedi notu). **`finished`:** sıran ve puan; oyun bittiyse sıralamanın altında "Grubunuzun özeti" (doğru sayısı, ortalama süre, en uzun seri; en zor soruyu bildiyse övgü kutusu, soru metni olmadan) ve "Kartı paylaş" (paylaşma menüsü yoksa "Kartı indir"); altında 24 saat notu. **`aborted`:** "Oturum sonlandırıldı" (puan gösterilmez).
   - **Puanlar kapalı (`scores_closed`):** kimlik şeridinde puan, sonuçta "+puan" yoktur; doğru/yanlış aynen görünür, sıra kartının yerinde "Puanlar kapandı" ve "Sıralama oyunun sonunda ekranda açılacak." yazar.
   - **Büyük final:** birinci açılana dek "Ekrana bakın". Sonra birinci(ler) grubun renginde "Kazandınız!" kartını, ötekiler kendi sonucunu görür.
@@ -930,7 +930,7 @@ Adresler: `/play` (PIN ya da kod girişi), `/play#p=<PIN>` (display lobisindeki 
   - **Bağlantı koptu (cihazın kendi akışı):** başlığın altında sabit bant (`--c-warn` zemin, `--c-on-status` yazı ≥ 4.5), düğmeler devre dışı; bağlantı gelince bant kapanır ve durum sunucudan yeniden çekilir.
   - **Cihaz iptal edildi (`revoked`: grup çıkarıldı, kod yenilendi ya da cihaz kaldırıldı):** "Bu cihazın oturumu sonlandırıldı." + giriş ekranı.
   - **"O mu bu mu" (`versus`):** ekranı dolduran iki düğme (A, B); giriş adı ve görsel gitmez. Basınca "Oyun A, kilitlendi". Tablo görünümünde düğmeler soluk, çip "Sıradaki eşleşme bekleniyor". Sonuç: "Seçtiğin taraf kazandı" / "Diğer taraf kazandı", oy verilmediyse "Kazanan: A"; altında kazanan tarafın karosu, puan satırı yok. Beraberlikte "Berabere, karar bekleniyor". Yeniden oylamada düğmeler yeniden açılır.
-- Yatay (landscape) telefonlarda: düğmeler tek satırda yan yana (2–4) ya da 3×2; kimlik şeridi tek satıra sıkışır.
+- Yatay (landscape) telefonlarda: (yükseklik ≤ 30 rem, `short:` varyantı) düğmeler tek satırda yan yana (2–4) ya da 3×2, bütün şıklar kaydırmadan görünür; kimlik şeridi tek satıra sıkışır, etap adı gizlenir, süre ve soru sırası aynı satırdadır.
 - Tablet (≥ 768): düğme ızgarası 600 px ortada kolon.
 - **Klavye:** `A`–`F` ilgili düğmeye basar (yalnız `answering`'de); harici klavyeli tablet ve erişilebilirlik için (bölüm 5.5).
 
@@ -1002,7 +1002,7 @@ Sol menü + kart kütüphanesi + soru editörü. Yoğun ama sakin, `--t-sm`/`--t
 "Oyna": hazırlık sorunları ve grup seçimi (işaretli, varsayılan tümü) aynı diyalogda; etap planı diyalogda değil, düzenleyicidedir.
 
 **Hazır gruplar (yarışma düzenleyicisinde):** başlıkta "Excel'den içe aktar" (soru içe aktarmayla aynı panel); kimlik seçici (20 kimlik: renk anahtarı + şekil + dolgu, serbest renk yok), ad (TR/EN), logo (sürükle-bırak), giriş kodu ve **kod yenileme** (`rotate-code`; "Açık oyundaki cihazlar çıkarılır" uyarısı), sürükle-bırak sıralama, "Kartları yazdır".
-- **Grup kartı (yazdırma):** A6 yatay, düz beyaz zemin, tek yüz: solda büyük pul (şekil + renk + sıra numarası, 3 cm), grup adı (Archivo 800), altında kod `ABCD-EFGH` (IBM Plex Mono 600, en az 24 pt), sağda `/play#c=<kod>` QR'ı (en az 3 cm, sessiz alan 2 modül) ve alt satırda "sorla.msheker.dev/play". Kartta yalnızca bu grubun kodu bulunur; yazıcıda renk kaybolsa da şekil + numara okunur. Kart yarışmaya aittir ve yarışmanın her oyununda yeniden kullanılır.
+- **Grup kartı (yazdırma):** A6 yatay, düz beyaz zemin, tek yüz: solda büyük pul (şekil + renk + sıra numarası, 3 cm), grup adı (Archivo 800, en çok iki satır), altında kod `ABCD-EFGH` (IBM Plex Mono 600, en az 24 pt), sağda `/play#c=<kod>` QR'ı (en az 3 cm, sessiz alan 2 modül) ve alt satırda "sorla.msheker.dev/play". Kartta yalnızca bu grubun kodu bulunur; yazıcıda renk kaybolsa da şekil + numara okunur. Kart yarışmaya aittir ve yarışmanın her oyununda yeniden kullanılır.
 
 **Medya (sol menü):** üstte yükleme alanı (seç ya da bırak), altında tür süzgeci ve kart ızgarası (telefonda iki sütun): resim, ses için oynatıcı, yazı tipi için "Aa"; ad, tür, boyut ve kullanım sayısı. Etiketi düzenle, dosyayı aç ve sil `⋯` menüsündedir.
 
@@ -1072,7 +1072,7 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 |---|---|---|
 | Pul/şık damgalanır | `scale 1.25 → 0.96 → 1`, opaklık 0 → 1 (ilk %30'da), 0.5° bir gölge ofseti basılır (`translate 2px → 0`) | 280 ms, `--ease-thud` |
 | Durum damgası (SÜRE DOLDU/KİLİTLENDİ) | aynı + `rotate(-4°)` sabit | 280 ms |
-| Cevap açılışı: yanlış şıklar | `translateY(1.25rem) rotate(±1.5°)` (geniş display kartında büyük açı sert durur), opaklık → 0.5; şık sırasıyla 60 ms kademe; düşmüş halde kalır | 420 ms, `--ease-thud` |
+| Cevap açılışı: yanlış şıklar | `translateY(1.25rem) rotate(±1.5°)` (geniş display kartında büyük açı sert durur), solmaz; şık sırasıyla 60 ms kademe; düşmüş halde kalır | 420 ms, `--ease-thud` |
 | Cevap açılışı: doğru şık | 260 ms sonra yukarı kalkar, hafif aşar: `translateY(0 → -1rem → -0.5rem)`; kalkık halde kalır. Büyütme yok (şık kabı kırpar, kenar sütunda kart kesilir) | 520 ms, `--ease-spring` |
 | Cevap açılışı: çarpma | doğru şıktan `--c-ok` halka dalgası (`scale 0.35 → 2.6`, opaklık → 0) + tahta sarsıntısı (en çok 0.1875 rem, 4 adım) | 560 / 240 ms, ~520 ms gecikmeli |
 | Soru geçişi töreni | şerit (60vw, `translateX`) 0–650 ms süpürür; kart yerinde durur, görünen kenarı şeridin ortasına kilitli silinerek açılır (maske kabı şeritle kayar, içi ters kayar; yalnız transform, içerik kaymaz). Numara damgası 650 ms (+ `--c-accent` halka 920 ms). İkinci şerit 2000–2650 ms aynı yolla kartı siler, soru açılır. Kart ekranı örtene dek sahne önceki ekranı çizer | 2700 ms, `--ease-in-out` |

@@ -362,6 +362,27 @@ describe('durum ekranları', () => {
     expect(screen.getByText('No points on this question')).toBeInTheDocument()
   })
 
+  it('revealed: doğru, yanlış ve cevapsız sonuç kartı birbirinden ayrılır', () => {
+    const card = (correct: boolean | null): HTMLElement => {
+      const s = makeState({
+        status: 'revealed',
+        my_delta: correct === true ? 10 : 0,
+        ...(correct === null ? {} : { my_answer: { option_id: correct ? 'o1' : 'o2', accepted_at: 'x', correct } }),
+      })
+      if (s.question) s.question.correct_option_id = 'o1'
+      renderScreen(s)
+      const el = screen.getByRole('region', { name: 'Result' })
+      cleanup()
+      return el
+    }
+    expect(card(true)).toHaveAttribute('data-result', 'correct')
+    expect(card(false)).toHaveAttribute('data-result', 'wrong')
+    const none = card(null)
+    expect(none).toHaveAttribute('data-result', 'none')
+    expect(none).toHaveTextContent('You did not answer this question')
+    expect(none).toHaveTextContent('Correct answer: A')
+  })
+
   it('revealed: kazanılan puan işaretli gösterilir', () => {
     const s = makeState({
       status: 'revealed',

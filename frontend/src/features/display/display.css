@@ -252,12 +252,11 @@
  */
 @keyframes d-fall {
   from {
-    opacity: 1;
     transform: translateY(0.375rem); /* kilitteki yeri (d-settle) */
   }
 }
+/* Kart solmaz: yanlış şıklar cevap açıkken tartışılır, yazı okunur kalmalı. Geri çekilme desen ve konturdadır. */
 .d-fall {
-  opacity: 0.5;
   transform: translateY(1.25rem) rotate(var(--tilt, -1.5deg));
   animation: d-fall var(--dur-slow) var(--ease-thud) both;
 }
@@ -420,11 +419,11 @@
   animation-delay: 0ms !important; /* kademe satır içinde yazılır */
 }
 
-/* Yanlış şık: 45° çapraz çizgi deseni; desen + simge tek başına yeter */
+/* Yanlış şık: 45° çapraz çizgi deseni; desen + simge tek başına yeter. Çizgi yarı saydam: yazının altında kalır. */
 .d-hatch {
   background-image: repeating-linear-gradient(
     45deg,
-    var(--c-line) 0 0.125rem,
+    color-mix(in oklab, var(--c-line) 50%, transparent) 0 0.125rem,
     transparent 0.125rem 0.625rem
   );
 }
