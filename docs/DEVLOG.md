@@ -8,8 +8,8 @@
 
 ## 2026-12-27 — Oyun anında okunurluk
 
-**Yapılanlar:** UX incelemesinin ilk dört bulgusu. Yatay telefonda bütün şıklar ekrana sığar; uzun grup adı podyumda ve basılı kartta kesilmez; telefonda doğru, yanlış ve cevapsız sonuç birbirinden ayrılır; cevap açılınca yanlış şıklar solmaz. Ayrıntı DESIGN §5.1.5, §5.1.8, §5.3; test `e2e/readable-play.spec.ts`.
-**Neden solma kalktı:** %50 saydamlık yanlış şıkkın yazısını yaklaşık 2,2:1 kontrasta düşürüyordu; desen, ✕ ve eğim ayrımı zaten taşır.
+**Yapılanlar:** UX incelemesinin ilk üç bulgusu. Yatay telefonda bütün şıklar ekrana sığar; uzun grup adı podyumda ve basılı kartta kesilmez; telefonda doğru, yanlış ve cevapsız sonuç birbirinden ayrılır. Ayrıntı DESIGN §5.1.8, §5.3; test `e2e/readable-play.spec.ts`.
+**Karar (kullanıcı):** cevap açılınca yanlış şıkların solması bilinçlidir. İnceleme bunu okunurluk sorunu saymıştı; PR 108'de kalkan solma yayına çıkmadan geri geldi.
 **Açık konu (kullanıcı erteledi):** kısa oyunu bitirmek için gereken 9 dokunuş ve "etap" sözcüğü.
 
 ## 2026-12-27 — Temel imajların GHCR kopyası, AWS yedeği
