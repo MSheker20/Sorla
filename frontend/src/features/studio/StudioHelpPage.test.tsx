@@ -28,7 +28,7 @@ it('yardım menüden, stüdyodan çıkmadan açılır', async () => {
 
   expect(await screen.findByRole('heading', { level: 1, name: 'Yardım' })).toBeInTheDocument()
   expect(router.state.location.pathname).toBe('/studio/help')
-  expect(screen.getByRole('heading', { level: 3, name: 'Quiz hazırlama' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Quiz hazırlama' })).toHaveAttribute('href', '/studio/help#quiz')
   expect(within(menu).getByRole('link', { name: 'Yardım' })).toHaveAttribute('aria-current', 'page')
 })
 

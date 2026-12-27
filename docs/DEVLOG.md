@@ -6,6 +6,11 @@
 
 ---
 
+## 2026-12-27 — Yardım sayfasının yeni düzeni
+
+**Yapılanlar:** 17 konu tek uzun sayfada alt alta duruyordu (masaüstünde yaklaşık 14.800 px). Artık resimli kart listesi ve konu başına ayrı görünüm var; `/help#host` gibi paylaşılmış bağlantılar aynen çalışır.
+**Kararsız test:** "adresteki başlığa kayar" testi, kaydırmayı yapan `useEffect` çalışmadan bakabiliyordu. Konu artık yönlendiricinin adresinden çizilir, ilk açılışta kaydırma yoktur; test yerine her konunun bağlantısı denenir.
+
 ## 2026-12-27 — Stüdyo oturumunu açık tutma
 
 **Yapılanlar:** girişte "Bu cihazda oturumumu açık tut" kutusu, sessiz yenileme, Hesap sayfasında cihaz listesi. `admin_sessions`, migration `0037`; `/auth/refresh`, `/auth/logout`, `/me/sessions`; şartname §3.2e, §8.2, §9.2, S73.
