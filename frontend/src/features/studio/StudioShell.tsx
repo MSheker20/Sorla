@@ -147,7 +147,7 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
           {t('skip_to_main')}
         </a>
         <aside
-          className={`z-(--z-sticky) flex shrink-0 bg-paper max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:h-16 max-md:gap-1 max-md:border-t-(length:--bw-2) max-md:p-1 md:sticky md:top-0 md:h-dvh md:flex-col md:gap-1 md:overflow-y-auto md:border-r-(length:--bw-2) md:p-3 md:transition-[width] md:duration-(--dur-fast) border-edge print:hidden ${small ? 'md:w-18' : 'md:w-57'} ${inEditor ? 'max-md:hidden' : ''}`}
+          className={`z-(--z-sticky) flex shrink-0 bg-paper max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:h-[calc(--spacing(16)+var(--safe-b))] max-md:gap-1 max-md:border-t-(length:--bw-2) max-md:p-1 max-md:pb-[calc(--spacing(1)+var(--safe-b))] md:sticky md:top-0 md:h-dvh md:flex-col md:gap-1 md:overflow-y-auto md:border-r-(length:--bw-2) md:p-3 md:transition-[width] md:duration-(--dur-fast) border-edge print:hidden ${small ? 'md:w-18' : 'md:w-57'} ${inEditor ? 'max-md:hidden' : ''}`}
         >
           <div className={`mb-3 flex h-14 shrink-0 items-center gap-3 max-md:hidden ${small ? 'justify-center' : 'px-1'}`}>
             <Link to="/studio" title={t('home.title')} className="shrink-0 rounded-pill">
@@ -207,7 +207,7 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
           <NotificationBell className={`${item} max-md:hidden`} labelClassName={label} />
           <AccountMenu name={me.data === undefined ? '' : me.data.name !== '' ? me.data.name : me.data.email} staff={me.data?.is_platform_owner === true || me.data?.duty === 'moderator'} className={item} labelClassName={label} onJoin={openJoin} onGuide={() => { setGuide('open') }} onLogout={onLogout} />
         </aside>
-        <main id="studio-main" tabIndex={-1} className="min-w-0 flex-1 p-5 focus:outline-none max-md:pb-28 lg:p-8">
+        <main id="studio-main" tabIndex={-1} className="min-w-0 flex-1 p-5 focus:outline-none max-md:pb-[calc(--spacing(28)+var(--safe-b))] lg:p-8">
           <div className="mx-auto w-full max-w-375">
             {/* Menü yerinde kalır, yalnız içerik geçiş yapar. */}
             <ViewTransition key={pathname} default="none" enter="page" exit="page">

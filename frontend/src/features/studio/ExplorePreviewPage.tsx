@@ -148,7 +148,7 @@ function Preview({ quiz: q }: { quiz: ExploreQuiz }): JSX.Element {
       <Questions quiz={q} selected={selected} onSelect={setSelected} />
 
       {chosen.length > 0 && (
-        <div className="sticky bottom-5 z-(--z-sticky) flex items-center gap-2 self-center rounded-pill border-(length:--bw-2) border-edge bg-paper py-1.5 pr-1.5 pl-5 whitespace-nowrap shadow-(--shadow-stamp) max-md:bottom-19 max-sm:justify-between max-sm:self-stretch max-sm:pl-4">
+        <div className="sticky bottom-5 z-(--z-sticky) flex items-center gap-2 self-center rounded-pill border-(length:--bw-2) border-edge bg-paper py-1.5 pr-1.5 pl-5 whitespace-nowrap shadow-(--shadow-stamp) max-md:bottom-[calc(--spacing(19)+var(--safe-b))] max-sm:justify-between max-sm:self-stretch max-sm:pl-4">
           <span role="status" className="text-sm font-bold">
             {t('explore.selected', { count: chosen.length })}
           </span>

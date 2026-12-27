@@ -926,8 +926,8 @@ Adresler: `/play` (PIN ya da kod girişi), `/play#p=<PIN>` (display lobisindeki 
   - **`stage_results`:** "Etap bitti. Sonuç bekleniyor" + sıran (kesinleşmedi notu). **`finished`:** sıran ve puan; oyun bittiyse sıralamanın altında "Grubunuzun özeti" (doğru sayısı, ortalama süre, en uzun seri; en zor soruyu bildiyse övgü kutusu, soru metni olmadan) ve "Kartı paylaş" (paylaşma menüsü yoksa "Kartı indir"); altında 24 saat notu. **`aborted`:** "Oturum sonlandırıldı" (puan gösterilmez).
   - **Puanlar kapalı (`scores_closed`):** kimlik şeridinde puan, sonuçta "+puan" yoktur; doğru/yanlış aynen görünür, sıra kartının yerinde "Puanlar kapandı" ve "Sıralama oyunun sonunda ekranda açılacak." yazar.
   - **Büyük final:** birinci açılana dek "Ekrana bakın". Sonra birinci(ler) grubun renginde "Kazandınız!" kartını, ötekiler kendi sonucunu görür.
-  - **Host bağlantısı yok (`host_connected: false`):** üstte ince, bloklamayan şerit "Host bağlantısı bekleniyor" (`--c-paper-2`, `--c-warn` kenarlık). Düğmeler ve süre **etkilenmez**.
-  - **Bağlantı koptu (cihazın kendi akışı):** üstte sabit bant (`--c-warn` zemin, `--c-ink` yazı ≥ 4.5), düğmeler devre dışı; bağlantı gelince bant kapanır ve durum sunucudan yeniden çekilir.
+  - **Host bağlantısı yok (`host_connected: false`):** başlığın altında ince, bloklamayan şerit "Host bağlantısı bekleniyor" (`--c-paper-2`, `--c-warn` kenarlık). Düğmeler ve süre **etkilenmez**.
+  - **Bağlantı koptu (cihazın kendi akışı):** başlığın altında sabit bant (`--c-warn` zemin, `--c-on-status` yazı ≥ 4.5), düğmeler devre dışı; bağlantı gelince bant kapanır ve durum sunucudan yeniden çekilir.
   - **Cihaz iptal edildi (`revoked`: grup çıkarıldı, kod yenilendi ya da cihaz kaldırıldı):** "Bu cihazın oturumu sonlandırıldı." + giriş ekranı.
   - **"O mu bu mu" (`versus`):** ekranı dolduran iki düğme (A, B); giriş adı ve görsel gitmez. Basınca "Oyun A, kilitlendi". Tablo görünümünde düğmeler soluk, çip "Sıradaki eşleşme bekleniyor". Sonuç: "Seçtiğin taraf kazandı" / "Diğer taraf kazandı", oy verilmediyse "Kazanan: A"; altında kazanan tarafın karosu, puan satırı yok. Beraberlikte "Berabere, karar bekleniyor". Yeniden oylamada düğmeler yeniden açılır.
 - Yatay (landscape) telefonlarda: düğmeler tek satırda yan yana (2–4) ya da 3×2; kimlik şeridi tek satıra sıkışır.
@@ -1268,7 +1268,7 @@ Varsayım: sınıf/salon projeksiyonu, görüntü genişliği **2.4 m** (1920 pi
 
 **sorla** küçük harfle, kelimenin tamamı basılmaya hazır bir **cevap düğmesi**: hap biçimli (tam yuvarlak) `accent` levha, üstünde `on-accent` yazı, altında `ink` renkli sert gölge (`0 0.1em 0`). "o" harfi tikli bir cevap düğmesidir: dolu daire (`on-accent`) ve içinde `accent` renkli tik. Yazı **Fredoka 700** (yalnız logo; arayüz Archivo'da kalır), `letter-spacing: -0.01em`. Pul/damga metaforundan bilerek çıkıldı; kişilik oyunbaz ve sıcak. Prototip tuvali: artifact `QT8NUGMds5uEyVy9gYxG25` (Varyasyonlar → D3).
 
-Uygulama: `src/components/Wordmark.tsx` (boyut yalnız `font-size` ile; ekran okuyucu "Sorla" duyar). Simge/favicon: aynı hap levha içinde yalnız tik (`public/favicon.svg`; statik dosya olduğu için renkler hex).
+Uygulama: `src/components/Wordmark.tsx` (boyut yalnız `font-size` ile; ekran okuyucu "Sorla" duyar). Simge/favicon: aynı hap levha içinde yalnız tik (`public/favicon.svg`; statik dosya olduğu için renkler hex). Ana ekran simgeleri (`public/icons/`) bundan `node scripts/app-icons.mjs` ile üretilir; kırpılan ve iOS simgelerinde zemin `#F6F1E8`. Uygulama `manifest.webmanifest` ile tarayıcı çubuğu olmadan (`standalone`) açılır; durum çubuğu sayfa zeminini izler (`lib/themeColor.ts`). Service worker yoktur: oyun çevrimdışı çalışmaz, eski sürüm önbellekte kalmasın.
 
 ### 9.2 Renk ve kullanım kuralları
 - Renkler yalnız tokenlardan: levha `--c-accent`, yazı ve "o" `--c-on-accent`, gölge `--c-ink`. Tema vurgu rengini değiştirirse logo da değişir.

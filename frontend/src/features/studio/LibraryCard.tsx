@@ -79,7 +79,7 @@ export function RoundPlay({ openGameId, label, name, disabled, onClick }: RoundP
     <button
       type="button"
       data-play
-      className={`absolute right-3 z-10 inline-flex h-13 -translate-y-1/2 items-center overflow-hidden rounded-pill font-bold shadow-[0_0_0_4px_var(--c-paper),0_8px_20px_#00000040] transition-[scale] duration-(--dur-fast) hover:scale-105 active:scale-95 ${openGameId === null ? 'bg-accent text-on-accent' : 'bg-ink text-paper'}`}
+      className={`absolute right-3 z-1 inline-flex h-13 -translate-y-1/2 items-center overflow-hidden rounded-pill font-bold shadow-[0_0_0_4px_var(--c-paper),0_8px_20px_#00000040] transition-[scale] duration-(--dur-fast) hover:scale-105 active:scale-95 ${openGameId === null ? 'bg-accent text-on-accent' : 'bg-ink text-paper'}`}
       disabled={disabled}
       aria-label={`${label}: ${name}`}
       onClick={onClick}

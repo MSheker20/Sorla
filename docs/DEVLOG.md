@@ -6,6 +6,13 @@
 
 ---
 
+## 2026-12-27 — Ana ekrana ekleme ve kararmayan ekran
+
+**Yapılanlar:** web manifesti, ana ekran simgeleri (`scripts/app-icons.mjs` favicon'dan üretir), zemini izleyen durum çubuğu rengi, oyun sürerken ekran kilidi (`useWakeLock`; play, host, display). Yardımda ekleme yolu.
+**Kararlar:** service worker yok; Chrome menüden kurulum için istemiyor, oyun zaten bağlantı ister ve önbellek deploy sonrası eski sürümü tutabilirdi. Bedeli: Chrome kurulumu kendiliğinden önermez, kullanıcı menüden ekler.
+**iOS Simulator (iPhone 18 Pro, iOS 27.3):** kurulum, tam ekran açılış, oyun ve kilit isteği çalıştı. İki görüntü hatası düzeltildi: play'de bağlantı şeridi başlığın üstündeyken durum çubuğunun rengi donuyordu (şerit başlığın altına indi); alt menü ve sayfa altları ana ekran çizgisinin alanına giriyordu (`--safe-b`).
+**Bilinen sınır:** iPhone'da ana ekrandan açılınca ekranın açık kalması iOS 18.4 ister. Kamerayla okutulan QR tarayıcıda açılır.
+
 ## 2026-12-27 — Yardım sayfasının yeni düzeni
 
 **Yapılanlar:** 17 konu tek uzun sayfada alt alta duruyordu (masaüstünde yaklaşık 14.800 px). Artık resimli kart listesi ve konu başına ayrı görünüm var; `/help#host` gibi paylaşılmış bağlantılar aynen çalışır.

@@ -220,6 +220,11 @@ server {
         }
     }
 
+    # nginx'in tür listesinde .webmanifest yok; nosniff ile octet-stream gitmesin.
+    location = /manifest.webmanifest {
+        default_type application/manifest+json;
+    }
+
     location /assets/ {
         try_files $uri =404;
     }

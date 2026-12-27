@@ -38,7 +38,7 @@ export function ToastProvider({ children }: { children: ReactNode }): JSX.Elemen
         aria-live="polite"
         aria-atomic="false"
         // Editörün paneli açıkken üste çıkar: 10 sn duran bildirim panelin alt satırını örtmesin.
-        className="pointer-events-none fixed inset-x-4 bottom-20.5 z-(--z-toast) flex flex-col items-center gap-2 [:root:has([data-tool-panel])_&]:top-4 [:root:has([data-tool-panel])_&]:bottom-auto"
+        className="pointer-events-none fixed inset-x-4 bottom-[calc(--spacing(20.5)+var(--safe-b))] z-(--z-toast) flex flex-col items-center gap-2 [:root:has([data-tool-panel])_&]:top-4 [:root:has([data-tool-panel])_&]:bottom-auto"
       >
         {items.map((item) => (
           <Toast key={item.id} item={item} onDismiss={dismiss} />

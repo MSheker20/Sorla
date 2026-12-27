@@ -33,7 +33,7 @@ export default function HelpPage(): JSX.Element {
         )}
         <HelpTopics topic={topic} heading="h1" />
       </main>
-      <footer className="flex flex-col items-center px-5 pb-3">
+      <footer className="flex flex-col items-center px-5 pb-[max(--spacing(3),var(--safe-b))]">
         <LanguageSwitch />
         <Signature className="text-sm" withSource />
       </footer>
