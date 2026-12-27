@@ -6,6 +6,11 @@
 
 ---
 
+## 2026-12-27 — Yardım sayfasının yeni düzeni
+
+**Yapılanlar:** 17 konu tek uzun sayfada alt alta duruyordu (masaüstünde yaklaşık 14.800 px). Artık resimli kart listesi ve konu başına ayrı görünüm var; `/help#host` gibi paylaşılmış bağlantılar aynen çalışır.
+**Kararsız test:** "adresteki başlığa kayar" testi, kaydırmayı yapan `useEffect` çalışmadan bakabiliyordu. Konu artık yönlendiricinin adresinden çizilir, ilk açılışta kaydırma yoktur; test yerine her konunun bağlantısı denenir.
+
 ## 2026-12-27 — Tema geçişlerinde tek karelik kaymalar
 
 **Yapılanlar:** yedi stil ve soru başına tema değişen oyun canlı oynatılıp her karede öğe konumları kaydedildi. Cevap açılışında harf kutusu artık daralmıyor (şekil ve harf yerini korur, ✓/✕ üstüne gelir), metin eski yerinden yukarı kayıyor (`d-make-room`), kart kilitteki yerinden kalkıp düşüyor. Stillerin harf kutusu ölçüleri `[data-opt]`'tan `.d-letter`'a alındı: açılışta `data-opt` kalkınca ölçü değişiyordu. Cevap sayacı PIN'in solunda, yeri soru boyunca ayrılmış. Etap sonucu tablosu baştan giriyor. Telefonda süre satırının yeri kilitte ve sonuçta kalıyor.

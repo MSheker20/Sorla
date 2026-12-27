@@ -17,6 +17,19 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.18',
+    codename: 'Cetvel',
+    date: '2026-12-27',
+    items: {
+      tr: [
+        'Yardım sayfası yenilendi: konular resimli kartlarda durur, her konu kendi sayfasında videosu, numaralı adımları ve notlarıyla açılır.',
+      ],
+      en: [
+        'The help page has a new look: topics are shown as picture cards, and each one opens on its own page with its video, numbered steps and notes.',
+      ],
+    },
+  },
+  {
     version: '2026.12.17',
     codename: 'Cetvel',
     date: '2026-12-26',
