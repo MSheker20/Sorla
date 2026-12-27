@@ -188,3 +188,81 @@ describe('oturum ve yönlendirme', () => {
     expect(localStorage.getItem('sorla.studio.menu')).toBe('small')
   })
 })
+
+describe('hesap isteme', () => {
+  const openForm = async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
+    await user.click(await screen.findByRole('button', { name: 'Hesap isteyin' }))
+  }
+
+  it('düğme kartı forma çevirir, odak ada gider; geri dönünce düğmeye döner', async () => {
+    mockApi({})
+    const user = userEvent.setup()
+    const { router } = renderStudio('/studio/quizzes')
+    await openForm(user)
+    expect(screen.getByRole('heading', { level: 1, name: 'Hesap isteyin' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Şifre')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Adınız')).toHaveFocus()
+    expect(screen.getByRole('radio', { name: 'Okul' })).toBeChecked()
+    expect(router.state.location).toMatchObject({ pathname: '/studio/quizzes', hash: '#hesap-iste' })
+    await user.click(screen.getByRole('button', { name: 'Girişe dön' }))
+    expect(screen.getByRole('button', { name: 'Hesap isteyin' })).toHaveFocus()
+    expect(router.state.location).toMatchObject({ pathname: '/studio/quizzes', hash: '' })
+  })
+
+  it('eksik alanları söyler ve ilk hatalıya odaklanır; istek göndermez', async () => {
+    const calls = mockApi({})
+    const user = userEvent.setup()
+    renderStudio('/studio#hesap-iste')
+    await user.click(await screen.findByRole('button', { name: 'İsteği gönder' }))
+    const name = screen.getByLabelText('Adınız')
+    expect(name).toHaveFocus()
+    expect(name).toHaveAccessibleDescription('Adınızı yazın.')
+    expect(screen.getByLabelText('E-posta')).toHaveAccessibleDescription('Geçerli bir e-posta adresi girin.')
+    await user.type(name, 'Aylin')
+    await user.type(screen.getByLabelText('E-posta'), 'aylin@')
+    await user.click(screen.getByRole('button', { name: 'İsteği gönder' }))
+    expect(screen.getByLabelText('E-posta')).toHaveFocus()
+    expect(name).toHaveAttribute('aria-invalid', 'false')
+    expect(calls).toHaveLength(0)
+  })
+
+  it('kırpılmış bilgileri gönderir ve alındığını söyler', async () => {
+    const calls = mockApi({ 'POST /auth/account-request': () => ({}) })
+    const user = userEvent.setup()
+    renderStudio('/studio#hesap-iste')
+    await user.type(await screen.findByLabelText('Adınız'), '  Aylin Ak ')
+    await user.type(screen.getByLabelText('E-posta'), 'aylin@example.com')
+    await user.click(screen.getByRole('radio', { name: 'Kulüp' }))
+    await user.type(screen.getByLabelText(/Kısa not/), ' Satranç kulübü ')
+    await user.click(screen.getByRole('button', { name: 'İsteği gönder' }))
+    expect(await screen.findByRole('heading', { name: 'İsteğiniz alındı' })).toBeInTheDocument()
+    expect(screen.getByText('Hesabınız açılınca şifre belirleme bağlantısı aylin@example.com adresine gelecek.')).toBeInTheDocument()
+    expect(calls[0]?.body).toEqual({ name: 'Aylin Ak', email: 'aylin@example.com', place: 'club', note: 'Satranç kulübü', locale: 'tr' })
+    const back = screen.getByRole('button', { name: 'Girişe dön' })
+    expect(back).toHaveFocus()
+    await user.click(back)
+    expect(screen.getByRole('button', { name: 'Hesap isteyin' })).toHaveFocus()
+  })
+
+  it('sunucu hatasını çevirir ve girileni korur; alan hatasını alanına bağlar', async () => {
+    let code = 'rate_limited'
+    mockApi({
+      'POST /auth/account-request': () => {
+        throw new ApiError(code, code === 'rate_limited' ? 429 : 422)
+      },
+    })
+    const user = userEvent.setup()
+    renderStudio('/studio#hesap-iste')
+    await user.type(await screen.findByLabelText('Adınız'), 'Aylin')
+    await user.type(screen.getByLabelText('E-posta'), 'aylin@example.com')
+    await user.click(screen.getByRole('button', { name: 'İsteği gönder' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Çok fazla deneme yapıldı.')
+    expect(screen.getByLabelText('Adınız')).toHaveValue('Aylin')
+    code = 'invalid_name'
+    await user.click(screen.getByRole('button', { name: 'İsteği gönder' }))
+    await waitFor(() => {
+      expect(screen.getByLabelText('Adınız')).toHaveFocus()
+    })
+    expect(screen.getByLabelText('Adınız')).toHaveAccessibleDescription(/Ad 1–80 karakter/)
+  })
+})

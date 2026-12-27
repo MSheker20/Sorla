@@ -1,5 +1,6 @@
 import { useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 
 import { Dialog } from '@/components/Dialog'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
@@ -14,7 +15,7 @@ import { usePageTitle } from '@/hooks/usePageTitle'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useScreenChrome } from '@/hooks/useScreenChrome'
 
-/** Hesap isteme (kayıt yok, hesapları platform sahibi açar) ve iletişim adresi. */
+/** İletişim adresi. */
 const CONTACT_EMAIL = 'sorla@msheker.dev'
 
 /** Tanıtım videosu (video/ Remotion projesinden üretilir): dikey ekranda Reels kesimi, yatayda geniş kesim. */
@@ -55,9 +56,9 @@ export default function LandingPage(): JSX.Element {
           <Wordmark className="text-[2.125rem]" />
           <BetaBadge />
         </div>
-        <a href={`mailto:${CONTACT_EMAIL}`} className="inline-flex min-h-11 items-center text-sm font-bold underline underline-offset-4 sm:text-md">
+        <Link to="/studio#hesap-iste" className="inline-flex min-h-11 items-center text-sm font-bold underline underline-offset-4 sm:text-md">
           {t('landing.request_account')}
-        </a>
+        </Link>
       </header>
       <main className="landing-main flex-1 py-5">
         <div className="flex flex-col gap-5">

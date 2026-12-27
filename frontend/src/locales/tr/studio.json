@@ -84,7 +84,7 @@
     "submitting": "Giriş yapılıyor…",
     "locked": "Çok fazla hatalı deneme. Hesap geçici olarak kilitlendi. Kalan süre {{time}}",
     "expired": "Oturumunuz sona erdi, tekrar giriş yapın.",
-    "help": "Hesap yöneticiler tarafından açılır; açık kayıt yoktur."
+    "no_account": "Hesabınız yok mu?"
   },
   "locale": {
     "tr": "Türkçe",
@@ -1318,7 +1318,26 @@
     },
     "event_by": "Yapan: {{name}}",
     "event_plan_value": "paketteki değer",
-    "event_site_value": "site varsayılanı"
+    "event_site_value": "site varsayılanı",
+    "requests": {
+      "tab": "İstekler",
+      "tab_waiting": "İstekler ({{n}})",
+      "title": "Hesap istekleri",
+      "empty": "Bekleyen istek yok.",
+      "email_taken": "Bu e-postayla zaten bir hesap var"
+    },
+    "approve": {
+      "button": "Hesabı aç",
+      "named": "{{name}}: hesabı aç",
+      "help": "Hesap açılınca size tek kullanımlık bir bağlantı verilir. Bağlantıyı kişiye siz gönderirsiniz; şifresini kendisi belirler."
+    },
+    "reject": {
+      "button": "Reddet",
+      "named": "{{name}}: isteği reddet",
+      "help": "İstek listeden kalkar. Kişiye bir şey gönderilmez.",
+      "confirm": "İsteği reddet",
+      "done": "{{name}} adlı kişinin isteği reddedildi."
+    }
   },
   "limits": {
     "duty": {
@@ -1388,7 +1407,8 @@
     "quiz_deleted": "Quiziniz silindi",
     "report_reviewed": "Bildirdiğiniz quiz incelendi",
     "quiz_copied_one": "{{title}} quizinizi {{count}} hesap ekledi",
-    "quiz_copied_other": "{{title}} quizinizi {{count}} hesap ekledi"
+    "quiz_copied_other": "{{title}} quizinizi {{count}} hesap ekledi",
+    "account_requested": "Yeni hesap isteği"
   },
   "explore": {
     "reason": {
@@ -1606,5 +1626,26 @@
     "reason_owner_sees": "Sebep (sahibi görür)",
     "suspended": "Hesabın paylaşması {{date}} tarihine kadar kapalı.",
     "own": "Bu sizin quiziniz; bildirimini başka bir moderatör ya da site sahibi kapatır."
+  },
+  "account_request": {
+    "title": "Hesap isteyin",
+    "back": "Girişe dön",
+    "name": "Adınız",
+    "name_required": "Adınızı yazın.",
+    "email": "E-posta",
+    "place_label": "Nerede kullanacaksınız?",
+    "place": {
+      "school": "Okul",
+      "club": "Kulüp",
+      "organization": "Kurum",
+      "personal": "Kişisel"
+    },
+    "note": "Kısa not",
+    "optional": "(isteğe bağlı)",
+    "send": "İsteği gönder",
+    "sending": "Gönderiliyor…",
+    "privacy": "Bilgileriniz yalnız hesabınızı açmak için kullanılır.",
+    "sent_title": "İsteğiniz alındı",
+    "sent": "Hesabınız açılınca şifre belirleme bağlantısı {{email}} adresine gelecek."
   }
 }

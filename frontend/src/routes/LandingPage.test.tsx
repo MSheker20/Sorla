@@ -27,13 +27,21 @@ describe('açılış sayfası', () => {
     renderAt('/', 'tr')
     expect(await screen.findByRole('heading', { level: 1, name: 'Soru perdede, cevap cebinizde.' })).toBeInTheDocument()
     expect(screen.getAllByText('Sorla').length).toBeGreaterThan(0)
-    expect(screen.getByRole('link', { name: 'Hesap isteyin' })).toHaveAttribute('href', 'mailto:sorla@msheker.dev')
+    expect(screen.getByRole('link', { name: 'Hesap isteyin' })).toHaveAttribute('href', '/studio#hesap-iste')
     expect(screen.getByRole('group', { name: 'Arayüz dili' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Oyuna katıl' })).toHaveAttribute('href', '/play')
     expect(screen.getByRole('link', { name: 'Stüdyo' })).toHaveAttribute('href', '/studio')
     expect(screen.getByRole('link', { name: 'Nasıl kullanılır?' })).toHaveAttribute('href', '/help')
     expect(screen.getByRole('link', { name: 'sorla@msheker.dev' })).toHaveAttribute('href', 'mailto:sorla@msheker.dev')
     expect(screen.getByRole('link', { name: 'Kaynak kodu' })).toHaveAttribute('href', 'https://github.com/MSheker20/Sorla')
+  })
+
+  it('“Hesap isteyin” stüdyo girişini istek formu açık olarak getirir', async () => {
+    const user = userEvent.setup()
+    renderAt('/', 'tr')
+    await user.click(await screen.findByRole('link', { name: 'Hesap isteyin' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hesap isteyin' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Adınız')).toHaveFocus()
   })
 
   it('dil düğmesiyle İngilizceye geçer ve seçimi işaretler', async () => {
