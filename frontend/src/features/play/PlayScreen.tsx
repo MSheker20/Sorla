@@ -237,7 +237,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
           )}
         </header>
         {offline && (
-          <p role="alert" className="bg-warn px-4 py-2 text-sm font-bold text-ink">
+          <p role="alert" className="bg-warn px-4 py-2 text-sm font-bold text-on-status">
             {t('connection.lost')}
           </p>
         )}

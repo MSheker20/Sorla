@@ -927,7 +927,7 @@ Adresler: `/play` (PIN ya da kod girişi), `/play#p=<PIN>` (display lobisindeki 
   - **Puanlar kapalı (`scores_closed`):** kimlik şeridinde puan, sonuçta "+puan" yoktur; doğru/yanlış aynen görünür, sıra kartının yerinde "Puanlar kapandı" ve "Sıralama oyunun sonunda ekranda açılacak." yazar.
   - **Büyük final:** birinci açılana dek "Ekrana bakın". Sonra birinci(ler) grubun renginde "Kazandınız!" kartını, ötekiler kendi sonucunu görür.
   - **Host bağlantısı yok (`host_connected: false`):** başlığın altında ince, bloklamayan şerit "Host bağlantısı bekleniyor" (`--c-paper-2`, `--c-warn` kenarlık). Düğmeler ve süre **etkilenmez**.
-  - **Bağlantı koptu (cihazın kendi akışı):** başlığın altında sabit bant (`--c-warn` zemin, `--c-ink` yazı ≥ 4.5), düğmeler devre dışı; bağlantı gelince bant kapanır ve durum sunucudan yeniden çekilir.
+  - **Bağlantı koptu (cihazın kendi akışı):** başlığın altında sabit bant (`--c-warn` zemin, `--c-on-status` yazı ≥ 4.5), düğmeler devre dışı; bağlantı gelince bant kapanır ve durum sunucudan yeniden çekilir.
   - **Cihaz iptal edildi (`revoked`: grup çıkarıldı, kod yenilendi ya da cihaz kaldırıldı):** "Bu cihazın oturumu sonlandırıldı." + giriş ekranı.
   - **"O mu bu mu" (`versus`):** ekranı dolduran iki düğme (A, B); giriş adı ve görsel gitmez. Basınca "Oyun A, kilitlendi". Tablo görünümünde düğmeler soluk, çip "Sıradaki eşleşme bekleniyor". Sonuç: "Seçtiğin taraf kazandı" / "Diğer taraf kazandı", oy verilmediyse "Kazanan: A"; altında kazanan tarafın karosu, puan satırı yok. Beraberlikte "Berabere, karar bekleniyor". Yeniden oylamada düğmeler yeniden açılır.
 - Yatay (landscape) telefonlarda: düğmeler tek satırda yan yana (2–4) ya da 3×2; kimlik şeridi tek satıra sıkışır.
