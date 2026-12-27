@@ -90,7 +90,7 @@
       "lead": "Quizin sayfasındaki dişli düğmesi ayarları açar. Buradaki seçimler o quizden açılan yeni oyunlarda geçerlidir.",
       "steps": [
         "“İçerik dilleri”: Quizi Türkçe, İngilizce ya da iki dilde birden hazırlayın.",
-        "“Cevap modu”: Cevabı grupların mı, sunucunun mu, ikisinin de mi gireceğini seçin. Telefon kullanılmayan bir salonda cevapları siz girersiniz.",
+        "“Cevap modu”: Cevabı grupların mı, host'un mu, ikisinin de mi gireceğini seçin. Telefon kullanılmayan bir salonda cevapları siz girersiniz.",
         "“Yarışmacı ekranı açık”: Kapatırsanız gruplar telefonla katılmaz.",
         "“Şıklar süreyle birlikte gelsin”: Önce yalnız soru görünür, şıklar süre başlayınca gelir.",
         "“Büyük final”: Son sorularda puanlar gizlenir, kazanan adım adım açılır."
@@ -118,7 +118,7 @@
       "lead": "Her başlatışta yeni bir oyun açılır ve sorular o anda kopyalanır. Quizde sonradan yaptığınız değişiklik açık oyunu etkilemez.",
       "steps": [
         "Quizin sayfasında “Oyna” düğmesine, açılan pencerede “Başlat” düğmesine basın. Eksik soru varsa pencere hangisi olduğunu gösterir.",
-        "Karşınıza oyunu yöneteceğiniz sunucu masası gelir. Bu sayfayı salona yansıtmayın; doğru cevapları görebildiğiniz yer burasıdır.",
+        "Karşınıza oyunu yöneteceğiniz host ekranı gelir. Bu sayfayı salona yansıtmayın; doğru cevapları görebildiğiniz yer burasıdır.",
         "“Ekranı aç” düğmesine, ardından “Bu bilgisayarda aç” düğmesine basın. Açılan yeni pencereyi projeksiyona taşıyın.",
         "Yeni pencerede “Başlat” düğmesine basın. Böylece ses açılır ve pencere tam ekran olur."
       ],
@@ -126,7 +126,7 @@
         "Projeksiyon başka bir cihaza bağlıysa “Başka cihaz için bağlantı oluştur” deyin ve çıkan bağlantıyı o cihazda açın. Orada giriş yapmanız gerekmez.",
         "Yeni pencere gelmezse tarayıcı onu engellemiştir. Aynı yerde çıkan “Bağlantıyı aç” düğmesine basın.",
         "Ses yalnız yarışma ekranından çıkar; hoparlörü o cihaza bağlayın.",
-        "Sunucu masasını yanlışlıkla kapatırsanız quizin sayfasındaki “Devam” düğmesiyle aynı oyuna dönersiniz."
+        "Host ekranını yanlışlıkla kapatırsanız quizin sayfasındaki “Devam” düğmesiyle aynı oyuna dönersiniz."
       ]
     },
     "join": {
@@ -135,18 +135,18 @@
       "steps": [
         "Grup, yarışma ekranındaki QR kodunu telefonun kamerasıyla okutur. Kamera okumazsa ekranda yazan adresi açıp 6 haneli PIN'i girer.",
         "Grup adını yazıp “Katıl” düğmesine basar. Adı yarışma ekranında görünür.",
-        "Herkes geldiyse sunucu masasındaki “Katılımı kapat” düğmesiyle yeni girişleri durdurabilirsiniz."
+        "Herkes geldiyse host ekranındaki “Katılımı kapat” düğmesiyle yeni girişleri durdurabilirsiniz."
       ],
       "notes": [
         "Telefonda soru yazmaz, yalnız cevap düğmeleri bulunur; soru yarışma ekranından okunur. Grubun gönderdiği ilk cevap geçerlidir, grup onu değiştiremez.",
         "Hazır gruplu yarışmalarda PIN ve grup adı yoktur. Her grup kendi kartındaki QR kodunu okutur ya da karttaki 8 karakterli kodu yazar.",
-        "Bir grup oyun sırasında telefon değiştirirse yeni telefonda PIN'i ve aynı grup adını yazar, sonra “Bu grup benim, telefonum değişti” der. Siz sunucu masasında “Onayla” deyince puanıyla devam eder. Kartla katılan grup kodunu yeniden girer, onay gerekmez.",
+        "Bir grup oyun sırasında telefon değiştirirse yeni telefonda PIN'i ve aynı grup adını yazar, sonra “Bu grup benim, telefonum değişti” der. Siz host ekranında “Onayla” deyince puanıyla devam eder. Kartla katılan grup kodunu yeniden girer, onay gerekmez.",
         "Telefonunuzun ana ekranına Sorla simgesi ekleyebilirsiniz: iPhone’da Safari’nin Paylaş menüsünden, Android’de Chrome’un üç nokta menüsünden Ana Ekrana Ekle seçeneğine basın. QR kod yine tarayıcıda açılır; simgeden girince PIN’i yazın."
       ]
     },
     "host": {
       "title": "Oyunu yönetme",
-      "lead": "Sunucu masasının altındaki büyük düğme hep sıradaki adımı gösterir. Çoğu zaman yalnız ona basmanız yeterlidir.",
+      "lead": "Host ekranının altındaki büyük düğme hep sıradaki adımı gösterir. Çoğu zaman yalnız ona basmanız yeterlidir.",
       "steps": [
         "“İlk soruyu göster”: Soru yarışma ekranına gelir, süre henüz başlamaz. Soruyu sesli okumak için iyi bir andır.",
         "“Süreyi başlat”: Gruplar cevap vermeye başlar. Kaç grubun cevapladığını masada görürsünüz.",
@@ -160,7 +160,7 @@
     },
     "fix": {
       "title": "Hata düzeltme",
-      "lead": "Yanlış cevap anahtarı, yanlış basan grup ya da geçersiz soru oyunu durdurmaz. Hepsi sunucu masasından düzeltilir.",
+      "lead": "Yanlış cevap anahtarı, yanlış basan grup ya da geçersiz soru oyunu durdurmaz. Hepsi host ekranından düzeltilir.",
       "steps": [
         "Yanlış basan grup: Cevap açılmadan önce “Gruplar” bölümünde grubun cevabını düzeltin.",
         "Yanlış cevap anahtarı: Cevabı açtıktan sonra “Düzelt ve ayarlar” panelinde doğru şıkka dokunun; puanlar yeniden hesaplanır.",
@@ -177,7 +177,7 @@
       "title": "Telefonu kumanda yapma",
       "lead": "Oyunu telefonunuzdan yönetip salonda dolaşabilirsiniz. Bilgisayar da aynı anda çalışmaya devam eder.",
       "steps": [
-        "Sunucu masasında “Telefonu bağla” düğmesine basın.",
+        "Host ekranında “Telefonu bağla” düğmesine basın.",
         "Çıkan QR kodunu kendi telefonunuzun kamerasıyla okutun.",
         "Telefonda aynı büyük düğme görünür. Düzeltmeler “Düzelt” sekmesindedir."
       ],
@@ -196,7 +196,7 @@
         "“Özeti göster” ile en zor soru ve en hızlı grup gibi bilgileri ekrana getirin."
       ],
       "notes": [
-        "Birincilik eşitse oyun hemen bitmez: sunucu masasında birinciyi siz seçersiniz ya da “Ortak birincilik” dersiniz.",
+        "Birincilik eşitse oyun hemen bitmez: host ekranında birinciyi siz seçersiniz ya da “Ortak birincilik” dersiniz.",
         "Büyük finali istemiyorsanız quizin “Ayarlar” sayfasından ya da oyun sırasında “Düzelt ve ayarlar” panelinden kapatın. Kapalıyken oyun bitince podyum hemen görünür."
       ]
     },
@@ -222,7 +222,7 @@
         "“Etaplar” bölümünde “Etap ekle” deyip quizi seçin. “İlk kaç grup geçer” alanını doldurun, puanların taşınıp taşınmayacağını seçin ve “Etapları kaydet” deyin.",
         "“Hazır gruplar” bölümünde grupları girin ve kartlarını yazdırın.",
         "“Oyna” düğmesine basın, katılacak grupları seçip “Başlat” deyin. Etap, tek bir quiz gibi yönetilir.",
-        "Etap kesinleşince sunucu masasında sıradaki etabın yanındaki “Oturum aç” düğmesine basın."
+        "Etap kesinleşince host ekranında sıradaki etabın yanındaki “Oturum aç” düğmesine basın."
       ],
       "notes": [
         "Geçme sınırında eşitlik olursa kimin geçeceğini siz seçersiniz. “Eşitlik soruları” bölümünde bir quiz seçtiyseniz, yalnız eşit grupların cevapladığı bir eşitlik turu da yapabilirsiniz."
@@ -247,13 +247,13 @@
       "lead": "Hesap menüsü, stüdyoda soldaki menünün en altındadır.",
       "steps": [
         "Görünümü seçin: “Açık”, “Koyu” ya da “Cihaza göre”.",
-        "Sunucu masasını tuşlarla yönetmek için “Klavye kısayolları” listesine bakın.",
+        "Host ekranını tuşlarla yönetmek için “Klavye kısayolları” listesine bakın.",
         "“Hesap ayarları” sayfasında “Şifreyi değiştir” bölümünden şifrenizi yenileyin.",
         "Her seferinde şifre yazmamak için girişte “Bu cihazda oturumumu açık tut” kutusunu işaretleyin. Ortak bilgisayarda işaretlemeyin.",
         "Oturumu açık tutulan bir cihazı aynı sayfadaki “Oturumlar” bölümünden kapatın. Hepsini birden kapatmak için “Tüm oturumları iptal et” deyin."
       ],
       "notes": [
-        "Oturumları iptal ederseniz ya da şifreyi değiştirirseniz, açık oyunların sunucu ve yarışma ekranları da kapanır. Oyun sırasında yapmayın."
+        "Oturumları iptal ederseniz ya da şifreyi değiştirirseniz, açık oyunların host ve yarışma ekranları da kapanır. Oyun sırasında yapmayın."
       ]
     }
   }

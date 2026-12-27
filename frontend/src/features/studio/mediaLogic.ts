@@ -68,7 +68,7 @@ export function checkUpload(file: { name: string; type: string; size: number }, 
 
 export function formatBytes(n: number): string {
   if (n < 1024) return `${String(n)} B`
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KiB`
-  if (n < 1024 ** 3) return `${(n / (1024 * 1024)).toFixed(1)} MiB`
-  return `${(n / 1024 ** 3).toFixed(1)} GiB`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`
+  if (n < 1024 ** 3) return `${(n / (1024 * 1024)).toFixed(1)} MB`
+  return `${(n / 1024 ** 3).toFixed(1)} GB`
 }

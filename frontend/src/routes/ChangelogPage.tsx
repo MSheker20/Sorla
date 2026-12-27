@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { BetaBadge } from '@/components/ReleaseInfo'
 import { Signature, Wordmark } from '@/components/Wordmark'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { useScreenChrome } from '@/hooks/useScreenChrome'
 import { RELEASES, releaseName } from '@/lib/changelog'
 
@@ -12,6 +13,7 @@ import { RELEASES, releaseName } from '@/lib/changelog'
 export default function ChangelogPage(): JSX.Element {
   useScreenChrome('home', 'system')
   const { t, i18n } = useTranslation()
+  usePageTitle(t('release.title'))
   const lang = i18n.resolvedLanguage === 'tr' ? 'tr' : 'en'
   const dateFmt = new Intl.DateTimeFormat(lang, { dateStyle: 'long' })
 

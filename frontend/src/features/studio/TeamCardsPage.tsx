@@ -3,7 +3,7 @@ import { useEffect, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 
-import { isApiError, saveBlob } from '@/api/client'
+import { saveBlob } from '@/api/client'
 import { cardMessage, chunk, type JoinCard, type PerPage } from '@/features/cards/cardsLogic'
 import { TeamCard } from '@/features/cards/TeamCard'
 import { fileSlug } from '@/features/share/cardSpec'
@@ -11,7 +11,7 @@ import { canShareFile, shareOrSave } from '@/features/share/shareCard'
 
 import { competitionKeys, getCompetition, listCompetitionTeams } from './competitionApi'
 import { DownloadButton } from './DownloadButton'
-import { errorText } from './errorText'
+import { LoadFailed } from './LoadFailed'
 import { PageHeader } from './PageHeader'
 import { resolveText } from './studioLogic'
 import { btnPrimary, btnSecondary, choiceCls, labelCls, radioCls } from './ui'
@@ -72,9 +72,15 @@ export default function TeamCardsPage(): JSX.Element {
         </p>
       )}
       {err !== null && (
-        <p role="alert" className="text-bad print:hidden">
-          {errorText(i18n, isApiError(err) ? err.code : 'unknown')}
-        </p>
+        <div className="print:hidden">
+          <LoadFailed
+            error={err}
+            retry={() => {
+              if (teamsQ.isError) void teamsQ.refetch()
+              if (quizQ.isError) void quizQ.refetch()
+            }}
+          />
+        </div>
       )}
       {cards.length > 0 && (
         <div className="flex flex-wrap items-end gap-3 print:hidden">

@@ -11,7 +11,7 @@ import { competitionKeys, listCompetitions, type CompetitionListItem } from './c
 import { openTab, useContextMenu } from './menuContext'
 import { errorText } from './errorText'
 import { formatRelative } from './formatDate'
-import { LibraryCard, OpenDot, RoundPlay, SearchField } from './LibraryCard'
+import { LibraryCard, OpenDot, SearchField } from './LibraryCard'
 import { PageTitle } from './PageTitle'
 import { ThemeDot } from './QuestionScene'
 import { resolveText } from './studioLogic'
@@ -76,7 +76,12 @@ function CompetitionCard({ item }: { item: CompetitionListItem }): JSX.Element {
       to={base}
       tint={look.tint}
       cover={<CompetitionCover item={item} title={title} colors={look.colors} />}
-      play={<RoundPlay openGameId={item.open_game_id} label={playLabel} name={title} onClick={play} />}
+      play={
+        <button type="button" data-play className={btnPrimary} aria-label={`${playLabel}: ${title}`} onClick={play}>
+          <Icon name={item.open_game_id === null ? 'player-play' : 'player-track-next'} className="size-4.5" />
+          {playLabel}
+        </button>
+      }
       detail={detail}
       morph={`competition-${item.id}`}
       onMenu={(e) => {

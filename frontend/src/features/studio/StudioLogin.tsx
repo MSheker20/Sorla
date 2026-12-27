@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { isApiError } from '@/api/client'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { Wordmark } from '@/components/Wordmark'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 import { errorText } from './errorText'
 import { adminLogin } from './studioApi'
@@ -16,6 +17,7 @@ function clock(sec: number): string {
 /** Yönetici girişi (PC §8.2). Başarıda token oturuma yazılır; üst bileşen oturum değişimini izler. */
 export function StudioLogin({ expired }: { expired: boolean }): JSX.Element {
   const { t, i18n } = useTranslation('studio')
+  usePageTitle(t('section_name'))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(false)

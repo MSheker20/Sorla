@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-27 — UX incelemesinin 12 küçük düzeltmesi
+
+**Yapılanlar:** sekme adları, paylaşım kartı, tek renkli açılış, ortak uyarı sayfası, tek hitap ve terim listesi (CODING_RULES §7.6), sade boyut ve şifre metinleri, yarışma silme metni, yarışma sayfalarında "Tekrar dene", kart düğmesinin kapaktan inmesi, telefonda tam quiz adı, büyük ekranda tek cevap sayısı, açıklayıcı PIN hatası. Ayrıntı DESIGN §5.0, §5.1, §5.4.
+**Karar:** telefonda "sen", yönetim tarafında "siz"; oyunu yöneten kişi "host", çünkü "sunucu" makineyle karışıyordu.
+**Açık konu:** paylaşım kartı tek dilde (Türkçe); bağlantıyı okuyan botlar dil bildirmediği için sayfa başına çeviri sunucu işi ister.
+
 ## 2026-12-27 — Grup kartları: A4 baskı, PDF ve gönderme
 
 **Yapılanlar:** kart sayfası A6 yerine A4'e basar (sayfada 8 küçük ya da 2 büyük kart); PDF, zip, grup başına görsel ve hazır mesaj eklendi. Ayrıntı DESIGN §5.4; test `e2e/team-cards.spec.ts`.

@@ -1,6 +1,7 @@
 import { useEffect, useState, type JSX, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { NoticePage } from '@/components/NoticePage'
 import { FALLBACK_POLL_MS } from '@/hooks/useLiveState'
 
 interface StampProps {
@@ -43,13 +44,21 @@ function FullNotice({ symbol, title, hint, tilt, children }: FullNoticeProps): J
 /** Anahtar yok / geçersiz / iptal edilmiş (`revoked`): ekran kimlik doğrulayamaz (DESIGN §5.1.9). */
 export function SessionLost(): JSX.Element {
   const { t } = useTranslation('display')
-  return <FullNotice symbol="✕" title={t('lost.title')} hint={t('lost.hint')} />
+  return (
+    <NoticePage title={t('lost.title')}>
+      <p>{t('lost.hint')}</p>
+    </NoticePage>
+  )
 }
 
 /** Sunucu hatası: teknik ayrıntı gösterilmez (iç hata istemciye gitmez). */
 export function ServerProblem(): JSX.Element {
   const { t } = useTranslation('display')
-  return <FullNotice symbol="!" title={t('problem.title')} hint={t('problem.hint')} tilt={false} />
+  return (
+    <NoticePage title={t('problem.title')}>
+      <p>{t('problem.hint')}</p>
+    </NoticePage>
+  )
 }
 
 /** Oturum iptal edildi (`aborted`): puan/sıralama gösterilmez. */

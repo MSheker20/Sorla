@@ -7,6 +7,7 @@ import { isApiError } from '@/api/client'
 import type { ContrastFailure, StudioTheme } from '@/api/types'
 import { Icon } from '@/components/Icon'
 import { SOUND_SLOTS as SOUNDS, slotAssetKey } from '@/features/display/soundSlots'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { isHexColor } from '@/lib/theme'
 
 import { checkContrast, COLOR_KEYS, contrastRatio, validColors, type ColorKey } from './contrastLogic'
@@ -75,6 +76,7 @@ export function ThemeEditor({ theme, initial }: ThemeEditorProps): JSX.Element {
   const formRef = useRef<HTMLFormElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const isNew = theme === undefined
+  usePageTitle(isNew ? t('theme.new') : t('theme.edit'))
   useLayoutEffect(() => {
     if (isNew) nameRef.current?.focus()
   }, [isNew])

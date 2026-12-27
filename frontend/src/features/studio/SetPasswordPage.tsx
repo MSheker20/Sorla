@@ -6,10 +6,11 @@ import { isApiError } from '@/api/client'
 import { consumeHashParam, hasAdminAccess } from '@/api/session'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { Wordmark } from '@/components/Wordmark'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { useScreenChrome } from '@/hooks/useScreenChrome'
 
 import { errorText } from './errorText'
-import { weakPassword } from './passwordRule'
+import { passwordProblem } from './passwordRule'
 import { getMe, redeemPasswordLink } from './studioApi'
 import { btnPrimary, errorCls, helpCls, inputCls, labelCls } from './ui'
 
@@ -34,6 +35,7 @@ async function otherAccountOpen(): Promise<boolean> {
 export default function SetPasswordPage(): JSX.Element {
   useScreenChrome('home', 'system')
   const { t, i18n } = useTranslation('studio')
+  usePageTitle(t('admin.set_password.title'))
   const navigate = useNavigate()
   const [token, setToken] = useState(() => consumeHashParam('t'))
   const [next, setNext] = useState('')
@@ -61,8 +63,9 @@ export default function SetPasswordPage(): JSX.Element {
   const onSubmit = async (e: SyntheticEvent): Promise<void> => {
     e.preventDefault()
     if (busy.current || token === null) return
-    if (weakPassword(next)) {
-      setError('weak_password')
+    const problem = passwordProblem(next)
+    if (problem !== null) {
+      setError(problem)
       return
     }
     if (next !== repeat) {
@@ -118,7 +121,7 @@ export default function SetPasswordPage(): JSX.Element {
               type="password"
               autoComplete="new-password"
               value={next}
-              aria-invalid={error === 'weak_password'}
+              aria-invalid={error === 'weak_password' || error === 'password_too_heavy'}
               aria-describedby="set-rule set-msg"
               className={inputCls}
               onChange={(e) => {

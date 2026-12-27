@@ -55,12 +55,23 @@ describe('quiz kütüphanesi', () => {
     })
     const user = userEvent.setup()
     renderStudio('/studio/quizzes')
-    const strip = await screen.findByRole('region', { name: 'Kaldığın yerden devam et' })
+    const strip = await screen.findByRole('region', { name: 'Kaldığınız yerden devam edin' })
     expect(within(strip).getByText('3. soruda kaldı, 14 grup')).toBeInTheDocument()
     expect(within(strip).getByRole('button', { name: 'Oyuna dön: Tarih' })).toBeInTheDocument()
     expect(screen.getByText('2 soru eksik')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Fen 7 için diğer eylemler' }))
     expect(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Geçmiş oyunlar' })).toBeInTheDocument()
+  })
+
+  it('sorusu olmayan quizde Oyna yerine "Soru ekle" durur; sekme adı sayfayı söyler', async () => {
+    mockApi({ 'GET /me': () => ME, 'GET /quizzes': () => page(makeListItem('q1', 'Tarih', { question_count: 0 })) })
+    const user = userEvent.setup()
+    renderStudio('/studio/quizzes')
+    expect(await screen.findByRole('link', { name: 'Soru ekle: Tarih' })).toHaveAttribute('href', '/studio/quizzes/q1')
+    expect(screen.queryByRole('button', { name: 'Oyna: Tarih' })).not.toBeInTheDocument()
+    expect(document.title).toBe('Quizler · Sorla')
+    await user.click(screen.getByRole('button', { name: 'Tarih için diğer eylemler' }))
+    expect(within(screen.getByRole('menu')).queryByRole('menuitem', { name: 'Oyna' })).not.toBeInTheDocument()
   })
 
   it('boş kütüphane tek eylemli boş durum gösterir', async () => {

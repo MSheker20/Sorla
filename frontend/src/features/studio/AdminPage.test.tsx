@@ -176,11 +176,11 @@ describe('Yönetim sayfası', () => {
     renderStudio('/studio/admin?bolum=site')
     const playing = within(await screen.findByRole('list', { name: 'Şu an oynanıyor' })).getAllByRole('listitem')
     expect(playing).toHaveLength(2)
-    expect(playing[0]).toHaveTextContent('OkulSüre akıyor · Etap 2/3 · Soru 7/20Sunucu bağlı5 grup')
+    expect(playing[0]).toHaveTextContent('OkulSüre akıyor · Etap 2/3 · Soru 7/20Host bağlı5 grup')
     expect(playing[1]).toHaveTextContent('Süre akıyor · Etap 2/3 · Eşitlik turu')
     expect(playing[1]).not.toHaveTextContent('21')
     const quiet = screen.getByRole('list', { name: /Açık ama sessiz/ })
-    expect(quiet).toHaveTextContent('DernekEtap başlamadıSunucu bağlı değil')
+    expect(quiet).toHaveTextContent('DernekEtap başlamadıHost bağlı değil')
   })
 
   it('Durum sürümü, diski ve yedeğin sonucunu gösterir; uyarı disk dolmak üzereyken ve yedek eskiyince ya da hiç yokken çıkar', async () => {
@@ -189,7 +189,7 @@ describe('Yönetim sayfası', () => {
     const { qc } = renderStudio('/studio/admin?bolum=site')
     const region = await screen.findByRole('region', { name: 'Durum' })
     expect(await within(region).findByText(/\(abcdef1\)/)).toBeInTheDocument()
-    expect(within(region).getByText('12.0 GiB / 40.0 GiB')).toBeInTheDocument()
+    expect(within(region).getByText('12.0 GB / 40.0 GB')).toBeInTheDocument()
     expect(within(region).getByText('Doğrulandı').nextSibling).toHaveTextContent('Evet')
     expect(within(region).getByText('Dışarı kopyalandı').nextSibling).toHaveTextContent('Hayır')
     expect(within(region).queryByRole('alert')).not.toBeInTheDocument()

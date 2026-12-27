@@ -1,13 +1,14 @@
 import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { useState, type JSX, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, NavLink, useLocation, useParams } from 'react-router'
+import { Link, NavLink, useLocation, useNavigate, useParams } from 'react-router'
 
 import { isApiError } from '@/api/client'
 import type { LocalizedText, Quiz, QuizPage } from '@/api/types'
 import { Icon } from '@/components/Icon'
 
 import { errorText } from './errorText'
+import { useContextMenu } from './menuContext'
 import { PageHeader } from './PageHeader'
 import { PlayActions } from './PlayActions'
 import { getQuiz, listQuestions, studioKeys } from './studioApi'
@@ -25,6 +26,8 @@ export function QuizFrame({ children, editor = false }: { children: (quiz: Quiz,
   const { quizId = '' } = useParams()
   const base = `/studio/quizzes/${quizId}`
   const atEditor = useLocation().pathname === base
+  const navigate = useNavigate()
+  const openMenu = useContextMenu()
   const [status, setStatus] = useState<HTMLElement | null>(null)
   const query = useQuery({ queryKey: studioKeys.quiz(quizId), queryFn: () => getQuiz(quizId), retry: false })
   const questions = useQuery({ queryKey: studioKeys.questions(quizId), queryFn: () => listQuestions(quizId), retry: false, enabled: editor })
@@ -106,10 +109,25 @@ export function QuizFrame({ children, editor = false }: { children: (quiz: Quiz,
         q.title,
         q.default_locale,
         <>
-          <nav aria-label={t('quiz.nav')} className="flex gap-2">
+          <nav aria-label={t('quiz.nav')} className="flex gap-2 max-sm:hidden">
             {link('games', 'history', t('quiz.tab.games'))}
             {link('settings', 'settings', t('quiz.tab.settings'))}
           </nav>
+          {/* Telefonda başlığa yer kalsın diye ikisi tek menüdedir. */}
+          <button
+            type="button"
+            className={`${btnIcon} sm:hidden`}
+            aria-haspopup="menu"
+            aria-label={t('quiz.nav')}
+            onClick={(e) => {
+              openMenu(e, t('quiz.nav'), [
+                { icon: 'history', label: t('quiz.tab.games'), onSelect: () => void navigate(`${base}/games`) },
+                { icon: 'settings', label: t('quiz.tab.settings'), onSelect: () => void navigate(`${base}/settings`) },
+              ])
+            }}
+          >
+            <Icon name="dots" />
+          </button>
           <PlayActions quizId={q.id} openGameId={q.open_game_id} shortcut />
         </>,
       )}

@@ -11,6 +11,7 @@ import { LiveAnnouncer } from '@/components/LiveAnnouncer'
 import { ShortcutHelp } from '@/components/ShortcutHelp'
 import { Wordmark } from '@/components/Wordmark'
 import { useHostState } from '@/hooks/useLiveState'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { useWakeLock } from '@/hooks/useWakeLock'
 import { isEmbedded } from '@/lib/embedded'
 import { errorText } from '@/lib/errorText'
@@ -45,6 +46,7 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
   const state = live.data
   const locales = [i18n.language, 'tr', 'en']
   const title = game.data ? resolveTitle(game.data.game.title, locales) : ''
+  usePageTitle(t('tab'), title)
   const session = state?.session ?? null
   const status = session?.status
   const live_ = hasLiveSession(state)

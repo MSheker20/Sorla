@@ -5,6 +5,8 @@ import { useNavigate } from 'react-router'
 import { isApiError } from '@/api/client'
 import { consumeHashParam } from '@/api/session'
 
+import { NoticeLink, NoticePage } from '@/components/NoticePage'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { errorText } from '@/lib/errorText'
 import { HostNoAccess } from './HostNoAccess'
 import { hostPair } from './hostApi'
@@ -13,6 +15,7 @@ import { hostPair } from './hostApi'
 export function HostPair(): JSX.Element {
   const { t, i18n } = useTranslation('host')
   const navigate = useNavigate()
+  usePageTitle(t('tab'))
   // Başlatıcı bir kez okur ve hash'i temizler; yeniden render bileti kaybetmez.
   const [ticket] = useState(() => consumeHashParam('t'))
   const [error, setError] = useState<string | null>(ticket === null ? 'invalid_ticket' : null)
@@ -34,11 +37,10 @@ export function HostPair(): JSX.Element {
   if (error === 'invalid_ticket') return <HostNoAccess ticketInvalid />
   if (error !== null) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-paper p-4 text-ink">
-        <p role="alert" className="font-semibold text-bad">
-          {errorText(i18n, error)}
-        </p>
-      </main>
+      <NoticePage alert title={errorText(i18n, error)}>
+        <p>{t('no_access.phone_hint')}</p>
+        <NoticeLink to="/studio">{t('no_access.studio')}</NoticeLink>
+      </NoticePage>
     )
   }
   return (

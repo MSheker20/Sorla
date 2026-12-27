@@ -11,7 +11,7 @@ interface Props {
   to: string
   tint: string
   cover: ReactNode
-  /** Kapağın sağ alt köşesindeki yuvarlak Oyna/Devam düğmesi. */
+  /** Alt satırın sağındaki Oyna/Devam (boş quiz'de Soru ekle) düğmesi. */
   play?: ReactNode
   detail: ReactNode
   footer: ReactNode
@@ -41,8 +41,7 @@ export function LibraryCard({ title, to, tint, cover, play, detail, footer, onMe
       style={{ '--tint': tint } as CSSProperties}
     >
       <div className="rounded-1">{cover}</div>
-      {play !== undefined && <div className="relative h-0">{play}</div>}
-      <div className={`flex items-start gap-1 pl-2 ${play === undefined ? 'pt-3 pr-2' : 'pt-6.5'}`}>
+      <div className={`flex items-start gap-1 pt-3 pl-2 ${onMenu === undefined ? 'pr-2' : ''}`}>
         <div className="min-w-0 flex-1">
           {morph === undefined ? (
             heading
@@ -59,38 +58,12 @@ export function LibraryCard({ title, to, tint, cover, play, detail, footer, onMe
           </button>
         )}
       </div>
-      <p className="mt-auto flex flex-wrap items-center gap-1.5 px-2 pt-3 pb-1 text-sm text-ink-muted">{footer}</p>
+      <div className="mt-auto flex items-end gap-2 px-2 pt-3 pb-1">
+        <p className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-1.5 text-sm text-ink-muted">{footer}</p>
+        {/* `relative`: kartı kaplayan bağlantının üstünde. z-index verilmez, yoksa Oyna penceresi karta hapsolur. */}
+        {play !== undefined && <div className="relative shrink-0">{play}</div>}
+      </div>
     </li>
-  )
-}
-
-interface RoundPlayProps {
-  /** Doluysa açık oyun vardır: düğme "Devam" olur. */
-  openGameId: string | null
-  label: string
-  name: string
-  disabled?: boolean
-  onClick: () => void
-}
-
-/** Kart kapağının köşesindeki yuvarlak düğme; yazısı üzerine gelince (dokunmatikte hep) açılır. */
-export function RoundPlay({ openGameId, label, name, disabled, onClick }: RoundPlayProps): JSX.Element {
-  return (
-    <button
-      type="button"
-      data-play
-      className={`absolute right-3 z-1 inline-flex h-13 -translate-y-1/2 items-center overflow-hidden rounded-pill font-bold shadow-[0_0_0_4px_var(--c-paper),0_8px_20px_#00000040] transition-[scale] duration-(--dur-fast) hover:scale-105 active:scale-95 ${openGameId === null ? 'bg-accent text-on-accent' : 'bg-ink text-paper'}`}
-      disabled={disabled}
-      aria-label={`${label}: ${name}`}
-      onClick={onClick}
-    >
-      <span className="grid w-13 place-items-center">
-        <Icon name={openGameId === null ? 'player-play' : 'player-track-next'} className="size-6" />
-      </span>
-      <span className="max-w-0 whitespace-nowrap opacity-0 transition-[max-width,opacity,padding] duration-(--dur-base) group-hover:max-w-24 group-hover:pr-5 group-hover:opacity-100 in-focus-visible:max-w-24 in-focus-visible:pr-5 in-focus-visible:opacity-100 [@media(hover:none)]:max-w-24 [@media(hover:none)]:pr-5 [@media(hover:none)]:opacity-100">
-        {label}
-      </span>
-    </button>
   )
 }
 

@@ -4,7 +4,7 @@
   },
   "landing": {
     "tagline": "Sınıfta, salonda, sahnede: canlı bilgi yarışması.",
-    "description": "Gruplar telefonlarından cevaplar, sorular salon ekranında görünür, sunucu akışı tek masadan yönetir.",
+    "description": "Gruplar telefonlarından cevaplar, sorular salon ekranında görünür, host akışı tek ekrandan yönetir.",
     "play": "Oyuna katıl",
     "studio": "Stüdyo",
     "help": "Nasıl kullanılır?",
@@ -25,7 +25,7 @@
   },
   "screens": {
     "display": "Salon ekranı",
-    "host": "Sunucu masası",
+    "host": "Host",
     "play": "Grup ekranı",
     "studio": "Stüdyo"
   },
@@ -45,8 +45,8 @@
       "global": "Her ekran",
       "studio": "Stüdyo",
       "host": "Host",
-      "display": "Display",
-      "play": "Play"
+      "display": "Salon ekranı",
+      "play": "Grup ekranı"
     },
     "rows": {
       "help": "Kısayol haritası",
@@ -100,7 +100,7 @@
     "hardest_stage": "En zor soru: {{stage}}. etap, {{n}}. soru",
     "share": "Kartı paylaş",
     "download": "Kartı indir",
-    "hint": "Kartı şimdi alın: bu ekran oyundan 24 saat sonra kapanır.",
+    "hint": "Kartı şimdi al: bu ekran oyundan 24 saat sonra kapanır.",
     "failed": "Sonuç kartı oluşturulamadı."
   }
 }

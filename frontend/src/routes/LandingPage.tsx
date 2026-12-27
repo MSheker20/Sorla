@@ -6,6 +6,7 @@ import { Dialog } from '@/components/Dialog'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { BetaBadge, VersionLine } from '@/components/ReleaseInfo'
 import { Signature, Wordmark } from '@/components/Wordmark'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { useScreenChrome } from '@/hooks/useScreenChrome'
 
 // Stüdyo düğmesinin (DESIGN §5.4) büyük hâli.
@@ -40,6 +41,7 @@ function PromoDialog({ onClose }: { onClose: () => void }): JSX.Element {
 export default function LandingPage(): JSX.Element {
   useScreenChrome('home', 'system')
   const { t } = useTranslation()
+  usePageTitle()
   const [promoOpen, setPromoOpen] = useState(false)
 
   return (

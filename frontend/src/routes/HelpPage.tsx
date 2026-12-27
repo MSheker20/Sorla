@@ -6,6 +6,7 @@ import { HelpTopics } from '@/components/HelpTopics'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { BetaBadge } from '@/components/ReleaseInfo'
 import { Signature, Wordmark } from '@/components/Wordmark'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { useScreenChrome } from '@/hooks/useScreenChrome'
 import { topicFromHash } from '@/lib/helpTopics'
 
@@ -14,6 +15,7 @@ export default function HelpPage(): JSX.Element {
   useScreenChrome('home', 'system')
   const { t } = useTranslation(['help', 'common'])
   const topic = topicFromHash(useLocation().hash)
+  usePageTitle(topic === undefined ? t('title') : t(`sections.${topic}.title`))
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper text-ink">

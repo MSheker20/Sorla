@@ -205,7 +205,7 @@ describe('play duyuruları', () => {
         Date.now(),
       ),
     )
-    expect(spoken(second.container)).toBe('Cevabınız yanlış, eksi 5 puan')
+    expect(spoken(second.container)).toBe('Cevabın yanlış, eksi 5 puan')
   })
 
   it('görsel sayaç sessiz kalır (aria-live=off)', () => {

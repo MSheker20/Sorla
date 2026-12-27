@@ -39,7 +39,7 @@ Not: Bu liste henüz yapılmamış işleri ve fikirleri toplar. Karar durumları
 18. **(P3) unarchive / başlık PATCH `updated_at`'i ilerletir → `closedGrace` uzar:** Bitmiş yarışmanın 24 saatlik katılım/display süresi `updated_at`'e bağlı; arşivden çıkarma ya da başlık düzeltmesi süreyi yeniden başlatır. Ayrı bir `finished_at` alanı önerilir.
 19. **(P2) RevocationHook kapsamı eksik:** PIN değişimi/kaldırılması (host oturumları iptal), `DeleteTeam` ve `DeleteCompetition` SSE `revoked` olayı yayınlamıyor; açık akışlar bir sonraki isteğe kadar düşmüyor.
 20. **(P3) ChangePassword:** Yanlış `current_password` hesap kilidi sayacına girmiyor (yalnızca admin başına hız sınırı var); ayrıca bcrypt karşılaştırması ile yeni parola doğrulamasının sırası gözden geçirilmeli (önce ucuz doğrulama, sonra bcrypt).
-21. **(Bilgi) bcrypt 72 bayt sınırı:** Parola 72 baytla sınırlı (`weak_password` mesajı bunu söylüyor); bilinçli karar, değişiklik gerekmiyor.
+21. **(Bilgi) bcrypt 72 bayt sınırı:** Parola 72 baytla sınırlı (stüdyo bunu yalnız aşılınca söyler: `password_too_heavy`); bilinçli karar, değişiklik gerekmiyor.
 22. **(P3) Clone kaynağı `FOR UPDATE` yerine `FOR SHARE` ile kilitlenebilir:** Kopyalama yalnızca okur; kaynak yarışmadaki eşzamanlı düzenlemeleri gereksiz yere bekletiyor.
 23. ~~CSV akışı yavaş istemcide DB bağlantısı tutuyor~~ CSV uçları kalktı (2026.12.4).
 24. **(P3) `show_question` otomatik seçimde silinmiş soru 404:** Otomatik sıradaki soru seçimi ile soru silme yarışırsa host 404 alabiliyor; silinen soruyu atlayıp sonrakini seçmek gerekir.

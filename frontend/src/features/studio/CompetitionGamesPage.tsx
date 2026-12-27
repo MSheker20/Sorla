@@ -3,11 +3,9 @@ import type { JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 
-import { isApiError } from '@/api/client'
-
 import { competitionKeys, getCompetition, listCompetitionGames } from './competitionApi'
-import { errorText } from './errorText'
 import { GamesView } from './GamesPage'
+import { LoadFailed } from './LoadFailed'
 import { PageHeader } from './PageHeader'
 import { resolveText } from './studioLogic'
 
@@ -25,9 +23,12 @@ export default function CompetitionGamesPage(): JSX.Element {
   }
   if (comp.isError) {
     return (
-      <p role="alert" className="font-semibold text-bad">
-        {errorText(i18n, isApiError(comp.error) ? comp.error.code : 'unknown')}
-      </p>
+      <LoadFailed
+        error={comp.error}
+        retry={() => {
+          void comp.refetch()
+        }}
+      />
     )
   }
   const c = comp.data
