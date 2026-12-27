@@ -25,6 +25,9 @@ func registerPlatform(api, g *gin.RouterGroup, reg *registrar, d Deps, lim, pw g
 	reg.add(api, http.MethodPost, "/auth/password-link", AuthPublic, middleware.NoStore(),
 		middleware.RateLimit(d.Limiter, middleware.ByIP("pwlink"), 10.0/60.0, 10), p.useLink)
 
+	reg.add(api, http.MethodPost, "/auth/account-request", AuthPublic, middleware.NoStore(),
+		middleware.RateLimit(d.Limiter, middleware.ByIP("accreq"), 5.0/3600.0, 5), p.requestAccount)
+
 	// Ad değişikliği silinmeyen kayıt yazar: hesap başına dakikada 5.
 	reg.add(g, http.MethodPut, "/me/name", AuthAdmin, lim,
 		middleware.RateLimit(d.Limiter, middleware.ByPrincipal("admname"), 5.0/60.0, 5), p.rename)
@@ -41,6 +44,9 @@ func registerPlatform(api, g *gin.RouterGroup, reg *registrar, d Deps, lim, pw g
 	reg.add(o, http.MethodPatch, "/accounts/:id", AuthOwner, p.updateAccount)
 	reg.add(o, http.MethodPut, "/accounts/:id/overrides/:capability", AuthOwner, p.setOverride)
 	reg.add(o, http.MethodDelete, "/accounts/:id/overrides/:capability", AuthOwner, p.removeOverride)
+	reg.add(o, http.MethodGet, "/account-requests", AuthOwner, p.accountRequests)
+	reg.add(o, http.MethodPost, "/account-requests/:id/approve", AuthOwner, pw, p.approveRequest)
+	reg.add(o, http.MethodPost, "/account-requests/:id/reject", AuthOwner, p.rejectRequest)
 	reg.add(o, http.MethodGet, "/settings", AuthOwner, p.settings)
 	reg.add(o, http.MethodPut, "/settings", AuthOwner, p.updateSettings)
 	reg.add(o, http.MethodGet, "/events", AuthOwner, p.events)
@@ -130,7 +136,7 @@ func (p *platformController) confirm(c *gin.Context, password string) bool {
 	return true
 }
 
-// confirmTarget {current_password} gövdesini doğrular ve yoldaki hesabı döner.
+// confirmTarget {current_password} gövdesini doğrular ve yoldaki kimliği (hesap ya da istek) döner.
 func (p *platformController) confirmTarget(c *gin.Context) (uuid.UUID, bool) {
 	var body struct {
 		CurrentPassword string `json:"current_password"`

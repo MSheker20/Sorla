@@ -109,6 +109,15 @@ func (r *Repo) SetPlatformOwner(id uuid.UUID, now time.Time) error {
 	return r.db.Exec(`UPDATE users SET is_platform_owner = true, updated_at = ? WHERE id = ?`, now, id).Error
 }
 
+// FindPlatformOwnerID site sahibinin kimliğidir; yoksa ErrNotFound.
+func (r *Repo) FindPlatformOwnerID() (uuid.UUID, error) {
+	var u models.User
+	if err := r.db.Select("id").Where("is_platform_owner").Take(&u).Error; err != nil {
+		return uuid.Nil, notFound(err)
+	}
+	return u.ID, nil
+}
+
 // AccountRow hesap listesi satırıdır.
 type AccountRow struct {
 	ID          uuid.UUID

@@ -60,6 +60,7 @@ go run ./cmd/seed account set-owner --email ben@ornek.test   # site sahibi işar
 - Yeni hata kodları `errors.account_disabled`, `errors.theme_read_only` (TR + EN).
 - Başka değişiklik yok; filtreleme sunucuda.
 - **Sonradan (S50):** site sahibine `/studio/admin` (Hesaplar, Canlı oyunlar, Durum, Son işlemler; bağlantısı hesap menüsünde) ve herkese açık `/set-password#t=<kod>` sayfası.
+- **Sonradan (S74, 2026-12-27):** giriş ekranından hesap istenebilir; isteği site sahibi Yönetim'de onaylar ya da reddeder. Açık kayıt yine yoktur.
 
 ## Testler (bitiş ölçütü)
 

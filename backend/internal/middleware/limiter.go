@@ -35,6 +35,7 @@ type Limiter struct {
 type bucket struct {
 	tokens float64
 	last   time.Time
+	full   time.Time // kovanın dolacağı an; önce süpürülürse yavaş dolan sınır sıfırlanırdı
 }
 
 type failState struct {
@@ -93,8 +94,12 @@ func (l *Limiter) allow(key string, rate float64, burst int) (bool, time.Duratio
 	warn := l.checkCapacityLocked(now)
 	b.tokens = math.Min(float64(burst), b.tokens+now.Sub(b.last).Seconds()*rate)
 	b.last = now
-	if b.tokens >= 1 {
+	allowed := b.tokens >= 1
+	if allowed {
 		b.tokens--
+	}
+	b.full = now.Add(time.Duration((float64(burst) - b.tokens) / rate * float64(time.Second)))
+	if allowed {
 		return true, 0, warn
 	}
 	wait := time.Duration((1 - b.tokens) / rate * float64(time.Second))
@@ -225,7 +230,7 @@ func (l *Limiter) sweepLocked(now time.Time) {
 		return
 	}
 	l.lastSweep = now
-	l.buckets.removeIf(func(b *bucket) bool { return now.Sub(b.last) > bucketIdle })
+	l.buckets.removeIf(func(b *bucket) bool { return now.Sub(b.last) > bucketIdle && !now.Before(b.full) })
 	l.fails.removeIf(func(f *failState) bool {
 		return now.After(f.blockedUntil) && now.After(f.expires)
 	})

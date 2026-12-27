@@ -161,9 +161,10 @@ const (
 
 // Yalnız bildirim olan türler; öbürleri Platform* işlem adlarıdır. NotifyQuizCopied okunmamış satırda toplanır.
 const (
-	NotifyOverrideExpired = "override_expired"
-	NotifyQuizCopied      = "quiz_copied"
-	NotifyReportReviewed  = "report_reviewed"
+	NotifyOverrideExpired  = "override_expired"
+	NotifyQuizCopied       = "quiz_copied"
+	NotifyReportReviewed   = "report_reviewed"
+	NotifyAccountRequested = "account_requested"
 )
 
 // Hesap görevleri. Site sahibi ayrı bir işarettir (User.IsPlatformOwner).
@@ -208,6 +209,9 @@ var (
 	Plans               = []string{PlanLimited, PlanStandard, PlanTrusted, PlanInstitution}
 	AccountCapabilities = []string{CapExplore, CapShare, CapMediaQuotaMB, CapOpenGames, CapTeamsPerGame}
 )
+
+// AccountPlaces hesap isteğinde "nerede kullanacaksınız" cevaplarıdır.
+var AccountPlaces = []string{"school", "club", "organization", "personal"}
 
 // User yöneticidir (PC §3.2).
 type User struct {
@@ -260,6 +264,17 @@ type AccountLink struct {
 	UserID    uuid.UUID `gorm:"type:uuid;primaryKey"`
 	LinkHash  string    `gorm:"type:varchar(64);not null"`
 	ExpiresAt time.Time `gorm:"type:timestamptz;not null"`
+}
+
+// AccountRequest bekleyen hesap isteğidir (PC §3.2f); onaylanınca ya da reddedilince satır silinir.
+type AccountRequest struct {
+	ID        uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	Name      string    `gorm:"type:varchar(80);not null"`
+	Email     string    `gorm:"type:varchar(254);not null"`
+	Place     string    `gorm:"type:varchar(16);not null"`
+	Note      string    `gorm:"type:varchar(500);not null"`
+	Locale    string    `gorm:"type:varchar(5);not null"`
+	CreatedAt time.Time `gorm:"type:timestamptz;not null"`
 }
 
 // AdminSession hatırlanan stüdyo cihazıdır ("Bu cihazda oturumumu açık tut"). TokenVersion hesabınkiyle
@@ -928,6 +943,6 @@ func All() []any {
 		&AccessTicket{}, &DisplaySession{}, &SessionTransition{}, &QuizSlide{}, &GameSlide{}, &SessionSlide{},
 		&QuestionEntry{}, &GameEntry{}, &VersusMatch{}, &VersusVote{},
 		&PlatformEvent{}, &AccountLink{}, &AccountOverride{}, &AccountNotification{}, &QuizCopy{}, &QuizReport{},
-		&SiteSettings{}, &AdminSession{},
+		&SiteSettings{}, &AdminSession{}, &AccountRequest{},
 	}
 }

@@ -226,6 +226,7 @@ func MapError(err error) (status int, code string, known bool) {
 
 var statusByCode = map[string]int{
 	"validation_failed":            http.StatusBadRequest,
+	"rate_limited":                 http.StatusTooManyRequests,
 	"unknown_action":               http.StatusBadRequest,
 	"invalid_request_id":           http.StatusBadRequest,
 	"unsupported_locale":           http.StatusBadRequest,
