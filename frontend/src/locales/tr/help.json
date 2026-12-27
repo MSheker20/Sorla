@@ -242,7 +242,8 @@
         "Görünümü seçin: “Açık”, “Koyu” ya da “Cihaza göre”.",
         "Sunucu masasını tuşlarla yönetmek için “Klavye kısayolları” listesine bakın.",
         "“Hesap ayarları” sayfasında “Şifreyi değiştir” bölümünden şifrenizi yenileyin.",
-        "Başka bir cihazda oturumunuz açık kaldıysa aynı sayfada “Tüm oturumları iptal et” deyin."
+        "Her seferinde şifre yazmamak için girişte “Bu cihazda oturumumu açık tut” kutusunu işaretleyin. Ortak bilgisayarda işaretlemeyin.",
+        "Oturumu açık tutulan bir cihazı aynı sayfadaki “Oturumlar” bölümünden kapatın. Hepsini birden kapatmak için “Tüm oturumları iptal et” deyin."
       ],
       "notes": [
         "Oturumları iptal ederseniz ya da şifreyi değiştirirseniz, açık oyunların sunucu ve yarışma ekranları da kapanır. Oyun sırasında yapmayın."

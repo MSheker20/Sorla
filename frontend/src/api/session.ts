@@ -15,6 +15,8 @@ export interface StoredSession {
 }
 
 const KEY_PREFIX = 'sorla.session.'
+/** Hatırlanan cihaz işareti: anahtarın kendisi HttpOnly çerezdedir, sayfa onu okuyamaz (PC §9.2). */
+const REMEMBERED_KEY = 'sorla.remembered'
 const memory = new Map<AnyRole, StoredSession>()
 const listeners = new Set<(role: AnyRole) => void>()
 
@@ -51,6 +53,29 @@ export function getSession(role: AnyRole): StoredSession | null {
 
 export function getToken(role: AnyRole): string | null {
   return getSession(role)?.token ?? null
+}
+
+/** Bu tarayıcı stüdyo oturumunu hatırlıyor mu (çerezle yeni belirteç istenebilir mi)? */
+export function isRemembered(): boolean {
+  try {
+    return localStorage.getItem(REMEMBERED_KEY) !== null
+  } catch {
+    return false
+  }
+}
+
+export function setRemembered(remembered: boolean): void {
+  try {
+    if (remembered) localStorage.setItem(REMEMBERED_KEY, '1')
+    else localStorage.removeItem(REMEMBERED_KEY)
+  } catch {
+    // Depolama kapalı: oturum yalnız bu sekmede sürer.
+  }
+}
+
+/** Stüdyo isteği yapılabilir mi: sekmede belirteç var ya da tarayıcı hatırlıyor. */
+export function hasAdminAccess(): boolean {
+  return getToken('admin') !== null || isRemembered()
 }
 
 export function setSession(role: AnyRole, token: string, gameId: string | null = null, pin?: string): void {

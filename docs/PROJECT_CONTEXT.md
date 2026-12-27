@@ -191,6 +191,22 @@ Hesabın beş yetkisi vardır. Depolama dışındaki dördünü paket belirler; 
 - Bildirilen işlemle aynı transaction'da yazılır. Kişinin kendi yaptığı değişiklik bildirim üretmez.
 - Süre dolumu zamanlayıcısızdır: bildirimler okunurken bir kez yazılır.
 
+#### 3.2e `AdminSession` (oturumu açık tutulan cihaz, S73)
+
+| Alan | Tip | Kural |
+|---|---|---|
+| `id` | UUID | PK; JWT'deki `sid` |
+| `user_id` | UUID | NOT NULL; FK → `users.id` CASCADE |
+| `token_hash` | VARCHAR(64) | NOT NULL, UNIQUE; cihaz anahtarının SHA-256 özeti. Ham anahtar yalnız çerezdedir |
+| `token_version` | INTEGER | NOT NULL; hesabınkiyle eşleşmeyen satır geçersizdir |
+| `label` | VARCHAR(60) | NOT NULL; `User-Agent`'tan "Chrome, Mac"; tanınmazsa boş |
+| `created_at`, `last_used_at` | TIMESTAMPTZ | NOT NULL; giriş ve son yenileme |
+| `expires_at` | TIMESTAMPTZ | NOT NULL; son yenilemeden 30 gün, en çok `created_at` + 90 gün |
+
+- Satır yalnız girişte kutu işaretlenirse oluşur. Çıkışta, aynı tarayıcıdan yeni girişte ve listeden kapatılınca silinir; o cihazın JWT'leri de hemen düşer.
+- Şifre değişimi ve "tüm oturumları iptal et" yalnız işlemi yapan cihazı bırakır (`token_version` yenisine taşınır). Şifre sıfırlama, bağlantıyla şifre belirleme ve dondurma `tv`'yi artırdığı için hepsini düşürür.
+- Geçersiz satırlar saatte bir silinir.
+
 ### 3.3 `Quiz` ve `Game`
 
 **`Quiz`** (içerik; durum alanı yoktur, "bitmez"):
@@ -1264,7 +1280,9 @@ data: {"reason":"revoked"}
 
 | Yöntem | Yol | Rol | İstek → Yanıt | Hatalar |
 |---|---|---|---|---|
-| POST | `/auth/login` | — | `{email, password}` → `{token, expires_at, user}` | 401 `invalid_credentials` (e-posta yok ve şifre yanlış aynı kod), 423 `account_locked`, 429 |
+| POST | `/auth/login` | — | `{email, password, remember?}` → `{token, expires_at, user}`; `remember: true` cihazı kaydeder ve çerezini yazar (§3.2e). Her giriş tarayıcının önceki hatırlamasını siler | 401 `invalid_credentials` (e-posta yok ve şifre yanlış aynı kod), 423 `account_locked`, 429 |
+| POST | `/auth/refresh` | çerez | → `{token, expires_at}`; cihazın süresini uzatır | 401 `unauthorized` (yok, süresi dolmuş, kapatılmış, hesap dondurulmuş: hepsi aynı; çerez silinir), 403 `forbidden` (`Origin` kendi sitemiz değil), 429 |
+| POST | `/auth/logout` | çerez | → `{}`; tarayıcının hatırlamasını siler, hatırlanmıyorsa da başarılıdır | 403, 429 |
 | POST | `/auth/password-link` | — | `{token, password}` → `{}`; kişi şifresini bağlantıyla belirler (§3.2b), oturum açılmaz | 401 `invalid_ticket` (yok, kullanılmış, yenilenmiş, süresi dolmuş, hesap dondurulmuş: hepsi aynı), 400 `weak_password` (bağlantı tükenmez), 429 |
 | GET | `/me` | admin | → `{id, email, name, ui_locale, is_platform_owner, duty, plan, capabilities, overrides, media_bytes}`; `overrides` hesabın geçerli istisnalarıdır (`{capability, value, expires_at, reason}`, verenin kimliği yok); `capabilities` beş yetkinin geçerli değeridir (§3.2c; `explore` ve `share` true/false), sınırsız `open_games` `null` | 401 |
 | PUT | `/me/name` | admin | `{name}` → `{}`; hesap adı Keşfet kartında görünür (S60) | 400 `invalid_name` (e-posta biçimindeki ad dahil), 429 |
@@ -1272,11 +1290,13 @@ data: {"reason":"revoked"}
 | POST | `/me/notifications/read` | admin | `{up_to_id}` → `{}` | 400 |
 | PATCH | `/me` | admin | `{name?, ui_locale?}` → user | 400 |
 | PUT | `/me/password` | admin | `{current_password, new_password}` → `{token}` (yeni `tv` ile); hesabın tüm host oturumları da iptal edilir (`revoked`) | 400 `wrong_password`, 400 `weak_password` |
+| GET | `/me/sessions` | admin | → `[{id, label, created_at, last_used_at, expires_at, current}]`; yalnız oturumu açık tutulan cihazlar (§3.2e) | 401 |
+| POST | `/me/sessions/revoke` | admin | `{id}` → `{}`; tek cihazı kapatır | 404 `not_found` |
 | POST | `/me/sessions/revoke-all` | admin | `{current_password}` → `{token}`; `tv` artar, hesabın tüm host ve display oturumları da iptal edilir (`revoked`); şifre değişimiyle aynı hız sınırı | 400 `wrong_password` |
 
 Açık kayıt ve hesap silme ucu yoktur. Hesapları yalnız site sahibi yönetir (§8.2a).
 
-- JWT: HS256, `JWT_SECRET` ≥ 32 bayt (daha kısaysa API başlamaz); claim'ler `sub`, `tv`, `iat`, `exp` (12 saat). Üretimde `.env.example`'daki `CHANGE_ME…` değeri de reddedilir. Yenileme ucu yoktur; süre dolunca yeniden giriş.
+- JWT: HS256, `JWT_SECRET` ≥ 32 bayt (daha kısaysa API başlamaz); claim'ler `sub`, `tv`, `iat`, `exp` (12 saat) ve hatırlanan cihazda `sid` (satırı silinen cihazın JWT'si 401). Üretimde `.env.example`'daki `CHANGE_ME…` değeri de reddedilir. Hatırlanan cihaz `/auth/refresh` ile yeniler; öbürlerinde süre dolunca yeniden giriş.
 - Şifre kuralı: 10–128 karakter ve en çok 72 bayt (bcrypt girdi sınırı; sessiz kırpma yok, aşan 400 `weak_password`); yaygın şifre listesi kontrolü yoktur (S11).
 - Doğrulama: yalnızca HS256 kabul edilir (`none`/HS384/RS vb. 401); `exp` ve `iat` zorunlu; `tv` DB'deki kullanıcıyla eşleşmeli; silinmiş kullanıcı 401. `JWT_SECRET` tanımlıysa her ortamda ≥ 32 bayt (kısa olan API'yi başlatmaz); boşsa yalnızca geliştirmede süreç başına rastgele sır kullanılır.
 - Giriş sınırı: IP başına 20/dk, IP+e-posta başına 10/dk. **Kilit IP+e-posta başınadır:** 15 dk içinde 5 hata → yalnız o IP'ye 15 dk kilit (423 `account_locked`, `Retry-After`); hesap sahibi başka ağdan girer. Bir e-postaya bütün IP'lerden 15 dk içinde 100 hata → hesap 15 dk kilitlenir. Kilit kayıtlı olmayan e-postaya da aynı uygulanır (varlık sızmaz) ve süre boyunca doğru parola da 423 alır. Deneme parola denetiminden önce sayılır, başarılı girişte geri alınır; eşzamanlı istekler eşiği aşamaz. Sayaç bellek içidir (`users.failed_login_count/locked_until` kullanılmaz). `PUT /me/password` dakikada 5.
@@ -1631,7 +1651,9 @@ Büyük final (§6.7): `session.scores_closed`, `teams[].correct` (yalnız `reve
 
 - bcrypt cost 12; karşılaştırma `bcrypt.CompareHashAndPassword`. E-posta yoksa da sahte bir hash ile karşılaştırma yapılır (zamanlama farkıyla kullanıcı sızdırmamak için).
 - JWT §8.2. `JWT_SECRET` ortam değişkeninden; commit edilmez. `tv` uyuşmazlığı ve silinmiş kullanıcı 401.
-- Admin JWT frontend'de bellekte + `sessionStorage`'da tutulur (S13); cookie kullanılmaz, bu yüzden CSRF yüzeyi yoktur.
+- Admin JWT frontend'de bellekte + `sessionStorage`'da tutulur (S13).
+- **Oturumu açık tutma (S73):** cihaz anahtarı (32 bayt `crypto/rand`, `sst_`) yalnız `sorla_studio` çerezindedir: `HttpOnly`, `Secure` (https'te), `SameSite=Strict`, `Path=/api/v1/auth`. Sayfadaki kod onu okuyamaz; `localStorage`'daki `sorla.remembered` yalnız "yenileme denenebilir" işaretidir. Çerez yalnız yeni JWT almaya ve çıkışa yarar, öbür uçlar Bearer ister; bu iki uç `Origin`'i denetler (`SameSite` aynı alan adının öbür alt adlarını durdurmaz). Anahtar yenilemede değişmez: aynı anda yenileyen sekmeler birbirini düşürürdü.
+- İstemci 401'de bir kez yeniler ve isteği tekrarlar. Ağ ya da sunucu hatası oturumu kapatmaz. Tarayıcı başka hesabı hatırlıyorsa açık sekme o hesaba geçmez. Play ve display hatırlanan oturumu kullanmaz.
 
 ### 9.3 Host oturumu, telefon eşleştirme ve display biletleri
 
@@ -1680,6 +1702,7 @@ Bellek sınırı: kova ve başarısızlık haritalarının her biri en çok 100.
 | Uç | Sınır | Aşılınca |
 |---|---|---|
 | `POST /auth/login` | IP başına 20/dk; IP+e-posta başına 5 hata → o IP'ye 15 dk kilit; e-posta başına toplam 100 hata → hesaba 15 dk kilit | 429 / 423 |
+| `POST /auth/refresh`, `POST /auth/logout` | IP başına 60/dk, ortak kova | 429 |
 | `POST /host/pair`, `POST /display/claim` | IP başına 10/dk | 429 |
 | `POST /auth/password-link` | IP başına 10/dk; geçersiz kod bcrypt'ten önce reddedilir | 429 |
 | `POST /admin/accounts…` (şifre isteyen uçlar) | `PUT /me/password` ile ortak: hesap başına 5/dk | 429 |
@@ -1857,7 +1880,7 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S10 | Doğrulama hatalarında alan bazlı ayrıntı (`fields`) zarfa eklenecek mi? | Karar | Hayır; yalnızca kod (400 `validation_failed` ya da daha özel kod). |
 | S11 | Admin şifresinde sızmış şifre listesi kontrolü yapılacak mı? | Karar | Hayır; uzunluk kuralı (§8.2). |
 | S12 | Quiz ya da soru içe aktarma ilk sürümde olacak mı? | Karar | **Değişti (2026-12-18, kullanıcı):** sorular Excel (.xlsx) ya da CSV ile eklenir (§8.5); quiz yedeği (.zip) indirilir ve geri yüklenir (§8.12). |
-| S13 | Admin JWT'si `sessionStorage` yerine `httpOnly` cookie'de mi tutulmalı? | Karar | `sessionStorage` + Bearer (§9.2). |
+| S13 | Admin JWT'si `sessionStorage` yerine `httpOnly` cookie'de mi tutulmalı? | Karar | **S73 ile kısmen değişti:** kutu işaretlenirse cihaz `HttpOnly` çerezle hatırlanır. JWT için `sessionStorage` + Bearer (§9.2). |
 | S14 | Görsellerde EXIF yönü uygulanacak mı? | Karar | Hayır; metadata atılır, yön uygulanmaz (§9.6). |
 | S15 | Ses dosyalarında süre/ses seviyesi (LUFS, tepe) denetimi olacak mı? | Karar | Hayır; yalnızca bayt imzası ve boyut (≤ 10 MiB) denetlenir (§9.6). |
 | S16 | Tarayıcı dili TR/EN değilse arayüz hangi dilde açılmalı? | Karar | `en` (§10.1). |
@@ -1917,3 +1940,4 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S70 | Son işlemler quizin adını tutar mı? | Karar (2026-12-26) | Evet, quiz işlemlerinde işlem anındaki ad `platform_events.detail`'e yazılır; yalnız site sahibi görür. Quiz o anda özel ve kilitsizse güncel ad değil, son bildirimdeki ad yazılır. |
 | S71 | Hesabın depolama alanını ne belirler? | Karar (2026-12-26) | Paket değil: süreli istisna, yoksa kalıcı istisna, yoksa site varsayılanı. Varsayılanı site sahibi Yönetim'den değiştirir, yeniden başlatma gerekmez; hiç ayarlanmamışsa `MEDIA_QUOTA_MB` (500). Son işlemler'e yazılır. Düşürmek dosya silmez. |
 | S72 | Disk dolmaya yaklaşınca ne olur? | Karar (2026-12-26) | Boş alan 2 GB'ın altına inince yeni medya dosyası yazan işler 507 `storage_full` ile durur; oyunlar ve dosyasız düzenleme çalışır. Ölçülemezse engellenmez. Yönetim > Durum uyarı gösterir. S20 değişmez: `/health/ready` diski denetlemez. |
+| S73 | Stüdyo oturumu tarayıcı kapanınca da açık kalabilir mi? | Karar (2026-12-27) | Evet, girişte "Bu cihazda oturumumu açık tut" işaretlenirse: son kullanımdan 30 gün, en çok 90 gün. Kutu boş gelir (ortak okul bilgisayarı). Cihazlar Hesap sayfasında listelenir ve tek tek kapatılır (§3.2e, §9.2). |

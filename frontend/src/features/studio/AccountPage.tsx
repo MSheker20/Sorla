@@ -1,21 +1,24 @@
 import { useRef, useState, type JSX, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useQueryClient } from '@tanstack/react-query'
 
 import { isApiError } from '@/api/client'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 
 import { AccountPlan } from './AccountPlan'
+import { AccountDevices } from './AccountDevices'
 import { ConfirmInline } from './ConfirmInline'
 import { errorText } from './errorText'
 import { PageTitle } from './PageTitle'
 import { weakPassword } from './passwordRule'
-import { changePassword, revokeAllSessions } from './studioApi'
+import { changePassword, revokeAllSessions, studioKeys } from './studioApi'
 import { btnPrimary, errorCls, headingCls, helpCls, inputCls, labelCls, panelCls } from './ui'
 
 /** Rota: /studio/account — ad, paket, şifre değiştirme ve tüm oturumları iptal. */
 export default function AccountPage(): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const { t: tc } = useTranslation()
+  const qc = useQueryClient()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [repeat, setRepeat] = useState('')
@@ -46,6 +49,7 @@ export default function AccountPage(): JSX.Element {
     try {
       await changePassword(current, next)
       setDone('password')
+      void qc.invalidateQueries({ queryKey: studioKeys.devices() })
       setNext('')
       setRepeat('')
     } catch (err) {
@@ -65,6 +69,7 @@ export default function AccountPage(): JSX.Element {
     try {
       await revokeAllSessions(revokePassword)
       setDone('revoked')
+      void qc.invalidateQueries({ queryKey: studioKeys.devices() })
     } catch (err) {
       setRevokeError(isApiError(err) ? err.code : 'unknown')
     } finally {
@@ -176,6 +181,7 @@ export default function AccountPage(): JSX.Element {
         <h2 id="revoke-heading" className={headingCls}>
           {t('account.sessions_title')}
         </h2>
+        <AccountDevices />
         <p className={helpCls}>{t('account.revoke_help')}</p>
         <label htmlFor="revoke-password" className={labelCls}>
           {t('account.revoke_password')}

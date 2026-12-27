@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState, ViewTransition, type JSX } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, ViewTransition, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 
@@ -12,6 +12,7 @@ import { optionTypes } from '@/lib/keyboard'
 import { AccountMenu } from './AccountMenu'
 import { ContextMenuProvider } from './ContextMenu'
 import { guideSeenKey } from './guideSteps'
+import type { ShellActions } from './joinContext'
 import { setMenuCollapsed, useMenuCollapsed } from './look'
 import { useContextMenu } from './menuContext'
 import { NotificationBell } from './NotificationBell'
@@ -19,6 +20,8 @@ import { StudioGuide } from './StudioGuide'
 import { ToastProvider } from './Toast'
 import { useMe } from './useMe'
 import { WhatsNew } from './WhatsNew'
+
+const JoinGameDialog = lazy(() => import('./JoinGameDialog'))
 
 const NAV_LINKS: readonly (readonly ['quizzes' | 'competitions' | 'explore' | 'themes' | 'media', string, IconName])[] = [
   ['quizzes', '/studio/quizzes', 'list-check'],
@@ -53,10 +56,21 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
   const openMenu = useContextMenu()
   const inEditor = EDITOR.test(pathname)
   const small = useMenuCollapsed() ?? inEditor
-  // Alt+Q / Alt+Y / Alt+T / Alt+H: Quizler / Temalar / Hesap (DESIGN §5.5); alan odaktayken de çalışır (Mac'te yazı alanı hariç).
+  const [joining, setJoining] = useState(false)
+  const openJoin = useCallback(() => {
+    setJoining(true)
+  }, [])
+  const actions = useMemo<ShellActions>(() => ({ openJoin }), [openJoin])
+  // Alt+Q / Alt+Y / Alt+T / Alt+H: Quizler / Yarışmalar / Temalar / Hesap, Alt+K: Oyuna katıl (DESIGN §5.5); alan odaktayken de çalışır (Mac'te yazı alanı hariç).
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat || optionTypes(e)) return
+      if (e.code === 'KeyK') {
+        e.preventDefault()
+        // Açık bir pencerenin üstüne ikincisi açılmaz.
+        if (document.querySelector('[role="dialog"], [role="alertdialog"]') === null) openJoin()
+        return
+      }
       const to = NAV_KEYS[e.code]
       if (to === undefined) return
       e.preventDefault()
@@ -66,7 +80,7 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
     return () => {
       document.removeEventListener('keydown', onKey)
     }
-  }, [navigate])
+  }, [navigate, openJoin])
   // Oturum kapanınca (kabuk sökülünce) stüdyo verisi önbellekte kalmaz.
   useEffect(
     () => () => {
@@ -96,6 +110,15 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
           />
         )}
       </WhatsNew>
+      {joining && (
+        <Suspense fallback={null}>
+          <JoinGameDialog
+            onClose={() => {
+              setJoining(false)
+            }}
+          />
+        </Suspense>
+      )}
       <div
         // `--side`: menünün kapladığı genişlik; editörün alt araç çubuğu buna göre ortalanır.
         className={`min-h-dvh bg-paper text-ink [--side:0px] md:flex ${small ? 'md:[--side:4.5rem]' : 'md:[--side:14.25rem]'}`}
@@ -105,6 +128,7 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
           openMenu(e, t('menu.label'), [
             { icon: 'plus', tone: 'main', label: t('quizzes.create'), onSelect: () => void navigate('/studio/quizzes/new') },
             { icon: 'trophy', label: t('competitions.create'), onSelect: () => void navigate('/studio/competitions/new') },
+            { icon: 'door-enter', label: t('join.title'), onSelect: openJoin },
             {
               icon: 'keyboard',
               group: true,
@@ -157,6 +181,17 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
             </NavLink>
           </nav>
           <span className="flex-1 max-md:hidden" />
+          {/* Telefonda anasayfada ve hesap panelindedir. */}
+          <button
+            type="button"
+            className={`${item} mb-1.5 border-(length:--bw-2) border-(color:--c-nav-edge) max-md:hidden`}
+            title={small ? t('join.title') : undefined}
+            aria-keyshortcuts="Alt+K"
+            onClick={openJoin}
+          >
+            <Icon name="door-enter" className="size-5.5" />
+            <span className={label}>{t('join.title')}</span>
+          </button>
           <button
             type="button"
             className={`${item} max-md:hidden`}
@@ -170,13 +205,13 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
             <span className={label}>{small ? t('nav.expand') : t('nav.collapse')}</span>
           </button>
           <NotificationBell className={`${item} max-md:hidden`} labelClassName={label} />
-          <AccountMenu name={me.data === undefined ? '' : me.data.name !== '' ? me.data.name : me.data.email} staff={me.data?.is_platform_owner === true || me.data?.duty === 'moderator'} className={item} labelClassName={label} onGuide={() => { setGuide('open') }} onLogout={onLogout} />
+          <AccountMenu name={me.data === undefined ? '' : me.data.name !== '' ? me.data.name : me.data.email} staff={me.data?.is_platform_owner === true || me.data?.duty === 'moderator'} className={item} labelClassName={label} onJoin={openJoin} onGuide={() => { setGuide('open') }} onLogout={onLogout} />
         </aside>
         <main id="studio-main" tabIndex={-1} className="min-w-0 flex-1 p-5 focus:outline-none max-md:pb-28 lg:p-8">
           <div className="mx-auto w-full max-w-375">
             {/* Menü yerinde kalır, yalnız içerik geçiş yapar. */}
             <ViewTransition key={pathname} default="none" enter="page" exit="page">
-              <Outlet />
+              <Outlet context={actions} />
             </ViewTransition>
           </div>
         </main>

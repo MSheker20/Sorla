@@ -1,4 +1,12 @@
 {
+  "join": {
+    "title": "Join a game",
+    "close": "Close",
+    "current_title": "This device is in a game",
+    "resume": "Return to game",
+    "other": "Join another game",
+    "other_hint": "If you join, this device leaves its current team."
+  },
   "menu": {
     "label": "Studio menu",
     "new_tab": "Open in new tab",
@@ -70,6 +78,8 @@
     "title": "Studio sign-in",
     "email": "Email",
     "password": "Password",
+    "remember": "Keep me signed in on this device",
+    "remember_help": "You won’t be asked to sign in again for 30 days. Leave this off on a shared computer.",
     "submit": "Sign in",
     "submitting": "Signing in…",
     "locked": "Too many failed attempts. The account is temporarily locked. Time left {{time}}",
@@ -201,6 +211,14 @@
     "password_warning": "Sessions on other devices and the host and big screens of open games will close. Continue a game with “Back to the game” in Quizzes.",
     "password_changed": "Password changed. Sessions on other devices, host screens and big screens were closed.",
     "sessions_title": "Sessions",
+    "devices_title": "Devices that stay signed in",
+    "devices_none": "No device stays signed in. You can tick “Keep me signed in on this device” when you sign in.",
+    "device_unknown": "Unknown device",
+    "device_current": "This device",
+    "device_used": "Last used: {{date}}",
+    "device_close": "Sign out",
+    "device_close_of": "{{device}}: sign out",
+    "device_closed": "The device was signed out.",
     "revoke_help": "All sessions except this device, all host screens and all big screens are closed.",
     "revoke_password": "Your password, to confirm",
     "revoke": "Revoke all sessions",

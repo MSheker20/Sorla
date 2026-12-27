@@ -6,6 +6,19 @@
 
 ---
 
+## 2026-12-27 — Stüdyo oturumunu açık tutma
+
+**Yapılanlar:** girişte "Bu cihazda oturumumu açık tut" kutusu, sessiz yenileme, Hesap sayfasında cihaz listesi. `admin_sessions`, migration `0037`; `/auth/refresh`, `/auth/logout`, `/me/sessions`; şartname §3.2e, §8.2, §9.2, S73.
+**Kararlar (kullanıcı):** kutu boş gelir; son kullanımdan 30 gün, en çok 90 gün.
+**Neden uzun ömürlü JWT değil:** `localStorage`'daki anahtarı sayfaya sızan kod kopyalayabilirdi ve tek cihaz kapatılamazdı.
+**Neden anahtar her yenilemede değişmiyor:** birlikte açılan sekmeler aynı çerezle yeniler; değişseydi geç kalan sekme düşerdi.
+**Geri alma güvenli mi:** evet. Eski sürüm `sid`'i ve tabloyu yok sayar; hatırlanan cihazlar yeniden giriş ister.
+
+## 2026-12-27 — Stüdyodan oyuna katılma
+
+**Yapılanlar:** yan menüde "Oyuna katıl" (`Alt+K`; telefonda anasayfa ve hesap paneli). Katılım formu `JoinScreen`'den `JoinForm`'a ayrıldı; `/play` ve stüdyo penceresi aynı formu kullanır. Cihaz bir oyundaysa pencere önce o gruba dönmeyi önerir. Play'de yönetici oturumu olan sekmede "Stüdyoya dön" görünür. Sunucuda değişiklik yok.
+**Neden aynı sekme:** yönetici oturumu `sessionStorage`'dadır, dönüşte sürer; yarışmacı oturumu `localStorage`'dadır, stüdyoya dönünce silinmez.
+
 ## 2026-12-27 — Kesinti ve yedek uyarısı
 
 **Yapılanlar:** `GET /health/backup`, `ops/check-site.sh` (testi `check-site_test.sh`) ve 10 dakikada bir çalışan `monitor.yml`. Site ulaşılamazsa ya da gece yedeği başarısızsa GitHub'da issue açılır ve depo sahibine e-posta gider; düzelince kapanır (DEPLOY §12).

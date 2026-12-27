@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { I18nextProvider } from 'react-i18next'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { clearSession, getSession, setSession } from '@/api/session'
@@ -150,4 +151,23 @@ it('adı alınmış grubuna başka telefondan host onayıyla döner; katılım k
   } finally {
     vi.useRealTimers()
   }
+})
+
+it('"Stüdyoya dön" yalnız yönetici oturumu olan sekmede görünür', () => {
+  setSession('play', 'spk_a', 'g1', '123456')
+  open()
+  expect(screen.queryByRole('link', { name: 'Back to studio' })).toBeNull()
+  cleanup()
+  setSession('admin', 'tok')
+  render(
+    <I18nextProvider i18n={createI18n()}>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <PlayPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </I18nextProvider>,
+  )
+  expect(screen.getByRole('link', { name: 'Back to studio' })).toHaveAttribute('href', '/studio')
+  clearSession('admin')
 })

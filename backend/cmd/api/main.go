@@ -198,6 +198,7 @@ func run() error {
 		go every(ctx, services.PresenceSweepEvery, access.SweepPresence)
 		go every(ctx, services.IdleGameSweepEvery, studio.SweepIdleGames)
 		go every(ctx, services.IdleGameSweepEvery, studio.SweepDemos)
+		go every(ctx, services.AdminSessionSweepEvery, auth.SweepSessions)
 		if initDB(ctx, gdb, cfg.IsProduction(), game, media) {
 			gate.ready.Store(true)
 		} else {

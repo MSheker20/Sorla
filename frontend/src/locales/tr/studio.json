@@ -1,4 +1,12 @@
 {
+  "join": {
+    "title": "Oyuna katıl",
+    "close": "Kapat",
+    "current_title": "Bu cihaz bir oyunda",
+    "resume": "Oyuna dön",
+    "other": "Başka oyuna katıl",
+    "other_hint": "Katılırsan bu cihaz şimdiki grubundan ayrılır."
+  },
   "menu": {
     "label": "Stüdyo menüsü",
     "new_tab": "Yeni sekmede aç",
@@ -70,6 +78,8 @@
     "title": "Stüdyo girişi",
     "email": "E-posta",
     "password": "Şifre",
+    "remember": "Bu cihazda oturumumu açık tut",
+    "remember_help": "30 gün boyunca şifre sorulmaz. Ortak bilgisayarda işaretlemeyin.",
     "submit": "Giriş",
     "submitting": "Giriş yapılıyor…",
     "locked": "Çok fazla hatalı deneme. Hesap geçici olarak kilitlendi. Kalan süre {{time}}",
@@ -201,6 +211,14 @@
     "password_warning": "Diğer cihazlardaki oturumlar ve açık oyunların host ve projeksiyon ekranları kapanır. Oyuna Quizler’deki “Oyuna dön” ile devam edersiniz.",
     "password_changed": "Şifre değiştirildi. Diğer cihazlardaki oturumlar, host ve projeksiyon ekranları kapandı.",
     "sessions_title": "Oturumlar",
+    "devices_title": "Oturumu açık tutulan cihazlar",
+    "devices_none": "Hiçbir cihazda oturum açık tutulmuyor. Girişte “Bu cihazda oturumumu açık tut” kutusunu işaretleyebilirsiniz.",
+    "device_unknown": "Bilinmeyen cihaz",
+    "device_current": "Bu cihaz",
+    "device_used": "Son kullanım: {{date}}",
+    "device_close": "Oturumu kapat",
+    "device_close_of": "{{device}}: oturumu kapat",
+    "device_closed": "Cihazın oturumu kapatıldı.",
     "revoke_help": "Bu cihaz dışındaki tüm oturumlar, host ekranları ve projeksiyon ekranları kapatılır.",
     "revoke_password": "Onaylamak için şifreniz",
     "revoke": "Tüm oturumları iptal et",
