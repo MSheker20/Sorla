@@ -83,6 +83,7 @@ type ActionRequest struct {
 	Confirm         string     // abort: "ABORT"
 	Results         bool       // finish_game: sonuçlar gösterilsin mi
 	Discard         bool       // skip: soru yeniden önerilmesin
+	Finalize        bool       // end_stage: karar bekleyen eşitlik yoksa aynı işlemde kesinleştir
 	// TieResolution finalize'da elle eşitlik kararıdır: ilerleyen gruplar, son etapta birinci(ler); nil = verilmedi.
 	TieResolution []uuid.UUID
 }
@@ -131,7 +132,7 @@ var actionSpecs = map[string]actionSpec{
 	ActionSetZoom:             {from: []string{models.StatusQuestionShown, models.StatusSlideShown, models.StatusAnswering, models.StatusPaused, models.StatusLocked, models.StatusRevealed}, run: runSetZoom},
 	ActionSetFinalView:        {from: []string{models.StatusFinished}, run: runSetFinalView},
 	ActionSetGrandFinal:       {from: nonTerminal, run: runSetGrandFinal, lockParents: true},
-	ActionEndStage:            {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusSlideShown}, target: models.StatusStageResults, run: runEndStage},
+	ActionEndStage:            {from: []string{models.StatusRevealed, models.StatusScoreboard, models.StatusSlideShown}, target: models.StatusStageResults, run: runEndStage, lockParents: true},
 	ActionReopenStage:         {from: []string{models.StatusStageResults}, target: models.StatusScoreboard, run: runReopenStage},
 	ActionFinalize:            {from: []string{models.StatusStageResults}, target: models.StatusFinished, run: runFinalize, lockParents: true},
 	ActionAbort:               {from: nonTerminal, target: models.StatusAborted, run: runAbort, lockParents: true},
@@ -214,7 +215,8 @@ func (g *Game) Act(ctx context.Context, req ActionRequest) (*ActionResult, error
 			return err
 		}
 		if req.FromVersion != s.Version {
-			if spec.target != "" && spec.target == s.Status {
+			done := spec.target != "" && spec.target == s.Status
+			if done || (req.Action == ActionEndStage && req.Finalize && s.Status == models.StatusFinished) {
 				res = &ActionResult{Applied: false, Session: *s}
 				return nil
 			}
@@ -944,7 +946,14 @@ func runEndStage(t *txn) error {
 		return err
 	}
 	t.results = res
-	return t.record(ActionEndStage, models.StatusStageResults, nil, true)
+	if err := t.record(ActionEndStage, models.StatusStageResults, nil, true); err != nil {
+		return err
+	}
+	// Eşitlik kararı host'undur: tek adımda bitirme sonuç ekranında durur.
+	if !t.req.Finalize || res.Tie != nil {
+		return nil
+	}
+	return finalizeStage(t, false)
 }
 
 // scoredResults etabın o anki sıralamasıdır; hiç soru açılmadıysa sonuç yoktur (E43).
@@ -984,7 +993,10 @@ type tieResolutionDoc struct {
 	DecidedAt            time.Time   `json:"decided_at"`
 }
 
-func runFinalize(t *txn) error {
+func runFinalize(t *txn) error { return finalizeStage(t, true) }
+
+// finalizeStage etabı kesinleştirir. withRequest false: request_id aynı işlemdeki end_stage kaydına yazıldı.
+func finalizeStage(t *txn, withRequest bool) error {
 	stage, err := t.r.LockStage(t.s.StageID)
 	if err != nil {
 		return err
@@ -1056,7 +1068,7 @@ func runFinalize(t *txn) error {
 	now := t.now
 	t.s.EndedAt = &now
 	t.results = res
-	return t.record(ActionFinalize, models.StatusFinished, nil, true)
+	return t.record(ActionFinalize, models.StatusFinished, nil, withRequest)
 }
 
 func runAbort(t *txn) error {

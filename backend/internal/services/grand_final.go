@@ -321,6 +321,11 @@ func fillGrandFinal(r *repository.Repo, s *models.GameSession, stage *models.Gam
 		return mapRepoErr(err)
 	}
 	v.GrandFinal, v.GrandFinalLocked = g.GrandFinal, !g.GrandFinal && s.ScoresClosedAt != nil
+	count, err := r.CountStages(g.ID)
+	if err != nil {
+		return err
+	}
+	v.StageCount = int(count)
 	last, voteOnly := false, false
 	if s.Status == models.StatusStageResults && g.GrandFinal {
 		if last, err = isLastStage(r, stage); err != nil {

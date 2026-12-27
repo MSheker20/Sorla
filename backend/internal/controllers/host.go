@@ -379,6 +379,7 @@ type actionBody struct {
 	EntryID         *uuid.UUID `json:"entry_id"`
 	Confirm         string     `json:"confirm"`
 	Discard         bool       `json:"discard"`
+	Finalize        bool       `json:"finalize"`
 	TieResolution   *tieBody   `json:"tie_resolution"`
 }
 
@@ -427,7 +428,7 @@ func (h *hostController) action(c *gin.Context) {
 	res, err := h.d.Game.Act(c.Request.Context(), services.ActionRequest{SessionID: sid, Action: name,
 		FromVersion: *body.FromVersion, RequestID: rid, Actor: services.HostActor(middleware.HostFrom(c).SessionID),
 		QuestionID: body.QuestionID, SlideID: body.SlideID, Seconds: body.Seconds, SQID: body.SQID, CorrectOptionID: body.CorrectOptionID,
-		Reason: body.Reason, Locale: body.Locale, Enabled: body.Enabled, Playing: body.Playing, Track: body.Track, Zoom: body.Zoom, View: body.View, Mode: body.Mode, EntryID: body.EntryID, Confirm: body.Confirm, Discard: body.Discard, TieResolution: body.tieIDs()})
+		Reason: body.Reason, Locale: body.Locale, Enabled: body.Enabled, Playing: body.Playing, Track: body.Track, Zoom: body.Zoom, View: body.View, Mode: body.Mode, EntryID: body.EntryID, Confirm: body.Confirm, Discard: body.Discard, Finalize: body.Finalize, TieResolution: body.tieIDs()})
 	if err != nil {
 		Fail(c, err)
 		return

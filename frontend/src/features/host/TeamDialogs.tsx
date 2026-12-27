@@ -10,7 +10,7 @@ import { Dialog } from '@/components/Dialog'
 import { ConfirmRemove } from './Controllers'
 import { errorText } from '@/lib/errorText'
 import { getHostGame, getStageTeams, getTeamDevices, hostKeys, hostRemoveTeam, hostRemoveTeams, putStageTeams, revokeTeamDevice, withdrawStageTeam } from './hostApi'
-import { MAX_STAGE_TEAMS, nextStageTeamIds, pickText, resolveTitle, stageEditMode } from './hostLogic'
+import { isSingleStage, MAX_STAGE_TEAMS, nextStageTeamIds, pickText, resolveTitle, stageEditMode } from './hostLogic'
 import { btnDanger, btnPrimary, btnSecondary, inputCls } from './ui'
 
 interface DialogProps {
@@ -34,6 +34,7 @@ export function StageTeamsDialog({ state, locales, onClose }: DialogProps): JSX.
   const { t } = useTranslation('host')
   const qc = useQueryClient()
   const session = state.session
+  const single = isSingleStage(state)
   const game = useQuery({ queryKey: hostKeys.game(), queryFn: ({ signal }) => getHostGame(signal), retry: false })
   const stages = (game.data?.stages ?? []).filter((s) => s.status !== 'completed')
   const [picked, setPicked] = useState(session?.stage_id ?? '')
@@ -69,28 +70,32 @@ export function StageTeamsDialog({ state, locales, onClose }: DialogProps): JSX.
   const overLimit = checked.size > MAX_STAGE_TEAMS
 
   return (
-    <Dialog title={t('stage_teams.title')} onClose={onClose} className="max-w-xl">
+    <Dialog title={t(single ? 'single.teams_title' : 'stage_teams.title')} onClose={onClose} className="max-w-xl">
       <form className="flex flex-col gap-3" onSubmit={submit}>
-        <label htmlFor="stage-teams-stage" className="text-sm font-semibold">
-          {t('stage_teams.stage')}
-        </label>
-        <select
-          id="stage-teams-stage"
-          className={inputCls}
-          value={stage?.id ?? ''}
-          onChange={(e) => {
-            setPicked(e.target.value)
-            setEdits({})
-            save.reset()
-          }}
-        >
-          {stages.map((s) => (
-            <option key={s.id} value={s.id}>
-              {resolveTitle(s.title, locales)}
-            </option>
-          ))}
-        </select>
-        <p className="text-sm text-ink-muted">{t(`stage_teams.mode_${mode}`)}</p>
+        {!single && (
+          <>
+            <label htmlFor="stage-teams-stage" className="text-sm font-semibold">
+              {t('stage_teams.stage')}
+            </label>
+            <select
+              id="stage-teams-stage"
+              className={inputCls}
+              value={stage?.id ?? ''}
+              onChange={(e) => {
+                setPicked(e.target.value)
+                setEdits({})
+                save.reset()
+              }}
+            >
+              {stages.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {resolveTitle(s.title, locales)}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+        <p className="text-sm text-ink-muted">{t(single ? `single.mode_${mode}` : `stage_teams.mode_${mode}`)}</p>
         <fieldset className="flex flex-col gap-1" disabled={mode === 'none' || save.isPending}>
           <legend className="text-sm font-semibold">{t('stage_teams.teams')}</legend>
           {gameTeams.map((g) => {
@@ -152,7 +157,7 @@ export function WithdrawDialog({ state, locales, onClose }: DialogProps): JSX.El
   })
 
   return (
-    <Dialog title={t('withdraw.title')} onClose={onClose} className="max-w-md">
+    <Dialog title={t(isSingleStage(state) ? 'single.withdraw_title' : 'withdraw.title')} onClose={onClose} className="max-w-md">
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {

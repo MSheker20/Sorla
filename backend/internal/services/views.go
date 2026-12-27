@@ -591,6 +591,8 @@ type HostView struct {
 	GrandFinalLocked bool
 	ScoresClosed     bool
 	NextFinalView    string
+	// StageCount oyunun etap sayısı; tek etaplı oyunda host "etap" adımlarını görmez.
+	StageCount int
 }
 
 // TiebreakInfo eşitlik havuzunun durumu.

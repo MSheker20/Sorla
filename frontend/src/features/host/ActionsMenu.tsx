@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { HostState } from '@/api/types'
 
+import { isSingleStage } from './hostLogic'
 import { MenuButton } from './MenuButton'
 import { JoinToggle } from './QuestionPane'
 import { DevicesDialog, RemoveTeamDialog, RemoveTeamsDialog, StageTeamsDialog, WithdrawDialog } from './TeamDialogs'
@@ -55,7 +56,7 @@ export function ActionsMenu({ state, locales, connected, runner }: ActionsMenuPr
         disabled={runner.pending !== null || !connected}
         items={ITEMS.map((item) => ({
           id: item,
-          label: t(`actions.${item}`),
+          label: t(isSingleStage(state) && (item === 'stage_teams' || item === 'withdraw') ? `single.${item}` : `actions.${item}`),
           onSelect: () => {
             setDialog(item)
           },

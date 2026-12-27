@@ -845,6 +845,8 @@ Adres `/host/:gameId`. **PIN yoktur:** host oturumu yönetici girişinden türet
 | `finished` (Büyük final) | Puan yarışını başlat → 3. sırayı aç → 2. sırayı aç → Birinciyi aç → Podyumu göster | Podyuma geç (onaylı) | — |
 | `finished` (oyun bitti) | Özeti göster → Sonraki bulgu → Podyuma dön | — | — |
 
+**Etapsız oyun** (`stage_count = 1`): hiçbir ekranda "etap" yazmaz. Son sorunun cevabı açılınca birincil düğme "Oyunu bitir"dir, puan tablosu yanında ikincil kalır; soru kaldıysa "Oyunu bitir" ikincildir (E). Tek onay ister ve kesinleştirmeyi de yapar (`end_stage {finalize: true}`). Birincilik eşitse sonuç ekranında durur; karar verilince düğme yine "Oyunu bitir"dir.
+
 Oyun bitince ana bölgede etap listesi yerine oyun özeti (bulgular; ekrandaki "Ekranda" ile işaretli) ve son etabın sıralaması durur. Gösterilecek bulgu yoksa kumanda çubuğu çizilmez. Büyük final sürerken bulguların yerinde "Yalnız siz görüyorsunuz" notuyla gerçek sıralama durur.
 
 **"O mu bu mu" (`versus`):** aynı çubuk, tek düğme akışı: Tabloyu göster → Oylamayı başlat → Kazananı göster → Sonraki eşleşme → … → Şampiyonu göster. "Kazananı göster" ara kilitleme istemez; basılı tutma kuralı aynıdır. Beraberlikte birincil düğme "Kura çek" olur; soru bölgesindeki panelde kura, "Yeniden oylat (10 sn)" (bir kez) ve "Ben seçerim" durur. "Oylamayı bırak" onay ister. Soru bölgesi iki girişi, canlı oy sayısını ve yüzdeyi gösterir; puan, doğru cevap perdesi ve büyütme yoktur. Grup satırında A/B yazılır; verilen oy değişmez ve silinmez. Doğru/yanlış yerine yalnız harf görünür. "Sırada" bölümü giriş ve eşleşme sayısını yazar.

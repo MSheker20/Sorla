@@ -120,7 +120,7 @@ test('hazır gruplar: stüdyoda kurulum, 2 etaplı plan, baştan sona oyun', asy
       ])
       if (q === 1) {
         await expect(p1.getByText('+10 pts')).toBeVisible()
-        await expect(p3.getByText('✕ Wrong')).toBeVisible()
+        await expect(p3.locator('[data-result="wrong"]')).toBeVisible()
       }
       await control(host, 'Show scoreboard')
       if (q < 3) await expect(host.getByRole('button', { name: 'Show next question', exact: true })).toBeVisible()

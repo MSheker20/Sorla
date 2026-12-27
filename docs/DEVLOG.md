@@ -6,11 +6,16 @@
 
 ---
 
+## 2026-12-27 — Etapsız oyunda tek "Oyunu bitir"
+
+**Yapılanlar:** tek etaplı oyunda son cevaptan podyuma 9 yerine 7, Büyük final kapalıyken 4 yerine 2 dokunuş. `end_stage` eylemi `finalize: true` alır, host durumu `session.stage_count` taşır; host, telefon ve büyük ekran etapsız oyunda "etap" yazmaz.
+**Kararlar (kullanıcı):** sıraları host açmaya devam eder, tören kendiliğinden ilerlemez. Etaplı yarışmanın akışı değişmedi.
+**Neden sunucuda tek işlem:** iki ayrı istekte ikincisi düşerse oyun yarıda kalır, büyük ekranda da sonuç ekranı bir an görünürdü.
+
 ## 2026-12-27 — Oyun anında okunurluk
 
 **Yapılanlar:** UX incelemesinin ilk üç bulgusu. Yatay telefonda bütün şıklar ekrana sığar; uzun grup adı podyumda ve basılı kartta kesilmez; telefonda doğru, yanlış ve cevapsız sonuç birbirinden ayrılır. Ayrıntı DESIGN §5.1.8, §5.3; test `e2e/readable-play.spec.ts`.
 **Karar (kullanıcı):** cevap açılınca yanlış şıkların solması bilinçlidir. İnceleme bunu okunurluk sorunu saymıştı; PR 108'de kalkan solma yayına çıkmadan geri geldi.
-**Açık konu (kullanıcı erteledi):** kısa oyunu bitirmek için gereken 9 dokunuş ve "etap" sözcüğü.
 
 ## 2026-12-27 — Temel imajların GHCR kopyası, AWS yedeği
 

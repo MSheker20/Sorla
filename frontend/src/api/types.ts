@@ -413,6 +413,8 @@ export interface HostTransition {
 export interface HostSession {
   id: Uuid
   stage_id: Uuid
+  /** Oyunun etap sayısı (backend her zaman yazar; eski test fikstürleri için isteğe bağlı). */
+  stage_count?: number
   status: string
   version: number
   rev: number

@@ -190,14 +190,14 @@
       "title": "Grand final",
       "lead": "When the grand final is on, scores are hidden for the last 3 questions, or only the last one in games shorter than 10 questions. The winner is then revealed step by step. The setting is on for new quizzes.",
       "steps": [
-        "After the last question, press “End stage”. If any score needs correcting, do it now.",
-        "Press “Finalize stage” and confirm. Scores cannot be changed after this.",
+        "After the last question, correct any scores that need it.",
+        "Press “Finish game” and confirm. Scores cannot be changed after this. In a competition with stages you see “End stage” and then “Finalize stage” instead.",
         "Continue with the large button: “Start the score race”, “Reveal 3rd place”, “Reveal 2nd place”, “Reveal the winner” and “Show the podium”.",
         "Press “Show summary” to bring up facts such as the toughest question and the fastest team."
       ],
       "notes": [
-        "If first place is tied, you choose the winner at the host desk before finalizing, or pick “Shared first place”.",
-        "If you do not want the grand final, turn it off on the quiz's “Settings” page or, during the game, in the “Fix and settings” panel. When it is off, the podium appears as soon as the stage is finalized."
+        "If first place is tied, the game does not finish right away: you choose the winner at the host desk, or pick “Shared first place”.",
+        "If you do not want the grand final, turn it off on the quiz's “Settings” page or, during the game, in the “Fix and settings” panel. When it is off, the podium appears as soon as the game is finished."
       ]
     },
     "results": {

@@ -16,6 +16,7 @@ import {
   CONTROL_KEYS,
   formatClock,
   isInteractiveTarget,
+  isSingleStage,
   MAX_EXTENSION_SEC,
   nextFinalView,
   ownsLetterKeys,
@@ -46,7 +47,7 @@ interface ControlBarProps {
   unsaved: number
 }
 
-type Confirm = 'finalize' | 'reveal' | 'skip_to_podium'
+type Confirm = 'finalize' | 'end_game' | 'reveal' | 'skip_to_podium'
 
 /** Sabit kumanda çubuğu: durum ve süre solda, ikincil eylemler ve hep aynı yerdeki tek birincil düğme sağda (DESIGN §5.2). */
 export function ControlBar({ state, receivedAt, runner, connected, tieSelection, tieSlots, unsaved }: ControlBarProps): JSX.Element | null {
@@ -59,6 +60,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const swallowClick = useRef(false)
 
+  const single = isSingleStage(state)
   const session = state.session
   const status = session?.status ?? ''
   const versus = versusOf(state)
@@ -107,6 +109,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
     if (id === 'resolve_tie') params.mode = 'coin'
     if (id === 'finalize' && tieSlots !== null) params.tie_resolution = { advancing_team_ids: tieSelection ?? [] }
     if (id === 'skip_to_podium') void runner.runAction(session.id, 'set_final_view', session.version, { view: 'podium' })
+    else if (id === 'end_game') void runner.runAction(session.id, 'end_stage', session.version, { finalize: true })
     else void runner.runAction(session.id, id, session.version, params)
   }
   const addTime = (seconds: number): void => {
@@ -116,12 +119,12 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
   }
   const choose = (a: SecondaryAction): void => {
     if (a.id === 'add_time') addTime(a.seconds ?? 0)
-    else if (a.id === 'finalize' || a.id === 'reveal' || a.id === 'skip_to_podium') setConfirming(a.id)
+    else if (a.id === 'finalize' || a.id === 'end_game' || a.id === 'reveal' || a.id === 'skip_to_podium') setConfirming(a.id)
     else fire(a.id)
   }
   const activatePrimary = (): void => {
     if (blocked || primary === undefined || primary === 'reveal') return
-    if (primary === 'finalize') setConfirming('finalize')
+    if (primary === 'finalize' || primary === 'end_game') setConfirming(primary)
     else fire(primary)
   }
   const startHold = (): void => {
@@ -150,6 +153,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
     e.preventDefault()
     if (busy || !connected) return
     if (action.kind === 'add_time') addTime(action.seconds)
+    else if (action.id === 'end_game') setConfirming('end_game')
     else fire(action.id)
   }
   const handlers = useRef({ onKey, cancelHold })
@@ -212,7 +216,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
       const shortcut = wide ? keyOf(a) : undefined
       return {
         id: `${a.id}${String(a.seconds ?? '')}`,
-        label: secondaryLabel(a),
+        label: secondaryLabel(a, state),
         ...(shortcut === undefined ? {} : { shortcut }),
         onSelect: () => {
           choose(a)
@@ -236,8 +240,14 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
     cancelHold()
   }
 
+  const endGame = {
+    title: t('confirm.end_title'),
+    body: t(status !== 'stage_results' && state.next_question !== undefined ? 'confirm.end_body_left' : 'confirm.end_body'),
+    yes: t('confirm.end_yes'),
+  }
   const confirmTexts = {
-    finalize: { title: t('confirm.finalize_title'), body: t('confirm.finalize_body'), yes: t('confirm.finalize_yes') },
+    end_game: endGame,
+    finalize: single ? endGame : { title: t('confirm.finalize_title'), body: t('confirm.finalize_body'), yes: t('confirm.finalize_yes') },
     reveal: {
       title: t('confirm.reveal_title'),
       body: waiting > 0 ? t('confirm.reveal_body', { count: waiting }) : t('confirm.reveal_body_all'),
@@ -253,7 +263,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
     >
       <div className="flex min-h-12 items-center gap-3 lg:contents">
         <div className="whitespace-nowrap">
-          <h2 className="text-sm font-medium text-ink-muted">{versus !== null && (status === 'revealed' || status === 'question_shown') ? t(status === 'revealed' ? 'versus.state_result' : 'versus.state_table') : t(`state.${stateKey(status)}`)}</h2>
+          <h2 className="text-sm font-medium text-ink-muted">{versus !== null && (status === 'revealed' || status === 'question_shown') ? t(status === 'revealed' ? 'versus.state_result' : 'versus.state_table') : t(`state.${stateKey(status, single)}`)}</h2>
           <TimeLeft state={state} receivedAt={receivedAt} />
         </div>
         {canEditAnswers(status) && (
@@ -287,7 +297,7 @@ export function ControlBar({ state, receivedAt, runner, connected, tieSelection,
                   choose(a)
                 }}
               >
-                {secondaryLabel(a)}
+                {secondaryLabel(a, state)}
                 {shortcut !== undefined && (
                   <kbd aria-hidden="true" className={`${kbdCls} max-lg:hidden`}>
                     {shortcut}

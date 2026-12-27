@@ -61,7 +61,7 @@ test('açık giriş: ekranı aç, PIN ile katılım, ad çakışması, grup çı
     await expect(host.getByRole('listitem').filter({ hasText: 'Gamma Team' })).toHaveCount(0)
     await expect(display.getByText('2 / 2 teams connected')).toBeVisible()
 
-    // Tek etap: bir soru oynanır, etap kesinleştirilince oyun biter.
+    // Tek etap: bir soru oynanır, "Oyunu bitir" ve tek onayla biter.
     await showQuestion(host)
     await control(host, 'Start timer')
     await optionButton(p1, 'A').click()
@@ -71,11 +71,13 @@ test('açık giriş: ekranı aç, PIN ile katılım, ad çakışması, grup çı
     await control(host, 'Lock answers')
     await holdReveal(host)
     await expect(p1.getByText('+10 pts')).toBeVisible()
+    // Bir soru daha var: bitirme menüdedir, onay sorulmamış soruyu söyler; "etap" geçmez.
     await control(host, 'More actions')
-    await host.getByRole('menuitem', { name: 'End stage' }).click()
-    await expect(host.getByRole('heading', { name: 'Stage results' })).toBeVisible()
-    await control(host, 'Finalize stage')
-    await control(host, 'Finalize')
+    await host.getByRole('menuitem', { name: 'Finish game' }).click()
+    await expect(host.getByRole('dialog')).toContainText('The remaining questions will not be played.')
+    await expect(host.getByText(/stage/i)).toHaveCount(0)
+    await expect(p1.getByText(/stage/i)).toHaveCount(0)
+    await host.getByRole('dialog').getByRole('button', { name: 'Finish', exact: true }).click()
     await expect(p1.getByRole('main').getByText('Look at the screen')).toBeVisible()
     await skipToPodium(host)
     await expect(p1.getByTestId('won')).toBeVisible()
