@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/MSheker20/Sorla/backend/internal/services"
 	"github.com/gin-gonic/gin"
 )
 
@@ -28,11 +29,12 @@ type BuildInfo struct {
 type SystemController struct {
 	db   Pinger // nil olabilir (veritabanı yok)
 	info BuildInfo
+	site services.Site
 }
 
 // NewSystemController db nil ise /health/ready her zaman 503 döner.
-func NewSystemController(db Pinger, info BuildInfo) *SystemController {
-	return &SystemController{db: db, info: info}
+func NewSystemController(db Pinger, info BuildInfo, site services.Site) *SystemController {
+	return &SystemController{db: db, info: info, site: site}
 }
 
 // Health canlılık: veritabanına dokunmaz, zarfsızdır.
@@ -54,6 +56,15 @@ func (s *SystemController) Ready(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "ready"})
+}
+
+// Backup gece yedeğinin durumudur; dış izleme okur (ops/check-site.sh). Veritabanına dokunmaz, zarfsızdır.
+func (s *SystemController) Backup(c *gin.Context) {
+	status, code := s.site.BackupHealth(time.Now()), http.StatusOK
+	if status != "ok" {
+		code = http.StatusServiceUnavailable
+	}
+	c.JSON(code, gin.H{"status": status})
 }
 
 // Version derleme bilgisini zarflı döner.
