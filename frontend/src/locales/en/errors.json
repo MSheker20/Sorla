@@ -31,7 +31,7 @@
   "session_open": "A session is already open.",
   "stage_not_pending": "This stage cannot be started.",
   "previous_stage_incomplete": "The previous stage is not finished yet.",
-  "not_enough_teams": "There are not enough groups to start the stage.",
+  "not_enough_teams": "There are not enough teams to start.",
   "display_key_limit": "The display key limit has been reached.",
   "invalid_request_id": "The request ID is not valid.",
   "unsupported_locale": "This language is not supported.",

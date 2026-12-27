@@ -41,6 +41,26 @@ describe('availableControls (PC §4.3)', () => {
     expect(ids('revealed', false)).not.toContain('show_question')
   })
 
+  it('etapsız oyunda bitiş tek eylemdir: son soruda birincil, soru kaldıysa ikincil', () => {
+    const single = (status: string, withNext = true) => {
+      const s = makeState(status)
+      if (s.session) s.session.stage_count = 1
+      if (!withNext) delete s.next_question
+      return s
+    }
+    const list = (status: string, withNext = true): string[] =>
+      availableControls(single(status, withNext)).map((c) => `${c.id}${c.primary ? '*' : ''}`)
+    expect(list('revealed')).toEqual(['show_scoreboard*', 'show_question', 'end_game'])
+    expect(list('scoreboard')).toEqual(['show_question*', 'end_game'])
+    expect(list('revealed', false)).toEqual(['end_game*', 'show_scoreboard'])
+    expect(list('scoreboard', false)).toEqual(['end_game*'])
+    expect(secondaryActions(single('revealed', false))).toEqual([{ id: 'show_scoreboard', prominent: true }])
+    // Eşitlik turu sorusu oyunu bitirmez, sonuçlara döner.
+    const round = single('revealed', false)
+    if (round.question) round.question.tiebreak_team_ids = ['a', 'b']
+    expect(availableControls(round).map((c) => c.id)).toEqual(['end_stage'])
+  })
+
   it('sonlu durumlarda ve oturum yokken eylem yoktur', () => {
     expect(ids('finished')).toEqual([])
     expect(ids('aborted')).toEqual([])

@@ -22,7 +22,7 @@ import { DisplayDialog } from './DisplayDialog'
 import { EndGame } from './EndGame'
 import { FinalPanel } from './FinalPanel'
 import { getHostGame, hostKeys } from './hostApi'
-import { hasLiveSession, isTerminalStatus, ownsLetterKeys, resolveTitle, pickText } from './hostLogic'
+import { hasLiveSession, isSingleStage, isTerminalStatus, ownsLetterKeys, resolveTitle, pickText, stateKey } from './hostLogic'
 import { PairDialog } from './PairDialog'
 import { SessionView } from './SessionView'
 import { StageStart } from './StageStart'
@@ -256,7 +256,7 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
   let place = ''
   if (state?.summary !== undefined) place = t('state.finished')
   else if (live_ && status === 'lobby') place = t('state.lobby')
-  else if (live_ && status === 'stage_results') place = t('state.stage_results')
+  else if (live_ && status === 'stage_results') place = t(`state.${stateKey(status, state !== undefined && isSingleStage(state))}`)
   else if (live_ && state?.question !== undefined) {
     place =
       state.question.tiebreak_team_ids != null
@@ -347,7 +347,7 @@ function HostAnnouncer({ state, receivedAt }: { state: HostState | undefined; re
   const announced = useHostAnnouncement(state, receivedAt)
   const a = announced.announcement
   let text = ''
-  if (a?.kind === 'state') text = t('announce.state', { state: t(`state.${announcedStateKey(a.status)}`) })
+  if (a?.kind === 'state') text = t('announce.state', { state: t(`state.${a.status === 'stage_results' && state !== undefined && isSingleStage(state) ? 'results' : announcedStateKey(a.status)}`) })
   else if (a?.kind === 'remaining') text = t('announce.remaining', { count: a.seconds })
   else if (a?.kind === 'time_up') text = t('announce.time_up')
   else if (a?.kind === 'versus') {

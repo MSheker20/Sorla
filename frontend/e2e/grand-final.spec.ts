@@ -82,7 +82,7 @@ test('büyük final: puanlar kapanır, perde iner, sıralar Boşluk ile açılı
     await expect(display.getByTestId('scores-closed')).toBeVisible()
     await expectAccessible(display)
     await hostAct(request, game.hostToken, 'end_stage')
-    await expect(host.getByRole('heading', { name: 'Stage results' })).toBeVisible()
+    await expect(host.getByRole('heading', { name: 'Results', exact: true })).toBeVisible()
     await expect(display.getByTestId('scores-closed')).toBeVisible()
     await hostAct(request, game.hostToken, 'finalize')
 
@@ -179,10 +179,10 @@ test('birincilik eşitliği: tur oynanır, eşitlik sürerse ortak birincilik se
 
     await expect(host.getByTestId('tiebreak-note')).toHaveText('There are no tiebreak questions. Choose first place here.')
     await expect(display.getByTestId('scores-closed')).toBeVisible()
-    await expect(host.getByRole('button', { name: 'Finalize stage', exact: true })).toBeDisabled()
+    await expect(host.getByRole('button', { name: 'Finish game', exact: true })).toBeDisabled()
     await host.getByRole('radio', { name: 'Shared first place' }).check()
-    await host.getByRole('button', { name: 'Finalize stage', exact: true }).click()
-    await host.getByRole('button', { name: 'Finalize', exact: true }).click()
+    await host.getByRole('button', { name: 'Finish game', exact: true }).click()
+    await host.getByRole('button', { name: 'Finish', exact: true }).click()
 
     // Tek puanlı soru: yarış yok; ortak birincilikte ikinci sıra da yok.
     await expect(display.getByTestId('curtain')).toBeVisible()

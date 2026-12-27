@@ -13,6 +13,8 @@ export type ControlId =
   | 'reveal'
   | 'show_scoreboard'
   | 'end_stage'
+  /** Etapsız oyunda `end_stage` + `finalize` tek adımda; birincilik eşitse sonuç ekranında durur. */
+  | 'end_game'
   | 'reopen_stage'
   | 'finalize'
   | 'reopen'
@@ -43,6 +45,11 @@ export function answerScope(question: HostQuestion | undefined): string | undefi
   return `${versus.match_id}:${currentMatch(versus)?.revote_used === true ? '2' : '1'}`
 }
 
+/** Etapsız (tek etaplı) oyun: host "etap" sözünü ve adımlarını görmez. */
+export function isSingleStage(state: HostState): boolean {
+  return state.session?.stage_count === 1
+}
+
 /** `HostState` izinli eylem listesi vermez; liste PC §4.3 geçiş tablosundan türetilir. */
 export function availableControls(state: HostState): ControlSpec[] {
   const session = state.session
@@ -52,6 +59,7 @@ export function availableControls(state: HostState): ControlSpec[] {
   // Sıradaki ara slayt varsa "İleri" önce onu açar; "Soruyu göster" slaytı atlar.
   const hasSlide = state.next_slide !== undefined
   const slide = hasSlide ? [c('show_slide', true)] : []
+  const end: ControlId = isSingleStage(state) ? 'end_game' : 'end_stage'
   const versus = versusOf(state)
   if (versus !== null) {
     // Kilitleme ara adımı önerilmez: birincil düğme oylamadan doğrudan kazanana geçer.
@@ -60,7 +68,7 @@ export function availableControls(state: HostState): ControlSpec[] {
       if (versus.tie) return [c('resolve_tie', true)]
       if (!versus.final) return [c('next_match', true)]
       // Oylama puansızdır: puan tablosu birincil adım değildir.
-      const rest = [c('show_scoreboard'), c('end_stage', !hasSlide && !hasNext)]
+      const rest = [c('show_scoreboard'), c(end, !hasSlide && !hasNext)]
       return [...slide, ...(hasNext ? [c('show_question', !hasSlide)] : []), ...rest]
     }
   }
@@ -78,18 +86,20 @@ export function availableControls(state: HostState): ControlSpec[] {
     case 'revealed':
       // Eşitlik turu sorusundan yalnız sonuçlara dönülür (PC §4.3).
       if (inTiebreakRound(state)) return [c('end_stage', true)]
+      // Etapsız oyunun son sorusu: puan tablosu atlanabilir, sıradaki adım bitiştir.
+      if (end === 'end_game' && !hasSlide && !hasNext) return [c(end, true), c('show_scoreboard')]
       return [
         c('show_scoreboard', true),
         ...(hasSlide ? [c('show_slide')] : []),
         ...(hasNext ? [c('show_question')] : []),
-        c('end_stage'),
+        c(end),
       ]
     case 'scoreboard':
     case 'slide_shown':
-      if (hasSlide) return [...slide, ...(hasNext ? [c('show_question')] : []), c('end_stage')]
+      if (hasSlide) return [...slide, ...(hasNext ? [c('show_question')] : []), c(end)]
       return hasNext
-        ? [c('show_question', true), c('end_stage')]
-        : [c('end_stage', true)]
+        ? [c('show_question', true), c(end)]
+        : [c(end, true)]
     case 'stage_results': {
       const results = state.results
       const canTiebreak = results?.tie != null && (results.tiebreak?.questions_left ?? 0) > 0
@@ -224,7 +234,7 @@ export function contentLocalesOf(state: HostState): string[] {
 
 // ---- Kumanda çubuğu ve klavye kısayolları (DESIGN §5.2) ----
 
-/** Birincil eylem her zaman Boşluk'tur; diğer harfler burada. Tehlikeli eylemler (atla, kesinleştir, iptal) harfsizdir. */
+/** Birincil eylem her zaman Boşluk'tur; diğer harfler burada. Tehlikeli eylemler (atla, kesinleştir, iptal) harfsizdir; oyunu bitirme harfle de onay ister. */
 export const CONTROL_KEYS: Partial<Record<ControlId, string>> = {
   pause: 'P',
   resume: 'P',
@@ -232,6 +242,7 @@ export const CONTROL_KEYS: Partial<Record<ControlId, string>> = {
   reopen: 'O',
   show_question: 'N',
   end_stage: 'E',
+  end_game: 'E',
   reopen_stage: 'G',
 }
 export const SHORTCUT_ADD_SECONDS = 10
@@ -260,8 +271,8 @@ const PROMINENT: Record<string, readonly ControlId[]> = {
   paused: ['close'],
   locked: ['reopen'],
   revealed: ['show_slide', 'show_question'],
-  scoreboard: ['show_question', 'end_stage'],
-  slide_shown: ['show_question', 'end_stage'],
+  scoreboard: ['show_question', 'end_stage', 'end_game'],
+  slide_shown: ['show_question', 'end_stage', 'end_game'],
   stage_results: ['finalize', 'reopen_stage'],
   finished: ['skip_to_podium'],
 }
@@ -269,9 +280,12 @@ const PROMINENT: Record<string, readonly ControlId[]> = {
 /** Birincil dışındaki geçerli eylemler, görünme sırasıyla. */
 export function secondaryActions(state: HostState): SecondaryAction[] {
   const status = state.session?.status ?? ''
-  const list: SecondaryAction[] = availableControls(state)
+  const controls = availableControls(state)
+  // Son soruda birincil düğme oyunu bitirir; puan tablosu yanında görünür kalır (oylama puansızdır).
+  const lastScores = versusOf(state) === null && controls.some((c) => c.primary && c.id === 'end_game')
+  const list: SecondaryAction[] = controls
     .filter((c) => !c.primary)
-    .map((c) => ({ id: c.id, prominent: PROMINENT[status]?.includes(c.id) === true }))
+    .map((c) => ({ id: c.id, prominent: PROMINENT[status]?.includes(c.id) === true || (lastScores && c.id === 'show_scoreboard') }))
   if (canAddTime(status)) list.splice(1, 0, ...[10, 30, 60].map((seconds) => ({ id: 'add_time' as const, seconds, prominent: seconds === 10 })))
   return list
 }
@@ -360,8 +374,9 @@ export function nextStageTeamIds(rows: StageTeam[], gameTeamIds: readonly string
 const STATE_KEYS = ['lobby', 'question_shown', 'slide_shown', 'answering', 'paused', 'locked', 'revealed', 'scoreboard', 'stage_results', 'finished'] as const
 export type StateKey = (typeof STATE_KEYS)[number]
 
-/** Durum → `state.*` çeviri anahtarı. */
-export function stateKey(status: string): StateKey | 'unknown' {
+/** Durum → `state.*` çeviri anahtarı; etapsız oyunda sonuç ekranı "Etap sonucu" değildir. */
+export function stateKey(status: string, single = false): StateKey | 'results' | 'unknown' {
+  if (single && status === 'stage_results') return 'results'
   return STATE_KEYS.find((k) => k === status) ?? 'unknown'
 }
 

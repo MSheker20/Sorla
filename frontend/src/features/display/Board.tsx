@@ -60,7 +60,7 @@ export function Board({ status, teams, rankBefore, stage = null, nextUp = null }
       <div className="flex shrink-0 items-center justify-between gap-8">
         <div>
           <h1 id="board-title" className="text-d-title leading-none font-title font-extrabold uppercase [font-stretch:118%]">
-            {t(`board.${status}`)}
+            {t(status === 'stage_results' && stage?.stageCount === 1 ? 'board.results' : `board.${status}`)}
           </h1>
           {cut !== null && stage !== null && stage.advanceCount !== null && (
             <p className="mt-2 text-d-meta text-ink-muted">{t('board.advance_rule', { count: stage.advanceCount })}</p>

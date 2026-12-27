@@ -101,18 +101,14 @@ test('"O mu bu mu": tablo, oylama, beraberlik, şampiyon, sonuçlar', async ({ b
     await side(phones[0], 'B').click()
     await side(phones[1], 'B').click()
     await expect(phones[1].getByText('Your vote: B, locked')).toBeVisible()
-    await hold('Show champion', 'End stage')
+    await hold('Show champion', 'Finish game')
     await expect(display.getByText('Champion', { exact: true })).toBeVisible()
     await expectAccessible(display, 'display şampiyon')
     await expectAccessible(phones[1], 'telefon sonuç')
 
     // Bitiş: podyum değil şampiyon
-    await press('End stage')
-    await expect(display.locator('[data-status="stage_results"]').getByText('Champion', { exact: true })).toBeVisible()
-    await expect(phones[0].locator('p', { hasText: 'Look at the screen' })).toBeVisible()
-    await expectAccessible(display, 'display etap sonucu')
-    await press('Finalize stage')
-    await host.getByRole('button', { name: 'Finalize', exact: true }).click()
+    await press('Finish game')
+    await host.getByRole('button', { name: 'Finish', exact: true }).click()
     await expect(phones[0].locator('p', { hasText: 'Competition complete' })).toBeVisible()
     await expect(display.getByText('Champion', { exact: true })).toBeVisible()
 

@@ -84,6 +84,7 @@
   },
   "stage": {
     "results_title": "Etap bitti. Sonuç bekleniyor",
+    "game_results_title": "Sorular bitti. Sonuç bekleniyor",
     "not_final": "Sıralama henüz kesinleşmedi.",
     "finished_title": "Etap sonucu",
     "name": "Etap: {{name}}",

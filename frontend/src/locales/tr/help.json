@@ -190,14 +190,14 @@
       "title": "Büyük final",
       "lead": "Büyük final açıksa son 3 soruda, 10 sorudan kısa oyunda yalnız son soruda puanlar gizlenir. Kazanan en sonda adım adım açılır. Yeni quizlerde bu ayar açık gelir.",
       "steps": [
-        "Son sorudan sonra “Etabı bitir” düğmesine basın. Düzeltecek puan varsa şimdi düzeltin.",
-        "“Etabı kesinleştir” deyin ve onaylayın. Bundan sonra puanlar değiştirilemez.",
+        "Son sorudan sonra düzeltecek puan varsa şimdi düzeltin.",
+        "“Oyunu bitir” düğmesine basın ve onaylayın. Bundan sonra puanlar değiştirilemez. Etaplı yarışmada bunun yerine “Etabı bitir”, sonra “Etabı kesinleştir” görünür.",
         "Büyük düğmeyle ilerleyin: “Puan yarışını başlat”, “3. sırayı aç”, “2. sırayı aç”, “Birinciyi aç” ve “Podyumu göster”.",
         "“Özeti göster” ile en zor soru ve en hızlı grup gibi bilgileri ekrana getirin."
       ],
       "notes": [
-        "Birincilik eşitse kesinleştirmeden önce sunucu masasında birinciyi siz seçersiniz ya da “Ortak birincilik” dersiniz.",
-        "Büyük finali istemiyorsanız quizin “Ayarlar” sayfasından ya da oyun sırasında “Düzelt ve ayarlar” panelinden kapatın. Kapalıyken etap kesinleşince podyum hemen görünür."
+        "Birincilik eşitse oyun hemen bitmez: sunucu masasında birinciyi siz seçersiniz ya da “Ortak birincilik” dersiniz.",
+        "Büyük finali istemiyorsanız quizin “Ayarlar” sayfasından ya da oyun sırasında “Düzelt ve ayarlar” panelinden kapatın. Kapalıyken oyun bitince podyum hemen görünür."
       ]
     },
     "results": {

@@ -46,6 +46,7 @@ type HostRejoin struct {
 type HostSession struct {
 	ID               uuid.UUID `json:"id"`
 	StageID          uuid.UUID `json:"stage_id"`
+	StageCount       int       `json:"stage_count"`
 	Status           string    `json:"status"`
 	Version          int64     `json:"version"`
 	Rev              int64     `json:"rev"`
@@ -244,7 +245,7 @@ func NewHostState(in HostInput) *HostState {
 	v := in.View
 	st.ServerNow = v.ServerNow
 	s := v.Session
-	hs := &HostSession{ID: s.ID, StageID: s.StageID, Status: s.Status, Version: s.Version, Rev: s.Rev,
+	hs := &HostSession{ID: s.ID, StageID: s.StageID, StageCount: v.StageCount, Status: s.Status, Version: s.Version, Rev: s.Rev,
 		ContentLocale: s.ContentLocale, DefaultLocale: in.Dir.DefaultLocale, ContentLocales: contentLocales(in.Dir.ContentLocales),
 		PlayersEnabled: s.PlayersEnabled, OptionsWithTimer: s.OptionsWithTimer, Zoom: s.Zoom, FinalView: s.FinalView, GrandFinal: v.GrandFinal, GrandFinalLocked: v.GrandFinalLocked,
 		ScoresClosed: v.ScoresClosed, NextFinalView: v.NextFinalView, DeadlineAt: s.DeadlineAt,

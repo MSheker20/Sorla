@@ -2,7 +2,15 @@ import { useTranslation } from 'react-i18next'
 
 import type { HostState } from '@/api/types'
 
-import { nextFinalView, optionsHidden, versusOf, type ControlId, type SecondaryAction } from './hostLogic'
+import { isSingleStage, nextFinalView, optionsHidden, versusOf, type ControlId, type SecondaryAction } from './hostLogic'
+
+/** Etapsız oyunda "etap" geçen düğmelerin adı; başka düğmede ya da etaplı yarışmada undefined. */
+function singleStageKey(id: SecondaryAction['id'], state: HostState): 'controls.end_game' | 'single.back_to_results' | 'single.reopen' | undefined {
+  if (!isSingleStage(state)) return undefined
+  if (id === 'finalize') return 'controls.end_game'
+  if (id === 'end_stage') return 'single.back_to_results' // yalnız eşitlik turunda
+  return id === 'reopen_stage' ? 'single.reopen' : undefined
+}
 
 /** Birincil düğmenin adı; lobide "İlk soruyu göster", oyun bitince sıradaki özet adımı. */
 export function usePrimaryLabel(): (id: ControlId, state: HostState) => string {
@@ -14,6 +22,8 @@ export function usePrimaryLabel(): (id: ControlId, state: HostState) => string {
       if (nextFinalView(state) === 'podium') return t('controls.final_podium')
       return t((state.session?.final_view ?? 'podium') === 'podium' ? 'controls.final_start' : 'controls.final_next')
     }
+    const single = singleStageKey(id, state)
+    if (single !== undefined) return t(single)
     const versus = versusOf(state)
     if (versus !== null) {
       if (id === 'start_timer') return t('versus.start')
@@ -29,9 +39,11 @@ export function usePrimaryLabel(): (id: ControlId, state: HostState) => string {
 }
 
 /** İkincil eylemlerin kısa adları; birincildekinden farklı olanlar burada. */
-export function useSecondaryLabel(): (a: SecondaryAction) => string {
+export function useSecondaryLabel(): (a: SecondaryAction, state: HostState) => string {
   const { t } = useTranslation('host')
-  return (a) => {
+  return (a, state) => {
+    const single = singleStageKey(a.id, state)
+    if (single !== undefined) return t(single)
     if (a.id === 'add_time') return t('controls.add_seconds', { n: a.seconds })
     if (a.id === 'show_question') return t('controls.next_question')
     if (a.id === 'resolve_tie') return t('versus.coin')

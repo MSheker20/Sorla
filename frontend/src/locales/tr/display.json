@@ -53,6 +53,7 @@
   "board": {
     "scoreboard": "Puan durumu",
     "stage_results": "Etap sonucu",
+    "results": "Sonuçlar",
     "finished": "Etap tamamlandı",
     "tied": "eşit sıra",
     "rank_up_one": "{{count}} sıra yükseldi",

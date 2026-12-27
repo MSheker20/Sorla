@@ -84,6 +84,7 @@
   },
   "stage": {
     "results_title": "Stage over. Waiting for the result",
+    "game_results_title": "Questions are over. Waiting for the result",
     "not_final": "Standings are not final yet.",
     "finished_title": "Stage result",
     "name": "Stage: {{name}}",

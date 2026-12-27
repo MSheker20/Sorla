@@ -134,7 +134,7 @@ function statusMessage(
       return t(state.session?.scores_closed === true ? 'closed.title' : 'board.scoreboard')
     case 'stage_results':
       if (state.session?.scores_closed === true) return t('closed.title')
-      return state.champion !== undefined ? t('announce.champion', { name: state.champion.text.text }) : t('board.stage_results')
+      return state.champion !== undefined ? t('announce.champion', { name: state.champion.text.text }) : t(stageOf(state)?.stageCount === 1 ? 'board.results' : 'board.stage_results')
     case 'finished':
       if (state.summary !== undefined || isCeremonyView(state.final_view)) return findingMessage(t, uiLang, state)
       if (state.champion !== undefined) return t('announce.champion', { name: state.champion.text.text })

@@ -36,9 +36,11 @@ export function StageStart({ runner, connected, locales, lastStatus }: StageStar
     })
   }
 
+  const single = competition.data?.stages.length === 1
+
   return (
-    <section aria-label={t('stages.label')} className={`${panelCls} flex flex-col gap-3`}>
-      <h2 className={headingCls}>{t('stages.title')}</h2>
+    <section aria-label={t(single ? 'single.start_title' : 'stages.label')} className={`${panelCls} flex flex-col gap-3`}>
+      <h2 className={headingCls}>{t(single ? 'single.start_title' : 'stages.title')}</h2>
       {lastStatus !== null && (
         <p className="text-sm font-semibold text-warn">{t(`stages.last.${lastStatus === 'aborted' ? 'aborted' : 'finished'}`)}</p>
       )}
@@ -55,7 +57,7 @@ export function StageStart({ runner, connected, locales, lastStatus }: StageStar
                 <span className="font-mono text-sm text-ink-muted">
                   {t('stages.questions', { count: stage.question_count })} · {t(`stages.status.${stage.status === 'live' || stage.status === 'completed' ? stage.status : 'pending'}`)}
                 </span>
-                {empty && <span className="text-sm text-warn">{t('stages.no_questions')}</span>}
+                {empty && <span className="text-sm text-warn">{t(single ? 'single.no_questions' : 'stages.no_questions')}</span>}
                 {startable && (
                   <button
                     type="button"
@@ -66,7 +68,7 @@ export function StageStart({ runner, connected, locales, lastStatus }: StageStar
                       start(stage.id)
                     }}
                   >
-                    {t('stages.open_session')}
+                    {t(single ? 'single.start' : 'stages.open_session')}
                   </button>
                 )}
               </li>

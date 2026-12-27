@@ -163,7 +163,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
   } else if (status === 'stage_results') {
     body = (
       <>
-        <Message title={t('stage.results_title')}>
+        <Message title={t(state.stage?.stage_count === 1 ? 'stage.game_results_title' : 'stage.results_title')}>
           <p className="text-sm text-ink-muted">{t(tie !== undefined && !watching ? 'stage.tie_pending' : 'stage.not_final')}</p>
         </Message>
         <RankCard state={state} />
@@ -263,7 +263,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
         style={{ paddingBottom: '1.5rem' }}
       >
         <h1 className="sr-only">{t('title')}</h1>
-        {state.stage !== undefined && state.stage.name.text !== '' && (
+        {state.stage !== undefined && state.stage.stage_count > 1 && state.stage.name.text !== '' && (
           <p className="pt-1 font-mono text-sm text-ink-muted short:hidden" data-testid="stage-name" lang={state.stage.name.locale}>
             {t('stage.name', { name: state.stage.name.text })}
           </p>

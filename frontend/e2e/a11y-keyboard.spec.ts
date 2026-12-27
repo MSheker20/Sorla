@@ -177,15 +177,16 @@ test('host akışı yalnızca klavyeyle tamamlanır', async ({ browser, request 
     await host.keyboard.down('Space')
     await expect(host.getByRole('heading', { name: 'Answer revealed' })).toBeVisible()
     await host.keyboard.up('Space')
-    for (const name of ['Show scoreboard', 'End stage']) {
-      await expect(host.getByRole('button', { name, exact: true })).toBeEnabled()
-      await host.keyboard.press('Space')
-    }
+    // Son soru: Boşluk doğrudan bitişi ister, onay odağı "Finish"tedir.
+    await expect(host.getByRole('button', { name: 'Finish game', exact: true })).toBeEnabled()
+    await host.keyboard.press('Space')
+    await expect(host.getByRole('button', { name: 'Finish', exact: true })).toBeFocused()
+    await host.keyboard.press('Enter')
     // Kimse cevap vermedi: birincilik 0-0 eşit, karar da klavyeyle verilir.
     await tabTo(host, 'Shared first place', 80, 'radio')
     await host.keyboard.press('Space')
-    await press(host, 'Finalize stage')
-    await expect(host.getByRole('button', { name: 'Finalize', exact: true })).toBeFocused()
+    await press(host, 'Finish game')
+    await expect(host.getByRole('button', { name: 'Finish', exact: true })).toBeFocused()
     await host.keyboard.press('Enter')
     await expect(host.getByText('Game over').first()).toBeVisible()
     // Büyük final de Boşluk'la ilerler.

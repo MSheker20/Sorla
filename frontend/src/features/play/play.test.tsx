@@ -642,6 +642,11 @@ describe('etap adı', () => {
     const { unmount } = render(wrap(<PlayScreen state={s} offline={false} receivedAt={Date.now()} />))
     expect(screen.getByTestId('stage-name')).toHaveTextContent('Stage: Qualifiers')
     unmount()
+    // Etapsız oyunda ad yazılmaz.
+    s.stage.stage_count = 1
+    renderScreen(s)
+    expect(screen.queryByTestId('stage-name')).toBeNull()
+    cleanup()
     renderScreen(makeState())
     expect(screen.queryByTestId('stage-name')).toBeNull()
   })

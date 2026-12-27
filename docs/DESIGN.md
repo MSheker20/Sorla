@@ -101,7 +101,7 @@ Hesaplanan kontrastlar (WCAG):
 | warn / paper | 4.87 : 1 | 9.82 : 1 |
 | focus / paper | 5.27 : 1 | 9.36 : 1 |
 
-Doğru ve yanlış renkleri aynı parlaklık bandında olduğundan ayrımı **renk taşımaz**: doğru = dolu zemin + onay işareti (✓) + kalın kontur + öne kalkma (ekran okuyucu için gizli "Doğru" metni); yanlış = çapraz çizgi deseni + (✕) + ince kesikli kontur + ikincil metin rengi (kart solmaz). (Bölüm 5.1.5)
+Doğru ve yanlış renkleri aynı parlaklık bandında olduğundan ayrımı **renk taşımaz**: doğru = dolu zemin + onay işareti (✓) + kalın kontur + öne kalkma (ekran okuyucu için gizli "Doğru" metni); yanlış = çapraz çizgi deseni + (✕) + ince kesikli kontur + soluk metin. (Bölüm 5.1.5)
 
 #### 3.1.2 Marka (yönetici DEĞİŞTİREBİLİR: tema anahtarları `primary`, `on_primary`, `accent`)
 
@@ -684,14 +684,14 @@ Soru girişi (P-M2 prototipi, `docs/prototypes/motion-question-flow.html`): yeni
 ```
 │  ┌─────────────────────────────┐   ┌─────────────────────────────┐        │
 │  │▌A  İstanbul, Vankulu Lügati │ ✓ │ B  Edirne, Kuran-ı Kerim ╱╱╱│ ✕      │
-│  │   kalkık, kalın kontur      │   │ çapraz desen                │        │
+│  │   kalkık, kalın kontur      │   │ çapraz desen, soluk         │        │
 │  └─────────────────────────────┘   └─────────────────────────────┘        │
 │   Her şıkkın altında ilk cevap veren grupların şekli ve adı, kalanlar "+N": │
 │   A: [● Mavi Kartallar] [■ Yeşil Vadi] … +5    B: [◆ Zirve]    C: —        │
 ```
 
 - Doğru şık: dolgu `--c-ok` (açık: `#007742`), kontur `--bw-3` `--c-ink`, sol harf pulu yerine ✓ simgeli pul. Yazılı "DOĞRU" damgası yoktur (P-M1 prototipi, 2026-12-10): açılış hareketi "zincir tepkimesi"dir (bölüm 6). Yanlış şıklar eğilip düşer, doğru şık öne kalkar, çevresinden halka dalgası yayılır, tahta hafifçe sarsılır. Yazı: `--c-paper` / `--c-ok` ≥ 4.5 : 1 (açık 4.94, koyu 9.79).
-- Yanlış şıklar: 45° çapraz çizgi deseni (`repeating-linear-gradient`, 0.125 rem çizgi, 0.5 rem aralık, `--c-line`), ✕ simgesi, yazı `--c-ink-muted`. Kart saydamlaştırılmaz: yazı projeksiyonda okunur kalır (≥ 4.5 : 1). Desen ve simge tek başına yeter; renk yardımcıdır.
+- Yanlış şıklar: 45° çapraz çizgi deseni (`repeating-linear-gradient`, 0.125 rem çizgi, 0.5 rem aralık, `--c-line`), ✕ simgesi, yazı `--c-ink-muted`. Kart yarı saydamlaşır; bu bilinçli bir karardır (kullanıcı, 2026-12-27): dikkat doğru şıkta toplanır. Desen ve simge tek başına yeter; renk yardımcıdır.
 - Seçen gruplar: şıkkın altında, **ilk cevap verenden başlayarak** (`answer_order`) en çok 5 grubun şekli (2.25 rem) ve adı (`--d-meta`, yazı genişliği %80); en çok 2 satır, sığmayanlar "+N" (son adla birlikte sarar). Tek satır yetiyorsa ikinci satır açılmaz; iki ad kalınca uzun ad "…" ile kırpılır. Yanlış şıklarda da aynıdır. Cevabı host giriyorsa sıra, giriş sırasıdır. Değer tahmininde doğruya en yakın 6 grup şekil + ad + tahminle, kalanlar "+N".
 - Bu durum görsel olarak yalnız durum `revealed` olarak çekilince render edilir (anti-spoiler); öncesinde DOM'da doğru/yanlış sınıfı ya da `data-correct` yoktur.
 - Doğru cevap açıklaması (varsa) şık ızgarasının altında tek satır, `--d-meta`, en çok 2 satır.
@@ -844,6 +844,8 @@ Adres `/host/:gameId`. **PIN yoktur:** host oturumu yönetici girişinden türet
 | `stage_results` | Etabı kesinleştir; eşitlikte Eşitlik turu başlat | Etabı yeniden aç (G) | — |
 | `finished` (Büyük final) | Puan yarışını başlat → 3. sırayı aç → 2. sırayı aç → Birinciyi aç → Podyumu göster | Podyuma geç (onaylı) | — |
 | `finished` (oyun bitti) | Özeti göster → Sonraki bulgu → Podyuma dön | — | — |
+
+**Etapsız oyun** (`stage_count = 1`): hiçbir ekranda "etap" yazmaz. Son sorunun cevabı açılınca birincil düğme "Oyunu bitir"dir, puan tablosu yanında ikincil kalır; soru kaldıysa "Oyunu bitir" ikincildir (E). Tek onay ister ve kesinleştirmeyi de yapar (`end_stage {finalize: true}`). Birincilik eşitse sonuç ekranında durur; karar verilince düğme yine "Oyunu bitir"dir.
 
 Oyun bitince ana bölgede etap listesi yerine oyun özeti (bulgular; ekrandaki "Ekranda" ile işaretli) ve son etabın sıralaması durur. Gösterilecek bulgu yoksa kumanda çubuğu çizilmez. Büyük final sürerken bulguların yerinde "Yalnız siz görüyorsunuz" notuyla gerçek sıralama durur.
 
@@ -1072,7 +1074,7 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 |---|---|---|
 | Pul/şık damgalanır | `scale 1.25 → 0.96 → 1`, opaklık 0 → 1 (ilk %30'da), 0.5° bir gölge ofseti basılır (`translate 2px → 0`) | 280 ms, `--ease-thud` |
 | Durum damgası (SÜRE DOLDU/KİLİTLENDİ) | aynı + `rotate(-4°)` sabit | 280 ms |
-| Cevap açılışı: yanlış şıklar | `translateY(1.25rem) rotate(±1.5°)` (geniş display kartında büyük açı sert durur), solmaz; şık sırasıyla 60 ms kademe; düşmüş halde kalır | 420 ms, `--ease-thud` |
+| Cevap açılışı: yanlış şıklar | `translateY(1.25rem) rotate(±1.5°)` (geniş display kartında büyük açı sert durur), opaklık → 0.5; şık sırasıyla 60 ms kademe; düşmüş halde kalır | 420 ms, `--ease-thud` |
 | Cevap açılışı: doğru şık | 260 ms sonra yukarı kalkar, hafif aşar: `translateY(0 → -1rem → -0.5rem)`; kalkık halde kalır. Büyütme yok (şık kabı kırpar, kenar sütunda kart kesilir) | 520 ms, `--ease-spring` |
 | Cevap açılışı: çarpma | doğru şıktan `--c-ok` halka dalgası (`scale 0.35 → 2.6`, opaklık → 0) + tahta sarsıntısı (en çok 0.1875 rem, 4 adım) | 560 / 240 ms, ~520 ms gecikmeli |
 | Soru geçişi töreni | şerit (60vw, `translateX`) 0–650 ms süpürür; kart yerinde durur, görünen kenarı şeridin ortasına kilitli silinerek açılır (maske kabı şeritle kayar, içi ters kayar; yalnız transform, içerik kaymaz). Numara damgası 650 ms (+ `--c-accent` halka 920 ms). İkinci şerit 2000–2650 ms aynı yolla kartı siler, soru açılır. Kart ekranı örtene dek sahne önceki ekranı çizer | 2700 ms, `--ease-in-out` |

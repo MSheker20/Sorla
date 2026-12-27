@@ -2,13 +2,11 @@
   "tr": [
     "Yan tutulan telefonda bütün şıklar kaydırmadan görünür.",
     "Uzun grup adları podyumda ve basılı kartlarda kesilmeden yazılır.",
-    "Telefonda doğru, yanlış ve cevapsız sonuç ilk bakışta ayırt edilir.",
-    "Cevap açılınca yanlış şıklar projeksiyonda okunur kalır."
+    "Telefonda doğru, yanlış ve cevapsız sonuç ilk bakışta ayırt edilir."
   ],
   "en": [
     "When a phone is held sideways, all options are visible without scrolling.",
     "Long team names are no longer cut off on the podium and on printed cards.",
-    "On phones, correct, wrong and unanswered results are easy to tell apart at a glance.",
-    "After the answer is revealed, wrong options stay readable on the projector."
+    "On phones, correct, wrong and unanswered results are easy to tell apart at a glance."
   ]
 }

@@ -31,7 +31,7 @@
   "session_open": "Zaten açık bir oturum var.",
   "stage_not_pending": "Bu etap başlatılabilir durumda değil.",
   "previous_stage_incomplete": "Önceki etap henüz tamamlanmadı.",
-  "not_enough_teams": "Etabı başlatmak için yeterli grup yok.",
+  "not_enough_teams": "Başlatmak için yeterli grup yok.",
   "display_key_limit": "Ekran anahtarı sınırına ulaşıldı.",
   "invalid_request_id": "İstek kimliği geçersiz.",
   "unsupported_locale": "Bu dil desteklenmiyor.",

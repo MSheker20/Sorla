@@ -53,6 +53,7 @@
   "board": {
     "scoreboard": "Scoreboard",
     "stage_results": "Stage results",
+    "results": "Results",
     "finished": "Stage complete",
     "tied": "tied rank",
     "rank_up_one": "Up {{count}} place",
