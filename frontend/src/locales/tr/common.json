@@ -3,8 +3,9 @@
     "name": "Sorla"
   },
   "landing": {
-    "tagline": "Sınıfta, salonda, sahnede: canlı bilgi yarışması.",
-    "description": "Gruplar telefonlarından cevaplar, sorular salon ekranında görünür, host akışı tek ekrandan yönetir.",
+    "headline": "Soru perdede, cevap cebinizde.",
+    "description": "Sınıfta, salonda, sahnede: gruplar telefonlarından cevaplar, herkes sonucu aynı anda görür.",
+    "start": "Başlayın",
     "play": "Oyuna katıl",
     "studio": "Stüdyo",
     "help": "Nasıl kullanılır?",
@@ -13,7 +14,50 @@
       "video_title": "Sorla tanıtımı",
       "close": "Kapat"
     },
-    "contact": "Üyelik ve iletişim:"
+    "request_account": "Hesap isteyin",
+    "contact": "İletişim:",
+    "demo": {
+      "screen": "Salon ekranı örneği",
+      "phone": "Telefon örneği, bir şık seçin",
+      "option": "{{letter}} şıkkı",
+      "counter": "SORU {{current}} / {{total}}",
+      "scoreboard": "PUAN TABLOSU",
+      "try": "Siz de deneyin",
+      "sent": "Cevabınız gitti",
+      "correct": "Doğru! +{{points}} puan",
+      "wrong": "Bu sefer olmadı",
+      "pause": "Hareketi durdur",
+      "resume": "Hareketi başlat",
+      "teams": {
+        "owls": "Bilge Baykuşlar",
+        "explorers": "Kaşifler",
+        "night_birds": "Gece Kuşları",
+        "you": "Siz"
+      },
+      "questions": {
+        "hearts": {
+          "text": "Hangi hayvanın üç kalbi vardır?",
+          "a": "Penguen",
+          "b": "Yunus",
+          "c": "Ahtapot",
+          "d": "Kaplumbağa"
+        },
+        "biggest": {
+          "text": "Türkiye’nin en büyük gölü hangisidir?",
+          "a": "Van Gölü",
+          "b": "Tuz Gölü",
+          "c": "Beyşehir Gölü",
+          "d": "Eğirdir Gölü"
+        },
+        "sunlight": {
+          "text": "Güneş ışığı Dünya’ya yaklaşık kaç dakikada ulaşır?",
+          "a": "1 dakika",
+          "b": "8 dakika",
+          "c": "30 dakika",
+          "d": "60 dakika"
+        }
+      }
+    }
   },
   "source_code": "Kaynak kodu",
   "language": {

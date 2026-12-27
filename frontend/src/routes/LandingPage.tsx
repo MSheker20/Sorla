@@ -6,16 +6,16 @@ import { Dialog } from '@/components/Dialog'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { BetaBadge, VersionLine } from '@/components/ReleaseInfo'
 import { Signature, Wordmark } from '@/components/Wordmark'
+import { LandingTiles } from '@/features/landing/LandingTiles'
+import { LiveDemo } from '@/features/landing/LiveDemo'
+import { ShapeRain } from '@/features/landing/ShapeRain'
+import '@/features/landing/landing.css'
+import { btnSecondary } from '@/features/studio/ui'
 import { usePageTitle } from '@/hooks/usePageTitle'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useScreenChrome } from '@/hooks/useScreenChrome'
 
-// Stüdyo düğmesinin (DESIGN §5.4) büyük hâli.
-const LINK_BTN =
-  'inline-flex min-h-12 items-center justify-center rounded-pill border-(length:--bw-2) px-6 text-lg font-bold transition-[background-color,filter,scale] duration-(--dur-fast) ease-(--ease-out) active:scale-97'
-const LINK_PRIMARY = `${LINK_BTN} border-transparent bg-accent text-on-accent hover:brightness-110`
-const LINK_SECONDARY = `${LINK_BTN} border-edge text-ink hover:bg-hover`
-
-/** Hesap açma (kayıt yok, hesapları platform sahibi açar) ve iletişim adresi. */
+/** İletişim adresi. */
 const CONTACT_EMAIL = 'sorla@msheker.dev'
 
 /** Tanıtım videosu (video/ Remotion projesinden üretilir): dikey ekranda Reels kesimi, yatayda geniş kesim. */
@@ -31,7 +31,7 @@ function PromoDialog({ onClose }: { onClose: () => void }): JSX.Element {
   return (
     <Dialog title={t('landing.promo.video_title')} onClose={onClose} className={portrait ? 'max-w-md' : 'max-w-5xl'}>
       <video src={src} controls autoPlay playsInline className="max-h-[68dvh] w-full rounded-1 border-(length:--bw-2) border-edge bg-ink" />
-      <button type="button" data-autofocus onClick={onClose} className={`${LINK_SECONDARY} self-end`}>
+      <button type="button" data-autofocus onClick={onClose} className={`${btnSecondary} self-end`}>
         {t('landing.promo.close')}
       </button>
     </Dialog>
@@ -42,37 +42,34 @@ export default function LandingPage(): JSX.Element {
   useScreenChrome('home', 'system')
   const { t } = useTranslation()
   usePageTitle()
+  const reducedMotion = useReducedMotion()
   const [promoOpen, setPromoOpen] = useState(false)
+  // Seçim yapılana kadar sistem tercihi geçerlidir: azaltılmış harekette sahne durur, düğmesiyle başlar.
+  const [pausedChoice, setPausedChoice] = useState<boolean | null>(null)
+  const paused = pausedChoice ?? reducedMotion
 
   return (
-    <div className="flex min-h-dvh flex-col bg-paper text-ink">
-      <main className="mx-auto flex w-full max-w-[72ch] flex-1 flex-col justify-center gap-5 px-5 pb-9">
-        <div className="flex items-start gap-3 self-start">
-          <h1>
-            <Wordmark className="text-[clamp(3rem,11vw,6.5rem)]" />
-          </h1>
-          <BetaBadge className="mt-2" />
+    <div className="landing flex min-h-dvh flex-col bg-paper px-5 text-ink lg:px-7">
+      <ShapeRain paused={paused} />
+      <header className="flex flex-wrap items-center justify-between gap-x-2 pt-4">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <Wordmark className="text-[2.125rem]" />
+          <BetaBadge />
         </div>
-        <p className="text-xl font-bold">{t('landing.tagline')}</p>
-        <p className="text-lg text-ink-muted">{t('landing.description')}</p>
-        <nav className="mt-3 flex flex-wrap gap-4">
-          <Link to="/play" className={LINK_PRIMARY}>
-            {t('landing.play')}
-          </Link>
-          <Link to="/studio" className={LINK_SECONDARY}>
-            {t('landing.studio')}
-          </Link>
-          <button type="button" onClick={() => { setPromoOpen(true); }} className={LINK_SECONDARY}>
-            <span aria-hidden="true" className="mr-2">▶</span>
-            {t('landing.promo.watch')}
-          </button>
-          <Link to="/help" className={LINK_SECONDARY}>
-            {t('landing.help')}
-          </Link>
-        </nav>
+        <Link to="/studio#hesap-iste" className="inline-flex min-h-11 items-center text-sm font-bold underline underline-offset-4 sm:text-md">
+          {t('landing.request_account')}
+        </Link>
+      </header>
+      <main className="landing-main flex-1 py-5">
+        <div className="flex flex-col gap-5">
+          <h1 className="landing-title font-extrabold">{t('landing.headline')}</h1>
+          <p className="max-w-[38ch] text-lg">{t('landing.description')}</p>
+          <LandingTiles onWatch={() => { setPromoOpen(true); }} />
+        </div>
+        <LiveDemo paused={paused} onToggle={() => { setPausedChoice(!paused); }} />
         {promoOpen && <PromoDialog onClose={() => { setPromoOpen(false); }} />}
       </main>
-      <footer className="flex flex-col items-center px-5 pb-[max(--spacing(3),var(--safe-b))]">
+      <footer className="landing-footer flex flex-wrap items-center justify-center gap-x-5 pb-[max(--spacing(3),var(--safe-b))] text-center lg:justify-between">
         <LanguageSwitch />
         <p className="font-mono text-sm text-ink-muted">
           {t('landing.contact')}{' '}

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
-import type { AccountOverride, AdminAccount, LiveGame, PlatformEvent, SiteStatus } from '@/api/types'
+import type { AccountOverride, AccountRequest, AdminAccount, LiveGame, PlatformEvent, SiteStatus } from '@/api/types'
 
 import { ME, mockApi, renderStudio, type Handler } from './studioTestUtils'
 
@@ -43,6 +43,7 @@ function setup(accounts: AdminAccount[], more: Record<string, Handler> = {}): Re
     'GET /admin/games': () => [],
     'GET /admin/status': () => STATUS,
     'GET /admin/settings': () => ({ media_quota_mb: 500 }),
+    'GET /admin/account-requests': () => [],
     ...more,
   })
 }
@@ -383,5 +384,75 @@ describe('Yönetim: hesap ayrıntısı', () => {
     setup([account({})])
     renderStudio('/studio/admin/accounts/yok')
     expect(await screen.findByRole('alert')).toHaveTextContent('Bu hesap bulunamadı.')
+  })
+})
+
+const request = (over: Partial<AccountRequest>): AccountRequest => ({
+  id: 'r1', name: 'Deniz', email: 'deniz@example.test', place: 'club', note: 'Satranç kulübü', locale: 'tr', created_at: '2026-12-20T10:00:00Z', email_taken: false, ...over,
+})
+
+describe('Yönetim: hesap istekleri', () => {
+  it('sekme bekleyen sayısını ve istekleri gösterir; hesabı olan adrese hesap açtırmaz', async () => {
+    setup([account({})], {
+      'GET /admin/account-requests': () => [request({}), request({ id: 'r2', name: 'Okul', email: 'okul@example.test', place: 'school', note: '', email_taken: true })],
+    })
+    const user = userEvent.setup()
+    renderStudio('/studio/admin')
+    await user.click(await screen.findByRole('tab', { name: 'İstekler (2)' }))
+    const [first, second] = within(screen.getByRole('list', { name: 'Hesap istekleri' })).getAllByRole('listitem')
+    expect(first).toHaveTextContent('Denizdeniz@example.testKulüp')
+    expect(first).toHaveTextContent('Satranç kulübü')
+    expect(first).not.toHaveTextContent('zaten bir hesap')
+    expect(second).toHaveTextContent('Bu e-postayla zaten bir hesap var')
+    expect(screen.getByRole('button', { name: 'Deniz: hesabı aç' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Okul: hesabı aç' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Okul: isteği reddet' })).toBeInTheDocument()
+  })
+
+  it('şifreyle hesabı açar; satır listeden düşse de bağlantı görünür', async () => {
+    let rows = [request({})]
+    const calls = setup([account({})], {
+      'GET /admin/account-requests': () => rows,
+      'POST /admin/account-requests/r1/approve': () => {
+        rows = []
+        return { account_id: 'u9', url: URL_, expires_at: '2026-12-29T10:00:00Z' }
+      },
+    })
+    const user = userEvent.setup()
+    renderStudio('/studio/admin?bolum=istekler')
+    await user.click(await screen.findByRole('button', { name: 'Deniz: hesabı aç' }))
+    const dialog = screen.getByRole('dialog', { name: 'Deniz: hesabı aç' })
+    const password = within(dialog).getByLabelText('Onaylamak için kendi şifreniz')
+    expect(password).toHaveFocus()
+    await user.type(password, 'benim-sifrem')
+    await user.click(within(dialog).getByRole('button', { name: 'Hesabı aç' }))
+    expect(await screen.findByLabelText('Bağlantı')).toHaveValue(URL_)
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ current_password: 'benim-sifrem' })
+    expect(await screen.findByText('Bekleyen istek yok.')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'İstekler' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Bağlantı')).toHaveValue(URL_)
+    await user.click(screen.getByRole('button', { name: 'Kapat' }))
+    expect(screen.getByRole('heading', { name: 'Hesap istekleri' })).toHaveFocus()
+  })
+
+  it('reddetmeden önce onay ister, sonra listeyi tazeler', async () => {
+    let rows = [request({})]
+    const calls = setup([account({})], {
+      'GET /admin/account-requests': () => rows,
+      'POST /admin/account-requests/r1/reject': () => {
+        rows = []
+        return {}
+      },
+    })
+    const user = userEvent.setup()
+    renderStudio('/studio/admin?bolum=istekler')
+    await user.click(await screen.findByRole('button', { name: 'Deniz: isteği reddet' }))
+    expect(screen.getByRole('button', { name: 'Vazgeç' })).toHaveFocus()
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'İsteği reddet' }))
+    expect(await screen.findByText('Bekleyen istek yok.')).toBeInTheDocument()
+    expect(screen.getByText('Deniz adlı kişinin isteği reddedildi.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Hesap istekleri' })).toHaveFocus()
+    expect(calls.filter((c) => c.path === '/admin/accounts').length).toBeGreaterThan(1)
   })
 })

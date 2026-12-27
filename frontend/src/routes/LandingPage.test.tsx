@@ -23,16 +23,25 @@ function renderAt(path: string, lang: 'tr' | 'en') {
 }
 
 describe('açılış sayfası', () => {
-  it('Türkçe wordmark ve metni gösterir', async () => {
+  it('Türkçe başlığı, logoyu ve bağlantıları gösterir', async () => {
     renderAt('/', 'tr')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sorla' })).toBeInTheDocument()
-    expect(screen.getByText('Sınıfta, salonda, sahnede: canlı bilgi yarışması.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Soru perdede, cevap cebinizde.' })).toBeInTheDocument()
+    expect(screen.getAllByText('Sorla').length).toBeGreaterThan(0)
+    expect(screen.getByRole('link', { name: 'Hesap isteyin' })).toHaveAttribute('href', '/studio#hesap-iste')
     expect(screen.getByRole('group', { name: 'Arayüz dili' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Oyuna katıl' })).toHaveAttribute('href', '/play')
     expect(screen.getByRole('link', { name: 'Stüdyo' })).toHaveAttribute('href', '/studio')
     expect(screen.getByRole('link', { name: 'Nasıl kullanılır?' })).toHaveAttribute('href', '/help')
     expect(screen.getByRole('link', { name: 'sorla@msheker.dev' })).toHaveAttribute('href', 'mailto:sorla@msheker.dev')
     expect(screen.getByRole('link', { name: 'Kaynak kodu' })).toHaveAttribute('href', 'https://github.com/MSheker20/Sorla')
+  })
+
+  it('“Hesap isteyin” stüdyo girişini istek formu açık olarak getirir', async () => {
+    const user = userEvent.setup()
+    renderAt('/', 'tr')
+    await user.click(await screen.findByRole('link', { name: 'Hesap isteyin' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hesap isteyin' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Adınız')).toHaveFocus()
   })
 
   it('dil düğmesiyle İngilizceye geçer ve seçimi işaretler', async () => {
@@ -44,11 +53,33 @@ describe('açılış sayfası', () => {
     await user.click(english)
 
     expect(
-      await screen.findByText('In the classroom, in the hall, on stage: a live quiz.'),
+      await screen.findByRole('heading', { level: 1, name: 'Question on the big screen, answer in your pocket.' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
     expect(document.documentElement.lang).toBe('en')
     expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en')
+  })
+})
+
+describe('canlı sahne', () => {
+  it('telefondaki şıkka basılınca cevabı alır ve sonucu gösterir', async () => {
+    const user = userEvent.setup()
+    renderAt('/', 'tr')
+    const phone = await screen.findByRole('region', { name: 'Telefon örneği, bir şık seçin' })
+    expect(phone).toHaveTextContent('Siz de deneyin')
+
+    await user.click(screen.getByRole('button', { name: 'C şıkkı' }))
+    expect(phone).toHaveTextContent('Cevabınız gitti')
+    expect(screen.getByRole('button', { name: 'A şıkkı' })).toHaveAttribute('aria-disabled', 'true')
+    expect(await screen.findByText('Doğru! +10 puan', undefined, { timeout: 3000 })).toBeInTheDocument()
+  })
+
+  it('durdurma düğmesi sahneyi ve yağmuru durdurur', async () => {
+    const user = userEvent.setup()
+    renderAt('/', 'tr')
+    await user.click(await screen.findByRole('button', { name: 'Hareketi durdur' }))
+    expect(screen.getByRole('button', { name: 'Hareketi başlat' })).toBeInTheDocument()
+    expect(document.querySelector('.shape-rain')).toHaveAttribute('data-paused', 'true')
   })
 })
 
@@ -69,7 +100,11 @@ describe('tanıtım videosu', () => {
   })
 
   it('dikey ekranda Reels kesimini seçer', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(orientation: portrait)' }))
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(orientation: portrait)',
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }))
     const user = userEvent.setup()
     renderAt('/', 'en')
 

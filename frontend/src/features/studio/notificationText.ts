@@ -35,6 +35,8 @@ export function notificationText(i18n: I18n, { kind, data: raw }: Pick<AccountNo
   const why = join(data.reason === undefined ? '' : t('reason', { reason: studioText(i18n, `explore.reason.${str(data.reason)}`, { defaultValue: str(data.reason) }) }), str(data.note))
 
   switch (kind) {
+    case 'account_requested':
+      return { title: t(kind), detail: '', to: '/studio/admin?bolum=istekler', team: false }
     case 'name_changed':
       return { title: t(kind, { to: str(data.to) }), detail: t('before', { from: str(data.from) }), to: ACCOUNT, team: true }
     case 'duty_changed':

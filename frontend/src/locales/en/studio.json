@@ -84,7 +84,7 @@
     "submitting": "Signing in…",
     "locked": "Too many failed attempts. The account is temporarily locked. Time left {{time}}",
     "expired": "Your session has ended. Please sign in again.",
-    "help": "Accounts are created by admins; there is no open sign-up."
+    "no_account": "Don’t have an account?"
   },
   "locale": {
     "tr": "Turkish",
@@ -1318,7 +1318,26 @@
     },
     "event_by": "By: {{name}}",
     "event_plan_value": "plan value",
-    "event_site_value": "site default"
+    "event_site_value": "site default",
+    "requests": {
+      "tab": "Requests",
+      "tab_waiting": "Requests ({{n}})",
+      "title": "Account requests",
+      "empty": "No pending requests.",
+      "email_taken": "There is already an account with this email"
+    },
+    "approve": {
+      "button": "Create account",
+      "named": "{{name}}: create account",
+      "help": "You get a single-use link once the account is created. You send the link to the person, and they choose their own password."
+    },
+    "reject": {
+      "button": "Reject",
+      "named": "{{name}}: reject request",
+      "help": "The request is removed from the list. Nothing is sent to the person.",
+      "confirm": "Reject request",
+      "done": "The request from {{name}} was rejected."
+    }
   },
   "limits": {
     "duty": {
@@ -1388,7 +1407,8 @@
     "quiz_deleted": "Your quiz was deleted",
     "report_reviewed": "The quiz you reported was reviewed",
     "quiz_copied_one": "{{count}} account added your quiz {{title}}",
-    "quiz_copied_other": "{{count}} accounts added your quiz {{title}}"
+    "quiz_copied_other": "{{count}} accounts added your quiz {{title}}",
+    "account_requested": "New account request"
   },
   "explore": {
     "reason": {
@@ -1606,5 +1626,26 @@
     "reason_owner_sees": "Reason (the owner sees it)",
     "suspended": "Sharing is off for this account until {{date}}.",
     "own": "This is your quiz, so another moderator or the site owner closes its report."
+  },
+  "account_request": {
+    "title": "Request an account",
+    "back": "Back to sign-in",
+    "name": "Your name",
+    "name_required": "Enter your name.",
+    "email": "Email",
+    "place_label": "Where will you use it?",
+    "place": {
+      "school": "School",
+      "club": "Club",
+      "organization": "Organization",
+      "personal": "Personal"
+    },
+    "note": "Short note",
+    "optional": "(optional)",
+    "send": "Send request",
+    "sending": "Sending…",
+    "privacy": "Your details are used only to create your account.",
+    "sent_title": "We got your request",
+    "sent": "When your account is created, a link for choosing your password will be sent to {{email}}."
   }
 }

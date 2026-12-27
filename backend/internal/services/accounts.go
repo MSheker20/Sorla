@@ -145,28 +145,36 @@ func (a *Accounts) create(ctx context.Context, by AccountActor, n NewAccount, wi
 	if err != nil {
 		return nil, nil, err
 	}
-	var u models.User
+	var u *models.User
 	var link *AccountLink
 	err = a.store.InTx(ctx, func(r *repository.Repo) error {
-		u = models.User{Email: n.Email, Name: n.Name, PasswordHash: hash, PasswordPending: withLink, TokenVersion: 1, UILocale: optional(n.Locale)}
-		if err := r.CreateUser(&u); err != nil {
-			if repository.IsUniqueViolation(err, "users_email_key") {
-				return ErrEmailTaken
-			}
-			return fmt.Errorf("create user: %w", err)
-		}
-		if withLink {
-			var err error
-			if link, err = a.putLink(r, u.ID); err != nil {
-				return err
-			}
-		}
-		return a.record(r, by, models.PlatformAccountCreated, u.ID)
+		var err error
+		u, link, err = a.createIn(r, by, n, hash, withLink)
+		return err
 	})
 	if err != nil {
 		return nil, nil, err
 	}
-	return &u, link, nil
+	return u, link, nil
+}
+
+// createIn hesabı çağıranın transaction'ında açar; hash n.Password yerine yazılır.
+func (a *Accounts) createIn(r *repository.Repo, by AccountActor, n NewAccount, hash string, withLink bool) (*models.User, *AccountLink, error) {
+	u := models.User{Email: n.Email, Name: n.Name, PasswordHash: hash, PasswordPending: withLink, TokenVersion: 1, UILocale: optional(n.Locale)}
+	if err := r.CreateUser(&u); err != nil {
+		if repository.IsUniqueViolation(err, "users_email_key") {
+			return nil, nil, ErrEmailTaken
+		}
+		return nil, nil, fmt.Errorf("create user: %w", err)
+	}
+	var link *AccountLink
+	if withLink {
+		var err error
+		if link, err = a.putLink(r, u.ID); err != nil {
+			return nil, nil, err
+		}
+	}
+	return &u, link, a.record(r, by, models.PlatformAccountCreated, u.ID)
 }
 
 // CreateLink hesaba yeni şifre bağlantısı üretir; eskisi geçersiz olur. Eski şifre bağlantı kullanılana dek çalışır.

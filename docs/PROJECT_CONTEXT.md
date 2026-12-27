@@ -184,7 +184,7 @@ Hesabın beş yetkisi vardır. Depolama dışındaki dördünü paket belirler; 
 |---|---|---|
 | `id` | BIGSERIAL | PK; liste sırası ve imleç |
 | `user_id` | UUID | NOT NULL; FK → `users.id` CASCADE; bildirimi alan |
-| `kind` | VARCHAR(32) | NOT NULL; türler ve `data` biçimleri EXPLORE.md "Stüdyo bildirimleri" |
+| `kind` | VARCHAR(32) | NOT NULL; türler ve `data` biçimleri EXPLORE.md "Stüdyo bildirimleri"; ayrıca `account_requested` `{request_id}`: yeni hesap isteği, yalnız site sahibine (S74) |
 | `data` | JSONB | NOT NULL; işlemi yapanı içermez. Quiz adı anlık kopyadır |
 | `created_at`, `read_at` | TIMESTAMPTZ | `read_at` NULL = okunmadı |
 
@@ -206,6 +206,22 @@ Hesabın beş yetkisi vardır. Depolama dışındaki dördünü paket belirler; 
 - Satır yalnız girişte kutu işaretlenirse oluşur. Çıkışta, aynı tarayıcıdan yeni girişte ve listeden kapatılınca silinir; o cihazın JWT'leri de hemen düşer.
 - Şifre değişimi ve "tüm oturumları iptal et" yalnız işlemi yapan cihazı bırakır (`token_version` yenisine taşınır). Şifre sıfırlama, bağlantıyla şifre belirleme ve dondurma `tv`'yi artırdığı için hepsini düşürür.
 - Geçersiz satırlar saatte bir silinir.
+
+#### 3.2f `AccountRequest` (hesap isteği, S74)
+
+| Alan | Tip | Kural |
+|---|---|---|
+| `id` | UUID | PK |
+| `name` | VARCHAR(80) | NOT NULL |
+| `email` | VARCHAR(254) | NOT NULL, UNIQUE: e-posta başına en çok bir bekleyen istek; ilki korunur |
+| `place` | VARCHAR(16) | NOT NULL; CHECK ∈ `school`, `club`, `organization`, `personal` |
+| `note` | VARCHAR(500) | NOT NULL; not yoksa boş metin |
+| `locale` | VARCHAR(5) | NOT NULL; CHECK ∈ `tr`, `en`; açılan hesabın arayüz dili olur |
+| `created_at` | TIMESTAMPTZ | NOT NULL |
+
+- Tabloda yalnız bekleyen istekler durur; onaylanınca ya da reddedilince satır silinir.
+- Toplam en çok 200 bekleyen istek saklanır.
+- Ad, e-posta ve not loga ve bildirime yazılmaz.
 
 ### 3.3 `Quiz` ve `Game`
 
@@ -1308,6 +1324,10 @@ Açık kayıt ve hesap silme ucu yoktur. Hesapları yalnız site sahibi yönetir
 |---|---|---|---|---|
 | GET | `/admin/accounts` | owner | → `[{id, name, email, status, created_at, last_login_at, quiz_count, media_bytes, open_game_count, duty, plan, overrides, capabilities}]`; `overrides` yalnız geçerli kayıtlardır: `{capability, value, expires_at, reason, created_at}`; `status` ∈ `active`, `password_pending`, `disabled` | — |
 | POST | `/admin/accounts` | owner | `{email, name, current_password}` → `{account_id, url, expires_at}`, 201 | 400 `invalid_email`, `invalid_name`, 409 `email_taken` |
+| POST | `/auth/account-request` | — | `{name, email, place, note?, locale}` → `{}`; hesap isteği (§3.2f). E-postanın hesabı ya da bekleyen isteği olsa da yanıt aynıdır | 400 `invalid_email`, `invalid_name`, `validation_failed`, 429 (IP sınırı ya da 200 bekleyen istek) |
+| GET | `/admin/account-requests` | owner | → bekleyenler, eskiden yeniye: `[{id, name, email, place, note, locale, created_at, email_taken}]` | — |
+| POST | `/admin/account-requests/:id/approve` | owner | `{current_password}` → `{account_id, url, expires_at}`, 201; hesabı açar, isteği siler | 409 `email_taken` (istek kalır), 404 |
+| POST | `/admin/account-requests/:id/reject` | owner | gövdesiz → `{}`; isteği siler, şifre istemez | 404 |
 | POST | `/admin/accounts/:id/password-link` | owner | `{current_password}` → `{account_id, url, expires_at}`, 201; eski bağlantı geçersiz olur | 409 `account_frozen` |
 | POST | `/admin/accounts/:id/disable` | owner | `{current_password}` → `{}`; stüdyo oturumları düşer, açık oyunlar sürer | 409 `own_account` |
 | POST | `/admin/accounts/:id/enable` | owner | `{current_password}` → `{}` | — |
@@ -1320,7 +1340,7 @@ Açık kayıt ve hesap silme ucu yoktur. Hesapları yalnız site sahibi yönetir
 
 - **Yetki:** admin JWT + `users.is_platform_owner`. İşaret her istekte kullanıcı satırından okunur, JWT'de rol yoktur. Başka hesap 404 `not_found` alır; belirteçsiz 401; host, play ve display belirteci 403. Moderatör `/admin` uçlarını kullanamaz; onun uçları `/moderation` altındadır (§8.3b).
 - Ad, görev, paket ve istisna değişikliklerinin hepsi eski ve yeni değeriyle `platform_events`'e (§3.2a) ve hesabın bildirimlerine (§3.2d) yazılır.
-- Hesap açan, bağlantı üreten, donduran ve açan uçlar site sahibinin kendi şifresini ister; ad, görev, paket, istisna ve quiz silme istemez (S64). Şifreli uçlar şifreyi denetler (400 `wrong_password`) ve `PUT /me/password` ile aynı dakikada 5 sayacını kullanır.
+- Hesap açan (isteği onaylamak dahil), bağlantı üreten, donduran ve açan uçlar site sahibinin kendi şifresini ister; ad, görev, paket, istisna ve quiz silme istemez (S64). Şifreli uçlar şifreyi denetler (400 `wrong_password`) ve `PUT /me/password` ile aynı dakikada 5 sayacını kullanır.
 - Hedef hesabın durumu hiçbir zaman 401 döndürmez: istemci 401'de kendi oturumunu siler.
 - `url` = `<origin>/set-password#t=<kod>`; kod sorguya, loga ve kayda yazılmaz. Sayfa kodu okur okumaz adresten siler ve isteği kimliksiz gönderir: 401 `invalid_ticket` aynı sekmedeki stüdyo oturumunu düşürmez. Kayıttan sonra giriş sayfasına gider; sekmede başka bir hesabın oturumu açıksa (`GET /me` hâlâ geçerli) gitmez, uyarıyla kalır.
 - Bu tablodaki yanıtlar hiçbir oyun ya da quiz içeriği taşımaz, yalnız sayılar ve durum. Quiz ve etap adı, soru, sonuç, grup adı ve PIN girmez (izin listesi testi). Panelden oyuna müdahale yoktur. İstisna (S56): site sahibi paylaşılmış ya da kaldırılmış bir quizi tamamen silebilir (§8.3b); hiç paylaşılmamış quize erişemez. Bu quiz işlemlerinin kaydı (`GET /admin/events` `detail`) quizin adını taşır (S70).
@@ -1642,7 +1662,7 @@ Büyük final (§6.7): `session.scores_closed`, `teams[].correct` (yalnız `reve
 
 ### 9.1 Uç → kimlik eşlemesi
 
-- Middleware zinciri: `RequireAdmin` (ardından site sahibi uçlarında `RequirePlatformOwner`, bildirim uçlarında `RequireModerator`, Keşfet uçlarında `explore` yetkisi ve görünürlük denetimi), `RequireHost(gameScope)`, `RequirePlayer`, `RequireDisplay`. Her rota grubu tam olarak birini kullanır; kimliksiz uçlar (`/auth/login`, `/auth/password-link`, `/play/pin`, `/play/join`, `/play/rejoin`, `/play/rejoin/claim`, `/host/pair`, `/display/claim`, sistem uçları) açık `Public()` işareti taşır ve kendi hız sınırına tabidir (§9.5).
+- Middleware zinciri: `RequireAdmin` (ardından site sahibi uçlarında `RequirePlatformOwner`, bildirim uçlarında `RequireModerator`, Keşfet uçlarında `explore` yetkisi ve görünürlük denetimi), `RequireHost(gameScope)`, `RequirePlayer`, `RequireDisplay`. Her rota grubu tam olarak birini kullanır; kimliksiz uçlar (`/auth/login`, `/auth/password-link`, `/auth/account-request`, `/play/pin`, `/play/join`, `/play/rejoin`, `/play/rejoin/claim`, `/host/pair`, `/display/claim`, sistem uçları) açık `Public()` işareti taşır ve kendi hız sınırına tabidir (§9.5).
 - Router testi (`TestEveryRouteDeclaresAuth`): kayıtlı her rota bir kimlik middleware'i ya da açık `Public()` işareti taşımalıdır; yoksa test kırılır.
 - Host ve display token'ı yalnızca kendi oyununda geçerlidir; başka oyunun kaynağına erişim 404.
 - Player token yalnızca kendi grubu adına cevap verir; istek gövdesinde `team_id` alanı **yoktur** (grup token'dan türetilir).
@@ -1705,7 +1725,8 @@ Bellek sınırı: kova ve başarısızlık haritalarının her biri en çok 100.
 | `POST /auth/refresh`, `POST /auth/logout` | IP başına 60/dk, ortak kova | 429 |
 | `POST /host/pair`, `POST /display/claim` | IP başına 10/dk | 429 |
 | `POST /auth/password-link` | IP başına 10/dk; geçersiz kod bcrypt'ten önce reddedilir | 429 |
-| `POST /admin/accounts…` (şifre isteyen uçlar) | `PUT /me/password` ile ortak: hesap başına 5/dk | 429 |
+| `POST /auth/account-request` | IP başına 5/saat; toplam 200 bekleyen istek | 429 |
+| `POST /admin/accounts…`, `POST /admin/account-requests/:id/approve` (şifre isteyen uçlar) | `PUT /me/password` ile ortak: hesap başına 5/dk | 429 |
 | `POST /host/pairing-tickets`, `POST /host/display-tickets` | Host token başına 10/dk | 429 |
 | `POST /play/pin`, `POST /play/join` | §9.4 (PIN ve kod için ayrı başarısızlık sayaçları) | 429 |
 | `POST /play/rejoin` | `/play/join` ile aynı kova ve PIN sayacı | 429 |
@@ -1941,3 +1962,4 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S71 | Hesabın depolama alanını ne belirler? | Karar (2026-12-26) | Paket değil: süreli istisna, yoksa kalıcı istisna, yoksa site varsayılanı. Varsayılanı site sahibi Yönetim'den değiştirir, yeniden başlatma gerekmez; hiç ayarlanmamışsa `MEDIA_QUOTA_MB` (500). Son işlemler'e yazılır. Düşürmek dosya silmez. |
 | S72 | Disk dolmaya yaklaşınca ne olur? | Karar (2026-12-26) | Boş alan 2 GB'ın altına inince yeni medya dosyası yazan işler 507 `storage_full` ile durur; oyunlar ve dosyasız düzenleme çalışır. Ölçülemezse engellenmez. Yönetim > Durum uyarı gösterir. S20 değişmez: `/health/ready` diski denetlemez. |
 | S73 | Stüdyo oturumu tarayıcı kapanınca da açık kalabilir mi? | Karar (2026-12-27) | Evet, girişte "Bu cihazda oturumumu açık tut" işaretlenirse: son kullanımdan 30 gün, en çok 90 gün. Kutu boş gelir (ortak okul bilgisayarı). Cihazlar Hesap sayfasında listelenir ve tek tek kapatılır (§3.2e, §9.2). |
+| S74 | Hesap nasıl istenir? | Karar (2026-12-27) | Giriş ekranındaki formla: ad, e-posta, kullanım yeri, isteğe bağlı not. Açık kayıt yine yoktur. İstek Yönetim'e ve site sahibinin ziline düşer; onaylarsa hesap açılır ve şifre bağlantısını kendisi gönderir, reddederse istek silinir. Site e-posta göndermez. Form, e-postanın kayıtlı olup olmadığını söylemez (§3.2f, §8.2a). |

@@ -3,8 +3,9 @@
     "name": "Sorla"
   },
   "landing": {
-    "tagline": "In the classroom, in the hall, on stage: a live quiz.",
-    "description": "Teams answer from their phones, questions appear on the big screen, and the host runs the show from one desk.",
+    "headline": "Question on the big screen, answer in your pocket.",
+    "description": "In the classroom, in the hall, on stage: teams answer from their phones and everyone sees the result at the same moment.",
+    "start": "Get started",
     "play": "Join a game",
     "studio": "Studio",
     "help": "How to use it",
@@ -13,7 +14,50 @@
       "video_title": "Sorla intro",
       "close": "Close"
     },
-    "contact": "Accounts and contact:"
+    "request_account": "Request an account",
+    "contact": "Contact:",
+    "demo": {
+      "screen": "Big screen example",
+      "phone": "Phone example, pick an option",
+      "option": "Option {{letter}}",
+      "counter": "QUESTION {{current}} / {{total}}",
+      "scoreboard": "SCOREBOARD",
+      "try": "Try it yourself",
+      "sent": "Answer sent",
+      "correct": "Correct! +{{points}} points",
+      "wrong": "Not this time",
+      "pause": "Pause motion",
+      "resume": "Start motion",
+      "teams": {
+        "owls": "Wise Owls",
+        "explorers": "Explorers",
+        "night_birds": "Night Birds",
+        "you": "You"
+      },
+      "questions": {
+        "hearts": {
+          "text": "Which animal has three hearts?",
+          "a": "Penguin",
+          "b": "Dolphin",
+          "c": "Octopus",
+          "d": "Turtle"
+        },
+        "biggest": {
+          "text": "Which is the largest ocean?",
+          "a": "Pacific",
+          "b": "Atlantic",
+          "c": "Indian",
+          "d": "Arctic"
+        },
+        "sunlight": {
+          "text": "About how long does sunlight take to reach Earth?",
+          "a": "1 minute",
+          "b": "8 minutes",
+          "c": "30 minutes",
+          "d": "60 minutes"
+        }
+      }
+    }
   },
   "source_code": "Source code",
   "language": {

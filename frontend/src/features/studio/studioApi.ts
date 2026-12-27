@@ -3,6 +3,8 @@ import type { QueryClient } from '@tanstack/react-query'
 import { apiDownload, apiRequest, apiUpload, saveBlob } from '@/api/client'
 import { clearSession, isRemembered, setRemembered, setSession } from '@/api/session'
 import type {
+  AccountRequest,
+  AccountRequestInput,
   AccountGames,
   AccountPatch,
   AdminAccount,
@@ -77,6 +79,7 @@ export const studioKeys = {
   themes: () => ['studio', 'themes'] as const,
   admin: () => ['studio', 'admin'] as const,
   adminAccounts: () => ['studio', 'admin', 'accounts'] as const,
+  adminRequests: () => ['studio', 'admin', 'requests'] as const,
   adminEvents: () => ['studio', 'admin', 'events'] as const,
   adminGames: () => ['studio', 'admin', 'games'] as const,
   adminStatus: () => ['studio', 'admin', 'status'] as const,
@@ -131,6 +134,11 @@ export async function renameMe(name: string): Promise<void> {
 }
 
 /** Bağlantıdaki tek kullanımlık kodla şifre belirler (PC §8.2). Kimliksizdir; oturum açmaz ve kapatmaz. */
+/** Oturumsuz hesap isteği. Hesabı olan ya da yinelenen adreste de başarı döner (PC §8.2). */
+export async function requestAccount(input: AccountRequestInput): Promise<void> {
+  await apiRequest<Record<string, never>>('/auth/account-request', { method: 'POST', body: input })
+}
+
 export async function redeemPasswordLink(token: string, password: string): Promise<void> {
   await apiRequest<Record<string, never>>('/auth/password-link', { method: 'POST', body: { token, password } })
 }
@@ -163,6 +171,19 @@ export async function updateSiteSettings(body: SiteSettings): Promise<void> {
 
 export function createAccount(input: { email: string; name: string }, currentPassword: string): Promise<PasswordLink> {
   return apiRequest<PasswordLink>('/admin/accounts', { method: 'POST', auth: 'admin', body: { ...input, current_password: currentPassword } })
+}
+
+export function listAccountRequests(signal: AbortSignal): Promise<AccountRequest[]> {
+  return apiRequest<AccountRequest[]>('/admin/account-requests', { auth: 'admin', signal })
+}
+
+/** Yanıt `createAccount` ile aynıdır: tek kullanımlık şifre bağlantısı. */
+export function approveAccountRequest(id: string, password: string): Promise<PasswordLink> {
+  return apiRequest<PasswordLink>(`/admin/account-requests/${encodeURIComponent(id)}/approve`, { method: 'POST', auth: 'admin', body: { current_password: password } })
+}
+
+export async function rejectAccountRequest(id: string): Promise<void> {
+  await apiRequest<Record<string, never>>(`/admin/account-requests/${encodeURIComponent(id)}/reject`, { method: 'POST', auth: 'admin' })
 }
 
 export function createPasswordLink(id: string, currentPassword: string): Promise<PasswordLink> {

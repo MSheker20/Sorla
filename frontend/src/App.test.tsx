@@ -24,7 +24,7 @@ beforeEach(() => {
 describe('App rotaları', () => {
   it('"/" açılış sayfasını çizer', async () => {
     await renderAppAt('/')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sorla' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Soru perdede, cevap cebinizde.' })).toBeInTheDocument()
   })
 
   it('"/play" anahtarsız katılım ekranını çizer', async () => {

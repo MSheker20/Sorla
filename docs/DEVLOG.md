@@ -6,6 +6,17 @@
 
 ---
 
+## 2026-12-27 — Hesap isteme (arayüz)
+
+**Yapılanlar:** stüdyo girişinde "Hesap isteyin" formu, açılış sayfasındaki bağlantı forma gider, Yönetim panelinde "İstekler" sekmesi (hesabı aç / reddet) ve zil bildirimi. Ayrıntı DESIGN §5.4.
+**Kararlar (kullanıcı):** form stüdyo girişindedir; açık kayıt yoktur; şifre belirleme bağlantısını kişiye site sahibi kendisi gönderir.
+
+## 2026-12-27 — Yeni açılış sayfası
+
+**Yapılanlar:** cevap şıkkı kılığında dört giriş, kendi kendine oynayan canlı sahne ve arkada akan şekil yağmuru. Ayrıntı DESIGN §5.0; durum makinesi testi `features/landing/demo.test.ts`.
+**Kararlar (kullanıcı):** beş taslaktan ikincinin düzeni ile birincinin düğmeleri birleşti; şekiller birikmez, perdenin arkasında büyük şekil yoktur.
+**Neden gerçek demo değil:** sahne her ziyarette oynar; canlı demo (S52) her seferinde sunucuda oyun açardı.
+
 ## 2026-12-27 — UX incelemesinin 12 küçük düzeltmesi
 
 **Yapılanlar:** sekme adları, paylaşım kartı, tek renkli açılış, ortak uyarı sayfası, tek hitap ve terim listesi (CODING_RULES §7.6), sade boyut ve şifre metinleri, yarışma silme metni, yarışma sayfalarında "Tekrar dene", kart düğmesinin kapaktan inmesi, telefonda tam quiz adı, büyük ekranda tek cevap sayısı, açıklayıcı PIN hatası. Ayrıntı DESIGN §5.0, §5.1, §5.4.

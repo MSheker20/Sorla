@@ -224,6 +224,11 @@ FOR EACH STATEMENT EXECUTE FUNCTION sorla_platform_events_immutable()`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS admin_sessions_token_hash_key ON admin_sessions (token_hash)`,
 		`CREATE INDEX IF NOT EXISTS admin_sessions_user_idx ON admin_sessions (user_id)`,
 
+		// --- account_requests
+		check("account_requests", "place", inList("place", AccountPlaces...)),
+		check("account_requests", "locale", inList("locale", LocaleTR, LocaleEN)),
+		`CREATE UNIQUE INDEX IF NOT EXISTS account_requests_email_key ON account_requests (email)`,
+
 		// --- media_assets
 		check("media_assets", "kind", inList("kind", "image", "audio", "font")),
 		`CREATE UNIQUE INDEX IF NOT EXISTS media_assets_storage_key_key ON media_assets (storage_key)`,
