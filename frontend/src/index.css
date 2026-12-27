@@ -331,6 +331,9 @@
     --ease-linear: linear;
 
     /* Katman ve kırılım (DESIGN §3.7) */
+    /* iPhone'un ana ekran çizgisi: alt kenara değen öğeler bu kadar yukarıda biter (tarayıcıda çoğu zaman 0). */
+    --safe-b: env(safe-area-inset-bottom, 0px);
+
     --z-base: 0;
     --z-sticky: 10;
     --z-overlay: 100;

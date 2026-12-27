@@ -64,7 +64,7 @@ export function QuestionToolbar({ tools, panel, onPanel, preview, onPreview, tit
 
   return (
     // Panel DOM'da çubuktan sonradır (Tab sırası), görünüşte üstünde.
-    <div className="pointer-events-none fixed right-0 bottom-4 left-(--side) z-(--z-sticky) flex flex-col-reverse items-center gap-2.5 px-4 transition-[left] duration-(--dur-fast) max-md:bottom-2 max-md:px-2 *:pointer-events-auto print:hidden">
+    <div className="pointer-events-none fixed right-0 bottom-[calc(--spacing(4)+var(--safe-b))] left-(--side) z-(--z-sticky) flex flex-col-reverse items-center gap-2.5 px-4 transition-[left] duration-(--dur-fast) max-md:bottom-[calc(--spacing(2)+var(--safe-b))] max-md:px-2 *:pointer-events-auto print:hidden">
       <div
         ref={bar}
         role="group"

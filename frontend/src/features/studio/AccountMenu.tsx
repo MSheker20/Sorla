@@ -42,7 +42,7 @@ export function AccountMenu({ name, staff, className, labelClassName, onGuide, o
         <div
           role="group"
           aria-label={t('nav.account')}
-          className="fixed right-2 bottom-18 z-(--z-overlay) flex w-80 flex-col rounded-2 border-(length:--bw-2) border-edge bg-paper p-1 shadow-(--shadow-stamp) md:right-auto md:bottom-17 md:left-3"
+          className="fixed right-2 bottom-[calc(--spacing(18)+var(--safe-b))] z-(--z-overlay) flex w-80 flex-col rounded-2 border-(length:--bw-2) border-edge bg-paper p-1 shadow-(--shadow-stamp) md:right-auto md:bottom-17 md:left-3"
         >
           <p className="truncate px-3 pt-2 text-sm text-ink-muted" aria-label={t('topbar.signed_in_as')}>
             {name}

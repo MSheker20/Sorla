@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } from './env.ts'
 import { API, bearer, enterHost, hostAct, joinWithPin, newScreen, setupGame } from './helpers.ts'
 
 /** Ekran kilidini sayan sahte API: gerçek kilit başsız tarayıcıda makineye göre reddedilebilir. */
@@ -46,6 +47,34 @@ test('ana ekrana eklenebilir: manifest ve simgeler geçerli, durum çubuğu zemi
   await page.emulateMedia({ colorScheme: 'dark' })
   await expect.poll(ground).not.toBe(light)
   await expect(bar).toHaveAttribute('content', await ground())
+})
+
+test('ana ekrandan açılınca alt kenardaki yazılar iPhone çizgisinin üstünde kalır', async ({ browser }) => {
+  const INSET = 34
+  const ctx = await newScreen(browser, { viewport: { width: 390, height: 844 } })
+  try {
+    const page = await ctx.newPage()
+    const cdp = await ctx.newCDPSession(page)
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: INSET } })
+    const bottomOf = (selector: string): Promise<number> =>
+      page.locator(selector).last().evaluate((el) => Math.round(document.documentElement.clientHeight - el.getBoundingClientRect().bottom))
+
+    for (const path of ['/', '/help', '/changelog']) {
+      await page.goto(path)
+      await expect(page.locator('footer')).toBeVisible()
+      await page.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight) })
+      await expect.poll(() => bottomOf('footer > *'), path).toBeGreaterThanOrEqual(INSET)
+    }
+
+    await page.goto('/studio')
+    await page.getByLabel('Email').fill(E2E_ADMIN_EMAIL)
+    await page.getByLabel('Password').fill(E2E_ADMIN_PASSWORD)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
+    expect(await bottomOf('aside nav a:visible')).toBeGreaterThanOrEqual(INSET)
+  } finally {
+    await ctx.close()
+  }
 })
 
 test('oyun sürerken telefon ve sunucu masası ekranı açık tutar, oyun bitince bırakır', async ({ browser, request }) => {

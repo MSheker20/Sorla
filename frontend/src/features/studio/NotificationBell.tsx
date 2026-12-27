@@ -86,7 +86,7 @@ function NotificationPanel({ onClose }: { onClose: () => void }): JSX.Element {
     <div
       role="group"
       aria-labelledby="notify-heading"
-      className="fixed z-(--z-overlay) flex flex-col overflow-y-auto rounded-2 border-(length:--bw-2) border-edge bg-paper p-1 shadow-(--shadow-stamp) max-md:inset-x-2 max-md:top-18 max-md:max-h-[calc(100dvh-9.5rem)] md:bottom-17 md:left-3 md:max-h-[min(36rem,calc(100dvh-6rem))] md:w-96"
+      className="fixed z-(--z-overlay) flex flex-col overflow-y-auto rounded-2 border-(length:--bw-2) border-edge bg-paper p-1 shadow-(--shadow-stamp) max-md:inset-x-2 max-md:top-18 max-md:max-h-[calc(100dvh-9.5rem-var(--safe-b))] md:bottom-17 md:left-3 md:max-h-[min(36rem,calc(100dvh-6rem))] md:w-96"
     >
       <h2 id="notify-heading" ref={heading} tabIndex={-1} className={`${headingCls} px-3 py-2.5 focus:outline-none`}>
         {t('notify.title')}

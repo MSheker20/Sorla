@@ -70,7 +70,7 @@ export default function LandingPage(): JSX.Element {
         </nav>
         {promoOpen && <PromoDialog onClose={() => { setPromoOpen(false); }} />}
       </main>
-      <footer className="flex flex-col items-center px-5 pb-3">
+      <footer className="flex flex-col items-center px-5 pb-[max(--spacing(3),var(--safe-b))]">
         <LanguageSwitch />
         <p className="font-mono text-sm text-ink-muted">
           {t('landing.contact')}{' '}

@@ -217,20 +217,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
     <div className="mx-auto flex min-h-dvh w-full max-w-[37.5rem] flex-col bg-paper text-ink">
       <PlayAnnouncer state={state} receivedAt={receivedAt} />
       <div className="sticky top-0 z-(--z-sticky) bg-paper">
-        {offline && (
-          <p role="alert" className="bg-warn px-4 py-2 text-sm font-bold text-ink">
-            {t('connection.lost')}
-          </p>
-        )}
-        {!offline && session !== null && !session.host_connected && (
-          <p
-            role="status"
-            className="border-warn bg-paper-2 px-4 py-1 text-sm"
-            style={{ borderBottomWidth: 'var(--bw-2)' }}
-          >
-            {t('connection.host_waiting')}
-          </p>
-        )}
+        {/* Üst kenara değen öğe hep başlıktır: iOS durum çubuğunun rengini oradan alır, araya giren şerit rengi dondurur. */}
         <header
           className="flex items-center justify-between gap-3 px-4 py-2"
           style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}
@@ -249,6 +236,20 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
             </p>
           )}
         </header>
+        {offline && (
+          <p role="alert" className="bg-warn px-4 py-2 text-sm font-bold text-ink">
+            {t('connection.lost')}
+          </p>
+        )}
+        {!offline && session !== null && !session.host_connected && (
+          <p
+            role="status"
+            className="border-warn bg-paper-2 px-4 py-1 text-sm"
+            style={{ borderBottomWidth: 'var(--bw-2)' }}
+          >
+            {t('connection.host_waiting')}
+          </p>
+        )}
       </div>
       <main
         className="flex flex-1 flex-col gap-4 overflow-x-clip px-4"
