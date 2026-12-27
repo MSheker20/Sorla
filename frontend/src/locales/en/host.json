@@ -355,11 +355,6 @@
     "teams_count": "Teams {{answered}}/{{total}}"
   },
   "cards": {
-    "title": "Team cards",
-    "print": "Print",
-    "hint": "Each card belongs to one team and is a secret code: hand it only to that team. Choose A6 paper when printing (2 cards per page).",
-    "loading": "Loading cards",
-    "empty": "No teams yet.",
     "team_no": "Team {{n}}",
     "code_label": "Team code",
     "qr_label": "Join QR code for {{name}}",

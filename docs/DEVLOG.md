@@ -12,6 +12,12 @@
 **Karar:** telefonda "sen", yönetim tarafında "siz"; oyunu yöneten kişi "host", çünkü "sunucu" makineyle karışıyordu.
 **Açık konu:** paylaşım kartı tek dilde (Türkçe); bağlantıyı okuyan botlar dil bildirmediği için sayfa başına çeviri sunucu işi ister.
 
+## 2026-12-27 — Grup kartları: A4 baskı, PDF ve gönderme
+
+**Yapılanlar:** kart sayfası A6 yerine A4'e basar (sayfada 8 küçük ya da 2 büyük kart); PDF, zip, grup başına görsel ve hazır mesaj eklendi. Ayrıntı DESIGN §5.4; test `e2e/team-cards.spec.ts`.
+**Kararlar:** dosyalar tarayıcıda üretilir, kodlar yeni bir uçtan geçmez. PDF yalnız görsel taşıdığı için kütüphanesiz yazılır (`imagePdf.ts`); zip için `fflate` eklendi, yalnız indirirken yüklenir.
+**Neden hazır mesaj:** kart telefona gönderilince alıcı kendi ekranındaki QR'ı okutamaz; mesajdaki bağlantı doğrudan oyuna götürür.
+
 ## 2026-12-27 — Etapsız oyunda tek "Oyunu bitir"
 
 **Yapılanlar:** tek etaplı oyunda son cevaptan podyuma 9 yerine 7, Büyük final kapalıyken 4 yerine 2 dokunuş. `end_stage` eylemi `finalize: true` alır, host durumu `session.stage_count` taşır; host, telefon ve büyük ekran etapsız oyunda "etap" yazmaz.

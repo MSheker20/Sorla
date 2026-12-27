@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as client from '@/api/client'
 import { ApiError } from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
+import { joinCardsPdf } from '@/features/cards/renderJoinCard'
 import { renderCard } from '@/features/share/renderCard'
 
 import { ME, QUIZ_ID, makeQuestion, makeQuiz, makeTeam, mockApi, renderStudio, type Call } from './studioTestUtils'
@@ -15,6 +16,11 @@ vi.mock('@/api/client', async (importOriginal) => {
 })
 
 vi.mock('@/features/share/renderCard', () => ({ renderCard: vi.fn(() => Promise.resolve(new File([], 'k.png'))) }))
+vi.mock('@/features/cards/renderJoinCard', () => ({
+  joinCardImage: vi.fn(() => Promise.resolve(new File([], 'kart.png'))),
+  joinCardsPdf: vi.fn(() => Promise.resolve(new Blob())),
+  joinCardsZip: vi.fn(() => Promise.resolve(new Blob())),
+}))
 
 const Q = `/quizzes/${QUIZ_ID}`
 
@@ -143,6 +149,32 @@ describe('hazır gruplar', () => {
     renderStudio(`/studio${competition}/teams/cards`)
     expect(await screen.findAllByTestId('team-card')).toHaveLength(2)
     expect(screen.getAllByTestId('card-code')[0]).toHaveTextContent('ABCD-2345')
+  })
+
+  it('kart sayfası: seçilen düzenle PDF, zip, tek kart görseli ve hazır mesaj', async () => {
+    teamApi()
+    const user = userEvent.setup()
+    renderStudio(`/studio${competition}/teams/cards`)
+    await user.click(await screen.findByRole('radio', { name: 'Sayfada 2 büyük kart' }))
+    await user.click(screen.getByRole('button', { name: 'PDF indir' }))
+    const cards = [expect.objectContaining({ number: 1, joinCode: 'abcd2345' }), expect.objectContaining({ number: 2 })]
+    expect(joinCardsPdf).toHaveBeenCalledWith(cards, window.location.origin, 2)
+    await user.click(screen.getByRole('button', { name: 'Tüm görseller (.zip)' }))
+    await user.click(screen.getByRole('button', { name: 'Görseli indir: Kediler' }))
+    expect(vi.mocked(client.saveBlob).mock.calls.map((c) => c[1])).toEqual([expect.stringMatching(/-grup-kartları\.pdf$/), expect.stringMatching(/-grup-kartları\.zip$/), 'kart.png'])
+    await user.click(screen.getByRole('button', { name: 'Mesajı kopyala: Kartallar' }))
+    expect(await screen.findByText('Mesaj kopyalandı.')).toBeInTheDocument()
+    expect(await navigator.clipboard.readText()).toBe(`Kartallar grubunun yarışmaya giriş bağlantısı: ${window.location.origin}/play#c=ABCD-2345\nGrup kodu: ABCD-2345`)
+  })
+
+  it('kart üretilemezse hata yazar', async () => {
+    teamApi()
+    vi.mocked(joinCardsPdf).mockRejectedValueOnce(new Error('canvas'))
+    const user = userEvent.setup()
+    renderStudio(`/studio${competition}/teams/cards`)
+    await user.click(await screen.findByRole('button', { name: 'PDF indir' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(client.saveBlob).not.toHaveBeenCalled()
   })
 })
 
