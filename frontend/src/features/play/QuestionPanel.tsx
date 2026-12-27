@@ -12,11 +12,13 @@ import { isLastStage } from './own'
 import { useAnswerSubmit } from './useAnswerSubmit'
 
 const WARN_MS = 5_000
+/** Yatay telefonda sütun sayısı (şık sayısına göre); 5–6 şık üçer dizilir. */
+const SHORT_COLS: Readonly<Record<number, string>> = { 2: 'short:grid-cols-2', 3: 'short:grid-cols-3', 4: 'short:grid-cols-4' }
 
 /** Alt bant durumları (`play:banner.<anahtar>`). */
-type FooterKey = 'sending' | 'other_device' | 'locked' | 'time_up' | 'no_answer' | 'vote_locked' | 'vote_other_device' | 'no_vote'
+type FooterKey = 'sending' | 'other_device' | 'locked' | 'time_up' | 'vote_locked' | 'vote_other_device' | 'no_vote'
 /** Ortak duyuru bölgesince söylenenler: burada canlı bölge olmaz. */
-const SILENT_FOOTERS: ReadonlySet<FooterKey> = new Set<FooterKey>(['time_up', 'no_answer', 'no_vote'])
+const SILENT_FOOTERS: ReadonlySet<FooterKey> = new Set<FooterKey>(['time_up', 'no_vote'])
 
 function formatClock(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000))
@@ -109,7 +111,8 @@ export function QuestionPanel({
   // Alt bant: gönderim/kilit durumu (tek, canlı bölge). Anahtar tutulur; çeviri en sonda yapılır.
   let footer: FooterKey | null = null
   if (revealed) {
-    footer = hasAnswer ? null : versus === undefined ? 'no_answer' : 'no_vote'
+    // Cevapsız soruda bunu sonuç kartının başlığı söyler.
+    footer = hasAnswer || versus === undefined ? null : 'no_vote'
   } else if (answer.sending) footer = 'sending'
   else if (other_device) footer = versus === undefined ? 'other_device' : 'vote_other_device'
   else if (hasAnswer) footer = versus === undefined ? 'locked' : 'vote_locked'
@@ -128,72 +131,78 @@ export function QuestionPanel({
   const delta = state.my_delta
 
   return (
-    <div className="flex flex-1 flex-col gap-4">
-      {timed && remaining !== null && (
-        <div className="flex min-h-[1.875rem] items-center gap-3" data-testid="timer">
-          <div
-            aria-hidden="true"
-            className="h-[6px] flex-1 bg-paper-2"
-            style={{ borderWidth: 'var(--bw-1)', borderColor: 'var(--c-line)' }}
-          >
+    <div className="flex flex-1 flex-col gap-4 short:gap-2">
+      {/* Yatay telefonda süre, çip ve sıra tek satırdır: yükseklik şıklara kalır. */}
+      <div className="flex flex-col gap-4 short:flex-row-reverse short:items-center short:justify-between">
+        {timed && remaining !== null && (
+          <div className="flex min-h-[1.875rem] items-center gap-3 short:flex-1" data-testid="timer">
             <div
-              className={`h-full ${lowTime ? 'bg-warn' : 'bg-ink'}`}
-              style={{ width: `${String(Math.round(ratio * 100))}%` }}
-            />
+              aria-hidden="true"
+              className="h-[6px] flex-1 bg-paper-2"
+              style={{ borderWidth: 'var(--bw-1)', borderColor: 'var(--c-line)' }}
+            >
+              <div
+                className={`h-full ${lowTime ? 'bg-warn' : 'bg-ink'}`}
+                style={{ width: `${String(Math.round(ratio * 100))}%` }}
+              />
+            </div>
+            <p
+              role="timer"
+              aria-live="off"
+              aria-label={t('play:timer.label')}
+              className={`font-mono font-bold tabular-nums motion-safe:origin-right motion-safe:transition-transform ${
+                lowTime ? 'text-xl motion-safe:scale-[1.2]' : 'text-lg'
+              }`}
+            >
+              {formatClock(remaining)}
+            </p>
           </div>
+        )}
+
+        {chip !== null && (
           <p
-            role="timer"
-            aria-live="off"
-            aria-label={t('play:timer.label')}
-            className={`font-mono font-bold tabular-nums motion-safe:origin-right motion-safe:transition-transform ${
-              lowTime ? 'text-xl motion-safe:scale-[1.2]' : 'text-lg'
-            }`}
+            className="min-h-[1.875rem] self-start border-ink bg-paper-2 px-3 py-1 text-sm font-bold short:shrink-0"
+            style={{ borderWidth: 'var(--bw-1)' }}
           >
-            {formatClock(remaining)}
+            {chip}
           </p>
-        </div>
-      )}
+        )}
 
-      {chip !== null && (
-        <p
-          className="min-h-[1.875rem] self-start border-ink bg-paper-2 px-3 py-1 text-sm font-bold"
-          style={{ borderWidth: 'var(--bw-1)' }}
-        >
-          {chip}
+        {/* Süre bitince satırın yeri kalır: altındakiler yukarı sıçramaz. */}
+        {(status === 'locked' || revealed) && <div aria-hidden="true" className="h-[1.875rem] short:hidden" />}
+
+        <p className="text-sm text-ink-muted short:shrink-0">
+          {state.tie !== undefined
+            ? t(isLastStage(state) ? 'tiebreak.first_round' : 'tiebreak.round', { round: state.tie.round })
+            : t('question.progress', { ordinal: question.ordinal, total: question.total })}
+          {!hasAnswer && !revealed && ` · ${t(versus === undefined ? 'question.read_on_screen' : 'versus.look_at_screen')}`}
         </p>
-      )}
-
-      {/* Süre bitince satırın yeri kalır: altındakiler yukarı sıçramaz. */}
-      {(status === 'locked' || revealed) && <div aria-hidden="true" className="h-[1.875rem]" />}
-
-      <p className="text-sm text-ink-muted">
-        {state.tie !== undefined
-          ? t(isLastStage(state) ? 'tiebreak.first_round' : 'tiebreak.round', { round: state.tie.round })
-          : t('question.progress', { ordinal: question.ordinal, total: question.total })}
-        {!hasAnswer && !revealed && ` · ${t(versus === undefined ? 'question.read_on_screen' : 'versus.look_at_screen')}`}
-      </p>
+      </div>
 
       {revealed && versus !== undefined ? (
         <VersusResult question={question} winnerId={versus.winner_entry_id} mine={myOptionId} />
       ) : revealed ? (
         <section
           aria-label={t('result.title')}
-          className="flex flex-1 flex-col items-center justify-center gap-4 border-ink bg-paper-2 p-4 text-center"
-          style={{ borderWidth: 'var(--bw-2)' }}
+          data-result={isRight ? 'correct' : hasAnswer ? 'wrong' : 'none'}
+          className={`flex flex-1 flex-col items-center justify-center gap-4 rounded-2 p-4 text-center short:flex-row short:flex-wrap short:gap-x-6 short:gap-y-2 short:p-2 ${
+            isRight ? 'result-stamp border-ok bg-ok text-on-status' : hasAnswer ? 'result-hatch border-bad bg-paper-2' : 'border-ink bg-paper-2'
+          }`}
+          style={{ borderWidth: 'var(--bw-3)' }}
         >
-          <p className="text-3xl font-extrabold">
-            {isRight ? (
-              <>
-                <span aria-hidden="true">✓ </span>
-                {t('result.correct')}
-              </>
-            ) : hasAnswer ? (
-              <>
-                <span aria-hidden="true">✕ </span>
-                {t('result.wrong')}
-              </>
-            ) : null}
-          </p>
+          {isRight || hasAnswer ? (
+            <p className="flex items-center gap-3 text-3xl font-extrabold">
+              <span
+                aria-hidden="true"
+                className={`flex size-14 items-center justify-center rounded-pill ${isRight ? 'bg-on-status text-ok' : 'bg-bad text-on-status'}`}
+              >
+                {isRight ? '✓' : '✕'}
+              </span>
+              {t(isRight ? 'result.correct' : 'result.wrong')}
+            </p>
+          ) : (
+            <p className="text-2xl font-extrabold text-balance">{t('banner.no_answer')}</p>
+          )}
           {delta !== undefined && delta !== 0 ? (
             <p className="text-3xl font-extrabold tabular-nums">
               {t('result.delta', { value: delta > 0 ? `+${String(delta)}` : `−${String(Math.abs(delta))}` })}
@@ -208,7 +217,7 @@ export function QuestionPanel({
           {!isRight && correctOption !== undefined && (
             <>
               <p className="text-lg font-bold">{t('result.correct_is', { letter: correctOption.label })}</p>
-              <div className="size-30">
+              <div className="size-30 short:size-20">
                 <OptionTile compact index={correctIndex} letter={correctOption.label} />
               </div>
             </>
@@ -231,9 +240,9 @@ export function QuestionPanel({
       ) : hasAnswer && myOption !== undefined ? (
         <section
           aria-label={t(versus === undefined ? 'option.submitted' : 'versus.submitted', { letter: myOption.label })}
-          className="flex flex-1 flex-col items-center justify-center gap-4"
+          className="flex flex-1 flex-col items-center justify-center gap-4 short:flex-row"
         >
-          <div className="relative size-48 border-ink" style={{ borderWidth: 'var(--bw-2)' }}>
+          <div className="relative size-48 border-ink short:size-28" style={{ borderWidth: 'var(--bw-2)' }}>
             <OptionTile index={myIndex} letter={myOption.label} />
           </div>
           <p className="text-xl font-bold">{t(versus === undefined ? 'option.submitted' : 'versus.submitted', { letter: myOption.label })}</p>
@@ -242,8 +251,8 @@ export function QuestionPanel({
         <div
           role="group"
           aria-label={t(versus === undefined ? 'option.group' : 'versus.group')}
-          className="grid min-h-0 flex-1 grid-cols-2 gap-3"
-          style={{ gridAutoRows: 'minmax(7.5rem, 1fr)' }}
+          // Yatay telefonda 2–4 şık tek satır, 5–6 şık iki satırdır.
+          className={`grid min-h-0 flex-1 auto-rows-[minmax(7.5rem,1fr)] grid-cols-2 gap-3 short:auto-rows-[minmax(4.75rem,1fr)] ${SHORT_COLS[question.options.length] ?? 'short:grid-cols-3'}`}
         >
           {question.options.map((option, index) => {
             const disabled = !interactive
@@ -259,8 +268,8 @@ export function QuestionPanel({
                 onClick={() => {
                   pick(option)
                 }}
-                className={`min-h-[7.5rem] min-w-11 overflow-hidden rounded-2 p-0 active:brightness-90 ${
-                  wide ? 'col-span-2' : ''
+                className={`min-h-[7.5rem] min-w-11 short:min-h-[4.75rem] overflow-hidden rounded-2 p-0 active:brightness-90 ${
+                  wide ? 'col-span-2 short:col-span-1' : ''
                 } ${disabled ? 'opacity-50' : ''}`}
               >
                 <OptionTile index={index} letter={option.label} />

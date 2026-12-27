@@ -332,6 +332,8 @@
 
     /* iPhone'un ana ekran çizgisi: alt kenara değen öğeler bu kadar yukarıda biter (tarayıcıda çoğu zaman 0). */
     --safe-b: env(safe-area-inset-bottom, 0px);
+    /* Yatay telefonda çentik yandadır; iki yan eşit kalır. */
+    --short-px: max(1rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
 
     /* Katman ve kırılım (DESIGN §3.7) */
     --z-base: 0;
@@ -589,6 +591,9 @@
  * üretilmez. Gölge, süre ve eğri için var sözdizimi kullanılır: shadow-(--shadow-stamp),
  * duration-(--dur-fast), ease-(--ease-out).
  */
+/* Yatay tutulan telefon: yükseklik az, şıklar kaydırmadan sığmalı (DESIGN §5.3). Tablet ve bilgisayar girmez. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 30rem));
+
 @theme inline {
   --color-*: initial;
   --color-paper: var(--c-paper);
@@ -846,11 +851,30 @@
 .page-step {
   animation: page-in var(--dur-base) var(--ease-out);
 }
+/* Telefonda doğru cevap: kart damga gibi iner (DESIGN §5.3). */
+@keyframes result-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+.result-stamp {
+  animation: result-stamp var(--dur-stamp) var(--ease-spring);
+}
+/* Yanlış cevap: display'deki yanlış şıkla aynı çapraz desen. */
+.result-hatch {
+  background-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in oklab, var(--c-line) 50%, transparent) 0 2px,
+    transparent 2px 10px
+  );
+}
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*),
-  .page-step {
+  .page-step,
+  .result-stamp {
     animation: none !important;
   }
 }

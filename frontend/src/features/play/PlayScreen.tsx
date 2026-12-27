@@ -221,12 +221,12 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[37.5rem] flex-col bg-paper text-ink">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[37.5rem] flex-col bg-paper text-ink short:max-w-none">
       <PlayAnnouncer state={state} receivedAt={receivedAt} />
       <div className="sticky top-0 z-(--z-sticky) bg-paper">
         {/* Üst kenara değen öğe hep başlıktır: iOS durum çubuğunun rengini oradan alır, araya giren şerit rengi dondurur. */}
         <header
-          className="flex items-center justify-between gap-3 px-4 py-2"
+          className="flex items-center justify-between gap-3 px-4 py-2 short:px-(--short-px)"
           style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}
         >
           <TeamBadge
@@ -259,12 +259,12 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
         )}
       </div>
       <main
-        className="flex flex-1 flex-col gap-4 overflow-x-clip px-4"
+        className="flex flex-1 flex-col gap-4 overflow-x-clip px-4 short:gap-2 short:px-(--short-px)"
         style={{ paddingBottom: '1.5rem' }}
       >
         <h1 className="sr-only">{t('title')}</h1>
         {state.stage !== undefined && state.stage.name.text !== '' && (
-          <p className="pt-1 font-mono text-sm text-ink-muted" data-testid="stage-name" lang={state.stage.name.locale}>
+          <p className="pt-1 font-mono text-sm text-ink-muted short:hidden" data-testid="stage-name" lang={state.stage.name.locale}>
             {t('stage.name', { name: state.stage.name.text })}
           </p>
         )}

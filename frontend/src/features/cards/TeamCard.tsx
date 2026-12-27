@@ -27,7 +27,7 @@ export function TeamCard({ card, origin }: { card: HostTeamCard; origin: string 
           <TeamMark team={{ color: card.color, shape: card.shape, fill: card.fill }} size="12mm" />
           <div className="min-w-0">
             <p className="font-mono text-sm font-bold">{tr('cards.team_no', { n: card.number })}</p>
-            <h2 className="truncate text-lg font-bold leading-tight">{name}</h2>
+            <h2 className="line-clamp-2 text-lg leading-tight font-bold text-balance wrap-anywhere">{name}</h2>
           </div>
         </header>
         <div>

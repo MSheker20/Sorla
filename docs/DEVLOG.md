@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-27 — Oyun anında okunurluk
+
+**Yapılanlar:** UX incelemesinin ilk dört bulgusu. Yatay telefonda bütün şıklar ekrana sığar; uzun grup adı podyumda ve basılı kartta kesilmez; telefonda doğru, yanlış ve cevapsız sonuç birbirinden ayrılır; cevap açılınca yanlış şıklar solmaz. Ayrıntı DESIGN §5.1.5, §5.1.8, §5.3; test `e2e/readable-play.spec.ts`.
+**Neden solma kalktı:** %50 saydamlık yanlış şıkkın yazısını yaklaşık 2,2:1 kontrasta düşürüyordu; desen, ✕ ve eğim ayrımı zaten taşır.
+**Açık konu (kullanıcı erteledi):** kısa oyunu bitirmek için gereken 9 dokunuş ve "etap" sözcüğü.
+
 ## 2026-12-27 — Temel imajların GHCR kopyası, AWS yedeği
 
 **Yapılanlar:** haftalık kopya (`base-images.yml`, `ops/base-images.sh`), CI ve Deploy'un kopyadan indirmesi, yedek olarak AWS hesabıyla `public.ecr.aws` (OIDC). Ayrıntı DEPLOY §7.
