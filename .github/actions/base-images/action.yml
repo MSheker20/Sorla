@@ -1,0 +1,58 @@
+name: Base images
+description: >-
+  Temel imajların nereden indirileceğini seçer: önce GHCR kopyası, yoksa AWS hesabıyla public.ecr.aws,
+  o da olmazsa hesapsız public.ecr.aws (DEPLOY §7). İş packages: read ve id-token: write ister.
+
+inputs:
+  images:
+    description: public.ecr.aws imajları, boşlukla ayrılmış
+    required: true
+  token:
+    description: GHCR'yi okuyan iş token'ı
+    required: true
+  aws-role:
+    description: AWS rolünün ARN'si (boşsa AWS'ye giriş yapılmaz)
+    default: ''
+
+outputs:
+  image:
+    description: İlk imajın indirileceği adres
+    value: ${{ steps.resolve.outputs.image }}
+  contexts:
+    description: build-push-action build-contexts değeri; Dockerfile'daki FROM adresini kopyaya yönlendirir
+    value: ${{ steps.resolve.outputs.contexts }}
+
+runs:
+  using: composite
+  steps:
+    - id: resolve
+      shell: bash
+      env:
+        TOKEN: ${{ inputs.token }}
+        IMAGES: ${{ inputs.images }}
+        SCRIPT: ${{ github.action_path }}/../../../ops/base-images.sh
+      run: |
+        printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin || echo "::warning::GHCR girişi olmadı"
+        read -ra images <<<"${IMAGES//$'\n'/ }"
+        "$SCRIPT" resolve "${images[@]}" >> "$GITHUB_OUTPUT"
+    # Anahtarlar ortama yazılmaz; sonraki adımlar (testler, derleme) AWS'ye erişemez.
+    - id: aws
+      if: steps.resolve.outputs.missing == 'true' && inputs.aws-role != ''
+      continue-on-error: true
+      uses: aws-actions/configure-aws-credentials@v6
+      with:
+        role-to-assume: ${{ inputs.aws-role }}
+        aws-region: us-east-1
+        mask-aws-account-id: true
+        retry-max-attempts: 3
+        output-credentials: true
+        output-env-credentials: false
+    - if: steps.aws.outcome == 'success'
+      shell: bash
+      env:
+        AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
+        AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
+        AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
+      run: |
+        aws ecr-public get-login-password --region us-east-1 | docker login public.ecr.aws -u AWS --password-stdin ||
+          echo "::warning::AWS girişi olmadı, hesapsız indirilecek"

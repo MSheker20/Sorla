@@ -171,6 +171,13 @@ Frontend:
 - Derleme: `node:26-alpine` (LTS), `npm ci && npm run build`. Çalışma: `nginxinc/nginx-unprivileged:1.31-alpine`; `nginx.conf.template` açılışta `API_UPSTREAM` ile doldurulur (imajın `/etc/nginx/templates` mekanizması). Dinleme 8080.
 - Etiket: `sorla-web:<kısa-commit>`; `latest` kullanılmaz, eski etiketler geri dönüş için saklanır.
 
+**Temel imajların kaynağı (2026-12-27):** Amazon'un herkese açık deposu hesapsız indirmeyi IP başına sınırlar; paylaşılan GitHub runner'larında sınır dolu gelip testleri ve yayını düşürüyordu ("Data limit exceeded").
+1. `base-images.yml` her pazartesi, ayrıca Dockerfile ya da iş akışı `main`'de değişince, `public.ecr.aws` imajlarını `ghcr.io/msheker20/sorla-base/…` altına kopyalar (yalnız amd64). Liste ayrı tutulmaz: `ops/base-images.sh list` onu Dockerfile'lardan ve iş akışlarından çıkarır.
+2. CI (Postgres) ve Deploy (buildkit, Go, Node, nginx) kopyayı kullanır. Dockerfile'daki `FROM` adresi değişmez; Deploy onu `build-contexts` ile kopyaya yönlendirir, yerel derleme asıl adresten iner.
+3. Kopya yoksa ya da okunamıyorsa AWS hesabıyla, o da olmazsa hesapsız `public.ecr.aws`'den indirilir.
+- **AWS (bir kez):** GitHub'ın kısa ömürlü kimliği (OIDC) kullanılır, kalıcı anahtar yoktur. Rolün ARN'si `AWS_ECR_ROLE_ARN` depo sırrındadır; sır yoksa 3. adımın AWS kısmı atlanır. Rolün izinleri yalnız `ecr-public:GetAuthorizationToken` ve `sts:GetServiceBearerToken`'dır. Güven koşulunda `aud` = `sts.amazonaws.com`, `sub` = `repo:MSheker20@51026903/Sorla@1485090511:*` (15 Temmuz 2026'dan sonra açılan depolarda GitHub kimliğe sayısal numaraları da yazar).
+- Kapsam dışı: distroless (`gcr.io`) ve sunucudaki `postgres:19-alpine` (Docker Hub).
+
 İmaj dağıtımı **[KARAR]**:
 1. Sunucuda `git pull` + `docker compose build` (en basit; sunucuda Go/Node derleme yükü, internet gerekir).
 2. Yerelde derle + özel registry'ye (GHCR, Docker Hub özel, kendi registry'n) gönder, sunucuda `pull` (üretim sunucusunda derleme yok, tekrarlanabilir).

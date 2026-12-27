@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-27 — Temel imajların GHCR kopyası, AWS yedeği
+
+**Yapılanlar:** haftalık kopya (`base-images.yml`, `ops/base-images.sh`), CI ve Deploy'un kopyadan indirmesi, yedek olarak AWS hesabıyla `public.ecr.aws` (OIDC). Ayrıntı DEPLOY §7.
+**Kararlar (kullanıcı):** ikisi birlikte kuruldu; kopya asıl yol, AWS yedek.
+**Neden Postgres artık `services:` değil:** servis imajı adımlardan önce iner, kopya yoksa yedeğe geçilemezdi.
+
 ## 2026-12-27 — Ana ekrana ekleme ve kararmayan ekran
 
 **Yapılanlar:** web manifesti, ana ekran simgeleri (`scripts/app-icons.mjs` favicon'dan üretir), zemini izleyen durum çubuğu rengi, oyun sürerken ekran kilidi (`useWakeLock`; play, host, display). Yardımda ekleme yolu.
