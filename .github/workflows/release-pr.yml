@@ -1,0 +1,60 @@
+name: Release PR
+
+# Birleşen işlerin sürüm notlarını tek bir sürüm PR'ında toplar (dal: release/next; DEPLOY §11).
+# O PR birleşince Deploy siteyi günceller. Depo ayarı gerekir: Settings > Actions > General >
+# "Allow GitHub Actions to create and approve pull requests".
+
+on:
+  push:
+    branches: [main]
+  # Açık PR'ın tarihi (ve ay değişince numarası) güncel kalsın: İstanbul'da 00:05.
+  schedule:
+    - cron: '5 21 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    if: github.repository == 'MSheker20/Sorla' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: release/next
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+      - id: release
+        run: node frontend/scripts/release.mjs "$RUNNER_TEMP/body.md"
+      - name: Open or update the release PR
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          pr="$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')"
+          if [[ -z "$VERSION" ]]; then
+            [[ -z "$pr" ]] || gh pr close "$pr" --comment "Bekleyen sürüm notu kalmadı."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -q -C "$BRANCH"
+          git add -A VERSION frontend/release-notes frontend/src/lib/changelog.ts
+          git commit -q -m "chore(release): $VERSION"
+          git push --force origin "$BRANCH"
+          title="Sürüm $VERSION"
+          if [[ -n "$pr" ]]; then
+            gh pr edit "$pr" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --head "$BRANCH" --base main --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          fi
