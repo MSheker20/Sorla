@@ -370,7 +370,8 @@ frontend/src/
 - Öneri (kullanıcı onayı bekliyor): Commit biçimi Conventional Commits'tir: `<tür>(<kapsam>): <özet>`; özet emir kipinde, nokta yok, en çok ~50 karakter; kapsamlar örn. `api`, `ui`, `db`, `realtime`, `auth`, `i18n`.
 - Gövde "ne"yi değil "neden"i anlatır; kırıcı değişiklik `!` veya `BREAKING CHANGE:` altbilgisiyle belirtilir.
 - Bir commit bir mantıksal değişikliktir; commit'te derlenmeyen veya testi kıran durum bırakılmaz.
-- **Sürüm notu:** kullanıcının fark edeceği her değişiklik (yeni özellik, görünür düzeltme, davranış değişikliği) PR açılmadan önce `frontend/src/lib/changelog.ts` içine TR ve EN olarak yazılır. Aynı ay içindeki yayımlanmamış girdi varsa maddeler ona eklenir; yoksa en üste yeni girdi açılır (`YYYY.AA.N`, kod adı, tarih). Kod adı aya aittir: aynı ayın sürümleri aynı adı taşır (2026.12.* = Cetvel), yeni ayın ilk sürümü yeni bir kırtasiye adı alır. İç değişiklikler (refactor, test, CI, doküman) yazılmaz. Maddeler son kullanıcı dilindedir, kısa ve teknik terimsizdir. Yayımlanan sürüm `vYYYY.AA.N` git etiketiyle işaretlenir.
+- **Sürüm notu:** kullanıcının fark edeceği her değişiklik (yeni özellik, görünür düzeltme, davranış değişikliği) PR açılmadan önce `frontend/release-notes/<kısa-konu>.json` dosyasına TR ve EN olarak yazılır (`{"tr": [...], "en": [...]}`, madde sayıları eşit). Sürüm numarası ve tarih yazılmaz; her PR kendi dosyasını ekler. İç değişiklikler (refactor, test, CI, doküman) yazılmaz. Maddeler son kullanıcı dilindedir, kısa ve teknik terimsizdir. Denetim: `npm --prefix frontend run test:release`.
+- **Sürüm:** `main`'e birleşen iş siteyi değiştirmez. Bekleyen notları tek sürüm PR'ı toplar (`release/next`, Actions açar ve günceller); `VERSION` ve `changelog.ts`'i yalnız o değiştirir. Birleşince yayınlanır, `vYYYY.AA.N` etiketi yayından sonra kendiliğinden atılır (DEPLOY §11). Sürüm biçimi `YYYY.AA.N`; kod adı aya aittir (2026.12.* = Cetvel), yeni ayın adı `frontend/scripts/release.mjs` içindeki listeden gelir.
 - Öneri: Birleştirmeden önce yerel geçmiş toparlanır (anlamsız "wip/fix" commit'leri birleştirilir); paylaşılmış dalda geçmiş yeniden yazılmaz.
 
 PR kontrol listesi:
@@ -382,7 +383,7 @@ PR kontrol listesi:
 - [ ] Sabit renk yok; token yalnızca `index.css`'te.
 - [ ] Sır, `.env`, PIN, yükleme dosyası yok.
 - [ ] `docs/DEVLOG.md` girdisi eklendi; ROADMAP durumu gerekiyorsa güncellendi.
-- [ ] Kullanıcıya görünen değişiklikse `frontend/src/lib/changelog.ts` sürüm notu TR/EN eklendi (§9).
+- [ ] Kullanıcıya görünen değişiklikse `frontend/release-notes/` altına sürüm notu TR/EN eklendi (§9).
 - [ ] Ekran değişikliğinde ekran görüntüsü veya tarayıcıda doğrulama notu var.
 
 Commit edilmeyecekler: `.env` ve türevleri, `JWT_SECRET`, yönetici şifreleri, host PIN'leri, `/uploads` içeriği ve gerçek kullanıcı verisi, derleme çıktıları (`dist/`, derlenmiş ikili), `node_modules`, yerel veritabanı dökümleri, editör/OS dosyaları, kimlik bilgisi içeren `.claude/settings.local.json`, test çıktıları ve kapsam raporları.

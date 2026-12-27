@@ -2,7 +2,7 @@
  * Sürüm notları: tek kaynak. Sitedeki sürüm, dizinin ilk (en yeni) girdisidir.
  * Sürüm biçimi `YYYY.AA.N` (N: o aydaki sıra). Kod adı okul/kırtasiye temalı tek kelimedir ve aya aittir:
  * aynı ayın bütün sürümleri aynı adı taşır (2026.12.* = Cetvel), yeni ay yeni ad alır.
- * Kullanıcının fark edeceği her değişiklik PR öncesi buraya yazılır (CODING_RULES §9).
+ * Elle yazılmaz: PR'lar notunu `frontend/release-notes/` altına ekler, sürüm PR'ı buraya toplar (CODING_RULES §9).
  */
 export interface Release {
   version: string
@@ -16,21 +16,6 @@ export interface Release {
 export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
-  {
-    version: '2026.12.18',
-    codename: 'Cetvel',
-    date: '2026-12-27',
-    items: {
-      tr: [
-        'Girişte “Bu cihazda oturumumu açık tut” kutusunu işaretlerseniz 30 gün boyunca yeniden şifre yazmazsınız. Oturumu açık cihazları “Hesap ayarları”nda görür, tek tek kapatabilirsiniz.',
-        'Stüdyodan çıkmadan bir oyuna katılın: menüdeki “Oyuna katıl”a basıp PIN’i ya da grup kodunu yazın. “Stüdyoya dön” ile ayrılsanız da grubunuz oyunda kalır.',
-      ],
-      en: [
-        'Tick “Keep me signed in on this device” when you sign in and you won’t have to type your password again for 30 days. “Account settings” lists those devices, and you can sign out of each one.',
-        'Join a game without leaving the studio: choose “Join a game” in the menu and enter the PIN or team code. Your team stays in the game when you go “Back to studio”.',
-      ],
-    },
-  },
   {
     version: '2026.12.17',
     codename: 'Cetvel',
