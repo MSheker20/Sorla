@@ -3,18 +3,18 @@ import { useId, useRef, useState, type JSX, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isApiError, type ApiError } from '@/api/client'
-import type { AdminAccount, PasswordLink } from '@/api/types'
+import type { AccountRequest, AdminAccount, PasswordLink } from '@/api/types'
 import { Dialog } from '@/components/Dialog'
 import { Icon } from '@/components/Icon'
 
 import { ErrorAlert } from './ErrorAlert'
 import { formatDateTime } from './formatDate'
-import { createAccount, createPasswordLink, setAccountDisabled, studioKeys } from './studioApi'
+import { approveAccountRequest, createAccount, createPasswordLink, setAccountDisabled, studioKeys } from './studioApi'
 import { useToast } from './toastContext'
 import { btnDanger, btnPrimary, btnSecondary, errorCls, helpCls, inputCls, labelCls } from './ui'
 
 /** Açık diyalog. Hesap kimlikle tutulur: diyalog açıkken tazelenen satırı (açık oyun sayısı) gösterir. */
-export type AccountAction = { kind: 'create' } | { kind: 'link' | 'disable' | 'enable'; id: string }
+export type AccountAction = { kind: 'create' } | { kind: 'approve'; request: AccountRequest } | { kind: 'link' | 'disable' | 'enable'; id: string }
 
 /** Hesap değiştiren işlemin onayı: her seferinde site sahibinin kendi şifresini ister (PC §8.2a). */
 export function AccountActionDialog({ action, account, onClose }: { action: AccountAction; account: AdminAccount | undefined; onClose: () => void }): JSX.Element {
@@ -40,6 +40,7 @@ export function AccountActionDialog({ action, account, onClose }: { action: Acco
     setError(null)
     try {
       if (action.kind === 'create') setLink(await createAccount({ email: email.trim(), name: name.trim() }, password))
+      else if (action.kind === 'approve') setLink(await approveAccountRequest(action.request.id, password))
       else if (action.kind === 'link') setLink(await createPasswordLink(action.id, password))
       else {
         await setAccountDisabled(action.id, action.kind === 'disable', password)
@@ -79,7 +80,7 @@ export function AccountActionDialog({ action, account, onClose }: { action: Acco
   )
 
   return (
-    <Dialog title={kind === 'create' ? t('admin.create') : t(`admin.${kind}.named`, { name: account?.name ?? '' })} onClose={onClose}>
+    <Dialog title={kind === 'create' ? t('admin.create') : t(`admin.${kind}.named`, { name: action.kind === 'approve' ? action.request.name : (account?.name ?? '') })} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         noValidate
@@ -88,6 +89,11 @@ export function AccountActionDialog({ action, account, onClose }: { action: Acco
         }}
       >
         <p className={helpCls}>{kind === 'create' ? t('admin.create_help') : t(`admin.${kind}.help`)}</p>
+        {action.kind === 'approve' && (
+          <p className="text-sm wrap-anywhere">
+            <strong>{action.request.name}</strong> · {action.request.email}
+          </p>
+        )}
         {kind === 'disable' && account !== undefined && account.open_game_count > 0 && (
           <p role="status" className="font-semibold text-warn">
             {t('admin.open_games', { count: account.open_game_count })}

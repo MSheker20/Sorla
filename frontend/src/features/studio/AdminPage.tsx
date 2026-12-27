@@ -8,6 +8,7 @@ import { Icon } from '@/components/Icon'
 import { RELEASES } from '@/lib/changelog'
 
 import { AccountActionDialog } from './AccountActionDialog'
+import { AccountRequests } from './AccountRequests'
 import { formatStorage, parseLimit, storageUse } from './accountLimits'
 import { ErrorAlert } from './ErrorAlert'
 import { studioText } from './errorText'
@@ -18,7 +19,7 @@ import { formatBytes } from './mediaLogic'
 import { Removed, Reports } from './Moderation'
 import { PageTitle } from './PageTitle'
 import { SectionTabs } from './SectionTabs'
-import { getSiteSettings, getSiteStatus, listAccounts, listLiveGames, listPlatformEvents, studioKeys, updateSiteSettings } from './studioApi'
+import { getSiteSettings, getSiteStatus, listAccountRequests, listAccounts, listLiveGames, listPlatformEvents, studioKeys, updateSiteSettings } from './studioApi'
 import { useToast } from './toastContext'
 import { btnPrimary, btnSecondary, errorCls, headingCls, helpCls, inputCls, labelCls, panelCls } from './ui'
 import { useMe } from './useMe'
@@ -51,6 +52,8 @@ function OwnerSections(): JSX.Element {
   const { t } = useTranslation('studio')
   // Hesap listesi aynı zamanda yetki denetimidir: site sahibi olmayan 404 alır ve bölümler hiç çizilmez.
   const accounts = useQuery({ queryKey: studioKeys.adminAccounts(), queryFn: ({ signal }) => listAccounts(signal), retry: false })
+  const requests = useQuery({ queryKey: studioKeys.adminRequests(), queryFn: ({ signal }) => listAccountRequests(signal), retry: false, enabled: accounts.data !== undefined })
+  const waiting = requests.data?.length ?? 0
   if (accounts.data === undefined) {
     if (accounts.isError) return <LoadFailed error={accounts.error} retry={() => void accounts.refetch()} />
     return (
@@ -64,6 +67,7 @@ function OwnerSections(): JSX.Element {
       label={t('moderation.tabs')}
       tabs={[
         { id: 'hesaplar', label: t('admin.accounts'), content: <Accounts accounts={accounts.data} /> },
+        { id: 'istekler', label: waiting > 0 ? t('admin.requests.tab_waiting', { n: waiting }) : t('admin.requests.tab'), content: <AccountRequests /> },
         { id: 'bildirilenler', label: t('moderation.tab.reports'), content: <Reports owner /> },
         { id: 'kaldirilanlar', label: t('moderation.tab.removed'), content: <Removed /> },
         {

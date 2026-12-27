@@ -1468,6 +1468,24 @@ export interface ContrastFailure {
 
 // ---- Yönetim paneli (PC §8.2a) ----
 
+export type AccountRequestPlace = 'school' | 'club' | 'organization' | 'personal'
+
+/** POST /auth/account-request gövdesi (PC §8.2). */
+export interface AccountRequestInput {
+  name: string
+  email: string
+  place: AccountRequestPlace
+  note: string
+  locale: 'tr' | 'en'
+}
+
+/** Bekleyen hesap isteği (GET /admin/account-requests). `email_taken`: adresin zaten hesabı var. */
+export interface AccountRequest extends AccountRequestInput {
+  id: Uuid
+  created_at: Timestamp
+  email_taken: boolean
+}
+
 export interface AdminAccount {
   id: Uuid
   name: string
