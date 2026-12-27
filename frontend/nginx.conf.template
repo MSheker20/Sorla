@@ -180,6 +180,11 @@ server {
         proxy_set_header Host $host;
         proxy_read_timeout 10s;
     }
+    location = /health/backup {
+        proxy_pass http://sorla_api;
+        proxy_set_header Host $host;
+        proxy_read_timeout 10s;
+    }
 
     # Medya: volume sorla_uploads:/uploads:ro (PC §3.10, §9.6). Dosya adları rastgele 32 hex olduğundan içerik değişmez.
     # `^~`: sunucu düzeyi regex bloklar (API) bu öneki ele geçiremez. Dış blok her şeyi 404 yapar; YALNIZCA

@@ -46,6 +46,7 @@ func registerAdmin(api *gin.RouterGroup, reg *registrar, d Deps) {
 	reg.add(g, http.MethodGet, "/me", AuthAdmin, lim, a.me)
 	reg.add(g, http.MethodPut, "/me/password", AuthAdmin, lim, pw, a.changePassword)
 	reg.add(g, http.MethodPost, "/me/sessions/revoke-all", AuthAdmin, lim, pw, a.revokeAll)
+	registerAdminSessions(api, g, reg, a, lim)
 	registerPlatform(api, g, reg, d, lim, pw)
 	registerStudio(g, reg, d, lim)
 	registerExplore(g, reg, d, lim)
@@ -94,6 +95,7 @@ func (a *adminController) login(c *gin.Context) {
 	var body struct {
 		Email    string `json:"email"`
 		Password string `json:"password"`
+		Remember bool   `json:"remember"`
 	}
 	if !bindJSON(c, &body, false) {
 		return
@@ -136,6 +138,10 @@ func (a *adminController) login(c *gin.Context) {
 	}
 	lim.Reset(ipKey)
 	lim.Refund(emailKey) // yalnız bu deneme: başka IP'lerin hataları sayılmaya devam eder
+	if res.AdminToken, err = a.remember(c, res, body.Remember); err != nil {
+		Fail(c, err)
+		return
+	}
 	Respond(c, http.StatusOK, gin.H{"token": res.Token, "expires_at": res.ExpiresAt, "user": toUserView(res.User)})
 }
 
@@ -172,7 +178,7 @@ func (a *adminController) changePassword(c *gin.Context) {
 		invalid(c)
 		return
 	}
-	tok, err := a.d.Auth.ChangePassword(c.Request.Context(), middleware.AdminFrom(c).UserID, body.CurrentPassword, body.NewPassword)
+	tok, err := a.d.Auth.ChangePassword(c.Request.Context(), middleware.AdminFrom(c).UserID, middleware.AdminFrom(c).SessionID, body.CurrentPassword, body.NewPassword)
 	if err != nil {
 		Fail(c, err)
 		return
@@ -191,7 +197,7 @@ func (a *adminController) revokeAll(c *gin.Context) {
 		invalid(c)
 		return
 	}
-	tok, err := a.d.Auth.RevokeAll(c.Request.Context(), middleware.AdminFrom(c).UserID, body.CurrentPassword)
+	tok, err := a.d.Auth.RevokeAll(c.Request.Context(), middleware.AdminFrom(c).UserID, middleware.AdminFrom(c).SessionID, body.CurrentPassword)
 	if err != nil {
 		Fail(c, err)
 		return

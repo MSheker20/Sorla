@@ -13,6 +13,32 @@
 **iOS Simulator (iPhone 18 Pro, iOS 27.3):** kurulum, tam ekran açılış, oyun ve kilit isteği çalıştı. İki görüntü hatası düzeltildi: play'de bağlantı şeridi başlığın üstündeyken durum çubuğunun rengi donuyordu (şerit başlığın altına indi); alt menü ve sayfa altları ana ekran çizgisinin alanına giriyordu (`--safe-b`).
 **Bilinen sınır:** iPhone'da ana ekrandan açılınca ekranın açık kalması iOS 18.4 ister. Kamerayla okutulan QR tarayıcıda açılır.
 
+## 2026-12-27 — Yardım sayfasının yeni düzeni
+
+**Yapılanlar:** 17 konu tek uzun sayfada alt alta duruyordu (masaüstünde yaklaşık 14.800 px). Artık resimli kart listesi ve konu başına ayrı görünüm var; `/help#host` gibi paylaşılmış bağlantılar aynen çalışır.
+**Kararsız test:** "adresteki başlığa kayar" testi, kaydırmayı yapan `useEffect` çalışmadan bakabiliyordu. Konu artık yönlendiricinin adresinden çizilir, ilk açılışta kaydırma yoktur; test yerine her konunun bağlantısı denenir.
+
+## 2026-12-27 — Stüdyo oturumunu açık tutma
+
+**Yapılanlar:** girişte "Bu cihazda oturumumu açık tut" kutusu, sessiz yenileme, Hesap sayfasında cihaz listesi. `admin_sessions`, migration `0037`; `/auth/refresh`, `/auth/logout`, `/me/sessions`; şartname §3.2e, §8.2, §9.2, S73.
+**Kararlar (kullanıcı):** kutu boş gelir; son kullanımdan 30 gün, en çok 90 gün.
+**Neden uzun ömürlü JWT değil:** `localStorage`'daki anahtarı sayfaya sızan kod kopyalayabilirdi ve tek cihaz kapatılamazdı.
+**Neden anahtar her yenilemede değişmiyor:** birlikte açılan sekmeler aynı çerezle yeniler; değişseydi geç kalan sekme düşerdi.
+**Geri alma güvenli mi:** evet. Eski sürüm `sid`'i ve tabloyu yok sayar; hatırlanan cihazlar yeniden giriş ister.
+
+## 2026-12-27 — Stüdyodan oyuna katılma
+
+**Yapılanlar:** yan menüde "Oyuna katıl" (`Alt+K`; telefonda anasayfa ve hesap paneli). Katılım formu `JoinScreen`'den `JoinForm`'a ayrıldı; `/play` ve stüdyo penceresi aynı formu kullanır. Cihaz bir oyundaysa pencere önce o gruba dönmeyi önerir. Play'de yönetici oturumu olan sekmede "Stüdyoya dön" görünür. Sunucuda değişiklik yok.
+**Neden aynı sekme:** yönetici oturumu `sessionStorage`'dadır, dönüşte sürer; yarışmacı oturumu `localStorage`'dadır, stüdyoya dönünce silinmez.
+
+## 2026-12-27 — Kesinti ve yedek uyarısı
+
+**Yapılanlar:** `GET /health/backup`, `ops/check-site.sh` (testi `check-site_test.sh`) ve 10 dakikada bir çalışan `monitor.yml`. Site ulaşılamazsa ya da gece yedeği başarısızsa GitHub'da issue açılır ve depo sahibine e-posta gider; düzelince kapanır (DEPLOY §12).
+**Neden GitHub Actions:** yeni hesap ve sır gerektirmez, sunucunun dışındadır, herkese açık depoda ücretsizdir. Bedeli: zamanlama gecikebilir.
+**Neden issue:** her başarısız koşuda e-posta yerine sorun başına tek bildirim; açık issue "zaten bildirildi" kaydıdır.
+**Neden yedek dışarıdan okunuyor:** uyarıyı sunucu gönderseydi, cron hiç çalışmadığında ya da sunucu kapandığında haber gelmezdi.
+**Geri alma güvenli mi:** evet. Eski sürüm `/health/backup`'ı tanımaz; denetim uyarı satırı yazar, alarm vermez.
+
 ## 2026-12-27 — Sürümle yayın
 
 **Yapılanlar:** `main`'e birleştirmek artık siteyi güncellemiyor. PR'lar notunu `frontend/release-notes/` altına yazar, `release-pr.yml` bunları tek sürüm PR'ında toplar; o birleşince `deploy.yml` yayınlar ve etiketi atar. Actions'tan önceki sürüme dönülebilir. Ayrıntı: DEPLOY §11.

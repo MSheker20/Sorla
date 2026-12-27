@@ -35,6 +35,7 @@ export function mockApi(handlers: Record<string, Handler>): Call[] {
     const call: Call = { method: opts.method ?? 'GET', path, body: opts.body, query: opts.query }
     calls.push(call)
     const hit = entries.find((e) => e.method === call.method && e.pattern.test(path))
+    if (!hit && call.method === 'GET' && path === '/me/sessions') return Promise.resolve([])
     if (!hit) return Promise.reject(new ApiError('not_found', 404))
     try {
       return Promise.resolve(hit.h(call))

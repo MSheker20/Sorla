@@ -219,6 +219,11 @@ FOR EACH STATEMENT EXECUTE FUNCTION sorla_platform_events_immutable()`,
 		fk("account_links", "user_id", "users", "CASCADE"),
 		`CREATE UNIQUE INDEX IF NOT EXISTS account_links_link_hash_key ON account_links (link_hash)`,
 
+		// --- admin_sessions
+		fk("admin_sessions", "user_id", "users", "CASCADE"),
+		`CREATE UNIQUE INDEX IF NOT EXISTS admin_sessions_token_hash_key ON admin_sessions (token_hash)`,
+		`CREATE INDEX IF NOT EXISTS admin_sessions_user_idx ON admin_sessions (user_id)`,
+
 		// --- media_assets
 		check("media_assets", "kind", inList("kind", "image", "audio", "font")),
 		`CREATE UNIQUE INDEX IF NOT EXISTS media_assets_storage_key_key ON media_assets (storage_key)`,

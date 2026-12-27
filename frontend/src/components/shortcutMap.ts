@@ -24,6 +24,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     id: 'studio',
     rows: [
       { keys: ['Alt+Q', 'Alt+T', 'Alt+H'], id: 'studio_nav' },
+      { keys: ['Alt+K'], id: 'studio_join' },
       { keys: ['/'], id: 'studio_search' },
       { keys: ['N'], id: 'studio_new' },
       { keys: ['P'], id: 'studio_play' },

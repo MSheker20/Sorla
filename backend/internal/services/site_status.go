@@ -85,6 +85,19 @@ func (s Site) Status(now time.Time) SiteStatus {
 	return out
 }
 
+// BackupHealth dış izlemenin okuduğu tek kelimedir (/health/backup): "failed" son gece başarısız,
+// "stale" son başarı 26 saatten eski ya da hiç yok (cron çalışmamış olabilir), aksi hâlde "ok".
+func (s Site) BackupHealth(now time.Time) string {
+	last, success := s.backupFile(backupRunFile), s.backupFile(backupSuccessFile)
+	switch {
+	case last != nil && !(last.Verified && last.Offsite):
+		return "failed"
+	case success == nil || now.Sub(success.FinishedAt) > backupMaxAge:
+		return "stale"
+	}
+	return "ok"
+}
+
 func (s Site) backupFile(name string) *BackupRun {
 	if s.StatusDir == "" {
 		return nil

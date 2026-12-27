@@ -940,7 +940,7 @@ Sol menü + kart kütüphanesi + soru editörü. Yoğun ama sakin, `--t-sm`/`--t
 
 **Görünüm (karar 2026-12-23: bütün uygulama ekranlarında ortak; `index.css`'te `data-screen` = `studio`, `host`, `home`):** açık temada beyaz, koyu temada siyah nötr zemin; ince kontur (`--c-edge`), damga gölgesi yok. Ana düğmeler turuncu (`--c-accent`), seçili sekme ve çip mürekkep zeminli. Kart (`card-fade`) sol üst köşeden sönen ışık taşır; quiz ve yarışma kartında ışık temanın rengine hafifçe çalar (`--tint`). Açık / koyu / cihaza göre seçimi hesap menüsündedir, ilk açılışta cihaza uyar.
 
-**Kabuk:** sol menü (228 px, küçültülünce 72 px simge şeridi; tercih cihazda saklanır): logo (tıklanınca anasayfa; telefonda sayfa başlığındaki logo), **Quizler**, **Yarışmalar**, **Temalar**, **Medya**; altta menüyü küçült ve hesap. Telefonda menü alta iner (simge + yazı), soru editöründe gizlenir. Alt sayfaların başlığı ortaktır (`PageHeader`): yuvarlak geri oku, ad, özet satırı, sağda simge düğmeler ve "Oyna".
+**Kabuk:** sol menü (228 px, küçültülünce 72 px simge şeridi; tercih cihazda saklanır): logo (tıklanınca anasayfa; telefonda sayfa başlığındaki logo), **Quizler**, **Yarışmalar**, **Temalar**, **Medya**; altta **Oyuna katıl**, menüyü küçült ve hesap. Telefonda menü alta iner (simge + yazı), soru editöründe gizlenir. Alt sayfaların başlığı ortaktır (`PageHeader`): yuvarlak geri oku, ad, özet satırı, sağda simge düğmeler ve "Oyna".
 
 **Quizler (kütüphane):**
 ```
@@ -961,7 +961,9 @@ Sol menü + kart kütüphanesi + soru editörü. Yoğun ama sakin, `--t-sm`/`--t
 
 **Anasayfa (`/studio`):** üstte açık oyunlar (host paneline dön / "Bitir"), altında son quizler ve "Yeni quiz", en altta son biten oyunların sonuçları. Açık oyun yoksa o bölüm görünmez.
 
-**Sağ tık menüsü:** quiz, yarışma, soru, ara slayt, tema ve medya kartlarında kartın işlemleri; boş alanda Yeni quiz · Yeni yarışma · Klavye kısayolları. Metin alanı, diyalog, seçili metin, bağlantı/düğme (kart dışında) ve Shift+sağ tıkta tarayıcının menüsü kalır. Yıkıcı işlem menünün içinde onaylanır (odak Vazgeç'te). Klavye: Shift+F10, ↑/↓, Home/End, Esc. Menü tek yol değildir; tema çoğaltma dışında her işlem sayfada da vardır.
+**Oyuna katıl:** hesap sahibi başka bir oyuna yarışmacı olarak stüdyodan girer. Düğme yan menünün altındadır (`Alt+K`); telefonda anasayfada ve hesap panelinde. Pencere `/play` ile aynı formu kullanır (PIN → grup adı ya da grup kodu); katılınca oyun aynı sekmede açılır. Cihaz zaten bir oyundaysa pencere önce "Oyuna dön"ü, altında "Başka oyuna katıl"ı gösterir. Play'de "Stüdyoya dön" yalnız yönetici oturumu olan sekmede görünür; grup oyunda kalır.
+
+**Sağ tık menüsü:** quiz, yarışma, soru, ara slayt, tema ve medya kartlarında kartın işlemleri; boş alanda Yeni quiz · Yeni yarışma · Oyuna katıl · Klavye kısayolları. Metin alanı, diyalog, seçili metin, bağlantı/düğme (kart dışında) ve Shift+sağ tıkta tarayıcının menüsü kalır. Yıkıcı işlem menünün içinde onaylanır (odak Vazgeç'te). Klavye: Shift+F10, ↑/↓, Home/End, Esc. Menü tek yol değildir; tema çoğaltma dışında her işlem sayfada da vardır.
 
 **Oyun başlatma diyaloğu ("Oyna", quiz = hızlı oyun):** mod seçimi yoktur; oyun her zaman açık giriş (PIN/QR), tek tur. Pencere soru sayısını, tahmini süreyi ve temaları özetler. Hazırlık sorunları (`readiness`) satır satır listelenir, "Soruya git" ilgili soruyu açar; sorun varken "Başlat" kapalıdır. "Başlat" → oyun açılır, aynı pencerede host paneli gelir (PC §8.3). Hazır gruplar ve etaplar Yarışmalar'dadır (aşağıda).
 
@@ -1019,7 +1021,7 @@ Sol menü + kart kütüphanesi + soru editörü. Yoğun ama sakin, `--t-sm`/`--t
 
 **İlk giriş rehberi:** altta duran küçük pencere, dört adım: quiz oluşturun, oyunu başlatın, host ekranından yönetin, canlı demoyu deneyin (son adımda "Demoyu aç" bağlantısı). Adımın gösterdiği öğe sayfadaysa çevresine vurgu halkası çizilir. Hesap başına bir kez açılır, "Neler yeni" kapanmadan gelmez; hesap menüsündeki "Kısa rehber" baştan açar.
 
-**Yardım (`/help` girişsiz, `/studio/help` stüdyoda):** aynı metin: konu grupları içindekilerde, her konuda kısa açıklama, kapak resimli video (yalnız oynatılınca iner), numaralı adımlar ve notlar. Telefonda stüdyo yardımı hesap menüsündedir.
+**Yardım (`/help` girişsiz, `/studio/help` stüdyoda):** aynı metin. Açılışta gruplanmış konu kartları (video kapağı, ad, iki satır açıklama; telefonda kapak solda). Kart `#konu` adresini açar ve yalnız o konu görünür: kısa açıklama, kapak resimli video (yalnız oynatılınca iner), numaralı adımlar, not kutusu, önceki/sonraki konu. Geniş alanda solda yapışkan konu listesi durur, dar alanda yalnız "Tüm konular" bağlantısı vardır; genişlik ekrandan değil kapsayıcıdan ölçülür (`@container`). Telefonda stüdyo yardımı hesap menüsündedir.
 
 **Canlı demo (`/studio/demo`, S52):** solda kumanda (gerçek host ekranı), sağda yarışma ekranı (gerçek display, 1920×1080 çizilip kutuya küçültülür), altında sahte grupların telefon kartları (quizde dört, yarışmada bütün gruplar; ad, damga ve durum: bekliyor, düşünüyor, cevabı, doğru/yanlış). Kartlar yalnız izlenir. Telefonda yarışma ekranı üstte sabit kalır, kumanda altındadır. Ses yalnız yarışma ekranından, "Başlat"a (bütün yüzey tıklanır) basınca çıkar; demoda tam ekrana geçilmez. "Demoyu bitir" ya da sayfadan ayrılmak oyunu siler. Başlamadan önce ne oynatılacağı seçilir: hazır quiz (varsayılan), hesabın quizleri ya da yarışmaları. Kartın ⋯ menüsündeki ve "Oyna" penceresindeki "Demo olarak dene" bu sayfayı seçili açar; başlatan yine kullanıcıdır.
 
@@ -1032,6 +1034,7 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 | Her ekran | `?` | Kısayol haritası |
 | Her ekran | `Esc` | Diyaloğu/paneli kapat |
 | Stüdyo | `Alt+Q` / `Alt+Y` / `Alt+T` / `Alt+H` | Quizler / Yarışmalar / Temalar / Hesap |
+| Stüdyo | `Alt+K` | Oyuna katıl penceresi |
 | Stüdyo · Quizler | `/` | Aramaya odaklan |
 | Stüdyo · Quizler | `N` | Yeni quiz |
 | Stüdyo · Quizler | `←↑→↓`, `Enter` | Kartlar arasında gezin, editörü aç |
@@ -1057,7 +1060,7 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 | Display | `Boşluk` / `Enter` | "Başlat" katmanını geç (ses kilidi) |
 | Play | `A`–`F` | İlgili şık düğmesi (yalnız `answering`) |
 
-**Ekranlar arası geçiş:** stüdyo → host: "Oyna"/"Devam" (aynı sekme). Host → display: `W` (ikinci pencere, PC §9.3). Host → stüdyo: `Alt+S`. Hiçbir geçiş yalnız fareyle yapılabilir olarak bırakılmaz.
+**Ekranlar arası geçiş:** stüdyo → host: "Oyna"/"Devam" (aynı sekme). Host → display: `W` (ikinci pencere, PC §9.3). Host → stüdyo: `Alt+S`. Stüdyo → play: "Oyuna katıl" (aynı sekme); play → stüdyo: "Stüdyoya dön". Hiçbir geçiş yalnız fareyle yapılabilir olarak bırakılmaz.
 
 ---
 

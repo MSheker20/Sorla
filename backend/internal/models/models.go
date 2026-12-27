@@ -262,6 +262,19 @@ type AccountLink struct {
 	ExpiresAt time.Time `gorm:"type:timestamptz;not null"`
 }
 
+// AdminSession hatırlanan stüdyo cihazıdır ("Bu cihazda oturumumu açık tut"). TokenVersion hesabınkiyle
+// eşleşmeyen satır geçersizdir: şifre sıfırlama ve dondurma bütün cihazları böyle düşürür.
+type AdminSession struct {
+	ID           uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	UserID       uuid.UUID `gorm:"type:uuid;not null"`
+	TokenHash    string    `gorm:"type:varchar(64);not null"`
+	TokenVersion int       `gorm:"type:integer;not null"`
+	Label        string    `gorm:"type:varchar(60);not null"`
+	CreatedAt    time.Time `gorm:"type:timestamptz;not null"`
+	LastUsedAt   time.Time `gorm:"type:timestamptz;not null"`
+	ExpiresAt    time.Time `gorm:"type:timestamptz;not null"`
+}
+
 // PlatformEvent hesap işlemlerinin değişmez kaydıdır (PC §3.2a). Şifre ve bağlantı yazılmaz.
 type PlatformEvent struct {
 	ID     int64  `gorm:"primaryKey"`
@@ -915,6 +928,6 @@ func All() []any {
 		&AccessTicket{}, &DisplaySession{}, &SessionTransition{}, &QuizSlide{}, &GameSlide{}, &SessionSlide{},
 		&QuestionEntry{}, &GameEntry{}, &VersusMatch{}, &VersusVote{},
 		&PlatformEvent{}, &AccountLink{}, &AccountOverride{}, &AccountNotification{}, &QuizCopy{}, &QuizReport{},
-		&SiteSettings{},
+		&SiteSettings{}, &AdminSession{},
 	}
 }

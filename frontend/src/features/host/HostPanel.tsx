@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 
 import { hostLogout, isApiError } from '@/api/client'
-import { getToken } from '@/api/session'
+import { hasAdminAccess } from '@/api/session'
 import type { HostState } from '@/api/types'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { LiveAnnouncer } from '@/components/LiveAnnouncer'
@@ -51,7 +51,7 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
   useWakeLock(live_)
   // Demoda yarışma ekranı zaten yandadır; stüdyoya dönüş, çıkış ve cihaz bağlama çerçevede çalışmaz.
   const embedded = isEmbedded()
-  const hasAdmin = getToken('admin') !== null && !embedded
+  const hasAdmin = hasAdminAccess() && !embedded
   const others = state?.host_devices.filter((d) => !d.is_self) ?? []
   const shortcuts = useCurrentShortcuts(state)
 

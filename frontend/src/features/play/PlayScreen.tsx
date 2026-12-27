@@ -19,6 +19,7 @@ import { ExitButton } from './ExitButton'
 import { QuestionPanel } from './QuestionPanel'
 import { findOwnRow, isLastStage, isVoteOnly } from './own'
 import { RankCard, StandingsList } from './Standings'
+import { StudioBack } from './StudioBack'
 import { TeamSummary } from './TeamSummary'
 
 interface PlayScreenProps {
@@ -46,19 +47,22 @@ function Message({ title, children }: { title: string; children?: ReactNode }): 
 function LeaveButton(): JSX.Element {
   const { t } = useTranslation('play')
   return (
-    <button
-      type="button"
-      className="min-h-[3.5rem] rounded-2 border-ink bg-accent px-4 text-lg font-bold text-on-accent shadow-(--shadow-stamp) active:translate-x-0.5 active:translate-y-0.5 active:shadow-(--shadow-press)"
-      style={{ borderWidth: 'var(--bw-3)' }}
-      onClick={() => {
-        // Oyun bitti: sunucuya ulaşılamasa da yerel oturum kapanır.
-        void playLeave().catch(() => {
-          clearSession('play')
-        })
-      }}
-    >
-      {t('leave')}
-    </button>
+    <>
+      <button
+        type="button"
+        className="min-h-[3.5rem] rounded-2 border-ink bg-accent px-4 text-lg font-bold text-on-accent shadow-(--shadow-stamp) active:translate-x-0.5 active:translate-y-0.5 active:shadow-(--shadow-press)"
+        style={{ borderWidth: 'var(--bw-3)' }}
+        onClick={() => {
+          // Oyun bitti: sunucuya ulaşılamasa da yerel oturum kapanır.
+          void playLeave().catch(() => {
+            clearSession('play')
+          })
+        }}
+      >
+        {t('leave')}
+      </button>
+      <StudioBack big />
+    </>
   )
 }
 
@@ -114,6 +118,9 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
 
   const voteOnly = isVoteOnly(state)
   const card = status === 'finished' && !voteOnly ? playCard(tc, currentLanguage(i18n), state) : null
+
+  // Oyun bitince dönüş, "Başka oyuna katıl"ın altındaki büyük düğmededir.
+  const over = status === 'aborted' || (status === 'finished' && !closed && (voteOnly || isFinalStage))
 
   const stepKey = status !== null && QUESTION_STATUSES.has(status) ? `q:${state.question?.sq_id ?? ''}` : status
 
@@ -268,6 +275,7 @@ export function PlayScreen({ state, offline, receivedAt }: PlayScreenProps): JSX
       </main>
       {/* Dil seçici şıklardan sonra gelir: odak ve okuma sırasında şıklar önce (play'de ana iş cevaptır). */}
       <footer className="flex flex-wrap items-center justify-center gap-x-4 px-4" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+        {!over && <StudioBack />}
         <LanguageSwitch />
         {/* Sonuçlar ekrandayken çıkış yok: grup, sıralama kesinleşmeden yanlışlıkla düşmesin. */}
         {status !== 'stage_results' && status !== 'finished' && status !== 'aborted' && <ExitButton state={state} />}

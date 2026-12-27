@@ -51,6 +51,8 @@ type AdminPrincipal struct {
 	PlatformOwner bool
 	// Moderator bildirimlere bakabilir (moderatör ya da site sahibi); o da her istekte satırdan okunur.
 	Moderator bool
+	// SessionID belirteç hatırlanan bir cihazdan üretildiyse o cihazdır; değilse uuid.Nil.
+	SessionID uuid.UUID
 }
 
 // AdminToken yeni oturum belirteci ve bitiş zamanıdır.
@@ -67,6 +69,8 @@ type LoginResult struct {
 
 type adminClaims struct {
 	TV int `json:"tv"`
+	// SID hatırlanan cihazdır; satırı silinince belirteç de hemen düşer.
+	SID string `json:"sid,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -130,11 +134,14 @@ func ValidatePassword(p string) error {
 	return nil
 }
 
-func (a *Auth) issue(u uuid.UUID, tv int) (AdminToken, error) {
+func (a *Auth) issue(u uuid.UUID, tv int, session uuid.UUID) (AdminToken, error) {
 	now := a.clock.Now().UTC()
 	exp := now.Add(AdminTokenTTL)
 	claims := adminClaims{TV: tv, RegisteredClaims: jwt.RegisteredClaims{
 		Subject: u.String(), IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(exp)}}
+	if session != uuid.Nil {
+		claims.SID = session.String()
+	}
 	s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(a.secret)
 	if err != nil {
 		return AdminToken{}, fmt.Errorf("sign jwt: %w", err)
@@ -175,7 +182,7 @@ func (a *Auth) Login(ctx context.Context, email, password string) (*LoginResult,
 		return nil, fmt.Errorf("touch login: %w", err)
 	}
 	u.LastLoginAt = &now
-	tok, err := a.issue(u.ID, u.TokenVersion)
+	tok, err := a.issue(u.ID, u.TokenVersion, uuid.Nil)
 	if err != nil {
 		return nil, err
 	}
@@ -213,7 +220,19 @@ func (a *Auth) AuthenticateAdmin(ctx context.Context, token string) (*AdminPrinc
 	if u.TokenVersion != claims.TV || u.DisabledAt != nil {
 		return nil, ErrUnauthorized
 	}
-	return &AdminPrincipal{UserID: u.ID, Email: u.Email, PlatformOwner: u.IsPlatformOwner,
+	session := uuid.Nil
+	if claims.SID != "" {
+		if session, err = uuid.Parse(claims.SID); err != nil {
+			return nil, ErrUnauthorized
+		}
+		if err := a.store.Repo(ctx).CheckAdminSession(session, u.ID, u.TokenVersion, a.clock.Now()); err != nil {
+			if errors.Is(err, repository.ErrNotFound) {
+				return nil, ErrUnauthorized
+			}
+			return nil, fmt.Errorf("check admin session: %w", err)
+		}
+	}
+	return &AdminPrincipal{UserID: u.ID, Email: u.Email, SessionID: session, PlatformOwner: u.IsPlatformOwner,
 		Moderator: u.IsPlatformOwner || u.Duty == models.DutyModerator}, nil
 }
 
@@ -231,7 +250,8 @@ func (a *Auth) Me(ctx context.Context, id uuid.UUID) (*models.User, error) {
 
 // ChangePassword eski parolayı doğrular, yenisini yazar ve token_version'ı artırır (eski tokenlar
 // geçersiz); hesabın tüm host ve display oturumlarını iptal eder; yeni sürümle taze bir belirteç döner.
-func (a *Auth) ChangePassword(ctx context.Context, id uuid.UUID, current, next string) (AdminToken, error) {
+// Hatırlanan cihazlardan yalnız session (işlemi yapan; yoksa uuid.Nil) kalır.
+func (a *Auth) ChangePassword(ctx context.Context, id, session uuid.UUID, current, next string) (AdminToken, error) {
 	if err := ValidatePassword(next); err != nil {
 		return AdminToken{}, err
 	}
@@ -256,6 +276,9 @@ func (a *Auth) ChangePassword(ctx context.Context, id uuid.UUID, current, next s
 		if tv, err = r.SetPasswordAndBumpVersion(id, string(hash), now); err != nil {
 			return err
 		}
+		if err = r.KeepOnlyAdminSession(id, session, tv); err != nil {
+			return err
+		}
 		hosts, displays, err = r.RevokeOwnerSessions(id, now)
 		return err
 	})
@@ -263,13 +286,13 @@ func (a *Auth) ChangePassword(ctx context.Context, id uuid.UUID, current, next s
 		return AdminToken{}, err
 	}
 	notifyRevoked(a.revoker, hosts, displays)
-	return a.issue(id, tv)
+	return a.issue(id, tv, session)
 }
 
 // RevokeAll token_version'ı artırır (tüm eski belirteçler geçersiz) ve hesabın tüm host
 // ve display oturumlarını iptal eder (PC §8.2); taze belirteç döner. Parola istenir: çalınan belirteç
-// kendini süresiz yenileyemez.
-func (a *Auth) RevokeAll(ctx context.Context, id uuid.UUID, password string) (AdminToken, error) {
+// kendini süresiz yenileyemez. Hatırlanan cihazlardan yalnız session kalır.
+func (a *Auth) RevokeAll(ctx context.Context, id, session uuid.UUID, password string) (AdminToken, error) {
 	var tv int
 	var hosts, displays []uuid.UUID
 	err := a.store.InTx(ctx, func(r *repository.Repo) error {
@@ -287,6 +310,9 @@ func (a *Auth) RevokeAll(ctx context.Context, id uuid.UUID, password string) (Ad
 		if tv, err = r.BumpTokenVersion(id, now); err != nil {
 			return err
 		}
+		if err = r.KeepOnlyAdminSession(id, session, tv); err != nil {
+			return err
+		}
 		hosts, displays, err = r.RevokeOwnerSessions(id, now)
 		return err
 	})
@@ -294,7 +320,7 @@ func (a *Auth) RevokeAll(ctx context.Context, id uuid.UUID, password string) (Ad
 		return AdminToken{}, err
 	}
 	notifyRevoked(a.revoker, hosts, displays)
-	return a.issue(id, tv)
+	return a.issue(id, tv, session)
 }
 
 // CheckPassword hesabın kendi şifresini doğrular (panelde hesap değiştiren işlemler, S50).

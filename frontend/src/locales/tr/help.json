@@ -3,6 +3,11 @@
   "intro": "Sorla ile sınıfta ya da salonda canlı bilgi yarışması yaparsınız. Sorular büyük ekranda görünür, gruplar telefonlarından cevap verir, siz de oyunu kendi bilgisayarınızdan yönetirsiniz.",
   "account": "Quiz hazırlamak ve oyun başlatmak için stüdyo hesabı gerekir; hesap istemek için ana sayfadaki iletişim adresine yazın. Yarışan gruplar hesap açmaz.",
   "contents": "Konular",
+  "all": "Tüm konular",
+  "notes": "Bilmeniz iyi olur",
+  "previous": "Önceki konu",
+  "next": "Sonraki konu",
+  "neighbours": "Önceki ve sonraki konu",
   "video": "Video: {{title}}",
   "groups": {
     "prepare": "Hazırlık",
@@ -243,7 +248,8 @@
         "Görünümü seçin: “Açık”, “Koyu” ya da “Cihaza göre”.",
         "Sunucu masasını tuşlarla yönetmek için “Klavye kısayolları” listesine bakın.",
         "“Hesap ayarları” sayfasında “Şifreyi değiştir” bölümünden şifrenizi yenileyin.",
-        "Başka bir cihazda oturumunuz açık kaldıysa aynı sayfada “Tüm oturumları iptal et” deyin."
+        "Her seferinde şifre yazmamak için girişte “Bu cihazda oturumumu açık tut” kutusunu işaretleyin. Ortak bilgisayarda işaretlemeyin.",
+        "Oturumu açık tutulan bir cihazı aynı sayfadaki “Oturumlar” bölümünden kapatın. Hepsini birden kapatmak için “Tüm oturumları iptal et” deyin."
       ],
       "notes": [
         "Oturumları iptal ederseniz ya da şifreyi değiştirirseniz, açık oyunların sunucu ve yarışma ekranları da kapanır. Oyun sırasında yapmayın."
