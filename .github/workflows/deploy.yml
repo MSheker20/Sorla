@@ -1,8 +1,9 @@
 name: Deploy
 
-# Üretim imajlarını derler, GHCR'ye gönderir ve sunucuda ops/deploy.sh'ı çalıştırır (DEPLOY §11).
-# - main'de CI başarılı olunca ya da Actions sekmesinden elle. `branches: [main]` fork'un main dalıyla da
-#   eşleştiğinden PR ve başka depo CI'si ayrıca elenir.
+# Sürüm yayınlar: imajları derler, GHCR'ye gönderir, sunucuda ops/deploy.sh'ı çalıştırır, sonra etiketi atar (DEPLOY §11).
+# - main'de CI geçince yalnız sürüm PR'ının birleştirme commit'i yayınlanır; başka birleştirmeler siteyi değiştirmez
+#   (karar: ops/release-plan.sh). `branches: [main]` fork'un main dalıyla da eşleştiğinden PR ve başka depo CI'si elenir.
+# - Elle (Run workflow): `version` boşsa son sürüm (duran yayını yeniden denemek için), doluysa o sürüme dönülür.
 # - İmajlara dokunan PR'larda yalnızca derler (bozuk Dockerfile birleşmeden görünür).
 # - Oynanan oyun varsa deploy.sh durur ve iş kırmızı biter; elle, gerekirse `force` ile yeniden başlatılır.
 # Repo değişkeni DEPLOY_ENABLED "true" olana ve DEPLOY §11'deki sırlar tanımlanana dek dağıtım yapılmaz.
@@ -14,6 +15,10 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      version:
+        description: 'Dönülecek sürüm, örn. 2026.12.16 (boş: son sürüm)'
+        type: string
+        default: ''
       force:
         description: 'Oynanan oyun olsa da yayınla (oyun kısa süre kesilir)'
         type: boolean
@@ -29,25 +34,61 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: deploy-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
-  # Yarım dağıtım iptal edilmez; eskiyen PR derlemeleri edilebilir.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 env:
   REGISTRY: ghcr.io
   API_IMAGE: ghcr.io/msheker20/sorla-api
   WEB_IMAGE: ghcr.io/msheker20/sorla-web
 
 jobs:
-  images:
+  plan:
     if: >-
-      github.event_name == 'pull_request' ||
-      (vars.DEPLOY_ENABLED == 'true' &&
-        (github.event_name == 'workflow_dispatch' ||
-          (github.event.workflow_run.conclusion == 'success' &&
-            github.event.workflow_run.event != 'pull_request' &&
-            github.event.workflow_run.head_repository.full_name == github.repository)))
+      vars.DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'workflow_run' &&
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event != 'pull_request' &&
+          github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      deploy: ${{ steps.plan.outputs.deploy }}
+      sha: ${{ steps.plan.outputs.sha }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$EVENT" == workflow_run ]]; then
+            ops/release-plan.sh auto "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+          else
+            ops/release-plan.sh manual "$VERSION" >> "$GITHUB_OUTPUT"
+          fi
+      # Etiketi olmayan sürüm hiç yayınlanmamıştır; elle başlatmak CI'ı atlatmasın.
+      - name: Require green CI
+        if: github.event_name == 'workflow_dispatch' && steps.plan.outputs.tag == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.plan.outputs.sha }}
+        run: |
+          passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&status=success" --jq .total_count)"
+          [[ "$passed" -gt 0 ]] || { echo "::error::$SHA için geçen CI koşusu yok"; exit 1; }
+
+  images:
+    needs: plan
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.plan.outputs.deploy == 'true') }}
+    concurrency:
+      group: images-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -58,8 +99,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          # workflow_run varsayılan dalda çalışır; CI'nin test ettiği commit derlenir.
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ needs.plan.outputs.sha || github.sha }}
       - id: sha
         run: |
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -74,7 +114,17 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # Önceki sürüme dönerken ya da duran yayını denerken imajlar hazırdır; geri dönüş derlemeye bağlı kalmasın.
+      - id: ready
+        if: github.event_name != 'pull_request'
+        env:
+          TAG: ${{ steps.sha.outputs.sha }}
+        run: |
+          if docker manifest inspect "$API_IMAGE:$TAG" >/dev/null && docker manifest inspect "$WEB_IMAGE:$TAG" >/dev/null; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: API image
+        if: steps.ready.outputs.ready != 'true'
         uses: docker/build-push-action@v6
         with:
           context: backend
@@ -87,6 +137,7 @@ jobs:
           cache-from: type=gha,scope=api
           cache-to: type=gha,scope=api,mode=max
       - name: Web image
+        if: steps.ready.outputs.ready != 'true'
         uses: docker/build-push-action@v6
         with:
           context: frontend
@@ -96,10 +147,14 @@ jobs:
           cache-to: type=gha,scope=web,mode=max
 
   deploy:
-    needs: images
-    if: github.event_name != 'pull_request'
+    needs: [plan, images]
+    if: ${{ !cancelled() && needs.plan.outputs.deploy == 'true' && needs.images.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Yarım dağıtım iptal edilmez.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
     environment:
       name: production
       url: ${{ vars.SITE_URL }}
@@ -166,3 +221,18 @@ jobs:
           echo "Health check did not pass on the server for $host" >&2
           exit 1
           REMOTE
+
+  tag:
+    needs: [plan, deploy]
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && needs.plan.outputs.tag == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Tag the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.plan.outputs.sha }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/v$VERSION" -f "sha=$SHA" --silent

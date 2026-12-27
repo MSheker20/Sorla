@@ -2,7 +2,7 @@
  * Sürüm notları: tek kaynak. Sitedeki sürüm, dizinin ilk (en yeni) girdisidir.
  * Sürüm biçimi `YYYY.AA.N` (N: o aydaki sıra). Kod adı okul/kırtasiye temalı tek kelimedir ve aya aittir:
  * aynı ayın bütün sürümleri aynı adı taşır (2026.12.* = Cetvel), yeni ay yeni ad alır.
- * Kullanıcının fark edeceği her değişiklik PR öncesi buraya yazılır (CODING_RULES §9).
+ * Elle yazılmaz: PR'lar notunu `frontend/release-notes/` altına ekler, sürüm PR'ı buraya toplar (CODING_RULES §9).
  */
 export interface Release {
   version: string
