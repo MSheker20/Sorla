@@ -56,6 +56,8 @@ jobs:
         run: ops/backup_test.sh
       - name: deploy.sh game guard
         run: ops/deploy_test.sh
+      - name: check-site.sh alerts
+        run: ops/check-site_test.sh
 
   frontend:
     runs-on: ubuntu-latest

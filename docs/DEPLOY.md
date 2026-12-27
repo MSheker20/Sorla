@@ -325,7 +325,10 @@ docker compose -f docker-compose.prod.yml ps      # tümü healthy mi
 - **`GET /api/v1/version`:** `{version, commit, built_at}`; hangi imajın çalıştığını doğrulamak için.
 - Sağlık yanıtları gizli bilgi sızdırmaz.
 - **Konteyner düzeyi:** `docker compose ps` (healthy), `restart: unless-stopped`; `docker events --filter event=health_status` ile izlenebilir.
-- **Dış izleme (ücretsiz seçenekler)** **[KARAR]:** UptimeRobot/BetterStack benzeri bir hizmetle `https://sorla.msheker.dev/health/ready` 1–5 dk aralıkla, e-posta uyarısı. Dış kontrol, sunucu kapalıyken de haber verir.
+- **`GET /health/backup` (gece yedeği):** 200 `{"status":"ok"}`; 503 `failed` (son gece başarısız) ya da `stale` (26 saattir başarı yok, cron hiç çalışmamış olabilir). Durum dosyalarını okur (Bölüm 10).
+- **Dış izleme ve uyarı (2026-12-27):** `.github/workflows/monitor.yml` 10 dakikada bir `ops/check-site.sh`'ı GitHub'ın sunucularında çalıştırır; Sorla sunucusu tümüyle kapalıyken de haber verir. Site dört denemede (~2 dk) hazır olmazsa ya da yedek `failed`/`stale` ise depo sahibine atanmış bir issue açılır, GitHub e-posta gönderir. Sorun sürerken yenisi açılmaz; düzelince issue kendiliğinden kapanır.
+  - Deneme: Actions → Monitor → Run workflow ("Deneme uyarısı gönder" işaretli).
+  - Sınırlar: GitHub zamanlamayı geciktirebilir, haber birkaç dakikadan geç gelebilir. Depoda 60 gün hareket olmazsa GitHub zamanlamayı kapatır. Depo herkese açık olduğundan uyarılar da görünür; metinde sunucu adresi ve sır yoktur. Daha hızlı uyarı gerekirse aynı iki adres UptimeRobot benzeri bir hizmete de verilebilir.
 - **Kaynak:** `docker stats --no-stream`, disk (`df -h`), `free -m`; eşik uyarısı için basit cron betiği veya Netdata/Uptime Kuma **[KARAR]**. Sertifika bitiş tarihi izlenir (otomatik yenileme sessiz bozulabilir): `echo | openssl s_client -connect sorla.msheker.dev:443 -servername sorla.msheker.dev 2>/dev/null | openssl x509 -noout -enddate`.
 - **Log:** `json-file` döndürme (10 MB × 5); API logu JSON (`LOG_FORMAT=json`; `request_id` = `X-Request-ID`, yöntem, yol, durum, süre; gövde/Authorization/doğru cevap loglanmaz). Okuma: `docker compose logs --since 1h api`. Hata sayısı artarsa 5xx oranı bakılır.
 - **Veritabanı:** bağlantı sayısı, uzun süren sorgu ve disk büyümesi arada kontrol edilir (`pg_stat_activity`, `pg_database_size`).
@@ -375,7 +378,7 @@ Doküman, ilkbyte sunucu ayrıntıları bilinmediği için aşağıdakileri vars
 4. **Cloudflare (veya DNS sağlayıcı) proxy modu:** gri bulut (DNS only) vs turuncu bulut; SSE davranışı doğrulaması (Bölüm 3, 8).
 5. ~~İmaj dağıtım yöntemi~~ **Karara bağlandı:** GitHub Actions → GHCR → SSH `deploy.sh` (AlterF1 ile aynı düzen; Bölüm 11).
 6. ~~Yedek hedefi ve şifreleme~~ **Karara bağlandı:** Cloudflare R2, `rclone crypt`, uzakta 30 gün (Bölüm 10.3).
-7. **İzleme aracı:** dış sağlık servisi ve kaynak uyarıları (Bölüm 12).
+7. **İzleme aracı:** dış sağlık ve yedek uyarısı GitHub Actions ile (2026-12-27, Bölüm 12); disk/bellek uyarısı açık.
 8. ~~İlk yöneticinin oluşturulması (seed)~~ **Karara bağlandı:** `docker compose run --entrypoint /app/seed`, sır yalnız komut ortamında (Bölüm 6 notu). Eski metin: açık kayıt yoktur; distroless imajda `cmd/seed` ikilisinin üretimde nasıl çalıştırılacağı açıktır: ikinci ikili + `docker compose run --entrypoint`, ayrı seed imajı veya api alt komutu (Bölüm 6 notu). `SEED_ADMIN_PASSWORD`'ün `.env`'de ne kadar tutulacağı da buna bağlıdır.
 9. ~~Host PIN saklama biçimi ve pepper~~ **Karara bağlandı:** bcrypt (cost 10), pepper yok (PC "Host PIN"). Kalan iş yok.
 10. ~~Sürümlü migration'a geçiş zamanı~~ **Karara bağlandı:** ilk üretim dağıtımından önce baseline migration'a geçilir (PC S23, ROADMAP). Araç: bağımlılıksız gömülü çalıştırıcı (`models.MigrateSQL`); AutoMigrate üretimde çalışmaz (Bölüm 6 notu).

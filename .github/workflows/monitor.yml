@@ -1,0 +1,42 @@
+name: Monitor
+
+# Site ayakta mı, gece yedeği başarılı mı (ops/check-site.sh, DEPLOY §12). Sorunda issue açılır ve GitHub
+# e-posta gönderir; düzelince kapanır. Yalnız main'deki dosya zamanlanır. PR'da denetler ama yazmaz.
+# GitHub zamanlamayı yoğunlukta geciktirebilir; depoda 60 gün hareket olmazsa kapatır (önce e-posta atar).
+
+on:
+  schedule:
+    - cron: '3-59/10 * * * *'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Deneme uyarısı gönder'
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - .github/workflows/monitor.yml
+      - ops/check-site.sh
+
+permissions:
+  contents: read
+
+# Aynı anda iki koşu aynı uyarıyı iki kez açmasın.
+concurrency:
+  group: monitor-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
+
+jobs:
+  check:
+    if: github.repository == 'MSheker20/Sorla'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v6
+      - run: ops/check-site.sh $MODE
+        env:
+          SITE_URL: https://sorla.msheker.dev
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ github.event_name == 'pull_request' && '--dry-run' || inputs.test && '--test' || '' }}

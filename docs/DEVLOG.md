@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-27 — Kesinti ve yedek uyarısı
+
+**Yapılanlar:** `GET /health/backup`, `ops/check-site.sh` (testi `check-site_test.sh`) ve 10 dakikada bir çalışan `monitor.yml`. Site ulaşılamazsa ya da gece yedeği başarısızsa GitHub'da issue açılır ve depo sahibine e-posta gider; düzelince kapanır (DEPLOY §12).
+**Neden GitHub Actions:** yeni hesap ve sır gerektirmez, sunucunun dışındadır, herkese açık depoda ücretsizdir. Bedeli: zamanlama gecikebilir.
+**Neden issue:** her başarısız koşuda e-posta yerine sorun başına tek bildirim; açık issue "zaten bildirildi" kaydıdır.
+**Neden yedek dışarıdan okunuyor:** uyarıyı sunucu gönderseydi, cron hiç çalışmadığında ya da sunucu kapandığında haber gelmezdi.
+**Geri alma güvenli mi:** evet. Eski sürüm `/health/backup`'ı tanımaz; denetim uyarı satırı yazar, alarm vermez.
+
 ## 2026-12-27 — Tema geçişlerinde tek karelik kaymalar
 
 **Yapılanlar:** yedi stil ve soru başına tema değişen oyun canlı oynatılıp her karede öğe konumları kaydedildi. Cevap açılışında harf kutusu artık daralmıyor (şekil ve harf yerini korur, ✓/✕ üstüne gelir), metin eski yerinden yukarı kayıyor (`d-make-room`), kart kilitteki yerinden kalkıp düşüyor. Stillerin harf kutusu ölçüleri `[data-opt]`'tan `.d-letter`'a alındı: açılışta `data-opt` kalkınca ölçü değişiyordu. Cevap sayacı PIN'in solunda, yeri soru boyunca ayrılmış. Etap sonucu tablosu baştan giriyor. Telefonda süre satırının yeri kilitte ve sonuçta kalıyor.

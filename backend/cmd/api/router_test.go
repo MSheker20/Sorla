@@ -3,9 +3,13 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/controllers"
 	"github.com/MSheker20/Sorla/backend/internal/middleware"
@@ -57,6 +61,43 @@ func TestReady(t *testing.T) {
 			assert.JSONEq(t, tt.body, w.Body.String())
 		})
 	}
+}
+
+func TestBackupHealth(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	now := time.Now().UTC()
+	run := func(ago time.Duration, verified, offsite bool) string {
+		return fmt.Sprintf(`{"finished_at":%q,"verified":%t,"offsite":%t}`, now.Add(-ago).Format(time.RFC3339), verified, offsite)
+	}
+	tests := []struct {
+		name, last, success string
+		code                int
+		status              string
+	}{
+		{"kayıt yok", "", "", 503, "stale"},
+		{"dün gece tamam", run(time.Hour, true, true), run(time.Hour, true, true), 200, "ok"},
+		{"son gece kopyalanamadı, önceki başarı taze", run(time.Hour, true, false), run(25*time.Hour, true, true), 503, "failed"},
+		{"son gece doğrulanamadı", run(time.Hour, false, true), run(25*time.Hour, true, true), 503, "failed"},
+		{"cron çalışmıyor", run(27*time.Hour, true, true), run(27*time.Hour, true, true), 503, "stale"},
+		{"bozuk kayıt", "bozuk", "bozuk", 503, "stale"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for name, body := range map[string]string{"backup-last-run.json": tt.last, "backup-last-success.json": tt.success} {
+				if body != "" {
+					require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600))
+				}
+			}
+			r := gin.New()
+			r.GET("/health/backup", controllers.NewSystemController(nil, controllers.BuildInfo{}, services.Site{StatusDir: dir}).Backup)
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/health/backup", nil))
+			assert.Equal(t, tt.code, w.Code)
+			assert.JSONEq(t, `{"status":"`+tt.status+`"}`, w.Body.String())
+		})
+	}
+	assert.Equal(t, http.StatusServiceUnavailable, get(t, nil, "/health/backup").Code) // rota kayıtlı
 }
 
 func TestVersion(t *testing.T) {
