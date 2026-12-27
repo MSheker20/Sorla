@@ -2,7 +2,7 @@
  * Sürüm notları: tek kaynak. Sitedeki sürüm, dizinin ilk (en yeni) girdisidir.
  * Sürüm biçimi `YYYY.AA.N` (N: o aydaki sıra). Kod adı okul/kırtasiye temalı tek kelimedir ve aya aittir:
  * aynı ayın bütün sürümleri aynı adı taşır (2026.12.* = Cetvel), yeni ay yeni ad alır.
- * Kullanıcının fark edeceği her değişiklik PR öncesi buraya yazılır (CODING_RULES §9).
+ * Elle yazılmaz: PR'lar notunu `frontend/release-notes/` altına ekler, sürüm PR'ı buraya toplar (CODING_RULES §9).
  */
 export interface Release {
   version: string
@@ -16,19 +16,6 @@ export interface Release {
 export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
-  {
-    version: '2026.12.18',
-    codename: 'Cetvel',
-    date: '2026-12-27',
-    items: {
-      tr: [
-        'Yardım sayfası yenilendi: konular resimli kartlarda durur, her konu kendi sayfasında videosu, numaralı adımları ve notlarıyla açılır.',
-      ],
-      en: [
-        'The help page has a new look: topics are shown as picture cards, and each one opens on its own page with its video, numbered steps and notes.',
-      ],
-    },
-  },
   {
     version: '2026.12.17',
     codename: 'Cetvel',
