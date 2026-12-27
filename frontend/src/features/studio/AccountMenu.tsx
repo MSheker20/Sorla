@@ -12,7 +12,7 @@ import { usePanel } from './usePanel'
 const ROW = 'flex min-h-11 w-full items-center gap-3 rounded-1 px-3 text-left text-sm font-semibold hover:bg-hover'
 
 /** Menünün altındaki hesap düğmesi ve paneli: görünüm, hesap, yönetim (site sahibi ve moderatör), rehber, kısayollar, yenilikler, çıkış. */
-export function AccountMenu({ name, staff, className, labelClassName, onGuide, onLogout }: { name: string; staff: boolean; className: string; labelClassName: string; onGuide: () => void; onLogout: () => void }): JSX.Element {
+export function AccountMenu({ name, staff, className, labelClassName, onJoin, onGuide, onLogout }: { name: string; staff: boolean; className: string; labelClassName: string; onJoin: () => void; onGuide: () => void; onLogout: () => void }): JSX.Element {
   const { t } = useTranslation(['studio', 'common'])
   const look = useLook()
   const { pathname } = useLocation()
@@ -62,6 +62,16 @@ export function AccountMenu({ name, staff, className, labelClassName, onGuide, o
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            className={`${ROW} md:hidden`}
+            onClick={() => {
+              close()
+              onJoin()
+            }}
+          >
+            {row('door-enter', t('join.title'))}
+          </button>
           <Link to="/studio/account" className={ROW}>
             {row('settings', t('nav.account_settings'))}
           </Link>

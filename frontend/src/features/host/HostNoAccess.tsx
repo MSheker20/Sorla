@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { isApiError } from '@/api/client'
-import { getToken } from '@/api/session'
+import { hasAdminAccess } from '@/api/session'
 
 import { errorText } from '@/lib/errorText'
 import { hostContinueFromAdmin } from './hostApi'
@@ -17,7 +17,7 @@ export function HostNoAccess({ gameId, ticketInvalid = false }: { gameId?: strin
   const { t, i18n } = useTranslation('host')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const canContinue = gameId !== undefined && gameId !== '' && getToken('admin') !== null
+  const canContinue = gameId !== undefined && gameId !== '' && hasAdminAccess()
 
   const onContinue = (): void => {
     if (gameId === undefined || pending) return

@@ -7,6 +7,7 @@ import (
 	"github.com/MSheker20/Sorla/backend/internal/controllers"
 	"github.com/MSheker20/Sorla/backend/internal/middleware"
 	"github.com/MSheker20/Sorla/backend/internal/realtime"
+	"github.com/MSheker20/Sorla/backend/internal/services"
 	"github.com/gin-gonic/gin"
 )
 
@@ -39,9 +40,14 @@ func newRouterRT(db controllers.Pinger, info controllers.BuildInfo, trustedProxi
 
 	r.NoRoute(func(c *gin.Context) { controllers.RespondError(c, http.StatusNotFound, "not_found") })
 
-	sys := controllers.NewSystemController(db, info)
+	var site services.Site
+	if deps != nil {
+		site = deps.Site
+	}
+	sys := controllers.NewSystemController(db, info, site)
 	r.GET("/health", sys.Health)
 	r.GET("/health/ready", sys.Ready)
+	r.GET("/health/backup", sys.Backup)
 
 	api := r.Group("/api/v1")
 	api.GET("/version", sys.Version)

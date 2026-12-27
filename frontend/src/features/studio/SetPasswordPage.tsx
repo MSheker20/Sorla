@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
 import { isApiError } from '@/api/client'
-import { consumeHashParam, getToken } from '@/api/session'
+import { consumeHashParam, hasAdminAccess } from '@/api/session'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { Wordmark } from '@/components/Wordmark'
 import { useScreenChrome } from '@/hooks/useScreenChrome'
@@ -14,11 +14,11 @@ import { getMe, redeemPasswordLink } from './studioApi'
 import { btnPrimary, errorCls, helpCls, inputCls, labelCls } from './ui'
 
 /**
- * Bu sekmede başka bir hesabın stüdyosu açık mı? Kayıt, bağlantının hesabına ait bütün oturumları düşürür: belirteç
+ * Bu sekmede başka bir hesabın stüdyosu açık mı (ya da tarayıcı birini hatırlıyor mu)? Kayıt, bağlantının hesabına ait bütün oturumları düşürür: belirteç
  * hâlâ geçerliyse başkasınındır, değilse 401 ile zaten silinir.
  */
 async function otherAccountOpen(): Promise<boolean> {
-  if (getToken('admin') === null) return false
+  if (!hasAdminAccess()) return false
   try {
     await getMe()
     return true

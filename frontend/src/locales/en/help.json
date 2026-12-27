@@ -247,7 +247,8 @@
         "Choose the appearance: “Light”, “Dark” or “Device”.",
         "To run the host desk with keys, look at the “Keyboard shortcuts” list.",
         "On the “Account settings” page, renew your password under “Change password”.",
-        "If you left a session open on another device, press “Revoke all sessions” on the same page."
+        "To avoid typing your password every time, tick “Keep me signed in on this device” when you sign in. Leave it off on a shared computer.",
+        "Sign out of a device that stays signed in under “Sessions” on the same page. To close them all at once, press “Revoke all sessions”."
       ],
       "notes": [
         "Revoking sessions or changing the password also closes the host and big screens of open games. Do not do it during a game."

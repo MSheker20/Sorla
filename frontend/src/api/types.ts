@@ -819,6 +819,16 @@ export interface AdminTokenResponse {
   expires_at: Timestamp
 }
 
+/** `GET /me/sessions` satırı: oturumu açık tutulan cihaz. `label` boş olabilir (tanınmayan tarayıcı). */
+export interface RememberedDevice {
+  id: string
+  label: string
+  created_at: Timestamp
+  last_used_at: Timestamp
+  expires_at: Timestamp
+  current: boolean
+}
+
 // ---- Quiz (PC §8.3) ----
 
 export type JoinMode = 'open' | 'teams'
