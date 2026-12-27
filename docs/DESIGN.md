@@ -570,6 +570,8 @@ Sunucu durumları `PROJECT_CONTEXT.md` §4.1'dedir ve tek kaynaktır. Tablo her 
 
 **Sekme adı** (`usePageTitle`): "Quizler · Sorla", "Host · Quiz adı · Sorla"; giriş sayfasında yalnız "Sorla". **Yükleme ekranı** uygulamanın beyaz/siyah zeminindedir (`index.html` `data-screen="home"`). **Paylaşım kartı** `public/og.png`, `node scripts/og-image.mjs` ile üretilir.
 
+**Açılış sayfası** (`/`, onaylı taslak 2026-12-27): solda başlık, kısa tanıtım ve cevap şıkkı kılığında dört giriş (▲ Oyuna katıl, ◆ Stüdyo, ● Tanıtımı izle, ■ Nasıl kullanılır?); sağda kendi kendine oynayan canlı sahne: kâğıt temalı salon ekranı ve üstüne binen telefon. Sahne üç soru döner ve sunucuya gitmez; ziyaretçi telefondaki şıklara basabilir. Arkada grup şekilleri yağmur gibi akar, birikmez. Üstte "Hesap isteyin". 900 px'in altında tek sütundur, sahne altta kalır. Durdur düğmesi sahneyi ve yağmuru birlikte durdurur; azaltılmış harekette ikisi de durmuş başlar. Kod `features/landing/`; yağmurun koyuluğu `--rain-mix`.
+
 Bölüm 5.1–5.3'te geçen "ekran adları" (bekleme, soru, kilitli…) yukarıdaki durumların tasarım karşılığıdır.
 
 ### 5.1 DISPLAY (projeksiyon, 16:9; 1920×1080 tabanlı)
@@ -1103,7 +1105,7 @@ Tek harita, her ekranda `?` ile açılan `ShortcutHelp` panelinde (bölüm 10) *
 
 **Animasyonlanmayanlar:** sayfa arka planı, logo, metin içeriği, soru metni, şık metni (yalnız kapsayıcı), liste kaydırması, form alanları, hata iletileri (anında belirir), display'de bekleme. Gradyan/parıltı/blur/parallax hiçbir yerde yok (tema stilleri hariç, bölüm 4.1; stüdyonun durağan köşe ışığı hariç, bölüm 5.4).
 
-**Kurallar:** yalnız `transform`, `opacity` (ve halka için `stroke-dashoffset`) animasyonlanır (düzen kaydırmaz). Aynı anda en çok 3 hareketli öğe grubu; istisna: soru geçişi töreni, cevap açılışı ve puan tablosu (yukarıdaki tablo; P-M1 `docs/prototypes/motion-options.html`, P-M2 `docs/prototypes/motion-question-flow.html`). Halka dalgası ve sarsıntı yalnız bu tabloda adı geçen anlarda kullanılır; başka yere eklenmez. Hiçbir şey saniyede 3'ten fazla parlaklık değiştirmez (WCAG 2.3.1). Ağır ekran (display) 60 fps hedefler; 20 pul kayması 16 ms bütçesinde (yalnız transform).
+**Kurallar:** yalnız `transform`, `opacity` (ve halka için `stroke-dashoffset`) animasyonlanır (düzen kaydırmaz). Aynı anda en çok 3 hareketli öğe grubu; istisna: soru geçişi töreni, cevap açılışı ve puan tablosu (yukarıdaki tablo; P-M1 `docs/prototypes/motion-options.html`, P-M2 `docs/prototypes/motion-question-flow.html`). Halka dalgası ve sarsıntı yalnız bu tabloda adı geçen anlarda kullanılır; başka yere eklenmez. Açılış sayfasındaki şekil yağmuru (yalnız `transform`, 10–21 s, `linear`) da yalnız orada kullanılır (bölüm 5.0). Hiçbir şey saniyede 3'ten fazla parlaklık değiştirmez (WCAG 2.3.1). Ağır ekran (display) 60 fps hedefler; 20 pul kayması 16 ms bütçesinde (yalnız transform).
 
 **Azaltılmış hareket:** iki kaynak birleşir: `@media (prefers-reduced-motion: reduce)` ve uygulama ayarı `data-motion="reduced"` (play ve host'ta istemci yerel ayarı; display'de yalnız `prefers-reduced-motion`, host'tan uzaktan ayar yoktur).
 - Tüm `--dur-stamp/slow/board/stage/final` → 0 ms (öğe anında son haline gelir).

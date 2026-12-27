@@ -428,6 +428,7 @@
     --tint-studio: #ff8a4c;
     --tint-minimal: #9a9ea4;
     --tint-mix: 15%;
+    --rain-mix: 34%; /* açılış sayfasındaki şekil yağmurunun zemine karışımı */
     --bw-1: 1px;
     --bw-2: 1px;
     --bw-3: 2px;
@@ -441,10 +442,12 @@
   }
   html:is([data-screen='studio'], [data-screen='host'], [data-screen='home'])[data-theme='ink'] {
     --tint-mix: 26%;
+    --rain-mix: 48%;
   }
   @media (prefers-color-scheme: dark) {
     html:is([data-screen='studio'], [data-screen='host'], [data-screen='home']):not([data-theme]) {
       --tint-mix: 26%;
+      --rain-mix: 48%;
     }
   }
   /* Host loş salonda kullanılır ve düğmeleri gri çubukta da durur: kontur bir ton açık. */
