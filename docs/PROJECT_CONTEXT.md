@@ -1630,6 +1630,7 @@ Büyük final (§6.7): `session.scores_closed`, `teams[].correct` (yalnız `reve
 |---|---|---|---|
 | GET | `/health` | — | 200 `{"status":"ok"}`; veritabanına dokunmaz (canlılık) |
 | GET | `/health/ready` | — | 200 `{"status":"ready"}` ya da 503 `{"status":"db_unavailable"}`; `SELECT 1`, 2 sn zaman aşımı. Açılıştaki şema kurulumu (migration) bitmeden de 503 |
+| GET | `/health/backup` | — | 200 `{"status":"ok"}` ya da 503 `{"status":"failed"}` (son gece yedeği alınamadı, doğrulanamadı ya da kopyalanamadı) / `{"status":"stale"}` (son başarı 26 saatten eski ya da kayıt yok). Dış izleme okur; başka ayrıntı vermez |
 | GET | `/api/v1/version` | — | `{version, commit, built_at}` (build sırasında `-ldflags` ile) |
 | POST | `/api/v1/dev/reset-db` | — | Yalnızca `APP_ENV=development` **ve** `ALLOW_DB_RESET=true` iken kayıtlıdır; gövde `{"confirm":"RESET"}`. Üretimde rota hiç kaydedilmez; nginx ayrıca `/api/v1/dev/` yolunu 404 ile keser. |
 

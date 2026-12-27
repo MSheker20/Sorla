@@ -19,6 +19,14 @@
 **Yapılanlar:** yan menüde "Oyuna katıl" (`Alt+K`; telefonda anasayfa ve hesap paneli). Katılım formu `JoinScreen`'den `JoinForm`'a ayrıldı; `/play` ve stüdyo penceresi aynı formu kullanır. Cihaz bir oyundaysa pencere önce o gruba dönmeyi önerir. Play'de yönetici oturumu olan sekmede "Stüdyoya dön" görünür. Sunucuda değişiklik yok.
 **Neden aynı sekme:** yönetici oturumu `sessionStorage`'dadır, dönüşte sürer; yarışmacı oturumu `localStorage`'dadır, stüdyoya dönünce silinmez.
 
+## 2026-12-27 — Kesinti ve yedek uyarısı
+
+**Yapılanlar:** `GET /health/backup`, `ops/check-site.sh` (testi `check-site_test.sh`) ve 10 dakikada bir çalışan `monitor.yml`. Site ulaşılamazsa ya da gece yedeği başarısızsa GitHub'da issue açılır ve depo sahibine e-posta gider; düzelince kapanır (DEPLOY §12).
+**Neden GitHub Actions:** yeni hesap ve sır gerektirmez, sunucunun dışındadır, herkese açık depoda ücretsizdir. Bedeli: zamanlama gecikebilir.
+**Neden issue:** her başarısız koşuda e-posta yerine sorun başına tek bildirim; açık issue "zaten bildirildi" kaydıdır.
+**Neden yedek dışarıdan okunuyor:** uyarıyı sunucu gönderseydi, cron hiç çalışmadığında ya da sunucu kapandığında haber gelmezdi.
+**Geri alma güvenli mi:** evet. Eski sürüm `/health/backup`'ı tanımaz; denetim uyarı satırı yazar, alarm vermez.
+
 ## 2026-12-27 — Sürümle yayın
 
 **Yapılanlar:** `main`'e birleştirmek artık siteyi güncellemiyor. PR'lar notunu `frontend/release-notes/` altına yazar, `release-pr.yml` bunları tek sürüm PR'ında toplar; o birleşince `deploy.yml` yayınlar ve etiketi atar. Actions'tan önceki sürüme dönülebilir. Ayrıntı: DEPLOY §11.
