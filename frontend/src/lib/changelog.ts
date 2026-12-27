@@ -17,6 +17,43 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.19',
+    codename: 'Cetvel',
+    date: '2026-12-27',
+    items: {
+      tr: [
+        'Grup kartları A4 kâğıda göre basılır: sayfada 8 küçük ya da 2 büyük kart. Aynı sayfalar PDF olarak indirilebilir.',
+        'Her grubun kartı görsel olarak indirilir ya da telefondan gönderilir; giriş bağlantısı hazır mesaj olarak kopyalanır.',
+        'Tarayıcı sekmeleri artık sayfanın adını taşır: “Quizler”, “Host · quiz adı”, “Salon ekranı”.',
+        'Sorla bağlantısı paylaşılınca görselli bir tanıtım kartı çıkar.',
+        'Quiz kartlarında Oyna düğmesi kapağın üstüne binmez; sorusu olmayan quizde yerine “Soru ekle” durur.',
+        'Telefonda quiz adı kesilmeden görünür; geçmiş oyunlar ve ayarlar ⋯ menüsündedir.',
+        'Yarışma sayfaları yüklenemezse “Tekrar dene” düğmesi çıkar.',
+        'Yanlış PIN ve diğer uyarılar ne yapılacağını daha açık söyler; hata sayfaları tek düzende.',
+        'Yan tutulan telefonda bütün şıklar kaydırmadan görünür.',
+        'Uzun grup adları podyumda ve basılı kartlarda kesilmeden yazılır.',
+        'Telefonda doğru, yanlış ve cevapsız sonuç ilk bakışta ayırt edilir.',
+        'Etapsız oyunda son sorudan sonra tek “Oyunu bitir” düğmesi ve tek onay yeter; sıraları yine siz açarsınız.',
+        'Etapsız oyunlarda ekranlarda ve telefonlarda artık “etap” yazmaz.',
+      ],
+      en: [
+        'Team cards now print to fit A4: 8 small or 2 large cards per page. You can also download the same pages as a PDF.',
+        'Each team’s card can be downloaded as an image or sent from your phone, and its join link can be copied as a ready-made message.',
+        'Browser tabs now carry the page name: “Quizzes”, “Host · quiz name”, “Hall screen”.',
+        'Sharing a Sorla link shows a preview card with an image.',
+        'On quiz cards the Play button no longer covers the cover image; a quiz without questions shows “Add question” instead.',
+        'On phones the quiz name is shown in full; past games and settings are in the ⋯ menu.',
+        'Competition pages offer a “Retry” button when they fail to load.',
+        'A wrong PIN and other warnings say more clearly what to do, and error pages share one layout.',
+        'When a phone is held sideways, all options are visible without scrolling.',
+        'Long team names are no longer cut off on the podium and on printed cards.',
+        'On phones, correct, wrong and unanswered results are easy to tell apart at a glance.',
+        'In games without stages, one “Finish game” button and one confirmation are enough after the last question; you still reveal the places yourself.',
+        'Games without stages no longer mention “stage” on screens and phones.',
+      ],
+    },
+  },
+  {
     version: '2026.12.18',
     codename: 'Cetvel',
     date: '2026-12-27',
