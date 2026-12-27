@@ -35,6 +35,7 @@ export const RELEASES: readonly Release[] = [
         'Puan tablosundan etap sonucuna geçiş yumuşadı.',
         'Kendi teması olan soruya geçerken perde artık iki kez açılıp kapanmaz.',
         'Stüdyoda arama yazıp hemen bir karta tıklayınca sayfa artık her seferinde açılır.',
+        'Stüdyodan çıkmadan bir oyuna katılın: menüdeki “Oyuna katıl”a basıp PIN’i ya da grup kodunu yazın. “Stüdyoya dön” ile ayrılsanız da grubunuz oyunda kalır.',
       ],
       en: [
         'New “Explore” page: search the quizzes other accounts share, filter by category, audience and language, look through the questions and try them as a demo.',
@@ -50,6 +51,7 @@ export const RELEASES: readonly Release[] = [
         'The change from the scoreboard to the stage results is smoother.',
         'The curtain no longer plays twice when moving to a question with its own theme.',
         'Typing a search in the studio and clicking a card right away now always opens it.',
+        'Join a game without leaving the studio: choose “Join a game” in the menu and enter the PIN or team code. Your team stays in the game when you go “Back to studio”.',
       ],
     },
   },

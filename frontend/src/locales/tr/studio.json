@@ -1,4 +1,12 @@
 {
+  "join": {
+    "title": "Oyuna katıl",
+    "close": "Kapat",
+    "current_title": "Bu cihaz bir oyunda",
+    "resume": "Oyuna dön",
+    "other": "Başka oyuna katıl",
+    "other_hint": "Katılırsan bu cihaz şimdiki grubundan ayrılır."
+  },
   "menu": {
     "label": "Stüdyo menüsü",
     "new_tab": "Yeni sekmede aç",

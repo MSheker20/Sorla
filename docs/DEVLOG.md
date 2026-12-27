@@ -6,6 +6,11 @@
 
 ---
 
+## 2026-12-27 — Stüdyodan oyuna katılma
+
+**Yapılanlar:** yan menüde "Oyuna katıl" (`Alt+K`; telefonda anasayfa ve hesap paneli). Katılım formu `JoinScreen`'den `JoinForm`'a ayrıldı; `/play` ve stüdyo penceresi aynı formu kullanır. Cihaz bir oyundaysa pencere önce o gruba dönmeyi önerir. Play'de yönetici oturumu olan sekmede "Stüdyoya dön" görünür. Sunucuda değişiklik yok.
+**Neden aynı sekme:** yönetici oturumu `sessionStorage`'dadır, dönüşte sürer; yarışmacı oturumu `localStorage`'dadır, stüdyoya dönünce silinmez.
+
 ## 2026-12-27 — Tema geçişlerinde tek karelik kaymalar
 
 **Yapılanlar:** yedi stil ve soru başına tema değişen oyun canlı oynatılıp her karede öğe konumları kaydedildi. Cevap açılışında harf kutusu artık daralmıyor (şekil ve harf yerini korur, ✓/✕ üstüne gelir), metin eski yerinden yukarı kayıyor (`d-make-room`), kart kilitteki yerinden kalkıp düşüyor. Stillerin harf kutusu ölçüleri `[data-opt]`'tan `.d-letter`'a alındı: açılışta `data-opt` kalkınca ölçü değişiyordu. Cevap sayacı PIN'in solunda, yeri soru boyunca ayrılmış. Etap sonucu tablosu baştan giriyor. Telefonda süre satırının yeri kilitte ve sonuçta kalıyor.

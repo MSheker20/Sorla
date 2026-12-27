@@ -120,6 +120,7 @@
     "result_correct_closed": "Correct. Scores are closed"
   },
   "leave": "Join another game",
+  "studio_back": "Back to studio",
   "numeric": {
     "label": "Your estimate",
     "submit": "Send",

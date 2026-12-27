@@ -7,6 +7,7 @@ import { Icon } from '@/components/Icon'
 import type { GameListItem } from '@/api/types'
 
 import { ErrorAlert } from './ErrorAlert'
+import { useShellActions } from './joinContext'
 import { formatDateTime, formatRelative } from './formatDate'
 import { OpenDot } from './LibraryCard'
 import { OpenGameActions } from './OpenGameActions'
@@ -22,6 +23,7 @@ const rowCls = 'flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2 border-(le
 /** Rota: /studio — anasayfa: açık oyunlar, son quizler ve son sonuçlar; logoya basınca açılır (DESIGN §5.4). */
 export default function HomePage(): JSX.Element {
   const { t, i18n } = useTranslation('studio')
+  const { openJoin } = useShellActions()
   const games = useQuery({ queryKey: studioKeys.accountGames(), queryFn: listAccountGames, retry: false })
   const quizzes = useQuery({ queryKey: [...studioKeys.quizLists(), 'recent'], queryFn: () => listQuizzes({ limit: RECENT_QUIZZES }), retry: false })
   const titleOf = (g: GameListItem): string => resolveText(g.title, [i18n.language, 'tr', 'en']) || t('quizzes.untitled')
@@ -34,13 +36,18 @@ export default function HomePage(): JSX.Element {
         <div className="flex-1 max-md:basis-full">
           <PageTitle>{t('home.title')}</PageTitle>
         </div>
-        <Link to="/studio/demo" className={btnSecondary}>
+        <Link to="/studio/demo" className={`${btnSecondary} max-md:flex-1`}>
           {t('demo.title')}
         </Link>
-        <Link to="/studio/quizzes/new" className={btnPrimary}>
+        <Link to="/studio/quizzes/new" className={`${btnPrimary} max-md:flex-1`}>
           <Icon name="plus" className="size-4.5" />
           {t('quizzes.create')}
         </Link>
+        {/* Geniş ekranda yan menüdedir. */}
+        <button type="button" className={`${btnSecondary} max-md:basis-full md:hidden`} onClick={openJoin}>
+          <Icon name="door-enter" className="size-4.5" />
+          {t('join.title')}
+        </button>
       </div>
 
       {(games.isPending || quizzes.isPending) && (
