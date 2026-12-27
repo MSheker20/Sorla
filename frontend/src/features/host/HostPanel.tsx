@@ -11,6 +11,7 @@ import { LiveAnnouncer } from '@/components/LiveAnnouncer'
 import { ShortcutHelp } from '@/components/ShortcutHelp'
 import { Wordmark } from '@/components/Wordmark'
 import { useHostState } from '@/hooks/useLiveState'
+import { useWakeLock } from '@/hooks/useWakeLock'
 import { isEmbedded } from '@/lib/embedded'
 import { errorText } from '@/lib/errorText'
 
@@ -47,6 +48,7 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
   const session = state?.session ?? null
   const status = session?.status
   const live_ = hasLiveSession(state)
+  useWakeLock(live_)
   // Demoda yarışma ekranı zaten yandadır; stüdyoya dönüş, çıkış ve cihaz bağlama çerçevede çalışmaz.
   const embedded = isEmbedded()
   const hasAdmin = getToken('admin') !== null && !embedded

@@ -135,7 +135,8 @@
       "notes": [
         "Telefonda soru yazmaz, yalnız cevap düğmeleri bulunur; soru yarışma ekranından okunur. Grubun gönderdiği ilk cevap geçerlidir, grup onu değiştiremez.",
         "Hazır gruplu yarışmalarda PIN ve grup adı yoktur. Her grup kendi kartındaki QR kodunu okutur ya da karttaki 8 karakterli kodu yazar.",
-        "Bir grup oyun sırasında telefon değiştirirse yeni telefonda PIN'i ve aynı grup adını yazar, sonra “Bu grup benim, telefonum değişti” der. Siz sunucu masasında “Onayla” deyince puanıyla devam eder. Kartla katılan grup kodunu yeniden girer, onay gerekmez."
+        "Bir grup oyun sırasında telefon değiştirirse yeni telefonda PIN'i ve aynı grup adını yazar, sonra “Bu grup benim, telefonum değişti” der. Siz sunucu masasında “Onayla” deyince puanıyla devam eder. Kartla katılan grup kodunu yeniden girer, onay gerekmez.",
+        "Telefonunuzun ana ekranına Sorla simgesi ekleyebilirsiniz: iPhone’da Safari’nin Paylaş menüsünden, Android’de Chrome’un üç nokta menüsünden Ana Ekrana Ekle seçeneğine basın. QR kod yine tarayıcıda açılır; simgeden girince PIN’i yazın."
       ]
     },
     "host": {

@@ -6,6 +6,7 @@ import { isApiError, playPing } from '@/api/client'
 import type { PlayState } from '@/api/types'
 import { usePlayState } from '@/hooks/useLiveState'
 import { useScreenChrome } from '@/hooks/useScreenChrome'
+import { useWakeLock } from '@/hooks/useWakeLock'
 import { currentLanguage } from '@/i18n'
 import { useThemeOverride } from '@/lib/theme'
 import { OptionStyleContext } from '@/themes/optionShapes'
@@ -46,6 +47,9 @@ export function PlayLive({ onRevoked }: PlayLiveProps): JSX.Element {
   const waiting = data === undefined || isWaiting(data)
   useScreenChrome(waiting ? 'home' : 'play', 'system')
   useThemeOverride(waiting ? undefined : data.theme)
+  // Oyun bitince telefon uyuyabilir; büyük finalde birinci açılana dek (puanlar kapalı) açık kalır.
+  const session = data?.session
+  useWakeLock(session?.status !== 'aborted' && (session?.status !== 'finished' || session.scores_closed === true))
 
   const unauthorized = isApiError(live.error) && live.error.status === 401
   const dropped = live.revoked || unauthorized

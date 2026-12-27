@@ -135,7 +135,8 @@
       "notes": [
         "Phones do not show the question, only the answer buttons; teams read the question on the big screen. The first answer a team sends counts, and the team cannot change it.",
         "Competitions with fixed teams have no PIN or team name to type. Each team scans the QR code on its own card or types the 8-character code on it.",
-        "If a team changes phones during the game, they enter the PIN and the same team name on the new phone, then press “This is my team, I changed phones”. They keep their points once you press “Approve” at the host desk. Teams that joined with a card just enter their code again; no approval is needed."
+        "If a team changes phones during the game, they enter the PIN and the same team name on the new phone, then press “This is my team, I changed phones”. They keep their points once you press “Approve” at the host desk. Teams that joined with a card just enter their code again; no approval is needed.",
+        "You can add a Sorla icon to your phone’s home screen: choose Add to Home Screen in Safari’s Share menu on iPhone, or in Chrome’s three-dot menu on Android. QR codes still open in the browser, so type the PIN when you start from the icon."
       ]
     },
     "host": {

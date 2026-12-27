@@ -17,6 +17,21 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.18',
+    codename: 'Cetvel',
+    date: '2026-12-27',
+    items: {
+      tr: [
+        'Sorla’yı telefonunuzun ana ekranına ekleyebilirsiniz; simgesine dokununca tarayıcı çubukları olmadan açılır.',
+        'Oyun sürerken telefonların, sunucu masasının ve yarışma ekranının ışığı kendiliğinden kapanmaz.',
+      ],
+      en: [
+        'Add Sorla to your phone’s home screen; tap the icon and it opens without the browser bars.',
+        'Phones, the host desk and the big screen no longer go dark by themselves during a game.',
+      ],
+    },
+  },
+  {
     version: '2026.12.17',
     codename: 'Cetvel',
     date: '2026-12-26',

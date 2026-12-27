@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-27 — Ana ekrana ekleme ve kararmayan ekran
+
+**Yapılanlar:** web manifesti, ana ekran simgeleri (`scripts/app-icons.mjs` favicon'dan üretir), zemini izleyen durum çubuğu rengi, oyun sürerken ekran kilidi (`useWakeLock`; play, host, display). Yardımda ekleme yolu.
+**Kararlar:** service worker yok; Chrome menüden kurulum için istemiyor, oyun zaten bağlantı ister ve önbellek deploy sonrası eski sürümü tutabilirdi. Bedeli: Chrome kurulumu kendiliğinden önermez, kullanıcı menüden ekler.
+**Bilinen sınır:** iPhone'da ana ekrandan açılınca ekranın açık kalması iOS 18.4 ister. Kamerayla okutulan QR tarayıcıda açılır.
+
 ## 2026-12-27 — Tema geçişlerinde tek karelik kaymalar
 
 **Yapılanlar:** yedi stil ve soru başına tema değişen oyun canlı oynatılıp her karede öğe konumları kaydedildi. Cevap açılışında harf kutusu artık daralmıyor (şekil ve harf yerini korur, ✓/✕ üstüne gelir), metin eski yerinden yukarı kayıyor (`d-make-room`), kart kilitteki yerinden kalkıp düşüyor. Stillerin harf kutusu ölçüleri `[data-opt]`'tan `.d-letter`'a alındı: açılışta `data-opt` kalkınca ölçü değişiyordu. Cevap sayacı PIN'in solunda, yeri soru boyunca ayrılmış. Etap sonucu tablosu baştan giriyor. Telefonda süre satırının yeri kilitte ve sonuçta kalıyor.

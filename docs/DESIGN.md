@@ -1265,7 +1265,7 @@ Varsayım: sınıf/salon projeksiyonu, görüntü genişliği **2.4 m** (1920 pi
 
 **sorla** küçük harfle, kelimenin tamamı basılmaya hazır bir **cevap düğmesi**: hap biçimli (tam yuvarlak) `accent` levha, üstünde `on-accent` yazı, altında `ink` renkli sert gölge (`0 0.1em 0`). "o" harfi tikli bir cevap düğmesidir: dolu daire (`on-accent`) ve içinde `accent` renkli tik. Yazı **Fredoka 700** (yalnız logo; arayüz Archivo'da kalır), `letter-spacing: -0.01em`. Pul/damga metaforundan bilerek çıkıldı; kişilik oyunbaz ve sıcak. Prototip tuvali: artifact `QT8NUGMds5uEyVy9gYxG25` (Varyasyonlar → D3).
 
-Uygulama: `src/components/Wordmark.tsx` (boyut yalnız `font-size` ile; ekran okuyucu "Sorla" duyar). Simge/favicon: aynı hap levha içinde yalnız tik (`public/favicon.svg`; statik dosya olduğu için renkler hex).
+Uygulama: `src/components/Wordmark.tsx` (boyut yalnız `font-size` ile; ekran okuyucu "Sorla" duyar). Simge/favicon: aynı hap levha içinde yalnız tik (`public/favicon.svg`; statik dosya olduğu için renkler hex). Ana ekran simgeleri (`public/icons/`) bundan `node scripts/app-icons.mjs` ile üretilir; kırpılan ve iOS simgelerinde zemin `#F6F1E8`. Uygulama `manifest.webmanifest` ile tarayıcı çubuğu olmadan (`standalone`) açılır; durum çubuğu sayfa zeminini izler (`lib/themeColor.ts`). Service worker yoktur: oyun çevrimdışı çalışmaz, eski sürüm önbellekte kalmasın.
 
 ### 9.2 Renk ve kullanım kuralları
 - Renkler yalnız tokenlardan: levha `--c-accent`, yazı ve "o" `--c-on-accent`, gölge `--c-ink`. Tema vurgu rengini değiştirirse logo da değişir.
