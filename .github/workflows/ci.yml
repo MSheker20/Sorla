@@ -19,7 +19,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # main'de her commit kendi koşusunu bitirir: sürüm commit'inin CI'ı iptal olursa sürüm yayınlanmazdı.
+  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -58,6 +59,8 @@ jobs:
         run: ops/deploy_test.sh
       - name: check-site.sh alerts
         run: ops/check-site_test.sh
+      - name: release-plan.sh
+        run: ops/release-plan_test.sh
 
   frontend:
     runs-on: ubuntu-latest
@@ -78,6 +81,8 @@ jobs:
         run: npm run typecheck
       - name: Typecheck e2e
         run: npx tsc -p e2e
+      - name: Sürüm notları ve sürüm betiği
+        run: npm run test:release
       # Vitest, TR/EN çeviri anahtarı eşitliği testini (src/i18n/locales.test.ts) de çalıştırır:
       # eksik/fazla anahtar bu adımı kırar (ROADMAP Faz 4 "i18n-sync denetimi" CI adımı).
       - name: Unit tests (Vitest, çeviri anahtarı eşitliği dahil)

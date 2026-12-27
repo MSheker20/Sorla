@@ -14,6 +14,13 @@
 **Neden yedek dışarıdan okunuyor:** uyarıyı sunucu gönderseydi, cron hiç çalışmadığında ya da sunucu kapandığında haber gelmezdi.
 **Geri alma güvenli mi:** evet. Eski sürüm `/health/backup`'ı tanımaz; denetim uyarı satırı yazar, alarm vermez.
 
+## 2026-12-27 — Sürümle yayın
+
+**Yapılanlar:** `main`'e birleştirmek artık siteyi güncellemiyor. PR'lar notunu `frontend/release-notes/` altına yazar, `release-pr.yml` bunları tek sürüm PR'ında toplar; o birleşince `deploy.yml` yayınlar ve etiketi atar. Actions'tan önceki sürüme dönülebilir. Ayrıntı: DEPLOY §11.
+**Kararlar (kullanıcı):** yayın her birleştirmede değil, sürüm PR'ıyla. Yönetim'e sürüm paneli ertelendi: site çökünce açılmaz, sürüm PR'ı aynı bilgiyi gösterir.
+**Neden `VERSION` dosyası:** yayın kararı `changelog.ts`'ten okunsaydı, numarayı eski alışkanlıkla elle yazan bir PR birleşince yayın başlardı. Şimdi böyle bir PR testte kalır.
+**Neden not başına dosya:** aynı anda açık PR'lar aynı girdiye yazıp çakışıyordu; yayımlanmış girdiye sonradan eklenen maddeyi "Neler yeni" penceresini kapatmış kullanıcı görmüyordu.
+
 ## 2026-12-27 — Tema geçişlerinde tek karelik kaymalar
 
 **Yapılanlar:** yedi stil ve soru başına tema değişen oyun canlı oynatılıp her karede öğe konumları kaydedildi. Cevap açılışında harf kutusu artık daralmıyor (şekil ve harf yerini korur, ✓/✕ üstüne gelir), metin eski yerinden yukarı kayıyor (`d-make-room`), kart kilitteki yerinden kalkıp düşüyor. Stillerin harf kutusu ölçüleri `[data-opt]`'tan `.d-letter`'a alındı: açılışta `data-opt` kalkınca ölçü değişiyordu. Cevap sayacı PIN'in solunda, yeri soru boyunca ayrılmış. Etap sonucu tablosu baştan giriyor. Telefonda süre satırının yeri kilitte ve sonuçta kalıyor.
