@@ -46,6 +46,7 @@ resolve() {
 if [[ "$mode" == --test ]]; then
   title="Deneme: Sorla uyarıları çalışıyor"
   alert "$title" "Bu bir denemedir, sitede sorun yok. Bu iletiyi aldıysanız kesinti ve yedek uyarıları da size ulaşır."
+  sleep "${RETRY_WAIT:-30}" # GitHub yeni issue'yu listeye birkaç saniye gecikmeyle ekler
   resolve "$title" "Deneme bitti."
   exit 0
 fi
