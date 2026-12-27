@@ -387,6 +387,11 @@
     --opt-on: light-dark(oklch(0.97 0.012 85), oklch(0.19 0.012 70));
   }
 
+  /* Yazdırılan ve indirilen grup kartı: ekranın temasından bağımsız, düz beyaz kâğıt (DESIGN §5.4). */
+  [data-sheet] {
+    --c-paper: #fff;
+  }
+
   /*
    * Uygulama ekranları (DESIGN §5.4, onaylı prototip studio-redesign 2026-12-22): stüdyo, host, giriş, katılım ve lobi beklemesi.
    * Nötr zemin, ince kontur, yumuşak gölge. Oyun sahneleri (display, telefonda soru) temanın görünümündedir.

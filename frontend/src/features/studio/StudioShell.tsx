@@ -121,7 +121,7 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
       )}
       <div
         // `--side`: menünün kapladığı genişlik; editörün alt araç çubuğu buna göre ortalanır.
-        className={`min-h-dvh bg-paper text-ink [--side:0px] md:flex ${small ? 'md:[--side:4.5rem]' : 'md:[--side:14.25rem]'}`}
+        className={`min-h-dvh bg-paper text-ink [--side:0px] print:min-h-0 md:flex ${small ? 'md:[--side:4.5rem]' : 'md:[--side:14.25rem]'}`}
         onContextMenu={(e) => {
           // Bağlantı ve görselde tarayıcının menüsü daha işe yarar (yeni sekmede aç, kaydet).
           if (e.target instanceof Element && e.target.closest('a, img, button') !== null) return
@@ -207,7 +207,7 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
           <NotificationBell className={`${item} max-md:hidden`} labelClassName={label} />
           <AccountMenu name={me.data === undefined ? '' : me.data.name !== '' ? me.data.name : me.data.email} staff={me.data?.is_platform_owner === true || me.data?.duty === 'moderator'} className={item} labelClassName={label} onJoin={openJoin} onGuide={() => { setGuide('open') }} onLogout={onLogout} />
         </aside>
-        <main id="studio-main" tabIndex={-1} className="min-w-0 flex-1 p-5 focus:outline-none max-md:pb-[calc(--spacing(28)+var(--safe-b))] lg:p-8">
+        <main id="studio-main" tabIndex={-1} className="min-w-0 flex-1 p-5 focus:outline-none max-md:pb-[calc(--spacing(28)+var(--safe-b))] lg:p-8 print:p-0">
           <div className="mx-auto w-full max-w-375">
             {/* Menü yerinde kalır, yalnız içerik geçiş yapar. */}
             <ViewTransition key={pathname} default="none" enter="page" exit="page">

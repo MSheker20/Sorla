@@ -43,8 +43,12 @@ function formatDay(lang: string, iso: string | null): string {
 }
 
 /** Harf ve rakam dışındakiler tireye döner; Türkçe harfler kalır. */
+export function fileSlug(name: string): string {
+  return name.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60)
+}
+
 function fileName(name: string): string {
-  const slug = name.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60)
+  const slug = fileSlug(name)
   return `sorla-${slug === '' ? 'sonuc' : slug}.png`
 }
 

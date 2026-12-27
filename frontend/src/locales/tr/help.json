@@ -234,11 +234,12 @@
       "steps": [
         "Yarışmanın “Hazır gruplar” bölümünü açın.",
         "“Grup ekle” ile grupları girin ya da “Excel'den içe aktar” ile listeyi yükleyin. Renk, şekil ve kod kendiliğinden verilir.",
-        "“Kartları yazdır” ile kartları basın ve her gruba kendi kartını verin.",
+        "“Kartları yazdır” sayfasında A4 kâğıda sayfa başına 8 küçük ya da 2 büyük kart seçip yazdırın; aynı sayfaları PDF olarak da indirebilirsiniz.",
         "Grup, kartındaki QR kodunu okutunca kendi adıyla oyuna girer."
       ],
       "notes": [
-        "Kart kaybolursa ya da başkasının eline geçerse “Kodu yenile” deyin ve kartı yeniden basın. Eski kod geçersiz olur."
+        "Kartı basmadan göndermek için o grubun altındaki “Görseli indir” (telefonda “Gönder”) ile görseli alın; “Mesajı kopyala” giriş bağlantısını ve kodu hazır metin olarak verir.",
+        "Kart kaybolursa ya da başkasının eline geçerse “Kodu yenile” deyin ve yeni kartı verin. Eski kod geçersiz olur."
       ]
     },
     "account": {

@@ -234,11 +234,12 @@
       "steps": [
         "Open the “Fixed teams” section of the competition.",
         "Enter the teams with “Add team”, or upload a list with “Import from Excel”. Color, shape and code are assigned automatically.",
-        "Print the cards with “Print cards” and give each team its own card.",
+        "On the “Print cards” page, choose 8 small or 2 large cards per A4 page and print them; you can also download the same pages as a PDF.",
         "When a team scans the QR code on its card, it joins under its own name."
       ],
       "notes": [
-        "If a card is lost or someone else has it, press “Rotate code” and print the card again. The old code stops working."
+        "To send a card without printing it, use “Download image” (“Send” on a phone) under that team; “Copy message” gives you the join link and code as ready-made text.",
+        "If a card is lost or someone else has it, press “Rotate code” and hand out the new card. The old code stops working."
       ]
     },
     "account": {

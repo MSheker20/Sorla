@@ -728,17 +728,6 @@ export interface DisplaySessionInfo {
   last_seen_at: Timestamp | null
 }
 
-/** GET /host/team-cards (PC §8.9): yazdırma kartı verisi. `join_code` yalnız kart sayfasında gösterilir. */
-export interface HostTeamCard {
-  id: Uuid
-  number: number
-  name: Text | string
-  color: string
-  shape: string
-  fill: string
-  join_code: string
-}
-
 // ---- Zarf ----
 
 export interface ApiSuccess<T> {

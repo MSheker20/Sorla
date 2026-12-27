@@ -9,11 +9,11 @@ export function canShareFile(file: File): boolean {
   }
 }
 
-/** Paylaşma menüsünü açar; desteklenmiyorsa ya da açılamazsa dosyayı indirir. Kullanıcı vazgeçerse bir şey yapmaz. */
-export async function shareOrSave(file: File): Promise<void> {
+/** `text` dosyayla birlikte gönderilir (ör. giriş bağlantısı). Paylaşma menüsünü açar; desteklenmiyorsa ya da açılamazsa dosyayı indirir. Kullanıcı vazgeçerse bir şey yapmaz. */
+export async function shareOrSave(file: File, text?: string): Promise<void> {
   if (canShareFile(file)) {
     try {
-      await navigator.share({ files: [file] })
+      await navigator.share({ files: [file], ...(text === undefined ? {} : { text }) })
       return
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
