@@ -1,0 +1,52 @@
+name: Base images
+
+# CI ve Deploy'un temel imajlarını haftada bir public.ecr.aws'den GHCR'ye kopyalar (DEPLOY §7): Amazon'un hesapsız
+# indirme sınırı (IP başına, paylaşılan runner'larda dolu gelebilir) testleri ve yayını düşürmesin.
+# Yeni bir sürüm etiketi main'e girince de çalışır; kopya oluşana dek işler asıl adresi kullanır.
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - backend/Dockerfile
+      - frontend/Dockerfile
+      - ops/base-images.sh
+      - .github/workflows/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: base-images
+
+jobs:
+  copy:
+    if: github.repository == 'MSheker20/Sorla' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    env:
+      AWS_ROLE: ${{ secrets.AWS_ECR_ROLE_ARN }}
+    steps:
+      - uses: actions/checkout@v6
+      # Rol tanımlıysa giriş hatası işi durdurur: bozulan yedek yol burada görünür.
+      - if: env.AWS_ROLE != ''
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.AWS_ROLE }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+      - if: env.AWS_ROLE != ''
+        run: aws ecr-public get-login-password --region us-east-1 | docker login public.ecr.aws -u AWS --password-stdin
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: ops/base-images.sh copy

@@ -26,23 +26,32 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        # Docker Hub anonim çekme sınırı (429) CI'ı düşürüyordu; aynı resmî imajın AWS aynası.
-        image: public.ecr.aws/docker/library/postgres:19-alpine
-        env:
-          POSTGRES_USER: sorla
-          POSTGRES_PASSWORD: sorla_test
-          POSTGRES_DB: sorla_test
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U sorla -d sorla_test"
-          --health-interval 2s --health-timeout 3s --health-retries 15
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
     env:
       # Yalnız CI'ın geçici servis veritabanı (gerçek sır değil).
       TEST_DATABASE_URL: postgres://sorla:sorla_test@localhost:5432/sorla_test?sslmode=disable
     steps:
       - uses: actions/checkout@v6
+      - id: base
+        uses: ./.github/actions/base-images
+        with:
+          images: public.ecr.aws/docker/library/postgres:19-alpine
+          token: ${{ secrets.GITHUB_TOKEN }}
+          aws-role: ${{ secrets.AWS_ECR_ROLE_ARN }}
+      # `services:` değil: servis imajı adımlardan önce iner, yedek adres seçilemezdi.
+      - name: Start Postgres
+        env:
+          IMAGE: ${{ steps.base.outputs.image }}
+        run: |
+          for n in 1 2 3; do docker pull -q "$IMAGE" && break; sleep $((n * 5)); done
+          docker run -d --name postgres -p 5432:5432 \
+            -e POSTGRES_USER=sorla -e POSTGRES_PASSWORD=sorla_test -e POSTGRES_DB=sorla_test "$IMAGE"
+          # -h: ilk kurulumdaki geçici sunucu yalnız sokette dinler, hazır sayılmasın.
+          timeout 60 bash -c 'until docker exec postgres pg_isready -q -h 127.0.0.1 -U sorla -d sorla_test; do sleep 1; done' ||
+            { docker logs postgres; exit 1; }
       - uses: actions/setup-go@v6
         with:
           go-version-file: backend/go.mod
@@ -61,6 +70,8 @@ jobs:
         run: ops/check-site_test.sh
       - name: release-plan.sh
         run: ops/release-plan_test.sh
+      - name: base-images.sh
+        run: ops/base-images_test.sh
 
   frontend:
     runs-on: ubuntu-latest
