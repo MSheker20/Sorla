@@ -1,4 +1,12 @@
 {
+  "join": {
+    "title": "Join a game",
+    "close": "Close",
+    "current_title": "This device is in a game",
+    "resume": "Return to game",
+    "other": "Join another game",
+    "other_hint": "If you join, this device leaves its current team."
+  },
   "menu": {
     "label": "Studio menu",
     "new_tab": "Open in new tab",

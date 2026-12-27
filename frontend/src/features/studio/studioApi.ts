@@ -51,6 +51,7 @@ import type {
 
 export const studioKeys = {
   me: () => ['studio', 'me'] as const,
+  playSession: () => ['studio', 'play-session'] as const,
   unread: () => ['studio', 'notifications', 'unread'] as const,
   notifications: () => ['studio', 'notifications', 'list'] as const,
   explore: () => ['studio', 'explore'] as const,
