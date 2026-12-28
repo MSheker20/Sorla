@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-28 — Yük testine sanal oyuncu modu
+
+**Yapılanlar:** `backend/test/load -pin <PIN>`: oyunu bir insan stüdyodan açıp yönetir, araç yalnız PIN'le katılan telefonları taklit eder (SSE, her olayda durum, yoklama, dağınık cevap). Yönetici şifresi istemez, canlı sitede de kullanılabilir.
+**Neden:** eski mod bütün cevapları aynı anda gönderiyor. Dağınık cevapta her birleştirme penceresi bütün telefonlara yeniden durum çektirir; asıl yük budur.
+**Yerel ölçüm:** API ve veritabanı aynı iki çekirdekte, 100 oyuncu, hata yok; cevap p95 208 ms, durum p95 292 ms (20.000+ durum isteği).
+
 ## 2026-12-27 — Hesap isteme (arayüz)
 
 **Yapılanlar:** stüdyo girişinde "Hesap isteyin" formu, açılış sayfasındaki bağlantı forma gider, Yönetim panelinde "İstekler" sekmesi (hesabı aç / reddet) ve zil bildirimi. Ayrıntı DESIGN §5.4.
