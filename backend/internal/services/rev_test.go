@@ -51,6 +51,11 @@ func TestHostAnswerOpsBumpOnlyRev(t *testing.T) {
 	s1 := e.session()
 	require.Equal(t, s0.Version, s1.Version)
 	require.Equal(t, s0.Rev+3, s1.Rev)
+	team := e.teams[0].ID
+	require.Equal(t, []uuid.UUID{team, team, team}, e.notes.teams, "bildirim yalnız cevabı değişen grubu anar")
+	_, err = e.answer(1, 0)
+	require.NoError(t, err)
+	require.Equal(t, e.teams[1].ID, e.notes.teams[len(e.notes.teams)-1])
 }
 
 // (2) Geçişler ve puan olayı yazan işlemler version ile rev'i birlikte artırır.

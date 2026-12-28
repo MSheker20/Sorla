@@ -338,3 +338,52 @@ func TestHostNotifiedOnDisplayAndHostConnections(t *testing.T) {
 	_, ok = next(t, phone, time.Second)
 	require.True(t, ok, "telefon da tazelenir")
 }
+
+func TestTeamAnsweredWakesOnlyThatTeamsPhones(t *testing.T) {
+	h := realtime.NewHub(realtime.Config{Coalesce: 40 * time.Millisecond})
+	defer h.Close()
+	comp, sid := uuid.New(), uuid.New()
+	teamA, teamB, teamC := uuid.New(), uuid.New(), uuid.New()
+	phone := func(key string, team uuid.UUID) *realtime.Subscriber {
+		t.Helper()
+		s, _, err := h.Subscribe(realtime.SubscribeRequest{GameID: comp, Role: realtime.RolePlayer, Key: key, TeamID: team})
+		require.NoError(t, err)
+		return s
+	}
+	host, display := sub(t, h, comp, realtime.RoleHost, "h:1"), sub(t, h, comp, realtime.RoleDisplay, "d:1")
+	_, _ = next(t, host, time.Second) // display bağlandı
+	a1, a2, b, c := phone("p:a1", teamA), phone("p:a2", teamA), phone("p:b", teamB), phone("p:c", teamC)
+	everyone := []*realtime.Subscriber{host, display, a1, a2, b, c}
+	expect := func(v int64, subs ...*realtime.Subscriber) {
+		t.Helper()
+		for _, s := range subs {
+			ev, ok := next(t, s, time.Second)
+			require.True(t, ok)
+			assert.Equal(t, realtime.Event{Kind: realtime.KindChanged, V: v}, ev)
+		}
+	}
+
+	h.SessionChanged(comp, sid, 1, 1)
+	expect(1, everyone...)
+
+	// Aynı pencerede iki grup: ikisinin bütün telefonları, host ve display alır; üçüncü grup almaz.
+	h.TeamAnswered(comp, sid, teamA, 2, 1)
+	h.TeamAnswered(comp, sid, teamB, 3, 1)
+	expect(3, host, display, a1, a2, b)
+	none(t, c, 80*time.Millisecond)
+
+	// Alıcılar sonraki pencereye taşınmaz.
+	h.TeamAnswered(comp, sid, teamC, 4, 1)
+	expect(4, host, display, c)
+	none(t, a1, 80*time.Millisecond)
+
+	// Aynı pencerede herkesi ilgilendiren değişiklik varsa kimse atlanmaz.
+	h.TeamAnswered(comp, sid, teamA, 5, 1)
+	h.SessionChanged(comp, sid, 6, 1)
+	expect(6, everyone...)
+
+	// Geçiş önce cevap bildiriminde görülürse de herkese anında gider.
+	h.TeamAnswered(comp, sid, teamA, 7, 2)
+	expect(7, everyone...)
+	none(t, c, 80*time.Millisecond)
+}

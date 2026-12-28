@@ -411,7 +411,7 @@ func (g *Game) SubmitVote(ctx context.Context, req VoteRequest) (*VoteResult, er
 		return nil, err
 	}
 	if !res.Replayed {
-		g.bumpRev(ctx, req.SessionID)
+		g.bumpRev(ctx, req.SessionID, req.TeamID)
 	}
 	return res, nil
 }
