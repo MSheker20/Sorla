@@ -6,6 +6,13 @@
 
 ---
 
+## 2026-12-28 — Cevap yalnız ilgili telefonları uyandırır
+
+**Yapılanlar:** cevap ve oy değişikliğinde `changed` yalnız host, display ve cevap veren grubun telefonlarına gider (`Hub.TeamAnswered`, PC §7.3).
+**Neden:** canlıda 100 sanal oyuncuyla cevap p95 1,10 sn, durum p95 1,90 sn çıktı; iki çekirdek doldu. 450 cevaba karşılık telefonlar durumu 9.199 kez çekti.
+**Yerel ölçüm** (100 oyuncu, 2 soru, aynı iki çekirdek): cevap ortancası 148 → 5 ms, p95 252 → 7 ms; durum isteği 13.264 → 4.862. Canlıda henüz ölçülmedi.
+**Açık konu:** katılım hâlâ bütün telefonları uyandırır (telefondaki "3 / 12" toplamı değişir).
+
 ## 2026-12-28 — Yük testine sanal oyuncu modu
 
 **Yapılanlar:** `backend/test/load -pin <PIN>`: oyunu bir insan stüdyodan açıp yönetir, araç yalnız PIN'le katılan telefonları taklit eder (SSE, her olayda durum, yoklama, dağınık cevap). Yönetici şifresi istemez, canlı sitede de kullanılabilir.

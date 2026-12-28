@@ -1228,7 +1228,7 @@ Başka sayıda ya da yabancı grup 400 `validation_failed`, karar yoksa 409 `tie
 Olaylar veri taşımaz; istemci olay alınca kendi rolünün durum ucunu (`GET /…/state`) yeniden çeker. Gerekçe:
 - **Sızıntı:** Rol bazlı görünürlük (§5.1) tek yerde, durum ucunun DTO üreticisinde uygulanır. Veri taşıyan olaylar her olay türü × her rol için ikinci bir izdüşüm kodu gerektirir; bu, sızıntı hatası için ikinci bir yüzey açar ve L1 testinin kapsamını ikiye katlar.
 - **Toparlama:** Olay kaybı veya sıra karışıklığı veri tutarsızlığına yol açmaz; her çekme tam ve güncel durumu verir.
-- **Maliyet kabul edilebilir:** Açık girişte en fazla 100 grup; tipik büyük oyun 100 grup × 1–2 cihaz + display + host ≈ 100–200 istemci. Bir soruda 100 cevap; birleştirme (aşağıda) ile saniyede en fazla ~7 dalga × istemci sayısı kadar durum isteği. Yerel yük testi (2026-12-16, 100 grup, hepsi aynı anda cevap): cevap p95 108 ms, durum ucu p95 145 ms, hata yok; 20 grupta 18 ms / 32 ms. Gecikme: olay + bir HTTP turu; aynı sunucu içi ağda tipik olarak onlarca milisaniye, geri sayım `deadline_at` ile istemcide çizildiği için gecikmeden etkilenmez.
+- **Maliyet kabul edilebilir:** Açık girişte en fazla 100 grup; tipik büyük oyun 100 grup × 1–2 cihaz + display + host ≈ 100–200 istemci. Bir soruda 100 cevap; her cevap yalnız kendi grubunun telefonlarına, birleştirilerek host ve display'e durum çektirir (§7.3). Yerel yük testi (2026-12-16, 100 grup, hepsi aynı anda cevap): cevap p95 108 ms, durum ucu p95 145 ms, hata yok; 20 grupta 18 ms / 32 ms. Gecikme: olay + bir HTTP turu; aynı sunucu içi ağda tipik olarak onlarca milisaniye, geri sayım `deadline_at` ile istemcide çizildiği için gecikmeden etkilenmez.
 
 ### 7.2 Uç noktalar
 
@@ -1258,7 +1258,8 @@ data: {"reason":"revoked"}
 - `changed`: `v` = olay anındaki `GameSession.rev` (açık oturum yoksa `0`). Oturum dışı oyun değişikliklerinde (açık girişte grup katılımı/çıkarılması, host cihazı bağlanması/kopması, display oturumu açılması) ve tema değişikliklerinde (ör. canlıda tema logosu) de gönderilir; o durumda `v` değişmeyebilir ve istemci yine çeker.
 - `revoked`: token iptal edildi (cihaz iptali, grup kodu döndürme, grubun oyundan çıkarılması, display oturumu iptali, host oturumu iptali ya da sınırı, `revoke-all`). İstemci token'ı siler ve giriş ekranına döner. Ardından sunucu akışı kapatır.
 - `: ping` yorum satırı 20 sn'de bir.
-- **Birleştirme:** Hub, kanal başına olayları 150 ms pencereyle birleştirir (pencere içindeki son `v` gönderilir). Durum geçişleri (`version` artıran değişiklikler) birleştirmeyi beklemeden anında gönderilir; yalnızca cevap kabulleri (`rev` artıran ama `version` artırmayan) birleştirilir.
+- **Birleştirme:** Hub, kanal başına olayları 150 ms pencereyle birleştirir (pencere içindeki son `v` gönderilir). Durum geçişleri (`version` artıran değişiklikler) birleştirmeyi beklemeden anında gönderilir; yalnızca cevap değişiklikleri (`rev` artıran ama `version` artırmayan) birleştirilir.
+- **Cevabın alıcıları:** bir grubun cevabı ya da oyu kabul edilince, düzeltilince veya silinince `changed` yalnız host'a, display'e ve o grubun telefonlarına gider. Öteki grupların durumu değişmez; onları da uyandırmak 100 grupta her pencerede 100 durum isteği demekti.
 
 ### 7.4 Yeniden bağlanma ve kaçırılan olaylar
 

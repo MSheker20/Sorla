@@ -38,21 +38,31 @@ func NewNotifier(hub *Hub, sessions SessionFinder) *Notifier {
 	return &Notifier{hub: hub, sessions: sessions}
 }
 
-// SessionChanged services.Notifier: `changed` yayınlar (cevap kabulleri birleştirilir, geçişler anında).
+// SessionChanged services.Notifier: herkese `changed` yayınlar.
 func (n *Notifier) SessionChanged(sessionID uuid.UUID, rev int64) {
+	if s, v, ok := n.lookup(sessionID, rev); ok {
+		n.hub.SessionChanged(s.GameID, sessionID, v, s.Version)
+	}
+}
+
+// TeamAnswered services.Notifier: cevabı değişen grubun telefonlarına, host'a ve display'e `changed` yayınlar.
+func (n *Notifier) TeamAnswered(sessionID, teamID uuid.UUID, rev int64) {
+	if s, v, ok := n.lookup(sessionID, rev); ok {
+		n.hub.TeamAnswered(s.GameID, sessionID, teamID, v, s.Version)
+	}
+}
+
+// lookup oturum satırını ve bilinen en büyük rev'i döner.
+func (n *Notifier) lookup(sessionID uuid.UUID, rev int64) (*models.GameSession, int64, bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
 	defer cancel()
 	s, err := n.sessions.FindSession(ctx, sessionID)
 	if err != nil {
 		// Bildirim gecikir; istemcinin 5 sn güvenlik ağı ve bir sonraki olay durumu tazeler.
 		slog.Warn("sse notify lookup failed", "session_id", sessionID, "err", err)
-		return
+		return nil, 0, false
 	}
-	v := rev
-	if s.Rev > v {
-		v = s.Rev
-	}
-	n.hub.SessionChanged(s.GameID, sessionID, v, s.Version)
+	return s, max(rev, s.Rev), true
 }
 
 // PresenceChanged grup kopunca/dönünce yalnız host ve display'e `changed` gönderir; telefonlar boşuna çekmez.

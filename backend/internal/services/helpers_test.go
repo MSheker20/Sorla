@@ -39,14 +39,22 @@ const testGrace = 250 * time.Millisecond
 var t0 = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 
 type recorder struct {
-	mu  sync.Mutex
-	got []int64
+	mu    sync.Mutex
+	got   []int64
+	teams []uuid.UUID // TeamAnswered ile bildirilen gruplar
 }
 
 func (r *recorder) SessionChanged(_ uuid.UUID, v int64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.got = append(r.got, v)
+}
+
+func (r *recorder) TeamAnswered(sessionID, teamID uuid.UUID, v int64) {
+	r.SessionChanged(sessionID, v)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.teams = append(r.teams, teamID)
 }
 
 func (r *recorder) len() int {
