@@ -28,7 +28,15 @@
 //
 // Her çalıştırma yeni bir quiz (rounds soru) ve açık girişli yeni bir oyun açar; gruplar PIN + grup adıyla
 // katılır (Faz 5 prova senaryosu), display host'un biletiyle bağlanır. Her çalıştırma kendi quiz'ini açtığından veritabanını
-// yeniden kurmak gerekmez. Çıkış kodu: 0 başarılı; 1 kabul ölçütü ya da doğrulama başarısız.
+// yeniden kurmak gerekmez.
+//
+// Sanal oyuncu modu (-pin): oyunu stüdyodan siz açıp host ekranından yönetirsiniz, araç yalnız PIN'le katılan
+// telefonları taklit eder (bots.go). Yönetici şifresi istemez. Canlı sitede yalnız site sahibi, oynanan başka
+// oyun yokken çalıştırır:
+//
+//	go run ./test/load -api https://sorla.msheker.dev -teams 100 -pin <oyun PIN'i>
+//
+// Çıkış kodu: 0 başarılı; 1 kabul ölçütü ya da doğrulama başarısız.
 package main
 
 import (
@@ -142,6 +150,11 @@ type runner struct {
 
 func main() {
 	var cfg config
+	var bots botConfig
+	flag.StringVar(&bots.pin, "pin", "", "açık giriş oyununun PIN'i: yalnız sanal oyuncu olarak katıl")
+	flag.DurationVar(&bots.joinSpread, "join-spread", 20*time.Second, "-pin: katılımların yayıldığı süre (0: hepsi aynı anda)")
+	flag.DurationVar(&bots.answerSpread, "answer-spread", 15*time.Second, "-pin: cevapların yayıldığı süre (0: hepsi aynı anda)")
+	flag.DurationVar(&bots.maxRun, "max-run", time.Hour, "-pin: en uzun çalışma süresi")
 	flag.StringVar(&cfg.base, "api", "http://127.0.0.1:18090", "test API kök adresi")
 	flag.StringVar(&cfg.adminEmail, "admin", "", "yönetici e-postası (seed'deki)")
 	flag.IntVar(&cfg.teams, "teams", 20, "eşzamanlı grup sayısı (yarışmada en az bu kadar grup olmalı)")
@@ -154,7 +167,7 @@ func main() {
 	flag.Parse()
 	cfg.base = strings.TrimRight(cfg.base, "/")
 	cfg.adminPassword = os.Getenv("LOAD_ADMIN_PASSWORD") // şifre komut satırına/geçmişe yazılmaz
-	if cfg.adminEmail == "" || cfg.adminPassword == "" {
+	if bots.pin == "" && (cfg.adminEmail == "" || cfg.adminPassword == "") {
 		fmt.Fprintln(os.Stderr, "load: -admin ve LOAD_ADMIN_PASSWORD ortam değişkeni gerekli (dosya başındaki kullanım notuna bakın)")
 		os.Exit(2)
 	}
@@ -167,9 +180,16 @@ func main() {
 	r.actionLat.name = "host eylemi POST"
 	r.finalWave.name = "oyun sonu: herkesin durumu çekmesi"
 
-	err := r.run()
-	r.cleanup()
-	r.report()
+	var err error
+	if bots.pin != "" {
+		b := newBotRun(r, bots)
+		err = b.run()
+		b.report()
+	} else {
+		err = r.run()
+		r.cleanup()
+		r.report()
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "load: HATA:", err)
 		os.Exit(1)
