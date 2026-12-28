@@ -216,6 +216,28 @@ func TestDisplayStateGates(t *testing.T) {
 	assert.False(t, strings.Contains(string(raw), "correct"), string(raw))
 }
 
+// Bütün gruplar yalnız telefonda sıralama görünürken gider; yarışmacı ekranı kapalıyken soru sırasında da görünür.
+func TestPlayScoreboardRows(t *testing.T) {
+	f := newFixture()
+	for _, c := range []struct {
+		status string
+		off    bool
+		rows   int
+	}{
+		{models.StatusLobby, false, 1}, {models.StatusLobby, true, 1}, {models.StatusSlideShown, false, 1},
+		{models.StatusQuestionShown, false, 1}, {models.StatusAnswering, false, 1}, {models.StatusPaused, false, 1},
+		{models.StatusLocked, false, 1}, {models.StatusRevealed, false, 1},
+		{models.StatusAnswering, true, 2}, {models.StatusRevealed, true, 2},
+		{models.StatusScoreboard, false, 2}, {models.StatusStageResults, false, 2}, {models.StatusFinished, false, 2},
+	} {
+		v := publicView(f, c.status)
+		v.PlayersDisabled = c.off
+		ps := NewPlayState(PlayInput{View: v, Dir: f.dir, Self: f.dir.Teams[1], Media: f.media, TeamID: f.team2})
+		require.Len(t, ps.Scoreboard, c.rows, "%s kapalı=%v", c.status, c.off)
+		assert.Equal(t, f.team2, ps.Scoreboard[c.rows-1].TeamID, c.status)
+	}
+}
+
 func TestPlayStateGatesAndLocale(t *testing.T) {
 	f := newFixture()
 	self := f.dir.Teams[0]
@@ -229,7 +251,8 @@ func TestPlayStateGatesAndLocale(t *testing.T) {
 	assert.True(t, ans.Question.CanAnswer)
 	assert.Nil(t, ans.MyAnswer.Correct)
 	assert.Nil(t, ans.MyDelta)
-	require.Len(t, ans.Scoreboard, 2)
+	require.Len(t, ans.Scoreboard, 1, "soru sırasında yalnız kendi satırı")
+	assert.Equal(t, f.team1, ans.Scoreboard[0].TeamID)
 	raw, err := json.Marshal(ans)
 	require.NoError(t, err)
 	assert.NotContains(t, string(raw), "audio")

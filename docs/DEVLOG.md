@@ -6,6 +6,13 @@
 
 ---
 
+## 2026-12-28 — Telefon durumu bir kez hesaplanır
+
+**Yapılanlar:** (1) açık girişte katılım, telefonları yalnız sıralama görünürken uyandırır; (2) aynı anda gelen `/play/state` istekleri tek hesabı paylaşır (`controllers/batcher.go`, `services.PlayShared`); (3) sıralama görünmeyen ekranlarda telefona yalnız kendi puan satırı gider. Ayrıntı PC §7.3, §8.10.
+**Neden:** canlıda 100 oyuncuyla durum p95 1,8 sn, katılımda CPU %96 idi; her telefon için ~23 sorguyla bütün gruplar baştan hesaplanıyordu.
+**Yerel ölçüm** (100 oyuncu, 2 soru, aynı iki çekirdek; her sürüm bir kez): durum ortancası 153 → 33 ms, p95 312 → 44 ms; katılım p95 207 → 9 ms; durum isteği 5.918 → 1.800; API işlemci süresi 2.112 → 495 tik; soru sırasında yanıt 17,9 → 1,2 KB (sıkıştırmasız). Canlıda henüz ölçülmedi.
+**Kararlar:** sonuç önbelleğe alınmaz; istek yalnız kendisinden sonra başlayan hesabı paylaşır, geçersiz kılma ve bayat durum derdi yoktur. Sürüm notu kullanıcı kararıyla yeni sürüm açılmadan 2026.12.21'e eklendi.
+
 ## 2026-12-28 — Cevap yalnız ilgili telefonları uyandırır
 
 **Yapılanlar:** cevap ve oy değişikliğinde `changed` yalnız host, display ve cevap veren grubun telefonlarına gider (`Hub.TeamAnswered`, PC §7.3).

@@ -1,7 +1,9 @@
 package controllers_test
 
 import (
+	"encoding/json"
 	"net/http"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -72,6 +74,61 @@ func TestStateQueryBudget(t *testing.T) {
 	g.act("finalize", nil)
 	g.act("set_final_view", obj{"view": "race"})
 	budget("yarış", 23)
+}
+
+// Telefonların ortak hesabı grupları karıştırmaz: aynı anda çeken her telefon yalnız kendi cevabını,
+// puanını ve satırını görür; açılmadan doğru cevap gitmez.
+func TestPlayStateSharedAcrossTeams(t *testing.T) {
+	rw := buildRich(t, worldCfg{})
+	cl := rw.clients()
+	g := rw.startGame(cl.host)
+	sq := g.sqID(g.act("show_question", nil))
+	g.act("start_timer", nil)
+	data(t, rw.answer(cl.players[0], sq, rw.correctID(0), uuid.NewString()), http.StatusCreated)
+	data(t, rw.answer(cl.players[1], sq, rw.wrongID(0), uuid.NewString()), http.StatusCreated)
+	wave := func(check func(team int, st obj)) {
+		t.Helper()
+		states := make([]obj, 60)
+		var wg sync.WaitGroup
+		for i := range states {
+			wg.Go(func() {
+				var body struct{ Data obj }
+				if assert.NoError(t, json.Unmarshal(rw.call(http.MethodGet, "/play/state", cl.players[i%3], nil).Body.Bytes(), &body)) {
+					states[i] = body.Data
+				}
+			})
+		}
+		wg.Wait()
+		for i, st := range states {
+			require.NotNil(t, st)
+			assert.Equal(t, rw.teams[i%3].ID.String(), st["team"].(obj)["id"])
+			rows := st["scoreboard"].([]any)
+			require.Len(t, rows, 1)
+			assert.Equal(t, rw.teams[i%3].ID.String(), rows[0].(obj)["team_id"])
+			check(i%3, st)
+		}
+	}
+	option := []string{rw.correctID(0), rw.wrongID(0)}
+	wave(func(team int, st obj) {
+		assert.NotContains(t, st["question"], "correct_option_id")
+		assert.Equal(t, team == 2, st["question"].(obj)["can_answer"])
+		if team == 2 {
+			assert.Nil(t, st["my_answer"])
+			return
+		}
+		assert.Equal(t, option[team], st["my_answer"].(obj)["option_id"])
+		assert.NotContains(t, st["my_answer"], "correct")
+	})
+	g.act("reveal", nil)
+	wave(func(team int, st obj) {
+		assert.Equal(t, rw.correctID(0), st["question"].(obj)["correct_option_id"])
+		if team == 2 {
+			assert.Nil(t, st["my_answer"])
+			return
+		}
+		assert.Equal(t, option[team], st["my_answer"].(obj)["option_id"])
+		assert.Equal(t, team == 0, st["my_answer"].(obj)["correct"])
+	})
 }
 
 // can_answer grubun etapta aktif olmasını da ister (PC §8.10); çekilmiş grup cevap veremez.

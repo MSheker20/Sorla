@@ -180,8 +180,8 @@ func publicFinding(r *repository.Repo, sum *GameSummary, view, locale, def strin
 }
 
 // fillFinal bitmiş oyunda (son etap) özetin istemciye düşen payını görünüme yazar.
-func (g *Game) fillFinal(r *repository.Repo, s *models.GameSession, ranking []RankRow, v *PublicView, req PublicViewRequest, gm *models.Game) (err error) {
-	if inCeremony(s.FinalView) && req.Audience == AudienceDisplay {
+func (g *Game) fillFinal(r *repository.Repo, s *models.GameSession, ranking []RankRow, v *PublicView, aud Audience, own *playOwn, gm *models.Game) (err error) {
+	if inCeremony(s.FinalView) && aud == AudienceDisplay {
 		v.FinalView = s.FinalView
 		if s.FinalView == models.FinalRace {
 			v.Race, err = publicRace(r, s, ranking)
@@ -195,7 +195,7 @@ func (g *Game) fillFinal(r *repository.Repo, s *models.GameSession, ranking []Ra
 	if err != nil || sum == nil {
 		return err
 	}
-	if req.Audience == AudienceDisplay {
+	if aud == AudienceDisplay {
 		v.FinalView = models.FinalPodium
 		// Puan düzeltmesi bulguyu kaldırmış olabilir: o zaman podyum.
 		if contains(sum.Views(), s.FinalView) {
@@ -207,16 +207,6 @@ func (g *Game) fillFinal(r *repository.Repo, s *models.GameSession, ranking []Ra
 		v.Champion, err = r.VoteOnlyChampion(s.GameID)
 		return err
 	}
-	for _, t := range sum.Teams {
-		if t.TeamID == req.TeamID {
-			v.Won = gm.GrandFinal && t.Rank != nil && *t.Rank == 1 && t.Questions > 0
-			v.OwnSummary = &OwnSummary{TeamFinding: t, TeamCount: sum.TeamCount, FinishedAt: s.EndedAt}
-			// Herkesin bildiği soru "en zor" diye övülmez.
-			v.OwnSummary.KnewHardest = t.KnewHardest && contains(sum.Views(), models.FinalHardest)
-			if sum.Hardest != nil {
-				v.OwnSummary.HardestOrdinal, v.OwnSummary.HardestCorrect = sum.Hardest.Ordinal, sum.Hardest.Correct
-			}
-		}
-	}
+	own.summary, own.grandFinal, own.endedAt = sum, gm.GrandFinal, s.EndedAt
 	return nil
 }

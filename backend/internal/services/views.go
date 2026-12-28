@@ -257,10 +257,23 @@ func publicStage(r *repository.Repo, stage *models.GameStage, comp *models.Game,
 
 // PublicState play/display görünümünü PC §5.1 tablosuna göre üretir.
 func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicView, error) {
-	if req.Audience != AudienceDisplay && req.Audience != AudiencePlay {
-		return nil, ErrValidation
+	switch req.Audience {
+	case AudienceDisplay:
+		return g.publicState(ctx, req.SessionID, req.Audience, req.Locale, nil)
+	case AudiencePlay:
+		p, err := g.PlayShared(ctx, req.SessionID, req.Locale)
+		if err != nil {
+			return nil, err
+		}
+		return p.ForTeam(req.TeamID), nil
 	}
-	s, err := g.closeIfExpired(ctx, req.SessionID)
+	return nil, ErrValidation
+}
+
+// publicState görünümü üretir. Play'de gruba özel hiçbir alan doldurulmaz; onların verisi own'a yazılır
+// ve görünüme yalnız PlayShared.ForTeam ile girer. Display'de own nil'dir.
+func (g *Game) publicState(ctx context.Context, sessionID uuid.UUID, aud Audience, lang string, own *playOwn) (*PublicView, error) {
+	s, err := g.closeIfExpired(ctx, sessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -277,7 +290,7 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 	v := &PublicView{ServerNow: now, Status: s.Status, Version: s.Version, Rev: s.Rev, DeadlineAt: s.DeadlineAt,
 		RemainingMS: remainingMS(s, now), ContentLocale: s.ContentLocale, TotalQuestions: total}
 	// Soru görünmeyen durumlarda da (lobi, skor tablosu) play, yarışmacı ekranının kapalı olduğunu bilmeli.
-	if req.Audience == AudiencePlay && !s.PlayersEnabled {
+	if aud == AudiencePlay && !s.PlayersEnabled {
 		v.PlayersDisabled = true
 	}
 
@@ -290,8 +303,8 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		return nil, err
 	}
 	v.Locale = s.ContentLocale
-	if req.Audience == AudiencePlay {
-		v.Locale = models.EffectiveLocale(req.Locale, s.ContentLocale, comp.ContentLocales)
+	if aud == AudiencePlay {
+		v.Locale = models.EffectiveLocale(lang, s.ContentLocale, comp.ContentLocales)
 	}
 	if v.Stage, err = publicStage(r, stage, comp, v.Locale, s.Status == models.StatusStageResults && res.Tie != nil); err != nil {
 		return nil, err
@@ -302,12 +315,12 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		if champion, err = r.VoteOnlyChampion(s.GameID); err != nil {
 			return nil, err
 		}
-		if req.Audience == AudienceDisplay {
+		if aud == AudienceDisplay {
 			v.Champion = champion
 		}
 	}
 	if v.ScoresClosed = scoresHidden(comp, s, v.Stage.IsLast, champion != nil); v.ScoresClosed {
-		v.Standings = publicStandings(s, res.Ranking, req.Audience)
+		v.Standings = publicStandings(s, res.Ranking, aud)
 	} else {
 		for _, row := range res.Ranking {
 			v.Standings = append(v.Standings, Standing{TeamID: row.TeamID, Total: row.Total, Rank: row.Rank})
@@ -352,17 +365,17 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		}
 	}
 	if s.Status == models.StatusFinished && v.Stage.IsLast {
-		if err := g.fillFinal(r, s, res.Ranking, v, req, comp); err != nil {
+		if err := g.fillFinal(r, s, res.Ranking, v, aud, own, comp); err != nil {
 			return nil, err
 		}
 	}
 	if sq == nil || !contains(questionStates, s.Status) || sq.Status == models.SQSkipped || sq.Status == models.SQVoided {
-		if req.Audience == AudienceDisplay && slide != nil {
+		if aud == AudienceDisplay && slide != nil {
 			v.Slide = slideView(slide, s.VideoPlaying)
 			v.Slide.Zoom = s.Zoom
 		}
 		// Soru dışı durumlar: display son revealed sorunun puanlarını görebilir (§5.1 "son soru").
-		if req.Audience == AudienceDisplay && !v.ScoresClosed && sq != nil && sq.Status == models.SQRevealed &&
+		if aud == AudienceDisplay && !v.ScoresClosed && sq != nil && sq.Status == models.SQRevealed &&
 			(s.Status == models.StatusScoreboard || s.Status == models.StatusStageResults || s.Status == models.StatusFinished) {
 			if v.QuestionDeltas, err = r.QuestionDeltas(sq.ID); err != nil {
 				return nil, err
@@ -383,29 +396,20 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 		return nil, err
 	}
 
-	if req.Audience == AudiencePlay {
-		for _, a := range answers {
-			if a.TeamID == req.TeamID {
-				own := &OwnAnswer{OptionID: a.OptionID, Value: a.NumericValue, AcceptedAt: a.AcceptedAt}
-				if revealed && versus == nil {
-					c, err := answerCorrect(r, sq, &a)
-					if err != nil {
-						return nil, err
-					}
-					own.Correct = &c
+	if aud == AudiencePlay {
+		own.answers = answers
+		own.open = s.Status == models.StatusAnswering && s.PlayersEnabled && sq.AnswerMode != models.ModeHost
+		own.tiebreak = sq.TiebreakTeamIDs
+		if revealed {
+			if !v.ScoresClosed {
+				if own.deltas, err = r.QuestionDeltas(sq.ID); err != nil {
+					return nil, err
 				}
-				v.OwnAnswer = own
 			}
-		}
-		v.PlayerMayAnswer = s.Status == models.StatusAnswering && s.PlayersEnabled && sq.AnswerMode != models.ModeHost && v.OwnAnswer == nil &&
-			(sq.TiebreakTeamIDs == nil || sq.TiebreakTeamIDs.Contains(req.TeamID.String()))
-		if revealed && !v.ScoresClosed {
-			deltas, err := r.QuestionDeltas(sq.ID)
-			if err != nil {
-				return nil, err
-			}
-			if d, ok := deltas[req.TeamID]; ok {
-				v.QuestionDeltas = map[uuid.UUID]int{req.TeamID: d}
+			if versus == nil {
+				if own.correct, err = correctAnswers(r, sq, answers); err != nil {
+					return nil, err
+				}
 			}
 		}
 		if !s.PlayersEnabled {
@@ -438,7 +442,7 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 	if err != nil {
 		return nil, err
 	}
-	if revealed && versus == nil && req.Audience == AudienceDisplay {
+	if revealed && versus == nil && aud == AudienceDisplay {
 		v.CorrectTeamIDs = correctTeams(answers, opts, v.QuestionDeltas)
 		if v.ScoresClosed {
 			v.QuestionDeltas = nil
@@ -453,7 +457,7 @@ func (g *Game) PublicState(ctx context.Context, req PublicViewRequest) (*PublicV
 	v.TimeLimitMS = &limitMS
 	// Play hiçbir durumda soru/şık metni, pasaj, açıklama ya da soru medyası almaz (PC §5.1, K3):
 	// bu alanlar yalnızca display için doldurulur.
-	display := req.Audience == AudienceDisplay
+	display := aud == AudienceDisplay
 	pq := &PublicQuestion{SQID: sq.ID, GameQuestionID: q.ID, Type: q.Type}
 	if display {
 		pq.Text = resolve(q.Text, locale, comp.DefaultLocale)
@@ -857,19 +861,29 @@ func correctTeams(answers []models.Answer, opts []models.GameOption, deltas map[
 	return out
 }
 
-// answerCorrect cevabın doğru sayılıp sayılmadığını söyler: şıklı soruda doğru kümesinde mi,
+// correctAnswers cevapların (kimliğiyle) doğru sayılıp sayılmadığını söyler: şıklı soruda doğru kümesinde mi,
 // değer tahmininde puan aldı mı (en yakın grup(lar)).
-func answerCorrect(r *repository.Repo, sq *models.SessionQuestion, a *models.Answer) (bool, error) {
-	if a.OptionID == nil {
-		deltas, err := r.QuestionDeltas(sq.ID)
-		if err != nil {
-			return false, err
-		}
-		return deltas[a.TeamID] > 0, nil
+func correctAnswers(r *repository.Repo, sq *models.SessionQuestion, answers []models.Answer) (map[uuid.UUID]bool, error) {
+	out := make(map[uuid.UUID]bool, len(answers))
+	if len(answers) == 0 {
+		return out, nil
 	}
 	correct, err := correctOptionIDs(r, sq.GameQuestionID)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	return slices.Contains(correct, *a.OptionID), nil
+	var deltas map[uuid.UUID]int
+	if slices.ContainsFunc(answers, func(a models.Answer) bool { return a.OptionID == nil }) {
+		if deltas, err = r.QuestionDeltas(sq.ID); err != nil {
+			return nil, err
+		}
+	}
+	for _, a := range answers {
+		if a.OptionID == nil {
+			out[a.ID] = deltas[a.TeamID] > 0
+		} else {
+			out[a.ID] = slices.Contains(correct, *a.OptionID)
+		}
+	}
+	return out, nil
 }
