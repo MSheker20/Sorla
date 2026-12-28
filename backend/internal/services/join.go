@@ -211,6 +211,7 @@ func (a *Access) JoinOpen(ctx context.Context, pin, teamName, label string) (*Jo
 	if err != nil {
 		return nil, err
 	}
-	a.revoker.ContentChanged(res.GameID)
+	// Telefon öteki grupları listelemez: yeni katılım yalnız host ve display'i tazeler.
+	a.revoker.PresenceChanged(res.GameID)
 	return res, nil
 }

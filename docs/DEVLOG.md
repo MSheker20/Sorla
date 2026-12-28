@@ -6,6 +6,11 @@
 
 ---
 
+## 2026-12-28 — Cevap ve katılım olayları öteki telefonlara gitmez
+
+**Yapılanlar:** cevap/oy olayı host'a, display'e ve yalnız o grubun telefonlarına; açık girişte katılım olayı yalnız host'a ve display'e gider (PC §7.3).
+**Neden:** canlıda 100 oyunculu testte 450 cevaba karşılık telefonlar durumu 9.199 kez çekti, iki çekirdek doldu (cevap p95 1104 ms, durum p95 1899 ms). Telefon durumunda başka grubun cevabına bağlı alan yoktur.
+
 ## 2026-12-28 — Yük testine sanal oyuncu modu
 
 **Yapılanlar:** `backend/test/load -pin <PIN>`: oyunu bir insan stüdyodan açıp yönetir, araç yalnız PIN'le katılan telefonları taklit eder (SSE, her olayda durum, yoklama, dağınık cevap). Yönetici şifresi istemez, canlı sitede de kullanılabilir.

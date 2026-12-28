@@ -1259,6 +1259,7 @@ data: {"reason":"revoked"}
 - `revoked`: token iptal edildi (cihaz iptali, grup kodu döndürme, grubun oyundan çıkarılması, display oturumu iptali, host oturumu iptali ya da sınırı, `revoke-all`). İstemci token'ı siler ve giriş ekranına döner. Ardından sunucu akışı kapatır.
 - `: ping` yorum satırı 20 sn'de bir.
 - **Birleştirme:** Hub, kanal başına olayları 150 ms pencereyle birleştirir (pencere içindeki son `v` gönderilir). Durum geçişleri (`version` artıran değişiklikler) birleştirmeyi beklemeden anında gönderilir; yalnızca cevap kabulleri (`rev` artıran ama `version` artırmayan) birleştirilir.
+- **Alıcılar:** Bir grubun cevabı ya da oyu (host'un girmesi, değiştirmesi ve silmesi dahil) host'a, display'e ve yalnız o grubun telefonlarına gider; öteki grupların durumu değişmediği için telefonları çekmez. Açık girişte yeni grup katılımı yalnız host'a ve display'e gider. Durum geçişleri herkese gider.
 
 ### 7.4 Yeniden bağlanma ve kaçırılan olaylar
 

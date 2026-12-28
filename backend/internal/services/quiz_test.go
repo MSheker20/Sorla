@@ -798,6 +798,8 @@ func TestJoinOpen(t *testing.T) {
 	j2, err := se.access.JoinOpen(ctx, pin, "Mavi", "")
 	require.NoError(t, err)
 	assert.Equal(t, "team-2", j2.Team.Color)
+	assert.Len(t, se.rev.snapshot(&se.rev.presence), 2, "katılım host ve display'e duyurulur")
+	assert.Empty(t, se.rev.snapshot(&se.rev.content), "öteki telefonlar tazelenmez")
 
 	// Cihaz kapanınca geçmişi olmayan grup silinir ve ad serbest kalır.
 	p, err := se.access.AuthenticatePlayer(ctx, j.Token)

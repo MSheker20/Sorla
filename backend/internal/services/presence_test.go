@@ -36,6 +36,7 @@ func TestPresence(t *testing.T) {
 	require.NoError(t, err)
 	c, err := se.access.JoinOpen(se.ctx, pin, "C", "")
 	require.NoError(t, err)
+	se.rev.presence = nil // katılımlar da duyurulur; burada yalnız kopuş ve dönüş sayılır
 	pa, pb := se.player(a.Token), se.player(b.Token)
 	se.access.PlayerPing(pa)
 	se.access.PlayerPing(pb)

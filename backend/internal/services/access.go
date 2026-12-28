@@ -62,7 +62,7 @@ type Revoker interface {
 	RevokeDisplaySession(id uuid.UUID)
 	RevokeTeam(teamID uuid.UUID)
 	ContentChanged(gameID uuid.UUID)
-	// PresenceChanged yalnız host ve display'i tazeler (grup koptu/döndü).
+	// PresenceChanged yalnız host ve display'i tazeler (grup katıldı/koptu/döndü).
 	PresenceChanged(gameID uuid.UUID)
 }
 
