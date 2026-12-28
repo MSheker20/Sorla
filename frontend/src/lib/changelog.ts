@@ -17,6 +17,19 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2026.12.21',
+    codename: 'Cetvel',
+    date: '2026-12-28',
+    items: {
+      tr: [
+        'Kalabalık oyunlarda telefonlar daha hızlı: verdiğiniz cevap çok daha çabuk kaydedilir.',
+      ],
+      en: [
+        'Phones are faster in crowded games: your answer is saved much sooner.',
+      ],
+    },
+  },
+  {
     version: '2026.12.20',
     codename: 'Cetvel',
     date: '2026-12-27',
