@@ -12,7 +12,7 @@ import (
 // eksik çeviride varsayılan dile düşer (PC §3.1, §10.3).
 func TestPlayStateTeamNamesFollowPlayLocale(t *testing.T) {
 	f := newFixture()
-	v := publicView(f, models.StatusAnswering)
+	v := publicView(f, models.StatusScoreboard)
 	v.ContentLocale = "tr"
 	v.Locale = "en"
 	ps := NewPlayState(PlayInput{View: v, Dir: f.dir, Self: f.dir.Teams[0], Media: f.media, TeamID: f.team1})

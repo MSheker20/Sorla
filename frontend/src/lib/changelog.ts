@@ -23,9 +23,11 @@ export const RELEASES: readonly Release[] = [
     items: {
       tr: [
         'Kalabalık oyunlarda telefonlar daha hızlı: verdiğiniz cevap çok daha çabuk kaydedilir.',
+        'Kalabalık oyunlarda katılmak ve yeni soruya geçmek hızlandı; telefonlar daha az internet harcar.',
       ],
       en: [
         'Phones are faster in crowded games: your answer is saved much sooner.',
+        'Joining and moving to the next question are faster in crowded games, and phones use less data.',
       ],
     },
   },

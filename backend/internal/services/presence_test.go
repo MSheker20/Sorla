@@ -36,6 +36,7 @@ func TestPresence(t *testing.T) {
 	require.NoError(t, err)
 	c, err := se.access.JoinOpen(se.ctx, pin, "C", "")
 	require.NoError(t, err)
+	joins := len(se.rev.snapshot(&se.rev.presence)) // katılımlar da yalnız host ve display'i uyandırır
 	pa, pb := se.player(a.Token), se.player(b.Token)
 	se.access.PlayerPing(pa)
 	se.access.PlayerPing(pb)
@@ -48,9 +49,9 @@ func TestPresence(t *testing.T) {
 	assert.False(t, se.access.TeamOffline(b.Team.ID))
 	se.access.SweepPresence(se.ctx)
 	se.access.SweepPresence(se.ctx)
-	assert.Equal(t, []uuid.UUID{res.Game.ID}, se.rev.snapshot(&se.rev.presence), "kopuş bir kez duyurulur")
+	assert.Equal(t, []uuid.UUID{res.Game.ID}, se.rev.snapshot(&se.rev.presence)[joins:], "kopuş bir kez duyurulur")
 	se.access.PlayerPing(pa)
-	assert.Len(t, se.rev.snapshot(&se.rev.presence), 2, "dönüş hemen duyurulur")
+	assert.Len(t, se.rev.snapshot(&se.rev.presence)[joins:], 2, "dönüş hemen duyurulur")
 
 	se.clock.Advance(100 * time.Second)
 	se.access.PlayerPing(pb)
@@ -120,4 +121,40 @@ func TestRejoin(t *testing.T) {
 	require.NoError(t, se.access.RevokePlayerDevice(se.ctx, se.player(j.Token)))
 	_, err = se.access.ClaimRejoin(se.ctx, tok)
 	require.ErrorIs(t, err, ErrRejoinUnavailable)
+}
+
+// Yeni grup katılınca öteki telefonlar yalnız sıralama gösterirken uyandırılır (PC §7.3).
+func TestJoinWakesPhonesOnlyOnStandings(t *testing.T) {
+	se := newStudioEnv(t, 1, 0)
+	res := se.quick()
+	hp := se.hostPrincipal(*res.HostToken)
+	n := 0
+	joinWakesAll := func() bool {
+		t.Helper()
+		n++
+		content, presence := len(se.rev.snapshot(&se.rev.content)), len(se.rev.snapshot(&se.rev.presence))
+		_, err := se.access.JoinOpen(se.ctx, *res.Game.PIN, "Grup "+string(rune('A'+n)), "")
+		require.NoError(t, err)
+		content, presence = len(se.rev.snapshot(&se.rev.content))-content, len(se.rev.snapshot(&se.rev.presence))-presence
+		require.Equal(t, 1, content+presence, "host ve display her katılımda uyanır")
+		return content == 1
+	}
+	setPlayers := func(on bool) {
+		t.Helper()
+		s, err := se.game.LatestSession(se.ctx, hp.GameID)
+		require.NoError(t, err)
+		_, err = se.game.Act(se.ctx, ActionRequest{SessionID: s.ID, Action: ActionSetPlayersEnabled, Enabled: &on, FromVersion: s.Version,
+			RequestID: uuid.New(), Actor: HostActor(hp.SessionID)})
+		require.NoError(t, err)
+	}
+	assert.False(t, joinWakesAll(), "lobi")
+	for _, a := range []string{ActionShowQuestion, ActionStartTimer, ActionReveal} {
+		se.act(hp, a)
+		assert.False(t, joinWakesAll(), a)
+	}
+	setPlayers(false)
+	assert.True(t, joinWakesAll(), "yarışmacı ekranı kapalı: sıra kartı görünür")
+	setPlayers(true)
+	se.act(hp, ActionShowScoreboard)
+	assert.True(t, joinWakesAll(), "puan tablosu")
 }

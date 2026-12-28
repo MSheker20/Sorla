@@ -95,20 +95,21 @@ type PlayGame struct {
 
 // PlayState GET /play/state yanıtı (PC §8.10, §5.1 Play sütunları).
 type PlayState struct {
-	ServerNow        time.Time     `json:"server_now"`
-	Team             PlayTeam      `json:"team"`
-	Game             PlayGame      `json:"game"`
-	Session          *PlaySession  `json:"session"`
-	Stage            *PlayStage    `json:"stage,omitempty"`
-	Question         *PlayQuestion `json:"question,omitempty"`
-	MyAnswer         *PlayAnswer   `json:"my_answer"`
-	MyDelta          *int          `json:"my_delta,omitempty"`
-	Scoreboard       []ScoreRow    `json:"scoreboard"`
-	Tie              *Tie          `json:"tie,omitempty"`
-	Summary          *PlaySummary  `json:"summary,omitempty"`
-	Won              bool          `json:"won,omitempty"` // büyük finalli oyunun birincisi; birinci açılınca
-	AvailableLocales []string      `json:"available_locales"`
-	Theme            *Theme        `json:"theme,omitempty"`
+	ServerNow time.Time     `json:"server_now"`
+	Team      PlayTeam      `json:"team"`
+	Game      PlayGame      `json:"game"`
+	Session   *PlaySession  `json:"session"`
+	Stage     *PlayStage    `json:"stage,omitempty"`
+	Question  *PlayQuestion `json:"question,omitempty"`
+	MyAnswer  *PlayAnswer   `json:"my_answer"`
+	MyDelta   *int          `json:"my_delta,omitempty"`
+	// Scoreboard sıralama ekranlarında bütün gruplar, diğerlerinde yalnız isteyen grubun satırıdır.
+	Scoreboard       []ScoreRow   `json:"scoreboard"`
+	Tie              *Tie         `json:"tie,omitempty"`
+	Summary          *PlaySummary `json:"summary,omitempty"`
+	Won              bool         `json:"won,omitempty"` // büyük finalli oyunun birincisi; birinci açılınca
+	AvailableLocales []string     `json:"available_locales"`
+	Theme            *Theme       `json:"theme,omitempty"`
 }
 
 // PlaySummary oyun bitince isteyen grubun kendi bulguları (PC §5.1). Soru yalnız sıra numarasıyla
@@ -185,9 +186,11 @@ func NewPlayState(in PlayInput) *PlayState {
 	for _, t := range in.Dir.Teams {
 		teams[t.ID] = t
 	}
+	// Sıralama ekranı dışında telefona yalnız kendi satırı gider: 100 grupta tablo her yanıtta ~17 KB'dir.
+	full := services.PhoneShowsStandings(v.Status, v.PlayersDisabled)
 	for _, s := range v.Standings {
 		t, ok := teams[s.TeamID]
-		if !ok {
+		if !ok || (!full && s.TeamID != in.TeamID) {
 			continue
 		}
 		st.Scoreboard = append(st.Scoreboard, ScoreRow{TeamID: t.ID, Number: t.Number,

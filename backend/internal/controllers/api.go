@@ -161,6 +161,7 @@ type stateBuilder struct {
 	game     *services.Game
 	access   *services.Access
 	presence Presence
+	plays    batcher[playKey, *playShared]
 }
 
 func (b *stateBuilder) media(ctx context.Context, idSets ...[]uuid.UUID) (map[uuid.UUID]string, error) {

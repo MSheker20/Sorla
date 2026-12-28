@@ -211,6 +211,19 @@ func (a *Access) JoinOpen(ctx context.Context, pin, teamName, label string) (*Jo
 	if err != nil {
 		return nil, err
 	}
-	a.revoker.ContentChanged(res.GameID)
+	a.teamJoined(ctx, res.GameID)
 	return res, nil
+}
+
+// teamJoined yeni grubu duyurur. Öteki telefonlar yalnız sıralama gösterirken uyandırılır; başka ekranda
+// durumları değişmez ve kalabalık girişte her katılım bütün telefonlara boşuna durum çektirirdi.
+// Oturum commit'ten SONRA okunur: daha önce sıralamaya geçildiyse burada görülür, daha sonra geçilirse
+// o geçiş zaten herkesi yeni grupla birlikte tazeler.
+func (a *Access) teamJoined(ctx context.Context, gameID uuid.UUID) {
+	s, err := a.store.Repo(ctx).FindOpenSession(gameID)
+	if err != nil || PhoneShowsStandings(s.Status, !s.PlayersEnabled) {
+		a.revoker.ContentChanged(gameID)
+		return
+	}
+	a.revoker.PresenceChanged(gameID)
 }

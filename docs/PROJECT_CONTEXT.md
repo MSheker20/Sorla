@@ -1260,6 +1260,8 @@ data: {"reason":"revoked"}
 - `: ping` yorum satırı 20 sn'de bir.
 - **Birleştirme:** Hub, kanal başına olayları 150 ms pencereyle birleştirir (pencere içindeki son `v` gönderilir). Durum geçişleri (`version` artıran değişiklikler) birleştirmeyi beklemeden anında gönderilir; yalnızca cevap değişiklikleri (`rev` artıran ama `version` artırmayan) birleştirilir.
 - **Cevabın alıcıları:** bir grubun cevabı ya da oyu kabul edilince, düzeltilince veya silinince `changed` yalnız host'a, display'e ve o grubun telefonlarına gider. Öteki grupların durumu değişmez; onları da uyandırmak 100 grupta her pencerede 100 durum isteği demekti.
+- **Katılımın alıcıları:** açık girişte yeni grup katılınca `changed` host'a ve display'e gider; telefonlara yalnız ekranlarında sıralama varken gider (`scoreboard` ya da yarışmacı ekranı kapalıyken soru sırası). Aynı kural §8.10 `scoreboard` satırlarını da belirler (`services.PhoneShowsStandings`).
+- **Ortak hesap:** aynı oyunun aynı anda gelen `GET /play/state` istekleri tek hesabı paylaşır; gruba özel alanlar (kendi cevabı, puanı, `can_answer`, özet) her yanıtta ayrıca eklenir. Sonuç saklanmaz: istek, yalnız kendisinden sonra başlayan bir hesabı paylaşır, bu yüzden bayat durum dönmez.
 
 ### 7.4 Yeniden bağlanma ve kaçırılan olaylar
 
@@ -1596,7 +1598,7 @@ Kod girişinde büyük/küçük harf ve boşluk/tire yok sayılır (`ab12-cd34` 
                "options": [{"id","label"}],
                "can_answer": bool, "correct_option_id"(yalnızca revealed)},
   "my_answer": {"option_id", "accepted_at", "correct"(yalnızca revealed)} | null,
-  "my_delta"(yalnızca revealed), "scoreboard": [{"team_id","number","name","color","shape","fill","total","rank"}],
+  "my_delta"(yalnızca revealed), "scoreboard": [{"team_id","number","name","color","shape","fill","total","rank"}] (bütün gruplar yalnız sıralama görünen ekranlarda; `lobby`, `slide_shown` ve soru sırasında yalnız kendi satırı, yarışmacı ekranı kapalıyken soru sırasında yine bütün gruplar),
   "tie": {"team_ids", "round"} | null (§5.1; eşitlik sorusunda ve eşitlik bekleyen stage_results'ta),
   "won?": true (§6.7; birinci açılınca yalnız birinciye),
   "available_locales": ["tr","en"], "theme": {...}

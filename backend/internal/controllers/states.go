@@ -2,6 +2,8 @@ package controllers
 
 import (
 	"context"
+	"maps"
+	"time"
 
 	"github.com/MSheker20/Sorla/backend/internal/dto"
 	"github.com/MSheker20/Sorla/backend/internal/models"
@@ -9,26 +11,60 @@ import (
 	"github.com/google/uuid"
 )
 
-// play GET /play/state gövdesini üretir. Oturum yoksa (henüz açılmadı) oturumsuz durum döner.
-func (b *stateBuilder) play(ctx context.Context, p *services.PlayerPrincipal, lang string) (*dto.PlayState, error) {
-	s, err := b.game.LatestSession(ctx, p.GameID)
+// playKey aynı hesabı paylaşabilen play isteklerinin anahtarıdır.
+type playKey struct {
+	game uuid.UUID
+	lang string
+}
+
+// playShared play durumunun oyundaki bütün telefonlar için ortak kısmıdır; paylaşıldığından değiştirilmez.
+type playShared struct {
+	now   time.Time
+	sess  uuid.UUID            // oturum yoksa uuid.Nil
+	view  *services.PlayShared // oturum yoksa nil
+	dir   *services.Directory
+	media map[uuid.UUID]string
+}
+
+func (b *stateBuilder) loadPlayShared(ctx context.Context, gameID uuid.UUID, lang string) (*playShared, error) {
+	s, err := b.game.LatestSession(ctx, gameID)
 	if err != nil {
 		return nil, err
 	}
-	in := dto.PlayInput{TeamID: p.TeamID, Now: b.game.Now(), Lang: lang}
+	out := &playShared{now: b.game.Now()}
 	if s == nil {
-		if in.Dir, err = b.game.Directory(ctx, p.GameID, uuid.Nil, false, nil); err != nil {
+		if out.dir, err = b.game.Directory(ctx, gameID, uuid.Nil, false, nil); err != nil {
 			return nil, err
 		}
 	} else {
-		if in.View, err = b.game.PublicState(ctx, services.PublicViewRequest{SessionID: s.ID, Audience: services.AudiencePlay,
-			TeamID: p.TeamID, Locale: lang}); err != nil {
+		out.sess = s.ID
+		if out.view, err = b.game.PlayShared(ctx, s.ID, lang); err != nil {
 			return nil, err
 		}
-		if in.Dir, err = b.game.Directory(ctx, p.GameID, s.StageID, false, in.View.ThemeID); err != nil {
+		if out.dir, err = b.game.Directory(ctx, gameID, s.StageID, false, out.view.ThemeID()); err != nil {
 			return nil, err
 		}
-		in.HostConnected = b.presence.HostConnected(s.ID)
+	}
+	// Play soru medyası almaz (PC §5.1): yalnız grup logoları ve tema.
+	if out.media, err = b.media(ctx, out.dir.MediaIDs(false)); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// play GET /play/state gövdesini üretir. Oturum yoksa (henüz açılmadı) oturumsuz durum döner.
+// Ortak kısım aynı anda gelen isteklerde bir kez hesaplanır; gruba özel alanlar her istekte eklenir.
+func (b *stateBuilder) play(ctx context.Context, p *services.PlayerPrincipal, lang string) (*dto.PlayState, error) {
+	sh, err := b.plays.Do(ctx, playKey{p.GameID, lang}, func(ctx context.Context) (*playShared, error) {
+		return b.loadPlayShared(ctx, p.GameID, lang)
+	})
+	if err != nil {
+		return nil, err
+	}
+	in := dto.PlayInput{TeamID: p.TeamID, Now: sh.now, Lang: lang, Dir: sh.dir, Media: sh.media}
+	if sh.view != nil {
+		in.View = sh.view.ForTeam(p.TeamID)
+		in.HostConnected = b.presence.HostConnected(sh.sess)
 	}
 	found := false
 	for _, t := range in.Dir.Teams {
@@ -43,17 +79,16 @@ func (b *stateBuilder) play(ctx context.Context, p *services.PlayerPrincipal, la
 			return nil, err
 		}
 		in.Self = *ti
+		// Etapta olmayan grubun logosu ortak haritada yoktur; ortak harita değiştirilmez.
+		own, err := b.media(ctx, selfLogo(in.Self))
+		if err != nil {
+			return nil, err
+		}
+		in.Media = maps.Clone(sh.media)
+		maps.Copy(in.Media, own)
 	}
 	// Etapta olmayan grubun (TeamInfo) durumu boştur; aktif sayılmaz.
 	in.CanAnswer = in.View != nil && in.View.PlayerMayAnswer && in.Self.Status == models.StageTeamActive
-	// Sızıntı kapısı: PublicState revealed dışında Reveal üretmez; lang yalnızca play'de uygulanır.
-	var viewMedia []uuid.UUID
-	if in.View != nil {
-		viewMedia = in.View.MediaIDs()
-	}
-	if in.Media, err = b.media(ctx, in.Dir.MediaIDs(false), viewMedia, selfLogo(in.Self)); err != nil {
-		return nil, err
-	}
 	return dto.NewPlayState(in), nil
 }
 
