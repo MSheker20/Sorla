@@ -91,6 +91,13 @@ func (b *botRun) run() error {
 	if err := b.measureRTT(ctx); err != nil {
 		return err
 	}
+	// Yanlış PIN'i önce tek istek dener: 50 hatalı deneme bütün ağı 2 dakika engeller.
+	pctx, pcancel := context.WithTimeout(ctx, b.cfg.timeout)
+	defer pcancel()
+	pub := &api{base: b.cfg.base + "/api/v1", client: newClient()}
+	if _, err := pub.do(pctx, http.MethodPost, "/play/pin", map[string]any{"pin": b.bc.pin}, nil); err != nil {
+		return fmt.Errorf("PIN denetimi: %w", err)
+	}
 	fmt.Printf("%d sanal oyuncu %s içinde katılıyor. Oyunu host ekranından yönetin; erken bitirmek için Ctrl+C.\n", b.cfg.teams, b.bc.joinSpread)
 
 	b.lastEvent = time.Now()
