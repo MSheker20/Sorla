@@ -49,6 +49,8 @@ func (r *recorder) SessionChanged(_ uuid.UUID, v int64) {
 	r.got = append(r.got, v)
 }
 
+func (r *recorder) AnswerChanged(id, _ uuid.UUID, v int64) { r.SessionChanged(id, v) }
+
 func (r *recorder) len() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()

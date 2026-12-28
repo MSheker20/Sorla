@@ -40,6 +40,15 @@ func NewNotifier(hub *Hub, sessions SessionFinder) *Notifier {
 
 // SessionChanged services.Notifier: `changed` yayınlar (cevap kabulleri birleştirilir, geçişler anında).
 func (n *Notifier) SessionChanged(sessionID uuid.UUID, rev int64) {
+	n.publish(sessionID, uuid.Nil, rev)
+}
+
+// AnswerChanged services.Notifier: cevap değişikliği öteki grupların telefonlarına gitmez.
+func (n *Notifier) AnswerChanged(sessionID, teamID uuid.UUID, rev int64) {
+	n.publish(sessionID, teamID, rev)
+}
+
+func (n *Notifier) publish(sessionID, teamID uuid.UUID, rev int64) {
 	ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
 	defer cancel()
 	s, err := n.sessions.FindSession(ctx, sessionID)
@@ -52,7 +61,7 @@ func (n *Notifier) SessionChanged(sessionID uuid.UUID, rev int64) {
 	if s.Rev > v {
 		v = s.Rev
 	}
-	n.hub.SessionChanged(s.GameID, sessionID, v, s.Version)
+	n.hub.sessionChanged(s.GameID, sessionID, teamID, v, s.Version)
 }
 
 // PresenceChanged grup kopunca/dönünce yalnız host ve display'e `changed` gönderir; telefonlar boşuna çekmez.

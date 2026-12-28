@@ -20,11 +20,14 @@ import (
 // Veri taşımaz; yalnızca oturum kimliği ve yeni rev (SSE `changed {"v": rev}`).
 type Notifier interface {
 	SessionChanged(sessionID uuid.UUID, rev int64)
+	// AnswerChanged yalnız bir grubun cevabı/oyu değiştiğinde çağrılır; öteki grupların telefonlarına gitmez.
+	AnswerChanged(sessionID, teamID uuid.UUID, rev int64)
 }
 
 type nopNotifier struct{}
 
-func (nopNotifier) SessionChanged(uuid.UUID, int64) {}
+func (nopNotifier) SessionChanged(uuid.UUID, int64)           {}
+func (nopNotifier) AnswerChanged(uuid.UUID, uuid.UUID, int64) {}
 
 // Actor eylemi yapan taraftır.
 type Actor struct {

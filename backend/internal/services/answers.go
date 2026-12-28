@@ -226,7 +226,7 @@ func (g *Game) OverrideAnswer(ctx context.Context, req OverrideAnswerRequest) (*
 		return nil, err
 	}
 	if !res.Replayed {
-		g.notify.SessionChanged(req.SessionID, rev)
+		g.notify.AnswerChanged(req.SessionID, req.TeamID, rev)
 	}
 	return res, nil
 }
@@ -265,7 +265,7 @@ func (g *Game) DeleteAnswer(ctx context.Context, req DeleteAnswerRequest) error 
 	if err != nil {
 		return err
 	}
-	g.notify.SessionChanged(req.SessionID, rev)
+	g.notify.AnswerChanged(req.SessionID, req.TeamID, rev)
 	return nil
 }
 
@@ -398,15 +398,15 @@ func (g *Game) afterAnswer(ctx context.Context, sessionID uuid.UUID, res *Answer
 	if res == nil || res.Replayed {
 		return
 	}
-	g.bumpRev(ctx, sessionID)
+	g.bumpRev(ctx, sessionID, res.Answer.TeamID)
 }
 
-func (g *Game) bumpRev(ctx context.Context, sessionID uuid.UUID) {
+func (g *Game) bumpRev(ctx context.Context, sessionID, teamID uuid.UUID) {
 	v, err := g.store.Repo(ctx).BumpSessionRev(sessionID, g.clock.Now())
 	if err != nil {
 		// Cevap kaydedildi; rev artışı başarısızsa yalnızca bildirim gecikir.
 		slog.Warn("answer rev bump failed", "session_id", sessionID, "err", err)
 		return
 	}
-	g.notify.SessionChanged(sessionID, v)
+	g.notify.AnswerChanged(sessionID, teamID, v)
 }

@@ -122,14 +122,17 @@ func (s *Subscriber) Events() <-chan Event { return s.ch }
 
 // channel yarışma başına abonelik kümesi ve birleştirme durumudur.
 type channel struct {
-	subs      map[*Subscriber]struct{}
-	lastV     int64
-	pending   bool
-	flush     *time.Timer
-	hosts     int
-	players   int
-	hostLost  time.Time // host sayısı 0'a düştüğü an (sıfırsa hub açılışı esas alınır)
-	hostTimer *time.Timer
+	subs    map[*Subscriber]struct{}
+	lastV   int64
+	pending bool
+	// Bekleyen pencerenin yarışmacı alıcıları: pendingAll hepsi, yoksa yalnız pendingTeams.
+	pendingAll   bool
+	pendingTeams map[uuid.UUID]struct{}
+	flush        *time.Timer
+	hosts        int
+	players      int
+	hostLost     time.Time // host sayısı 0'a düştüğü an (sıfırsa hub açılışı esas alınır)
+	hostTimer    *time.Timer
 	// flushGen/hostGen etkin zamanlayıcının kuşağıdır. time.Timer.Stop, tetiklenip mutex'i bekleyen
 	// geri çağrıyı durduramaz; kuşak eşleşmeyen (bayat) geri çağrı hiçbir şey yapmaz. Değerler hub
 	// genelinde tekildir (kanal silinip yeniden kurulsa da eski geri çağrı yeni kanala eşleşmez).
@@ -399,10 +402,11 @@ func (h *Hub) PublishStaff(comp uuid.UUID) {
 func (h *Hub) Publish(comp uuid.UUID, v int64, immediate bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.publishLocked(comp, v, immediate)
+	h.publishLocked(comp, v, immediate, uuid.Nil)
 }
 
-func (h *Hub) publishLocked(comp uuid.UUID, v int64, immediate bool) {
+// publishLocked team boş değilse birleştirilen olay yarışmacılardan yalnız o gruba gider.
+func (h *Hub) publishLocked(comp uuid.UUID, v int64, immediate bool, team uuid.UUID) {
 	if h.closed {
 		return
 	}
@@ -420,9 +424,17 @@ func (h *Hub) publishLocked(comp uuid.UUID, v int64, immediate bool) {
 			c.flush = nil
 		}
 		c.flushGen = 0
-		c.pending = false
+		c.pending, c.pendingAll, c.pendingTeams = false, false, nil
 		h.broadcastLocked(c, Event{Kind: KindChanged, V: c.lastV}, nil)
 		return
+	}
+	if team == uuid.Nil {
+		c.pendingAll = true
+	} else {
+		if c.pendingTeams == nil {
+			c.pendingTeams = map[uuid.UUID]struct{}{}
+		}
+		c.pendingTeams[team] = struct{}{}
 	}
 	if c.pending {
 		return
@@ -443,10 +455,20 @@ func (h *Hub) flushPending(comp uuid.UUID, gen uint64) {
 	if h.closed || c == nil || !c.pending || c.flushGen != gen {
 		return
 	}
-	c.pending = false
+	all, teams := c.pendingAll, c.pendingTeams
+	c.pending, c.pendingAll, c.pendingTeams = false, false, nil
 	c.flush = nil
 	c.flushGen = 0
-	h.broadcastLocked(c, Event{Kind: KindChanged, V: c.lastV}, nil)
+	for s := range c.subs {
+		if _, own := teams[s.team]; s.role == RolePlayer && !all && !own {
+			continue
+		}
+		select {
+		case s.ch <- Event{Kind: KindChanged, V: c.lastV}:
+		default:
+			h.dropLocked(s)
+		}
+	}
 	h.gcLocked(comp, c)
 }
 
@@ -454,6 +476,12 @@ func (h *Hub) flushPending(comp uuid.UUID, gen uint64) {
 // geçişi, ayar, puan olayı) olay anında gider; yalnızca rev artmışsa (cevap kabulü) birleştirilir
 // (PC §7.3).
 func (h *Hub) SessionChanged(comp, sessionID uuid.UUID, rev, version int64) {
+	h.sessionChanged(comp, sessionID, uuid.Nil, rev, version)
+}
+
+// sessionChanged team doluysa (cevap değişikliği) birleştirilen olayı host'a, display'e ve yalnız o grubun
+// telefonlarına yayınlar: öteki grupların durumu değişmez. Görülmemiş bir geçiş varsa olay herkese anında gider.
+func (h *Hub) sessionChanged(comp, sessionID, team uuid.UUID, rev, version int64) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed {
@@ -470,7 +498,7 @@ func (h *Hub) SessionChanged(comp, sessionID uuid.UUID, rev, version int64) {
 		version = prev.version
 	}
 	h.rememberLocked(c, sessionID, sessionInfo{comp: comp, version: version})
-	h.publishLocked(comp, rev, immediate)
+	h.publishLocked(comp, rev, immediate, team)
 }
 
 // rememberLocked oturumu hub önbelleğine ve kanalın oturum kümesine yazar.

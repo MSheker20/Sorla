@@ -88,3 +88,56 @@ func TestNotifierHostConnectedFallsBackToFinder(t *testing.T) {
 	f.err = errors.New("db down")
 	assert.True(t, n.HostConnected(uuid.New()), "okunamazsa true (yanlış alarm yok)")
 }
+
+// Cevap olayı host'a, display'e ve cevabı veren grubun bütün telefonlarına gider; öteki gruplara gitmez.
+func TestNotifierAnswerChangedSkipsOtherTeams(t *testing.T) {
+	t.Parallel()
+	h := realtime.NewHub(realtime.Config{Coalesce: 60 * time.Millisecond})
+	defer h.Close()
+	comp, sid, own, other := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	host := sub(t, h, comp, realtime.RoleHost, "h:x")
+	player := func(team uuid.UUID, key string) *realtime.Subscriber {
+		s, _, err := h.Subscribe(realtime.SubscribeRequest{GameID: comp, Role: realtime.RolePlayer, Key: key, TeamID: team})
+		require.NoError(t, err)
+		return s
+	}
+	own1, own2, rival := player(own, "p:1"), player(own, "p:2"), player(other, "p:3")
+	display := sub(t, h, comp, realtime.RoleDisplay, "d:x")
+	_, _ = next(t, host, time.Second) // display bağlandı
+	f := &fakeFinder{s: &models.GameSession{ID: sid, GameID: comp, Rev: 1, Version: 1}}
+	n := realtime.NewNotifier(h, f)
+	all := []*realtime.Subscriber{host, display, own1, own2, rival}
+	expect := func(v int64, subs ...*realtime.Subscriber) {
+		t.Helper()
+		for _, s := range subs {
+			ev, ok := next(t, s, time.Second)
+			require.True(t, ok)
+			assert.Equal(t, v, ev.V)
+		}
+	}
+	n.SessionChanged(sid, 1)
+	expect(1, all...)
+
+	n.AnswerChanged(sid, own, 2)
+	expect(2, host, display, own1, own2)
+	none(t, rival, 100*time.Millisecond)
+
+	// Aynı pencereye düşen iki grubun cevabı ikisine de gider.
+	n.AnswerChanged(sid, own, 3)
+	n.AnswerChanged(sid, other, 4)
+	expect(4, all...)
+
+	// Pencere açıkken gelen geçiş herkese gider ve pencereyi kapatır.
+	n.AnswerChanged(sid, own, 5)
+	f.s.Version = 2
+	n.SessionChanged(sid, 6)
+	expect(6, all...)
+	for _, s := range all {
+		none(t, s, 80*time.Millisecond)
+	}
+
+	// Bildirimi kaçmış bir geçiş ilk cevapla herkese ulaşır.
+	f.s.Version = 3
+	n.AnswerChanged(sid, own, 7)
+	expect(7, all...)
+}
