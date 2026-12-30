@@ -319,6 +319,100 @@ describe('oyun geçmişi ve sonuçlar', () => {
 })
 
 describe('quiz ayarları', () => {
+  const URL = `/studio/quizzes/${QUIZ_ID}/settings`
+  const TITLE = 'Başlık (Türkçe) (zorunlu)'
+  const setup = (patch: (body: unknown) => unknown) =>
+    mockApi({
+      'GET /me': () => ME,
+      'GET /themes': () => [],
+      'GET /media': () => ({ items: [], next_cursor: null }),
+      'GET /quizzes': () => ({ items: [], next_cursor: null }),
+      [`GET ${Q}`]: () => makeQuiz(),
+      [`GET ${Q}/questions`]: () => [makeQuestion('q1', 'Soru')],
+      [`PATCH ${Q}`]: ({ body }) => patch(body),
+    })
+  const patches = (calls: ReturnType<typeof setup>) => calls.filter((c) => c.method === 'PATCH')
+
+  it('değişiklik düğmesiz kaydedilir; yazarken tek istek gider', async () => {
+    const calls = setup((body) => makeQuiz(body as object))
+    const user = userEvent.setup()
+    renderStudio(URL)
+    const title = await screen.findByLabelText(TITLE)
+    expect(screen.queryByRole('button', { name: 'Kaydet' })).toBeNull()
+    expect(screen.getByText('Değişiklikler kendiliğinden kaydedilir.')).toBeInTheDocument()
+    await user.type(title, ' 2')
+    expect(patches(calls)).toHaveLength(0)
+    expect(await screen.findByText('Kaydedildi', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(patches(calls).map((c) => c.body)).toEqual([expect.objectContaining({ title: { tr: 'Okullar Quizi 2', en: 'Schools Quiz' } })])
+  })
+
+  it('boş zorunlu başlık yazılmaz; ayrılırken sorulur', async () => {
+    const calls = setup(() => makeQuiz())
+    const user = userEvent.setup()
+    const { router } = renderStudio(URL)
+    await user.clear(await screen.findByLabelText(TITLE))
+    await user.tab()
+    expect(screen.getByText('Kayıt için eksik alanları tamamlayın')).toBeInTheDocument()
+    void router.navigate('/studio/quizzes')
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
+    expect(patches(calls)).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Ayrıl, değişiklikleri at' }))
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/studio/quizzes')
+    })
+  })
+
+  it('hemen ayrılınca bekleyen değişiklik önce yazılır, soru sorulmaz', async () => {
+    const calls = setup((body) => makeQuiz(body as object))
+    const user = userEvent.setup()
+    const { router } = renderStudio(URL)
+    await user.type(await screen.findByLabelText(TITLE), '!')
+    void router.navigate('/studio/quizzes')
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/studio/quizzes')
+    })
+    expect(patches(calls)).toHaveLength(1)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('kayıt sürerken yazılan da gider', async () => {
+    const release: (() => void)[] = []
+    const calls = setup((body) => new Promise((resolve) => release.push(() => { resolve(makeQuiz(body as object)) })))
+    const user = userEvent.setup()
+    renderStudio(URL)
+    const title = await screen.findByLabelText(TITLE)
+    await user.type(title, 'A')
+    await user.tab()
+    await user.type(title, 'B')
+    await user.tab()
+    expect(patches(calls)).toHaveLength(1)
+    release[0]?.()
+    await waitFor(() => {
+      expect(patches(calls)).toHaveLength(2)
+    })
+    release[1]?.()
+    expect(await screen.findByText('Kaydedildi')).toBeInTheDocument()
+    expect(patches(calls)[1]?.body).toMatchObject({ title: { tr: 'Okullar QuiziAB' } })
+  })
+
+  it('hata görünür, "Yeniden dene" yazar', async () => {
+    let fail = true
+    const calls = setup((body) => {
+      if (fail) throw new client.ApiError('internal_error', 500)
+      return makeQuiz(body as object)
+    })
+    const user = userEvent.setup()
+    renderStudio(URL)
+    await user.type(await screen.findByLabelText(TITLE), '!')
+    await user.tab()
+    const retry = await screen.findByRole('button', { name: 'Yeniden dene' })
+    expect(screen.getByText(/^Kaydedilemedi/)).toBeInTheDocument()
+    fail = false
+    await user.click(retry)
+    expect(await screen.findByText('Kaydedildi')).toBeInTheDocument()
+    expect(patches(calls).length).toBeGreaterThanOrEqual(2)
+  })
+
   it('silme başlık yazdırır; eşleşince DELETE confirm_title ile gider ve kütüphaneye döner', async () => {
     const calls = mockApi({
       'GET /me': () => ME,

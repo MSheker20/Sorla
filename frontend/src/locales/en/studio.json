@@ -154,6 +154,7 @@
   },
   "detail": {
     "settings": "Settings",
+    "autosave": "Changes are saved automatically.",
     "save": "Save",
     "saved": "Saved.",
     "missing_default_one": "{{count}} record is missing text in the default language.",

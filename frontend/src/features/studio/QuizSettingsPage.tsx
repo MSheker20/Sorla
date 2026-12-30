@@ -8,14 +8,14 @@ import type { Quiz } from '@/api/types'
 
 import { DownloadButton } from './DownloadButton'
 import { errorText } from './errorText'
-import { QuizForm } from './QuizForm'
+import { QuizAutosaveForm } from './QuizAutosaveForm'
 import { QuizFrame } from './QuizFrame'
 import { SharingPanel } from './SharingPanel'
 import { deleteQuiz, downloadBackup, patchQuiz, studioKeys } from './studioApi'
 import { confirmTitleOf, toPayload, valuesFromQuiz } from './studioLogic'
 import { btnDanger, errorCls, headingCls, helpCls, inputCls, labelCls, panelCls } from './ui'
 
-/** Rota: /studio/quizzes/:quizId/settings — ayarlar, dışa aktarma ve `confirm_title` ile silme. */
+/** Rota: /studio/quizzes/:quizId/settings — ayarlar (kendiliğinden kaydedilir), dışa aktarma ve `confirm_title` ile silme. */
 export default function QuizSettingsPage(): JSX.Element {
   return <QuizFrame>{(q) => <SettingsView quiz={q} />}</QuizFrame>
 }
@@ -29,22 +29,21 @@ function SettingsView({ quiz: q }: { quiz: Quiz }): JSX.Element {
         <h2 id="settings-heading" className={headingCls}>
           {t('detail.settings')}
         </h2>
-        <QuizForm
-          key={q.id}
-          initial={valuesFromQuiz(q)}
-          submitLabel={t('detail.save')}
-          successText={t('detail.saved')}
-          onSubmit={async (values) => {
-            const res = await patchQuiz(q.id, toPayload(values))
-            qc.setQueryData(studioKeys.quiz(q.id), res)
-            await Promise.all([qc.invalidateQueries({ queryKey: ['studio', 'quizzes', 'readiness', q.id] }), qc.invalidateQueries({ queryKey: ['studio', 'quizzes', 'list'] })])
-          }}
-        />
+        <p className={helpCls}>{t('detail.autosave')}</p>
         {q.missing_default_count > 0 && (
           <p role="status" className="text-sm font-semibold text-warn">
             {t('detail.missing_default', { count: q.missing_default_count })}
           </p>
         )}
+        <QuizAutosaveForm
+          key={q.id}
+          initial={valuesFromQuiz(q)}
+          onSave={async (values) => {
+            const res = await patchQuiz(q.id, toPayload(values))
+            qc.setQueryData(studioKeys.quiz(q.id), res)
+            await Promise.all([qc.invalidateQueries({ queryKey: ['studio', 'quizzes', 'readiness', q.id] }), qc.invalidateQueries({ queryKey: ['studio', 'quizzes', 'list'] })])
+          }}
+        />
       </section>
       <SharingPanel quiz={q} />
       <section aria-labelledby="backup-heading" className={`${panelCls} flex flex-col gap-3`}>

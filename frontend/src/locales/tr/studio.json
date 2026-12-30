@@ -154,6 +154,7 @@
   },
   "detail": {
     "settings": "Ayarlar",
+    "autosave": "Değişiklikler kendiliğinden kaydedilir.",
     "save": "Kaydet",
     "saved": "Kaydedildi.",
     "missing_default_one": "{{count}} kayıtta varsayılan dilde metin eksik.",
