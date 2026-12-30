@@ -165,6 +165,8 @@ const (
 	NotifyQuizCopied       = "quiz_copied"
 	NotifyReportReviewed   = "report_reviewed"
 	NotifyAccountRequested = "account_requested"
+	NotifyFeedbackReceived = "feedback_received"
+	NotifyFeedbackResolved = "feedback_resolved"
 )
 
 // Hesap görevleri. Site sahibi ayrı bir işarettir (User.IsPlatformOwner).
@@ -212,6 +214,9 @@ var (
 
 // AccountPlaces hesap isteğinde "nerede kullanacaksınız" cevaplarıdır.
 var AccountPlaces = []string{"school", "club", "organization", "personal"}
+
+// FeedbackKinds geri bildirim türleridir.
+var FeedbackKinds = []string{"bug", "idea", "other"}
 
 // User yöneticidir (PC §3.2).
 type User struct {
@@ -275,6 +280,21 @@ type AccountRequest struct {
 	Note      string    `gorm:"type:varchar(500);not null"`
 	Locale    string    `gorm:"type:varchar(5);not null"`
 	CreatedAt time.Time `gorm:"type:timestamptz;not null"`
+}
+
+// FeedbackMessage stüdyodan ya da host ekranından yazılan geri bildirimdir (PC §3.2g). UserID yazan hesap, host
+// ekranında oyunun sahibidir. ResolvedAt boşsa bekliyordur.
+type FeedbackMessage struct {
+	ID         uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	UserID     uuid.UUID  `gorm:"type:uuid;not null"`
+	Kind       string     `gorm:"type:varchar(16);not null"`
+	Message    string     `gorm:"type:varchar(2000);not null"`
+	Page       string     `gorm:"type:varchar(200);not null"`
+	AppVersion string     `gorm:"type:varchar(20);not null"`
+	Device     string     `gorm:"type:varchar(60);not null"`
+	Error      string     `gorm:"type:varchar(300);not null"`
+	CreatedAt  time.Time  `gorm:"type:timestamptz;not null"`
+	ResolvedAt *time.Time `gorm:"type:timestamptz"`
 }
 
 // AdminSession hatırlanan stüdyo cihazıdır ("Bu cihazda oturumumu açık tut"). TokenVersion hesabınkiyle
@@ -943,6 +963,6 @@ func All() []any {
 		&AccessTicket{}, &DisplaySession{}, &SessionTransition{}, &QuizSlide{}, &GameSlide{}, &SessionSlide{},
 		&QuestionEntry{}, &GameEntry{}, &VersusMatch{}, &VersusVote{},
 		&PlatformEvent{}, &AccountLink{}, &AccountOverride{}, &AccountNotification{}, &QuizCopy{}, &QuizReport{},
-		&SiteSettings{}, &AdminSession{}, &AccountRequest{},
+		&SiteSettings{}, &AdminSession{}, &AccountRequest{}, &FeedbackMessage{},
 	}
 }

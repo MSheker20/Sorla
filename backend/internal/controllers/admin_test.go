@@ -539,8 +539,10 @@ func TestRoleMatrix(t *testing.T) {
 			case ri.Auth == role, ri.Auth == controllers.AuthAdmin && role == "owner", ri.Auth == controllers.AuthModerator && role == "owner",
 				ri.Auth == controllers.AuthExplore && (role == "admin" || role == "owner"):
 				// /admin/quizzes/:id bilinmeyen quizde sözleşme gereği 404'tür (EXPLORE.md); yetkisi TestExploreRoles'tadır.
-				// İstek reddetme de gövdesiz olduğundan bilinmeyen istekte 404'tür; yetkisi TestAccountRequestOwnerOnly'dedir.
-				if ri.Auth == controllers.AuthOwner && !strings.Contains(ri.Path, "/admin/quizzes/:id") && !strings.HasSuffix(ri.Path, "/account-requests/:id/reject") {
+				// İstek reddetme ve geri bildirim uçları da gövdesiz olduğundan bilinmeyen kayıtta 404'tür; yetkileri
+				// TestAccountRequestOwnerOnly ve TestFeedbackOwnerOnly'dedir.
+				if ri.Auth == controllers.AuthOwner && !strings.Contains(ri.Path, "/admin/quizzes/:id") && !strings.HasSuffix(ri.Path, "/account-requests/:id/reject") &&
+					!strings.Contains(ri.Path, "/admin/feedback/:id") {
 					assert.NotEqual(t, http.StatusNotFound, rec.Code, label+" site sahibi: "+rec.Body.String())
 				}
 				assert.NotContains(t, []int{401, 403}, rec.Code, label+" eşleşen rol "+role+": "+rec.Body.String())
@@ -619,6 +621,7 @@ func TestEveryRouteDeclaresAuth(t *testing.T) {
 		"POST /api/v1/admin/accounts/:id/password-link", "POST /api/v1/admin/accounts/:id/disable",
 		"POST /api/v1/admin/accounts/:id/enable", "GET /api/v1/admin/events",
 		"GET /api/v1/admin/account-requests", "POST /api/v1/admin/account-requests/:id/approve", "POST /api/v1/admin/account-requests/:id/reject",
+		"GET /api/v1/admin/feedback", "POST /api/v1/admin/feedback/:id/resolve", "DELETE /api/v1/admin/feedback/:id",
 		"GET /api/v1/admin/settings", "PUT /api/v1/admin/settings", "GET /api/v1/admin/games", "GET /api/v1/admin/status", "PATCH /api/v1/admin/accounts/:id",
 		"PUT /api/v1/admin/accounts/:id/overrides/:capability", "DELETE /api/v1/admin/accounts/:id/overrides/:capability",
 		"GET /api/v1/admin/explore/removed", "GET /api/v1/admin/quizzes/:id", "POST /api/v1/admin/quizzes/:id/unlock", "DELETE /api/v1/admin/quizzes/:id"}, ownerRoutes)

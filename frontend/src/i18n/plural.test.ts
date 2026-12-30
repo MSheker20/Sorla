@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import { createI18n, loadStudioNamespace, resources } from '@/i18n'
 import { displayResources } from '@/i18n/display'
+import { feedbackResources } from '@/i18n/feedback'
 import { hostResources } from '@/i18n/host'
 import { studioResources } from '@/i18n/studio'
 
 const all = {
-  tr: { ...resources.tr, studio: studioResources.tr, host: hostResources.tr, display: displayResources.tr },
-  en: { ...resources.en, studio: studioResources.en, host: hostResources.en, display: displayResources.en },
+  tr: { ...resources.tr, studio: studioResources.tr, host: hostResources.tr, display: displayResources.tr, feedback: feedbackResources.tr },
+  en: { ...resources.en, studio: studioResources.en, host: hostResources.en, display: displayResources.en, feedback: feedbackResources.en },
 } as const
 
 function flatten(value: unknown, prefix = ''): Array<[string, string]> {
@@ -17,7 +18,7 @@ function flatten(value: unknown, prefix = ''): Array<[string, string]> {
 }
 
 const languages = ['tr', 'en'] as const
-const namespaces = ['common', 'errors', 'display', 'host', 'play', 'studio'] as const
+const namespaces = ['common', 'errors', 'display', 'host', 'play', 'studio', 'feedback'] as const
 
 describe.each(languages)('çoğul kuralları (%s)', (lng) => {
   const entries = namespaces.flatMap((ns) => flatten(all[lng][ns], ns))

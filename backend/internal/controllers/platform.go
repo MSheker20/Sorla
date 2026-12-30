@@ -35,6 +35,8 @@ func registerPlatform(api, g *gin.RouterGroup, reg *registrar, d Deps, lim, pw g
 	reg.add(g, http.MethodGet, "/me/notifications", AuthAdmin, lim, p.notifications)
 	reg.add(g, http.MethodPost, "/me/notifications/read", AuthAdmin, lim, p.readNotifications)
 
+	reg.add(g, http.MethodPost, "/feedback", AuthAdmin, lim, feedbackLimit(d), p.sendFeedback)
+
 	o := g.Group("/admin", middleware.RequirePlatformOwner(), lim)
 	reg.add(o, http.MethodGet, "/accounts", AuthOwner, p.accounts)
 	reg.add(o, http.MethodPost, "/accounts", AuthOwner, pw, p.createAccount)
@@ -47,6 +49,9 @@ func registerPlatform(api, g *gin.RouterGroup, reg *registrar, d Deps, lim, pw g
 	reg.add(o, http.MethodGet, "/account-requests", AuthOwner, p.accountRequests)
 	reg.add(o, http.MethodPost, "/account-requests/:id/approve", AuthOwner, pw, p.approveRequest)
 	reg.add(o, http.MethodPost, "/account-requests/:id/reject", AuthOwner, p.rejectRequest)
+	reg.add(o, http.MethodGet, "/feedback", AuthOwner, p.feedback)
+	reg.add(o, http.MethodPost, "/feedback/:id/resolve", AuthOwner, p.resolveFeedback)
+	reg.add(o, http.MethodDelete, "/feedback/:id", AuthOwner, p.deleteFeedback)
 	reg.add(o, http.MethodGet, "/settings", AuthOwner, p.settings)
 	reg.add(o, http.MethodPut, "/settings", AuthOwner, p.updateSettings)
 	reg.add(o, http.MethodGet, "/events", AuthOwner, p.events)

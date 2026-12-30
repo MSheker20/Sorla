@@ -37,6 +37,14 @@ export function notificationText(i18n: I18n, { kind, data: raw }: Pick<AccountNo
   switch (kind) {
     case 'account_requested':
       return { title: t(kind), detail: '', to: '/studio/admin?bolum=istekler', team: false }
+    case 'feedback_received':
+    case 'feedback_resolved': {
+      const topic = ['bug', 'idea', 'other'].find((k) => k === data.kind)
+      if (topic === undefined) return unknown
+      return kind === 'feedback_received'
+        ? { title: t(`${kind}.${topic}`), detail: str(data.account_name), to: '/studio/admin?bolum=geri-bildirim', team: false }
+        : { title: t(`${kind}.${topic}`), detail: str(data.excerpt), team: true }
+    }
     case 'name_changed':
       return { title: t(kind, { to: str(data.to) }), detail: t('before', { from: str(data.from) }), to: ACCOUNT, team: true }
     case 'duty_changed':

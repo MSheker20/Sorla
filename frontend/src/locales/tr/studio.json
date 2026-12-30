@@ -66,7 +66,8 @@
     "account_settings": "Hesap ayarları",
     "collapse": "Menüyü küçült",
     "expand": "Menüyü büyüt",
-    "explore": "Keşfet"
+    "explore": "Keşfet",
+    "feedback": "Geri bildirim"
   },
   "look": {
     "label": "Görünüm",
@@ -1338,6 +1339,23 @@
       "help": "İstek listeden kalkar. Kişiye bir şey gönderilmez.",
       "confirm": "İsteği reddet",
       "done": "{{name}} adlı kişinin isteği reddedildi."
+    },
+    "feedback": {
+      "tab": "Geri bildirim",
+      "tab_waiting": "Geri bildirim ({{n}})",
+      "waiting": "Bekleyenler",
+      "empty": "Bekleyen geri bildirim yok.",
+      "resolved": "Çözülenler ({{n}})",
+      "resolve": "Çözüldü",
+      "resolve_named": "{{name}}: çözüldü olarak işaretle",
+      "resolve_done": "Çözüldü olarak işaretlendi, {{name}} bilgilendirildi.",
+      "delete": "Sil",
+      "delete_named": "{{name}}: geri bildirimi sil",
+      "delete_help": "Mesaj kalıcı olarak silinir. Yazana bir şey gönderilmez.",
+      "delete_confirm": "Mesajı sil",
+      "delete_done": "Geri bildirim silindi.",
+      "version": "sürüm {{version}}",
+      "error": "Hata: {{error}}"
     }
   },
   "limits": {
@@ -1409,7 +1427,17 @@
     "report_reviewed": "Bildirdiğiniz quiz incelendi",
     "quiz_copied_one": "{{title}} quizinizi {{count}} hesap ekledi",
     "quiz_copied_other": "{{title}} quizinizi {{count}} hesap ekledi",
-    "account_requested": "Yeni hesap isteği"
+    "account_requested": "Yeni hesap isteği",
+    "feedback_received": {
+      "bug": "Yeni geri bildirim: Hata",
+      "idea": "Yeni geri bildirim: Öneri",
+      "other": "Yeni geri bildirim: Diğer"
+    },
+    "feedback_resolved": {
+      "bug": "Bildirdiğiniz hata çözüldü",
+      "idea": "Önerinizle ilgilendik",
+      "other": "Mesajınızla ilgilendik"
+    }
   },
   "explore": {
     "reason": {
@@ -1648,5 +1676,12 @@
     "privacy": "Bilgileriniz yalnız hesabınızı açmak için kullanılır.",
     "sent_title": "İsteğiniz alındı",
     "sent": "Hesabınız açılınca şifre belirleme bağlantısı {{email}} adresine gelecek."
+  },
+  "feedback": {
+    "help": {
+      "title": "Aradığınızı bulamadınız mı?",
+      "text": "Takıldığınız yeri yazın, bakalım.",
+      "button": "Geri bildirim yazın"
+    }
   }
 }

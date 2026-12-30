@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/api/client'
 import { clearSession, setSession } from '@/api/session'
-import type { AccountOverride, AccountRequest, AdminAccount, LiveGame, PlatformEvent, SiteStatus } from '@/api/types'
+import type { AccountOverride, AccountRequest, AdminAccount, FeedbackMessage, LiveGame, PlatformEvent, SiteStatus } from '@/api/types'
 
 import { ME, mockApi, renderStudio, type Handler } from './studioTestUtils'
 
@@ -44,6 +44,7 @@ function setup(accounts: AdminAccount[], more: Record<string, Handler> = {}): Re
     'GET /admin/status': () => STATUS,
     'GET /admin/settings': () => ({ media_quota_mb: 500 }),
     'GET /admin/account-requests': () => [],
+    'GET /admin/feedback': () => [],
     ...more,
   })
 }
@@ -454,5 +455,44 @@ describe('Yönetim: hesap istekleri', () => {
     expect(screen.getByText('Deniz adlı kişinin isteği reddedildi.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Hesap istekleri' })).toHaveFocus()
     expect(calls.filter((c) => c.path === '/admin/accounts').length).toBeGreaterThan(1)
+  })
+})
+
+const feedback = (over: Partial<FeedbackMessage>): FeedbackMessage => ({
+  id: 'f1', kind: 'bug', message: 'Kaydet çalışmıyor', page: '/studio/quizzes/q1/settings', version: '2026.12.21', device: 'Chrome, Mac', error: '', account_name: 'Okul',
+  created_at: '2026-12-30T10:00:00Z', resolved_at: null, ...over,
+})
+
+describe('Yönetim: geri bildirim', () => {
+  it('bekleyenleri gösterir, çözüleni katlı bölüme taşır ve onayla siler', async () => {
+    let rows = [feedback({}), feedback({ id: 'f2', kind: 'idea', message: 'Eski fikir', account_name: 'Kulüp', resolved_at: '2026-12-29T10:00:00Z' })]
+    const calls = setup([account({})], {
+      'GET /admin/feedback': () => rows,
+      'POST /admin/feedback/f1/resolve': () => {
+        rows = rows.map((r) => ({ ...r, resolved_at: r.resolved_at ?? '2026-12-30T11:00:00Z' }))
+        return {}
+      },
+      'DELETE /admin/feedback/f2': () => {
+        rows = rows.filter((r) => r.id !== 'f2')
+        return {}
+      },
+    })
+    const user = userEvent.setup()
+    renderStudio('/studio/admin')
+    await user.click(await screen.findByRole('tab', { name: 'Geri bildirim (1)' }))
+    const row = within(screen.getByRole('list', { name: 'Bekleyenler' })).getByRole('listitem')
+    expect(row).toHaveTextContent('HataOkul')
+    expect(row).toHaveTextContent('Kaydet çalışmıyorQuiz ayarları · sürüm 2026.12.21 · Chrome, Mac')
+    await user.click(screen.getByRole('button', { name: 'Okul: çözüldü olarak işaretle' }))
+    expect(await screen.findByText('Bekleyen geri bildirim yok.')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Geri bildirim' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Bekleyenler' })).toHaveFocus()
+
+    await user.click(screen.getByText('Çözülenler (2)'))
+    await user.click(screen.getByRole('button', { name: 'Kulüp: geri bildirimi sil' }))
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Mesajı sil' }))
+    expect(await screen.findByText('Çözülenler (1)')).toBeInTheDocument()
+    expect(screen.queryByText('Eski fikir')).not.toBeInTheDocument()
   })
 })

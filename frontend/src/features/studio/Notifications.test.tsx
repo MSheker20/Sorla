@@ -79,6 +79,7 @@ describe('bildirim metni', () => {
       ['override_set', { capability: 'open_games', from: null, to: { value: null, expires_at: null } }],
       ...['quiz_removed', 'quiz_unlocked', 'quiz_deleted', 'report_reviewed', 'quiz_copied'].map((k): [string, unknown] => [k, quiz]),
       ['account_requested', { request_id: 'r1' }],
+      ...['feedback_received', 'feedback_resolved'].flatMap((k) => ['bug', 'idea', 'other'].map((topic): [string, unknown] => [k, { kind: topic, account_name: 'Okul', excerpt: 'Kaydet' }])),
     ]
     for (const lang of ['tr', 'en']) {
       await i18n.changeLanguage(lang)
@@ -92,6 +93,8 @@ describe('bildirim metni', () => {
     }
     await i18n.changeLanguage('tr')
     expect(notificationText(i18n, { kind: 'account_requested', data: { request_id: 'r1' } })).toEqual({ title: 'Yeni hesap isteği', detail: '', to: '/studio/admin?bolum=istekler', team: false })
+    expect(notificationText(i18n, { kind: 'feedback_received', data: { kind: 'bug', account_name: 'Okul' } })).toEqual({ title: 'Yeni geri bildirim: Hata', detail: 'Okul', to: '/studio/admin?bolum=geri-bildirim', team: false })
+    expect(notificationText(i18n, { kind: 'feedback_resolved', data: { kind: 'bug', excerpt: 'Kaydet' } })).toEqual({ title: 'Bildirdiğiniz hata çözüldü', detail: 'Kaydet', team: true })
     expect(notificationText(i18n, { kind: 'quiz_removed', data: quiz })).toEqual({ title: 'Quiziniz Keşfet’ten kaldırıldı', detail: 'Tarih · Sebep: Telif hakkı · Görsel', to: '/studio/quizzes/q/settings', team: true })
     expect(notificationText(i18n, { kind: 'override_expired', data: { capability: 'share', from: { value: 0, expires_at: at }, to: null } })).toMatchObject({ title: 'Kısıtlamanız sona erdi', team: false })
   })

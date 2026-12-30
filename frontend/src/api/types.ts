@@ -1486,6 +1486,26 @@ export interface AccountRequest extends AccountRequestInput {
   email_taken: boolean
 }
 
+export type FeedbackKind = 'bug' | 'idea' | 'other'
+
+/** POST /feedback ve /host/feedback gövdesi (S75). `page` yalnız yoldur; `error` hata sayfası dışında boştur. */
+export interface FeedbackInput {
+  kind: FeedbackKind
+  message: string
+  page: string
+  version: string
+  error: string
+}
+
+/** GET /admin/feedback satırı; `resolved_at` boşsa bekliyordur. */
+export interface FeedbackMessage extends FeedbackInput {
+  id: Uuid
+  account_name: string
+  device: string
+  created_at: Timestamp
+  resolved_at: Timestamp | null
+}
+
 export interface AdminAccount {
   id: Uuid
   name: string

@@ -146,5 +146,9 @@
     "download": "Kartı indir",
     "hint": "Kartı şimdi al: bu ekran oyundan 24 saat sonra kapanır.",
     "failed": "Sonuç kartı oluşturulamadı."
+  },
+  "feedback": {
+    "report": "Bu hatayı bildir",
+    "load_failed": "Geri bildirim penceresi açılamadı. Yeniden deneyin."
   }
 }

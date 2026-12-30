@@ -6,6 +6,11 @@
 
 ---
 
+## 2026-12-30 — Geri bildirim penceresi
+
+**Yapılanlar:** stüdyo menüsü, yardım, hata sayfası ve host'un oyun sonu ekranından açılan geri bildirim penceresi; Yönetim'de "Geri bildirim" sekmesi, site sahibine ve yazana zil bildirimi (S75, PC §3.2g). Pencere `features/feedback` içindedir ve ilk açılışta yüklenir.
+**Kararlar:** pencere kipli değildir; kullanıcı arkadaki sayfaya bakarak yazabilir. Yalnız yol kaydedilir, sorgu ve `#` parçası sunucuda da reddedilir.
+
 ## 2026-12-30 — Quiz ayarları kendiliğinden kaydedilir
 
 **Yapılanlar:** ayarlar formundan Kaydet düğmesi kalktı (`QuizAutosaveForm`, `useAutosave`); alanlar oluşturma ve yarışma formlarıyla ortak kalır (`QuizFields`).
