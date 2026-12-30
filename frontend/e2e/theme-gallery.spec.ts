@@ -195,6 +195,8 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 
       const display = await wide.newPage()
       await display.goto(ticket.body.data?.display_url ?? '')
       await expect(display.getByTestId('game-pin')).toBeVisible()
+      // Tema, PIN'den sonra uygulanabilir.
+      await expect(display.locator('html')).toHaveAttribute('data-style', /./)
       const style = await display.locator('html').getAttribute('data-style')
       await display.close()
       return style
@@ -215,8 +217,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 
       await field.scrollIntoViewIfNeeded()
       await check(page, 'ayar')
       await info.attach('alan', { body: await page.screenshot(), contentType: 'image/png' })
-      await page.getByRole('button', { name: 'Save', exact: true }).click()
-      await expect(page.getByText('Saved', { exact: false }).first()).toBeVisible()
+      await expect(page.getByText('Saved', { exact: true })).toBeVisible()
       expect(await screenStyle(quizId)).toBe('space')
 
       // Tanıtım penceresinden.

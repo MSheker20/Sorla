@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-30 — Quiz ayarları kendiliğinden kaydedilir
+
+**Yapılanlar:** ayarlar formundan Kaydet düğmesi kalktı (`QuizAutosaveForm`, `useAutosave`); alanlar oluşturma ve yarışma formlarıyla ortak kalır (`QuizFields`).
+**Neden:** UX incelemesi: soru editörü kendiliğinden kaydederken ayarlar düğme bekliyordu.
+**Kararlar:** ayrılırken bekleyen değişiklik önce yazılır, yazılamazsa sorulur. Paylaşım, yarışma ve oluşturma formları düğmeli kalır.
+
 ## 2026-12-28 — Telefon durumu bir kez hesaplanır
 
 **Yapılanlar:** (1) açık girişte katılım, telefonları yalnız sıralama görünürken uyandırır; (2) aynı anda gelen `/play/state` istekleri tek hesabı paylaşır (`controllers/batcher.go`, `services.PlayShared`); (3) sıralama görünmeyen ekranlarda telefona yalnız kendi puan satırı gider. Ayrıntı PC §7.3, §8.10.

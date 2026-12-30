@@ -420,10 +420,15 @@ describe('quiz ayarlarında tema seçimi', () => {
 
   const field = (): Promise<HTMLElement> => screen.findByRole('group', { name: 'Tema' })
   const save = async (user: ReturnType<typeof userEvent.setup>, calls: Call[], path = `/quizzes/${QUIZ_ID}`): Promise<unknown> => {
-    await user.click(screen.getByRole('button', { name: 'Kaydet' }))
-    await waitFor(() => {
-      expect(calls.some((c) => c.method === 'PATCH')).toBe(true)
-    })
+    // Quiz ayarı kendiliğinden kaydedilir; yarışmada Kaydet düğmesi vardır.
+    const button = screen.queryByRole('button', { name: 'Kaydet' })
+    if (button !== null) await user.click(button)
+    await waitFor(
+      () => {
+        expect(calls.some((c) => c.method === 'PATCH')).toBe(true)
+      },
+      { timeout: 3000 },
+    )
     return calls.find((c) => c.method === 'PATCH' && c.path === path)?.body
   }
   const openPicker = async (user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> => {

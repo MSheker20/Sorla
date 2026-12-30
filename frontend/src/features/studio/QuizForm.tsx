@@ -35,56 +35,30 @@ interface QuizFormProps {
   collapseExtras?: boolean
 }
 
-/** Quiz oluştur ve ayarlar için ortak form. Doğrulama istemcide ve sunucu kodlarıyla yapılır. */
-export function QuizForm({ initial, submitLabel, onSubmit, successText, collapseExtras = false }: QuizFormProps): JSX.Element {
+interface QuizFieldsProps {
+  values: QuizFormValues
+  errors: FieldErrors
+  onChange: (patch: Partial<QuizFormValues>) => void
+  /** Yanıt modu, tema, kapak ve grup ekranı "Diğer ayarlar" altında kapalı başlar (form kısalır). */
+  collapseExtras?: boolean
+}
+
+/** Quiz ve yarışma formlarının ortak alanları. */
+export function QuizFields({ values, errors, onChange: update, collapseExtras = false }: QuizFieldsProps): JSX.Element {
   const { t, i18n } = useTranslation('studio')
   const uid = useId()
-  const [values, setValues] = useState<QuizFormValues>(initial)
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
-  const [serverError, setServerError] = useState<string | null>(null)
-  const notify = useToast()
-  const { dirty, reset } = useDirty(values)
-  const [pending, setPending] = useState(false)
-  const submitting = useRef(false)
-
   const dyn = (key: string, opts?: Record<string, unknown>): string => studioText(i18n, key, opts)
   const def = effectiveDefault(values)
-  const update = (patch: Partial<QuizFormValues>): void => {
-    setValues((v) => ({ ...v, ...patch }))
-  }
   const toggleLocale = (loc: Locale, on: boolean): void => {
     const next = on ? [...values.contentLocales, loc] : values.contentLocales.filter((l) => l !== loc)
     // Sıra sabit: CONTENT_LOCALES sırası.
     update({ contentLocales: CONTENT_LOCALES.filter((l) => next.includes(l)) })
   }
 
-  const submit = async (e: SyntheticEvent): Promise<void> => {
-    e.preventDefault()
-    if (submitting.current) return
-    const errors = validateForm(values)
-    setFieldErrors(errors)
-    setServerError(null)
-    if (Object.keys(errors).length > 0) return
-    submitting.current = true
-    setPending(true)
-    try {
-      await onSubmit({ ...values, defaultLocale: def })
-      reset(values)
-      if (successText !== undefined) notify(successText)
-    } catch (err) {
-      setServerError(isApiError(err) ? err.code : 'unknown')
-    } finally {
-      submitting.current = false
-      setPending(false)
-    }
-  }
-
   const errText = (key: FieldKey, max?: number): string | null => {
-    const code = fieldErrors[key]
+    const code = errors[key]
     return code === undefined ? null : studioText(i18n, `form.error.${code}`, { max })
   }
-
-  const summary = Object.keys(fieldErrors).length > 0 ? t('form.error.fix_fields') : serverError !== null ? errorText(i18n, serverError) : null
 
   // Yanıt modu, tema, kapak ve grup ekranı: kısa formda "Diğer ayarlar" altında.
   const extras = (
@@ -181,13 +155,7 @@ export function QuizForm({ initial, submitLabel, onSubmit, successText, collapse
   )
 
   return (
-    <form
-      noValidate
-      className="flex flex-col gap-5"
-      onSubmit={(e) => {
-        void submit(e)
-      }}
-    >
+    <>
       <fieldset className="flex flex-col gap-3" aria-describedby={`${uid}-locales-help`}>
         <legend className={labelCls}>{t('form.content_locales')}</legend>
         <div className="flex flex-wrap gap-4">
@@ -296,6 +264,60 @@ export function QuizForm({ initial, submitLabel, onSubmit, successText, collapse
       ) : (
         extras
       )}
+    </>
+  )
+}
+
+/** Quiz oluşturma ve yarışma formları; açık düğmeyle kaydeder (quiz ayarları: `QuizAutosaveForm`). Doğrulama istemcide ve sunucu kodlarıyla yapılır. */
+export function QuizForm({ initial, submitLabel, onSubmit, successText, collapseExtras = false }: QuizFormProps): JSX.Element {
+  const { t, i18n } = useTranslation('studio')
+  const [values, setValues] = useState<QuizFormValues>(initial)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  const [serverError, setServerError] = useState<string | null>(null)
+  const notify = useToast()
+  const { dirty, reset } = useDirty(values)
+  const [pending, setPending] = useState(false)
+  const submitting = useRef(false)
+
+  const submit = async (e: SyntheticEvent): Promise<void> => {
+    e.preventDefault()
+    if (submitting.current) return
+    const errors = validateForm(values)
+    setFieldErrors(errors)
+    setServerError(null)
+    if (Object.keys(errors).length > 0) return
+    submitting.current = true
+    setPending(true)
+    try {
+      await onSubmit({ ...values, defaultLocale: effectiveDefault(values) })
+      reset(values)
+      if (successText !== undefined) notify(successText)
+    } catch (err) {
+      setServerError(isApiError(err) ? err.code : 'unknown')
+    } finally {
+      submitting.current = false
+      setPending(false)
+    }
+  }
+
+  const summary = Object.keys(fieldErrors).length > 0 ? t('form.error.fix_fields') : serverError !== null ? errorText(i18n, serverError) : null
+
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-5"
+      onSubmit={(e) => {
+        void submit(e)
+      }}
+    >
+      <QuizFields
+        values={values}
+        errors={fieldErrors}
+        collapseExtras={collapseExtras}
+        onChange={(patch) => {
+          setValues((v) => ({ ...v, ...patch }))
+        }}
+      />
 
       <div aria-live="assertive">
         {summary !== null && (
