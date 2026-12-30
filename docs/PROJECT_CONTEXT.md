@@ -184,7 +184,7 @@ Hesabın beş yetkisi vardır. Depolama dışındaki dördünü paket belirler; 
 |---|---|---|
 | `id` | BIGSERIAL | PK; liste sırası ve imleç |
 | `user_id` | UUID | NOT NULL; FK → `users.id` CASCADE; bildirimi alan |
-| `kind` | VARCHAR(32) | NOT NULL; türler ve `data` biçimleri EXPLORE.md "Stüdyo bildirimleri"; ayrıca `account_requested` `{request_id}`: yeni hesap isteği, yalnız site sahibine (S74) |
+| `kind` | VARCHAR(32) | NOT NULL; türler ve `data` biçimleri EXPLORE.md "Stüdyo bildirimleri"; ayrıca `account_requested` `{request_id}`: yeni hesap isteği, yalnız site sahibine (S74); `feedback_received` ve `feedback_resolved` (S75) |
 | `data` | JSONB | NOT NULL; işlemi yapanı içermez. Quiz adı anlık kopyadır |
 | `created_at`, `read_at` | TIMESTAMPTZ | `read_at` NULL = okunmadı |
 
@@ -222,6 +222,25 @@ Hesabın beş yetkisi vardır. Depolama dışındaki dördünü paket belirler; 
 - Tabloda yalnız bekleyen istekler durur; onaylanınca ya da reddedilince satır silinir.
 - Toplam en çok 200 bekleyen istek saklanır.
 - Ad, e-posta ve not loga ve bildirime yazılmaz.
+
+#### 3.2g `FeedbackMessage` (geri bildirim, S75)
+
+| Alan | Tip | Kural |
+|---|---|---|
+| `id` | UUID | PK |
+| `user_id` | UUID | NOT NULL, FK `users` CASCADE; yazan hesap, host ekranında oyunun sahibi |
+| `kind` | VARCHAR(16) | NOT NULL; CHECK ∈ `bug`, `idea`, `other` |
+| `message` | VARCHAR(2000) | NOT NULL, boş olamaz |
+| `page` | VARCHAR(200) | NOT NULL; `/` ile başlayan yol. Sorgu ve `#` parçası kabul edilmez: bilet ya da PIN taşıyabilirler |
+| `app_version` | VARCHAR(20) | NOT NULL; istemcinin sürümü |
+| `device` | VARCHAR(60) | NOT NULL; `User-Agent`'tan "Chrome, Mac" gibi kısa ad (§3.2e ile aynı) |
+| `error` | VARCHAR(300) | NOT NULL; yalnız hata sayfasından yazılanda dolu |
+| `created_at` | TIMESTAMPTZ | NOT NULL |
+| `resolved_at` | TIMESTAMPTZ | NULL; boşsa bekliyor |
+
+- Toplam en çok 500 bekleyen mesaj saklanır.
+- Çözülen satır kalır ve yazana bildirim gider; silinen satır gider, bildirim üretmez.
+- Mesaj ve hata metni loga yazılmaz.
 
 ### 3.3 `Quiz` ve `Game`
 
@@ -1331,6 +1350,11 @@ Açık kayıt ve hesap silme ucu yoktur. Hesapları yalnız site sahibi yönetir
 | GET | `/admin/account-requests` | owner | → bekleyenler, eskiden yeniye: `[{id, name, email, place, note, locale, created_at, email_taken}]` | — |
 | POST | `/admin/account-requests/:id/approve` | owner | `{current_password}` → `{account_id, url, expires_at}`, 201; hesabı açar, isteği siler | 409 `email_taken` (istek kalır), 404 |
 | POST | `/admin/account-requests/:id/reject` | owner | gövdesiz → `{}`; isteği siler, şifre istemez | 404 |
+| POST | `/feedback` | admin | `{kind, message, page, version, error}` → `{}`; geri bildirim (§3.2g) | 400 `validation_failed`, 429 (hesap sınırı ya da 500 bekleyen mesaj) |
+| POST | `/host/feedback` | host | `/feedback` ile aynı gövde; oyunun sahibi adına yazılır | aynı |
+| GET | `/admin/feedback` | owner | → bekleyenlerin hepsi (yeniden eskiye), ardından son çözülen 50: `[{id, kind, message, page, version, device, error, account_name, created_at, resolved_at}]` | — |
+| POST | `/admin/feedback/:id/resolve` | owner | gövdesiz → `{}`; çözüldü yapar, yazana bildirir | 404 (yok ya da zaten çözülmüş) |
+| DELETE | `/admin/feedback/:id` | owner | → `{}`; bildirim göndermeden siler | 404 |
 | POST | `/admin/accounts/:id/password-link` | owner | `{current_password}` → `{account_id, url, expires_at}`, 201; eski bağlantı geçersiz olur | 409 `account_frozen` |
 | POST | `/admin/accounts/:id/disable` | owner | `{current_password}` → `{}`; stüdyo oturumları düşer, açık oyunlar sürer | 409 `own_account` |
 | POST | `/admin/accounts/:id/enable` | owner | `{current_password}` → `{}` | — |
@@ -1729,6 +1753,7 @@ Bellek sınırı: kova ve başarısızlık haritalarının her biri en çok 100.
 | `POST /host/pair`, `POST /display/claim` | IP başına 10/dk | 429 |
 | `POST /auth/password-link` | IP başına 10/dk; geçersiz kod bcrypt'ten önce reddedilir | 429 |
 | `POST /auth/account-request` | IP başına 5/saat; toplam 200 bekleyen istek | 429 |
+| `POST /feedback`, `POST /host/feedback` | hesap ya da host oturumu başına 10/saat; toplam 500 bekleyen mesaj | 429 |
 | `POST /admin/accounts…`, `POST /admin/account-requests/:id/approve` (şifre isteyen uçlar) | `PUT /me/password` ile ortak: hesap başına 5/dk | 429 |
 | `POST /host/pairing-tickets`, `POST /host/display-tickets` | Host token başına 10/dk | 429 |
 | `POST /play/pin`, `POST /play/join` | §9.4 (PIN ve kod için ayrı başarısızlık sayaçları) | 429 |
@@ -1966,3 +1991,4 @@ Durum sütunu: **Karar** = kullanıcı tarafından karara bağlandı, kod normal
 | S72 | Disk dolmaya yaklaşınca ne olur? | Karar (2026-12-26) | Boş alan 2 GB'ın altına inince yeni medya dosyası yazan işler 507 `storage_full` ile durur; oyunlar ve dosyasız düzenleme çalışır. Ölçülemezse engellenmez. Yönetim > Durum uyarı gösterir. S20 değişmez: `/health/ready` diski denetlemez. |
 | S73 | Stüdyo oturumu tarayıcı kapanınca da açık kalabilir mi? | Karar (2026-12-27) | Evet, girişte "Bu cihazda oturumumu açık tut" işaretlenirse: son kullanımdan 30 gün, en çok 90 gün. Kutu boş gelir (ortak okul bilgisayarı). Cihazlar Hesap sayfasında listelenir ve tek tek kapatılır (§3.2e, §9.2). |
 | S74 | Hesap nasıl istenir? | Karar (2026-12-27) | Giriş ekranındaki formla: ad, e-posta, kullanım yeri, isteğe bağlı not. Açık kayıt yine yoktur. İstek Yönetim'e ve site sahibinin ziline düşer; onaylarsa hesap açılır ve şifre bağlantısını kendisi gönderir, reddederse istek silinir. Site e-posta göndermez. Form, e-postanın kayıtlı olup olmadığını söylemez (§3.2f, §8.2a). |
+| S75 | Kullanıcı hatayı ve fikrini nasıl bildirir? | Karar (2026-12-30) | Kipli olmayan küçük pencereyle: açık sayfa kapanmaz. Stüdyo menüsü, yardım sayfası, hata sayfası ve host'un oyun sonu ekranından açılır; yarışmacı telefonunda, yansıtma ekranında ve oyun sürerken host'ta yoktur. Hesap, sayfa, sürüm ve cihaz mesaja eklenir ve formda yazar. Mesaj Yönetim'e ve site sahibinin ziline düşer; çözülünce yazana bildirim gider. Site e-posta göndermez. |

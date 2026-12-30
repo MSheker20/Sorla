@@ -40,6 +40,10 @@ func registerHost(api *gin.RouterGroup, reg *registrar, d Deps, st *stateBuilder
 	reg.add(auth, http.MethodGet, "/display-sessions", AuthHost, state, h.listDisplays)
 	reg.add(auth, http.MethodDelete, "/display-sessions/:id", AuthHost, act, h.revokeDisplay)
 
+	if d.Accounts != nil {
+		reg.add(auth, http.MethodPost, "/feedback", AuthHost, feedbackLimit(d), h.sendFeedback)
+	}
+
 	reg.add(auth, http.MethodGet, "/game", AuthHost, state, h.game)
 	reg.add(auth, http.MethodGet, "/game/state", AuthHost, state, h.state)
 	reg.add(auth, http.MethodPost, "/game/sessions", AuthHost, act, h.createSession)

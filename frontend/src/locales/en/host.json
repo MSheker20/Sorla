@@ -596,5 +596,10 @@
       "second": "2nd place is on screen",
       "first": "The winner is on screen"
     }
+  },
+  "feedback": {
+    "title": "How did the game go?",
+    "text": "If you had a problem or have an idea, tell us.",
+    "button": "Write feedback"
   }
 }

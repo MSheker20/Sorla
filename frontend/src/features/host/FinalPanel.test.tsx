@@ -128,3 +128,19 @@ it('büyük final: Boşluk sıradaki adımı açar, sıralamayı host görür; "
   })
   expect(await screen.findByRole('region', { name: 'Oyun özeti' })).toBeInTheDocument()
 })
+
+it('geri bildirim penceresi oyun bitince açılır ve kumandayı kilitlemez', async () => {
+  api.getHostState.mockResolvedValue(finished('podium'))
+  renderHost()
+  fireEvent.click(await screen.findByRole('button', { name: 'Geri bildirim yazın' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Geri bildirim' })
+  expect(dialog).toHaveTextContent('oyunu açan hesap')
+  expect(dialog).not.toHaveAttribute('aria-modal')
+  // Pencere açıkken yazılan boşluk sahneyi ilerletmez.
+  fireEvent.keyDown(within(dialog).getByLabelText('Ne oldu?'), { key: ' ', code: 'Space' })
+  expect(api.hostAction).not.toHaveBeenCalled()
+  fireEvent.keyDown(document.body, { key: ' ', code: 'Space' })
+  await waitFor(() => {
+    expect(api.hostAction).toHaveBeenCalledTimes(1)
+  })
+})

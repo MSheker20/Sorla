@@ -66,7 +66,8 @@
     "account_settings": "Account settings",
     "collapse": "Collapse menu",
     "expand": "Expand menu",
-    "explore": "Explore"
+    "explore": "Explore",
+    "feedback": "Feedback"
   },
   "look": {
     "label": "Appearance",
@@ -1338,6 +1339,23 @@
       "help": "The request is removed from the list. Nothing is sent to the person.",
       "confirm": "Reject request",
       "done": "The request from {{name}} was rejected."
+    },
+    "feedback": {
+      "tab": "Feedback",
+      "tab_waiting": "Feedback ({{n}})",
+      "waiting": "Waiting",
+      "empty": "No feedback waiting.",
+      "resolved": "Resolved ({{n}})",
+      "resolve": "Resolved",
+      "resolve_named": "{{name}}: mark as resolved",
+      "resolve_done": "Marked as resolved. {{name}} was notified.",
+      "delete": "Delete",
+      "delete_named": "{{name}}: delete feedback",
+      "delete_help": "The message is deleted for good. The sender is not notified.",
+      "delete_confirm": "Delete message",
+      "delete_done": "Feedback deleted.",
+      "version": "version {{version}}",
+      "error": "Error: {{error}}"
     }
   },
   "limits": {
@@ -1409,7 +1427,17 @@
     "report_reviewed": "The quiz you reported was reviewed",
     "quiz_copied_one": "{{count}} account added your quiz {{title}}",
     "quiz_copied_other": "{{count}} accounts added your quiz {{title}}",
-    "account_requested": "New account request"
+    "account_requested": "New account request",
+    "feedback_received": {
+      "bug": "New feedback: Bug",
+      "idea": "New feedback: Idea",
+      "other": "New feedback: Other"
+    },
+    "feedback_resolved": {
+      "bug": "The bug you reported is resolved",
+      "idea": "We took care of your idea",
+      "other": "We took care of your message"
+    }
   },
   "explore": {
     "reason": {
@@ -1648,5 +1676,12 @@
     "privacy": "Your details are used only to create your account.",
     "sent_title": "We got your request",
     "sent": "When your account is created, a link for choosing your password will be sent to {{email}}."
+  },
+  "feedback": {
+    "help": {
+      "title": "Didn't find what you need?",
+      "text": "Tell us where you got stuck and we'll take a look.",
+      "button": "Write feedback"
+    }
   }
 }

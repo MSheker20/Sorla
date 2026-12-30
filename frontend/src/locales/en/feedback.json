@@ -1,0 +1,53 @@
+{
+  "title": "Feedback",
+  "close": "Close",
+  "kind_label": "Type",
+  "kind": {
+    "bug": "Bug",
+    "idea": "Idea",
+    "other": "Other"
+  },
+  "message": {
+    "bug": "What happened?",
+    "idea": "What would make things easier for you?",
+    "other": "Your message"
+  },
+  "placeholder": {
+    "bug": "What were you doing, and what did you expect?",
+    "idea": "Describe your idea in a few sentences.",
+    "other": "Write whatever is on your mind."
+  },
+  "required": "Write your message.",
+  "context": "These are sent with your message: {{items}}.",
+  "account": {
+    "admin": "your account",
+    "host": "the account that opened the game"
+  },
+  "version": "version {{version}}",
+  "error": "error details ({{error}})",
+  "send": "Send",
+  "sending": "Sending…",
+  "cancel": "Cancel",
+  "sent_title": "We got your message",
+  "sent": {
+    "admin": "Thank you. We'll let you know in Notifications when it's resolved.",
+    "host": "Thank you. When it's resolved, we'll notify the account that opened the game."
+  },
+  "page": {
+    "home": "Studio home",
+    "quizzes": "Quizzes",
+    "quiz_create": "New quiz",
+    "quiz_editor": "Quiz editor",
+    "quiz_settings": "Quiz settings",
+    "games": "Games",
+    "competitions": "Competitions",
+    "explore": "Explore",
+    "themes": "Themes",
+    "media": "Media",
+    "admin": "Administration",
+    "account": "Account",
+    "help": "Help",
+    "demo": "Demo",
+    "host": "Host screen"
+  }
+}

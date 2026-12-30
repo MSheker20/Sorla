@@ -7,6 +7,7 @@ import { Icon, type IconName } from '@/components/Icon'
 import { LogoMark, Wordmark } from '@/components/Wordmark'
 import { BetaBadge } from '@/components/ReleaseInfo'
 import { ShortcutHelp } from '@/components/ShortcutHelp'
+import { useFeedback } from '@/features/feedback/useFeedback'
 import { optionTypes } from '@/lib/keyboard'
 
 import { AccountMenu } from './AccountMenu'
@@ -60,15 +61,16 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
   const openJoin = useCallback(() => {
     setJoining(true)
   }, [])
-  const actions = useMemo<ShellActions>(() => ({ openJoin }), [openJoin])
+  const { openFeedback, popup: feedback } = useFeedback('admin')
+  const actions = useMemo<ShellActions>(() => ({ openJoin, openFeedback }), [openJoin, openFeedback])
   // Alt+Q / Alt+Y / Alt+T / Alt+H: Quizler / Yarışmalar / Temalar / Hesap, Alt+K: Oyuna katıl (DESIGN §5.5); alan odaktayken de çalışır (Mac'te yazı alanı hariç).
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat || optionTypes(e)) return
       if (e.code === 'KeyK') {
         e.preventDefault()
-        // Açık bir pencerenin üstüne ikincisi açılmaz.
-        if (document.querySelector('[role="dialog"], [role="alertdialog"]') === null) openJoin()
+        // Açık bir pencerenin üstüne ikincisi açılmaz; geri bildirim penceresi kipli değildir, engellemez.
+        if (document.querySelector('[role="dialog"]:not([data-feedback]), [role="alertdialog"]') === null) openJoin()
         return
       }
       const to = NAV_KEYS[e.code]
@@ -110,6 +112,7 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
           />
         )}
       </WhatsNew>
+      {feedback}
       {joining && (
         <Suspense fallback={null}>
           <JoinGameDialog
@@ -179,6 +182,10 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
               <Icon name="book" className="size-5.5" />
               <span className={label}>{t('nav.help')}</span>
             </NavLink>
+            <button type="button" className={`${item} max-md:hidden`} title={small ? t('nav.feedback') : undefined} onClick={openFeedback}>
+              <Icon name="message" className="size-5.5" />
+              <span className={label}>{t('nav.feedback')}</span>
+            </button>
           </nav>
           <span className="flex-1 max-md:hidden" />
           {/* Telefonda anasayfada ve hesap panelindedir. */}
@@ -205,7 +212,7 @@ function Shell({ onLogout }: { onLogout: () => void }): JSX.Element {
             <span className={label}>{small ? t('nav.expand') : t('nav.collapse')}</span>
           </button>
           <NotificationBell className={`${item} max-md:hidden`} labelClassName={label} />
-          <AccountMenu name={me.data === undefined ? '' : me.data.name !== '' ? me.data.name : me.data.email} staff={me.data?.is_platform_owner === true || me.data?.duty === 'moderator'} className={item} labelClassName={label} onJoin={openJoin} onGuide={() => { setGuide('open') }} onLogout={onLogout} />
+          <AccountMenu name={me.data === undefined ? '' : me.data.name !== '' ? me.data.name : me.data.email} staff={me.data?.is_platform_owner === true || me.data?.duty === 'moderator'} className={item} labelClassName={label} onJoin={openJoin} onFeedback={openFeedback} onGuide={() => { setGuide('open') }} onLogout={onLogout} />
         </aside>
         <main id="studio-main" tabIndex={-1} className="min-w-0 flex-1 p-5 focus:outline-none max-md:pb-[calc(--spacing(28)+var(--safe-b))] lg:p-8 print:p-0">
           <div className="mx-auto w-full max-w-375">

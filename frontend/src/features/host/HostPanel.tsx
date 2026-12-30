@@ -10,6 +10,7 @@ import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { LiveAnnouncer } from '@/components/LiveAnnouncer'
 import { ShortcutHelp } from '@/components/ShortcutHelp'
 import { Wordmark } from '@/components/Wordmark'
+import { useFeedback } from '@/features/feedback/useFeedback'
 import { useHostState } from '@/hooks/useLiveState'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { useWakeLock } from '@/hooks/useWakeLock'
@@ -29,7 +30,7 @@ import { SessionView } from './SessionView'
 import { StageStart } from './StageStart'
 import { useCurrentShortcuts } from './useCurrentShortcuts'
 import { useHostRunner } from './useHostRunner'
-import { btnSecondary, kbdCls } from './ui'
+import { btnSecondary, kbdCls, panelCls, sectionHeadCls } from './ui'
 
 const TOAST_MS = 5000
 
@@ -53,6 +54,7 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
   useWakeLock(live_)
   // Demoda yarışma ekranı zaten yandadır; stüdyoya dönüş, çıkış ve cihaz bağlama çerçevede çalışmaz.
   const embedded = isEmbedded()
+  const { openFeedback, popup: feedback } = useFeedback('host', { raised: true })
   const hasAdmin = hasAdminAccess() && !embedded
   const others = state?.host_devices.filter((d) => !d.is_self) ?? []
   const shortcuts = useCurrentShortcuts(state)
@@ -219,6 +221,19 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
         <main id="host-main" tabIndex={-1} className="relative min-h-0 flex-1 overflow-y-auto focus:outline-none">
           <div className="flex flex-col gap-6 p-5">
             <FinalPanel state={state} summary={state.summary} locales={contentLocales} />
+            {!embedded && (
+              <section aria-labelledby="host-feedback" className={`${panelCls} flex flex-wrap items-center justify-between gap-4`}>
+                <div>
+                  <h2 id="host-feedback" className={sectionHeadCls}>
+                    {t('feedback.title')}
+                  </h2>
+                  <p>{t('feedback.text')}</p>
+                </div>
+                <button type="button" className={btnSecondary} onClick={openFeedback}>
+                  {t('feedback.button')}
+                </button>
+              </section>
+            )}
             {links}
           </div>
           {toast}
@@ -332,6 +347,7 @@ export function HostPanel({ gameId }: { gameId: string }): JSX.Element {
         <ShortcutHelp context="host" current={shortcuts} triggerClassName={`${btnSecondary} max-lg:hidden`} />
       </header>
       {body}
+      {feedback}
       {dialog === 'pair' && <PairDialog otherDevices={others.length} onClose={closeDialog} onPaired={onPaired} />}
       {dialog === 'controllers' && <ControllerList onClose={closeDialog} />}
       {dialog === 'display' && <DisplayDialog onClose={closeDialog} onConnected={onDisplayConnected} />}

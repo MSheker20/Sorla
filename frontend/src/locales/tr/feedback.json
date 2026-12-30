@@ -1,0 +1,53 @@
+{
+  "title": "Geri bildirim",
+  "close": "Kapat",
+  "kind_label": "Tür",
+  "kind": {
+    "bug": "Hata",
+    "idea": "Öneri",
+    "other": "Diğer"
+  },
+  "message": {
+    "bug": "Ne oldu?",
+    "idea": "Ne olsa işiniz kolaylaşırdı?",
+    "other": "Mesajınız"
+  },
+  "placeholder": {
+    "bug": "Ne yaparken oldu, ne olmasını bekliyordunuz?",
+    "idea": "Aklınızdaki fikri birkaç cümleyle yazın.",
+    "other": "Aklınızdan geçeni yazın."
+  },
+  "required": "Mesajınızı yazın.",
+  "context": "Mesajınızla birlikte şunlar da gider: {{items}}.",
+  "account": {
+    "admin": "hesabınız",
+    "host": "oyunu açan hesap"
+  },
+  "version": "sürüm {{version}}",
+  "error": "hata ayrıntısı ({{error}})",
+  "send": "Gönder",
+  "sending": "Gönderiliyor…",
+  "cancel": "Vazgeç",
+  "sent_title": "Mesajınız ulaştı",
+  "sent": {
+    "admin": "Teşekkürler. Çözüldüğünde Bildirimler'den haber vereceğiz.",
+    "host": "Teşekkürler. Çözüldüğünde oyunu açan hesaba Bildirimler'den haber vereceğiz."
+  },
+  "page": {
+    "home": "Stüdyo ana sayfası",
+    "quizzes": "Quizler",
+    "quiz_create": "Yeni quiz",
+    "quiz_editor": "Quiz editörü",
+    "quiz_settings": "Quiz ayarları",
+    "games": "Oyunlar",
+    "competitions": "Yarışmalar",
+    "explore": "Keşfet",
+    "themes": "Temalar",
+    "media": "Medya",
+    "admin": "Yönetim",
+    "account": "Hesap",
+    "help": "Yardım",
+    "demo": "Demo",
+    "host": "Host ekranı"
+  }
+}

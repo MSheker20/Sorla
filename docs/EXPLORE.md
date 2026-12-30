@@ -228,6 +228,8 @@ Quiz ve bildirme türleri (3–5. adım):
 | `quiz_deleted` | Quiz sahibi | `{quiz_title, reason, note}` |
 | `report_reviewed` | Bildiren | `{quiz_title}`: bildirim anındaki başlık. Kapatma, kaldırma ve silmede **aynıdır**; sonuç söylenmez |
 | `account_requested` | Site sahibi | `{request_id}`: ad ve e-posta yazılmaz (PC §3.2f) |
+| `feedback_received` | Site sahibi | `{feedback_id, kind, account_name}`: mesaj yazılmaz (PC §3.2g) |
+| `feedback_resolved` | Mesajı yazan hesap | `{feedback_id, kind, excerpt}`: kendi mesajının ilk 80 karakteri |
 | `quiz_copied` | Quiz sahibi | `{quiz_id, quiz_title, count}`: "3 hesap ekledi". Ekleyenin adı yoktur |
 
 Hesap türleri (1. adım):

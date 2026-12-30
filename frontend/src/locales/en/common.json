@@ -146,5 +146,9 @@
     "download": "Download card",
     "hint": "Get your card now: this screen closes 24 hours after the game.",
     "failed": "The result card could not be created."
+  },
+  "feedback": {
+    "report": "Report this error",
+    "load_failed": "The feedback window could not be opened. Try again."
   }
 }

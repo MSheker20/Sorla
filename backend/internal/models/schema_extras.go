@@ -229,6 +229,12 @@ FOR EACH STATEMENT EXECUTE FUNCTION sorla_platform_events_immutable()`,
 		check("account_requests", "locale", inList("locale", LocaleTR, LocaleEN)),
 		`CREATE UNIQUE INDEX IF NOT EXISTS account_requests_email_key ON account_requests (email)`,
 
+		// --- feedback_messages
+		fk("feedback_messages", "user_id", "users", "CASCADE"),
+		check("feedback_messages", "kind", inList("kind", FeedbackKinds...)),
+		`CREATE INDEX IF NOT EXISTS feedback_messages_user_idx ON feedback_messages (user_id)`,
+		`CREATE INDEX IF NOT EXISTS feedback_messages_open_idx ON feedback_messages (created_at) WHERE resolved_at IS NULL`,
+
 		// --- media_assets
 		check("media_assets", "kind", inList("kind", "image", "audio", "font")),
 		`CREATE UNIQUE INDEX IF NOT EXISTS media_assets_storage_key_key ON media_assets (storage_key)`,

@@ -596,5 +596,10 @@
       "second": "2. sıra ekranda",
       "first": "Birinci ekranda"
     }
+  },
+  "feedback": {
+    "title": "Oyun nasıl geçti?",
+    "text": "Bir sorun yaşadıysanız ya da fikriniz varsa yazın.",
+    "button": "Geri bildirim yazın"
   }
 }

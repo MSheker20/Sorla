@@ -11,6 +11,7 @@ import type {
   AdminLoginResponse,
   AdminTokenResponse,
   AdminUser,
+  FeedbackMessage,
   Game,
   GameListItem,
   GameResults,
@@ -80,6 +81,7 @@ export const studioKeys = {
   admin: () => ['studio', 'admin'] as const,
   adminAccounts: () => ['studio', 'admin', 'accounts'] as const,
   adminRequests: () => ['studio', 'admin', 'requests'] as const,
+  adminFeedback: () => ['studio', 'admin', 'feedback'] as const,
   adminEvents: () => ['studio', 'admin', 'events'] as const,
   adminGames: () => ['studio', 'admin', 'games'] as const,
   adminStatus: () => ['studio', 'admin', 'status'] as const,
@@ -184,6 +186,18 @@ export function approveAccountRequest(id: string, password: string): Promise<Pas
 
 export async function rejectAccountRequest(id: string): Promise<void> {
   await apiRequest<Record<string, never>>(`/admin/account-requests/${encodeURIComponent(id)}/reject`, { method: 'POST', auth: 'admin' })
+}
+
+export function listFeedback(signal: AbortSignal): Promise<FeedbackMessage[]> {
+  return apiRequest<FeedbackMessage[]>('/admin/feedback', { auth: 'admin', signal })
+}
+
+export async function resolveFeedback(id: string): Promise<void> {
+  await apiRequest<Record<string, never>>(`/admin/feedback/${encodeURIComponent(id)}/resolve`, { method: 'POST', auth: 'admin' })
+}
+
+export async function deleteFeedback(id: string): Promise<void> {
+  await apiRequest<Record<string, never>>(`/admin/feedback/${encodeURIComponent(id)}`, { method: 'DELETE', auth: 'admin' })
 }
 
 export function createPasswordLink(id: string, currentPassword: string): Promise<PasswordLink> {
