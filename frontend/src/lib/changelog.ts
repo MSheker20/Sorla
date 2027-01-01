@@ -17,6 +17,21 @@ export const BETA: boolean = true
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '2027.01.1',
+    codename: 'Gönye',
+    date: '2027-01-02',
+    items: {
+      tr: [
+        'Stüdyodan ve oyun sonunda host ekranından hata bildirebilir, fikrinizi yazabilirsiniz. Sorun çözülünce Bildirimler\'den haber verilir.',
+        'Quiz ayarları artık kendiliğinden kaydediliyor; Kaydet düğmesine basmanız gerekmiyor.',
+      ],
+      en: [
+        'You can report a bug or share an idea from the studio and from the host screen after a game. You get a notification when it is resolved.',
+        'Quiz settings now save automatically, so you no longer need to press Save.',
+      ],
+    },
+  },
+  {
     version: '2026.12.21',
     codename: 'Cetvel',
     date: '2026-12-28',
